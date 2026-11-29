@@ -132,38 +132,62 @@ extension View {
     }
 }
 
-/// A grouped list's section heading as iOS draws one: a small, muted caption above the card, set
-/// apart from the rows a list-wide font would otherwise give it.
+/// A grouped list's section heading as iOS draws one: a muted heading above the card, set apart
+/// from the rows a list-wide font would otherwise give it.
 struct SectionHeader: View {
     private let title: LocalizedStringKey
 
     init(_ title: LocalizedStringKey) { self.title = title }
 
     var body: some View {
-        Text(title).font(AppFont.labelLarge).foregroundStyle(Palette.inkMuted)
+        Text(title).font(AppFont.cardTitle).foregroundStyle(Palette.inkMuted).textCase(nil)
     }
 }
 
-/// A row that leaves the app (Safari, Mail, iOS Settings), marked with a trailing arrow so it reads
-/// as tappable and as going elsewhere, where an in-app row carries a chevron.
+/// A settings row's title led by its SF Symbol, in ink, as iOS settings rows are.
+struct SettingsLabel: View {
+    private let title: LocalizedStringKey
+    private let icon: String
+
+    init(_ title: LocalizedStringKey, icon: String) {
+        self.title = title
+        self.icon = icon
+    }
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: icon).foregroundStyle(Palette.ink)
+        }
+        .foregroundStyle(Palette.ink)
+    }
+}
+
+/// A settings row that leaves the app (Safari, Mail, iOS Settings): a plain action with no chevron,
+/// since a chevron promises a screen inside the app. An optional `value` trails it, muted, as an
+/// iOS settings row states its current setting.
 struct ExternalRow: View {
     private let title: LocalizedStringKey
+    private let icon: String
+    private let value: LocalizedStringKey?
     private let action: () -> Void
 
-    init(_ title: LocalizedStringKey, action: @escaping () -> Void) {
+    init(_ title: LocalizedStringKey, icon: String, value: LocalizedStringKey? = nil, action: @escaping () -> Void) {
         self.title = title
+        self.icon = icon
+        self.value = value
         self.action = action
     }
 
     var body: some View {
         Button(action: action) {
             HStack {
-                Text(title)
-                Spacer()
-                Image(systemName: "arrow.up.right")
-                    .font(AppFont.bodySmall)
-                    .foregroundStyle(Palette.inkMuted)
-                    .accessibilityHidden(true)
+                SettingsLabel(title, icon: icon)
+                if let value {
+                    Spacer()
+                    Text(value).foregroundStyle(Palette.inkMuted)
+                }
             }
             .contentShape(Rectangle())
         }

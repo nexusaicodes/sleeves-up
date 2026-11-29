@@ -1226,16 +1226,6 @@
         }
       }
     },
-    "How to Check" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "كيف تتحقق"
-          }
-        }
-      }
-    },
     "However long it turns out to be, today can count." : {
       "comment" : "Habit reminder body not_started.b12 (Android nudge_not_started_body_12).",
       "extractionState" : "manual",
@@ -1519,26 +1509,6 @@
         }
       }
     },
-    "No account, no server" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا حساب، ولا خادم"
-          }
-        }
-      }
-    },
-    "No analytics, no ads" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا تحليلات، ولا إعلانات"
-          }
-        }
-      }
-    },
     "No completed day in %@. Use the arrows to look at another month." : {
       "localizations" : {
         "ar" : {
@@ -1613,26 +1583,6 @@
         }
       }
     },
-    "No network activity" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا نشاط على الشبكة"
-          }
-        }
-      }
-    },
-    "No photo is taken" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا تُلتقط أي صورة"
-          }
-        }
-      }
-    },
     "No sessions recorded on this day." : {
       "localizations" : {
         "ar" : {
@@ -1649,16 +1599,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ليس الآن"
-          }
-        }
-      }
-    },
-    "Nothing here measures how you use the app, and nothing asks anyone else anything." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا شيء هنا يقيس طريقة استخدامك للتطبيق، ولا شيء يسأل أي جهة أخرى عن أي شيء."
           }
         }
       }
@@ -1705,6 +1645,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لا شيء لتحضّره. سجّل حضورك، وقد بدأت."
+          }
+        }
+      }
+    },
+    "Notifications" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإشعارات"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متوقفة"
           }
         }
       }
@@ -2149,6 +2109,16 @@
         }
       }
     },
+    "Support" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الدعم"
+          }
+        }
+      }
+    },
     "Tap a day in the calendar to see its sessions." : {
       "localizations" : {
         "ar" : {
@@ -2253,16 +2223,6 @@
         }
       }
     },
-    "The app makes no network requests and contains nothing that does, so it cannot upload anything." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا يُجري التطبيق أي طلبات شبكة ولا يحتوي على ما يُجريها، فلا يمكنه رفع أي شيء."
-          }
-        }
-      }
-    },
     "The day still has room for a session." : {
       "comment" : "Habit reminder body steady.b7 (Android nudge_steady_body_7).",
       "extractionState" : "manual",
@@ -2317,16 +2277,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أصغر جلسة تُحتسب أيضًا، فابدأ بها."
-          }
-        }
-      }
-    },
-    "There is nothing to sign in to. Your sessions live in a database on this iPhone. If iCloud Backup is on, your iPhone's backup in your own iCloud account includes it." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا يوجد ما تسجّل الدخول إليه. جلساتك محفوظة في قاعدة بيانات على جهاز iPhone هذا. وإن كان النسخ الاحتياطي على iCloud مفعّلًا، فإن النسخة الاحتياطية لجهازك في حسابك الخاص على iCloud تتضمّنها."
           }
         }
       }
@@ -2527,32 +2477,12 @@
         }
       }
     },
-    "What This App Does Not Do" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ما لا يفعله هذا التطبيق"
-          }
-        }
-      }
-    },
     "What are you showing up for?" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ما الذي تحضر من أجله؟"
-          }
-        }
-      }
-    },
-    "What this app collects" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ما الذي يجمعه هذا التطبيق"
           }
         }
       }
@@ -2587,16 +2517,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لديك عادة بهذا الاسم بالفعل"
-          }
-        }
-      }
-    },
-    "You don't have to take this on trust. Turn on App Privacy Report under Settings, Privacy & Security: it lists every domain each app contacts. This app contacts none." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لست مضطرًا إلى أخذ هذا على الثقة. فعّل «تقرير خصوصية التطبيقات» ضمن الإعدادات، «الخصوصية والأمن»: فهو يعرض كل نطاق يتصل به كل تطبيق. وهذا التطبيق لا يتصل بأي نطاق."
           }
         }
       }
@@ -2641,16 +2561,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أنت هنا!"
-          }
-        }
-      }
-    },
-    "Your camera reports whether a face is in frame. The app reads that and nothing else." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تُبلغ الكاميرا فقط بوجود وجه في الإطار أو عدمه، ولا يقرأ التطبيق سوى ذلك."
           }
         }
       }
