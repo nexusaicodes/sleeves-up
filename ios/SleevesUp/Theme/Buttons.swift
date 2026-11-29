@@ -62,7 +62,7 @@ struct Toast: View {
             .foregroundStyle(Palette.paper)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
-            .background(Palette.ink, in: RoundedRectangle(cornerRadius: 12))
+            .background(Palette.ink, in: RoundedRectangle(cornerRadius: Corner.surface))
             .padding()
     }
 }

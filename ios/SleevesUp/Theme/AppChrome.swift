@@ -131,3 +131,76 @@ extension View {
         listRowBackground(Palette.paper200)
     }
 }
+
+/// A grouped list's section heading as iOS draws one: a muted heading above the card, set apart
+/// from the rows a list-wide font would otherwise give it.
+struct SectionHeader: View {
+    private let title: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey) { self.title = title }
+
+    var body: some View {
+        Text(title).font(AppFont.cardTitle).foregroundStyle(Palette.inkMuted).textCase(nil)
+    }
+}
+
+/// A settings row's title led by its SF Symbol, in ink, as iOS settings rows are; dimmed while the
+/// row is disabled, since its explicit colour would otherwise override the system's dimming.
+struct SettingsLabel: View {
+    private let title: LocalizedStringKey
+    private let icon: String
+    @Environment(\.isEnabled) private var isEnabled
+
+    init(_ title: LocalizedStringKey, icon: String) {
+        self.title = title
+        self.icon = icon
+    }
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: icon)
+        }
+        .foregroundStyle(Palette.ink.opacity(isEnabled ? 1 : 0.38))
+    }
+}
+
+/// A settings row that leaves the app (Safari, Mail, iOS Settings): a plain action with no chevron,
+/// since a chevron promises a screen inside the app. An optional `value` trails it, muted, as an
+/// iOS settings row states its current setting.
+struct ExternalRow: View {
+    private let title: LocalizedStringKey
+    private let icon: String
+    private let value: LocalizedStringKey?
+    private let action: () -> Void
+
+    init(_ title: LocalizedStringKey, icon: String, value: LocalizedStringKey? = nil, action: @escaping () -> Void) {
+        self.title = title
+        self.icon = icon
+        self.value = value
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                SettingsLabel(title, icon: icon)
+                if let value {
+                    Spacer()
+                    Text(value).foregroundStyle(Palette.inkMuted)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityHint("Opens outside the app")
+    }
+}
+
+/// Corner radii, one per kind of shape: a raised surface holding content (cards, session rows,
+/// toasts, the gate's panel), a small action tile, and a calendar day cell.
+enum Corner {
+    static let surface: CGFloat = 16
+    static let tile: CGFloat = 12
+    static let cell: CGFloat = 8
+}

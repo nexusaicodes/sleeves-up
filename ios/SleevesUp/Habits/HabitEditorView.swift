@@ -23,7 +23,7 @@ struct HabitNameField: View {
                     refused = nil
                 }
             if showProblem, let problem {
-                Text(HabitText.problem(problem)).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
+                Text(HabitText.problem(problem)).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
             }
         }
     }
@@ -70,7 +70,7 @@ struct HabitEditorView: View {
                 Section {
                     HabitNameField(name: $name, showProblem: $showProblem, refused: $refused, problemFor: problemFor)
                         .onSubmit(save)
-                    if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
+                    if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
                 }
                 .rowOnPaper()
                 Section {
@@ -145,7 +145,7 @@ struct NameHabitView: View {
             ReminderFields(on: .constant(true), minute: $reminderMinute, showsToggle: false)
             Text("A reminder comes around then on days you haven't checked in yet.")
                 .font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
-            if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
+            if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
             Spacer()
             Button(action: save) {
                 Text("Continue").frame(maxWidth: .infinity)

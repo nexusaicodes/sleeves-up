@@ -1,16 +1,24 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 
-/// The Settings tab: the Habits link, the app's language and About, and no state of its own. The
-/// language row opens the app's page in iOS Settings, where iOS keeps the per-app language, so the
-/// app stores no choice of its own. No rating row (no App Store listing).
+/// The Settings tab: Habits, notifications and the app's language, Support, and About; it stores
+/// nothing of its own. The rows above About are led by their icons, as iOS settings rows are;
+/// About's are plain text. The Notifications row opens the app's notification settings in iOS
+/// Settings, or asks for notifications when they have never been asked for (iOS shows no switch
+/// until then), and reads Off while they are refused. The language row opens the app's page in iOS
+/// Settings, where iOS keeps the per-app language; iOS lists a language there only while the device
+/// has more than one preferred language, so the row shows only then. No rating row (no App Store
+/// listing).
 struct SettingsView: View {
 
     let habits: HabitStore
 
     @Environment(\.openURL) private var openURL
-    @State private var openHabits = false
+    @Environment(\.scenePhase) private var scenePhase
     @State private var notice: String?
+    @State private var languageChoosable = Self.deviceOffersLanguageChoice
+    @State private var notificationsOff = false
 
     static let privacyPolicy = URL(string: "https://nexusai.world/sleeves-up/privacy")!
 
@@ -18,45 +26,83 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section {
-                    Button("Habits") { openHabits = true }
+                    NavigationLink { HabitsView(habits: habits) } label: { SettingsLabel("Habits", icon: "checklist") }
                         .disabled(habits.isLocked)
+                    ExternalRow("Notifications", icon: "bell", value: notificationsOff ? "Off" : nil) {
+                        Task { await openNotificationSettings() }
+                    }
+                    if languageChoosable {
+                        ExternalRow("App language", icon: "globe") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                    }
                 } footer: {
-                    if habits.isLocked { Text(HabitText.switchLocked(habits.active.first { $0.id == habits.runningHabitId })) }
+                    if habits.isLocked { footnote(HabitText.switchLocked(habits.active.first { $0.id == habits.runningHabitId })) }
                 }
                 .rowOnPaper()
-                Section("Language") {
-                    Button("App language") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    }
-                    .accessibilityHint("Opens outside the app")
+                Section {
+                    ExternalRow("Send feedback", icon: "envelope", action: sendFeedback)
+                } header: {
+                    SectionHeader("Support")
+                } footer: {
+                    if let notice { footnote(notice) }
                 }
                 .rowOnPaper()
-                Section("About") {
-                    LabeledContent {
-                        Text(String(app: "Version \(AppBuild.version) (build \(AppBuild.build))"))
-                    } label: {
-                        Text(verbatim: "Sleeves Up")
-                    }
-                    Text(verbatim: "Nexus AI Technology Labs").foregroundStyle(Palette.inkMuted)
-                    NavigationLink("What this app collects") { PrivacyView() }
+                Section {
+                    Text(String(app: "Version \(AppBuild.version) (build \(AppBuild.build))"))
                     Button("Privacy policy") { openURL(Self.privacyPolicy) }
                         .accessibilityHint("Opens outside the app")
-                    Button("Send feedback", action: sendFeedback)
-                        .accessibilityHint("Opens outside the app")
                     NavigationLink("Licences") { LicensesView() }
+                } header: {
+                    SectionHeader("About")
+                } footer: {
+                    VStack(spacing: 2) {
+                        Text(verbatim: "Sleeves Up").font(AppFont.bodyMediumEmphasis)
+                        Text(verbatim: "Nexus AI Technology Labs").font(AppFont.bodySmall)
+                    }
+                    .foregroundStyle(Palette.inkMuted)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 24)
                 }
                 .rowOnPaper()
-                if let notice {
-                    Section { Text(notice).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
-                        .rowOnPaper()
-                }
             }
             .font(AppFont.bodyLarge)
             .screenBackground()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(isPresented: $openHabits) { HabitsView(habits: habits) }
         }
+        .task { await refreshNotificationStatus() }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            languageChoosable = Self.deviceOffersLanguageChoice
+            Task { await refreshNotificationStatus() }
+        }
+    }
+
+    /// Whether the app's page in iOS Settings carries a language choice: only while the device
+    /// lists more than one preferred language.
+    private static var deviceOffersLanguageChoice: Bool { Locale.preferredLanguages.count > 1 }
+
+    private func refreshNotificationStatus() async {
+        notificationsOff = await UNUserNotificationCenter.current().notificationSettings()
+            .authorizationStatus == .denied
+    }
+
+    /// Asks for notifications when they have never been asked for; otherwise opens the app's
+    /// notification settings in iOS Settings, where they are turned on or off.
+    private func openNotificationSettings() async {
+        let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        if status == .notDetermined {
+            await NotificationAsk.ifUndetermined()
+            await refreshNotificationStatus()
+        } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+            openURL(url)
+        }
+    }
+
+    /// A section's footer: small and muted under the card, whatever the list's row font.
+    private func footnote(_ text: String) -> some View {
+        Text(verbatim: text).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
     }
 
     /// Opens the draft in a mail app, or with none, copies the address, as Android does.

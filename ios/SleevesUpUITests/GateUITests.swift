@@ -14,6 +14,8 @@ final class GateUITests: XCTestCase {
     @MainActor
     private func launchBetweenSessions() throws -> XCUIApplication {
         let app = XCUIApplication()
+        // The Habits screen's one-time swipe hint would slide a row under the tests' taps.
+        app.launchArguments = ["-habits_swipe_hint_seen", "YES"]
         app.launch()
         finishTheTourIfShown(app)
         nameTheSeedHabitIfAsked(app)
@@ -200,16 +202,13 @@ final class GateUITests: XCTestCase {
         XCTAssertTrue(app.buttons["habitSwitcher"].exists, "the switcher sits on Reports too")
     }
 
-    /// Settings: the Habits link, the privacy claims and the licences with their texts.
+    /// Settings: the Habits and Notifications rows, and the licences with their texts.
     @MainActor
-    func testSettingsShowsPrivacyAndLicences() throws {
+    func testSettingsShowsLicences() throws {
         let app = try launchBetweenSessions()
         app.tabBars.buttons["Settings"].tap()
         XCTAssertTrue(app.buttons["Habits"].waitForExistence(timeout: 3))
-        app.buttons["What this app collects"].tap()
-        XCTAssertTrue(app.staticTexts["No network activity"].waitForExistence(timeout: 3))
-        attach(app, "privacy")
-        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Notifications"].exists)
         app.buttons["Licences"].tap()
         XCTAssertTrue(app.staticTexts["GRDB.swift"].waitForExistence(timeout: 3))
         let mit = app.buttons["MIT License (GRDB.swift)"]

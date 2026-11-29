@@ -60,12 +60,14 @@ struct LicensesView: View {
                 .padding(.vertical, 4)
                 .rowOnPaper()
             }
-            Section("Licence Texts") {
+            Section {
                 ForEach([OpenSourceLibrary.License.apache2, .mit, .ofl], id: \.self) { license in
                     NavigationLink(license == .mit ? "MIT License (GRDB.swift)" : license.rawValue) {
                         LicenseTextView(license: license)
                     }
                 }
+            } header: {
+                SectionHeader("Licence Texts")
             }
             .rowOnPaper()
         }
