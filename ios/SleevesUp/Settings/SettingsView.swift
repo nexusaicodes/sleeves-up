@@ -3,14 +3,17 @@ import UIKit
 
 /// The Settings tab: the Habits link, the app's language and About, and no state of its own. The
 /// language row opens the app's page in iOS Settings, where iOS keeps the per-app language, so the
-/// app stores no choice of its own. No rating row (no App Store listing).
+/// app stores no choice of its own. iOS lists a language on that page only while the device has
+/// more than one preferred language, so the row shows only then; with one, the app follows it and
+/// there is nothing to choose. No rating row (no App Store listing).
 struct SettingsView: View {
 
     let habits: HabitStore
 
     @Environment(\.openURL) private var openURL
-    @State private var openHabits = false
+    @Environment(\.scenePhase) private var scenePhase
     @State private var notice: String?
+    @State private var languageChoosable = Self.deviceOffersLanguageChoice
 
     static let privacyPolicy = URL(string: "https://nexusai.world/sleeves-up/privacy")!
 
@@ -18,20 +21,23 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section {
-                    Button("Habits") { openHabits = true }
+                    NavigationLink("Habits") { HabitsView(habits: habits) }
                         .disabled(habits.isLocked)
                 } footer: {
                     if habits.isLocked { Text(HabitText.switchLocked(habits.active.first { $0.id == habits.runningHabitId })) }
                 }
                 .rowOnPaper()
-                Section("Language") {
-                    Button("App language") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                if languageChoosable {
+                    Section {
+                        ExternalRow("App language") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                    } header: {
+                        SectionHeader("Language")
                     }
-                    .accessibilityHint("Opens outside the app")
+                    .rowOnPaper()
                 }
-                .rowOnPaper()
-                Section("About") {
+                Section {
                     LabeledContent {
                         Text(String(app: "Version \(AppBuild.version) (build \(AppBuild.build))"))
                     } label: {
@@ -39,11 +45,11 @@ struct SettingsView: View {
                     }
                     Text(verbatim: "Nexus AI Technology Labs").foregroundStyle(Palette.inkMuted)
                     NavigationLink("What this app collects") { PrivacyView() }
-                    Button("Privacy policy") { openURL(Self.privacyPolicy) }
-                        .accessibilityHint("Opens outside the app")
-                    Button("Send feedback", action: sendFeedback)
-                        .accessibilityHint("Opens outside the app")
+                    ExternalRow("Privacy policy") { openURL(Self.privacyPolicy) }
+                    ExternalRow("Send feedback", action: sendFeedback)
                     NavigationLink("Licences") { LicensesView() }
+                } header: {
+                    SectionHeader("About")
                 }
                 .rowOnPaper()
                 if let notice {
@@ -55,9 +61,15 @@ struct SettingsView: View {
             .screenBackground()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(isPresented: $openHabits) { HabitsView(habits: habits) }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { languageChoosable = Self.deviceOffersLanguageChoice }
         }
     }
+
+    /// Whether the app's page in iOS Settings carries a language choice: only while the device
+    /// lists more than one preferred language.
+    private static var deviceOffersLanguageChoice: Bool { Locale.preferredLanguages.count > 1 }
 
     /// Opens the draft in a mail app, or with none, copies the address, as Android does.
     private func sendFeedback() {

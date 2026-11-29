@@ -120,7 +120,8 @@ policy, feedback by email and the licences). Every tab re-reads at midnight whil
   and the licences (`LicensesView`: GRDB, the Kotlin standard library, kotlinx-datetime,
   kotlinx.serialization and the three typefaces, with GRDB's MIT notice from `Licences/` and the
   Apache 2.0 and OFL 1.1 texts the Android app bundles). The Language row opens the app's page in iOS Settings, where iOS keeps the per-app
-  language. No rating row until a listing exists.
+  language; iOS lists one there only while the device has more than one preferred language, so the
+  row shows only then. No rating row until a listing exists.
 - **`Habits/`**: the Habits screen (tap a row to show it; swipe or long-press to edit or archive),
   the name editor with each habit's reminder (`ReminderFields`: on or off, iOS only, and the time,
   05:00 to 21:00), the first-run naming step, which sets the time too, and `habitSwitcher`, the top

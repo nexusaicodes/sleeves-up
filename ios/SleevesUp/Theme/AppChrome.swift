@@ -131,3 +131,42 @@ extension View {
         listRowBackground(Palette.paper200)
     }
 }
+
+/// A grouped list's section heading as iOS draws one: a small, muted caption above the card, set
+/// apart from the rows a list-wide font would otherwise give it.
+struct SectionHeader: View {
+    private let title: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey) { self.title = title }
+
+    var body: some View {
+        Text(title).font(AppFont.labelLarge).foregroundStyle(Palette.inkMuted)
+    }
+}
+
+/// A row that leaves the app (Safari, Mail, iOS Settings), marked with a trailing arrow so it reads
+/// as tappable and as going elsewhere, where an in-app row carries a chevron.
+struct ExternalRow: View {
+    private let title: LocalizedStringKey
+    private let action: () -> Void
+
+    init(_ title: LocalizedStringKey, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(AppFont.bodySmall)
+                    .foregroundStyle(Palette.inkMuted)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityHint("Opens outside the app")
+    }
+}

@@ -38,7 +38,7 @@ struct HabitsView: View {
                         archivedRow(habit)
                     }
                 } header: {
-                    Text("Archived")
+                    SectionHeader("Archived")
                 } footer: {
                     Text("Archived habits keep their records and send no reminders.")
                         .font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
