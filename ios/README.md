@@ -64,7 +64,11 @@ policy, feedback by email and the licences). Every tab re-reads at midnight whil
   `AppButtonStyle` is the primary (ink), secondary (brass), tertiary (outlined) and ghost set, and
   `Toast` the snackbar. A text-size change while the app runs re-paints the bars already on screen
   (`AppChrome.refreshLiveBars`), since UIKit's appearance proxies reach only new bars. The Check-In action is brass-fill to check in and ink to check out; nothing
-  is ever red.
+  is ever red, and vermilion marks only errors (a name problem, a failed save or check-in). The
+  app-wide tint is ink, which is cream on the dark theme, so a system control that draws white
+  over its tint takes a colour of its own: the Reminders switch brass, a habit's swipe actions the
+  fixed `Palette.editAction`/`archiveAction`. Settings rows come from `SettingsLabel`/`ExternalRow`
+  under `SectionHeader`s, and corners from `Corner` (surface, tile, cell).
 - **`Live/`**: the open session's Live Activity (iOS rule 4) and the widget's redraw.
   `SessionActivity` starts it at check-in, renames it with the habit and ends it at any close,
   re-synced on every read of the record as the reminders are; it starts once per session per
@@ -109,7 +113,8 @@ policy, feedback by email and the licences). Every tab re-reads at midnight whil
 - **`Welcome/`**: first run, ordered by the shared `FirstRun.step`: the four-page welcome tour
   (Android's copy; the widget page says how to place the widget, since iOS gives an app no way to
   add one), then the naming step, then the notification ask over the app. `SeenPrompts` keeps
-  Android's `welcome_seen`, `notifications_asked` and `widget_page_seen`. An install that finished
+  Android's `welcome_seen`, `notifications_asked` and `widget_page_seen`, plus iOS's own
+  `habits_swipe_hint_seen`. An install that finished
   the tour before it held the widget page meets that page once, alone, when `FirstRun.widgetPageOwed`
   says so (two days holding a session of the shown habit, no widget placed), decided as the app comes
   to the front; a start that finds the widget placed ends the question.
@@ -123,7 +128,8 @@ policy, feedback by email and the licences). Every tab re-reads at midnight whil
   The Language row opens the app's page in iOS Settings, where iOS keeps the per-app
   language; iOS lists one there only while the device has more than one preferred language, so the
   row shows only then. No rating row until a listing exists.
-- **`Habits/`**: the Habits screen (tap a row to show it; swipe or long-press to edit or archive),
+- **`Habits/`**: the Habits screen (tap a row to show it; swipe or long-press to edit or archive; the first time it opens, the first
+  row slides aside once to show those actions, skipped under Reduce Motion and VoiceOver),
   the name editor with each habit's reminder (`ReminderFields`: on or off, iOS only, and the time,
   05:00 to 21:00), the first-run naming step, which sets the time too, and `habitSwitcher`, the top
   bar every tab carries. Rows state each habit's reminder time and nothing else.

@@ -14,6 +14,8 @@ final class GateUITests: XCTestCase {
     @MainActor
     private func launchBetweenSessions() throws -> XCUIApplication {
         let app = XCUIApplication()
+        // The Habits screen's one-time swipe hint would slide a row under the tests' taps.
+        app.launchArguments = ["-habits_swipe_hint_seen", "YES"]
         app.launch()
         finishTheTourIfShown(app)
         nameTheSeedHabitIfAsked(app)

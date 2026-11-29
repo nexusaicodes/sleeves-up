@@ -144,10 +144,12 @@ struct SectionHeader: View {
     }
 }
 
-/// A settings row's title led by its SF Symbol, in ink, as iOS settings rows are.
+/// A settings row's title led by its SF Symbol, in ink, as iOS settings rows are; dimmed while the
+/// row is disabled, since its explicit colour would otherwise override the system's dimming.
 struct SettingsLabel: View {
     private let title: LocalizedStringKey
     private let icon: String
+    @Environment(\.isEnabled) private var isEnabled
 
     init(_ title: LocalizedStringKey, icon: String) {
         self.title = title
@@ -158,9 +160,9 @@ struct SettingsLabel: View {
         Label {
             Text(title)
         } icon: {
-            Image(systemName: icon).foregroundStyle(Palette.ink)
+            Image(systemName: icon)
         }
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(Palette.ink.opacity(isEnabled ? 1 : 0.38))
     }
 }
 
@@ -193,4 +195,12 @@ struct ExternalRow: View {
         }
         .accessibilityHint("Opens outside the app")
     }
+}
+
+/// Corner radii, one per kind of shape: a raised surface holding content (cards, session rows,
+/// toasts, the gate's panel), a small action tile, and a calendar day cell.
+enum Corner {
+    static let surface: CGFloat = 16
+    static let tile: CGFloat = 12
+    static let cell: CGFloat = 8
 }

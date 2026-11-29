@@ -55,6 +55,7 @@ struct SleevesUpApp: App {
                                     .tabItem { Label("Settings", systemImage: "gearshape") }
                                     .tag(Tab.settings)
                             }
+                            .environment(prompts)
                             // A notification's request is acted on from Check-In.
                             .onChange(of: delegate.taps.pending, initial: true) { _, pending in
                                 if pending != nil { tab = .checkIn }

@@ -89,6 +89,7 @@ struct WelcomeView: View {
 }
 
 struct WelcomePageView: View {
+    @ScaledMetric(relativeTo: .largeTitle) private var symbolSize: CGFloat = 44
     let page: WelcomePage
 
     var body: some View {
@@ -96,7 +97,7 @@ struct WelcomePageView: View {
             Spacer()
             Group {
                 if let symbol = page.symbol {
-                    Image(systemName: symbol).font(.system(size: 44)).foregroundStyle(Palette.ink)
+                    Image(systemName: symbol).font(.system(size: symbolSize)).foregroundStyle(Palette.ink)
                 } else {
                     BrandMark(color: Palette.ink).frame(width: 52, height: 52)
                 }

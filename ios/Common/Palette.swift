@@ -46,6 +46,12 @@ enum Palette {
     static let startAction = (fill: brassFill, label: paper)
     static let stopAction = (fill: ink, label: paper)
 
+    /// A habit row's swipe actions. iOS draws their labels white whatever the theme, so the fills
+    /// are fixed deep tones (the light theme's teal and brass-fill) that hold white text in both;
+    /// archiving is not an error, so neither is vermilion.
+    static let editAction = Color(hex: 0x2C6A70)
+    static let archiveAction = Color(hex: 0x7F5F28)
+
     /// Three hues of equal weight for the start-time and sessions-per-day splits; never one hue at
     /// three strengths, which would rank them.
     static let descriptiveHues = [ink, brass, teal]

@@ -12,7 +12,8 @@ struct ReminderFields: View {
     var showsToggle = true
 
     var body: some View {
-        if showsToggle { Toggle("Reminders", isOn: $on) }
+        // Brass, not the app-wide ink tint: on the dark theme ink is cream, which swallows the white knob.
+        if showsToggle { Toggle("Reminders", isOn: $on).tint(Palette.brass) }
         if on || !showsToggle {
             DatePicker("Around", selection: time, in: ReminderText.allowedTimes, displayedComponents: .hourAndMinute)
         }

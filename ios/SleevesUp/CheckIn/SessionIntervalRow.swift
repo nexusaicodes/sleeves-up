@@ -33,7 +33,7 @@ struct SessionIntervalRow: View {
         .foregroundStyle(Palette.ink)
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Palette.paper200, in: RoundedRectangle(cornerRadius: 12))
+        .background(Palette.paper200, in: RoundedRectangle(cornerRadius: Corner.surface))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("sessionRow")
     }

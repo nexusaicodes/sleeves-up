@@ -67,7 +67,7 @@ struct PresenceGateView: View {
                 }
                 .padding(20)
                 .frame(maxWidth: .infinity)
-                .background(Palette.nightPaper.opacity(Self.scrimAlpha), in: RoundedRectangle(cornerRadius: 24))
+                .background(Palette.nightPaper.opacity(Self.scrimAlpha), in: RoundedRectangle(cornerRadius: Corner.surface))
             }
             .padding(16)
             .foregroundStyle(Palette.nightInk)

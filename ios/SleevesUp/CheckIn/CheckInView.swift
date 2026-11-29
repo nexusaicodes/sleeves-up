@@ -21,6 +21,7 @@ struct CheckInView: View {
     @State private var openHabits = false
     @State private var sessionsExpanded = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .title2) private var actionIconSize: CGFloat = 22
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum GateAction: Identifiable {
@@ -106,7 +107,7 @@ struct CheckInView: View {
             if store.hasEverTracked { gauge } else { welcome }
             if compact { Spacer().frame(height: 12) } else { Spacer(minLength: 12) }
             if let failure {
-                Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
+                Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
                     .multilineTextAlignment(.center)
                     .padding(.bottom, 12)
             }
@@ -232,7 +233,7 @@ struct CheckInView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: running ? "square.and.arrow.up" : "square.and.arrow.down")
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.system(size: actionIconSize, weight: .semibold))
                     .accessibilityHidden(true)
                 Text(actionLabel(running: running))
                     .font(AppFont.actionLabel)

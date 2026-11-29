@@ -53,12 +53,12 @@ struct HistoryView: View {
 
     private var monthStepper: some View {
         HStack {
-            Button { act { try history.previousMonth() } } label: { MonthArrow(systemName: "chevron.left") }
+            Button { act { try history.previousMonth() } } label: { MonthArrow(systemName: "chevron.backward") }
                 .accessibilityLabel("Previous month")
             Spacer()
             Text(HistoryText.monthYear(history.month)).font(AppFont.titleMedium).foregroundStyle(Palette.ink)
             Spacer()
-            Button { act { try history.nextMonth() } } label: { MonthArrow(systemName: "chevron.right") }
+            Button { act { try history.nextMonth() } } label: { MonthArrow(systemName: "chevron.forward") }
                 .accessibilityLabel("Next month")
                 .disabled(!history.hasNextMonth)
         }
@@ -140,7 +140,7 @@ private struct DayCell: View {
     let onTap: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 8)
+        let shape = RoundedRectangle(cornerRadius: Corner.cell)
         Button(action: onTap) {
             VStack(spacing: 2) {
                 Text(verbatim: "\(day.date.day)")
@@ -172,14 +172,16 @@ private struct DayCell: View {
     }
 }
 
-/// A month stepper's arrow at a 48-point target, shared by History and Reports.
+/// A month stepper's arrow at a 48-point target, shared by History and Reports. Its symbols are the
+/// backward and forward chevrons, which iOS mirrors under right to left.
 struct MonthArrow: View {
     let systemName: String
     @Environment(\.isEnabled) private var isEnabled
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 17
 
     var body: some View {
         Image(systemName: systemName)
-            .font(.system(size: 17, weight: .semibold))
+            .font(.system(size: size, weight: .semibold))
             .foregroundStyle(Palette.ink.opacity(isEnabled ? 1 : 0.38))
             .frame(width: 48, height: 48)
             .contentShape(Rectangle())

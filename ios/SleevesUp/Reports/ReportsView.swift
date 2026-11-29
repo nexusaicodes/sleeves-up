@@ -64,13 +64,13 @@ struct ReportsView: View {
             }
             .pickerStyle(.segmented)
             HStack {
-                Button { act { try reports.previousMonth() } } label: { MonthArrow(systemName: "chevron.left") }
+                Button { act { try reports.previousMonth() } } label: { MonthArrow(systemName: "chevron.backward") }
                     .accessibilityLabel("Previous month")
                     .disabled(reports.isAllTime)
                 Spacer()
                 Text(ReportText.scopeLabel(reports.scope)).font(AppFont.titleMedium).foregroundStyle(Palette.ink)
                 Spacer()
-                Button { act { try reports.nextMonth() } } label: { MonthArrow(systemName: "chevron.right") }
+                Button { act { try reports.nextMonth() } } label: { MonthArrow(systemName: "chevron.forward") }
                     .accessibilityLabel("Next month")
                     .disabled(!reports.hasNextMonth)
             }
@@ -144,7 +144,7 @@ private struct ReportCard<Content: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.paper200, in: RoundedRectangle(cornerRadius: 16))
+        .background(Palette.paper200, in: RoundedRectangle(cornerRadius: Corner.surface))
     }
 }
 
@@ -345,8 +345,12 @@ private struct Legend: View {
 private struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
 
+    /// Tinted ink by hand: SwiftUI's tint does not reach a UIKit controller, which would draw its
+    /// controls in system blue.
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        controller.view.tintColor = Palette.UI.ink
+        return controller
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
