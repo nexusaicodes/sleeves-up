@@ -73,6 +73,25 @@ class TimeSourceTest {
         assertEquals(listOf(day2), seen)
         job.cancel()
     }
+
+    @Test
+    fun `a day that moves back is followed`() = runTest {
+        // A westward zone change or a clock set back: the rollover flow still holds the later day
+        // while the wall clock reads the earlier one, which is the day a check-in is recorded under.
+        val time = FakeTimeSource(now = 0L, date = day2)
+        val refresh = MutableStateFlow(0)
+        val seen = mutableListOf<LocalDate>()
+
+        val job = launch { time.dayTrigger(refresh).toList(seen) }
+        runCurrent()
+
+        time.wallClockDay = day1
+        refresh.value++
+        runCurrent()
+
+        assertEquals(listOf(day2, day1), seen)
+        job.cancel()
+    }
 }
 
 /**

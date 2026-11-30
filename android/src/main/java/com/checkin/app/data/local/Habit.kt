@@ -10,8 +10,8 @@ import com.checkin.app.data.HabitFacts
  * One habit: a record of its own, kept apart from every other habit's.
  *
  * **[uuid] is the habit's permanent identity, and [id] is not.** The row id is what sessions point
- * at, and it restarts on a fresh `_app` — the destructive fallback rebuilds one — while `nudges.db`
- * and `reminder_prefs` survive. Anything keyed outside this database is therefore keyed on [uuid]:
+ * at, and it restarts whenever `_app` is created anew, while `nudges.db` and `reminder_prefs` can
+ * survive. Anything keyed outside this database is therefore keyed on [uuid]:
  * the reminder time, the nudge ledger and (through [channelId]) the notification channel. A rebuilt
  * `_app` can then orphan a key, which matches nothing; it can never hand one habit's state to another.
  *

@@ -24,9 +24,16 @@ final class LocalizationTests: XCTestCase {
         let bundle = try arabicBundle()
         let h = 2, m = 5, s = 3
         XCTAssertEqual(String(localized: "\(h)h \(m)m", bundle: bundle, locale: arabicLatin), "2 س 5 د")
-        XCTAssertEqual(String(localized: "\(m)m", bundle: bundle, locale: arabicLatin), "5 د")
         XCTAssertEqual(String(localized: "\(m)m \(s)s", bundle: bundle, locale: arabicLatin), "5 د 3 ث")
-        XCTAssertEqual(String(localized: "\(h)h \(m)m \(s)s", bundle: bundle, locale: arabicLatin), "2 س 5 د 3 ث")
+    }
+
+    /// The figures are the shared `DurationParts`, so these are the strings Android's
+    /// `TimeFormatTest` pins for the same durations.
+    func testDurationsMatchAndroid() {
+        XCTAssertEqual(SessionText.short(45 * 60_000), "0h 45m")
+        XCTAssertEqual(SessionText.short(3_600_000), "1h 0m")
+        XCTAssertEqual(SessionText.live(45 * 60_000), "45m 0s")
+        XCTAssertEqual(SessionText.live(3_605_000), "1h 0m")
     }
 
     func testArabicCountsTakeEveryPluralForm() throws {

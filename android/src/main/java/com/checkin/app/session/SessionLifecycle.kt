@@ -186,7 +186,7 @@ class SessionLifecycle(
         val silent = count > 1
         val firedAt = timeSource.nowMillis()
 
-        if (!notifier.show(reminderSpec(silent))) return@withLock refused(firedAt)
+        if (!notifier.show(sessionReminderSpec(silent))) return@withLock refused(firedAt)
 
         alarms.remindersSent = count
 
@@ -274,9 +274,9 @@ class SessionLifecycle(
         return Outcome.Refused
     }
 
-    private fun reminderSpec(silent: Boolean) = NotificationSpec(
+    private fun sessionReminderSpec(silent: Boolean) = NotificationSpec(
         id = NotificationIds.SESSION_REMINDER,
-        channelId = NotificationChannels.REMINDER,
+        channelId = NotificationChannels.SESSION_REMINDER,
         title = strings.get(R.string.reminder_title),
         body = strings.get(R.string.reminder_text),
         actions = listOf(

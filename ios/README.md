@@ -16,6 +16,12 @@ not opened; and the open session's Live Activity on the Lock Screen and in the D
 whose Check Out opens the gate; and the home-screen widget, which opens the gate or the habit
 picker; and Settings, with the Habits link and About (version, what the app collects, the privacy
 policy, feedback by email and the licences). Every tab re-reads at midnight while the app is open.
+It runs on iPhone in portrait and on iPad in every orientation, where each screen is held to a
+readable width (`readableWidth`, Android's 600) and History puts the day's sessions in a second
+pane when the window is wider than tall; the gate's preview turns with the device. A store whose
+read fails says so on its tab (`readFailed`) and is read again on the next switch or return.
+Both bundles carry a privacy manifest (`PrivacyInfo.xcprivacy`): no tracking, no collected data,
+and the reasons for the defaults and file-timestamp reads.
 
 - **`Record/`**: the record, a [GRDB](https://github.com/groue/GRDB.swift) SQLite database with the
   Android app's `sessions` and `app_state` tables and `habits` columns (less Android's `channel_id`),
@@ -82,12 +88,16 @@ policy, feedback by email and the licences). Every tab re-reads at midnight whil
   **`SleevesUpWidgets/`**, the widget extension, draws it: the habit, a clock the system counts up
   from check-in and stops at the session's midnight, and Check Out, a `sleevesup://session/check-out`
   link that opens the gate, recorded as `ClosedBy.TIMER_NOTIFICATION` (the Live Activity is iOS's
-  timer notification). The scheme is registered in `SleevesUpInfo.plist`; whoever opens a
-  `sleevesup://` link gets only the gate or the picker.
+  timer notification). The scheme is registered in `SleevesUpInfo.plist`, so any app can open it:
+  the widget and the Live Activity sign their links with a per-install key (`LinkKey`, kept in the
+  app group), and the app ignores a link without it. Every gate says what it will write ("Check out
+  of Gym") and is dismissed when the app returns after the shared `REQUEST_EXPIRY_MS`, as is a tap
+  nobody answered.
   The extension also holds **the home-screen widget** (iOS rule 5), which states `WidgetFace` and
   never a figure: "Check in to <name>" for one active habit, "Check In" for several, "Check out of
   <name>" while a session is open, with the mark at full colour. It reads the record read-only from
-  the app group's container and holds one entry; the app asks it to redraw (`WidgetRedraw`)
+  the app group's container and holds one entry, plus one at an open session's day boundary
+  (`OpenSessionBoundary`), from which it draws the session closed; the app asks it to redraw (`WidgetRedraw`)
   whenever the open session or the active habits' names change, and after background refresh.
   Its tap, `sleevesup://widget/tap`, is routed in the app by the shared `TapRouting.forWidget`
   from the rows at the tap: the gate for the open session's check-out (recorded as
@@ -158,12 +168,16 @@ rather than edit them.
 ## Building and running the app
 
 Needs a Mac with Xcode, an iOS simulator runtime (`xcodebuild -downloadPlatform iOS`) and
-[XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). The Xcode project is
-generated from `project.yml` and is not checked in:
+[XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.48.0 (`brew install xcodegen`; CI pins that
+release by hash). The Xcode project is generated from `project.yml` and is not checked in. GRDB is
+pinned to a revision by `Package.resolved` here, copied into the generated project so Xcode resolves
+nothing else (after a deliberate GRDB bump, copy the new file back):
 
 ```bash
 cd ios
 xcodegen generate          # writes SleevesUp.xcodeproj
+mkdir -p SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+cp Package.resolved SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 open SleevesUp.xcodeproj   # then Run, or build and test from the command line:
 xcodebuild -project SleevesUp.xcodeproj -scheme SleevesUp \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test
@@ -177,7 +191,9 @@ week start, Reports' window ending at yesterday until today is checked out of, p
 Month / All time steps, the exported file's name and bytes, the session reminders' instants,
 sound and clearing, the Live Activity's start, rename, end and once-per-session-per-install rule, the widget's faces, the first-run prompts, the feedback draft and the bundled licence texts, the celebration's day figures and settle, and the habit reminders' plan, replan after a check-in and settled wording,
 against a fake notification center, and each habit's reminder settings. `NudgeCatalogTests` reads Android's `NudgeCatalog.kt` and
-`strings.xml` from the repository and fails if the iOS copy drifts from them. `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
+`strings.xml` from the repository and fails if the iOS copy drifts from them, and
+`RecordSchemaParityTests` reads the schema Android's Room exports (`android/schemas/`) and fails if
+the record's tables, columns, defaults or indexes drift from it. `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
 habit when they are owed. Six tests run every time: the welcome tour paging through to the app, Settings showing the licences, the gate offering device unlock with **Not now** writing nothing,
 creating a habit, switching to it and archiving it, History stepping back a month and showing a
 tapped day, and Reports switching between Month and All time and opening the share sheet over an

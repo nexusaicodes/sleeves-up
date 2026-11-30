@@ -20,6 +20,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      # The wrapper jar is checked in and runs first; this fails on one that is not Gradle's own.
+      - name: Validate the Gradle wrapper
+        uses: gradle/actions/wrapper-validation@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
 
       # The Gradle daemon is pinned to a JetBrains-vendor JDK 21
       # (gradle/gradle-daemon-jvm.properties). Install JBR 21 so daemon toolchain
@@ -105,3 +111,82 @@ jobs:
             shared/build/reports/detekt
             shared/build/reports/ktlint
           if-no-files-found: ignore
+
+  # Whether the change reaches the iOS app or the shared code it links, which the iOS job builds.
+  # A plain diff rather than a paths action: only GitHub's and verified creators' actions may run.
+  ios-changes:
+    name: Detect iOS-relevant changes
+    runs-on: ubuntu-latest
+    outputs:
+      ios: ${{ steps.diff.outputs.ios }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null \
+            || git diff --name-only "$BASE" HEAD \
+              | grep -qE '^(shared/|ios/|gradle/|\.github/workflows/|android/schemas/|build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties)'; then
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ios=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # The shared code's tests built for iOS, and the iOS app's unit tests, on a simulator. Advisory
+  # until it has run green for a while: it is not a required check, and a skipped run passes.
+  # The UI tests stay local (ios/README.md), since they keep state between runs.
+  ios:
+    name: iOS shared tests and app tests
+    needs: ios-changes
+    if: needs.ios-changes.outputs.ios == 'true'
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      XCODEGEN_SHA256: 620c9f0dc10849f94728ab5df52d225ebab8187439dd6fee1925e59e80dff892
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Validate the Gradle wrapper
+        uses: gradle/actions/wrapper-validation@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+
+      - name: Set up JetBrains Runtime 21
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: jetbrains
+          java-version: '21'
+          cache: gradle
+
+      # The Xcode the project is linked with locally (CLAUDE.md), inside Kotlin's tested range.
+      - name: Select Xcode 26.3
+        run: sudo xcode-select -s /Applications/Xcode_26.3.app
+
+      - name: Run the shared tests on an iOS simulator
+        run: >-
+          ./gradlew --stacktrace
+          -Dorg.gradle.java.installations.paths="$JAVA_HOME"
+          :shared:iosSimulatorArm64Test
+
+      # XcodeGen 2.48.0's release, checked against its recorded hash.
+      - name: Install XcodeGen
+        run: |
+          curl -sSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.48.0/xcodegen.zip
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+
+      # The committed Package.resolved pins GRDB's revision; resolving anything else fails.
+      - name: Generate the project and run the app's unit tests
+        working-directory: ios
+        run: |
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+          mkdir -p SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+          cp Package.resolved SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+          xcodebuild -project SleevesUp.xcodeproj -scheme SleevesUp \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+            -disableAutomaticPackageResolution \
+            -only-testing:SleevesUpTests test

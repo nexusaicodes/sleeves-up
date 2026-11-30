@@ -53,6 +53,15 @@
             </intent-filter>
         </activity>
 
+        <!-- The only door a tap from a notification or the widget comes through. Not exported, so no
+             other app can start it, and MainActivity acts on tap extras only when it was started
+             through this alias. Its name is frozen: posted notifications and placed widgets hold
+             PendingIntents naming it. -->
+        <activity-alias
+            android:name=".TapEntry"
+            android:targetActivity=".MainActivity"
+            android:exported="false" />
+
         <service
             android:name=".service.CheckInService"
             android:enabled="true"
@@ -107,7 +116,8 @@
 
         <!-- The home-screen widget. Exported because the system delivers APPWIDGET_UPDATE to it; all
              an update can do is redraw the widget from the database. Its tap is an explicit intent to
-             MainActivity, never a deep link, so nothing else can open the gate through it. The class
+             the unexported TapEntry alias, never a deep link, so nothing else can open the gate
+             through it. The class
              path is frozen: a placed widget names it, and a move takes it off every home screen. -->
         <receiver
             android:name=".widget.CheckInWidgetProvider"

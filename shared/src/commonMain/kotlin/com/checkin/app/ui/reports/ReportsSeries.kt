@@ -19,10 +19,10 @@ import kotlinx.datetime.yearMonth
 const val DAILY_WINDOW_DAYS = 30
 
 /** A day's worked time, for the daily-hours chart. */
-data class DayPoint(val date: LocalDate, val workedMs: Long)
+data class DayPoint(val date: LocalDate, val durationMs: Long)
 
 /** A month's worked time, for the monthly-totals chart. */
-data class MonthPoint(val month: YearMonth, val workedMs: Long)
+data class MonthPoint(val month: YearMonth, val durationMs: Long)
 
 /**
  * The days plotted by the daily chart, gap-filled: a day without sessions is emitted as a real

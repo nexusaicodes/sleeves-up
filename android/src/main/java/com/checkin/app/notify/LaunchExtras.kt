@@ -1,5 +1,8 @@
 package com.checkin.app.notify
 
+import android.content.Context
+import android.content.Intent
+
 /**
  * The extras a notification or the home-screen widget sets on its tap intent to tell
  * [com.checkin.app.MainActivity] what the user was answering: a boolean per action, each of which opens
@@ -7,9 +10,20 @@ package com.checkin.app.notify
  * `notify/` rather than `nudge/`: see the tree map in [Notifier].
  *
  * `MainActivity.handlePresenceIntent` consumes whichever is set and clears it, so an Activity
- * recreation cannot replay a tap the user has already answered.
+ * recreation cannot replay a tap the user has already answered. It reads them only from an intent
+ * started through [TAP_ENTRY], which no other app can start.
  */
 object LaunchExtras {
+
+    /**
+     * The unexported activity alias every tap intent targets. `MainActivity` itself is exported as the
+     * launcher, so extras arriving there directly could come from any app. Frozen: a posted
+     * notification or a placed widget holds a PendingIntent naming it.
+     */
+    const val TAP_ENTRY = "com.checkin.app.TapEntry"
+
+    /** An explicit intent to [TAP_ENTRY], for a tap's extras to ride on. */
+    fun tapIntent(context: Context): Intent = Intent().setClassName(context, TAP_ENTRY)
 
     /**
      * Set by the ongoing timer notification's Check Out action. Checks the active session out once

@@ -45,6 +45,29 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertEqual(store.openSession?.habitId, RecordDatabase.seedHabitId)
     }
 
+    /// The row is written once the write returns; a re-read failing after it (the widget holding
+    /// the file past the busy timeout) is a read failure, never a failed save.
+    func testACheckInWhoseReReadFailsStillReportsTheWrite() throws {
+        nowMs = utcJun15At0900
+        let database = try RecordDatabase.openInMemory(nowMs: 0)
+        let store = SessionStore(
+            database: database,
+            zones: SessionZones(defaults: defaults),
+            now: { [unowned self] in Clock.date(ms: self.nowMs) },
+            zone: { [unowned self] in self.zone }
+        )
+        try database.write { try $0.execute(sql: "ALTER TABLE habits RENAME TO habits_hidden") }
+
+        XCTAssertEqual(try store.checkIn(), .opened)
+        XCTAssertTrue(store.readFailed)
+        let opened = try database.read { try SessionRow.fetchOne($0, sql: "SELECT * FROM sessions WHERE stopped_at IS NULL") }
+        let id = try XCTUnwrap(opened?.id)
+        XCTAssertEqual(OpenSessionBoundary.at(sessionId: id), Clock.date(ms: utcJun16Midnight))
+
+        XCTAssertNotNil(try store.checkOut())
+        XCTAssertNil(OpenSessionBoundary.at(sessionId: id))
+    }
+
     func testHasEverTrackedFollowsTheShownHabitsSessions() throws {
         nowMs = utcJun15At0900
         let store = try makeStore()

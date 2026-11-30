@@ -51,7 +51,7 @@ data class ReportsUiState(
     val showedUpDays: Int = 0,
     val missedDays: Int = 0,
     /** Worked time over the scope, stated as a total and compared to nothing. */
-    val totalWorkedMs: Long = 0L,
+    val totalDurationMs: Long = 0L,
     val totalSessions: Int = 0,
     /**
      * Worked time per *tracked* day — missed days stay in the denominator.
@@ -181,7 +181,7 @@ class ReportsViewModel(
                 totalDays = figures.totalDays,
                 showedUpDays = figures.showedUpDays,
                 missedDays = figures.missedDays,
-                totalWorkedMs = figures.totalWorkedMs,
+                totalDurationMs = figures.totalDurationMs,
                 totalSessions = figures.totalSessions,
                 avgDailyMs = figures.avgDailyMs,
                 avgSessionsPerDay = figures.avgSessionsPerDay,

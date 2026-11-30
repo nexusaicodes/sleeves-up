@@ -9,9 +9,12 @@ import SwiftUI
 /// cannot look; and it is never a dead end. A pass plays the shared confirmation (the viewfinder
 /// closing, the brand mark settling in it, a success haptic) before handing back. With no passcode set, iOS gives an app no way to open
 /// passcode settings, so the fallback says where to set one (iOS rule 6). **Not now** always leaves
-/// with nothing written.
+/// with nothing written. The gate is titled with what it will write, and a gate left for longer than
+/// the shared `REQUEST_EXPIRY_MS` is dismissed when the app comes back, as Android's is.
 struct PresenceGateView: View {
 
+    /// The action and the habit it writes to, in the Check-In button's words.
+    let title: String
     let onPassed: () -> Void
     let onDismiss: () -> Void
 
@@ -23,6 +26,7 @@ struct PresenceGateView: View {
     /// Where the viewfinder holds once the pass is shown: the face as it was then.
     @State private var lockedFace: CGRect?
     @State private var startedAt = Date()
+    @State private var openedAtMs = Clock.nowMs(Date())
     @State private var searchTimedOut = false
     @State private var usingDeviceUnlock = false
     @State private var passed: Pass?
@@ -64,6 +68,9 @@ struct PresenceGateView: View {
                 }
                 Spacer()
                 VStack(spacing: 16) {
+                    Text(title)
+                        .font(AppFont.titleMedium)
+                        .multilineTextAlignment(.center)
                     if needsPasscode {
                         passcodeHelp
                     } else {
@@ -82,6 +89,7 @@ struct PresenceGateView: View {
                 .padding(20)
                 .frame(maxWidth: .infinity)
                 .background(Palette.nightPaper.opacity(Self.scrimAlpha), in: RoundedRectangle(cornerRadius: Corner.surface))
+                .readableWidth()
             }
             .padding(16)
             .foregroundStyle(Palette.nightInk)
@@ -98,8 +106,15 @@ struct PresenceGateView: View {
             passed = .face
         }
         .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            // The unlock prompt itself leaves and returns to active, and its answer is never stale.
+            if !usingDeviceUnlock, passed == nil,
+               rules.isStale(raisedAtMs: openedAtMs, nowMs: Clock.nowMs(Date())) {
+                onDismiss()
+                return
+            }
             // Back from Settings: a passcode set there makes device unlock available.
-            if phase == .active, needsPasscode, DeviceUnlock.isAvailable() { needsPasscode = false }
+            if needsPasscode, DeviceUnlock.isAvailable() { needsPasscode = false }
         }
     }
 

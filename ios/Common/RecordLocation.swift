@@ -10,6 +10,10 @@ enum RecordLocation {
 
     static let fileName = "record.sqlite"
 
+    /// How long a connection waits on another's lock before failing: the app writes while the widget
+    /// may be reading, and an immediate failure there would turn a passed gate into a lost write.
+    static let busyTimeout: TimeInterval = 2
+
     /// SQLite's files beside a database: a rollback journal left by an interrupted write, or a
     /// write-ahead log and its index. Each belongs to the database and moves with it.
     static let sidecarSuffixes = ["-journal", "-wal", "-shm"]

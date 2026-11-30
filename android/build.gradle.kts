@@ -129,6 +129,12 @@ android {
     }
 }
 
+// Room writes each `_app` and `nudges.db` version's schema here, committed so a schema change shows
+// in review and `AppDatabaseSchemaTest` can hold the migration SQL to it.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     // Core
     implementation(project(":shared"))
@@ -368,6 +374,16 @@ tasks.register("verifyLicenseCoverage") {
     val stamp = layout.buildDirectory.file("reports/licenseCoverage.txt")
     inputs.file(source)
     inputs.dir(fonts)
+    // The resolved modules, not their jars: a changed dependency anywhere in the graph re-runs the
+    // check, where without it a local run could stay UP-TO-DATE on a classpath it never saw.
+    inputs.property(
+        "resolvedModules",
+        classpath.map { configuration ->
+            configuration.incoming.resolutionResult.allComponents
+                .mapNotNull { (it.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier)?.displayName }
+                .sorted()
+        },
+    )
     // Gradle only skips a task that declares both inputs and outputs, and resolving the release
     // classpath is not cheap — it is the dependency resolution deliberately kept out of
     // staticAnalysis. Without a declared output the inputs above buy nothing and every `check`
@@ -462,18 +478,20 @@ tasks.register("verifyLicenseCoverage") {
     }
 }
 
-// CLAUDE.md is the tree's map, and the way it goes wrong is mechanical: a file is added, renamed or
-// moved and the prose keeps the old name, or a new file never earns a line. That is checked rather
-// than re-read. Only the file-name half is automated: what a file *does* is prose and stays human,
-// exactly as with the licence list.
+// CLAUDE.md, with the docs/ pages its Gotchas index points to, is the tree's map, and the way it
+// goes wrong is mechanical: a file is added, renamed or moved and the prose keeps the old name, or a
+// new file never earns a line. That is checked rather than re-read. Only the file-name half is
+// automated: what a file *does* is prose and stays human, exactly as with the licence list.
 val docMapFile: RegularFile = rootProject.layout.projectDirectory.file("CLAUDE.md")
+val docPages = rootProject.fileTree("docs") { include("*.md") }
 
 tasks.register("verifyDocMap") {
     group = "verification"
     description =
-        "Fails if CLAUDE.md and the main sources disagree, or a comment names a gone member of a project type."
+        "Fails if CLAUDE.md or docs/ and the main sources disagree, or a comment names a gone member of a project type."
 
     val doc = docMapFile
+    val pages = docPages
     // The app's main sources and :shared's common ones are one map: a type moved into :shared is
     // still the app's code, so it is documented, path-checked and member-checked like any other.
     val mainSources = listOf(
@@ -489,15 +507,17 @@ tasks.register("verifyDocMap") {
     val stamp = layout.buildDirectory.file("reports/docMap.txt")
     val buildScript = layout.projectDirectory.file("build.gradle.kts")
     inputs.file(doc)
+    inputs.files(pages)
     mainSources.forEach { inputs.dir(it) }
     testSources.forEach { inputs.dir(it) }
     inputs.file(buildScript)
     outputs.file(stamp)
 
     doLast {
-        val text = doc.asFile.readText()
+        val text = (listOf(doc.asFile) + pages.files.sorted()).joinToString("\n") { it.readText() }
         // Bare-word match, so a name counts however the prose wraps it in backticks or punctuation.
-        val words = Regex("""[A-Za-z_][A-Za-z0-9_]*""").findAll(text).map { it.value }.toSet()
+        // CLAUDE.md alone: a file's line belongs in Key Source Paths, not in a docs/ page.
+        val words = Regex("""[A-Za-z_][A-Za-z0-9_]*""").findAll(doc.asFile.readText()).map { it.value }.toSet()
 
         fun ktFilesUnder(root: Directory) = root.asFile.walkTopDown().filter { it.isFile && it.extension == "kt" }
 
@@ -516,7 +536,7 @@ tasks.register("verifyDocMap") {
             .map { it.relativeTo(rootProject.layout.projectDirectory.asFile).path }
             .sorted()
         check(undocumented.isEmpty()) {
-            "These files exist but CLAUDE.md never names them:\n" +
+            "These files exist but CLAUDE.md does not name them:\n" +
                 undocumented.joinToString("\n") { "  - $it" } +
                 "\n\nAdd each to the Key Source Paths list with a phrase saying what it holds. A file " +
                 "the map omits is one a newcomer can only find by grepping for something they cannot name."
@@ -533,7 +553,7 @@ tasks.register("verifyDocMap") {
                 layout.projectDirectory.file(path).asFile.exists()
         }.sorted()
         check(dangling.isEmpty()) {
-            "CLAUDE.md names these files, and none of them exists:\n" +
+            "CLAUDE.md or docs/ names these files, and none of them exists:\n" +
                 dangling.joinToString("\n") { "  - $it" } +
                 "\n\nA rename updates both ends, or the map sends a reader somewhere empty."
         }
@@ -576,7 +596,7 @@ tasks.register("verifyDocMap") {
                 "symbol they cannot grep for."
         }
 
-        val summary = "Doc map: ${sourceFiles.size} main sources all named in CLAUDE.md, " +
+        val summary = "Doc map: ${sourceFiles.size} main sources all named in CLAUDE.md or docs/, " +
             "${namedPaths.size} explicit paths all resolve, ${topLevelTypes.size} project types " +
             "with no stale member references."
         logger.lifecycle(summary)

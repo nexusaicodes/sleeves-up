@@ -64,7 +64,7 @@ final class ReportsStoreTests: XCTestCase {
         XCTAssertEqual(figures.totalDays, 5, "the 10th to the 14th")
         XCTAssertEqual(figures.showedUpDays, 1)
         XCTAssertEqual(figures.missedDays, 4)
-        XCTAssertEqual(figures.totalWorkedMs, hour)
+        XCTAssertEqual(figures.totalDurationMs, hour)
         XCTAssertEqual(figures.startBuckets[StartBucket.morning]?.int32Value, 1)
 
         nowMs += 2 * hour
@@ -73,7 +73,7 @@ final class ReportsStoreTests: XCTestCase {
         figures = try XCTUnwrap(reports.figures)
         XCTAssertEqual(figures.totalDays, 6)
         XCTAssertEqual(figures.showedUpDays, 2)
-        XCTAssertEqual(figures.totalWorkedMs, 3 * hour)
+        XCTAssertEqual(figures.totalDurationMs, 3 * hour)
         XCTAssertEqual(figures.dailySeries.count, 6)
     }
 

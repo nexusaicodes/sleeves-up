@@ -9,8 +9,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private const val SECONDS_PER_MINUTE = 60L
-private const val MINUTES_PER_HOUR = 60L
-private const val SECONDS_PER_HOUR = SECONDS_PER_MINUTE * MINUTES_PER_HOUR
 
 /**
  * Single source of truth for time/duration formatting used across service, view-models and screens.
@@ -32,26 +30,17 @@ private const val SECONDS_PER_HOUR = SECONDS_PER_MINUTE * MINUTES_PER_HOUR
  */
 object TimeFormat {
 
-    /**
-     * Live elapsed for a running clock: "0m 0s" through "59m 59s", then "1h 0m" onward. Seconds are
-     * what make a just-started session visibly move; past the hour they are noise, and the minute is
-     * the unit everything else in the app reports in.
-     */
-    fun durationLive(millis: Long, patterns: TimePatterns): String {
-        val totalSeconds = millis.coerceAtLeast(0L) / MILLIS_PER_SECOND
-        val hours = totalSeconds / SECONDS_PER_HOUR
-        return if (hours > 0) {
-            fill(patterns.hoursMinutes, hours, (totalSeconds % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE)
-        } else {
-            fill(patterns.minutesSeconds, totalSeconds / SECONDS_PER_MINUTE, totalSeconds % SECONDS_PER_MINUTE)
-        }
-    }
+    /** Live elapsed for a running clock, by [DurationParts.live]: "59m 59s", then "1h 0m". */
+    fun durationLive(millis: Long, patterns: TimePatterns): String = fill(DurationParts.live(millis), patterns)
 
-    /** Compact duration as "Hh Mm" (e.g. a daily total). */
-    fun durationShort(millis: Long, patterns: TimePatterns): String {
-        val totalMinutes = millis / MILLIS_PER_MINUTE
-        return fill(patterns.hoursMinutes, totalMinutes / MINUTES_PER_HOUR, totalMinutes % MINUTES_PER_HOUR)
-    }
+    /** Compact duration as "Hh Mm" (e.g. a daily total), by [DurationParts.short]. */
+    fun durationShort(millis: Long, patterns: TimePatterns): String = fill(DurationParts.short(millis), patterns)
+
+    private fun fill(parts: DurationParts, patterns: TimePatterns): String = fill(
+        if (parts.hoursAndMinutes) patterns.hoursMinutes else patterns.minutesSeconds,
+        parts.first,
+        parts.second,
+    )
 
     /** Wall-clock time of an epoch-millis instant in the device zone (e.g. "09:05 am"). */
     fun clock(epochMillis: Long, patterns: TimePatterns): String = Instant.ofEpochMilli(epochMillis)

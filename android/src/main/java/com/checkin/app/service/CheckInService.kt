@@ -260,7 +260,7 @@ class CheckInService : Service() {
         reconcileJob = null
         isRunning = false
         clearState()
-        cancelReminderNotification()
+        cancelSessionReminder()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -315,7 +315,7 @@ class CheckInService : Service() {
         chronometerBase = chronometerBase(),
     )
 
-    private fun cancelReminderNotification() {
+    private fun cancelSessionReminder() {
         notifier.cancel(NotificationIds.SESSION_REMINDER)
     }
 

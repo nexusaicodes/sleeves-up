@@ -40,7 +40,9 @@ enum RecordDatabase {
 
     /// The record at `path`, created and migrated on first open.
     static func open(path: String, nowMs: Int64) throws -> DatabaseQueue {
-        let queue = try DatabaseQueue(path: path)
+        var configuration = Configuration()
+        configuration.busyMode = .timeout(RecordLocation.busyTimeout)
+        let queue = try DatabaseQueue(path: path, configuration: configuration)
         try migrate(queue, nowMs: nowMs)
         return queue
     }

@@ -23,7 +23,7 @@ struct SessionLiveActivity: Widget {
                 }
                 .foregroundStyle(Palette.ink)
                 Spacer()
-                Link(destination: SessionActivityLink.checkOut) {
+                Link(destination: LinkKey.signed(SessionActivityLink.checkOut)) {
                     Text(SessionActivityText.checkOut)
                         .font(.callout.weight(.semibold))
                         .padding(.horizontal, 16)
@@ -49,7 +49,7 @@ struct SessionLiveActivity: Widget {
                     HStack {
                         Text(SessionActivityText.title(context.state.habitName)).lineLimit(1)
                         Spacer()
-                        Link(SessionActivityText.checkOut, destination: SessionActivityLink.checkOut)
+                        Link(SessionActivityText.checkOut, destination: LinkKey.signed(SessionActivityLink.checkOut))
                             .font(.callout.weight(.semibold))
                             .foregroundStyle(Palette.nightInk)
                     }

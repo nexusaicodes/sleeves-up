@@ -51,13 +51,15 @@ that can change a notification before it is shown only in terms of remote (push)
 and this app sends none.
 
 **Decision.** Close the session the next time any of the app's code runs: launch, return to the
-foreground, a background refresh, or a widget or Live Activity timeline request. Stamp it with
+foreground, or a background refresh. Stamp it with
 `SessionSchedule.dayBoundaryOf`, which is already shared and tested on iOS. The stored record is
 **identical** to Android's: same stop instant, same `DAY_BOUNDARY` ending. The zone rule is the same
 too: use the zone the session was checked in under.
 
-**What it costs.** Until code runs, the row is open, so anything showing session state from stored
-data (a widget, a Live Activity) shows it as open past midnight. It also means the check-in screen
+**What it costs.** Until code runs, the row is open. The widget, which only reads and links no
+shared code, is handed the open session's boundary by the app (`OpenSessionBoundary`, in the app
+group) and draws the session closed from then on; a Live Activity stops its clock at the same
+instant. It also means the check-in screen
 must close it before drawing, never draw an open session from yesterday first.
 
 ## 3. Reminders that decide when they fire

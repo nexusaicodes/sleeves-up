@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
-import com.checkin.app.MainActivity
 import com.checkin.app.R
 
 /**
@@ -78,7 +77,7 @@ class NotificationFactory(private val context: Context) {
      * nudge distinct data, are what keeps them apart.
      */
     private fun launchIntent(requestCode: Int, launchExtra: String?, habitUuid: String? = null): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java).apply {
+        val intent = LaunchExtras.tapIntent(context).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             launchExtra?.let { putExtra(it, true) }
             habitUuid?.let {

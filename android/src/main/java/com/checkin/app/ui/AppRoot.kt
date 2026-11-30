@@ -30,6 +30,7 @@ import com.checkin.app.ui.navigation.AppNavScaffold
 import com.checkin.app.ui.presence.PresenceCheckSignal
 import com.checkin.app.ui.presence.PresenceCheckSignal.Reason
 import com.checkin.app.ui.presence.PresenceGate
+import com.checkin.app.ui.presence.gateTitle
 import com.checkin.app.ui.update.ForfeitUpdateCheck
 import com.checkin.app.ui.update.UpdateCheckTurn
 import com.checkin.app.ui.welcome.FirstRun
@@ -156,7 +157,14 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
             // it is reachable by touch, accessibility focus, or the camera. Back dismisses the
             // gate rather than the (absent) host.
             BackHandler { PresenceCheckSignal.clear() }
+            val checkingIn = gateRequest.reason == Reason.CHECK_IN
+            val gateHabit = if (checkingIn) {
+                habits.active.firstOrNull { it.habit.id == gateRequest.habitId }?.habit
+            } else {
+                habits.running
+            }
             PresenceGate(
+                title = gateTitle(checkingOut = !checkingIn, habitName = gateHabit?.name),
                 onAuthSuccess = onGatePassed,
                 onDismiss = { PresenceCheckSignal.clear() },
             )

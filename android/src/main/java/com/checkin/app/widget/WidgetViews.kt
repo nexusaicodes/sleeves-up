@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
-import com.checkin.app.MainActivity
 import com.checkin.app.R
 import com.checkin.app.notify.LaunchExtras
 
@@ -70,11 +69,12 @@ object WidgetViews {
     /**
      * One intent whatever the face: "the widget was tapped", and nothing about what it showed. What
      * the tap opens is decided in `MainActivity` from the rows at that moment, so a face that has not
-     * caught up with a change still routes correctly. Explicit, not a deep link, so nothing else on
-     * the device can open the gate through it.
+     * caught up with a change still routes correctly. Explicit to the unexported
+     * [LaunchExtras.TAP_ENTRY], not a deep link, so nothing else on the device can open the gate
+     * through it.
      */
     private fun tapIntent(context: Context): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java).apply {
+        val intent = LaunchExtras.tapIntent(context).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(LaunchExtras.WIDGET_TAP, true)
         }

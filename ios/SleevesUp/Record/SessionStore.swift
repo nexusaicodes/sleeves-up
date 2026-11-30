@@ -22,6 +22,9 @@ final class SessionStore {
     /// Whether the shown habit holds any session, open ones included: Check-In shows its first-run
     /// empty state until it does, rather than a gauge that would only ever read zero.
     private(set) var hasEverTracked = false
+    /// Whether the last read of the record failed, so the screen says so rather than showing what
+    /// the read before it left.
+    private(set) var readFailed = false
 
     private let database: DatabaseQueue
     private let zones: SessionZones
@@ -88,7 +91,7 @@ final class SessionStore {
 
     /// Shows `habitId`: the habit the next check-in writes to and today's list reads.
     func show(habitId: Int64) throws {
-        guard habitId != self.habitId else { return }
+        guard habitId != self.habitId || readFailed else { return }
         self.habitId = habitId
         try reload()
     }
@@ -96,15 +99,15 @@ final class SessionStore {
     func checkIn() throws -> CheckInOutcome {
         let nowDate = now()
         let currentZone = zone()
-        let outcome: CheckInOutcome = try database.write { db in
+        let (outcome, opened, name): (CheckInOutcome, SessionRow?, String?) = try database.write { db in
             let open = try SessionRow.fetchOne(db, sql: "SELECT * FROM sessions WHERE stopped_at IS NULL LIMIT 1")
             let conflict = SessionRules.shared.conflictFor(
                 openHabitId: open.map { KotlinLong(value: $0.habitId) },
                 habitId: habitId
             )
             switch conflict {
-            case .sameHabit: return .alreadyOpen
-            case .otherHabit: return .otherHabitOpen
+            case .sameHabit: return (.alreadyOpen, nil, nil)
+            case .otherHabit: return (.otherHabitOpen, nil, nil)
             default:
                 var row = SessionRow(
                     id: nil,
@@ -117,10 +120,15 @@ final class SessionStore {
                 )
                 try row.insert(db)
                 if let id = row.id { zones.record(sessionId: id, zone: currentZone) }
-                return .opened
+                let name = try? String.fetchOne(db, sql: "SELECT name FROM habits WHERE id = ?", arguments: [habitId])
+                return (.opened, row, name)
             }
         }
-        try reload()
+        do {
+            try reload()
+        } catch {
+            if let opened { follow(open: opened, name: name) }
+        }
         return outcome
     }
 
@@ -132,7 +140,11 @@ final class SessionStore {
             try SessionRow.fetchOne(db, sql: "SELECT * FROM sessions WHERE stopped_at IS NULL LIMIT 1")
         }) else { return nil }
         let closed = try close(open, at: Clock.nowMs(now()), closedBy: closedBy)
-        try reload()
+        do {
+            try reload()
+        } catch {
+            if closed != nil { follow(open: nil, name: nil) }
+        }
         return closed
     }
 
@@ -185,6 +197,16 @@ final class SessionStore {
     }
 
     private func reload() throws {
+        do {
+            try read()
+        } catch {
+            if !readFailed { readFailed = true }
+            throw error
+        }
+        if readFailed { readFailed = false }
+    }
+
+    private func read() throws {
         let todayKey = Clock.dateKey(now(), in: zone())
         let (open, openName, today, tracked) = try database.read { db in
             let open = try SessionRow.fetchOne(db, sql: "SELECT * FROM sessions WHERE stopped_at IS NULL LIMIT 1")
@@ -206,8 +228,20 @@ final class SessionStore {
         openSession = open
         todaySessions = today
         hasEverTracked = tracked
+        follow(open: open, name: openName)
+    }
+
+    /// Brings the widget's boundary, the session reminders and the Live Activity in line with the
+    /// open session. A write whose re-read failed calls it with the row it wrote, so its outcome
+    /// still reaches all three.
+    private func follow(open: SessionRow?, name: String?) {
         let boundary = open.map(dayBoundary(of:))
+        if let id = open?.id, let boundary {
+            OpenSessionBoundary.record(sessionId: id, atMs: boundary)
+        } else {
+            OpenSessionBoundary.clear()
+        }
         reminders?.sync(open: open, dayBoundaryMs: boundary, nowMs: Clock.nowMs(now()))
-        activity?.sync(open: open, habitName: openName, dayBoundaryMs: boundary)
+        activity?.sync(open: open, habitName: name, dayBoundaryMs: boundary)
     }
 }

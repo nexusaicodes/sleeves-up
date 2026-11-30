@@ -34,11 +34,13 @@ interface TimeSource {
  * Both halves are load-bearing. Every ViewModel feeds this into a `flatMapLatest` that rebuilds its
  * whole graph of Room flows, so an emission per resume closes and reopens every DB subscription and
  * a write landing in that window loses its invalidation. And [currentDay] can be a day stale on
- * waking, so the tick reads [today] rather than passing its own value on. See the resume entry under
- * Conventions in CLAUDE.md for the failure in full.
+ * waking, so every tick reads [today] and [currentDay] serves only to wake it at midnight. Reading
+ * [today] alone also lets the date move back, as it does after a westward zone change or a clock set
+ * back, so the screens' today is always the day a check-in would be recorded under. See the resume
+ * entry under Conventions in CLAUDE.md for the failure in full.
  */
 fun TimeSource.dayTrigger(refresh: Flow<Int>): Flow<LocalDate> =
-    combine(refresh, currentDay()) { _, day -> maxOf(day, today()) }.distinctUntilChanged()
+    combine(refresh, currentDay()) { _, _ -> today() }.distinctUntilChanged()
 
 object SystemTimeSource : TimeSource {
     override fun nowMillis(): Long = System.currentTimeMillis()

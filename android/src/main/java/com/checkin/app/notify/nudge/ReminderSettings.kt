@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.callbackFlow
  * **Keyed by the habit's uuid, never its row id, and backed up with `_app`.** Every time belongs to a
  * habit `_app` holds, and a cloud restore or a device-to-device transfer carries both files, so each
  * time lands beside its habit. The uuid key holds when only one survives: a row id restarts at 1 on
- * a rebuilt database (the destructive fallback) and would hand one habit's time to whichever new
+ * a database created anew and would hand one habit's time to whichever new
  * habit took its number; a uuid can only match the habit it was chosen for, and an orphaned one is
  * only ever counted by [earliestMinute]. Its own namespace rather than a key in `prompt_prefs`,
  * which records prompts already raised.

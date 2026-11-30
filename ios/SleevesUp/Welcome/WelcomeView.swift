@@ -84,6 +84,7 @@ struct WelcomeView: View {
             .padding(24)
             .accessibilityIdentifier("welcomeAction")
         }
+        .readableWidth()
         .background(Palette.paper.ignoresSafeArea())
     }
 }
@@ -139,6 +140,7 @@ struct WidgetPageView: View {
                 .buttonStyle(.primary)
                 .padding(24)
         }
+        .readableWidth()
         .background(Palette.paper.ignoresSafeArea())
     }
 }

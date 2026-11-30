@@ -159,7 +159,8 @@
     <string name="empty_day_detail_message">انقر على يوم في التقويم لعرض جلساته.</string>
 
     <!-- Accessibility -->
-    <string name="cd_day_worked">%1$d، %2$s من العمل</string>
+    <string name="cd_calendar_day">%1$s، %2$s</string>
+    <string name="cd_calendar_today">%1$s، اليوم</string>
     <string name="cd_expand_sessions">إظهار جلسات اليوم</string>
     <string name="cd_collapse_sessions">إخفاء جلسات اليوم</string>
     <string name="cd_days_split">توزيع الأيام: حضرت %1$s، وفاتك %2$s</string>

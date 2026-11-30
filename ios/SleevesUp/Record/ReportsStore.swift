@@ -21,6 +21,9 @@ final class ReportsStore {
     private(set) var trackingStart: Kotlinx_datetimeLocalDate?
     private(set) var today: Kotlinx_datetimeLocalDate
     private(set) var habitId: Int64
+    /// Whether the last read of the record failed, so the screen says so rather than showing what
+    /// the read before it left.
+    private(set) var readFailed = false
 
     private let database: DatabaseQueue
     private let now: () -> Date
@@ -49,7 +52,7 @@ final class ReportsStore {
     /// Shows `habitId`. A month stepped to under one habit means nothing under the next, so a switch
     /// returns to the month in progress.
     func show(habitId: Int64) throws {
-        guard habitId != self.habitId else { return }
+        guard habitId != self.habitId || readFailed else { return }
         self.habitId = habitId
         scope = ReportScopeKt.currentMonthScope(today: today)
         try reload()
@@ -84,6 +87,16 @@ final class ReportsStore {
 
     /// Re-reads the record for the shown scope and habit, with today read afresh.
     func reload() throws {
+        do {
+            try read()
+        } catch {
+            if !readFailed { readFailed = true }
+            throw error
+        }
+        if readFailed { readFailed = false }
+    }
+
+    private func read() throws {
         let today = Clock.localDate(now(), in: zone())
         let (start, window) = try resolveWindow(today: today)
 

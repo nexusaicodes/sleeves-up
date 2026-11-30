@@ -34,14 +34,16 @@ import java.util.UUID
  * The `CREATE` statements below are copied from what Room generates for the entities (see the
  * generated `AppDatabase_Impl.createAllTables`), for the validation reason in the first point.
  *
- * There is **no `androidTest` source set**, so no gate in this repo can catch a broken migration:
- * verify one by installing the previous build, seeding it, and installing over the top.
+ * Each version's schema is exported to `android/schemas/` and committed, and `AppDatabaseSchemaTest`
+ * holds these statements and [MIGRATIONS] to it. There is **no `androidTest` source set**, so nothing
+ * runs a migration against a real file: verify one by installing the previous build, seeding it, and
+ * installing over the top.
  *
- * [fallbackToDestructiveMigration] is the backstop, and it wipes rather than crashes when a file's
- * version has no path to this one. That is what a development device carrying an older schema
- * wants and what a user's device never does, so it is no substitute for the migration above it.
+ * **There is no destructive fallback.** A file whose version has no path to [VERSION] fails to open
+ * rather than being wiped, because the record is immutable and nothing can re-create it. A
+ * development device carrying an unreleased schema clears the app's data instead.
  */
-@Database(entities = [CheckInSession::class, Habit::class, AppState::class], version = 2, exportSchema = false)
+@Database(entities = [CheckInSession::class, Habit::class, AppState::class], version = AppDatabase.VERSION)
 @TypeConverters(ClosedByConverter::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun checkInSessionDao(): CheckInSessionDao
@@ -49,32 +51,40 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun appStateDao(): AppStateDao
 
     companion object {
+        internal const val VERSION = 2
+
         /** v3.0's record into habits. See the class doc; the seed itself is [seedIfEmpty]'s. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(CREATE_HABITS)
                 db.execSQL(CREATE_HABITS_UUID_INDEX)
                 db.execSQL(CREATE_APP_STATE)
-                db.execSQL("ALTER TABLE `sessions` ADD COLUMN `habit_id` INTEGER NOT NULL DEFAULT 1")
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sessions_habit_id` ON `sessions` (`habit_id`)")
+                db.execSQL("ALTER TABLE `sessions` ADD COLUMN $SESSIONS_HABIT_ID_COLUMN")
+                db.execSQL(CREATE_SESSIONS_HABIT_INDEX)
                 seedIfEmpty(db, System.currentTimeMillis())
             }
         }
 
-        private const val CREATE_HABITS = "CREATE TABLE IF NOT EXISTS `habits` (" +
+        /** Every migration, oldest first; together they lead from version 1 to [VERSION]. */
+        internal val MIGRATIONS: List<Migration> get() = listOf(MIGRATION_1_2)
+
+        internal const val SESSIONS_HABIT_ID_COLUMN = "`habit_id` INTEGER NOT NULL DEFAULT 1"
+
+        internal const val CREATE_HABITS = "CREATE TABLE IF NOT EXISTS `habits` (" +
             "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `uuid` TEXT NOT NULL, `name` TEXT, " +
             "`archived` INTEGER NOT NULL DEFAULT 0, `created_at` INTEGER NOT NULL, `channel_id` TEXT NOT NULL)"
-        private const val CREATE_HABITS_UUID_INDEX =
+        internal const val CREATE_HABITS_UUID_INDEX =
             "CREATE UNIQUE INDEX IF NOT EXISTS `index_habits_uuid` ON `habits` (`uuid`)"
-        private const val CREATE_APP_STATE = "CREATE TABLE IF NOT EXISTS `app_state` (" +
+        internal const val CREATE_APP_STATE = "CREATE TABLE IF NOT EXISTS `app_state` (" +
             "`id` INTEGER NOT NULL, `selected_habit_id` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+        internal const val CREATE_SESSIONS_HABIT_INDEX =
+            "CREATE INDEX IF NOT EXISTS `index_sessions_habit_id` ON `sessions` (`habit_id`)"
 
         /**
          * Gives a database with no habits its seed habit, selected. Idempotent, and run on every
          * open as well as at the end of the migration, because **one shape for every install** is
-         * the invariant: an upgraded record, a fresh install and a destructive rebuild all start
-         * with habit [Habit.SEED_ID] unnamed and selected. Open rather than create because the
-         * destructive backstop calls neither `onCreate` nor anything after its tables exist.
+         * the invariant: an upgraded record and a fresh install both start with habit
+         * [Habit.SEED_ID] unnamed and selected.
          *
          * The seed keeps [Habit.SEED_CHANNEL_ID], so an updated install's existing reminder channel —
          * and every setting the user made on it — becomes this habit's. Its `created_at` is the
@@ -115,9 +125,8 @@ abstract class AppDatabase : RoomDatabase() {
                 context.applicationContext,
                 AppDatabase::class.java,
                 "_app",
-            ).addMigrations(MIGRATION_1_2)
+            ).apply { MIGRATIONS.forEach { addMigrations(it) } }
                 .addCallback(seedOnOpen)
-                .fallbackToDestructiveMigration(dropAllTables = false)
                 .build()
                 .also { cached = it }
         }

@@ -205,6 +205,26 @@
         }
       }
     },
+    "%@, %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@، %2$@"
+          }
+        }
+      }
+    },
+    "%@, today" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@، اليوم"
+          }
+        }
+      }
+    },
     "%@. Once a day at most, on days you haven't checked in yet." : {
       "localizations" : {
         "ar" : {
@@ -407,42 +427,12 @@
         }
       }
     },
-    "%lld, %@ worked" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld، %2$@ من العمل"
-          }
-        }
-      }
-    },
     "%lldh %lldm" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld س %2$lld د"
-          }
-        }
-      }
-    },
-    "%lldh %lldm %llds" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld س %2$lld د %3$lld ث"
-          }
-        }
-      }
-    },
-    "%lldm" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld د"
           }
         }
       }

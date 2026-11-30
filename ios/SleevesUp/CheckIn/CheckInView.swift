@@ -86,6 +86,7 @@ struct CheckInView: View {
             pendingCelebration = nil
         }) { action in
             PresenceGateView(
+                title: actionLabel(running: action != .checkIn),
                 onPassed: {
                     gateFor = nil
                     write(action)
@@ -106,8 +107,8 @@ struct CheckInView: View {
             if compact { Spacer().frame(height: 8) } else { Spacer(minLength: 8).frame(maxHeight: 80) }
             if store.hasEverTracked { gauge } else { welcome }
             if compact { Spacer().frame(height: 12) } else { Spacer(minLength: 12) }
-            if let failure {
-                Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
+            if let message = failure ?? (store.readFailed ? HistoryText.readFailed : nil) {
+                Text(message).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
                     .multilineTextAlignment(.center)
                     .padding(.bottom, 12)
             }
@@ -119,7 +120,7 @@ struct CheckInView: View {
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 16)
-        .frame(maxWidth: .infinity)
+        .readableWidth()
     }
 
     /// The first-run empty state, in place of a gauge that would only ever read zero: the mark and a
@@ -326,19 +327,17 @@ struct CheckInView: View {
 }
 
 /// How sessions' times are written, on Check-In and History, with Android's unit letters per
-/// language ("2h 5m", "2 س 5 د") and Latin digits.
+/// language ("2h 5m", "2 س 5 د") and Latin digits. The figures are the shared `DurationParts`, so
+/// both apps print the same ones.
 enum SessionText {
 
-    static func live(_ ms: Int64) -> String {
-        let seconds = ms / 1000
-        let h = seconds / 3600, m = (seconds % 3600) / 60, s = seconds % 60
-        return h > 0 ? String(app: "\(h)h \(m)m \(s)s") : String(app: "\(m)m \(s)s")
-    }
+    static func live(_ ms: Int64) -> String { fill(DurationParts.companion.live(ms: ms)) }
 
-    static func short(_ ms: Int64) -> String {
-        let minutes = ms / 60_000
-        let h = minutes / 60, m = minutes % 60
-        return h > 0 ? String(app: "\(h)h \(m)m") : String(app: "\(m)m")
+    static func short(_ ms: Int64) -> String { fill(DurationParts.companion.short(ms: ms)) }
+
+    private static func fill(_ parts: DurationParts) -> String {
+        let first = parts.first, second = parts.second
+        return parts.hoursAndMinutes ? String(app: "\(first)h \(second)m") : String(app: "\(first)m \(second)s")
     }
 
     static func range(_ session: SessionRow) -> String {

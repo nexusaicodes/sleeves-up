@@ -15,6 +15,9 @@ final class FaceWatcher: NSObject, AVCaptureMetadataOutputObjectsDelegate, @unch
     /// The preview the user sees, filling its view. Read only on the main thread.
     let previewLayer: AVCaptureVideoPreviewLayer
     private let onFace: @MainActor (CGRect?) -> Void
+    /// Keeps the preview upright as an iPad turns; faces map through the same layer, so they follow.
+    private var rotation: AVCaptureDevice.RotationCoordinator?
+    private var rotationObservation: NSKeyValueObservation?
 
     /// `onFace` is told, on the main actor, the largest whole face in the latest metadata, in the
     /// preview layer's coordinates, or nil when there is none.
@@ -45,6 +48,7 @@ final class FaceWatcher: NSObject, AVCaptureMetadataOutputObjectsDelegate, @unch
         }
         session.addOutput(output)
         session.commitConfiguration()
+        followRotation(of: camera)
         guard output.availableMetadataObjectTypes.contains(.face) else { return false }
         output.metadataObjectTypes = [.face]
         output.setMetadataObjectsDelegate(self, queue: .main)
@@ -53,6 +57,21 @@ final class FaceWatcher: NSObject, AVCaptureMetadataOutputObjectsDelegate, @unch
 
     func start() {
         queue.async { [session] in session.startRunning() }
+    }
+
+    private func followRotation(of camera: AVCaptureDevice) {
+        let coordinator = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: previewLayer)
+        rotation = coordinator
+        rotationObservation = coordinator.observe(
+            \.videoRotationAngleForHorizonLevelPreview, options: [.initial, .new]
+        ) { [weak self] coordinator, _ in
+            let angle = coordinator.videoRotationAngleForHorizonLevelPreview
+            DispatchQueue.main.async {
+                guard let connection = self?.previewLayer.connection,
+                      connection.isVideoRotationAngleSupported(angle) else { return }
+                connection.videoRotationAngle = angle
+            }
+        }
     }
 
     func stop() {

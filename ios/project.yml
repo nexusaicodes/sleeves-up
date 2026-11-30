@@ -8,15 +8,19 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    # The app and its extension carry the same version, which an extension needs to install. A
-    # placeholder until the first upload to Apple sets the iOS app's versioning.
+    # The app and its extension carry the same version, which an extension needs to install. The
+    # build is the day it was cut, YYYYMMDD (YYYYMMDDNN for a same-day rebuild), strictly increasing
+    # across uploads, as Android's VERSION_CODE; a release is tagged ios/vX.Y on main (CLAUDE.md).
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "20261130"
     # The Kotlin framework is built into shared/build/xcode-frameworks by the app's build phase below.
     FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
     # Strings are looked up by key (`String(app:)`), and the catalog keeps Android's `%1$s`
     # placeholders, which generated symbols cannot type.
     STRING_CATALOG_GENERATE_SYMBOLS: NO
+    # iPhone and iPad, stated so the app and its extension cannot disagree. iPad turns every way, with
+    # content held to a readable width and History in two panes when wide; iPhone stays portrait.
+    TARGETED_DEVICE_FAMILY: "1,2"
 packages:
   # SQLite for the record (MIT). Pinned exactly: a release is adopted on purpose, never by resolution.
   GRDB:
@@ -57,7 +61,10 @@ targets:
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         # The launch screen (the mark on paper) is `UILaunchScreen` in SleevesUpInfo.plist.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: >-
+          UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown
+          UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         # Says what happens and nothing more, as Android's camera disclosure does. Both reasons are
         # translated in SleevesUp/InfoPlist.xcstrings, which must keep the same English.
         INFOPLIST_KEY_NSCameraUsageDescription: The front camera checks you're here when you check in or out.
@@ -81,9 +88,11 @@ targets:
         script: |
           set -e
           # Xcode runs build phases with a minimal environment. Gradle starts on any JDK; its daemon
-          # needs JetBrains Runtime 21 (gradle/gradle-daemon-jvm.properties), Android Studio's bundled one.
+          # needs JetBrains Runtime 21 (gradle/gradle-daemon-jvm.properties): Android Studio's bundled
+          # one, or JAVA_HOME where there is no Android Studio (CI).
           if [ -z "$JAVA_HOME" ]; then export JAVA_HOME="$(/usr/libexec/java_home)"; fi
           JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+          [ -d "$JBR" ] || JBR="$JAVA_HOME"
           cd "$SRCROOT/.."
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode -Dorg.gradle.java.installations.paths="$JBR"
   SleevesUpWidgets:

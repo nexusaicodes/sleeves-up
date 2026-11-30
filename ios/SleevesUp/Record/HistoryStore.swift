@@ -46,6 +46,9 @@ final class HistoryStore {
     /// The tapped day's sessions, an open one included, in check-in order.
     private(set) var selectedSessions: [SessionRow] = []
     private(set) var habitId: Int64
+    /// Whether the last read of the record failed, so the screen says so rather than showing what
+    /// the read before it left.
+    private(set) var readFailed = false
 
     private let database: DatabaseQueue
     private let now: () -> Date
@@ -80,7 +83,7 @@ final class HistoryStore {
     }
 
     func show(habitId: Int64) throws {
-        guard habitId != self.habitId else { return }
+        guard habitId != self.habitId || readFailed else { return }
         self.habitId = habitId
         try reload()
     }
@@ -108,6 +111,16 @@ final class HistoryStore {
     /// Re-reads the record for the shown month and habit. Today is read afresh; the shown month
     /// stays where it is.
     func reload() throws {
+        do {
+            try read()
+        } catch {
+            if !readFailed { readFailed = true }
+            throw error
+        }
+        if readFailed { readFailed = false }
+    }
+
+    private func read() throws {
         let today = Clock.localDate(now(), in: zone())
         let shown = month.kotlin
         let firstKey = shown.firstDay.description()

@@ -1,7 +1,6 @@
 package com.checkin.app.ui.presence
 
 import com.checkin.app.data.local.ClosedBy
-import com.checkin.app.util.MILLIS_PER_MINUTE
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,15 +63,8 @@ object PresenceCheckSignal {
         }
     }
 
-    /**
-     * How long an unanswered request stays live.
-     *
-     * Long enough to cover the round trip the gate legitimately makes out of the app — the recovery
-     * screen sends the user to system settings to grant the camera and they come back — and far
-     * short of the gap that makes a request meaningless. Anything the user abandoned and returned to
-     * hours later is a different intention than the one they tapped.
-     */
-    const val EXPIRY_MS = 10 * MILLIS_PER_MINUTE
+    /** How long an unanswered request stays live: the shared rule both apps expire gates by. */
+    const val EXPIRY_MS = PresenceCheckRules.REQUEST_EXPIRY_MS
 
     private val mutableRequest = MutableStateFlow(Request.NONE)
 
@@ -121,7 +113,7 @@ object PresenceCheckSignal {
      */
     @Synchronized
     fun expireIfStale(nowMillis: Long): Boolean {
-        if (request.value.reason != Reason.NONE && nowMillis - raisedAtMillis > EXPIRY_MS) {
+        if (request.value.reason != Reason.NONE && PresenceCheckRules.isStale(raisedAtMillis, nowMillis)) {
             clear()
         }
         return request.value.reason != Reason.NONE

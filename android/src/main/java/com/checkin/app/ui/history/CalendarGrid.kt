@@ -2,7 +2,6 @@ package com.checkin.app.ui.history
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,12 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -111,6 +112,7 @@ fun CalendarGrid(
                     if (day != null) {
                         DayCell(
                             day = day.date.day,
+                            dateKey = day.dateKey,
                             summary = summaries[day.dateKey].takeIf { day.recorded },
                             isSelected = day.dateKey == selectedDateKey,
                             isToday = day.today,
@@ -144,6 +146,7 @@ private val SELECTION_RING = 2.dp
 @Composable
 private fun DayCell(
     day: Int,
+    dateKey: String,
     summary: DailyAggregate?,
     isSelected: Boolean,
     isToday: Boolean,
@@ -180,11 +183,14 @@ private fun DayCell(
         else -> SparkTheme.colors.onSurface
     }
 
-    // The shade says only that the day has a session, so the hours are stated here rather than left
-    // to a mark that does not carry them.
-    val cellDescription = summary?.let {
-        stringResource(R.string.cd_day_worked, day, TimeFormat.durationShort(it.totalDurationMs, patterns))
-    } ?: day.toString()
+    // Read alone, a cell is the whole date, since the month heading is not announced with it. The
+    // shade says only that the day has a session, so the hours are stated here rather than left to a
+    // mark that does not carry them.
+    val date = TimeFormat.dateKeyWithWeekday(dateKey, patterns) ?: day.toString()
+    val dated = summary?.let {
+        stringResource(R.string.cd_calendar_day, date, TimeFormat.durationShort(it.totalDurationMs, patterns))
+    } ?: date
+    val cellDescription = if (isToday) stringResource(R.string.cd_calendar_today, dated) else dated
 
     Box(
         modifier = modifier
@@ -193,7 +199,7 @@ private fun DayCell(
             .clip(cellShape)
             .background(bgColor)
             .then(selection)
-            .clickable(onClick = onClick)
+            .selectable(selected = isSelected, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = cellDescription },
         contentAlignment = Alignment.Center,
     ) {

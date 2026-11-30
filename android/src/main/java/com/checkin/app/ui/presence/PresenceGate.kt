@@ -52,10 +52,11 @@ private fun presencePermissions(): Array<String> = if (notificationsNeedRuntimeG
  *
  * Two callers, and both matter: `AppRoot` raises it above the whole app for a check requested from
  * a notification, and `AppNavScaffold` raises it over the nav host for one requested from the
- * Check-In tab. Same gate, different z-rank — a change here lands on both.
+ * Check-In tab. Same gate, different z-rank — a change here lands on both. Each passes the [title]
+ * [gateTitle] builds, so the check always says what it will write before it writes it.
  */
 @Composable
-fun PresenceGate(onAuthSuccess: () -> Unit, onDismiss: () -> Unit) {
+fun PresenceGate(title: String, onAuthSuccess: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val settings = remember(context) {
         (context.applicationContext as CheckInApplication).container.prompts
@@ -125,7 +126,7 @@ fun PresenceGate(onAuthSuccess: () -> Unit, onDismiss: () -> Unit) {
 
         requestInFlight -> Box(modifier = Modifier.fillMaxSize())
 
-        cameraGranted -> PresenceCheckScreen(onAuthSuccess = onAuthSuccess, onDismiss = onDismiss)
+        cameraGranted -> PresenceCheckScreen(title = title, onAuthSuccess = onAuthSuccess, onDismiss = onDismiss)
 
         cameraRefused -> GateMessageScreen(
             icon = LeboncoinIcons.CameraOutline,
@@ -164,4 +165,15 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+/**
+ * What a gate is about to write: the action and the habit it lands on, in the words the Check-In
+ * button and the widget use. A habit not yet known or not yet named falls back to the bare action.
+ */
+@Composable
+fun gateTitle(checkingOut: Boolean, habitName: String?): String = when {
+    habitName == null -> stringResource(if (checkingOut) R.string.check_out else R.string.check_in)
+    checkingOut -> stringResource(R.string.check_out_of, habitName)
+    else -> stringResource(R.string.check_in_to, habitName)
 }

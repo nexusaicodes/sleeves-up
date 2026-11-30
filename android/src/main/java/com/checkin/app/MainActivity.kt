@@ -117,6 +117,9 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun handlePresenceIntent(intent: Intent?) {
+        // MainActivity is exported as the launcher, so only an intent started through the unexported
+        // alias can be a tap this app made; anything else opens the app and nothing more.
+        if (intent?.component?.className != LaunchExtras.TAP_ENTRY) return
         // One-shot: consume the extra so nothing reading this intent again acts on the tap twice.
         when {
             intent?.getBooleanExtra(LaunchExtras.CHECK_OUT_FROM_TIMER, false) == true -> {
