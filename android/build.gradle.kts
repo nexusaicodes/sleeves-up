@@ -374,6 +374,16 @@ tasks.register("verifyLicenseCoverage") {
     val stamp = layout.buildDirectory.file("reports/licenseCoverage.txt")
     inputs.file(source)
     inputs.dir(fonts)
+    // The resolved modules, not their jars: a changed dependency anywhere in the graph re-runs the
+    // check, where without it a local run could stay UP-TO-DATE on a classpath it never saw.
+    inputs.property(
+        "resolvedModules",
+        classpath.map { configuration ->
+            configuration.incoming.resolutionResult.allComponents
+                .mapNotNull { (it.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier)?.displayName }
+                .sorted()
+        },
+    )
     // Gradle only skips a task that declares both inputs and outputs, and resolving the release
     // classpath is not cheap — it is the dependency resolution deliberately kept out of
     // staticAnalysis. Without a declared output the inputs above buy nothing and every `check`

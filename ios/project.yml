@@ -87,9 +87,11 @@ targets:
         script: |
           set -e
           # Xcode runs build phases with a minimal environment. Gradle starts on any JDK; its daemon
-          # needs JetBrains Runtime 21 (gradle/gradle-daemon-jvm.properties), Android Studio's bundled one.
+          # needs JetBrains Runtime 21 (gradle/gradle-daemon-jvm.properties): Android Studio's bundled
+          # one, or JAVA_HOME where there is no Android Studio (CI).
           if [ -z "$JAVA_HOME" ]; then export JAVA_HOME="$(/usr/libexec/java_home)"; fi
           JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+          [ -d "$JBR" ] || JBR="$JAVA_HOME"
           cd "$SRCROOT/.."
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode -Dorg.gradle.java.installations.paths="$JBR"
   SleevesUpWidgets:

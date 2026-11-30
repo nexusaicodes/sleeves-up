@@ -168,12 +168,16 @@ rather than edit them.
 ## Building and running the app
 
 Needs a Mac with Xcode, an iOS simulator runtime (`xcodebuild -downloadPlatform iOS`) and
-[XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). The Xcode project is
-generated from `project.yml` and is not checked in:
+[XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.48.0 (`brew install xcodegen`; CI pins that
+release by hash). The Xcode project is generated from `project.yml` and is not checked in. GRDB is
+pinned to a revision by `Package.resolved` here, copied into the generated project so Xcode resolves
+nothing else (after a deliberate GRDB bump, copy the new file back):
 
 ```bash
 cd ios
 xcodegen generate          # writes SleevesUp.xcodeproj
+mkdir -p SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+cp Package.resolved SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 open SleevesUp.xcodeproj   # then Run, or build and test from the command line:
 xcodebuild -project SleevesUp.xcodeproj -scheme SleevesUp \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test
