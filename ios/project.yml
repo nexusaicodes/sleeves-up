@@ -8,10 +8,11 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    # The app and its extension carry the same version, which an extension needs to install. A
-    # placeholder until the first upload to Apple sets the iOS app's versioning.
+    # The app and its extension carry the same version, which an extension needs to install. The
+    # build is the day it was cut, YYYYMMDD (YYYYMMDDNN for a same-day rebuild), strictly increasing
+    # across uploads, as Android's VERSION_CODE; a release is tagged ios/vX.Y on main (CLAUDE.md).
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "20261130"
     # The Kotlin framework is built into shared/build/xcode-frameworks by the app's build phase below.
     FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
     # Strings are looked up by key (`String(app:)`), and the catalog keeps Android's `%1$s`
