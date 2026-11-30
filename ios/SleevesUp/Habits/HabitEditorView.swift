@@ -153,6 +153,7 @@ struct NameHabitView: View {
             .buttonStyle(.primary)
         }
         .padding(24)
+        .readableWidth()
         .background(Palette.paper.ignoresSafeArea())
     }
 

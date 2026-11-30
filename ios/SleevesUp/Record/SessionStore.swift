@@ -22,6 +22,9 @@ final class SessionStore {
     /// Whether the shown habit holds any session, open ones included: Check-In shows its first-run
     /// empty state until it does, rather than a gauge that would only ever read zero.
     private(set) var hasEverTracked = false
+    /// Whether the last read of the record failed, so the screen says so rather than showing what
+    /// the read before it left.
+    private(set) var readFailed = false
 
     private let database: DatabaseQueue
     private let zones: SessionZones
@@ -88,7 +91,7 @@ final class SessionStore {
 
     /// Shows `habitId`: the habit the next check-in writes to and today's list reads.
     func show(habitId: Int64) throws {
-        guard habitId != self.habitId else { return }
+        guard habitId != self.habitId || readFailed else { return }
         self.habitId = habitId
         try reload()
     }
@@ -185,6 +188,16 @@ final class SessionStore {
     }
 
     private func reload() throws {
+        do {
+            try read()
+        } catch {
+            if !readFailed { readFailed = true }
+            throw error
+        }
+        if readFailed { readFailed = false }
+    }
+
+    private func read() throws {
         let todayKey = Clock.dateKey(now(), in: zone())
         let (open, openName, today, tracked) = try database.read { db in
             let open = try SessionRow.fetchOne(db, sql: "SELECT * FROM sessions WHERE stopped_at IS NULL LIMIT 1")
@@ -203,10 +216,15 @@ final class SessionStore {
                 ) ?? false
             )
         }
+        let boundary = open.map(dayBoundary(of:))
+        if let id = open?.id, let boundary {
+            OpenSessionBoundary.record(sessionId: id, atMs: boundary)
+        } else {
+            OpenSessionBoundary.clear()
+        }
         openSession = open
         todaySessions = today
         hasEverTracked = tracked
-        let boundary = open.map(dayBoundary(of:))
         reminders?.sync(open: open, dayBoundaryMs: boundary, nowMs: Clock.nowMs(now()))
         activity?.sync(open: open, habitName: openName, dayBoundaryMs: boundary)
     }

@@ -86,6 +86,7 @@ struct CheckInView: View {
             pendingCelebration = nil
         }) { action in
             PresenceGateView(
+                title: actionLabel(running: action != .checkIn),
                 onPassed: {
                     gateFor = nil
                     write(action)
@@ -106,8 +107,8 @@ struct CheckInView: View {
             if compact { Spacer().frame(height: 8) } else { Spacer(minLength: 8).frame(maxHeight: 80) }
             if store.hasEverTracked { gauge } else { welcome }
             if compact { Spacer().frame(height: 12) } else { Spacer(minLength: 12) }
-            if let failure {
-                Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
+            if let message = failure ?? (store.readFailed ? HistoryText.readFailed : nil) {
+                Text(message).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
                     .multilineTextAlignment(.center)
                     .padding(.bottom, 12)
             }
@@ -119,7 +120,7 @@ struct CheckInView: View {
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 16)
-        .frame(maxWidth: .infinity)
+        .readableWidth()
     }
 
     /// The first-run empty state, in place of a gauge that would only ever read zero: the mark and a

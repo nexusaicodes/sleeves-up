@@ -1,4 +1,5 @@
 import Observation
+import Shared
 import UIKit
 import UserNotifications
 
@@ -27,9 +28,20 @@ final class NotificationTaps {
     }
 
     private(set) var pending: Request?
+    private var receivedAtMs: Int64 = 0
 
-    func receive(_ request: Request) {
+    func receive(_ request: Request, nowMs: Int64 = Clock.nowMs(Date())) {
         pending = request
+        receivedAtMs = nowMs
+    }
+
+    /// Drops a request nobody answered within the shared `REQUEST_EXPIRY_MS`, as Android does at
+    /// each start: a tap abandoned in the morning must not raise a gate, and write onto the wrong
+    /// day, when the app next comes to the front.
+    func expireIfStale(nowMs: Int64) {
+        if pending != nil, PresenceCheckRules.shared.isStale(raisedAtMs: receivedAtMs, nowMs: nowMs) {
+            pending = nil
+        }
     }
 
     /// Hands the pending request to the screen acting on it, once.

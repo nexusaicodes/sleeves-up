@@ -17,6 +17,9 @@ settings:
     # Strings are looked up by key (`String(app:)`), and the catalog keeps Android's `%1$s`
     # placeholders, which generated symbols cannot type.
     STRING_CATALOG_GENERATE_SYMBOLS: NO
+    # iPhone and iPad, stated so the app and its extension cannot disagree. iPad turns every way, with
+    # content held to a readable width and History in two panes when wide; iPhone stays portrait.
+    TARGETED_DEVICE_FAMILY: "1,2"
 packages:
   # SQLite for the record (MIT). Pinned exactly: a release is adopted on purpose, never by resolution.
   GRDB:
@@ -57,7 +60,10 @@ targets:
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         # The launch screen (the mark on paper) is `UILaunchScreen` in SleevesUpInfo.plist.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: >-
+          UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown
+          UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         # Says what happens and nothing more, as Android's camera disclosure does. Both reasons are
         # translated in SleevesUp/InfoPlist.xcstrings, which must keep the same English.
         INFOPLIST_KEY_NSCameraUsageDescription: The front camera checks you're here when you check in or out.

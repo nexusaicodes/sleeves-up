@@ -9,7 +9,6 @@ struct ReportsView: View {
     let reports: ReportsStore
     let habits: HabitStore
 
-    @State private var failed = false
     @State private var sharing: SharedFile?
     @State private var notice: String?
 
@@ -24,7 +23,7 @@ struct ReportsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     scopeSelector
-                    if failed { Text(HistoryText.readFailed).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
+                    if reports.readFailed { Text(HistoryText.readFailed).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
                     if reports.loaded {
                         if let figures = reports.figures {
                             cards(figures)
@@ -34,6 +33,7 @@ struct ReportsView: View {
                     }
                 }
                 .padding()
+                .readableWidth()
             }
             .background(Palette.paper.ignoresSafeArea())
             .habitSwitcher(habits)
@@ -118,13 +118,9 @@ struct ReportsView: View {
         }
     }
 
+    /// A failed read is shown from the store's `readFailed`.
     private func act(_ read: () throws -> Void) {
-        do {
-            try read()
-            failed = false
-        } catch {
-            failed = true
-        }
+        try? read()
     }
 }
 

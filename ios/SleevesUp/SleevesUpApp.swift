@@ -22,6 +22,7 @@ struct SleevesUpApp: App {
 
     init() {
         AppChrome.install()
+        LinkKey.ensure()
     }
 
     var body: some Scene {
@@ -102,11 +103,14 @@ struct SleevesUpApp: App {
             }
             .task { open() }
             .onOpenURL { url in
-                if url == SessionActivityLink.checkOut { delegate.taps.receive(.checkOutFromActivity) }
-                if url == WidgetFace.tap { delegate.taps.receive(.widget) }
+                // Any app can open the scheme; only this install's widget and Live Activity sign it.
+                guard let link = LinkKey.verified(url) else { return }
+                if link == SessionActivityLink.checkOut { delegate.taps.receive(.checkOutFromActivity) }
+                if link == WidgetFace.tap { delegate.taps.receive(.widget) }
             }
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .active { delegate.taps.expireIfStale(nowMs: Clock.nowMs(Date())) }
             if phase == .active, let store, let habits, let history, let reports {
                 try? refresh(store, habits, history, reports)
                 Task { await offerWidgetPage(store, habits) }
@@ -175,20 +179,26 @@ struct SleevesUpApp: App {
     }
 
     /// Closes a forgotten session, then reads the habits (whose lock that close may have lifted)
-    /// and shows the selected one on every tab.
+    /// and shows the selected one on every tab. Every step runs even when one before it fails, so
+    /// one unreadable tab leaves the others current, and the first failure is rethrown.
     private func refresh(
         _ store: SessionStore, _ habits: HabitStore, _ history: HistoryStore, _ reports: ReportsStore
     ) throws {
-        try store.refresh()
-        try habits.reload()
-        if let id = habits.selected?.id {
-            try store.show(habitId: id)
-            try history.show(habitId: id)
-            try reports.show(habitId: id)
+        var firstError: Error?
+        func step(_ read: () throws -> Void) {
+            do { try read() } catch { firstError = firstError ?? error }
         }
-        try history.reload()
-        try reports.reload()
+        step { try store.refresh() }
+        step { try habits.reload() }
+        if let id = habits.selected?.id {
+            step { try store.show(habitId: id) }
+            step { try history.show(habitId: id) }
+            step { try reports.show(habitId: id) }
+        }
+        step { try history.reload() }
+        step { try reports.reload() }
         replanReminders()
+        if let firstError { throw firstError }
     }
 
     /// A failed replan leaves the previous plan scheduled, which is still the best answer it has.

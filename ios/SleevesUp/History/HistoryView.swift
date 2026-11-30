@@ -9,26 +9,44 @@ struct HistoryView: View {
     let history: HistoryStore
     let habits: HabitStore
 
-    @State private var failed = false
+    @Environment(\.horizontalSizeClass) private var widthClass
 
     var body: some View {
         NavigationStack {
             GeometryReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Self.spacing) {
-                        monthStepper
-                        CalendarGridView(history: history, cellHeight: cellHeight(for: proxy.size.height)) { key in
-                            act { try history.select(key) }
-                        }
-                        daySlot
-                        if failed { Text(HistoryText.readFailed).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
+                // On a wide screen the day slot is its own pane, as on Android's expanded width, and
+                // costs the grid nothing; otherwise it sits under the grid.
+                let twoPane = widthClass == .regular && proxy.size.width > proxy.size.height
+                let cellHeight = cellHeight(for: proxy.size.height, slotBelow: !twoPane)
+                if twoPane {
+                    HStack(alignment: .top, spacing: Self.spacing * 2) {
+                        ScrollView { calendar(cellHeight: cellHeight).padding(Self.padding) }
+                        ScrollView { daySlot.padding(Self.padding) }
                     }
-                    .padding(Self.padding)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Self.spacing) {
+                            calendar(cellHeight: cellHeight)
+                            daySlot
+                        }
+                        .padding(Self.padding)
+                        .readableWidth()
+                    }
                 }
             }
             .background(Palette.paper.ignoresSafeArea())
             .habitSwitcher(habits)
             .onAppear { act { try history.reload() } }
+        }
+    }
+
+    private func calendar(cellHeight: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: Self.spacing) {
+            monthStepper
+            CalendarGridView(history: history, cellHeight: cellHeight) { key in
+                act { try history.select(key) }
+            }
+            if history.readFailed { Text(HistoryText.readFailed).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
         }
     }
 
@@ -41,13 +59,13 @@ struct HistoryView: View {
     /// push the slot off screen.
     private static let detailSlotHeight: CGFloat = 180
 
-    /// The cell height that fits the month and the day slot in the real viewport, as Android's
-    /// History does: never under a 48-point target (a six-row month may then scroll slightly) and
-    /// never over 80, where a cell stops reading as a day and becomes a ribbon.
-    private func cellHeight(for viewport: CGFloat) -> CGFloat {
+    /// The cell height that fits the month, and the day slot when it sits below, in the real
+    /// viewport, as Android's History does: never under a 48-point target (a six-row month may then
+    /// scroll slightly) and never over 80, where a cell stops reading as a day and becomes a ribbon.
+    private func cellHeight(for viewport: CGFloat, slotBelow: Bool) -> CGFloat {
         let rows = CGFloat(max((history.leadingBlanks + history.days.count + 6) / 7, 1))
         let chrome = Self.padding * 2 + Self.spacing * 2 + Self.stepperHeight + Self.weekdayHeaderHeight
-            + Self.detailSlotHeight + CalendarGridView.spacing * rows
+            + (slotBelow ? Self.detailSlotHeight : 0) + CalendarGridView.spacing * rows
         return min(max((viewport - chrome) / rows, 48), 80)
     }
 
@@ -92,13 +110,9 @@ struct HistoryView: View {
         }
     }
 
+    /// A failed read is shown from the store's `readFailed`.
     private func act(_ read: () throws -> Void) {
-        do {
-            try read()
-            failed = false
-        } catch {
-            failed = true
-        }
+        try? read()
     }
 }
 
