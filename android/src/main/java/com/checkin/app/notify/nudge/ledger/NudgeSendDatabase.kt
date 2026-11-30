@@ -27,7 +27,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * Version 4 adds the wording a post carried ([NudgeSend.titleKey], [NudgeSend.bodyKey]) through
  * [MIGRATION_3_4]; a version 1 file reaches it through both migrations in turn.
  */
-@Database(entities = [NudgeSend::class], version = 4, exportSchema = false)
+@Database(entities = [NudgeSend::class], version = 4)
 abstract class NudgeSendDatabase : RoomDatabase() {
     abstract fun nudgeSendDao(): NudgeSendDao
 

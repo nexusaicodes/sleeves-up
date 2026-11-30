@@ -129,6 +129,12 @@ android {
     }
 }
 
+// Room writes each `_app` and `nudges.db` version's schema here, committed so a schema change shows
+// in review and `AppDatabaseSchemaTest` can hold the migration SQL to it.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     // Core
     implementation(project(":shared"))
