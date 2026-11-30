@@ -146,7 +146,9 @@ it binds a *denial* as much as a boast. It is written for someone updating, who 
 screens already.
 
 ```
-Work behind the scenes. Nothing you see has changed, and your record carries over as it is.
+The face check now shows its work: brackets settle around your face as it is found, and the check holds a moment on "You're here" before it hands back. It also names what it is about to write, such as "Check in to Gym", and a face only partly in frame no longer passes.
+
+Screen readers read each calendar day as its full date, and every section title as a heading. Your record carries over as it is.
 ```
 
 ---
@@ -222,7 +224,9 @@ Sleeves Up أداة للانضباط الذاتي، وليس بديلًا عن �
 ### What's new (500 max)
 
 ```
-تحسينات داخلية. لم يتغيّر شيء مما تراه، وسجلّك باقٍ كما هو.
+صار فحص الوجه يُظهر ما يفعله: تستقرّ الأقواس حول وجهك حين يُعثر عليه، ويتمهّل الفحص لحظة عند «أنت هنا!» قبل أن يعيدك. ويذكر أيضًا ما سيسجّله، مثل «تسجيل الحضور في الرياضة»، ولم يعد يُقبل وجه يظهر جزء منه فقط في الإطار.
+
+وتقرأ قارئات الشاشة كل يوم في التقويم بتاريخه الكامل، وكل عنوان قسم بوصفه عنوانًا. وسجلّك باقٍ كما هو.
 ```
 
 ### Screenshot captions
@@ -233,7 +237,7 @@ table, because `generate_screenshots.py` parses every table row of that shape as
 
 1. يُحتسب اليوم لأنك حضرت.
 2. سجّل حضورك بفحص للوجه لا يلتقط أي صورة.
-3. 24 يومًا من 31. الساعات رقم، لا تقدير.
+3. 23 يومًا من 30. الساعات رقم، لا تقدير.
 4. سجلّ لكل عادة. ولا شيء يقارن بينها.
 5. مؤقّت مباشر ما دمت حاضرًا. ولا يُطرح منه شيء.
 6. اعرف متى تبدأ فعلًا. لا توجد فترة هي الصحيحة.
@@ -299,7 +303,7 @@ screenshot corroborates.
 |---|---|---|---|
 | 1 | `01-calendar.png` | A complete month, binary, weekends mostly among the gaps | A day counts because you showed up. |
 | 2 | `02-face-check.png` | The gate's disclosure, stating the mechanism in the app's words | Check in with a face check that takes no photo. |
-| 3 | `03-summary.png` | Days shown up against days tracked; hours below, plain | 24 days out of 31. Hours are a number, not a grade. |
+| 3 | `03-summary.png` | Days shown up against days tracked; hours below, plain | 23 days out of 30. Hours are a number, not a grade. |
 | 4 | `04-habits.png` | The Habits screen: three habits, each with its reminder time and nothing else | One record per habit. Nothing compares them. |
 | 5 | `05-running.png` | The timer notification in the shade, chronometer running | A live timer while you're in. Nothing gets subtracted. |
 | 6 | `06-start-times.png` | The morning / afternoon / evening split | See when you actually start. No bucket is the right one. |
@@ -331,7 +335,7 @@ has, so a screenshot showing one is a screenshot of a build that does not exist:
 
 ### Tablet screenshots
 
-Four shots, reshot for 3.1 against the same seeded history as the phone set: the Check-In screen at
+Four shots, reshot for 4.2 against the same seeded history as the phone set (with no session open): the Check-In screen at
 rest, History with a day selected, Reports, and the Habits screen. **They are uploaded uncaptioned**, unlike the phone
 set, and that is a deliberate asymmetry rather than an omission. The phone strip is read in search
 results by someone who has never seen the app, which is what the caption band is for; the tablet
