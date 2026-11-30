@@ -348,7 +348,7 @@ class ReportsViewModelTest {
         val viewModel = buildViewModel(dao, FakeCsvExporter(), time)
         backgroundScope.launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
-        time.todayAhead = LocalDate.of(2026, 11, 1)
+        time.wallClockDay = LocalDate.of(2026, 11, 1)
 
         viewModel.selectAllTime()
         viewModel.selectMonth()
