@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -61,6 +62,7 @@ import com.adevinta.spark.icons.LockOutline
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
 import com.checkin.app.ui.components.AppIconButton
+import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.SparkColorScope
 import com.checkin.app.ui.theme.SparkDark
 import kotlinx.coroutines.delay
@@ -100,7 +102,7 @@ private const val TAG = "PresenceCheckScreen"
 // and offer device unlock.
 @Suppress("TooGenericExceptionCaught")
 @Composable
-fun PresenceCheckScreen(onAuthSuccess: () -> Unit, onDismiss: () -> Unit) {
+fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val activity = context as? FragmentActivity
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -347,6 +349,13 @@ fun PresenceCheckScreen(onAuthSuccess: () -> Unit, onDismiss: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Text(
+                    text = title,
+                    color = SparkTheme.colors.onBackground,
+                    style = LocalAppTypography.current.titleMedium,
+                    textAlign = TextAlign.Center,
+                )
+
                 successMessage?.let { msg ->
                     Text(
                         text = msg,

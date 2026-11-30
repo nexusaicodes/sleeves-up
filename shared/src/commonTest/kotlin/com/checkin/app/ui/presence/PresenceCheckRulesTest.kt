@@ -52,6 +52,14 @@ class PresenceCheckRulesTest {
     }
 
     @Test
+    fun `a request goes stale only once ten minutes have passed`() {
+        val raised = 1_000_000L
+        assertFalse(PresenceCheckRules.isStale(raised, raised))
+        assertFalse(PresenceCheckRules.isStale(raised, raised + 600_000L))
+        assertTrue(PresenceCheckRules.isStale(raised, raised + 600_001L))
+    }
+
+    @Test
     fun `only a face wholly inside the frame counts`() {
         // A 400 by 800 frame: the margin is 8.
         assertTrue(PresenceCheckRules.wholeFaceVisible(FaceBox(100f, 200f, 300f, 450f), 400f, 800f))

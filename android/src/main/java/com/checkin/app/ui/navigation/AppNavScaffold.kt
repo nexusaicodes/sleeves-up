@@ -27,6 +27,7 @@ import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.LocalSnackbarHostState
 import com.checkin.app.ui.habits.HabitsViewModel
 import com.checkin.app.ui.presence.PresenceGate
+import com.checkin.app.ui.presence.gateTitle
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.update.AppUpdateOffer
 import com.checkin.app.ui.update.ForfeitUpdateCheck
@@ -55,6 +56,7 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
         // nav bar can't overlap the gate's dismiss and device-unlock controls. Back dismisses it.
         BackHandler { checkInViewModel.dismissPresenceGate() }
         PresenceGate(
+            title = gateTitle(checkingOut = checkInState.isRunning, habitName = checkInState.habitName),
             onAuthSuccess = { checkInViewModel.onAuthSuccess() },
             onDismiss = { checkInViewModel.dismissPresenceGate() },
         )

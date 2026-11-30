@@ -20,6 +20,7 @@ uses-feature android.hardware.camera required=false
 uses-feature android.hardware.camera.front required=false
 activity com.checkin.app.MainActivity exported=true
 filter com.checkin.app.MainActivity action=android.intent.action.MAIN category=android.intent.category.LAUNCHER
+activity-alias com.checkin.app.TapEntry exported=false
 service com.checkin.app.service.CheckInService exported=false
 property android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE
 receiver com.checkin.app.session.SessionAlarmReceiver exported=false
