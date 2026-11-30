@@ -34,7 +34,11 @@ policy, feedback by email and the licences). Every tab re-reads at midnight whil
 - **`Gate/`**: the presence gate. `FaceWatcher` runs the front camera with an
   `AVCaptureMetadataOutput` for faces only, so the app receives face bounds and never a frame.
   `PresenceGateView` applies the shared `PresenceCheckRules`, falls back to `DeviceUnlock`
-  (`LocalAuthentication`), and with no passcode set says where to set one (iOS rule 6).
+  (`LocalAuthentication`), and with no passcode set says where to set one (iOS rule 6). A pass
+  plays the shared confirmation as Android does: shown no sooner than `MIN_LOOKING_MS` after the
+  gate opens, then `Viewfinder`'s brackets close in brass, the brand mark settles in them with a
+  success haptic, and the gate hands back after `CONFIRMATION_MS`. The confirmation runs in a
+  view-scoped task, so dismissing the gate during it passes nothing.
 - **`Notify/`**: notifications. `SessionReminders` schedules the open session's reminders two-hourly
   from check-in up to its own midnight (the shared `SessionSchedule.remindersAhead`), only the first
   with a sound, in fixed slots that every read of the record re-syncs, so any close clears them.

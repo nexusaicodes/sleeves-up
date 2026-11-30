@@ -6,7 +6,8 @@ import SwiftUI
 /// The presence check every check-in and check-out passes through, with Android's rules from the
 /// shared `PresenceCheckRules`: the first face the camera reports passes, with nothing to press;
 /// device unlock is offered after `DEVICE_UNLOCK_OFFERED_AFTER_MS`, or at once when the camera
-/// cannot look; and it is never a dead end. With no passcode set, iOS gives an app no way to open
+/// cannot look; and it is never a dead end. A pass plays the shared confirmation (the viewfinder
+/// closing, the brand mark settling in it, a success haptic) before handing back. With no passcode set, iOS gives an app no way to open
 /// passcode settings, so the fallback says where to set one (iOS rule 6). **Not now** always leaves
 /// with nothing written.
 struct PresenceGateView: View {
@@ -17,11 +18,15 @@ struct PresenceGateView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var watcher: FaceWatcher?
     @State private var cameraUsable: Bool?
-    @State private var facePresent = false
+    /// The whole face in view, in the preview's coordinates; nil while there is none.
+    @State private var face: CGRect?
+    /// Where the viewfinder holds once the pass is shown: the face as it was then.
+    @State private var lockedFace: CGRect?
     @State private var startedAt = Date()
     @State private var searchTimedOut = false
     @State private var usingDeviceUnlock = false
-    @State private var passed = false
+    @State private var passed: Pass?
+    @State private var stage = GateStage.looking
     @State private var needsPasscode = false
 
     private var rules: PresenceCheckRules { PresenceCheckRules.shared }
@@ -30,12 +35,21 @@ struct PresenceGateView: View {
     /// reads 4.5:1 over a white wall.
     private static let scrimAlpha = 0.88
 
+    /// How the check passed, which decides whether the looking state's minimum still applies.
+    private enum Pass { case face, deviceUnlock }
+
     var body: some View {
         ZStack {
             if let watcher, cameraUsable == true {
-                CameraPreview(session: watcher.session).ignoresSafeArea()
+                CameraPreview(layer: watcher.previewLayer).ignoresSafeArea()
             } else {
                 Palette.nightPaper.ignoresSafeArea()
+            }
+            // Not over a camera that cannot look, where a breathing viewfinder would promise a search
+            // that is not happening; a device-unlock pass there still shows its confirmation.
+            if cameraUsable != false || stage != .looking {
+                Viewfinder(stage: stage, face: stage == .looking ? face : lockedFace)
+                    .ignoresSafeArea()
             }
             // What sits over the preview is in the night scheme on a scrim, whatever the appearance,
             // so it reads over a white wall as over a dark room. The preview itself stays visible.
@@ -57,7 +71,7 @@ struct PresenceGateView: View {
                             .font(AppFont.bodyLarge)
                             .foregroundStyle(cameraUsable == false ? Palette.nightVermilion : Palette.nightInk)
                             .multilineTextAlignment(.center)
-                        if rules.offersFallback(passed: passed, usingDeviceUnlock: usingDeviceUnlock, searchTimedOut: searchTimedOut) {
+                        if rules.offersFallback(passed: passed != nil, usingDeviceUnlock: usingDeviceUnlock, searchTimedOut: searchTimedOut) {
                             Button(action: useDeviceUnlock) {
                                 Text("Use device unlock").frame(maxWidth: .infinity)
                             }
@@ -75,10 +89,13 @@ struct PresenceGateView: View {
         }
         .task { await startLooking() }
         .task(id: cameraUsable) { await waitForFallback() }
+        // Scoped to the view, so a gate dismissed inside the confirmation never goes on to pass.
+        .task(id: passed) { await confirm() }
+        .sensoryFeedback(.success, trigger: stage) { _, new in new == .confirmed }
         .onDisappear { watcher?.stop() }
-        .onChange(of: facePresent) { _, present in
-            guard rules.passes(facePresent: present, usingDeviceUnlock: usingDeviceUnlock), !passed else { return }
-            pass()
+        .onChange(of: face != nil) { _, present in
+            guard rules.passes(facePresent: present, usingDeviceUnlock: usingDeviceUnlock), passed == nil else { return }
+            passed = .face
         }
         .onChange(of: scenePhase) { _, phase in
             // Back from Settings: a passcode set there makes device unlock available.
@@ -87,7 +104,7 @@ struct PresenceGateView: View {
     }
 
     private var message: String {
-        if passed { return String(app: "You're here!") }
+        if stage != .looking { return String(app: "You're here!") }
         if cameraUsable == false { return String(app: "This camera can't check for a face. Use device unlock instead.") }
         if searchTimedOut { return String(app: "Still looking. You can use device unlock instead.") }
         return String(app: "Looking for a face…")
@@ -125,7 +142,7 @@ struct PresenceGateView: View {
         case .notDetermined: granted = await AVCaptureDevice.requestAccess(for: .video)
         default: granted = false
         }
-        let faces = FaceWatcher { present in facePresent = present }
+        let faces = FaceWatcher { found in face = found }
         guard granted, faces.configure() else {
             cameraUsable = false
             searchTimedOut = true
@@ -155,37 +172,58 @@ struct PresenceGateView: View {
         Task {
             let unlocked = await DeviceUnlock.ask(reason: String(app: "Use your device unlock to verify your presence"))
             usingDeviceUnlock = false
-            if unlocked { pass() }
+            if unlocked, passed == nil { passed = .deviceUnlock }
         }
     }
 
-    private func pass() {
-        guard !passed else { return }
-        passed = true
-        watcher?.stop()
-        Task {
-            try? await Task.sleep(for: .milliseconds(400))
-            onPassed()
+    /// Plays the confirmation once the check has passed, then hands back. The pass is latched at the
+    /// first face; a face found before the looking state's minimum is only shown then. A device unlock
+    /// has already been waited through, so it skips the minimum.
+    private func confirm() async {
+        guard let passed else { return }
+        do {
+            if passed == .face {
+                let delay = rules.confirmationDelayMs(startedAtMs: Clock.nowMs(startedAt), nowMs: Clock.nowMs(Date()))
+                try await Task.sleep(for: .milliseconds(delay))
+            }
+            lockedFace = face
+            stage = .locked
+            AccessibilityNotification.Announcement(String(app: "You're here!")).post()
+            try await Task.sleep(for: .milliseconds(rules.LOCK_MS))
+            stage = .confirmed
+            try await Task.sleep(for: .milliseconds(rules.CONFIRMATION_MS - rules.LOCK_MS))
+        } catch {
+            return
         }
+        watcher?.stop()
+        onPassed()
     }
 }
 
-/// The camera's live preview, drawn by the system's preview layer.
+/// The camera's live preview: the watcher's own preview layer, so the faces it reports are in the
+/// coordinates of what is on screen.
 private struct CameraPreview: UIViewRepresentable {
-    let session: AVCaptureSession
+    let layer: AVCaptureVideoPreviewLayer
 
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
-        view.previewLayer.session = session
-        view.previewLayer.videoGravity = .resizeAspectFill
+        view.layer.addSublayer(layer)
+        view.preview = layer
         return view
     }
 
     func updateUIView(_ uiView: PreviewView, context: Context) {}
 
     final class PreviewView: UIView {
-        override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
-        var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+        var preview: AVCaptureVideoPreviewLayer?
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            preview?.frame = bounds
+            CATransaction.commit()
+        }
     }
 }
 
