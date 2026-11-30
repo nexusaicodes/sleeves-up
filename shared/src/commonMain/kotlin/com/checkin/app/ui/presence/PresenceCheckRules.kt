@@ -1,5 +1,7 @@
 package com.checkin.app.ui.presence
 
+import com.checkin.app.ui.components.BrandGridMotion
+
 /**
  * How long the gate looks without finding a face before device unlock is offered.
  *
@@ -38,4 +40,53 @@ object PresenceCheckRules {
      */
     fun offersFallback(passed: Boolean, usingDeviceUnlock: Boolean, searchTimedOut: Boolean): Boolean =
         !passed && !usingDeviceUnlock && searchTimedOut
+
+    /**
+     * The margin, as a fraction of the frame's shorter side, that a face's rectangle must clear on
+     * every edge to count. A face running off the edge of the preview is half a face, and the
+     * detector reports one happily; requiring the whole rectangle on screen asks for the face the
+     * user can see is being looked at. A geometric test of the rectangle, never a confidence score.
+     */
+    const val FACE_EDGE_MARGIN_FRAC = 0.02
+
+    /**
+     * Whether [face] lies wholly inside the visible frame of [width] by [height], in the same
+     * coordinates, clear of every edge by [FACE_EDGE_MARGIN_FRAC]. False for an empty frame, which
+     * has not been laid out yet, and for an empty rectangle.
+     */
+    fun wholeFaceVisible(face: FaceBox, width: Float, height: Float): Boolean {
+        if (width <= 0f || height <= 0f) return false
+        if (face.width <= 0f || face.height <= 0f) return false
+        val margin = minOf(width, height) * FACE_EDGE_MARGIN_FRAC.toFloat()
+        val acrossFits = face.left >= margin && face.right <= width - margin
+        val downFits = face.top >= margin && face.bottom <= height - margin
+        return acrossFits && downFits
+    }
+
+    /**
+     * The shortest time the looking state is on screen before a pass is shown, from the gate opening.
+     * A face in frame on the camera's first result passes at once, but showing it at once reads as
+     * the gate flashing past; the pass is decided at the first face either way, and only its showing
+     * waits. Never a condition on the face: nothing is held or repeated.
+     */
+    const val MIN_LOOKING_MS = 600L
+
+    /** The viewfinder closing onto the face once a pass is shown, before the mark lands in it. */
+    const val LOCK_MS = 250L
+
+    /** The landed mark and "You're here!" staying up before the gate hands back. */
+    const val HOLD_MS = 300L
+
+    /**
+     * The whole confirmation, from the viewfinder locking to the gate handing back: the lock, the
+     * brand mark's settle and the hold. About 1.2 seconds, the same on both apps.
+     */
+    val CONFIRMATION_MS: Long = LOCK_MS + BrandGridMotion.SETTLED_MS.toLong() + HOLD_MS
+
+    /**
+     * How long a pass found at [nowMs] waits before it is shown, so the looking state has been up
+     * for [MIN_LOOKING_MS] since the gate opened at [startedAtMs]. Clamped like [remainingWaitMs].
+     */
+    fun confirmationDelayMs(startedAtMs: Long, nowMs: Long): Long =
+        (MIN_LOOKING_MS - (nowMs - startedAtMs)).coerceIn(0L, MIN_LOOKING_MS)
 }

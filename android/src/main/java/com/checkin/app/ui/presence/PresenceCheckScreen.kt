@@ -3,8 +3,10 @@ package com.checkin.app.ui.presence
 import android.hardware.camera2.CaptureResult
 import android.os.SystemClock
 import android.util.Log
+import android.view.HapticFeedbackConstants
 import androidx.biometric.BiometricManager
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
@@ -33,11 +35,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -61,11 +66,9 @@ import com.checkin.app.ui.theme.SparkDark
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 private const val TAG = "PresenceCheckScreen"
-
-/** How long the "you're here" confirmation stays up before the gate hands control back. */
-private const val SUCCESS_CONFIRMATION_MS = 800L
 
 /**
  * The check stage of [PresenceGate]: the front camera confirms someone is there, reached once the
@@ -79,8 +82,9 @@ private const val SUCCESS_CONFIRMATION_MS = 800L
  * **There is nothing to press.** The check completes itself the moment the camera reports a face;
  * a confirm button would only ask the user to restate the hardware's answer, at the cost of a reach
  * to the bottom of the screen just when their face is least likely to still be in frame.
- * [onAuthSuccess] fires after a brief confirmation, and that delay is composition-scoped, so a gate
- * dismissed within it never succeeds.
+ * [onAuthSuccess] fires after the confirmation ([PresenceViewfinder] closing in, the brand mark
+ * landing in it, a confirm haptic; [PresenceCheckRules.CONFIRMATION_MS]), which a device-unlock pass
+ * plays too. That delay is composition-scoped, so a gate dismissed within it never succeeds.
  *
  * Device unlock is offered immediately when the camera cannot run a check at all — no face-detection
  * mode, a mode the HAL then declines to apply, an unavailable provider, or a bind that threw — and
@@ -100,6 +104,7 @@ fun PresenceCheckScreen(onAuthSuccess: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val activity = context as? FragmentActivity
     val lifecycleOwner = LocalLifecycleOwner.current
+    val view = LocalView.current
 
     // All saved, because a rotation must not cost the user the escape hatch, the guidance that sent
     // them to it, or the time they have already spent waiting on it. The instant is saved rather
@@ -110,6 +115,10 @@ fun PresenceCheckScreen(onAuthSuccess: () -> Unit, onDismiss: () -> Unit) {
     var searchTimedOut by rememberSaveable { mutableStateOf(false) }
     val searchStartedAt = rememberSaveable { SystemClock.elapsedRealtime() }
     var successMessage by remember { mutableStateOf<String?>(null) }
+    var stage by remember { mutableStateOf(GateStage.LOOKING) }
+    // Set by the prompt's success callback; the check effect below then plays the confirmation.
+    // Saved for the same reason as the flag below: the prompt can answer into a recreated screen.
+    var deviceUnlocked by rememberSaveable { mutableStateOf(false) }
     // Set for as long as the device-unlock prompt is up. The camera keeps streaming behind it, so
     // without this a face found while the user is answering the prompt would pass the check under
     // the dialog — leaving a live prompt over a screen that has already moved on, and a second
@@ -122,6 +131,11 @@ fun PresenceCheckScreen(onAuthSuccess: () -> Unit, onDismiss: () -> Unit) {
     val readings = remember { CameraReadings() }
     val cameraUsable by readings.cameraUsable.collectAsState()
     val facePresent by readings.facePresent.collectAsState()
+    val faceBox by readings.faceBox.collectAsState()
+    // Where the viewfinder holds once the pass is shown: the face as it was then.
+    var lockedFace by remember { mutableStateOf<FaceBox?>(null) }
+    // The preview's size, read by the capture callback off the main thread to map faces onto it.
+    val viewSize = remember { AtomicReference(IntSize.Zero) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     // Tracks disposal so the async provider callback can release the camera if the gate is gone
     // before the provider resolves (onDispose would otherwise see a null provider and skip unbind).
@@ -161,22 +175,32 @@ fun PresenceCheckScreen(onAuthSuccess: () -> Unit, onDismiss: () -> Unit) {
         promptTitle = promptTitle,
         promptSubtitle = promptSubtitle,
         unavailableMessage = unavailableMessage,
-        onSucceeded = { currentOnAuthSuccess() },
+        onSucceeded = { deviceUnlocked = true },
         onRaised = { usingDeviceUnlock = true },
         onEnded = { usingDeviceUnlock = false },
         onError = { errorMessage = it },
     )
 
-    // The check itself. Keyed on Unit and latched by `first`, so the face leaving frame during the
-    // confirmation cannot cancel a check that has already passed — which keying on the live value
-    // would do, since a LaunchedEffect's coroutine dies with its key. It stays composition-scoped
-    // on purpose: a gate dismissed inside the confirmation must not go on to succeed.
+    // The check itself, and the confirmation both ways through it play. Keyed on Unit and latched by
+    // `first`, so the face leaving frame during the confirmation cannot cancel a check that has
+    // already passed — which keying on the live value would do, since a LaunchedEffect's coroutine
+    // dies with its key. It stays composition-scoped on purpose: a gate dismissed inside the
+    // confirmation must not go on to succeed. A face found early waits out the looking state's
+    // minimum before it is shown; a device unlock has already been waited through, so it does not.
     LaunchedEffect(Unit) {
-        snapshotFlow { PresenceCheckRules.passes(facePresent, usingDeviceUnlock) }.first { it }
+        snapshotFlow { deviceUnlocked || PresenceCheckRules.passes(facePresent, usingDeviceUnlock) }.first { it }
+        if (!deviceUnlocked) {
+            delay(PresenceCheckRules.confirmationDelayMs(searchStartedAt, SystemClock.elapsedRealtime()))
+        }
         // Whatever the camera or an abandoned prompt said before this frame is now answered.
         errorMessage = null
         successMessage = faceDetectedMessage
-        delay(SUCCESS_CONFIRMATION_MS)
+        lockedFace = faceBox
+        stage = GateStage.LOCKED
+        delay(PresenceCheckRules.LOCK_MS)
+        stage = GateStage.CONFIRMED
+        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        delay(PresenceCheckRules.CONFIRMATION_MS - PresenceCheckRules.LOCK_MS)
         currentOnAuthSuccess()
     }
 
@@ -246,12 +270,19 @@ fun PresenceCheckScreen(onAuthSuccess: () -> Unit, onDismiss: () -> Unit) {
                             return@addListener
                         }
 
+                        val activeArray = frontCameraActiveArray(provider)
+                        val bound = AtomicReference<Preview?>(null)
                         val preview = faceDetectingPreview(mode) { result ->
+                            val faces = result.get(CaptureResult.STATISTICS_FACES).orEmpty()
+                            val geometry = previewGeometry(result, bound.get(), activeArray, viewSize.get())
                             readings.onResult(
                                 appliedMode = result.get(CaptureResult.STATISTICS_FACE_DETECT_MODE),
-                                facesReported = result.get(CaptureResult.STATISTICS_FACES).orEmpty().size,
+                                facesReported = faces.size,
+                                wholeFace = geometry?.wholestFace(faces.map { it.bounds.toFaceBox() }),
+                                mapped = geometry != null,
                             )
                         }.also {
+                            bound.set(it)
                             it.surfaceProvider = previewView.surfaceProvider
                         }
                         try {
@@ -271,8 +302,22 @@ fun PresenceCheckScreen(onAuthSuccess: () -> Unit, onDismiss: () -> Unit) {
                     }, ContextCompat.getMainExecutor(ctx))
                 }
             },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .onSizeChanged { viewSize.set(it) },
         )
+
+        // Not over a camera that cannot look, where a breathing viewfinder would promise a search
+        // that is not happening; a device-unlock pass there still shows its confirmation.
+        if (cameraUsable != false || stage != GateStage.LOOKING) {
+            SparkColorScope(transform = { SparkDark }, darkPalette = true) {
+                PresenceViewfinder(
+                    stage = stage,
+                    face = if (stage == GateStage.LOOKING) faceBox else lockedFace,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
 
         OverPreview(
             shape = SparkTheme.shapes.full,
@@ -351,7 +396,7 @@ fun PresenceCheckScreen(onAuthSuccess: () -> Unit, onDismiss: () -> Unit) {
                 }
 
                 val offerBiometric = PresenceCheckRules.offersFallback(
-                    passed = successMessage != null,
+                    passed = successMessage != null || deviceUnlocked,
                     usingDeviceUnlock = usingDeviceUnlock,
                     searchTimedOut = searchTimedOut,
                 )

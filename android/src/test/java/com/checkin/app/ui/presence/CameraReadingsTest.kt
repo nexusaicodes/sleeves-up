@@ -109,4 +109,22 @@ class CameraReadingsTest {
 
         assertEquals(false, readings.cameraUsable.value)
     }
+
+    @Test
+    fun `once the preview is mapped only a whole face on screen counts`() {
+        val readings = CameraReadings()
+        val face = FaceBox(100f, 200f, 300f, 450f)
+
+        readings.onResult(FaceDetectSupport.SIMPLE, 1, wholeFace = null, mapped = true)
+        assertEquals(false, readings.facePresent.value)
+        assertEquals(null, readings.faceBox.value)
+
+        readings.onResult(FaceDetectSupport.SIMPLE, 1, wholeFace = face, mapped = true)
+        assertEquals(true, readings.facePresent.value)
+        assertEquals(face, readings.faceBox.value)
+
+        readings.onStop()
+        assertEquals(false, readings.facePresent.value)
+        assertEquals(null, readings.faceBox.value)
+    }
 }

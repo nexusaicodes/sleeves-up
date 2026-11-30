@@ -34,6 +34,7 @@ enum Palette {
     static let nightPaper = Color(hex: 0x0E1830)
     static let nightInk = Color(hex: 0xEFE4CB)
     static let nightVermilion = Color(hex: 0xE5583B)
+    static let nightBrass = Color(hex: 0xC9A56A)
 
     // --- app tokens ------------------------------------------------------------------------------
 

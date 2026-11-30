@@ -1,0 +1,192 @@
+package com.checkin.app.ui.presence
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateRectAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import com.adevinta.spark.SparkTheme
+import com.checkin.app.ui.components.BrandGrid
+import com.checkin.app.ui.components.animationsEnabled
+import com.checkin.app.ui.theme.dayColor
+import kotlin.math.roundToInt
+
+/**
+ * The viewfinder drawn over the camera preview, as on iOS's `Viewfinder`: four corner brackets. With
+ * no face in view they frame a face-sized area in the middle of the screen and breathe, one uniform
+ * scale that says only that the gate is looking and fills nothing. A whole face ([face], in the
+ * preview's pixels, which this fills) draws them onto it, following it; once the pass shows they hold
+ * where the face was, close in and turn brass, then hold the brand mark as it settles.
+ *
+ * Drawn in the dark scheme by its caller. A thin scrim-coloured halo under each stroke keeps the
+ * brackets visible over a white wall. Hidden from accessibility services: the card under it says
+ * the same thing in words. With animations off, every stage is drawn at rest and moves without
+ * animating.
+ */
+@Composable
+internal fun PresenceViewfinder(stage: GateStage, face: FaceBox?, modifier: Modifier = Modifier) {
+    val animated = animationsEnabled()
+    val looking = stage == GateStage.LOOKING
+    val lockMs = PresenceCheckRules.LOCK_MS.toInt()
+
+    val breath = if (looking && face == null && animated) {
+        val transition = rememberInfiniteTransition(label = "viewfinder breath")
+        val value by transition.animateFloat(
+            initialValue = 1f,
+            targetValue = BREATH_SCALE,
+            animationSpec = infiniteRepeatable(tween(BREATH_MS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "breath",
+        )
+        value
+    } else {
+        1f
+    }
+    val closed by animateFloatAsState(
+        targetValue = if (looking) 1f else LOCKED_SCALE,
+        animationSpec = if (animated) tween(lockMs, easing = FastOutSlowInEasing) else snap(),
+        label = "lock",
+    )
+    val color by animateColorAsState(
+        targetValue = if (looking) SparkTheme.colors.main.copy(alpha = LOOKING_ALPHA) else dayColor(),
+        animationSpec = if (animated) tween(lockMs) else snap(),
+        label = "colour",
+    )
+    val halo = SparkTheme.colors.scrim.copy(alpha = HALO_ALPHA)
+    val density = LocalDensity.current
+
+    BoxWithConstraints(modifier = modifier.clearAndSetSemantics { }) {
+        val target = with(density) { targetFor(face, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()) }
+        val frame by animateRectAsState(
+            targetValue = target,
+            animationSpec = if (animated) tween(FOLLOW_MS) else snap(),
+            label = "frame",
+        )
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            scale(breath * closed, pivot = frame.center) {
+                brackets(frame, halo, STROKE_WIDTH.toPx() + HALO_WIDTH.toPx() * 2)
+                brackets(frame, color, STROKE_WIDTH.toPx())
+            }
+        }
+        if (stage == GateStage.CONFIRMED) {
+            val side = with(density) { minOf(MARK_SIZE.toPx(), frame.minDimension * MARK_FRAC) }
+            BrandGrid(
+                color = dayColor(),
+                settle = true,
+                modifier = Modifier
+                    .offset {
+                        IntOffset((frame.center.x - side / 2).roundToInt(), (frame.center.y - side / 2).roundToInt())
+                    }
+                    .size(with(density) { side.toDp() }),
+            )
+        }
+    }
+}
+
+/** The face, padded, or with none a face-shaped area: most of the width, a little above centre. */
+private fun targetFor(face: FaceBox?, width: Float, height: Float): Rect {
+    if (face != null) {
+        val dx = face.width * FACE_PADDING
+        val dy = face.height * FACE_PADDING
+        return Rect(face.left - dx, face.top - dy, face.right + dx, face.bottom + dy)
+    }
+    val w = width * IDLE_WIDTH_FRAC
+    val h = minOf(w * IDLE_ASPECT, height * IDLE_MAX_HEIGHT_FRAC)
+    val top = height * IDLE_CENTRE_FRAC - h / 2
+    return Rect((width - w) / 2, top, (width + w) / 2, top + h)
+}
+
+/**
+ * The four corners of [frame], inset by half the stroke so it never clips: each an arc with a
+ * straight run along both edges, sized from the shorter side so a tall frame keeps square corners.
+ */
+private fun DrawScope.brackets(frame: Rect, color: Color, width: Float) {
+    val box = frame.deflate(width / 2)
+    val short = box.minDimension
+    val radius = short * CORNER_FRAC
+    val run = short * BRACKET_FRAC
+    val l = box.left
+    val t = box.top
+    val r = box.right
+    val b = box.bottom
+    val arc = Size(2 * radius, 2 * radius)
+    val path = Path()
+    // Top-left, top-right, bottom-right, bottom-left: each arc's box, and the angle it starts at.
+    listOf(
+        Offset(l, t) to ARC_TOP_LEFT,
+        Offset(r - 2 * radius, t) to ARC_TOP_RIGHT,
+        Offset(r - 2 * radius, b - 2 * radius) to ARC_BOTTOM_RIGHT,
+        Offset(l, b - 2 * radius) to ARC_BOTTOM_LEFT,
+    ).forEach { (corner, startAngle) ->
+        path.arcTo(Rect(corner, arc), startAngle, ARC_SWEEP, forceMoveTo = true)
+    }
+    listOf(
+        Offset(l, t + radius) to Offset(l, t + run),
+        Offset(l + radius, t) to Offset(l + run, t),
+        Offset(r - radius, t) to Offset(r - run, t),
+        Offset(r, t + radius) to Offset(r, t + run),
+        Offset(r, b - radius) to Offset(r, b - run),
+        Offset(r - radius, b) to Offset(r - run, b),
+        Offset(l + radius, b) to Offset(l + run, b),
+        Offset(l, b - radius) to Offset(l, b - run),
+    ).forEach { (from, to) ->
+        path.moveTo(from.x, from.y)
+        path.lineTo(to.x, to.y)
+    }
+    drawPath(path, color, style = Stroke(width = width, cap = StrokeCap.Round))
+}
+
+private val MARK_SIZE = 88.dp
+private val STROKE_WIDTH = 4.dp
+private val HALO_WIDTH = 1.5.dp
+private const val HALO_ALPHA = 0.35f
+private const val LOOKING_ALPHA = 0.75f
+private const val CORNER_FRAC = 0.12f
+private const val BRACKET_FRAC = 0.24f
+private const val BREATH_SCALE = 0.96f
+private const val BREATH_MS = 1_400
+private const val LOCKED_SCALE = 0.92f
+private const val FOLLOW_MS = 200
+private const val MARK_FRAC = 0.45f
+
+/** The brackets sit this fraction of the face's size outside it on every side. */
+private const val FACE_PADDING = 0.18f
+
+/** With no face, the frame is this much of the width, this tall for its width, capped at this much of
+ * the height, and centred this far down the screen. */
+private const val IDLE_WIDTH_FRAC = 0.72f
+private const val IDLE_ASPECT = 1.3f
+private const val IDLE_MAX_HEIGHT_FRAC = 0.6f
+private const val IDLE_CENTRE_FRAC = 0.42f
+
+/** Where each corner's quarter arc starts, in degrees clockwise from three o'clock, and its sweep. */
+private const val ARC_TOP_LEFT = 180f
+private const val ARC_TOP_RIGHT = 270f
+private const val ARC_BOTTOM_RIGHT = 0f
+private const val ARC_BOTTOM_LEFT = 90f
+private const val ARC_SWEEP = 90f
