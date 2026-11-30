@@ -211,6 +211,11 @@ TEST_RUNNER_SIM_FACE_ID_HOST=1 xcodebuild -project SleevesUp.xcodeproj -scheme S
 while sleep 2; do xcrun simctl spawn booted notifyutil -p com.apple.BiometricKit_Sim.pearl.match; done
 ```
 
+`StoreScreenshotTests` walks every screen over a seeded record and saves a PNG of each, for the App
+Store listing and for checking a layout on a device class nobody has to hand (the iPad, in both
+orientations). It skips itself unless its `TEST_RUNNER_STORE_SCREENSHOTS_*` variables are set;
+`app-store-assets/README.md` has the run.
+
 The UI tests run against the app's own record on the simulator, so they skip themselves if an
 earlier run left a session open. If the simulator refuses to launch
 the test host ("Application failed preflight checks"), boot a different simulator and use that.
