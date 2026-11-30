@@ -73,7 +73,7 @@ WHAT YOU SEE
 PRIVATE BY DESIGN
 • Your session data lives on your iPhone. There is no account, no server and no sync. It leaves only in a CSV you export, or in your iPhone's own backup if you have that turned on.
 • The app makes no network requests of its own, so it has nothing to upload anything to.
-• No photo is ever taken. Your camera reports whether a face is in view and the app reads only that — it never receives an image, so there is nothing to store, show, delete or leak.
+• No photo is ever taken. Your camera reports where a face is in view, as an outline, and the app reads only that outline — it never receives an image, so there is nothing to store, show, delete or leak.
 • Face detection, not face recognition: the check confirms someone is there. It identifies no one and matches nothing.
 • No ads. No analytics. No tracking.
 
@@ -159,7 +159,7 @@ Sleeves Up متتبّع خاص لتسجيل الحضور يعمل على جها�
 خاص بطبيعته
 • بيانات جلساتك محفوظة على iPhone. لا حساب، ولا خادم، ولا مزامنة. ولا تغادره إلا في ملف CSV تصدّره بنفسك، أو في النسخة الاحتياطية الخاصة بجهازك إن كانت مفعّلة.
 • لا يُجري التطبيق أي اتصال بالشبكة من تلقاء نفسه، فلا جهة لديه يرفع إليها شيئًا.
-• لا تُلتقط أي صورة. تُبلغ الكاميرا فقط بوجود وجه أمامها، ولا يقرأ التطبيق سوى ذلك — لا تصله أي صورة، فلا يوجد ما يُحفظ أو يُعرض أو يُحذف أو يتسرّب.
+• لا تُلتقط أي صورة. تُبلغ الكاميرا بموضع الوجه أمامها على هيئة حدود فقط، ولا يقرأ التطبيق سوى تلك الحدود — لا تصله أي صورة، فلا يوجد ما يُحفظ أو يُعرض أو يُحذف أو يتسرّب.
 • كشفٌ عن وجود وجه، لا تعرّفٌ عليه: يتأكد الفحص من وجود شخص، ولا يحدد هوية أحد ولا يطابق شيئًا.
 • لا إعلانات. لا تحليلات. لا تتبّع.
 
@@ -257,7 +257,7 @@ calendar, no superlative, no streak, and no perfect month.
 ```
 Sleeves Up needs no account or sign-in.
 
-Every check-in and check-out passes a presence check: the front camera reports whether a face is in view (no image is captured or stored). If no face is found within 10 seconds, or the camera cannot detect faces, the screen offers "Use device unlock", which asks for Face ID, Touch ID or the passcode instead.
+Every check-in and check-out passes a presence check: the front camera reports where a face is in view, as an outline only (no image is captured or stored). If no face is found within 10 seconds, or the camera cannot detect faces, the screen offers "Use device unlock", which asks for Face ID, Touch ID or the passcode instead.
 
 To try it: name the first habit on launch, tap Check In, pass the check, then Check Out the same way. History and Reports fill from completed sessions. The Home Screen widget and the Live Activity open the same check.
 

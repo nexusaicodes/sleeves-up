@@ -28,7 +28,7 @@ class FaceDetectSupportTest {
     }
 
     /**
-     * SIMPLE wins where both exist: the gate reads a count, and FULL's landmarks and tracking ids
+     * SIMPLE wins where both exist: the gate reads only rectangles, and FULL's landmarks and tracking ids
      * are work the hardware would do for a caller that never looks at them.
      */
     @Test
