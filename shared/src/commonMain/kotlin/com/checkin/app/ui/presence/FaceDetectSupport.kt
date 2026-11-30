@@ -3,8 +3,8 @@ package com.checkin.app.ui.presence
 /**
  * What the camera hardware will tell us about faces, and what counts as someone being there.
  *
- * Detection is done by the camera HAL and arrives as capture-result metadata, so the app reads a
- * face count off the preview stream rather than taking a picture and analysing it. Nothing here
+ * Detection is done by the camera HAL and arrives as capture-result metadata, so the app reads each
+ * face's rectangle off the preview stream rather than taking a picture and analysing it. Nothing here
  * touches Android, which is what lets the rules that decide a presence check be unit-tested.
  */
 object FaceDetectSupport {

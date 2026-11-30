@@ -2,7 +2,7 @@ import AVFoundation
 import Shared
 import UIKit
 
-/// The front camera, asked only whether a face is in view. It runs an `AVCaptureMetadataOutput`
+/// The front camera, asked only where a face is in view. It runs an `AVCaptureMetadataOutput`
 /// for `.face` and nothing else: the app receives face bounds, never a frame, so no image exists
 /// for it to keep or lose. The preview the user sees is drawn by the system's preview layer, and each
 /// face is mapped into that layer's coordinates, so what counts is what is on screen: only a face

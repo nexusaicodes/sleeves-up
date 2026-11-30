@@ -144,7 +144,7 @@ Each rule is explained in [`docs/gotchas-first-run-gate.md`](docs/gotchas-first-
 
 - **First run is one linear path: welcome tour, naming step, then the one launch-time ask.**
 - **`POST_NOTIFICATIONS` is asked twice on purpose (from API 33; below it there is nothing to ask, and both askers skip it); the camera only at a check.**
-- **No image is captured — the camera HAL detects, and the app sees only a count.**
+- **No image is captured — the camera HAL detects, and the app sees only each face's rectangle.**
 - **The camera's answer is optional: read both what it advertises and what it runs.**
 - **The gate is never a dead end: with no usable device unlock, the fallback is a route to set one up.**
 - **`androidx.fragment:fragment:1.8.2` is a version floor; deleting it crashes every runtime permission request.**

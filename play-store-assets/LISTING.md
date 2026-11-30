@@ -108,7 +108,7 @@ WHAT YOU SEE
 PRIVATE BY DESIGN
 • Your session data lives on your phone. There is no account, no server and no sync. It leaves only in a CSV you export, or in Android's own backup to your Google account if you have that turned on, end-to-end encrypted when your phone has a screen lock.
 • The app holds no internet permission at all, so it cannot upload anything.
-• No photo is ever taken. Your camera hardware reports whether a face is in frame and the app reads only that count — frames never leave the camera, so there is no image to store, show, delete or leak.
+• No photo is ever taken. Your camera hardware reports where a face is in frame, as an outline, and the app reads only that outline — frames never leave the camera, so there is no image to store, show, delete or leak.
 • Face detection, not face recognition: the check confirms someone is there. It identifies no one and matches nothing.
 • No ads. No analytics. The only question asked of anyone else is whether Google Play has a newer version.
 • Your history lives in a local database on your phone. Export it to CSV whenever you like — that copy is yours.
@@ -201,7 +201,7 @@ Sleeves Up متتبّع خاص لتسجيل الحضور يعمل على جها�
 خاص بطبيعته
 • بيانات جلساتك محفوظة على هاتفك. لا حساب، ولا خادم، ولا مزامنة. ولا تغادره إلا في ملف CSV تصدّره بنفسك، أو في النسخ الاحتياطي الخاص بـ Android إلى حسابك على Google إن كان مفعّلًا، مشفّرةً تشفيرًا تامًّا بين الطرفين متى كان لهاتفك قفل شاشة.
 • لا يملك التطبيق أي إذن بالوصول إلى الإنترنت، فلا يمكنه رفع أي شيء.
-• لا تُلتقط أي صورة. تُبلغ كاميرا جهازك فقط بوجود وجه في الإطار، ولا يقرأ التطبيق سوى ذلك العدد — لا تغادر الإطارات الكاميرا، فلا توجد صورة تُحفظ أو تُعرض أو تُحذف أو تتسرّب.
+• لا تُلتقط أي صورة. تُبلغ كاميرا جهازك بموضع الوجه في الإطار على هيئة حدود فقط، ولا يقرأ التطبيق سوى تلك الحدود — لا تغادر الإطارات الكاميرا، فلا توجد صورة تُحفظ أو تُعرض أو تُحذف أو تتسرّب.
 • كشفٌ عن وجود وجه، لا تعرّفٌ عليه: يتأكد الفحص من وجود شخص، ولا يحدد هوية أحد ولا يطابق شيئًا.
 • لا إعلانات. لا تحليلات. السؤال الوحيد الموجَّه إلى جهة أخرى هو سؤال Google Play عن وجود إصدار أحدث.
 • سجلّك محفوظ في قاعدة بيانات محلية على هاتفك. صدّره إلى CSV متى شئت — تلك النسخة ملكك.
@@ -256,7 +256,7 @@ is what makes them easy to write back in.
 | daily target · half day · full-day leave · leave deficit | هدف يومي · نصف يوم · إجازة يوم كامل · عجز | No day is measured against an hours bar. Rule 1. |
 | pause · paused time · net hours | إيقاف مؤقت · وقت متوقف · الساعات الصافية | Nothing is subtracted from a session; `duration` is exactly `stopped_at - started_at`. |
 | periodic presence check · re-verify | فحص دوري للحضور · إعادة التحقق | Only check-in and check-out are gated. There is no mid-session check. |
-| selfie · photo · capture | سيلفي · التقاط صورة · تصوير (as what the check does; «لا تُلتقط أي صورة» is the denial) | The camera reports a face count as metadata. No image is ever produced. |
+| selfie · photo · capture | سيلفي · التقاط صورة · تصوير (as what the check does; «لا تُلتقط أي صورة» is the denial) | The camera reports where each face is, as an outline (its bounds), in metadata. No image is ever produced. |
 | attendance | نظام حضور وانصراف · دوام · كشف الحضور (the workplace register; الحضور for showing up is the app's own word) | The vocabulary was renamed out of the app; the tab is History. |
 | goal · goals · target habit | هدف · أهداف · غاية — the word is عادة | The word is **habit**. A goal is something to reach, which is a target under another name — Rule 1. |
 | most consistent habit · your best habit · compare your habits · total across habits | أكثر عاداتك انتظامًا · أفضل عادة · قارن عاداتك · مجموع العادات | Each habit is its own record and nothing sets two side by side. Ranking habits is the personal-best baseline applied across habits instead of across days. |

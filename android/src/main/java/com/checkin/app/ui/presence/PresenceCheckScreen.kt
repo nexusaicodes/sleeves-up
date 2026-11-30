@@ -78,7 +78,7 @@ private const val TAG = "PresenceCheckScreen"
  *
  * **No image is captured, written or read.** Face detection is done by the camera hardware and
  * arrives as capture-result metadata on the preview stream, so the frames stay in the camera
- * pipeline and the app only ever sees a count. There is no file to delete, nothing to strand if the
+ * pipeline and the app only ever sees each face's rectangle. There is no file to delete, nothing to strand if the
  * gate is dismissed mid-check, and nothing to sweep at startup.
  *
  * **There is nothing to press.** The check completes itself the moment the camera reports a face;

@@ -11,8 +11,8 @@ grade: a day counts because you turned up for it, not because its hours cleared 
 ## What it does
 
 - **Check in / check out**, each gated by an on-device face check with **device unlock** as the
-  fallback. No photo is taken: the camera hardware reports whether a face is in frame and the app
-  reads only that count.
+  fallback. No photo is taken: the camera hardware reports where a face is in frame, as an outline,
+  and the app reads only that outline.
 - **A day counts if it has a session** — 45 minutes counts exactly as much as nine hours, every day
   of the week. Daily time is the sum of completed intervals. Hours appear in totals, charts and the
   export as a plain quantity: nothing is ranked against your best, and nothing is coloured red.

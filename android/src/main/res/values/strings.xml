@@ -51,7 +51,7 @@
     <string name="checkout_celebration_dismiss">Tap to close</string>
 
     <!-- Presence check. No image is captured, so nothing here may say "photo", "capture" or
-         "selfie" — the camera reports whether a face is in frame and the app reads only that. -->
+         "selfie" — the camera reports where a face is in frame, as an outline, and the app reads only that. -->
     <string name="presence_dismiss">Dismiss</string>
     <string name="presence_face_detected">You\'re here!</string>
     <!-- The whole of what the screen says while it looks. There is nothing to confirm: the check
@@ -430,7 +430,7 @@
     <string name="privacy_no_account_title">No account, no server</string>
     <string name="privacy_no_account_body">There is nothing to sign in to. Your sessions live in a database on this phone. If you have Android\'s backup turned on, it also keeps a copy in your own Google account, end-to-end encrypted when your phone has a screen lock.</string>
     <string name="privacy_no_photo_title">No photo is taken</string>
-    <string name="privacy_no_photo_body">Your camera reports whether a face is in frame. The app reads that count and nothing else.</string>
+    <string name="privacy_no_photo_body">Your camera reports where a face is in frame, as an outline. The app reads that outline and nothing else.</string>
     <string name="privacy_no_analytics_title">No analytics, no ads</string>
     <string name="privacy_no_analytics_body">Nothing here measures how you use the app. The only question asked of anyone else is whether Google Play has a newer version.</string>
     <string name="privacy_check_title">How to Check</string>
@@ -475,7 +475,7 @@
          against an enrolled identity, so none of this may read as "selfie verification". -->
     <string name="camera_disclosure_title">Presence check</string>
     <!-- What happens and when, nothing more. Detection is done by the camera hardware and reaches
-         the app as a face count, so if this ever says anything about images it may only say none is
+         the app as each face's outline, so if this ever says anything about images it may only say none is
          taken — never photo, capture or selfie as something that happens. -->
     <string name="camera_disclosure_message">The front camera checks you\'re here when you check in or out.</string>
     <string name="camera_disclosure_button">Continue</string>
