@@ -57,6 +57,7 @@ struct HistoryView: View {
                 .accessibilityLabel("Previous month")
             Spacer()
             Text(HistoryText.monthYear(history.month)).font(AppFont.titleMedium).foregroundStyle(Palette.ink)
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             Button { act { try history.nextMonth() } } label: { MonthArrow(systemName: "chevron.forward") }
                 .accessibilityLabel("Next month")
@@ -71,6 +72,7 @@ struct HistoryView: View {
         if let key = history.selectedKey {
             VStack(alignment: .leading, spacing: 8) {
                 Text(HistoryText.dateWithWeekday(key)).font(AppFont.titleMedium).foregroundStyle(Palette.ink)
+                    .accessibilityAddTraits(.isHeader)
                 if history.selectedSessions.isEmpty {
                     Text("No sessions recorded on this day.").foregroundStyle(Palette.inkMuted)
                 } else {
@@ -160,10 +162,12 @@ private struct DayCell: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    /// The shade carries no hours, so a recorded day's are spoken.
+    /// Read alone, a cell is the whole date, since the month heading is not announced with it. The
+    /// shade carries no hours, so a recorded day's are spoken.
     private var label: String {
-        guard day.recorded, let summary else { return "\(day.date.day)" }
-        return String(app: "\(Int(day.date.day)), \(SessionText.short(summary.totalDurationMs)) worked")
+        let date = HistoryText.dateWithWeekday(day.dateKey)
+        let dated = day.recorded ? summary.map { String(app: "\(date), \(SessionText.short($0.totalDurationMs))") } : nil
+        return day.today ? String(app: "\(dated ?? date), today") : dated ?? date
     }
 
     /// Only days outside the record are faded; an empty past day is drawn as plainly as any other.

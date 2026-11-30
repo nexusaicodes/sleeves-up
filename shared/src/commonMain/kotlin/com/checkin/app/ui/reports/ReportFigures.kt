@@ -19,7 +19,7 @@ data class ReportFigures(
     val showedUpDays: Int,
     /** The window's days with no completed session: the window minus the days shown up. */
     val missedDays: Int,
-    val totalWorkedMs: Long,
+    val totalDurationMs: Long,
     val totalSessions: Int,
     /**
      * Worked time per *tracked* day, missed days kept in the denominator. Printed as a row, never as
@@ -58,15 +58,15 @@ data class ReportFigures(
             zone: TimeZone,
         ): ReportFigures {
             val showedUp = ConsistencyStats.showedUpDays(summaries)
-            val totalWorkedMs = ConsistencyStats.totalWorkedMs(summaries)
+            val totalDurationMs = ConsistencyStats.totalDurationMs(summaries)
             return ReportFigures(
                 window = window,
                 showedUpDays = showedUp,
                 missedDays = (window.days - showedUp).coerceAtLeast(0),
-                totalWorkedMs = totalWorkedMs,
+                totalDurationMs = totalDurationMs,
                 totalSessions = ConsistencyStats.totalSessions(summaries),
                 // `resolve` returns null rather than an empty window, so `window.days` is never zero.
-                avgDailyMs = totalWorkedMs / window.days,
+                avgDailyMs = totalDurationMs / window.days,
                 avgSessionsPerDay = SessionRhythm.averageSessionsPerDay(summaries),
                 startBuckets = SessionRhythm.startBuckets(sessionStarts, zone),
                 sessionBands = SessionRhythm.sessionsPerDayBands(summaries),

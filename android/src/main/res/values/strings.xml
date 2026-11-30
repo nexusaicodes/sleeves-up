@@ -215,7 +215,8 @@
     <string name="empty_day_detail_message">Tap a day in the calendar to see its sessions.</string>
 
     <!-- Accessibility -->
-    <string name="cd_day_worked">%1$d, %2$s worked</string>
+    <string name="cd_calendar_day">%1$s, %2$s</string>
+    <string name="cd_calendar_today">%1$s, today</string>
     <string name="cd_expand_sessions">Show today\'s sessions</string>
     <string name="cd_collapse_sessions">Hide today\'s sessions</string>
     <string name="cd_days_split">Days split: %1$s showed up, %2$s missed</string>

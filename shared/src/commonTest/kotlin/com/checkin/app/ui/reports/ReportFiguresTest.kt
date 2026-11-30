@@ -35,7 +35,7 @@ class ReportFiguresTest {
         assertEquals(15, figures.totalDays)
         assertEquals(3, figures.showedUpDays)
         assertEquals(12, figures.missedDays)
-        assertEquals(15 * hourMs, figures.totalWorkedMs)
+        assertEquals(15 * hourMs, figures.totalDurationMs)
         assertEquals(6, figures.totalSessions)
         assertEquals(hourMs, figures.avgDailyMs, "per tracked day, missed days included")
         assertEquals(2f, figures.avgSessionsPerDay, "per day shown up")
@@ -53,7 +53,7 @@ class ReportFiguresTest {
         assertEquals(0L, figures.avgDailyMs)
         assertEquals(0f, figures.avgSessionsPerDay)
         assertEquals(15, figures.dailySeries.size, "every day plotted, as zero")
-        assertTrue(figures.dailySeries.all { it.workedMs == 0L })
+        assertTrue(figures.dailySeries.all { it.durationMs == 0L })
     }
 
     @Test

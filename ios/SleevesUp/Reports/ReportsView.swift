@@ -69,6 +69,7 @@ struct ReportsView: View {
                     .disabled(reports.isAllTime)
                 Spacer()
                 Text(ReportText.scopeLabel(reports.scope)).font(AppFont.titleMedium).foregroundStyle(Palette.ink)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { act { try reports.nextMonth() } } label: { MonthArrow(systemName: "chevron.forward") }
                     .accessibilityLabel("Next month")
@@ -138,6 +139,7 @@ private struct ReportCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(AppFont.cardTitle).foregroundStyle(Palette.ink)
+                    .accessibilityAddTraits(.isHeader)
                 if let subtitle { Text(subtitle).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
             }
             content
@@ -176,7 +178,7 @@ private struct NumbersCard: View {
             StatRow(label: "Showed up", value: ReportText.days(figures.showedUpDays))
             StatRow(label: "Missed", value: ReportText.days(figures.missedDays))
             Divider().overlay(Palette.outline.opacity(0.5))
-            StatRow(label: "Total hours", value: SessionText.short(figures.totalWorkedMs))
+            StatRow(label: "Total hours", value: SessionText.short(figures.totalDurationMs))
             StatRow(label: "Total sessions", value: ReportText.sessions(figures.totalSessions))
             StatRow(label: "Hours per tracked day", value: SessionText.short(figures.avgDailyMs))
             StatRow(label: "Sessions per day showed up", value: ReportText.average(figures.avgSessionsPerDay))
@@ -207,7 +209,7 @@ private struct DailyHoursCard: View {
     let figures: ReportFigures
 
     var body: some View {
-        let hours = figures.dailySeries.map { Float($0.workedMs) / Float(ReportText.msPerHour) }
+        let hours = figures.dailySeries.map { Float($0.durationMs) / Float(ReportText.msPerHour) }
         let average = hours.isEmpty ? 0 : hours.reduce(0, +) / Float(hours.count)
         let days = figures.dailySeries.count
         ReportCard(title: "Daily Hours", subtitle: String(app: "\(days) days · dashed line = average")) {
@@ -236,11 +238,11 @@ private struct MonthlyHoursCard: View {
         let series = figures.monthlySeries
         let multiYear = Set(series.map { $0.month.year }).count > 1
         let label = { (point: MonthPoint) in ReportText.axisMonth(point.month, multiYear: multiYear) }
-        let spoken = series.map { String(app: "\(label($0)) \(SessionText.short($0.workedMs))") }
+        let spoken = series.map { String(app: "\(label($0)) \(SessionText.short($0.durationMs))") }
             .joined(separator: ReportText.listSeparator)
         ReportCard(title: "Hours by Month") {
             BarChartView(
-                values: series.map { Float($0.workedMs) / Float(ReportText.msPerHour) },
+                values: series.map { Float($0.durationMs) / Float(ReportText.msPerHour) },
                 description: String(app: "Hours by month: \(spoken)")
             )
             .frame(height: 120)
@@ -250,7 +252,7 @@ private struct MonthlyHoursCard: View {
                         ForEach(Array(series.enumerated()), id: \.offset) { _, point in
                             VStack(spacing: 2) {
                                 Text(label(point))
-                                Text(SessionText.short(point.workedMs)).monospacedDigit()
+                                Text(SessionText.short(point.durationMs)).monospacedDigit()
                             }
                             .frame(maxWidth: .infinity)
                         }

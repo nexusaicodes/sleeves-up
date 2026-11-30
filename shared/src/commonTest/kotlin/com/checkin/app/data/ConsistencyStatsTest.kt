@@ -34,7 +34,7 @@ class ConsistencyStatsTest {
     fun `total worked sums every day`() {
         val summaries = days(day(1) to minutes45, day(2) to hours9)
 
-        assertEquals(minutes45 + hours9, ConsistencyStats.totalWorkedMs(summaries))
+        assertEquals(minutes45 + hours9, ConsistencyStats.totalDurationMs(summaries))
     }
 
     @Test

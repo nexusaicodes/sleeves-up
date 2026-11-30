@@ -13,7 +13,7 @@ import kotlinx.datetime.minus
  *
  * **Hours are carried, never ranked.** Nothing here returns a longest day, a personal best or a run
  * length, because every one of those is a baseline something else can then be measured against, and
- * a measured quantity is a graded one. [totalWorkedMs] is a sum and is meant to be read as a sum.
+ * a measured quantity is a graded one. [totalDurationMs] is a sum and is meant to be read as a sum.
  */
 object ConsistencyStats {
 
@@ -34,14 +34,14 @@ object ConsistencyStats {
      * The test is free because the aggregate queries keep only completed sessions: a key for [today]
      * in [summaries] *is* "today has ended a session", so an open one correctly counts for nothing.
      * It follows that [summaries] can hold no key later than the returned day, which is why
-     * [totalWorkedMs] and [showedUpDays] need no range of their own.
+     * [totalDurationMs] and [showedUpDays] need no range of their own.
      */
     fun countedThrough(summaries: Map<String, DailyAggregate>, today: LocalDate): LocalDate =
         if (showedUp(summaries, today)) today else today.minus(1, DateTimeUnit.DAY)
 
     fun showedUpDays(summaries: Map<String, DailyAggregate>): Int = summaries.size
 
-    fun totalWorkedMs(summaries: Map<String, DailyAggregate>): Long = summaries.values.sumOf { it.totalDurationMs }
+    fun totalDurationMs(summaries: Map<String, DailyAggregate>): Long = summaries.values.sumOf { it.totalDurationMs }
 
     /** Completed sessions across [summaries], however they are spread over the days. */
     fun totalSessions(summaries: Map<String, DailyAggregate>): Int = summaries.values.sumOf { it.sessionCount }

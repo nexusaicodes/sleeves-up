@@ -83,7 +83,7 @@ internal fun ScopeStatsCard(uiState: ReportsUiState) {
         )
         SectionDivider()
         // A total, and nothing measures it.
-        StatsRow(stringResource(R.string.stat_total_hours), TimeFormat.durationShort(uiState.totalWorkedMs, patterns))
+        StatsRow(stringResource(R.string.stat_total_hours), TimeFormat.durationShort(uiState.totalDurationMs, patterns))
         StatsRow(
             stringResource(R.string.stat_total_sessions),
             pluralStringResource(R.plurals.sessions_count, uiState.totalSessions, uiState.totalSessions),
@@ -96,7 +96,7 @@ internal fun ScopeStatsCard(uiState: ReportsUiState) {
 @Composable
 internal fun DailyHoursCard(uiState: ReportsUiState) {
     val patterns = LocalTimePatterns.current
-    val hours = uiState.dailySeries.map { it.workedMs / MILLIS_PER_HOUR }
+    val hours = uiState.dailySeries.map { it.durationMs / MILLIS_PER_HOUR }
     // The chart's own mean, not a configured bar: it shows where the window sits relative to itself
     // rather than against a target a day could fall short of.
     val average = if (hours.isEmpty()) 0f else hours.sum() / hours.size
@@ -189,13 +189,13 @@ internal fun SplitCard(uiState: ReportsUiState) {
 @Composable
 internal fun MonthlyHoursCard(uiState: ReportsUiState) {
     val patterns = LocalTimePatterns.current
-    val hours = uiState.monthlySeries.map { it.workedMs / MILLIS_PER_HOUR }
+    val hours = uiState.monthlySeries.map { it.durationMs / MILLIS_PER_HOUR }
     // Asked once for the series rather than per label, so every bar in one chart is formatted alike.
     val multiYear = uiState.monthlySeries.map { it.month.year }.distinct().size > 1
     val label = { point: MonthPoint -> TimeFormat.axisMonth(point.month.toJavaYearMonth(), multiYear, patterns) }
     val entry = stringResource(R.string.cd_monthly_chart_entry)
     val spoken = uiState.monthlySeries.joinToString(stringResource(R.string.list_separator)) {
-        val duration = TimeFormat.durationShort(it.workedMs, patterns)
+        val duration = TimeFormat.durationShort(it.durationMs, patterns)
         String.format(Locale.getDefault().withLatinDigits(), entry, label(it), duration)
     }
 
@@ -218,7 +218,7 @@ internal fun MonthlyHoursCard(uiState: ReportsUiState) {
                     ) {
                         AxisLabel(label(point))
                         Text(
-                            text = TimeFormat.durationShort(point.workedMs, patterns),
+                            text = TimeFormat.durationShort(point.durationMs, patterns),
                             style = SparkTheme.typography.caption.highlight,
                         )
                     }

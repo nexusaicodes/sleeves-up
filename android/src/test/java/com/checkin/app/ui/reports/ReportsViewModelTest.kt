@@ -66,7 +66,7 @@ class ReportsViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(1, state.showedUpDays)
-        assertEquals(3_600_000L, state.totalWorkedMs)
+        assertEquals(3_600_000L, state.totalDurationMs)
         assertEquals(1, state.totalSessions)
         assertEquals(LocalDate.of(2026, 6, 10), state.trackingStartDate)
     }
@@ -228,9 +228,9 @@ class ReportsViewModelTest {
         assertEquals(start, series.first().date.toJavaLocalDate())
         assertEquals(LocalDate.of(2026, 6, 14), series.last().date.toJavaLocalDate())
         assertEquals(5, series.size)
-        assertEquals(eightHours, series.first { it.date.toJavaLocalDate() == LocalDate.of(2026, 6, 12) }.workedMs)
+        assertEquals(eightHours, series.first { it.date.toJavaLocalDate() == LocalDate.of(2026, 6, 12) }.durationMs)
         // A day with no sessions is a real zero, not a hole in the line.
-        assertEquals(0L, series.first { it.date.toJavaLocalDate() == LocalDate.of(2026, 6, 11) }.workedMs)
+        assertEquals(0L, series.first { it.date.toJavaLocalDate() == LocalDate.of(2026, 6, 11) }.durationMs)
     }
 
     /**
@@ -261,12 +261,12 @@ class ReportsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(3, viewModel.uiState.value.showedUpDays)
-        assertEquals(4 * hour, viewModel.uiState.value.totalWorkedMs)
+        assertEquals(4 * hour, viewModel.uiState.value.totalDurationMs)
         assertEquals(3, viewModel.uiState.value.totalDays)
         assertEquals(0, viewModel.uiState.value.missedDays)
         val series = viewModel.uiState.value.dailySeries
         assertEquals(today, series.last().date.toJavaLocalDate())
-        assertEquals(2 * hour, series.last().workedMs)
+        assertEquals(2 * hour, series.last().durationMs)
     }
 
     /**
@@ -473,8 +473,8 @@ class ReportsViewModelTest {
             listOf(YearMonth.of(2026, 4), YearMonth.of(2026, 5), YearMonth.of(2026, 6)),
             series.map { it.month.toJavaYearMonth() },
         )
-        assertEquals(fourHours, series[0].workedMs)
-        assertEquals(0L, series[1].workedMs) // May had no sessions but still needs a bar
+        assertEquals(fourHours, series[0].durationMs)
+        assertEquals(0L, series[1].durationMs) // May had no sessions but still needs a bar
     }
 
     /**
@@ -504,7 +504,7 @@ class ReportsViewModelTest {
             fourHours,
             state.monthlySeries.single {
                 it.month.toJavaYearMonth() == YearMonth.of(2026, 6)
-            }.workedMs,
+            }.durationMs,
         )
     }
 
@@ -559,7 +559,7 @@ class ReportsViewModelTest {
         assertEquals(0, state.sessionBands[SessionBand.TWO])
         assertEquals(1, state.sessionBands[SessionBand.THREE_PLUS])
         assertEquals(2f, state.avgSessionsPerDay, 0.001f)
-        assertEquals(4 * hour, state.totalWorkedMs)
+        assertEquals(4 * hour, state.totalDurationMs)
     }
 
     /** An open session is in no split, exactly as it is in no total. */
