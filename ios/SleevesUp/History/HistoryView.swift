@@ -10,30 +10,40 @@ struct HistoryView: View {
     let habits: HabitStore
 
     @Environment(\.horizontalSizeClass) private var widthClass
+    /// The area between the bars: the scroll view's size less its insets, so the grid is sized to
+    /// what shows. The scroll view is the stack's root, as on every tab, which is what lets the
+    /// navigation stack inset its content below the bar.
+    @State private var viewport: CGSize = .zero
 
     var body: some View {
         NavigationStack {
-            GeometryReader { proxy in
-                // On a wide screen the day slot is its own pane, as on Android's expanded width, and
-                // costs the grid nothing; otherwise it sits under the grid.
-                let twoPane = widthClass == .regular && proxy.size.width > proxy.size.height
-                let cellHeight = cellHeight(for: proxy.size.height, slotBelow: !twoPane)
+            // On a wide screen the day slot is its own pane, as on Android's expanded width, and
+            // costs the grid nothing; otherwise it sits under the grid.
+            let twoPane = widthClass == .regular && viewport.width > viewport.height
+            let cellHeight = cellHeight(for: viewport.height, slotBelow: !twoPane)
+            ScrollView {
                 if twoPane {
+                    // Halves, as Android's weights, so selecting a day never moves the calendar.
                     HStack(alignment: .top, spacing: Self.spacing * 2) {
-                        ScrollView { calendar(cellHeight: cellHeight).padding(Self.padding) }
-                        ScrollView { daySlot.padding(Self.padding) }
+                        calendar(cellHeight: cellHeight).frame(maxWidth: .infinity)
+                        daySlot.frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .padding(Self.padding)
                 } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: Self.spacing) {
-                            calendar(cellHeight: cellHeight)
-                            daySlot
-                        }
-                        .padding(Self.padding)
-                        .readableWidth()
+                    VStack(alignment: .leading, spacing: Self.spacing) {
+                        calendar(cellHeight: cellHeight)
+                        daySlot
                     }
+                    .padding(Self.padding)
+                    .readableWidth()
                 }
             }
+            .onGeometryChange(for: CGSize.self) { proxy in
+                CGSize(
+                    width: proxy.size.width,
+                    height: proxy.size.height - proxy.safeAreaInsets.top - proxy.safeAreaInsets.bottom
+                )
+            } action: { viewport = $0 }
             .background(Palette.paper.ignoresSafeArea())
             .habitSwitcher(habits)
             .onAppear { act { try history.reload() } }

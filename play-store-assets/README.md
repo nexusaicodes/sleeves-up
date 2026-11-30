@@ -92,7 +92,7 @@ write its database directly.
 $ANDROID_HOME/emulator/emulator -avd CheckIn_API33 -timezone Asia/Dubai -camera-front emulated &
 adb root
 adb shell settings put global auto_time 0
-adb shell date 082816052026.00          # TODAY in the seed script, 16:05 (after the open session's start)
+adb shell date 120116052026.00          # the shoot's date, 16:05 (after the open session's start at 15:12)
 adb shell locksettings set-pin 1234      # the gate's device-unlock fallback; no emulated camera finds a face
 adb install -r android/build/outputs/apk/release/app-release.apk
 # Open the app and walk first run (tour, naming step, notification ask) — capture it on the way.
@@ -100,7 +100,7 @@ adb install -r android/build/outputs/apk/release/app-release.apk
 P=com.nexusai.checkin.app; D=/data/data/$P/databases
 adb shell am force-stop $P
 for f in _app _app-wal _app-shm; do adb exec-out "cat $D/$f" > /tmp/$f; done
-python3 play-store-assets/seed_demo_data.py /tmp/_app en-GB   # or ar; checkpoints the WAL into _app
+python3 play-store-assets/seed_demo_data.py /tmp/_app en-GB 2026-12-01   # or ar; checkpoints the WAL into _app
 U=$(adb shell stat -c %u /data/data/$P)
 adb push /tmp/_app $D/_app
 adb shell "rm -f $D/_app-wal $D/_app-shm; chown $U:$U $D/_app; chmod 660 $D/_app; restorecon $D/_app"
@@ -128,8 +128,11 @@ gate: no emulated camera finds a face, so wait for **Use device unlock** and ent
 A reinstall can come back in Arabic: Android 13 backs up and restores per-app locales with the app.
 Clear it with `adb shell cmd locale set-app-locales $P --locales ""` before the first run.
 
+**The English set** runs the whole device in `en-GB` (`setprop persist.sys.locale en-GB; setprop
+ctl.restart zygote`), so weeks start on Monday as the listing's language does.
+
 **The Arabic set** is shot the same way, with three differences. Seed with `ar`, which names the habits
-الكتابة، الرياضة، الغيتار over the same record, so "24 of 31" still holds. Set the app to Arabic
+الكتابة، الرياضة، الغيتار over the same record, so the summary caption's figures still hold. Set the app to Arabic
 before its first run (`cmd locale set-app-locales $P --locales ar`). And run the whole device in
 Arabic, with Latin digits as the app uses, so the shade, the share sheet and the permission dialogs
 are Arabic too and the status bar mirrors:
@@ -145,9 +148,12 @@ Easy to get wrong:
 
 - **Pull the WAL and shm files too.** Room keeps the schema in the write-ahead log, so `_app` alone
   is an empty file and seeding fails with `no such table: sessions`.
-- **`TODAY` in the seed script is a fixed date** and must match the emulator's clock, or the
-  Check-In screen shows an empty day. It also anchors the searched `random.seed` that makes July
-  24 of 31 — the summary caption — so move neither without re-searching.
+- **The seed's date must match the emulator's clock**, or the Check-In screen shows an empty day.
+  It also picks the summary month (the one before it), and the seed is searched so that month opens
+  on a session and misses seven days: slot 3's caption states that month's figures (23 of 30 for
+  November), so a shoot in a month of another length changes the caption. The App Store set is
+  shot on the same date (`../app-store-assets/README.md`), since its simulator keeps the Mac's
+  clock; shoot both on one day.
 - **`date_key` must agree with the device timezone.** The script derives both from its `TZ`
   constant; launch the emulator with `-timezone` to match.
 - **Delete `_app-wal` and `_app-shm` on the device after pushing**, or Room replays the old log over
