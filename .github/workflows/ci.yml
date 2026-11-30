@@ -130,7 +130,7 @@ jobs:
         run: |
           if ! git cat-file -e "$BASE^{commit}" 2>/dev/null \
             || git diff --name-only "$BASE" HEAD \
-              | grep -qE '^(shared/|ios/|gradle/|android/schemas/|build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties)'; then
+              | grep -qE '^(shared/|ios/|gradle/|\.github/workflows/|android/schemas/|build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties)'; then
             echo "ios=true" >> "$GITHUB_OUTPUT"
           else
             echo "ios=false" >> "$GITHUB_OUTPUT"

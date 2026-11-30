@@ -59,7 +59,7 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL(CREATE_HABITS)
                 db.execSQL(CREATE_HABITS_UUID_INDEX)
                 db.execSQL(CREATE_APP_STATE)
-                db.execSQL("ALTER TABLE `sessions` ADD COLUMN `habit_id` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `sessions` ADD COLUMN $SESSIONS_HABIT_ID_COLUMN")
                 db.execSQL(CREATE_SESSIONS_HABIT_INDEX)
                 seedIfEmpty(db, System.currentTimeMillis())
             }
@@ -67,6 +67,8 @@ abstract class AppDatabase : RoomDatabase() {
 
         /** Every migration, oldest first; together they lead from version 1 to [VERSION]. */
         internal val MIGRATIONS: List<Migration> get() = listOf(MIGRATION_1_2)
+
+        internal const val SESSIONS_HABIT_ID_COLUMN = "`habit_id` INTEGER NOT NULL DEFAULT 1"
 
         internal const val CREATE_HABITS = "CREATE TABLE IF NOT EXISTS `habits` (" +
             "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `uuid` TEXT NOT NULL, `name` TEXT, " +

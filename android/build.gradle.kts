@@ -516,7 +516,8 @@ tasks.register("verifyDocMap") {
     doLast {
         val text = (listOf(doc.asFile) + pages.files.sorted()).joinToString("\n") { it.readText() }
         // Bare-word match, so a name counts however the prose wraps it in backticks or punctuation.
-        val words = Regex("""[A-Za-z_][A-Za-z0-9_]*""").findAll(text).map { it.value }.toSet()
+        // CLAUDE.md alone: a file's line belongs in Key Source Paths, not in a docs/ page.
+        val words = Regex("""[A-Za-z_][A-Za-z0-9_]*""").findAll(doc.asFile.readText()).map { it.value }.toSet()
 
         fun ktFilesUnder(root: Directory) = root.asFile.walkTopDown().filter { it.isFile && it.extension == "kt" }
 
@@ -535,7 +536,7 @@ tasks.register("verifyDocMap") {
             .map { it.relativeTo(rootProject.layout.projectDirectory.asFile).path }
             .sorted()
         check(undocumented.isEmpty()) {
-            "These files exist but neither CLAUDE.md nor docs/ names them:\n" +
+            "These files exist but CLAUDE.md does not name them:\n" +
                 undocumented.joinToString("\n") { "  - $it" } +
                 "\n\nAdd each to the Key Source Paths list with a phrase saying what it holds. A file " +
                 "the map omits is one a newcomer can only find by grepping for something they cannot name."
