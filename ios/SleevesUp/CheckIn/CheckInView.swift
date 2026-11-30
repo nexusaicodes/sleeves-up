@@ -326,19 +326,17 @@ struct CheckInView: View {
 }
 
 /// How sessions' times are written, on Check-In and History, with Android's unit letters per
-/// language ("2h 5m", "2 س 5 د") and Latin digits.
+/// language ("2h 5m", "2 س 5 د") and Latin digits. The figures are the shared `DurationParts`, so
+/// both apps print the same ones.
 enum SessionText {
 
-    static func live(_ ms: Int64) -> String {
-        let seconds = ms / 1000
-        let h = seconds / 3600, m = (seconds % 3600) / 60, s = seconds % 60
-        return h > 0 ? String(app: "\(h)h \(m)m \(s)s") : String(app: "\(m)m \(s)s")
-    }
+    static func live(_ ms: Int64) -> String { fill(DurationParts.companion.live(ms: ms)) }
 
-    static func short(_ ms: Int64) -> String {
-        let minutes = ms / 60_000
-        let h = minutes / 60, m = minutes % 60
-        return h > 0 ? String(app: "\(h)h \(m)m") : String(app: "\(m)m")
+    static func short(_ ms: Int64) -> String { fill(DurationParts.companion.short(ms: ms)) }
+
+    private static func fill(_ parts: DurationParts) -> String {
+        let first = parts.first, second = parts.second
+        return parts.hoursAndMinutes ? String(app: "\(first)h \(second)m") : String(app: "\(first)m \(second)s")
     }
 
     static func range(_ session: SessionRow) -> String {

@@ -427,26 +427,6 @@
         }
       }
     },
-    "%lldh %lldm %llds" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld س %2$lld د %3$lld ث"
-          }
-        }
-      }
-    },
-    "%lldm" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld د"
-          }
-        }
-      }
-    },
     "%lldm %llds" : {
       "localizations" : {
         "ar" : {
