@@ -20,14 +20,16 @@ import com.checkin.app.R
 object NotificationChannels {
 
     const val TIMER = "checkin_timer_channel"
-    const val REMINDER = "reminder_channel"
+
+    /** The open session's "Still checked in?" reminder; a habit's own reminder is its nudge channel. */
+    const val SESSION_REMINDER = "reminder_channel"
 
     /**
      * The seed habit's reminder channel — the id the single pre-habits nudge channel had, kept so an
      * updated install's channel, and every setting the user made on it, becomes that habit's. Every
      * later habit's channel is built from its uuid instead (see [HabitChannels]). The ids live on the
      * habit row, so nothing posts by this constant; it stays as the frozen record of the id, and
-     * `HabitRulesTest` pins it equal to `Habit.SEED_CHANNEL_ID`, which is what the database seeds.
+     * `HabitTest` pins it equal to `Habit.SEED_CHANNEL_ID`, which is what the database seeds.
      * Frozen for the reasons in the object doc, like every habit's id.
      */
     const val NUDGE = "nudge_channel"
@@ -67,7 +69,7 @@ object NotificationChannels {
 
         manager.createNotificationChannel(
             NotificationChannel(
-                REMINDER,
+                SESSION_REMINDER,
                 context.getString(R.string.reminder_channel_name),
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
