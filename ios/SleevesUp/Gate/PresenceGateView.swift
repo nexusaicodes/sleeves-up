@@ -107,7 +107,9 @@ struct PresenceGateView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
-            if rules.isStale(raisedAtMs: openedAtMs, nowMs: Clock.nowMs(Date())) {
+            // The unlock prompt itself leaves and returns to active, and its answer is never stale.
+            if !usingDeviceUnlock, passed == nil,
+               rules.isStale(raisedAtMs: openedAtMs, nowMs: Clock.nowMs(Date())) {
                 onDismiss()
                 return
             }
