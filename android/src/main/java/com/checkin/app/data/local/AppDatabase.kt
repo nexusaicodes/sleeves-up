@@ -66,7 +66,7 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         /** Every migration, oldest first; together they lead from version 1 to [VERSION]. */
-        internal val MIGRATIONS: Array<Migration> get() = arrayOf(MIGRATION_1_2)
+        internal val MIGRATIONS: List<Migration> get() = listOf(MIGRATION_1_2)
 
         internal const val CREATE_HABITS = "CREATE TABLE IF NOT EXISTS `habits` (" +
             "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `uuid` TEXT NOT NULL, `name` TEXT, " +
@@ -123,7 +123,7 @@ abstract class AppDatabase : RoomDatabase() {
                 context.applicationContext,
                 AppDatabase::class.java,
                 "_app",
-            ).addMigrations(*MIGRATIONS)
+            ).apply { MIGRATIONS.forEach { addMigrations(it) } }
                 .addCallback(seedOnOpen)
                 .build()
                 .also { cached = it }
