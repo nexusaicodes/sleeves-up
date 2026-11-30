@@ -20,8 +20,11 @@ struct HistoryView: View {
                 let cellHeight = cellHeight(for: proxy.size.height, slotBelow: !twoPane)
                 if twoPane {
                     HStack(alignment: .top, spacing: Self.spacing * 2) {
+                        // Halves, as Android's weights, so selecting a day never moves the calendar.
                         ScrollView { calendar(cellHeight: cellHeight).padding(Self.padding) }
+                            .frame(maxWidth: .infinity)
                         ScrollView { daySlot.padding(Self.padding) }
+                            .frame(maxWidth: .infinity)
                     }
                 } else {
                     ScrollView {
