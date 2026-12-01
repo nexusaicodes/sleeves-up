@@ -16,8 +16,8 @@ import kotlinx.coroutines.launch
  * process is allowed to exist.
  *
  * It lives in `notify/nudge/` rather than beside the session alarms because `notify/nudge/` is
- * structurally isolated: it may read tracking state to build a snapshot, but it writes nothing to
- * `sessions` and nothing in `service/` depends on it.
+ * structurally isolated: it may read the record and the ledger to derive each habit's day
+ * (`NudgeFacts`), but it writes nothing to `sessions` and nothing in `service/` depends on it.
  */
 class NudgeAlarmReceiver : BroadcastReceiver() {
 

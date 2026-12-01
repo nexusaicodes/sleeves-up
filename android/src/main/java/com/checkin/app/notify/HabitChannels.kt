@@ -53,8 +53,8 @@ class AndroidHabitChannels(private val context: Context) : HabitChannels {
     }
 
     /**
-     * HIGH, so it peeks. At DEFAULT a once-a-day message lands quietly in a shade the user may not
-     * read for hours, which is indistinguishable from not sending it. Applied only at creation, like
+     * HIGH, so every ring peeks and alerts again. At DEFAULT a reminder lands quietly in a shade the
+     * user may not read for hours, which is indistinguishable from not sending it. Applied only at creation, like
      * every channel's importance, so an existing channel keeps whatever the user set.
      *
      * The group is assigned on every call, and that is how the seed habit's channel joins it: the

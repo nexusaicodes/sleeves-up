@@ -6,10 +6,11 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 /**
- * **Every query that reads a record is scoped to one habit, and the open-session ones are not.**
- * There is one open session across all habits — the switcher locks while it runs — and that rule is
- * a single query only while [getActiveSession] stays unscoped. Everything else takes a `habitId`,
- * because a habit's record is read alone: nothing in the app compares or pools two of them.
+ * **Every query that reads a record is scoped to one habit, except the open-session ones and
+ * [getSessionsOnDay].** There is one open session across all habits — the switcher locks while it
+ * runs — and that rule is a single query only while [getActiveSession] stays unscoped.
+ * [getSessionsOnDay] schedules habit reminders and is never displayed. Everything else takes a
+ * `habitId`, because a habit's record is read alone: nothing in the app compares or pools two of them.
  */
 @Dao
 interface CheckInSessionDao {
@@ -42,8 +43,14 @@ interface CheckInSessionDao {
     @Query("SELECT * FROM sessions WHERE id = :sessionId LIMIT 1")
     suspend fun getSessionById(sessionId: Long): CheckInSession?
 
-    @Query("SELECT * FROM sessions WHERE habit_id = :habitId AND date_key = :dateKey ORDER BY started_at ASC")
-    suspend fun getSessionsByDate(habitId: Long, dateKey: String): List<CheckInSession>
+    /**
+     * Every habit's sessions on [dateKey]: the second unscoped read, beside [getActiveSession] and
+     * [getActiveSessionFlow]. Scheduling only — which habits are done today, whether another habit's
+     * open session holds a reminder's re-rings, and the check-out a held ladder resumes from — and
+     * never displayed, summed or compared across habits.
+     */
+    @Query("SELECT * FROM sessions WHERE date_key = :dateKey ORDER BY started_at ASC")
+    suspend fun getSessionsOnDay(dateKey: String): List<CheckInSession>
 
     @Query("SELECT * FROM sessions WHERE habit_id = :habitId AND date_key = :dateKey ORDER BY started_at ASC")
     fun getSessionsByDateFlow(habitId: Long, dateKey: String): Flow<List<CheckInSession>>

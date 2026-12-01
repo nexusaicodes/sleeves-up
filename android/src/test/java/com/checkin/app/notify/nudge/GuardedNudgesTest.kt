@@ -1,5 +1,6 @@
 package com.checkin.app.notify.nudge
 
+import com.checkin.app.data.local.Habit
 import com.checkin.app.notify.nudge.GuardedNudges
 import com.checkin.app.notify.nudge.NudgeSchedule
 import com.checkin.app.testing.FakeNudgeAlarms
@@ -32,8 +33,22 @@ class GuardedNudgesTest {
         scope: CoroutineScope,
         runOnce: suspend () -> Unit = {},
         rearm: suspend () -> Unit = {},
+        recordResponse: suspend (String, NudgeResponse, String?) -> Unit = { _, _, _ -> },
+        retireNow: (Long) -> Unit = {},
         firstRunPending: Boolean = false,
-    ) = GuardedNudges(runOnce, rearm, alarms, settings, time, scope) { firstRunPending }
+    ) = GuardedNudges(
+        runOnce = runOnce,
+        rearm = rearm,
+        recordResponse = recordResponse,
+        retireNow = retireNow,
+        alarms = alarms,
+        reminderSettings = settings,
+        timeSource = time,
+        scope = scope,
+        firstRunPending = { firstRunPending },
+    )
+
+    private val gym = Habit(id = 2L, uuid = "gym-uuid", name = "Gym", createdAt = 0L, channelId = "c2")
 
     @Test
     fun `a pass that reaches the dispatcher arms nothing of its own`() = runTest(UnconfinedTestDispatcher()) {
@@ -116,8 +131,17 @@ class GuardedNudgesTest {
             val alarms = FakeNudgeAlarms()
             var pending = true
             var rearms = 0
-            val coordinator =
-                GuardedNudges({}, { rearms++ }, alarms, settings, time, backgroundScope) { pending }
+            val coordinator = GuardedNudges(
+                runOnce = {},
+                rearm = { rearms++ },
+                recordResponse = { _, _, _ -> },
+                retireNow = {},
+                alarms = alarms,
+                reminderSettings = settings,
+                timeSource = time,
+                scope = backgroundScope,
+                firstRunPending = { pending },
+            )
 
             coordinator.rearmNow()
             pending = false
@@ -125,4 +149,75 @@ class GuardedNudgesTest {
 
             assertEquals(1, rearms)
         }
+
+    /**
+     * The deferred recorder is named apart from the member that calls it; were they one name, the
+     * member would call itself until the stack ran out, which `guarded` does not catch.
+     */
+    @Test
+    fun `respond calls the injected recorder exactly once`() = runTest(UnconfinedTestDispatcher()) {
+        val calls = mutableListOf<Triple<String, NudgeResponse, String?>>()
+
+        coordinator(FakeNudgeAlarms(), backgroundScope, recordResponse = { u, r, d -> calls += Triple(u, r, d) })
+            .respond("gym-uuid", NudgeResponse.SKIP, "2026-06-15")
+
+        assertEquals(listOf(Triple("gym-uuid", NudgeResponse.SKIP, "2026-06-15")), calls)
+    }
+
+    /** A tap is about today, so it carries no day; the retire comes first, so the reminder is gone before the gate. */
+    @Test
+    fun `tapped retires at once and records a snooze`() = runTest(UnconfinedTestDispatcher()) {
+        val events = mutableListOf<String>()
+
+        coordinator(
+            FakeNudgeAlarms(),
+            backgroundScope,
+            recordResponse = { u, r, d -> events += "record:$u:${r.key}:$d" },
+            retireNow = { events += "retire:$it" },
+        ).tapped(gym)
+
+        assertEquals(listOf("retire:2", "record:gym-uuid:snooze:null"), events)
+    }
+
+    @Test
+    fun `a response that cannot be recorded throws nothing and still retires`() = runTest(UnconfinedTestDispatcher()) {
+        val alarms = FakeNudgeAlarms()
+        val retired = mutableListOf<Long>()
+
+        coordinator(
+            alarms,
+            backgroundScope,
+            recordResponse = { _, _, _ -> error("disk full") },
+            retireNow = { retired += it },
+        ).tapped(gym)
+
+        assertEquals(listOf(2L), retired)
+        assertEquals(listOf(fallbackAt), alarms.armed)
+    }
+
+    @Test(expected = CancellationException::class)
+    fun `cancellation propagates from a response`() = runTest(UnconfinedTestDispatcher()) {
+        coordinator(FakeNudgeAlarms(), backgroundScope, recordResponse = { _, _, _ ->
+            throw CancellationException("stopped")
+        })
+            .respond("gym-uuid", NudgeResponse.SNOOZE, null)
+    }
+
+    @Test
+    fun `nothing responds while first run is pending`() = runTest(UnconfinedTestDispatcher()) {
+        val alarms = FakeNudgeAlarms()
+        var records = 0
+        val pending = coordinator(
+            alarms,
+            backgroundScope,
+            recordResponse = { _, _, _ -> records++ },
+            firstRunPending = true,
+        )
+
+        pending.respond("gym-uuid", NudgeResponse.SNOOZE, null)
+        pending.tapped(gym)
+
+        assertEquals(0, records)
+        assertTrue(alarms.armed.isEmpty())
+    }
 }

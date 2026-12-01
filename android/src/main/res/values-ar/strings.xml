@@ -68,11 +68,15 @@
          the switch would look for. -->
     <string name="habit_channel_group_name">تذكيرات العادات</string>
     <string name="habit_channel_name">تذكيرات %1$s</string>
-    <string name="habit_channel_description">يذكّرك بتسجيل الحضور في %1$s في الأيام التي لم تسجّل فيها بعد. مرة واحدة في اليوم على الأكثر.</string>
+    <string name="habit_channel_description">يذكّرك بتسجيل الحضور في %1$s في الأيام التي لم تسجّل فيها بعد، ويواصل تذكيرك حتى تسجّل حضورك أو تتخطّى اليوم.</string>
     <string name="nudge_channel_name">تذكيرات تسجيل الحضور</string>
-    <string name="nudge_channel_description">يذكّرك بتسجيل الحضور في الأيام التي لم تسجّل فيها بعد. مرة واحدة في اليوم على الأكثر.</string>
+    <string name="nudge_channel_description">يذكّرك بتسجيل الحضور في الأيام التي لم تسجّل فيها بعد، ويواصل تذكيرك حتى تسجّل حضورك أو تتخطّى اليوم.</string>
 
-    <!-- Three voices, rotated; the voice is never revealed, never warms or grows urgent, and never names the hour. -->
+    <!-- A habit reminder's background actions, beside Check In (check_in). -->
+    <string name="nudge_action_snooze">غفوة</string>
+    <string name="nudge_action_skip_today">تخطّي اليوم</string>
+
+    <!-- Three voices, rotated; the voice is never revealed, never warms or grows urgent, and never names the hour. A re-ring repeats the day's first line unchanged. -->
     <string name="nudge_not_started_title_1">%1$s: حين تكون مستعدًا</string>
     <string name="nudge_not_started_title_unnamed_1">حين تكون مستعدًا</string>
     <string name="nudge_not_started_title_2">%1$s: الجلسة الأولى هي الخطوة كلها</string>

@@ -43,15 +43,15 @@ object LaunchExtras {
     // already-posted notification's PendingIntent across an update.
 
     /**
-     * Set by a nudge tap. Opens a session for [HABIT_UUID]'s habit once the gate passes. Its value is
-     * frozen: an already-posted nudge carries it across an update.
+     * Set by a habit reminder's tap and its Check In action, which share one PendingIntent. Opens a
+     * session for [HABIT_UUID]'s habit once the gate passes, and counts as a snooze. Its value is
+     * frozen: an already-posted reminder carries it across an update.
      */
     const val NUDGE_TAP = "check_in"
 
     /**
-     * Which habit a nudge tap is about, by uuid. **Absent on a nudge posted before habits existed** —
-     * an update can land with one still in the tray — and absent means the seed habit, which is the
-     * record that nudge was about.
+     * Which habit a reminder tap is about, by uuid. Always present beside [NUDGE_TAP]; a tap without
+     * it does nothing, since an update empties the tray of any reminder an older build posted.
      */
     const val HABIT_UUID = "habit_uuid"
 

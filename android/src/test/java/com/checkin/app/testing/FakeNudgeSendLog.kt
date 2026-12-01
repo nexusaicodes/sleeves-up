@@ -1,11 +1,14 @@
 package com.checkin.app.testing
 
 import com.checkin.app.notify.nudge.Nudge
+import com.checkin.app.notify.nudge.NudgeResponse
+import com.checkin.app.notify.nudge.ledger.NudgeResponding
 import com.checkin.app.notify.nudge.ledger.NudgeSendLog
 import com.checkin.app.notify.nudge.ledger.NudgeSending
 
 class FakeNudgeSendLog : NudgeSendLog {
     val sends = mutableListOf<NudgeSending>()
+    val responses = mutableListOf<NudgeResponding>()
 
     override suspend fun record(
         habitUuid: String,
@@ -24,7 +27,15 @@ class FakeNudgeSendLog : NudgeSendLog {
     override suspend fun attemptsSince(since: Long): List<NudgeSending> =
         sends.filter { it.atMillis >= since }.sortedBy { it.atMillis }
 
-    override suspend fun prune(before: Long) {
-        sends.removeAll { it.atMillis < before }
+    override suspend fun recordResponse(habitUuid: String, response: NudgeResponse, atMillis: Long) {
+        responses += NudgeResponding(habitUuid, response.key, atMillis)
+    }
+
+    override suspend fun responsesSince(since: Long): List<NudgeResponding> =
+        responses.filter { it.atMillis >= since }.sortedBy { it.atMillis }
+
+    override suspend fun prune(sendsBefore: Long, responsesBefore: Long) {
+        sends.removeAll { it.atMillis < sendsBefore }
+        responses.removeAll { it.atMillis < responsesBefore }
     }
 }

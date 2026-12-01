@@ -1,18 +1,17 @@
 package com.checkin.app.notify.nudge
 
+import androidx.core.app.NotificationCompat
+import com.checkin.app.R
 import com.checkin.app.data.local.Habit
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitEdit
 import com.checkin.app.data.repository.HabitRepository
 import com.checkin.app.notify.LaunchExtras
-import com.checkin.app.notify.NotificationIds
+import com.checkin.app.notify.NotificationAction
 import com.checkin.app.notify.StringResolver
 import com.checkin.app.notify.notificationIdFor
-import com.checkin.app.notify.nudge.Nudge
-import com.checkin.app.notify.nudge.NudgeCatalog
-import com.checkin.app.notify.nudge.NudgeConfig
-import com.checkin.app.notify.nudge.NudgeDispatcher
 import com.checkin.app.notify.nudge.NudgeVoice.Voice
+import com.checkin.app.notify.nudge.ledger.NudgeResponding
 import com.checkin.app.notify.nudge.ledger.NudgeSendLog
 import com.checkin.app.notify.nudge.ledger.NudgeSending
 import com.checkin.app.testing.FakeAppStateDao
@@ -27,16 +26,18 @@ import com.checkin.app.testing.FakeTimeSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneOffset
 
 /**
- * The dispatcher's failure mode is silent: a send recorded for a notification that never reached
- * the tray spaces every other habit's reminder off a message nobody saw, and one sent for the wrong
- * habit reminds the user about a habit they already kept. These pin that the log records exactly
- * what the platform took, for exactly the habit it was about.
+ * The dispatcher's failure modes are silent: a ring recorded for a notification that never reached
+ * the tray, or recorded against the wrong habit, moves or ends a ladder nobody heard, and a response
+ * applied to the wrong day skips or delays a reminder it was never about. These pin that the ledger
+ * records exactly what the platform took, for exactly the habit it was about, and that each habit's
+ * day rings again, holds and stops as `NudgeDay` says.
  *
  * Copy resolution sits behind [StringResolver], which is what keeps the dispatcher reachable from a
  * JVM-only suite — a `Context` for `getString` would put it out of reach.
@@ -49,7 +50,11 @@ class NudgeDispatcherTest {
     private val chosenHour = 8
     private val reminderSettings = FakeReminderSettings(FakeHabitDao.SEED_UUID to chosenHour * 60)
     private val today = LocalDate.of(2026, 6, 15)
+    private val todayKey = today.toString()
     private val triggerHour = at(chosenHour)
+    private val tomorrowsBand = at(chosenHour, date = today.plusDays(1))
+    private val minute = 60_000L
+    private val snooze = NudgeConfig.DEFAULT_SNOOZE_MINUTES * minute
 
     private val time = FakeTimeSource(triggerHour, today)
     private val notifier = FakeNotifier()
@@ -61,6 +66,7 @@ class NudgeDispatcherTest {
     private val channels = FakeHabitChannels()
 
     private val seed: Habit get() = habitDao.habits.first { it.id == Habit.SEED_ID }
+    private val seedReminderId get() = Nudge.NOT_CHECKED_IN.notificationIdFor(Habit.SEED_ID)
 
     private fun dispatcher(
         clock: FakeTimeSource = time,
@@ -78,6 +84,10 @@ class NudgeDispatcherTest {
         channels = channels,
     )
 
+    /** A dispatcher whose clock reads [hour]:[min] on [date]. */
+    private fun dispatcherAt(hour: Int, min: Int = 0, date: LocalDate = today) =
+        dispatcher(FakeTimeSource(at(hour, min, date), date))
+
     private fun at(hour: Int, minute: Int = 0, date: LocalDate = today): Long =
         date.atTime(hour, minute).atZone(ZoneOffset.UTC).toInstant().toEpochMilli()
 
@@ -87,11 +97,15 @@ class NudgeDispatcherTest {
 
     private fun pool(voice: Voice) = NudgeCatalog.copyFor(Nudge.NOT_CHECKED_IN, voice)
 
-    private suspend fun newHabit(name: String, hour: Int): Habit {
+    private suspend fun newHabit(name: String, hour: Int, minuteOfHour: Int = 0): Habit {
         val habit = (habits.create(name) as HabitEdit.Saved).habit
-        reminderSettings.setReminderMinute(habit.uuid, hour * 60)
+        reminderSettings.setReminderMinute(habit.uuid, hour * 60 + minuteOfHour)
         return habit
     }
+
+    /** A posted ring of [habit]'s at [atMs], carrying wording keys as a real ring does. */
+    private suspend fun rang(habit: Habit, atMs: Long, posted: Boolean = true) =
+        log.record(habit.uuid, Nudge.NOT_CHECKED_IN, atMs, posted, "steady.t1", "steady.b1")
 
     @Test
     fun `an eligible nudge is posted and logged against its habit`() = runTest {
@@ -106,9 +120,8 @@ class NudgeDispatcherTest {
     }
 
     /**
-     * POST_NOTIFICATIONS is revocable at any time, and the gap counts from the log — so a refused
-     * post recorded as shown would hold back every other habit's reminder behind a notification
-     * nobody saw. It is still recorded, flagged, so the habit's day is spent: see the rearm test below.
+     * POST_NOTIFICATIONS is revocable at any time. A refused ring is still recorded, flagged, because
+     * a refusal ends the habit's ladder for the day: see the arm tests below.
      */
     @Test
     fun `a refused post is recorded as unposted`() = runTest {
@@ -127,54 +140,34 @@ class NudgeDispatcherTest {
     /**
      * Ineligibility is decided by the rules alone — there is no opt-out pref, since a habit's opt-out
      * is its channel and a blocked one is refused at [FakeNotifier] instead. The load-bearing
-     * assertion is the log one: nothing eligible must record nothing, or the habit's day is spent on
-     * a send that never happened.
+     * assertion is the log one: nothing due must record nothing, or the ladder moves on a ring that
+     * never happened.
      */
     @Test
     fun `nothing is posted when no nudge is eligible`() = runTest {
-        val reminded = dispatcher(FakeTimeSource(at(chosenHour - 1), today)).runOnce()
+        val reminded = dispatcherAt(chosenHour - 1).runOnce()
 
         assertTrue(reminded.isEmpty())
         assertTrue(notifier.shown.isEmpty())
         assertTrue(log.sends.isEmpty())
     }
 
-    /** A notification an earlier build posted is about the record the seed habit now holds. */
-    @Test
-    fun `a dispatched nudge retires the ids earlier builds posted under`() = runTest {
-        dispatcher().runOnce()
-
-        assertEquals(NotificationIds.RETIRED_NUDGES.toSet(), notifier.cancelled.toSet())
-    }
-
-    /**
-     * The band is hours wide and the hourly worker asks inside it, so a later pass would repost the
-     * nudge under the same id with the same copy, re-alerting on a high-importance channel.
-     */
-    @Test
-    fun `a second pass the same day sends nothing`() = runTest {
-        dispatcher().runOnce()
-
-        assertTrue(dispatcher(FakeTimeSource(at(chosenHour + 5), today)).runOnce().isEmpty())
-        assertEquals(1, notifier.shown.size)
-    }
-
     /**
      * A session still open from an earlier day is not evidence the user is present — it is one whose
      * day-boundary close was lost to a force stop or a package replace. Suppressing on it would let
-     * such a session silence every nudge indefinitely — see [NudgeSnapshot.hasCheckedInToday].
+     * such a session silence every reminder indefinitely — see [NudgeFacts.hasCheckedInToday].
      */
     @Test
     fun `an open session from an earlier day does not suppress`() = runTest {
-        dao.seedOpen(dateKey = today.minusDays(1).toString(), startedAt = triggerHour - 24 * 60 * 60 * 1000L)
+        dao.seedOpen(dateKey = today.minusDays(1).toString(), startedAt = triggerHour - 24 * 60 * minute)
 
         assertEquals(1, dispatcher().runOnce().size)
     }
 
-    /** The mirror image: a session opened today is a check-in, and that habit's nudge is done. */
+    /** The mirror image: a session opened today is a check-in, and that habit's day is done. */
     @Test
     fun `a session opened today suppresses`() = runTest {
-        dao.seedOpen(dateKey = today.toString(), startedAt = triggerHour)
+        dao.seedOpen(dateKey = todayKey, startedAt = triggerHour)
 
         assertTrue(dispatcher().runOnce().isEmpty())
         assertEquals(0, shownCount())
@@ -184,12 +177,7 @@ class NudgeDispatcherTest {
     @Test
     fun `a session for one habit does not suppress another's nudge`() = runTest {
         val gym = newHabit("Gym", chosenHour)
-        dao.seedCompleted(
-            today.toString(),
-            startedAt = triggerHour - 60_000L,
-            durationMs = 30_000L,
-            habitId = Habit.SEED_ID,
-        )
+        dao.seedCompleted(todayKey, startedAt = triggerHour - minute, durationMs = 30_000L, habitId = Habit.SEED_ID)
 
         assertEquals(listOf(gym.id), dispatcher().runOnce().map { it.id })
     }
@@ -200,10 +188,56 @@ class NudgeDispatcherTest {
         dispatcher().runOnce()
 
         val spec = notifier.shown.single()
-        assertEquals(Nudge.NOT_CHECKED_IN.notificationIdFor(Habit.SEED_ID), spec.id)
+        assertEquals(seedReminderId, spec.id)
         assertEquals(seed.channelId, spec.channelId)
         assertEquals(LaunchExtras.NUDGE_TAP, spec.launchExtra)
         assertEquals(seed.uuid, spec.launchHabitUuid)
+    }
+
+    /**
+     * What makes a ring answerable from the shade: Check In is the tap's own intent, Snooze and Skip
+     * today answer in the background, a dismissal snoozes, and the ring leaves the tray at midnight
+     * carrying its day, so the dismissal that timeout sends can be told apart.
+     */
+    @Test
+    fun `the posted spec carries the actions the delete snooze and a timeout to midnight`() = runTest {
+        dispatcher().runOnce()
+
+        val spec = notifier.shown.single()
+        assertEquals(
+            listOf(
+                NotificationAction.SameAsTap(R.drawable.ic_stat_check_in, "copy-${R.string.check_in}"),
+                NotificationAction.Respond(
+                    R.drawable.ic_stat_check_in,
+                    "copy-${R.string.nudge_action_snooze}",
+                    NudgeResponse.SNOOZE,
+                ),
+                NotificationAction.Respond(
+                    R.drawable.ic_stat_check_in,
+                    "copy-${R.string.nudge_action_skip_today}",
+                    NudgeResponse.SKIP,
+                ),
+            ),
+            spec.actions,
+        )
+        assertEquals(NudgeResponse.SNOOZE, spec.deleteResponse)
+        assertEquals(at(0, date = today.plusDays(1)) - triggerHour, spec.timeoutAfterMs)
+        assertEquals(todayKey, spec.responseDay)
+        assertEquals(NotificationCompat.CATEGORY_REMINDER, spec.category)
+        assertFalse(spec.silent)
+    }
+
+    /** A swipe or Clear all sends the delete intent, which is the Snooze intent: the ladder moves on from it. */
+    @Test
+    fun `a swipe is a snooze`() = runTest {
+        dispatcher().runOnce()
+        val spec = notifier.shown.single()
+
+        dispatcherAt(chosenHour, 5).respond(seed.uuid, checkNotNull(spec.deleteResponse), spec.responseDay)
+
+        assertEquals(listOf(NudgeResponding(seed.uuid, NudgeResponse.SNOOZE.key, at(chosenHour, 5))), log.responses)
+        assertEquals(at(chosenHour, 15), alarms.armed.last())
+        assertTrue(dispatcherAt(chosenHour, 10).runOnce().isEmpty())
     }
 
     /** A post to a channel not yet created is discarded, and recorded as a refusal; it is ensured first. */
@@ -215,7 +249,7 @@ class NudgeDispatcherTest {
     }
 
     /**
-     * The catalog is the only source of a nudge's wording, and the title names the habit, so a user
+     * The catalog is the only source of a reminder's wording, and the title names the habit, so a user
      * with two can tell which one it is about.
      */
     @Test
@@ -235,7 +269,7 @@ class NudgeDispatcherTest {
     @Test
     fun `the voice follows the habit's last session`() = runTest {
         // Each step adds a later session, so the latest is the one given; the log is cleared so the
-        // day's one nudge can be sent again.
+        // day's first ring is due again.
         suspend fun bodyKeyAfter(lastSessionDaysAgo: Long?): String {
             log.sends.clear()
             lastSessionDaysAgo?.let { dao.seedOpen(dateKey = today.minusDays(it).toString()) }
@@ -250,13 +284,12 @@ class NudgeDispatcherTest {
         assertTrue(bodyKeyAfter(1).startsWith("steady."))
     }
 
-    /** One reminder a day for a pool's length of days carries every wording once, titles as bodies. */
+    /** One first ring a day for a pool's length of days carries every wording once, titles as bodies. */
     @Test
     fun `consecutive days rotate through the whole pool before repeating`() = runTest {
         val bodies = pool(Voice.NOT_STARTED).bodies.size
         repeat(bodies) { day ->
-            val date = today.plusDays(day.toLong())
-            dispatcher(FakeTimeSource(at(chosenHour, date = date), date)).runOnce()
+            dispatcherAt(chosenHour, date = today.plusDays(day.toLong())).runOnce()
         }
 
         val posted = log.sends.filter { it.posted }
@@ -327,48 +360,21 @@ class NudgeDispatcherTest {
         assertTrue(notifier.shown.single().title in unnamedTitles)
     }
 
-    /**
-     * Retiring is what stops a stale nudge sending the user through the gate to an open session —
-     * including one posted by an earlier build under an id nothing posts under now. Only that
-     * habit's: another habit's reminder is still true.
-     */
+    /** Retiring clears a stale reminder; only that habit's, since another habit's is still true. */
     @Test
-    fun `retire cancels the habit's nudge ids and the retired ones`() = runTest {
+    fun `retire cancels only the habit's reminder id`() = runTest {
         dispatcher().retire(2L)
 
-        assertEquals(
-            (Nudge.entries.map { it.notificationIdFor(2L) } + NotificationIds.RETIRED_NUDGES).toSet(),
-            notifier.cancelled.toSet(),
-        )
-        assertTrue(Nudge.NOT_CHECKED_IN.notificationIdFor(Habit.SEED_ID) !in notifier.cancelled)
+        assertEquals(Nudge.entries.map { it.notificationIdFor(2L) }, notifier.cancelled)
+        assertTrue(seedReminderId !in notifier.cancelled)
     }
 
     /** The reminder time is read at every pass, so a change takes effect without rebuilding anything. */
     @Test
-    fun `the snapshot follows the stored hour`() = runTest {
+    fun `the facts follow the stored hour`() = runTest {
         reminderSettings.setReminderMinute(seed.uuid, (chosenHour + 1) * 60)
 
         assertTrue(dispatcher().runOnce().isEmpty())
-    }
-
-    /**
-     * On the day of an update, a send v3.0 recorded — under a key it used, with no habit — was about
-     * the record the seed habit now holds, so it must mark that habit's day spent.
-     */
-    @Test
-    fun `a pre-habits send counts as the seed habit's`() = runTest {
-        log.sends += NudgeSending("", "NOT_CHECKED_IN_MORNING", triggerHour - 2 * 60 * 60 * 1000L, posted = true)
-
-        assertTrue(dispatcher(FakeTimeSource(at(chosenHour + 3), today)).runOnce().isEmpty())
-    }
-
-    /** It is the seed habit's alone: a second habit was not reminded by it. */
-    @Test
-    fun `a pre-habits send does not spend another habit's day`() = runTest {
-        val gym = newHabit("Gym", chosenHour)
-        log.sends += NudgeSending("", "NOT_CHECKED_IN_MORNING", triggerHour - 2 * 60 * 60 * 1000L, posted = true)
-
-        assertEquals(listOf(gym.id), dispatcher(FakeTimeSource(at(chosenHour + 3), today)).runOnce().map { it.id })
     }
 
     /** Archived habits send no nudges: the dispatcher reads active habits and nothing else. */
@@ -376,66 +382,34 @@ class NudgeDispatcherTest {
     fun `an archived habit is never reminded`() = runTest {
         val gym = newHabit("Gym", chosenHour)
         habits.archive(gym.id)
-        dao.seedOpen(today.toString(), startedAt = triggerHour, habitId = Habit.SEED_ID)
+        dao.seedOpen(todayKey, startedAt = triggerHour, habitId = Habit.SEED_ID)
 
         assertTrue(dispatcher().runOnce().isEmpty())
         assertTrue(log.sends.isEmpty())
     }
 
-    /**
-     * Two habits at one time arrive ninety minutes apart, not as a burst: the first post of a pass
-     * moves the gap for every habit after it, and the alarm is armed for when it clears.
-     */
-    @Test
-    fun `two habits due together are spaced by the gap`() = runTest {
-        newHabit("Gym", chosenHour)
-
-        val reminded = dispatcher().runOnce()
-
-        assertEquals(listOf(Habit.SEED_ID), reminded.map { it.id })
-        assertEquals(listOf(triggerHour + NudgeConfig.MIN_GAP_MS), alarms.armed)
-    }
-
-    @Test
-    fun `the held-back habit is reminded once the gap clears`() = runTest {
-        val gym = newHabit("Gym", chosenHour)
-        dispatcher().runOnce()
-
-        val later = dispatcher(FakeTimeSource(triggerHour + NudgeConfig.MIN_GAP_MS, today)).runOnce()
-
-        assertEquals(listOf(gym.id), later.map { it.id })
-    }
-
-    /** A refusal spends its habit's day but not the gap, so the next habit's arrives on time. */
-    @Test
-    fun `a refused attempt does not hold back another habit`() = runTest {
-        val gym = newHabit("Gym", chosenHour)
-        log.record(seed.uuid, Nudge.NOT_CHECKED_IN, triggerHour - 10 * 60 * 1000L, posted = false, null, null)
-
-        assertEquals(listOf(gym.id), dispatcher().runOnce().map { it.id })
-    }
-
-    /** A pass arms from the ledger as it stands after the pass, its own send counted: tomorrow's band. */
+    /** A pass arms from the ledger and the record as they stand after it: a done day waits for tomorrow. */
     @Test
     fun `a pass arms tomorrow once every habit is done`() = runTest {
-        dispatcher().runOnce()
+        dao.seedCompleted(todayKey, startedAt = triggerHour - 30 * minute, durationMs = 10 * minute)
 
-        assertEquals(listOf(at(chosenHour, date = today.plusDays(1))), alarms.armed)
+        assertTrue(dispatcher().runOnce().isEmpty())
+        assertEquals(listOf(tomorrowsBand), alarms.armed)
     }
 
-    /** The shared alarm is armed for whichever habit is due soonest. */
+    /** The shared alarm is armed for whichever ring is due soonest, a re-ring or another habit's first. */
     @Test
     fun `the alarm is armed for the soonest habit`() = runTest {
-        newHabit("Gym", chosenHour + 4)
+        newHabit("Gym", chosenHour, minuteOfHour = 5)
 
         dispatcher().runOnce()
 
-        assertEquals(listOf(at(chosenHour + 4)), alarms.armed)
+        assertEquals(listOf(at(chosenHour, 5)), alarms.armed)
     }
 
     /**
-     * A refused nudge was due now, so arming for it again would fire, be refused again, and repeat.
-     * It is in the ledger as spent and waits for tomorrow.
+     * A refused ring ends the habit's ladder: arming for it again would fire, be refused again, and
+     * repeat into a channel the user has blocked.
      */
     @Test
     fun `a refused post arms tomorrow rather than now`() = runTest {
@@ -443,42 +417,28 @@ class NudgeDispatcherTest {
 
         dispatcher().runOnce()
 
-        assertEquals(listOf(at(chosenHour, date = today.plusDays(1))), alarms.armed)
-    }
-
-    /**
-     * The update-day case: the package was replaced inside the band, before the nudge went out, and
-     * the alarm went with it. It is due, but a rearm is usually the user opening the app, so it is
-     * put off rather than posted over the screen they opened.
-     */
-    @Test
-    fun `rearm puts off an open band that is unsent`() = runTest {
-        val now = at(chosenHour + 3, 30)
-
-        dispatcher(FakeTimeSource(now, today)).rearm()
-
-        assertEquals(listOf(now + NudgeConfig.DUE_NOW_DELAY_MS), alarms.armed)
+        assertEquals(listOf(tomorrowsBand), alarms.armed)
     }
 
     /**
      * A refusal recorded by an earlier process is still a refusal: were only posts recorded, every
-     * process start would read the band as unsent and wake the device for a pass into a blocked channel.
+     * process start would read the band as unrung and wake the device for a pass into a blocked channel.
      */
     @Test
     fun `rearm does not retry a nudge whose post was refused`() = runTest {
-        log.record(seed.uuid, Nudge.NOT_CHECKED_IN, triggerHour, posted = false, null, null)
+        rang(seed, triggerHour, posted = false)
 
-        dispatcher(FakeTimeSource(triggerHour + 10 * 60 * 1000L, today)).rearm()
+        dispatcher(FakeTimeSource(triggerHour + 10 * minute, today)).rearm()
 
-        assertEquals(listOf(at(chosenHour, date = today.plusDays(1))), alarms.armed)
+        assertEquals(listOf(tomorrowsBand), alarms.armed)
     }
 
     /**
-     * A pass that throws before recording leaves its nudge due. Arming for now would refire into the
-     * same failure at the alarm's minimum futurity for the rest of the band; it is put off instead.
+     * A pass that throws before recording leaves its ring due. Arming for now would refire into the
+     * same failure at the alarm's minimum futurity; it is put off one snooze length instead.
      */
     @Test
-    fun `a pass that throws arms later rather than now`() = runTest {
+    fun `a pass that throws arms one snooze length later`() = runTest {
         val throwing = object : NudgeSendLog by log {
             override suspend fun record(
                 habitUuid: String,
@@ -491,30 +451,34 @@ class NudgeDispatcherTest {
         }
 
         assertTrue(dispatcher(sendLog = { throwing }).runOnce().isEmpty())
-        assertEquals(listOf(triggerHour + NudgeConfig.DUE_NOW_DELAY_MS), alarms.armed)
+        assertEquals(listOf(triggerHour + snooze), alarms.armed)
     }
 
     /**
-     * The day comes from the same clock read as the minute of the day. Read separately, a pass in the last
-     * millisecond of the day could take the date from after midnight: tomorrow's empty ledger, with
-     * today's band still open — and the nudge already sent would be sent again.
+     * The day, the ledger's start and the record's key all come from the one clock read. Read
+     * separately, a pass in the last millisecond of the day could take the date from after midnight:
+     * tomorrow's empty ledger and rows against today's band, so a skipped or done habit would ring.
      */
     @Test
     fun `a pass straddling midnight reads one day`() = runTest {
-        log.record(seed.uuid, Nudge.NOT_CHECKED_IN, at(20), posted = true, null, null)
         val lastMillisecond = at(0, date = today.plusDays(1)) - 1
+        val straddling = FakeTimeSource(lastMillisecond, today.plusDays(1))
+        rang(seed, at(20))
+        log.recordResponse(seed.uuid, NudgeResponse.SKIP, at(20, 1))
+        val gym = newHabit("Gym", chosenHour)
+        dao.seedCompleted(todayKey, startedAt = at(21), durationMs = 10 * minute, habitId = gym.id)
 
-        assertTrue(dispatcher(FakeTimeSource(lastMillisecond, today.plusDays(1))).runOnce().isEmpty())
+        assertTrue(dispatcher(straddling).runOnce().isEmpty())
     }
 
     /** A check-in ends the habit's day, so the alarm goes to tomorrow rather than waking for nothing. */
     @Test
     fun `rearm after a check-in arms tomorrow's band`() = runTest {
-        dao.seedOpen(dateKey = today.toString(), startedAt = triggerHour)
+        dao.seedOpen(dateKey = todayKey, startedAt = triggerHour)
 
         dispatcher().rearm()
 
-        assertEquals(listOf(at(chosenHour, date = today.plusDays(1))), alarms.armed)
+        assertEquals(listOf(tomorrowsBand), alarms.armed)
     }
 
     /** Reminders are chosen to the minute: a pass before it posts nothing, and the alarm is armed on it. */
@@ -522,14 +486,9 @@ class NudgeDispatcherTest {
     fun `a reminder off the hour is due on its minute, not its hour`() = runTest {
         reminderSettings.setReminderMinute(seed.uuid, chosenHour * 60 + 40)
 
-        assertTrue(dispatcher(FakeTimeSource(at(chosenHour, 39), today)).runOnce().isEmpty())
+        assertTrue(dispatcherAt(chosenHour, 39).runOnce().isEmpty())
         assertEquals(listOf(at(chosenHour, 40)), alarms.armed)
-        assertEquals(
-            listOf(Habit.SEED_ID),
-            dispatcher(FakeTimeSource(at(chosenHour, 40), today)).runOnce().map {
-                it.id
-            },
-        )
+        assertEquals(listOf(Habit.SEED_ID), dispatcherAt(chosenHour, 40).runOnce().map { it.id })
     }
 
     /** Arming reads the stored time under the lock, so a new time is armed for, not the old one. */
@@ -537,14 +496,14 @@ class NudgeDispatcherTest {
     fun `rearm arms for the time stored before it`() = runTest {
         reminderSettings.setReminderMinute(seed.uuid, (chosenHour + 3) * 60)
 
-        dispatcher(FakeTimeSource(at(chosenHour - 2), today)).rearm()
+        dispatcherAt(chosenHour - 2).rearm()
 
         assertEquals(listOf(at(chosenHour + 3)), alarms.armed)
     }
 
     /**
      * A ledger that cannot be read must not end the chain: the fallback is armed — the earliest band
-     * any habit could have, which knows nothing of the day's sends but keeps the alarm alive.
+     * any habit could have, which knows nothing of the day's rings but keeps the alarm alive.
      */
     @Test
     fun `an unreadable ledger still arms the fallback`() = runTest {
@@ -563,5 +522,216 @@ class NudgeDispatcherTest {
         alarms.throwOnArm = true
 
         assertEquals(1, dispatcher().runOnce().size)
+    }
+
+    // --- the ladder ---
+
+    @Test
+    fun `a pass before the next slot rings nothing`() = runTest {
+        dispatcher().runOnce()
+
+        assertTrue(dispatcherAt(chosenHour, 9).runOnce().isEmpty())
+        assertEquals(1, notifier.shown.size)
+        assertEquals(at(chosenHour, 10), alarms.armed.last())
+    }
+
+    /** One wording a day: every re-ring repeats the first ring's title and body, under the same id. */
+    @Test
+    fun `a pass at the next slot rings again in place with the same wording`() = runTest {
+        dispatcher().runOnce()
+
+        assertEquals(listOf(Habit.SEED_ID), dispatcherAt(chosenHour, 10).runOnce().map { it.id })
+
+        val (first, again) = notifier.shown
+        assertEquals(first.id, again.id)
+        assertEquals(first.title, again.title)
+        assertEquals(first.body, again.body)
+        val (firstRow, againRow) = log.sends
+        assertEquals(firstRow.titleKey to firstRow.bodyKey, againRow.titleKey to againRow.bodyKey)
+        assertEquals(at(chosenHour, 10), againRow.atMillis)
+    }
+
+    @Test
+    fun `after a ring the alarm is armed one snooze length later`() = runTest {
+        dispatcher().runOnce()
+
+        assertEquals(listOf(triggerHour + snooze), alarms.armed)
+    }
+
+    @Test
+    fun `a snooze moves the next ring to one interval after it`() = runTest {
+        rang(seed, triggerHour)
+
+        dispatcherAt(chosenHour, 5).respond(seed.uuid, NudgeResponse.SNOOZE, todayKey)
+
+        assertEquals(listOf(at(chosenHour, 15)), alarms.armed)
+        assertTrue(dispatcherAt(chosenHour, 10).runOnce().isEmpty())
+        assertEquals(listOf(Habit.SEED_ID), dispatcherAt(chosenHour, 15).runOnce().map { it.id })
+    }
+
+    @Test
+    fun `a skip silences the habit until tomorrow's band`() = runTest {
+        rang(seed, triggerHour)
+
+        dispatcherAt(chosenHour, 5).respond(seed.uuid, NudgeResponse.SKIP, todayKey)
+
+        assertEquals(listOf(tomorrowsBand), alarms.armed)
+        assertTrue(dispatcherAt(chosenHour + 3).runOnce().isEmpty())
+        assertEquals(
+            listOf(NudgeResponding(seed.uuid, NudgeResponse.SKIP.key, at(chosenHour, 5))),
+            log.responses,
+        )
+    }
+
+    /**
+     * A ring's actions and delete intent carry the day they were posted on, and the delete intent also
+     * fires when the timeout clears yesterday's ring at midnight; applied today, it would skip or move
+     * a ladder it was never about. The reminder it came from is still cleared, so a button pressed on
+     * one left showing past a zone or clock change does something visible.
+     */
+    @Test
+    fun `a response stamped for an earlier day is dropped but clears its reminder`() = runTest {
+        dispatcher().respond(seed.uuid, NudgeResponse.SKIP, today.minusDays(1).toString())
+
+        assertTrue(log.responses.isEmpty())
+        assertEquals(listOf(seedReminderId), notifier.cancelled)
+        assertTrue(alarms.armed.isEmpty())
+    }
+
+    /**
+     * A check-in retires its habit's reminder outside the pass lock, so a pass that read the day
+     * before the row existed can post the ring after that retire. The writer's re-arm runs after the
+     * pass and must clear it, or a tap on it runs the gate for nothing.
+     */
+    @Test
+    fun `a rearm clears the reminder of a habit checked into today`() = runTest {
+        val gym = newHabit("Gym", chosenHour)
+        dao.seedOpen(dateKey = todayKey, startedAt = triggerHour)
+
+        dispatcher().rearm()
+
+        assertEquals(listOf(seedReminderId), notifier.cancelled)
+        assertTrue(Nudge.NOT_CHECKED_IN.notificationIdFor(gym.id) !in notifier.cancelled)
+    }
+
+    /** A write that fails must leave the reminder posted rather than clear a ring whose answer was lost. */
+    @Test
+    fun `a response cancels the notification only after it is recorded`() = runTest {
+        val cancelledAtRecord = mutableListOf<List<Int>>()
+        val watching = object : NudgeSendLog by log {
+            override suspend fun recordResponse(habitUuid: String, response: NudgeResponse, atMillis: Long) {
+                cancelledAtRecord += notifier.cancelled.toList()
+                log.recordResponse(habitUuid, response, atMillis)
+            }
+        }
+
+        dispatcher(sendLog = { watching }).respond(seed.uuid, NudgeResponse.SNOOZE, todayKey)
+
+        assertEquals(listOf(emptyList<Int>()), cancelledAtRecord)
+        assertEquals(listOf(seedReminderId), notifier.cancelled)
+    }
+
+    @Test
+    fun `a response for an archived habit records nothing`() = runTest {
+        val gym = newHabit("Gym", chosenHour)
+        habits.archive(gym.id)
+
+        dispatcher().respond(gym.uuid, NudgeResponse.SNOOZE, todayKey)
+
+        assertTrue(log.responses.isEmpty())
+        assertTrue(notifier.cancelled.isEmpty())
+    }
+
+    /** The tap path: no day, since a tap is always about today; it counts as a snooze. */
+    @Test
+    fun `tapped records a snooze retires and rearms`() = runTest {
+        rang(seed, triggerHour)
+
+        dispatcherAt(chosenHour, 5).respond(seed.uuid, NudgeResponse.SNOOZE, null)
+
+        assertEquals(listOf(NudgeResponding(seed.uuid, NudgeResponse.SNOOZE.key, at(chosenHour, 5))), log.responses)
+        assertEquals(listOf(seedReminderId), notifier.cancelled)
+        assertEquals(listOf(at(chosenHour, 15)), alarms.armed)
+    }
+
+    /** The hold is on re-rings only: a habit that has not rung today still gets its first ring. */
+    @Test
+    fun `the first ring still rings while another habit's session is open today`() = runTest {
+        val gym = newHabit("Gym", chosenHour - 1)
+        dao.seedOpen(todayKey, startedAt = triggerHour - 30 * minute, habitId = gym.id)
+
+        assertEquals(listOf(Habit.SEED_ID), dispatcher().runOnce().map { it.id })
+    }
+
+    @Test
+    fun `re-rings are held while another habit's session is open today`() = runTest {
+        val gym = newHabit("Gym", chosenHour + 1)
+        rang(seed, triggerHour)
+        dao.seedOpen(todayKey, startedAt = at(chosenHour, 2), habitId = gym.id)
+
+        assertTrue(dispatcherAt(chosenHour, 30).runOnce().isEmpty())
+        // Held arms nothing today: the other habit's check-out re-arms.
+        assertEquals(listOf(tomorrowsBand), alarms.armed)
+    }
+
+    @Test
+    fun `the ladder resumes one interval after the other habit's check-out`() = runTest {
+        val gym = newHabit("Gym", chosenHour - 1)
+        rang(seed, triggerHour)
+        dao.seedCompleted(todayKey, startedAt = at(chosenHour, 2), durationMs = 18 * minute, habitId = gym.id)
+
+        dispatcherAt(chosenHour, 25).rearm()
+
+        assertEquals(listOf(at(chosenHour, 30)), alarms.armed)
+        assertEquals(listOf(Habit.SEED_ID), dispatcherAt(chosenHour, 30).runOnce().map { it.id })
+    }
+
+    /** A session left open from an earlier day is a lost day-boundary close, so it holds nothing today. */
+    @Test
+    fun `an earlier day's open session holds nothing`() = runTest {
+        val gym = newHabit("Gym", chosenHour - 1)
+        rang(seed, triggerHour)
+        dao.seedOpen(today.minusDays(1).toString(), startedAt = triggerHour - 20 * 60 * minute, habitId = gym.id)
+
+        assertTrue(Habit.SEED_ID in dispatcherAt(chosenHour, 10).runOnce().map { it.id })
+    }
+
+    @Test
+    fun `a refused re-ring ends only that habit's ladder`() = runTest {
+        val gym = newHabit("Gym", chosenHour)
+        rang(seed, triggerHour)
+        rang(gym, triggerHour)
+        rang(seed, at(chosenHour, 10), posted = false)
+
+        assertEquals(listOf(gym.id), dispatcherAt(chosenHour, 10).runOnce().map { it.id })
+        assertEquals(listOf(at(chosenHour, 20)), alarms.armed)
+    }
+
+    /** No gap between habits: two habits at one minute both ring in the same pass. */
+    @Test
+    fun `two habits due at the same minute both ring in one pass`() = runTest {
+        val gym = newHabit("Gym", chosenHour)
+
+        assertEquals(listOf(Habit.SEED_ID, gym.id), dispatcher().runOnce().map { it.id })
+    }
+
+    @Test
+    fun `each habit's snooze length sets its own ladder`() = runTest {
+        val gym = newHabit("Gym", chosenHour)
+        reminderSettings.setSnoozeMinutes(seed.uuid, 30)
+        dispatcher().runOnce()
+
+        assertEquals(listOf(gym.id), dispatcherAt(chosenHour, 10).runOnce().map { it.id })
+        assertEquals(at(chosenHour, 20), alarms.armed.last())
+        assertEquals(listOf(Habit.SEED_ID, gym.id), dispatcherAt(chosenHour, 30).runOnce().map { it.id })
+    }
+
+    @Test
+    fun `the ladder ends at midnight`() = runTest {
+        reminderSettings.setReminderMinute(seed.uuid, NudgeSchedule.minuteRange.last)
+        rang(seed, at(23, 55))
+
+        assertTrue(dispatcherAt(23, 59).runOnce().isEmpty())
+        assertEquals(listOf(at(21, date = today.plusDays(1))), alarms.armed)
     }
 }

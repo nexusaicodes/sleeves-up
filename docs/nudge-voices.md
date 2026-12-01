@@ -1,29 +1,36 @@
 # Nudge voices: which reminder text comes when
 
-How a habit's daily reminder picks its title and body. Every name below is a `<string name>` in
+How a habit's reminder picks its title and body: once a day, at its first ring, repeated unchanged by every re-ring. Every name below is a `<string name>` in
 `android/src/main/res/values/strings.xml`, with an Arabic twin of the same name in `values-ar/`. The
 code is `notify/nudge/NudgeVoice.kt` (voice and pick), `NudgeCatalog.kt` (the pools) and
-`NudgeDispatcher.send` (the wiring). **Keep this file in step with `NudgeCatalog`**: nothing checks
+`NudgeDispatcher.ring` (the wiring). **Keep this file in step with `NudgeCatalog`**: nothing checks
 that they agree.
 
 ## 1. The whole path, one pass
 
 The checkpoint alarm or the hourly worker starts a pass. The voice and wording are decided only
-after eligibility has already said a reminder goes out, and they never change *whether* or *when*
-it is sent.
+after the ladder has already said a ring goes out, and they never change *whether* or *when* it
+rings. Snooze, Skip today and a tap move or end the ladder; nothing chooses wording by them.
 
 ```mermaid
 flowchart TD
-    A([Checkpoint alarm / hourly NudgeWorker]) --> B[NudgeDispatcher.runOnce<br/>one snapshot per active habit]
+    A([Checkpoint alarm / hourly NudgeWorker]) --> B[NudgeDispatcher.runOnce<br/>NudgeFacts per active habit]
     B --> C{Session today?<br/>open or closed}
-    C -- yes --> X1([No reminder for this habit])
-    C -- no --> D{Already attempted today?<br/>posted or refused}
-    D -- yes --> X1
-    D -- no --> E{Past the habit's<br/>reminder minute?}
+    C -- yes --> X1([Done: no ring for this habit])
+    C -- no --> S{Skip today<br/>recorded?}
+    S -- yes --> X1
+    S -- no --> RF{A ring today<br/>refused?}
+    RF -- yes --> X1
+    RF -- no --> FR{Rung today?}
+    FR -- no --> E{Past the habit's<br/>reminder minute?}
     E -- no --> X2([Alarm armed for the minute])
-    E -- yes --> F{90 min since any habit's<br/>last shown reminder?}
-    F -- no --> X3([Alarm armed for when the gap clears])
-    F -- yes --> G[[send: choose the wording]]
+    E -- yes --> G[[first ring: choose the wording]]
+    FR -- yes --> HD{Another habit's session<br/>open and dated today?}
+    HD -- yes --> X3([Held: no re-ring until its check-out])
+    HD -- no --> DUE{One snooze length since the last<br/>ring, snooze or check-out?}
+    DUE -- no --> X4([Alarm armed for that instant,<br/>or tomorrow past midnight])
+    DUE -- yes --> AG[[re-ring: reuse the day's keys]]
+    AG --> Q
 
     G --> H[lastSessionDayBefore today]
     H --> V{Voice}
@@ -166,6 +173,8 @@ What follows from that:
   habits, or a fresh install, don't all open on variant 1. The title takes the seed's remainder and
   the body its quotient, so tied histories open on every title/body pairing.
 - **An unreadable history** counts as empty: the seed alone picks, and the reminder still posts.
+- **A day's re-rings are one showing.** They repeat the first ring's keys (`NudgeVoice.word`'s
+  `todays`), so a day rung six times turns the pool by one line, exactly as a day rung once.
 
 ## 5. Worked example
 
@@ -182,8 +191,8 @@ the same rules.
 | Fri 6 Nov | no session | 4 Nov (2 d) | `STEADY` | `nudge_steady_title_3` | `nudge_steady_body_11` |
 | Sat 7 Nov | no session | 4 Nov (3 d) | `RETURNING` | `nudge_returning_title_2` | `nudge_returning_body_10` |
 | Sun 8 Nov | no session | 4 Nov (4 d) | `RETURNING` | `nudge_returning_title_3` | `nudge_returning_body_1` |
-| Mon 9 Nov | reminder at 10:00, then checked in at 18:00 | 4 Nov (5 d) | `RETURNING` | `nudge_returning_title_4` | `nudge_returning_body_3` |
-| Tue 10 Nov | channel turned off: post **refused** | 9 Nov (1 d) | `STEADY` | ~~`nudge_not_checked_in_title`~~ | ~~`nudge_steady_body_3`~~ |
+| Mon 9 Nov | reminder at 10:00, re-rung about every snooze length, then checked in at 18:00 | 4 Nov (5 d) | `RETURNING` | `nudge_returning_title_4` | `nudge_returning_body_3` |
+| Tue 10 Nov | channel turned off: post **refused**, no re-rings that day | 9 Nov (1 d) | `STEADY` | ~~`nudge_not_checked_in_title`~~ | ~~`nudge_steady_body_3`~~ |
 | Wed 11 Nov | channel back on | 9 Nov (2 d) | `STEADY` | `nudge_steady_title_2` | `nudge_steady_body_4` |
 
 Reading the example:
@@ -191,8 +200,11 @@ Reading the example:
 - **2–3 Nov**: the not-started pool, two different lines.
 - **4 Nov**: a check-in before the reminder minute ends that day's reminder.
 - **7 Nov**: the third empty day switches to returning. The text says nothing about the gap.
-- **9 Nov**: a check-in *after* the reminder doesn't change that day's text. It makes 10 Nov steady again.
-- **10–11 Nov**: the refused `steady.t1` / `steady.b3` were never shown, so they're still candidates.
+- **9 Nov**: the 10:00 ring rang again about every snooze length until the 18:00 check-in, each time
+  with the same title and body, and it counts as one showing for the rotation. A check-in *after* the
+  reminder doesn't change that day's text. It makes 10 Nov steady again.
+- **10–11 Nov**: a refused ring ends that day's ladder, so 10 Nov rang once and never again. The
+  refused `steady.t1` / `steady.b3` were never shown, so they're still candidates.
   On 11 Nov the seed picked `steady.t2` from the never-shown titles (t1, t2), and t1 is guaranteed to
   come before any steady title repeats. Steady titles t3 and t4, shown on 5–6 Nov, wait at the back.
 
@@ -204,7 +216,9 @@ Reading the example:
 | Session open since an earlier day (lost day-boundary close) | Counts as that day's session for the voice; it doesn't suppress today's reminder |
 | Session today, open or closed | No reminder, no voice |
 | Archived habit | Never read, so nothing is sent |
-| Two habits due together | Each has its own voice and rotation; the second waits out the 90-minute gap |
+| Two habits due together | Each has its own voice and rotation, and both ring in the same pass |
+| Ring left unanswered, snoozed or tapped | The next ring comes one snooze length later with the same title and body |
+| Skip today | No more rings that day; tomorrow's first ring picks afresh |
 | App language Arabic | Same names, from `values-ar/strings.xml` |
 | Ledger wiped (destructive fallback) | History is empty, so the pools start again from the seed; nothing else is affected |
 | v4.0 install updated to this build | Old rows have no keys and count as never shown |

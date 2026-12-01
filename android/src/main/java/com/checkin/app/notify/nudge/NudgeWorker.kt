@@ -7,6 +7,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.checkin.app.CheckInApplication
+import com.checkin.app.util.MILLIS_PER_HOUR
 import java.util.concurrent.TimeUnit
 
 /**
@@ -14,12 +15,11 @@ import java.util.concurrent.TimeUnit
  *
  * **It does not deliver nudges** — [NudgeAlarms] does, and putting the trigger back here is the bug
  * documented there. The pass survives because it is the only place `reviveIfNeeded` and `prune` can
- * hang, and because a second chance at the day's nudge costs nothing.
+ * hang, and because a second chance at a ring the alarm lost costs nothing.
  *
- * "Costs nothing" is [NudgeSnapshot.spentToday] doing that work. Without it, a pass landing inside
- * a band the alarm has already fired in sends the *same* habit's nudge again — identical copy, same
- * id, re-alerting on a high-importance channel. Once per habit per day is what makes a redundant
- * pass genuinely free.
+ * "Costs nothing" because a pass rings only what [NudgeDay] says is due: a ring is recorded the
+ * moment it is posted, so a pass landing between two of a ladder's rings finds the next one not yet
+ * due and rings nothing, and one landing on a ring the alarm was late for rings it then.
  */
 class NudgeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -37,8 +37,10 @@ class NudgeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             // dispatcher that cannot be built still arms the plain checkpoint. It never throws, so a
             // refused arm cannot skip the prune below.
             container.nudges.runPass()
+            val now = container.timeSource.nowMillis()
             container.nudgeSendLog.prune(
-                container.timeSource.nowMillis() - RETENTION_MS,
+                sendsBefore = now - RETENTION_MS,
+                responsesBefore = now - RESPONSE_RETENTION_MS,
             )
         }.fold(
             onSuccess = { Result.success() },
@@ -67,11 +69,17 @@ class NudgeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         private const val INTERVAL_MINUTES = 60L
 
         /**
-         * The furthest back anything reads: the wording rotation's [NudgeVoice.HISTORY_MS] (the
-         * frequency rules read only from midnight). Not a decision to keep records — this ledger is
-         * scheduler state, and a row past the rotation's reach is litter.
+         * The furthest back anything reads rings: the wording rotation's [NudgeVoice.HISTORY_MS] (the
+         * ladder reads only from midnight). Not a decision to keep records — this ledger is scheduler
+         * state, and a row past the rotation's reach is litter.
          */
         private const val RETENTION_MS = NudgeVoice.HISTORY_MS
+
+        /**
+         * Responses are read for today only, so two days covers any zone change and nothing more;
+         * kept longer, they would invite a reader that measures them.
+         */
+        private const val RESPONSE_RETENTION_MS = 2L * 24L * MILLIS_PER_HOUR
 
         /**
          * Enqueued unconditionally at startup with [ExistingPeriodicWorkPolicy.KEEP], so it survives
@@ -85,8 +93,8 @@ class NudgeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             workManager.cancelUniqueWork(RETIRED_WORK_NAME)
 
             // A first pass at enqueue time would run on a fresh install while the welcome tour is up:
-            // a nudge over it, or — with notifications not yet asked for — a refused attempt that
-            // spends the day's reminder. The backstop can wait an interval like any other pass.
+            // a nudge over it, or — with notifications not yet asked for — a refused ring that ends
+            // the day's ladder. The backstop can wait an interval like any other pass.
             val request = PeriodicWorkRequestBuilder<NudgeWorker>(
                 INTERVAL_MINUTES,
                 TimeUnit.MINUTES,

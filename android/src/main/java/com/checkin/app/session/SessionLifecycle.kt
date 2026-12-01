@@ -282,7 +282,7 @@ class SessionLifecycle(
         actions = listOf(
             // Check-out from here runs the root gate exactly like the timer notification's action —
             // an ordinary check-out is still never un-gated. Only the day boundary is.
-            NotificationAction(
+            NotificationAction.Launch(
                 iconRes = R.drawable.ic_stat_check_out,
                 label = strings.get(R.string.notification_action_stop),
                 launchExtra = LaunchExtras.CHECK_OUT_FROM_REMINDER,

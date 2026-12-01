@@ -2,8 +2,9 @@
 <!--
   What Android's own backup carries. Everything not excluded here travels: the record (`_app`, with
   its `-wal` and `-shm`, so a restore lands a consistent set and SQLite replays the WAL on open),
-  each habit's reminder time (`reminder_prefs`, keyed by the habit uuids `_app` holds), and the nudge
-  ledger (`nudges.db`, keyed the same way), and the open session's check-in zone
+  each habit's reminder time and snooze length (`reminder_prefs`, keyed by the habit uuids `_app`
+  holds), the reminder ledger (`nudges.db`: each ring and each snooze or skip response, keyed the
+  same way), and the open session's check-in zone
   (`session_zone_prefs`, keyed by its row id). The record, its habits and everything keyed on them
   restore together, so nothing arrives naming a habit or session that is not there.
 

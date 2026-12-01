@@ -8,18 +8,19 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
 /**
- * The time of day each habit's check-in reminder is due, as a minute of the day (see [NudgeSchedule]),
- * over its own `reminder_prefs` namespace.
+ * Each habit's reminder timing — the minute of the day its first ring is due (see [NudgeSchedule])
+ * and its snooze length, the interval between rings (see [NudgeConfig]) — over its own
+ * `reminder_prefs` namespace.
  *
  * Lives beside the rest of the nudge layer, like [NudgeSendLog], rather than among the
  * `platform/` seams: it is nudge state, and only the nudge layer and the screens that choose it
  * read it.
  *
  * **Timing, never consent.** Whether reminders are sent at all is each habit's notification
- * channel's question — see [NudgeEligibility] — so this holds when they arrive and nothing about
- * whether.
+ * channel's question — see [NudgeEligibility] — so this holds when they arrive and how often they
+ * ring again, and nothing about whether.
  *
- * **Keyed by the habit's uuid, never its row id, and backed up with `_app`.** Every time belongs to a
+ * **Keyed by the habit's uuid, never its row id, and backed up with `_app`.** Every value belongs to a
  * habit `_app` holds, and a cloud restore or a device-to-device transfer carries both files, so each
  * time lands beside its habit. The uuid key holds when only one survives: a row id restarts at 1 on
  * a database created anew and would hand one habit's time to whichever new
@@ -27,9 +28,9 @@ import kotlinx.coroutines.flow.callbackFlow
  * only ever counted by [earliestMinute]. Its own namespace rather than a key in `prompt_prefs`,
  * which records prompts already raised.
  *
- * **This is where the range is enforced, and the only place.** Both accessors clamp into
- * [NudgeSchedule.minuteRange], so everything downstream — the schedule maths, the rules, the copy —
- * can take the minute as valid.
+ * **This is where the range is enforced, and the only place.** Both minute accessors clamp into
+ * [NudgeSchedule.minuteRange], and both snooze accessors pass through [NudgeConfig.snoozeMinutes], so
+ * everything downstream — the schedule maths, the rules, the copy — can take both as valid.
  */
 interface ReminderSettings {
     /** [habitUuid]'s reminder time as a minute of the day, always within [NudgeSchedule.minuteRange]. */
@@ -37,6 +38,12 @@ interface ReminderSettings {
 
     /** Stores [minute] for [habitUuid], clamped into [NudgeSchedule.minuteRange]. */
     fun setReminderMinute(habitUuid: String, minute: Int)
+
+    /** [habitUuid]'s snooze length in minutes, always one of [NudgeConfig.SNOOZE_MINUTES]. */
+    fun snoozeMinutes(habitUuid: String): Int
+
+    /** Stores [minutes] for [habitUuid]; a value that is not a choice is stored as the default. */
+    fun setSnoozeMinutes(habitUuid: String, minutes: Int)
 
     /**
      * The earliest time any active habit is reminded at. Read without the database, for the alarm's
@@ -53,8 +60,8 @@ interface ReminderSettings {
     fun rememberActive(habitUuids: Set<String>)
 
     /**
-     * Emits once on collection and again after any time changes, so a screen listing habits with
-     * their times can re-read them. SharedPreferences has no flow of its own.
+     * Emits once on collection and again after any time or snooze length changes, so a screen listing
+     * habits with their times can re-read them. SharedPreferences has no flow of its own.
      */
     fun changes(): Flow<Unit>
 }
@@ -65,6 +72,9 @@ class SharedPrefsReminderSettings(private val prefs: SharedPreferences) : Remind
         const val NAME = "reminder_prefs"
 
         private const val KEY_PREFIX = "reminder_minute_"
+
+        // Frozen once shipped, and not under KEY_PREFIX, so the scan for times never reads one.
+        private const val SNOOZE_KEY_PREFIX = "snooze_minutes_"
 
         // Not under KEY_PREFIX, so the scan for times never reads it as one.
         private const val KEY_ACTIVE = "active_habit_uuids"
@@ -96,6 +106,16 @@ class SharedPrefsReminderSettings(private val prefs: SharedPreferences) : Remind
 
     override fun setReminderMinute(habitUuid: String, minute: Int) {
         prefs.edit { putInt(KEY_PREFIX + habitUuid, NudgeSchedule.clampMinute(minute)) }
+    }
+
+    // Read through the choices too, so a hand-edited or future value cannot set an interval the
+    // alarm quotas were never checked against.
+    override fun snoozeMinutes(habitUuid: String): Int = NudgeConfig.snoozeMinutes(
+        prefs.getInt(SNOOZE_KEY_PREFIX + habitUuid, NudgeConfig.DEFAULT_SNOOZE_MINUTES),
+    )
+
+    override fun setSnoozeMinutes(habitUuid: String, minutes: Int) {
+        prefs.edit { putInt(SNOOZE_KEY_PREFIX + habitUuid, NudgeConfig.snoozeMinutes(minutes)) }
     }
 
     override fun earliestMinute(): Int {
@@ -131,9 +151,9 @@ class SharedPrefsReminderSettings(private val prefs: SharedPreferences) : Remind
  * The one path every chooser takes — the naming step and the Habits screen — so none can
  * store a new time and leave the alarm armed for the old one, which would deliver the next reminder
  * at a time the user just moved away from. [rearm] is expected to be `GuardedNudges.launchRearm`,
- * which runs [NudgeDispatcher.rearm] off the main thread: that call reads the day's sends, so the
- * re-arm keeps a reminder the gap is holding and arms a band the new time has just opened (put off
- * by [NudgeConfig.DUE_NOW_DELAY_MS], so it does not post over the screen the time was chosen on), and it
+ * which runs [NudgeDispatcher.rearm] off the main thread: that call reads the day's rings and
+ * responses, so the re-arm keeps a ladder's next ring and arms a band the new time has just opened
+ * (put off one snooze length, so it does not ring over the screen the time was chosen on), and it
  * re-reads the times under the dispatcher's lock, so it arms for the value stored here even when a
  * checkpoint pass is running alongside.
  */

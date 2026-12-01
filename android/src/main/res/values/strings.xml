@@ -92,17 +92,25 @@
          turning it off actually stops. "Nudge" is internal vocabulary and stays out of all of them.
          A channel's name and description are updatable after creation; its id and importance are
          not. "Session Reminders" sits near these, so the descriptions carry the difference: muting
-         the wrong one costs the prompt that catches a forgotten open session. "Once a day at most"
-         is one nudge per habit per day, not a round number chosen to sound sparing: if that rule
-         changes, these lines are wrong. nudge_channel_* name the seed habit's channel until the
-         habit has a name of its own. -->
+         the wrong one costs the prompt that catches a forgotten open session. The description says
+         what turning a channel off stops — the first reminder and every ring after it, until a
+         check-in, Skip today or midnight — and states no cadence or count, because the snooze
+         length is per habit and delivery is inexact. nudge_channel_* name the seed habit's channel
+         until the habit has a name of its own. -->
     <string name="habit_channel_group_name">Habit Reminders</string>
     <string name="habit_channel_name">%1$s Reminders</string>
-    <string name="habit_channel_description">Reminds you to check in to %1$s on days you haven\'t yet. Once a day at most.</string>
+    <string name="habit_channel_description">Reminds you to check in to %1$s on days you haven\'t yet, and keeps reminding you until you check in or skip the day.</string>
     <string name="nudge_channel_name">Check-In Reminders</string>
-    <string name="nudge_channel_description">Reminds you to check in on days you haven\'t yet. Once a day at most.</string>
+    <string name="nudge_channel_description">Reminds you to check in on days you haven\'t yet, and keeps reminding you until you check in or skip the day.</string>
 
-    <!-- The daily reminder, in three voices (not started, steady, returning) of four titles and
+    <!-- A habit reminder's background actions, beside Check In (check_in). Snooze rings again one
+         snooze length later. Labels name no length and never say "again". -->
+    <string name="nudge_action_snooze">Snooze</string>
+    <!-- Quiets this habit until tomorrow's band, recorded only in the reminder ledger, and never
+         stops a check-in; neutral, never destructive. -->
+    <string name="nudge_action_skip_today">Skip today</string>
+
+    <!-- A habit's reminder, in three voices (not started, steady, returning) of four titles and
          twelve bodies each, chosen by NudgeVoice and rotated least recently shown first. The voice
          only picks the pool: no line may say how long it has been, name a missed day, count
          anything or read as noticing a lapse, so every line reads naturally to anyone. A lapse
@@ -110,8 +118,11 @@
          does not say which habit it is about is one a user with two cannot act on; each unnamed
          twin is for a habit still owed a name. Copy never warms or grows urgent, and never names
          the time: delivery is best-effort, so a stated time is a punctuality promise the app cannot
-         keep. NudgeCatalog holds the names under frozen ledger keys, so append and never renumber;
-         NudgeCopyRulesTest pins the vocabulary. -->
+         keep. One title and one body are chosen at the day's first ring, and every re-ring
+         (snoozed, swiped or left alone) repeats them unchanged, replacing the notification in place,
+         so no line may warm, grow urgent, count rings or say "again". NudgeCatalog holds the names
+         under frozen ledger keys, so append and never renumber; NudgeCopyRulesTest pins the
+         vocabulary. -->
     <string name="nudge_not_started_title_1">%1$s: ready when you are</string>
     <string name="nudge_not_started_title_unnamed_1">Ready when you are</string>
     <string name="nudge_not_started_title_2">%1$s: the first session is the whole step</string>
@@ -360,7 +371,8 @@
     <string name="habit_switch_locked">Check out of %1$s to switch or manage habits</string>
     <string name="update_downloaded">A new version is ready to install</string>
     <string name="update_restart">Restart</string>
-    <!-- A nudge for one habit tapped while another habit's session is running. No gate opens. -->
+    <!-- A reminder tapped or answered with Check In while another habit runs. No gate opens; the
+         tap still counts as a snooze, held until that check-out. -->
     <string name="habit_running_check_out_first">%1$s is running. Check out of it first.</string>
     <string name="habit_running_check_out_first_unnamed">A session is running. Check out of it first.</string>
     <string name="tap_not_resolved">Couldn\'t open that. Try again.</string>
