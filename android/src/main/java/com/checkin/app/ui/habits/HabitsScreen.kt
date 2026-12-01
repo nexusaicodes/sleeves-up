@@ -38,18 +38,24 @@ import com.adevinta.spark.icons.ThreeDotsVertical
 import com.checkin.app.R
 import com.checkin.app.data.ArchiveResult
 import com.checkin.app.data.local.Habit
-import com.checkin.app.notify.nudge.NudgeSchedule
+import com.checkin.app.notify.nudge.NudgeConfig
 import com.checkin.app.ui.components.ActionRow
 import com.checkin.app.ui.components.AppIconButton
 import com.checkin.app.ui.components.LocalSnackbarHostState
 import com.checkin.app.ui.components.SectionCard
 import com.checkin.app.ui.components.SectionDivider
+import com.checkin.app.ui.theme.LocalTimePatterns
+import com.checkin.app.util.TimeFormat
 
 /**
  * The habits: each one's name and reminder time, a way to add one, and the archived ones with a way
  * back. **It is also where switching happens**: tapping a habit shows it on every tab and calls
  * [onSelected], which returns to wherever the user came from; Edit and Archive are in each row's
  * overflow menu. The selected habit carries a check, the one mark that distinguishes a row.
+ *
+ * The editor sets a habit's name, reminder time and snooze length, and refuses a time another active
+ * habit holds, naming it; a new habit opens on the nearest free time to the default. A habit restored
+ * onto a taken time moves to the nearest free one first, and a snackbar says where it went.
  *
  * It lists habits and **compares none of them** — no figure sits beside a name, because a count or
  * a total next to each row is a ranking of the user's habits, which this app never makes. Their
@@ -71,6 +77,7 @@ fun HabitsScreen(
     // `stringResource` read ahead of the event can know.
     val resources = LocalResources.current
     val snackbarHostState = LocalSnackbarHostState.current
+    val patterns = LocalTimePatterns.current
 
     // The habit being edited, or NEW_HABIT for the "New habit" row; null when no dialog is open.
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -88,6 +95,11 @@ fun HabitsScreen(
                     R.string.habit_restore_duplicate,
                     event.name ?: unnamed,
                 )
+                is HabitsEvent.RestoredTimeMoved -> {
+                    val time = TimeFormat.timeOfDay(event.minute, patterns)
+                    event.name?.let { resources.getString(R.string.habit_restored_time_moved, it, time) }
+                        ?: resources.getString(R.string.habit_restored_time_moved_unnamed, time)
+                }
                 HabitsEvent.SaveMissing -> resources.getString(R.string.habit_save_missing)
             }
             snackbarHostState.showSnackbar(message)
@@ -151,10 +163,13 @@ fun HabitsScreen(
                     if (isNew) R.string.habit_editor_new_title else R.string.habit_editor_edit_title,
                 ),
                 initialName = entry?.habit?.name.orEmpty(),
-                initialMinute = entry?.reminderMinute ?: NudgeSchedule.DEFAULT_MINUTE,
+                // A new habit opens on the nearest free time to the default, never on a taken one.
+                initialMinute = entry?.reminderMinute ?: uiState.freeMinute,
+                initialSnoozeMinutes = entry?.snoozeMinutes ?: NudgeConfig.DEFAULT_SNOOZE_MINUTES,
                 nameProblem = { viewModel.nameProblem(it, entry?.habit?.id) },
-                onSave = { name, minute, onResult ->
-                    viewModel.save(entry?.habit?.id, name, minute) { problem ->
+                timeClash = { viewModel.timeClash(it, entry?.habit?.uuid) },
+                onSave = { name, minute, snooze, onResult ->
+                    viewModel.save(entry?.habit?.id, name, minute, snooze) { problem ->
                         if (problem == null) editing = null
                         onResult(problem)
                     }

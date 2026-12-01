@@ -3,6 +3,7 @@ package com.checkin.app.testing
 import com.checkin.app.notify.nudge.NudgeConfig
 import com.checkin.app.notify.nudge.NudgeSchedule
 import com.checkin.app.notify.nudge.ReminderSettings
+import com.checkin.app.notify.nudge.ReminderSlot
 import com.checkin.app.notify.nudge.SharedPrefsReminderSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,16 @@ class FakeReminderSettings(vararg minutes: Pair<String, Int>) : ReminderSettings
 
     override fun rememberActive(habitUuids: Set<String>) {
         active = habitUuids
+    }
+
+    /** Every list [resolveClashes] was handed, in order. */
+    val resolved = mutableListOf<List<String>>()
+
+    override fun resolveClashes(activeInCreationOrder: List<String>): Boolean {
+        resolved += activeInCreationOrder
+        val moves = NudgeSchedule.clashMoves(activeInCreationOrder.map { ReminderSlot(it, reminderMinute(it)) })
+        if (moves.isNotEmpty()) stored.value = stored.value + moves.associate { it.habitUuid to it.minute }
+        return moves.isNotEmpty()
     }
 
     override fun changes(): Flow<Unit> = combine(stored, snoozes) { _, _ -> }

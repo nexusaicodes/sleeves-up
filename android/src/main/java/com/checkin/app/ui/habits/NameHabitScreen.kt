@@ -27,6 +27,11 @@ import com.checkin.app.ui.components.cyclingHabitExample
  * put on it until this is answered; and the record is kept whatever happens here, so the only thing
  * the step can cost is the few seconds it takes.
  *
+ * The time is held to the same rule as the editor's — a minute another active habit holds is refused,
+ * naming it — though on a fresh install the habit being named is the only one. The snooze length is not
+ * offered here, to keep the step's fit budget: the habit's stored length (the default, on a fresh
+ * install) passes through unchanged, and the Habits screen's editor changes it.
+ *
  * [entry] is keyed by the caller so a second unnamed habit — which nothing creates today — would get
  * fresh fields rather than inherit the first one's typing.
  */
@@ -35,8 +40,10 @@ fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel) {
     val form = rememberHabitForm(
         initialName = "",
         initialMinute = entry.reminderMinute,
+        initialSnoozeMinutes = entry.snoozeMinutes,
         nameProblem = { viewModel.nameProblem(it, entry.habit.id) },
-        onSave = { name, minute, onResult -> viewModel.save(entry.habit.id, name, minute, onResult) },
+        timeClash = { viewModel.timeClash(it, entry.habit.uuid) },
+        onSave = { name, minute, snooze, onResult -> viewModel.save(entry.habit.id, name, minute, snooze, onResult) },
     )
 
     // One example drives both the icon and the placeholder, so the runner is never captioned "Guitar".

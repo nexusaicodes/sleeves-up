@@ -15,11 +15,18 @@ import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 
 /**
- * Keeps every habit's notification channel and the reminder fallback's active set in step with
- * the habits table, and re-arms the nudge alarm whenever the set of habits changes — for the life
- * of the process, from its start.
+ * Keeps every habit's notification channel, the reminder fallback's active set and the same-minute
+ * rule in step with the habits table, and re-arms the nudge alarm whenever the set of habits
+ * changes — for the life of the process, from its start.
  *
- * Driven off the table rather than called by each write, so no write path can forget either: a habit
+ * The same-minute reconcile ([ReminderSettings.resolveClashes]) runs on every emission, over the
+ * active habits in creation order, so the oldest holder of a shared minute keeps its time and each
+ * later one moves to the nearest free time. The screens already refuse a taken minute; this repairs
+ * what reaches the prefs some other way — habits that shared a minute before the rule, a cloud
+ * restore, two editors saving at once — and it moves nothing when no minute is shared. It runs
+ * before the re-arm, so the alarm is armed for the times it leaves.
+ *
+ * Driven off the table rather than called by each write, so no write path can forget any of it: a habit
  * created, renamed, archived or restored is one emission, and the first emission is the process start
  * itself, which is what puts the alarm back after a boot or a force stop (which clear alarms) and
  * after an update (which keeps them, but not one armed under a receiver path that has since moved).
@@ -54,6 +61,9 @@ class HabitSync(
                 runCatching { channels.sync(all) }
                 val active = all.filterNot { it.archived }.mapTo(mutableSetOf()) { it.uuid }
                 runCatching { reminderSettings.rememberActive(active) }
+                runCatching {
+                    reminderSettings.resolveClashes(all.filterNot { it.archived }.sortedBy { it.id }.map { it.uuid })
+                }
                 nudges.rearmNow()
             }
     }

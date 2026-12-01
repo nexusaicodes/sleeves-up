@@ -31,6 +31,11 @@ import kotlinx.coroutines.flow.callbackFlow
  * **This is where the range is enforced, and the only place.** Both minute accessors clamp into
  * [NudgeSchedule.minuteRange], and both snooze accessors pass through [NudgeConfig.snoozeMinutes], so
  * everything downstream — the schedule maths, the rules, the copy — can take both as valid.
+ *
+ * **No two active habits share a minute.** The screens refuse a taken minute before writing, and
+ * [resolveClashes], run by `HabitSync` on every habits-table emission, repairs whatever slips past
+ * them (habits from before the rule, a cloud restore, two editors saving at once). Nothing downstream
+ * relies on it: two habits on one minute would simply ring together.
  */
 interface ReminderSettings {
     /** [habitUuid]'s reminder time as a minute of the day, always within [NudgeSchedule.minuteRange]. */
@@ -60,6 +65,16 @@ interface ReminderSettings {
     fun rememberActive(habitUuids: Set<String>)
 
     /**
+     * Moves every active habit sharing a reminder minute with an older one to the nearest free
+     * minute ([NudgeSchedule.clashMoves]), so no two active habits share one; [activeInCreationOrder]
+     * is the active habits' uuids, oldest first, and the oldest holder of a minute keeps it. Reads,
+     * decides and writes under the same lock as [setReminderMinute], so a time stored while it runs
+     * is either seen by it or written after it, never overwritten by a move computed before it.
+     * Returns whether anything moved.
+     */
+    fun resolveClashes(activeInCreationOrder: List<String>): Boolean
+
+    /**
      * Emits once on collection and again after any time or snooze length changes, so a screen listing
      * habits with their times can re-read them. SharedPreferences has no flow of its own.
      */
@@ -78,6 +93,22 @@ class SharedPrefsReminderSettings(private val prefs: SharedPreferences) : Remind
 
         // Not under KEY_PREFIX, so the scan for times never reads it as one.
         private const val KEY_ACTIVE = "active_habit_uuids"
+
+        /**
+         * The reminder minutes in [all] (a prefs file's entries), by uuid: only keys under the minute
+         * prefix, so a snooze length or the active set is never read as a time. Pure, so it is tested
+         * without prefs.
+         */
+        fun storedMinutes(all: Map<String, *>): Map<String, Int> = all.entries
+            .filter { it.key.startsWith(KEY_PREFIX) }
+            .mapNotNull { (key, value) -> (value as? Int)?.let { key.removePrefix(KEY_PREFIX) to it } }
+            .toMap()
+
+        /** The minute key for [habitUuid], for a test building a prefs file's entries. */
+        internal fun minuteKey(habitUuid: String) = KEY_PREFIX + habitUuid
+
+        /** The snooze length key for [habitUuid], for a test building a prefs file's entries. */
+        internal fun snoozeKey(habitUuid: String) = SNOOZE_KEY_PREFIX + habitUuid
 
         /**
          * [ReminderSettings.earliestMinute] over [stored] times by uuid: the earliest over the
@@ -104,8 +135,13 @@ class SharedPrefsReminderSettings(private val prefs: SharedPreferences) : Remind
         prefs.getInt(KEY_PREFIX + habitUuid, NudgeSchedule.DEFAULT_MINUTE),
     )
 
+    // Guards every minute write against resolveClashes' read-decide-write.
+    private val lock = Any()
+
     override fun setReminderMinute(habitUuid: String, minute: Int) {
-        prefs.edit { putInt(KEY_PREFIX + habitUuid, NudgeSchedule.clampMinute(minute)) }
+        synchronized(lock) {
+            prefs.edit { putInt(KEY_PREFIX + habitUuid, NudgeSchedule.clampMinute(minute)) }
+        }
     }
 
     // Read through the choices too, so a hand-edited or future value cannot set an interval the
@@ -118,12 +154,17 @@ class SharedPrefsReminderSettings(private val prefs: SharedPreferences) : Remind
         prefs.edit { putInt(SNOOZE_KEY_PREFIX + habitUuid, NudgeConfig.snoozeMinutes(minutes)) }
     }
 
-    override fun earliestMinute(): Int {
-        val stored = prefs.all.entries
-            .filter { it.key.startsWith(KEY_PREFIX) }
-            .mapNotNull { (key, value) -> (value as? Int)?.let { key.removePrefix(KEY_PREFIX) to it } }
-            .toMap()
-        return earliest(stored, prefs.getStringSet(KEY_ACTIVE, null))
+    override fun earliestMinute(): Int = earliest(storedMinutes(prefs.all), prefs.getStringSet(KEY_ACTIVE, null))
+
+    // One edit for every move, so a listener re-reads the times once and never sees half of them.
+    override fun resolveClashes(activeInCreationOrder: List<String>): Boolean = synchronized(lock) {
+        val moves = NudgeSchedule.clashMoves(
+            activeInCreationOrder.map { ReminderSlot(it, reminderMinute(it)) },
+        )
+        if (moves.isNotEmpty()) {
+            prefs.edit { moves.forEach { putInt(KEY_PREFIX + it.habitUuid, it.minute) } }
+        }
+        moves.isNotEmpty()
     }
 
     // Written only on a change: every write wakes changes(), and the habits table emits far more often
@@ -144,23 +185,24 @@ class SharedPrefsReminderSettings(private val prefs: SharedPreferences) : Remind
 }
 
 /**
- * Stores [minute] for [habitUuid] and asks for the checkpoint alarm to be re-armed against it,
- * returning the minute actually stored. Choosing the time already stored changes nothing and re-arms
- * nothing.
+ * Stores [minute] and [snoozeMinutes] for [habitUuid] and asks for the checkpoint alarm to be re-armed
+ * against them — once, and only if either changed. Choosing what is already stored re-arms nothing.
  *
- * The one path every chooser takes — the naming step and the Habits screen — so none can
- * store a new time and leave the alarm armed for the old one, which would deliver the next reminder
- * at a time the user just moved away from. [rearm] is expected to be `GuardedNudges.launchRearm`,
- * which runs [NudgeDispatcher.rearm] off the main thread: that call reads the day's rings and
- * responses, so the re-arm keeps a ladder's next ring and arms a band the new time has just opened
- * (put off one snooze length, so it does not ring over the screen the time was chosen on), and it
- * re-reads the times under the dispatcher's lock, so it arms for the value stored here even when a
- * checkpoint pass is running alongside.
+ * The one path every reminder chooser takes for a habit that already exists — the naming step and
+ * the Habits screen's editor — so none can store a new time or snooze length and leave the alarm
+ * armed for the old one, which would ring at a time the user just moved away from or keep a ladder's
+ * old interval. It stores whatever it is given: refusing a minute another active habit holds is the
+ * caller's check, made before anything is written. [rearm] is expected to be
+ * `GuardedNudges.launchRearm`, which runs [NudgeDispatcher.rearm] off the main thread: that call
+ * reads the day's rings and responses, so the re-arm keeps a ladder's next ring and arms a band the
+ * new time has just opened (put off one snooze length, so it does not ring over the screen the time
+ * was chosen on), and it re-reads the settings under the dispatcher's lock, so it arms for the values
+ * stored here even when a checkpoint pass is running alongside.
  */
-fun ReminderSettings.chooseReminderTime(habitUuid: String, minute: Int, rearm: () -> Unit): Int {
-    val chosen = NudgeSchedule.clampMinute(minute)
-    if (chosen == reminderMinute(habitUuid)) return chosen
-    setReminderMinute(habitUuid, chosen)
-    rearm()
-    return reminderMinute(habitUuid)
+fun ReminderSettings.chooseReminder(habitUuid: String, minute: Int, snoozeMinutes: Int, rearm: () -> Unit) {
+    val minuteChanged = NudgeSchedule.clampMinute(minute) != reminderMinute(habitUuid)
+    val snoozeChanged = NudgeConfig.snoozeMinutes(snoozeMinutes) != snoozeMinutes(habitUuid)
+    if (minuteChanged) setReminderMinute(habitUuid, minute)
+    if (snoozeChanged) setSnoozeMinutes(habitUuid, snoozeMinutes)
+    if (minuteChanged || snoozeChanged) rearm()
 }

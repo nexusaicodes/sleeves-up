@@ -11,10 +11,10 @@ import javax.xml.parsers.DocumentBuilderFactory
  * Pins what Android's backup carries, read from the shipped rule files: an exclusion added or dropped
  * there changes what a restored install holds, and nothing else would notice.
  *
- * The record, its habits and the reminder times keyed on them travel together; the prompt flags
- * (a cloud restore carries no permission grants) and the live session's render mirror and alarm
- * instants (true only on the device that armed them) do not. Gradle runs unit tests from the module
- * directory, so the paths are relative to `app/`.
+ * The record, its habits and the reminder times and snooze lengths keyed on them travel together;
+ * the prompt flags (a cloud restore carries no permission grants) and the live session's render
+ * mirror and alarm instants (true only on the device that armed them) do not. Gradle runs unit tests
+ * from the module directory, so the paths are relative to `app/`.
  */
 class ShippedBackupRulesTest {
 
@@ -33,7 +33,7 @@ class ShippedBackupRulesTest {
     }
 
     @Test
-    fun `reminder times travel with the habits they are keyed on`() {
+    fun `reminder times and snooze lengths travel with the habits they are keyed on`() {
         assertTrue("database:_app" !in cloudExcluded)
         assertTrue("sharedpref:reminder_prefs.xml" !in cloudExcluded)
     }

@@ -329,7 +329,8 @@
       A habit's reminder time, chosen to the minute wherever the habit is named and changeable on
       the Habits screen. "Around" is load-bearing on every time stated: the alarm is inexact, so the
       time is when a reminder becomes due, not when it lands. Every place the time is shown shares
-      the one summary string.
+      the one summary string. No two active habits share a minute: the picker and the editor refuse a
+      taken one and name its holder, and a new habit opens on the nearest free 15-minute step to 10:00.
     -->
     <string name="reminder_time_value">Around %1$s</string>
     <!-- A time button's click action, spoken by TalkBack after the summary it shows. -->
@@ -338,6 +339,25 @@
     <string name="reminder_time_confirm">Set</string>
     <!-- Under the clock: the range a reminder may be set in, turning to the error colour outside it. -->
     <string name="reminder_time_range">Between %1$s and %2$s</string>
+    <!-- Under the time, in the error colour, when another active habit already has that minute. -->
+    <string name="reminder_time_taken">%1$s already has this time</string>
+    <string name="reminder_time_taken_unnamed">Another habit already has this time</string>
+
+    <!--
+      A habit's snooze length: how long after a ring, a snooze, a swipe or a tap the reminder rings
+      again, chosen per habit from 10, 15, 20, 30 and 45 minutes (default 10), on the Habits screen's
+      editor only. "About" is load-bearing: the alarm is inexact, so the length is when the next ring
+      becomes due, not when it lands. The editor may say "rings again"; the notification itself never does.
+    -->
+    <string name="snooze_length_value">Rings again about every %1$s</string>
+    <!-- The snooze button's click action, spoken by TalkBack after the summary it shows. -->
+    <string name="snooze_length_change">Change snooze length</string>
+    <string name="snooze_length_dialog_title">Snooze Length</string>
+    <string name="snooze_length_help">If you snooze a reminder, swipe it away or leave it, it rings again about this long after, until you check in, skip the day or the day ends.</string>
+    <plurals name="snooze_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
 
     <!--
       Habits. Each is a record of its own, viewed alone: nothing here may compare two habits, rank
@@ -365,6 +385,10 @@
     <string name="habit_archive_running">Check out of %1$s before archiving it</string>
     <string name="habit_archive_last">Keep at least one habit</string>
     <string name="habit_restore_duplicate">Another habit is already called %1$s</string>
+    <!-- A habit restored onto a reminder minute another active habit took meanwhile: it comes back on
+         the nearest free time, %2$s here (%1$s in the unnamed form). -->
+    <string name="habit_restored_time_moved">%1$s restored. Its reminder is now around %2$s, since another habit has its old time.</string>
+    <string name="habit_restored_time_moved_unnamed">Habit restored. Its reminder is now around %1$s, since another habit has its old time.</string>
     <string name="habit_save_missing">That habit is no longer here, so nothing was saved</string>
     <!-- The switcher in the top bar. While a session runs it is locked to that habit on every tab. -->
     <string name="habit_switcher_cd">Habit: %1$s. Switch habit</string>

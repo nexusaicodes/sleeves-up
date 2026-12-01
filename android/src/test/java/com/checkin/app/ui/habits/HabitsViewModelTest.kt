@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -46,9 +47,9 @@ class HabitsViewModelTest {
 
     @Test
     fun `a new habit stores its time, re-arms, reports success and is not selected`() = runTest {
-        var result: NameProblem? = NameProblem.BLANK
+        var result: HabitSaveProblem? = HabitSaveProblem.Name(NameProblem.BLANK)
 
-        viewModel().save(habitId = null, name = "Gym", minute = 7 * 60) { result = it }
+        viewModel().save(habitId = null, name = "Gym", minute = 7 * 60, snoozeMinutes = 10) { result = it }
         advanceUntilIdle()
 
         val gym = habitDao.activeHabits().single { it.name == "Gym" }
@@ -61,12 +62,12 @@ class HabitsViewModelTest {
     @Test
     fun `a name the write refuses is reported and nothing is stored`() = runTest {
         habits.create("Gym")
-        var result: NameProblem? = null
+        var result: HabitSaveProblem? = null
 
-        viewModel().save(habitId = null, name = "gym", minute = 7 * 60) { result = it }
+        viewModel().save(habitId = null, name = "gym", minute = 7 * 60, snoozeMinutes = 10) { result = it }
         advanceUntilIdle()
 
-        assertEquals(NameProblem.DUPLICATE, result)
+        assertEquals(HabitSaveProblem.Name(NameProblem.DUPLICATE), result)
         assertEquals(2, habitDao.activeHabits().size)
         assertEquals(0, rearms)
     }
@@ -74,13 +75,13 @@ class HabitsViewModelTest {
     @Test
     fun `renaming a habit that is gone says so and reports nothing wrong with the name`() = runTest {
         var called = false
-        var result: NameProblem? = NameProblem.BLANK
+        var result: HabitSaveProblem? = HabitSaveProblem.Name(NameProblem.BLANK)
         val viewModel = viewModel()
         val events = mutableListOf<HabitsEvent>()
         // Unconfined, so each event lands as it is sent: advanceUntilIdle does not wait on background work.
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
 
-        viewModel.save(habitId = 999L, name = "Gym", minute = 7 * 60) {
+        viewModel.save(habitId = 999L, name = "Gym", minute = 7 * 60, snoozeMinutes = 10) {
             called = true
             result = it
         }
@@ -93,11 +94,12 @@ class HabitsViewModelTest {
     }
 
     @Test
-    fun `an unchanged time on rename re-arms nothing`() = runTest {
+    fun `an unchanged time and snooze length re-arm nothing`() = runTest {
         val gym = (habits.create("Gym") as HabitEdit.Saved).habit
         reminders.setReminderMinute(gym.uuid, 8 * 60)
+        reminders.setSnoozeMinutes(gym.uuid, 20)
 
-        viewModel().save(habitId = gym.id, name = "Gym club", minute = 8 * 60)
+        viewModel().save(habitId = gym.id, name = "Gym club", minute = 8 * 60, snoozeMinutes = 20)
         advanceUntilIdle()
 
         assertEquals("Gym club", habitDao.byId(gym.id)?.name)
@@ -160,9 +162,10 @@ class HabitsViewModelTest {
     }
 
     @Test
-    fun `the state names the running habit and every active one with its time`() = runTest {
+    fun `the state names the running habit and every active habit with its time and snooze length`() = runTest {
         val gym = (habits.create("Gym") as HabitEdit.Saved).habit
         reminders.setReminderMinute(gym.uuid, 6 * 60)
+        reminders.setSnoozeMinutes(gym.uuid, 30)
         sessions.open(gym.id)
         val viewModel = viewModel()
         backgroundScope.launch { viewModel.uiState.collect {} }
@@ -170,6 +173,173 @@ class HabitsViewModelTest {
 
         val state = viewModel.uiState.first { !it.loading }
         assertEquals(gym.id, state.running?.id)
-        assertEquals(6 * 60, state.active.single { it.habit.id == gym.id }.reminderMinute)
+        assertEquals(
+            listOf(
+                HabitEntry(habitDao.byId(Habit.SEED_ID)!!, 10 * 60, 10),
+                HabitEntry(gym, 6 * 60, 30),
+            ),
+            state.active,
+        )
+    }
+
+    @Test
+    fun `a new habit stores its snooze length`() = runTest {
+        viewModel().save(habitId = null, name = "Gym", minute = 7 * 60, snoozeMinutes = 45)
+        advanceUntilIdle()
+
+        val gym = habitDao.activeHabits().single { it.name == "Gym" }
+        assertEquals(45, reminders.snoozeMinutes(gym.uuid))
+        assertEquals(1, rearms)
+    }
+
+    @Test
+    fun `a changed snooze length re-arms once`() = runTest {
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        reminders.setReminderMinute(gym.uuid, 8 * 60)
+
+        viewModel().save(habitId = gym.id, name = "Gym", minute = 8 * 60, snoozeMinutes = 15)
+        advanceUntilIdle()
+
+        assertEquals(15, reminders.snoozeMinutes(gym.uuid))
+        assertEquals(1, rearms)
+    }
+
+    @Test
+    fun `a changed time and snooze length re-arm once not twice`() = runTest {
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        reminders.setReminderMinute(gym.uuid, 8 * 60)
+
+        viewModel().save(habitId = gym.id, name = "Gym", minute = 9 * 60, snoozeMinutes = 30)
+        advanceUntilIdle()
+
+        assertEquals(9 * 60, reminders.reminderMinute(gym.uuid))
+        assertEquals(30, reminders.snoozeMinutes(gym.uuid))
+        assertEquals(1, rearms)
+    }
+
+    /** The seed habit holds the default 10:00, which neither a new habit nor a rename may take. */
+    @Test
+    fun `a time another active habit holds is refused at the write and nothing is stored`() = runTest {
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        reminders.setReminderMinute(gym.uuid, 8 * 60)
+        val seed = habitDao.byId(Habit.SEED_ID)!!
+        val results = mutableListOf<HabitSaveProblem?>()
+        val viewModel = viewModel()
+
+        viewModel.save(habitId = null, name = "Run", minute = 10 * 60, snoozeMinutes = 10) { results += it }
+        viewModel.save(habitId = gym.id, name = "Gym club", minute = 10 * 60, snoozeMinutes = 30) { results += it }
+        advanceUntilIdle()
+
+        assertEquals(listOf(HabitSaveProblem.TimeTaken(seed), HabitSaveProblem.TimeTaken(seed)), results)
+        assertEquals(listOf("Seed", "Gym"), habitDao.activeHabits().map { it.name })
+        assertEquals(8 * 60, reminders.reminderMinute(gym.uuid))
+        assertEquals(10, reminders.snoozeMinutes(gym.uuid))
+        assertEquals(0, rearms)
+    }
+
+    @Test
+    fun `a habit keeping its own time is not refused for it`() = runTest {
+        var result: HabitSaveProblem? = HabitSaveProblem.Name(NameProblem.BLANK)
+
+        viewModel().save(habitId = Habit.SEED_ID, name = "Seed", minute = 10 * 60, snoozeMinutes = 10) { result = it }
+        advanceUntilIdle()
+
+        assertNull(result)
+    }
+
+    @Test
+    fun `an archived habit's time is free`() = runTest {
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        reminders.setReminderMinute(gym.uuid, 7 * 60)
+        habits.archive(gym.id)
+        var result: HabitSaveProblem? = HabitSaveProblem.Name(NameProblem.BLANK)
+
+        viewModel().save(habitId = null, name = "Run", minute = 7 * 60, snoozeMinutes = 10) { result = it }
+        advanceUntilIdle()
+
+        assertNull(result)
+        val run = habitDao.activeHabits().single { it.name == "Run" }
+        assertEquals(7 * 60, reminders.reminderMinute(run.uuid))
+    }
+
+    @Test
+    fun `the screen's clash check names the holder and skips the habit itself`() = runTest {
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        reminders.setReminderMinute(gym.uuid, 8 * 60)
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        assertEquals(gym.id, viewModel.timeClash(8 * 60, forUuid = null)?.id)
+        assertNull(viewModel.timeClash(8 * 60, forUuid = gym.uuid))
+        assertNull(viewModel.timeClash(8 * 60 + 1, forUuid = null))
+    }
+
+    @Test
+    fun `the state offers the nearest free step to ten for a new habit`() = runTest {
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        reminders.setReminderMinute(gym.uuid, 10 * 60 + 15)
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        // The seed holds 10:00 and Gym 10:15, so the next step out is the earlier one.
+        assertEquals(9 * 60 + 45, viewModel.uiState.first { !it.loading }.freeMinute)
+    }
+
+    @Test
+    fun `restoring a habit onto a taken time moves it and says so`() = runTest {
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        reminders.setReminderMinute(gym.uuid, 8 * 60)
+        habits.archive(gym.id)
+        val run = (habits.create("Run") as HabitEdit.Saved).habit
+        reminders.setReminderMinute(run.uuid, 8 * 60)
+        val viewModel = viewModel()
+        val events = mutableListOf<HabitsEvent>()
+        // Unconfined, so each event lands as it is sent: advanceUntilIdle does not wait on background work.
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
+
+        viewModel.restore(habitDao.byId(gym.id)!!)
+        advanceUntilIdle()
+
+        assertEquals(listOf<HabitsEvent>(HabitsEvent.RestoredTimeMoved("Gym", 8 * 60 + 15)), events)
+        assertFalse(habitDao.byId(gym.id)!!.archived)
+        assertEquals(8 * 60 + 15, reminders.reminderMinute(gym.uuid))
+        assertEquals(8 * 60, reminders.reminderMinute(run.uuid))
+        assertEquals(1, rearms)
+    }
+
+    @Test
+    fun `restoring onto a free time keeps it and says nothing`() = runTest {
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        reminders.setReminderMinute(gym.uuid, 8 * 60)
+        habits.archive(gym.id)
+        val viewModel = viewModel()
+        val events = mutableListOf<HabitsEvent>()
+        // Unconfined, so each event lands as it is sent: advanceUntilIdle does not wait on background work.
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
+
+        viewModel.restore(habitDao.byId(gym.id)!!)
+        advanceUntilIdle()
+
+        assertEquals(emptyList<HabitsEvent>(), events)
+        assertFalse(habitDao.byId(gym.id)!!.archived)
+        assertEquals(8 * 60, reminders.reminderMinute(gym.uuid))
+    }
+
+    @Test
+    fun `a refused restore puts its time back`() = runTest {
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        reminders.setReminderMinute(gym.uuid, 8 * 60)
+        habits.archive(gym.id)
+        val newGym = (habits.create("Gym") as HabitEdit.Saved).habit
+        reminders.setReminderMinute(newGym.uuid, 8 * 60)
+
+        viewModel().restore(habitDao.byId(gym.id)!!)
+        advanceUntilIdle()
+
+        assertTrue(habitDao.byId(gym.id)!!.archived)
+        assertEquals(8 * 60, reminders.reminderMinute(gym.uuid))
+        assertEquals(0, rearms)
     }
 }

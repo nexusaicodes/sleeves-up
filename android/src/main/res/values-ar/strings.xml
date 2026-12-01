@@ -237,12 +237,28 @@
     <string name="export_nothing">لا أيام مكتملة للتصدير بعد</string>
     <string name="export_failed">تعذّر التصدير: %1$s</string>
 
-    <!-- A habit's reminder hour. "Around" (قرابة) is load-bearing: the alarm is inexact. -->
+    <!-- A habit's reminder minute; no two active habits share one. "Around" (قرابة) is load-bearing: the alarm is inexact. -->
     <string name="reminder_time_value">قرابة %1$s</string>
     <string name="reminder_time_change">تغيير وقت التذكير</string>
     <string name="reminder_time_dialog_title">وقت التذكير</string>
     <string name="reminder_time_confirm">تعيين</string>
     <string name="reminder_time_range">بين %1$s و%2$s</string>
+    <string name="reminder_time_taken">هذا الوقت مختار بالفعل لعادة %1$s</string>
+    <string name="reminder_time_taken_unnamed">هذا الوقت مختار بالفعل لعادة أخرى</string>
+
+    <!-- A habit's snooze length. "About" (تقريبًا) is load-bearing: the alarm is inexact. 10 takes few; 15, 20, 30 and 45 take many. -->
+    <string name="snooze_length_value">يرنّ مجددًا كل %1$s تقريبًا</string>
+    <string name="snooze_length_change">تغيير مدة الغفوة</string>
+    <string name="snooze_length_dialog_title">مدة الغفوة</string>
+    <string name="snooze_length_help">إن أجّلت التذكير أو أزحته أو تركته، يرنّ مجددًا بعد هذه المدة تقريبًا، حتى تسجّل حضورك أو تتخطّى اليوم أو ينتهي اليوم.</string>
+    <plurals name="snooze_minutes">
+        <item quantity="zero">%d دقيقة</item>
+        <item quantity="one">دقيقة واحدة</item>
+        <item quantity="two">دقيقتان</item>
+        <item quantity="few">%d دقائق</item>
+        <item quantity="many">%d دقيقة</item>
+        <item quantity="other">%d دقيقة</item>
+    </plurals>
 
     <!-- Habits. Nothing here compares, ranks or totals two habits. -->
     <string name="nav_habits">العادات</string>
@@ -263,6 +279,8 @@
     <string name="habit_archive_running">سجّل انصرافك من %1$s قبل أرشفتها</string>
     <string name="habit_archive_last">أبقِ عادة واحدة على الأقل</string>
     <string name="habit_restore_duplicate">توجد عادة أخرى باسم %1$s</string>
+    <string name="habit_restored_time_moved">استُعيدت عادة %1$s، وصار تذكيرها قرابة %2$s لأن عادة أخرى تشغل وقتها السابق.</string>
+    <string name="habit_restored_time_moved_unnamed">استُعيدت العادة، وصار تذكيرها قرابة %1$s لأن عادة أخرى تشغل وقتها السابق.</string>
     <string name="habit_save_missing">لم تعد هذه العادة موجودة، فلم يُحفظ شيء</string>
     <string name="habit_switcher_cd">العادة: %1$s. تبديل العادة</string>
     <string name="habit_switch_locked">سجّل انصرافك من %1$s للتبديل أو لإدارة العادات</string>
