@@ -5,7 +5,7 @@
 <dict>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>com.nexusai.checkin.app.refresh</string>
+		<string>com.nexusai.sleevesup.refresh</string>
 	</array>
 	<!-- The Live Activity's Check Out link. Whoever opens it gets only the presence gate, which
 	     writes nothing unless someone present passes it. -->
@@ -13,7 +13,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.nexusai.checkin.app</string>
+			<string>com.nexusai.sleevesup</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>sleevesup</string>

@@ -7,7 +7,7 @@ import Foundation
 enum BackgroundRefresh {
 
     /// Listed under `BGTaskSchedulerPermittedIdentifiers` in `ios/SleevesUpInfo.plist`.
-    static let identifier = "com.nexusai.checkin.app.refresh"
+    static let identifier = "com.nexusai.sleevesup.refresh"
 
     /// The earliest a refresh is asked for after the last: often enough to keep a two-week plan full,
     /// rarely enough to cost nothing.
