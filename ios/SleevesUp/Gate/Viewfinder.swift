@@ -1,0 +1,100 @@
+import Shared
+import SwiftUI
+
+/// Where the gate's confirmation stands; the gate moves it forward and never back.
+enum GateStage {
+    /// Searching: the viewfinder breathes in muted cream.
+    case looking
+    /// A pass is shown: the viewfinder closes in and turns brass.
+    case locked
+    /// The brand mark lands inside the closed viewfinder.
+    case confirmed
+}
+
+/// The viewfinder drawn over the camera preview, as on Android's `PresenceViewfinder`: four corner
+/// brackets. With no face in view they frame a face-sized area in the middle of the screen and
+/// breathe, one uniform scale that says only that the gate is looking and fills nothing. A whole face
+/// draws them onto it, following it; once the pass shows they hold where the face was, close in and
+/// turn brass, then hold the brand mark as it settles. A thin dark halo under each stroke keeps them
+/// visible over a white wall. Hidden from VoiceOver: the card under it says the same thing in words.
+/// With Reduce Motion, every stage is drawn at rest and moves without animating.
+///
+/// `face` is in the coordinates of the full-screen preview, which this view also fills.
+struct Viewfinder: View {
+
+    let stage: GateStage
+    let face: CGRect?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let lockedScale: CGFloat = 0.92
+    private static let breathScale: CGFloat = 0.96
+    /// The brackets sit this fraction of the face's size outside it on every side.
+    private static let facePadding: CGFloat = 0.18
+
+    var body: some View {
+        GeometryReader { proxy in
+            let frame = target(in: proxy.size)
+            let looking = stage == .looking
+            let color = looking ? Palette.nightInk.opacity(0.75) : Palette.nightBrass
+            ZStack {
+                ZStack {
+                    Brackets().stroke(.black.opacity(0.35), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    Brackets().stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                }
+                .phaseAnimator([false, true]) { content, inhale in
+                    content.scaleEffect(looking && face == nil && !reduceMotion && inhale ? Self.breathScale : 1)
+                } animation: { _ in
+                    .easeInOut(duration: 1.4)
+                }
+                .scaleEffect(looking ? 1 : Self.lockedScale)
+                if stage == .confirmed {
+                    let side = min(88, min(frame.width, frame.height) * 0.45)
+                    BrandMark(mode: .settle, color: Palette.nightBrass).frame(width: side, height: side)
+                }
+            }
+            .frame(width: frame.width, height: frame.height)
+            .position(x: frame.midX, y: frame.midY)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: frame)
+            .animation(reduceMotion ? nil : .easeOut(duration: Double(PresenceCheckRules.shared.LOCK_MS) / 1000), value: stage)
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// The face, padded, or with none a face-shaped area: most of the width, a little above centre.
+    private func target(in size: CGSize) -> CGRect {
+        if let face {
+            return face.insetBy(dx: -face.width * Self.facePadding, dy: -face.height * Self.facePadding)
+        }
+        let width = size.width * 0.72
+        let height = min(width * 1.3, size.height * 0.6)
+        return CGRect(x: (size.width - width) / 2, y: size.height * 0.42 - height / 2, width: width, height: height)
+    }
+}
+
+/// The four corners of the frame, inset by half the halo so it never clips: each an arc with a
+/// straight run along both edges, sized from the shorter side so a tall frame keeps square corners.
+private struct Brackets: Shape {
+    func path(in rect: CGRect) -> Path {
+        let box = rect.insetBy(dx: 4, dy: 4)
+        let short = min(box.width, box.height)
+        let radius = short * 0.12
+        let run = short * 0.24
+        let l = box.minX, t = box.minY, r = box.maxX, b = box.maxY
+        var path = Path()
+        // Each corner: from the end of one run, round the corner, to the end of the other.
+        path.move(to: CGPoint(x: l, y: t + run))
+        path.addArc(tangent1End: CGPoint(x: l, y: t), tangent2End: CGPoint(x: l + run, y: t), radius: radius)
+        path.addLine(to: CGPoint(x: l + run, y: t))
+        path.move(to: CGPoint(x: r - run, y: t))
+        path.addArc(tangent1End: CGPoint(x: r, y: t), tangent2End: CGPoint(x: r, y: t + run), radius: radius)
+        path.addLine(to: CGPoint(x: r, y: t + run))
+        path.move(to: CGPoint(x: r, y: b - run))
+        path.addArc(tangent1End: CGPoint(x: r, y: b), tangent2End: CGPoint(x: r - run, y: b), radius: radius)
+        path.addLine(to: CGPoint(x: r - run, y: b))
+        path.move(to: CGPoint(x: l + run, y: b))
+        path.addArc(tangent1End: CGPoint(x: l, y: b), tangent2End: CGPoint(x: l, y: b - run), radius: radius)
+        path.addLine(to: CGPoint(x: l, y: b - run))
+        return path
+    }
+}

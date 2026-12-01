@@ -23,7 +23,7 @@ written under the same two rules and the vocabulary table's Arabic column.
    attributes guarding `androidx.work`'s components (`DUMP`, `BIND_JOB_SERVICE`), which are access
    controls on what the app exposes and not permissions it requests, so it reads as two findings that
    need explaining every time:
-   `grep uses-permission app/build/outputs/logs/manifest-merger-release-report.txt`
+   `grep uses-permission android/build/outputs/logs/manifest-merger-release-report.txt`
    Run `:app:bundleRelease` first — that report is a build output and is not committed, so an
    unbuilt tree has none and a stale one describes the previous release rather than this one.
    Expect eleven lines: the app's own six, `USE_FINGERPRINT` / `WAKE_LOCK` / `ACCESS_NETWORK_STATE`, and
@@ -37,7 +37,7 @@ written under the same two rules and the vocabulary table's Arabic column.
    claim nothing at all leaves the device about the app. **The record is in Android's own backup**
    (`data_extraction_rules.xml`): the app sends nothing, but the copy names that backup as the
    second way the record leaves the phone, beside the CSV, and never says it stays or never leaves.
-   **Data safety: "No data collected, no data shared", re-checked for 4.1** against the release merger report: the same eleven `uses-permission` lines, no `INTERNET`. Spark, new in 4.0, adds no permission, its four unasked manifest entries are removed, and its dex references no networking class (CLAUDE.md's networking entry). Play defines collection
+   **Data safety: "No data collected, no data shared", re-checked for 4.2** against the release merger report: the same eleven `uses-permission` lines, no `INTERNET`, and no networking class in the release dex. Spark, new in 4.0, adds no permission, its four unasked manifest entries are removed, and its dex references no networking class (CLAUDE.md's networking entry). Play defines collection
    as data "transmitted from your app off a user's device", including by its libraries
    (support.google.com/googleplay/android-developer/answer/10787469). Neither new path is the app's:
    - *In-app updates.* The Play Store app sends Google the device metadata, app version and installed
@@ -108,7 +108,7 @@ WHAT YOU SEE
 PRIVATE BY DESIGN
 • Your session data lives on your phone. There is no account, no server and no sync. It leaves only in a CSV you export, or in Android's own backup to your Google account if you have that turned on, end-to-end encrypted when your phone has a screen lock.
 • The app holds no internet permission at all, so it cannot upload anything.
-• No photo is ever taken. Your camera hardware reports whether a face is in frame and the app reads only that count — frames never leave the camera, so there is no image to store, show, delete or leak.
+• No photo is ever taken. Your camera hardware reports where a face is in frame, as an outline, and the app reads only that outline — frames never leave the camera, so there is no image to store, show, delete or leak.
 • Face detection, not face recognition: the check confirms someone is there. It identifies no one and matches nothing.
 • No ads. No analytics. The only question asked of anyone else is whether Google Play has a newer version.
 • Your history lives in a local database on your phone. Export it to CSV whenever you like — that copy is yours.
@@ -132,12 +132,12 @@ Sleeves Up is a self-discipline tool, not a substitute for any employer or legal
 
 ## What's new (500 max, per release)
 
-Play keeps these per version code, so the text below is 4.1's and is replaced wholesale at the next
+Play keeps these per version code, so the text below is 4.2's and is replaced wholesale at the next
 release rather than appended to. **500 is a hard limit and this section has been over it**, which
 Play rejects at submission rather than truncating — count the block before pasting it, em dash and
 blank lines included.
 
-**4.1 follows 4.0.** Confirm that against a Play install before pasting: write each note against the
+**4.2 follows 4.1.** Confirm that against a Play install before pasting: write each note against the
 version actually live, not the last tag — a tag can precede its upload, and a release prepared but
 never uploaded leaves everything it meant to say still unsaid.
 
@@ -146,9 +146,9 @@ it binds a *denial* as much as a boast. It is written for someone updating, who 
 screens already.
 
 ```
-Each habit's daily reminder now varies its wording, and works through every line before it repeats one.
+The face check now shows its work: brackets settle around your face as it is found, and the check holds a moment on "You're here" before it hands back. It also names what it is about to write, such as "Check in to Gym", and a face only partly in frame no longer passes.
 
-On History, the month name no longer runs out of room at large text sizes.
+Screen readers read each calendar day as its full date, and every section title as a heading. Your record carries over as it is.
 ```
 
 ---
@@ -201,7 +201,7 @@ Sleeves Up متتبّع خاص لتسجيل الحضور يعمل على جها�
 خاص بطبيعته
 • بيانات جلساتك محفوظة على هاتفك. لا حساب، ولا خادم، ولا مزامنة. ولا تغادره إلا في ملف CSV تصدّره بنفسك، أو في النسخ الاحتياطي الخاص بـ Android إلى حسابك على Google إن كان مفعّلًا، مشفّرةً تشفيرًا تامًّا بين الطرفين متى كان لهاتفك قفل شاشة.
 • لا يملك التطبيق أي إذن بالوصول إلى الإنترنت، فلا يمكنه رفع أي شيء.
-• لا تُلتقط أي صورة. تُبلغ كاميرا جهازك فقط بوجود وجه في الإطار، ولا يقرأ التطبيق سوى ذلك العدد — لا تغادر الإطارات الكاميرا، فلا توجد صورة تُحفظ أو تُعرض أو تُحذف أو تتسرّب.
+• لا تُلتقط أي صورة. تُبلغ كاميرا جهازك بموضع الوجه في الإطار على هيئة حدود فقط، ولا يقرأ التطبيق سوى تلك الحدود — لا تغادر الإطارات الكاميرا، فلا توجد صورة تُحفظ أو تُعرض أو تُحذف أو تتسرّب.
 • كشفٌ عن وجود وجه، لا تعرّفٌ عليه: يتأكد الفحص من وجود شخص، ولا يحدد هوية أحد ولا يطابق شيئًا.
 • لا إعلانات. لا تحليلات. السؤال الوحيد الموجَّه إلى جهة أخرى هو سؤال Google Play عن وجود إصدار أحدث.
 • سجلّك محفوظ في قاعدة بيانات محلية على هاتفك. صدّره إلى CSV متى شئت — تلك النسخة ملكك.
@@ -224,9 +224,9 @@ Sleeves Up أداة للانضباط الذاتي، وليس بديلًا عن �
 ### What's new (500 max)
 
 ```
-صار تذكير كل عادة اليومي يتنوّع في صياغته، ولا يكرر سطرًا قبل أن يمرّ على كل أسطره.
+صار فحص الوجه يُظهر ما يفعله: تستقرّ الأقواس حول وجهك حين يُعثر عليه، ويتمهّل الفحص لحظة عند «أنت هنا!» قبل أن يعيدك. ويذكر أيضًا ما سيسجّله، مثل «تسجيل الحضور في الرياضة»، ولم يعد يُقبل وجه يظهر جزء منه فقط في الإطار.
 
-في السجل، لم يعد اسم الشهر يتجاوز مساحته عند أحجام الخط الكبيرة.
+وتقرأ قارئات الشاشة كل يوم في التقويم بتاريخه الكامل، وكل عنوان قسم بوصفه عنوانًا. وسجلّك باقٍ كما هو.
 ```
 
 ### Screenshot captions
@@ -237,7 +237,7 @@ table, because `generate_screenshots.py` parses every table row of that shape as
 
 1. يُحتسب اليوم لأنك حضرت.
 2. سجّل حضورك بفحص للوجه لا يلتقط أي صورة.
-3. 24 يومًا من 31. الساعات رقم، لا تقدير.
+3. 23 يومًا من 30. الساعات رقم، لا تقدير.
 4. سجلّ لكل عادة. ولا شيء يقارن بينها.
 5. مؤقّت مباشر ما دمت حاضرًا. ولا يُطرح منه شيء.
 6. اعرف متى تبدأ فعلًا. لا توجد فترة هي الصحيحة.
@@ -256,7 +256,7 @@ is what makes them easy to write back in.
 | daily target · half day · full-day leave · leave deficit | هدف يومي · نصف يوم · إجازة يوم كامل · عجز | No day is measured against an hours bar. Rule 1. |
 | pause · paused time · net hours | إيقاف مؤقت · وقت متوقف · الساعات الصافية | Nothing is subtracted from a session; `duration` is exactly `stopped_at - started_at`. |
 | periodic presence check · re-verify | فحص دوري للحضور · إعادة التحقق | Only check-in and check-out are gated. There is no mid-session check. |
-| selfie · photo · capture | سيلفي · التقاط صورة · تصوير (as what the check does; «لا تُلتقط أي صورة» is the denial) | The camera reports a face count as metadata. No image is ever produced. |
+| selfie · photo · capture | سيلفي · التقاط صورة · تصوير (as what the check does; «لا تُلتقط أي صورة» is the denial) | The camera reports where each face is, as an outline (its bounds), in metadata. No image is ever produced. |
 | attendance | نظام حضور وانصراف · دوام · كشف الحضور (the workplace register; الحضور for showing up is the app's own word) | The vocabulary was renamed out of the app; the tab is History. |
 | goal · goals · target habit | هدف · أهداف · غاية — the word is عادة | The word is **habit**. A goal is something to reach, which is a target under another name — Rule 1. |
 | most consistent habit · your best habit · compare your habits · total across habits | أكثر عاداتك انتظامًا · أفضل عادة · قارن عاداتك · مجموع العادات | Each habit is its own record and nothing sets two side by side. Ranking habits is the personal-best baseline applied across habits instead of across days. |
@@ -278,7 +278,7 @@ is what makes them easy to write back in.
 
 | Asset | Spec | Source |
 |---|---|---|
-| App icon | 512×512 PNG | `app/src/main/ic_launcher-playstore.png` — generated by `generate_icons.py` |
+| App icon | 512×512 PNG | `android/src/main/ic_launcher-playstore.png` — generated by `generate_icons.py` |
 | Feature graphic | 1024×500 PNG, per language | `feature-graphic.png` (en-GB) and `feature-graphic-ar.png` (ar, under **Translations → Arabic**) — generated by `generate_feature_graphic.py` |
 | Phone screenshots | 8 at 1080×1920, per language | `screenshots/en-GB/phone/` and `screenshots/ar/phone/` — composited by `generate_screenshots.py` |
 | Tablet screenshots | 4 at 2560×1600 | `screenshots/en-GB/tablet/` — captured, uncaptioned, shown under every language. See below |
@@ -303,7 +303,7 @@ screenshot corroborates.
 |---|---|---|---|
 | 1 | `01-calendar.png` | A complete month, binary, weekends mostly among the gaps | A day counts because you showed up. |
 | 2 | `02-face-check.png` | The gate's disclosure, stating the mechanism in the app's words | Check in with a face check that takes no photo. |
-| 3 | `03-summary.png` | Days shown up against days tracked; hours below, plain | 24 days out of 31. Hours are a number, not a grade. |
+| 3 | `03-summary.png` | Days shown up against days tracked; hours below, plain | 23 days out of 30. Hours are a number, not a grade. |
 | 4 | `04-habits.png` | The Habits screen: three habits, each with its reminder time and nothing else | One record per habit. Nothing compares them. |
 | 5 | `05-running.png` | The timer notification in the shade, chronometer running | A live timer while you're in. Nothing gets subtracted. |
 | 6 | `06-start-times.png` | The morning / afternoon / evening split | See when you actually start. No bucket is the right one. |
@@ -335,7 +335,7 @@ has, so a screenshot showing one is a screenshot of a build that does not exist:
 
 ### Tablet screenshots
 
-Four shots, reshot for 3.1 against the same seeded history as the phone set: the Check-In screen at
+Four shots, reshot for 4.2 against the same seeded history as the phone set (with no session open): the Check-In screen at
 rest, History with a day selected, Reports, and the Habits screen. **They are uploaded uncaptioned**, unlike the phone
 set, and that is a deliberate asymmetry rather than an omission. The phone strip is read in search
 results by someone who has never seen the app, which is what the caption band is for; the tablet
