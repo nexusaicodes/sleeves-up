@@ -49,8 +49,9 @@ targets:
         buildPhase: resources
     settings:
       base:
-        # Matches the Android applicationId. Permanent once the app is first uploaded to Apple.
-        PRODUCT_BUNDLE_IDENTIFIER: com.nexusai.checkin.app
+        # The product's name, not Android's applicationId (com.nexusai.checkin.app), which predates
+        # the rebrand. Permanent once the app is first uploaded to Apple.
+        PRODUCT_BUNDLE_IDENTIFIER: com.nexusai.sleevesup
         GENERATE_INFOPLIST_FILE: YES
         # Background refresh's identifier and mode, merged into the generated plist.
         INFOPLIST_FILE: SleevesUpInfo.plist
@@ -106,7 +107,7 @@ targets:
     sources: [SleevesUpWidgets, Common]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nexusai.checkin.app.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: com.nexusai.sleevesup.widgets
         # The app group holding the record, which the home-screen widget reads.
         CODE_SIGN_ENTITLEMENTS: SleevesUpWidgets/SleevesUpWidgets.entitlements
         GENERATE_INFOPLIST_FILE: YES
@@ -128,7 +129,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.nexusai.checkin.app.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.nexusai.sleevesup.tests
   SleevesUpUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -138,5 +139,5 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.nexusai.checkin.app.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.nexusai.sleevesup.uitests
         TEST_TARGET_NAME: SleevesUp

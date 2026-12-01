@@ -39,14 +39,14 @@ xcrun simctl spawn $DEV defaults write 'Apple Global Domain' AppleLocale en_GB  
 xcrun simctl shutdown $DEV && xcrun simctl boot $DEV
 # Install a build-for-testing build, open it once so the record exists, then seed it.
 xcrun simctl install $DEV <DerivedData>/Build/Products/Debug-iphonesimulator/SleevesUp.app
-xcrun simctl launch $DEV com.nexusai.checkin.app -welcome_seen YES; sleep 4
-xcrun simctl terminate $DEV com.nexusai.checkin.app
-G=$(xcrun simctl get_app_container $DEV com.nexusai.checkin.app group.com.nexusai.checkin.app)
+xcrun simctl launch $DEV com.nexusai.sleevesup -welcome_seen YES; sleep 4
+xcrun simctl terminate $DEV com.nexusai.sleevesup
+G=$(xcrun simctl get_app_container $DEV com.nexusai.sleevesup group.com.nexusai.sleevesup)
 DB="$G/Library/Application Support/record.sqlite"
 python3 play-store-assets/seed_demo_data.py "$DB" $LANG_ $(date +%Y-%m-%d) none   # or HH:MM: 53 minutes ago
 # The Play set's reminder times (Writing 09:00, Gym 18:00, Guitar 20:00), by habit uuid, in id order.
 for pair in $(sqlite3 -list -noheader "$DB" "select uuid from habits order by id" | paste -d, - <(printf '540\n1080\n1200\n')); do
-  xcrun simctl spawn $DEV defaults write com.nexusai.checkin.app reminder_minute_${pair%,*} -int ${pair#*,}
+  xcrun simctl spawn $DEV defaults write com.nexusai.sleevesup reminder_minute_${pair%,*} -int ${pair#*,}
 done
 xcrun simctl status_bar $DEV override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
 cd ios && TEST_RUNNER_STORE_SCREENSHOTS_DIR=$OUT TEST_RUNNER_STORE_SCREENSHOTS_DAY=<a yyyy-MM-dd in last month> \

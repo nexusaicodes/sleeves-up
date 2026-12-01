@@ -6,7 +6,7 @@ import Foundation
 enum RecordLocation {
 
     /// The app group the app and its widget extension share. Permanent once uploaded to Apple.
-    static let appGroup = "group.com.nexusai.checkin.app"
+    static let appGroup = "group.com.nexusai.sleevesup"
 
     static let fileName = "record.sqlite"
 

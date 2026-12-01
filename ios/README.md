@@ -25,7 +25,7 @@ and the reasons for the defaults and file-timestamp reads.
 
 - **`Record/`**: the record, a [GRDB](https://github.com/groue/GRDB.swift) SQLite database with the
   Android app's `sessions` and `app_state` tables and `habits` columns (less Android's `channel_id`),
-  and the same SQL. It lives in the app group `group.com.nexusai.checkin.app`'s container
+  and the same SQL. It lives in the app group `group.com.nexusai.sleevesup`'s container
   (`RecordLocation`), where the widget extension can read it; a record an earlier build kept in the
   app's own Application Support is moved there, with its journal, before its first open, and a
   record already in the group is never replaced. `SessionStore` makes every write through the shared `SessionRules`, so a session
@@ -231,7 +231,7 @@ committed. With a free (personal) team the install stops launching after 7 days,
 launch needs the developer trusted under Settings, General, VPN & Device Management. Developer Mode
 must be on. `xcodebuild` cannot register an app group for a team that has none, so once per team
 open the project in Xcode, choose the team under Signing & Capabilities for both the SleevesUp and
-SleevesUpWidgets targets, and let the App Groups capability register `group.com.nexusai.checkin.app`
+SleevesUpWidgets targets, and let the App Groups capability register `group.com.nexusai.sleevesup`
 (tick it if unticked); after that the command line signs with it. The widget extension is a second
 App ID, which a free team's limit of ten new App IDs a week counts.
 
@@ -259,9 +259,10 @@ Swift sees the shared code through the `Shared` framework. A Kotlin `object` is 
 `.shared` (`PresenceCheckRules.shared`), a top-level function through its file's `…Kt` class
 (`ReportScopeKt.resolve`), and kotlinx-datetime types carry a prefix (`Kotlinx_datetimeLocalDate`).
 
-The bundle ID is `com.nexusai.checkin.app`, matching Android's `applicationId`, and becomes permanent
-at the first upload to Apple. The minimum iOS version is 17.0 (Live Activities need 16.1, interactive
-widgets 17) and can change in any release.
+The bundle ID is `com.nexusai.sleevesup`, the product's name rather than Android's `applicationId`
+(`com.nexusai.checkin.app`, which predates the rebrand), and becomes permanent at the first upload
+to Apple. The minimum iOS version is 17.0 (Live Activities need 16.1, interactive widgets 17) and
+can change in any release.
 
 ## Building the shared code for iOS
 
