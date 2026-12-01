@@ -7,12 +7,14 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 /**
- * Decides which nudge — if any — to send for one habit's [NudgeSnapshot], and when the single
- * checkpoint alarm should next fire across all of them.
+ * Decides whether one habit's reminder rings now, and when the single checkpoint alarm should next
+ * fire across all of them.
  *
- * This is the whole decision surface of the nudge layer, and it is a pure function: no clock, no
- * database, no Android. A change to timing, spacing or targeting is a change here and nowhere else,
- * which is what keeps the nudge layer from reaching into tracking logic.
+ * This object together with [NudgeDay] is the whole decision surface of the nudge layer, and both are
+ * pure: no clock, no database, no Android. A change to the ladder's timing or precedence (the order
+ * of checks, the anchor a re-ring counts from, the snooze spacing) is a change in [NudgeDay.of]; what
+ * rings now and what is armed across habits is a change here. Nowhere else decides, which is what
+ * keeps the nudge layer from reaching into tracking logic.
  *
  * **Nothing here asks whether the user wants nudges at all** — that is the notification channel's
  * question, and each habit has its own channel. A pref beside it would be subordinate to it (a
@@ -22,10 +24,16 @@ import kotlin.time.Instant
  * one, and an app-invented second policy would apply only to nudges while the session reminder and
  * the timer notification ignored it — a quiet window the app could not actually honour.
  *
- * **Frequency is bounded two ways, and each catches what the other cannot.** One nudge per habit per
- * day stops a band being sent twice however often the question is asked; a minimum gap across habits
- * keeps two reminders apart when their bands open together or a deferred alarm delivers them back
- * to back. The band hours themselves guarantee neither — an inexact alarm is free to land hours late.
+ * **Two sets of rules live here.** The ladder rules — [ringNow], [nextRingAt] and [nextRingAcross] —
+ * read one habit's [NudgeFacts] through [NudgeDay]: a first ring at the habit's minute, then one every
+ * snooze length until the day closes. The once-a-day rules — [select], [nextEligibleAt], [nextAlarmAt]
+ * and [nextAlarmAcross] — read a [NudgeSnapshot], and only Android's `NudgeDispatcher` reads them.
+ *
+ * **The once-a-day rules bound frequency two ways, and each catches what the other cannot.** One
+ * nudge per habit per day stops a band being sent twice however often the question is asked; a
+ * minimum gap across habits keeps two reminders apart when their bands open together or a deferred
+ * alarm delivers them back to back. The band hours themselves guarantee neither — an inexact alarm is
+ * free to land hours late.
  *
  * There is likewise **no tracking-started gate**. These nudges — "you haven't checked in today" — are
  * for exactly the user who has not started yet, so requiring a first check-in would lock them away
@@ -41,6 +49,53 @@ import kotlin.time.Instant
  */
 object NudgeEligibility {
 
+    /**
+     * The ring due now for this habit: [NudgeDay.Ring.FIRST] while the band is open and nothing has
+     * rung, [NudgeDay.Ring.AGAIN] once a ringing ladder's next ring is reached, otherwise null. Per
+     * habit, with nothing carried across habits: another habit's ring never holds this one back.
+     */
+    fun ringNow(facts: NudgeFacts, zone: TimeZone): NudgeDay.Ring? = when (val day = NudgeDay.of(facts, zone)) {
+        NudgeDay.FirstDue -> NudgeDay.Ring.FIRST
+        is NudgeDay.Ringing -> NudgeDay.Ring.AGAIN.takeIf { day.nextAt <= facts.nowMillis }
+        else -> null
+    }
+
+    /**
+     * When this habit's alarm should next fire; always after now.
+     *
+     * A band still ahead is its opening, and a ladder's next ring still ahead is that ring. A ring
+     * already due — the first or a later one — is armed one snooze length out: only an arm made off
+     * the back of something else lands on a due ring (a process start, a new time, a pass that threw),
+     * the commonest is the user opening the app, and ringing then would land over the screen they
+     * opened to check in from. It also bounds a pass that throws every time to one wake per interval.
+     *
+     * An instant that leaves today's band, and every state with nothing left today (done, skipped,
+     * refused, held or over), arms tomorrow's band opening instead. Held arms nothing today on
+     * purpose: the other habit's check-out re-arms.
+     */
+    fun nextRingAt(facts: NudgeFacts, zone: TimeZone): Long {
+        val today = Instant.fromEpochMilliseconds(facts.nowMillis).toLocalDateTime(zone).date
+        val band = NudgeSchedule.bandOn(today, zone, facts.reminderMinute)
+        val dueLater = facts.nowMillis + facts.snoozeMs
+        val todays = when (val day = NudgeDay.of(facts, zone)) {
+            is NudgeDay.BeforeBand -> day.opensAt
+            NudgeDay.FirstDue -> dueLater
+            is NudgeDay.Ringing -> if (day.nextAt > facts.nowMillis) day.nextAt else dueLater
+            else -> null
+        }
+        return todays?.takeIf { it in band }
+            ?: NudgeSchedule.bandOn(today.plus(1, DateTimeUnit.DAY), zone, facts.reminderMinute).first
+    }
+
+    /**
+     * The instant the one checkpoint alarm is armed for: the soonest [nextRingAt] of any habit, or
+     * null when there are no habits to remind. One alarm rather than one per habit, because a
+     * `PendingIntent` per habit is a request code per habit, and the pass the alarm runs asks every
+     * habit at once.
+     */
+    fun nextRingAcross(facts: List<NudgeFacts>, zone: TimeZone): Long? = facts.minOfOrNull { nextRingAt(it, zone) }
+
+    /** The once-a-day rule's nudge to send now for this habit, or null; Android's dispatcher reads it. */
     fun select(snapshot: NudgeSnapshot): Nudge? {
         if (!spacedFarEnough(snapshot)) return null
         return Nudge.entries.firstOrNull { nudge ->
