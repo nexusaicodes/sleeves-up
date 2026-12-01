@@ -30,13 +30,16 @@ struct HabitNameField: View {
 }
 
 /// New Habit and Edit Habit, as a sheet: the name, and the habit's reminder. `onSave` performs the
-/// name write and returns what it did; the reminder is applied once the name has saved.
+/// name write and returns what it did; the reminder is applied once the name has saved. Save is
+/// refused while `minuteProblem` says another habit holds the chosen time, asked again at the save.
 struct HabitEditorView: View {
 
     let title: LocalizedStringKey
     let problemFor: (String) -> NameProblem?
+    /// Under the time when another active habit already holds that minute; nil when it is free.
+    let minuteProblem: (Int) -> String?
     let onSave: (String) -> HabitStore.Edit?
-    let onSaved: (_ reminderOn: Bool, _ reminderMinute: Int) -> Void
+    let onSaved: (_ reminderOn: Bool, _ reminderMinute: Int, _ snoozeMinutes: Int) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
@@ -45,23 +48,28 @@ struct HabitEditorView: View {
     @State private var failure: String?
     @State private var reminderOn: Bool
     @State private var reminderMinute: Int
+    @State private var snoozeMinutes: Int
 
     init(
         title: LocalizedStringKey,
         initialName: String = "",
         reminderOn: Bool = true,
-        reminderMinute: Int = Int(NudgeSchedule.shared.DEFAULT_MINUTE),
+        reminderMinute: Int,
+        snoozeMinutes: Int = Int(NudgeConfig.shared.DEFAULT_SNOOZE_MINUTES),
         problemFor: @escaping (String) -> NameProblem?,
+        minuteProblem: @escaping (Int) -> String?,
         onSave: @escaping (String) -> HabitStore.Edit?,
-        onSaved: @escaping (_ reminderOn: Bool, _ reminderMinute: Int) -> Void
+        onSaved: @escaping (_ reminderOn: Bool, _ reminderMinute: Int, _ snoozeMinutes: Int) -> Void
     ) {
         self.title = title
         self.problemFor = problemFor
+        self.minuteProblem = minuteProblem
         self.onSave = onSave
         self.onSaved = onSaved
         _name = State(initialValue: initialName)
         _reminderOn = State(initialValue: reminderOn)
         _reminderMinute = State(initialValue: reminderMinute)
+        _snoozeMinutes = State(initialValue: snoozeMinutes)
     }
 
     var body: some View {
@@ -74,9 +82,12 @@ struct HabitEditorView: View {
                 }
                 .rowOnPaper()
                 Section {
-                    ReminderFields(on: $reminderOn, minute: $reminderMinute)
+                    ReminderFields(
+                        on: $reminderOn, minute: $reminderMinute, snoozeMinutes: $snoozeMinutes,
+                        minuteProblem: minuteProblem(reminderMinute)
+                    )
                 } footer: {
-                    Text("\(ReminderText.rangeNote). Once a day at most, on days you haven't checked in yet.")
+                    Text(ReminderText.ringsAgainNote(snoozeMinutes: snoozeMinutes))
                         .font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
                 }
                 .rowOnPaper()
@@ -87,17 +98,19 @@ struct HabitEditorView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", action: save).disabled(minuteProblem(reminderMinute) != nil)
+                }
             }
         }
     }
 
     private func save() {
         showProblem = true
-        guard refused == nil, problemFor(name) == nil else { return }
+        guard refused == nil, problemFor(name) == nil, minuteProblem(reminderMinute) == nil else { return }
         switch onSave(name) {
         case .saved:
-            onSaved(reminderOn, reminderMinute)
+            onSaved(reminderOn, reminderMinute, snoozeMinutes)
             dismiss()
         case .rejected(let problem): refused = problem
         case .missing: failure = HabitText.missing
@@ -119,7 +132,8 @@ private struct TitleNameFieldStyle: TextFieldStyle {
 }
 
 /// The first-run naming step: the seed habit is created unnamed, and this asks for its name, and the
-/// time its reminder comes around, before anything else is shown.
+/// time its reminder comes around, before anything else is shown. A time another active habit holds
+/// is refused, as in the editor; the snooze length stays the default, set later in the editor.
 struct NameHabitView: View {
 
     let habits: HabitStore
@@ -132,6 +146,11 @@ struct NameHabitView: View {
     @State private var refused: NameProblem?
     @State private var failure: String?
 
+    /// Another active habit already holding the chosen time, reminders-off ones included.
+    private var minuteProblem: String? {
+        ReminderText.taken(minute: reminderMinute, active: habits.active, excluding: habit.uuid, settings: settings)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Spacer()
@@ -142,8 +161,11 @@ struct NameHabitView: View {
             .textFieldStyle(TitleNameFieldStyle())
             .onSubmit(save)
             Text("Add more in the app when you want.").font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
-            ReminderFields(on: .constant(true), minute: $reminderMinute, showsToggle: false)
-            Text("A reminder comes around then on days you haven't checked in yet.")
+            ReminderFields(
+                on: .constant(true), minute: $reminderMinute, snoozeMinutes: .constant(0),
+                showsToggle: false, showsSnooze: false, minuteProblem: minuteProblem
+            )
+            Text("A reminder comes around then on days you haven't checked in yet, and rings again until you check in or skip the day.")
                 .font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
             if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
             Spacer()
@@ -162,7 +184,7 @@ struct NameHabitView: View {
         let typed = HabitRules.shared.nameProblem(
             name: name, activeHabits: habits.active, forId: KotlinLong(value: habit.id)
         )
-        guard refused == nil, typed == nil else { return }
+        guard refused == nil, typed == nil, minuteProblem == nil else { return }
         do {
             // The time is stored first: the rename ends the naming step, and the replan it causes
             // must already read the chosen time.

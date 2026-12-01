@@ -5,26 +5,26 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Joins the two files that between them decide when a nudge can be sent.
+ * Joins the two files that between them decide when a ring can come.
  *
  * [NudgeSchedule]'s latest choosable time is documented as leaving a band wide enough for an
- * inexact alarm's slip plus [NudgeConfig.MIN_GAP_MS] — a claim about a constant that lives
- * in the other file, with nothing holding the two together. Two copies of one fact in two files is
- * how a reminder comes to be deferred past midnight, which on a device is indistinguishable from an
- * alarm that never fired at all.
+ * inexact alarm's slip plus one ring at the longest of [NudgeConfig.SNOOZE_MINUTES] — a claim about
+ * a list that lives in the other file, with nothing holding the two together. Two copies of one fact
+ * in two files is how a band comes to close before its ladder could ring twice, which on a device is
+ * indistinguishable from a snooze that never came back.
  */
 class NudgeConfigTest {
 
     @Test
-    fun `the latest band still has room for a slipped alarm and a deferral`() {
+    fun `the latest band holds a slipped first ring and one more at the longest snooze`() {
         // Read from both files rather than restated here: a test carrying its own copy of the
         // numbers would keep passing while the two it is comparing drifted apart.
         val latestBandMs = (MINUTES_PER_DAY - NudgeSchedule.minuteRange.last) * MINUTE_MS
-        val needed = ALARM_SLIP_MS + NudgeConfig.MIN_GAP_MS
+        val needed = ALARM_SLIP_MS + NudgeConfig.SNOOZE_MINUTES.max() * MINUTE_MS
         assertTrue(
             latestBandMs >= needed,
-            "the latest band (${latestBandMs}ms) must outlast an alarm slip plus the gap (${needed}ms), " +
-                "or a habit held back behind another's reminder is deferred into tomorrow",
+            "the latest band (${latestBandMs}ms) must outlast an alarm slip plus the longest snooze (${needed}ms), " +
+                "or the latest habit's ladder ends at midnight before it has rung twice",
         )
     }
 

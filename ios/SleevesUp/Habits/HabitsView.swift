@@ -127,12 +127,15 @@ struct HabitsView: View {
         case .new:
             HabitEditorView(
                 title: "New Habit",
+                reminderMinute: settings.freeMinute(among: habits.active.map(\.uuid)),
                 problemFor: { HabitRules.shared.nameProblem(name: $0, activeHabits: habits.active, forId: nil) },
+                minuteProblem: { ReminderText.taken(minute: $0, active: habits.active, excluding: nil, settings: settings) },
                 onSave: { try? habits.create(name: $0) },
-                onSaved: { on, minute in
+                onSaved: { on, minute, snooze in
                     // Created last, so it is the newest active habit.
                     guard let created = habits.active.max(by: { $0.id < $1.id }) else { return }
                     settings.setMinute(minute, for: created.uuid)
+                    settings.setSnoozeMinutes(snooze, for: created.uuid)
                     settings.setOn(on, for: created.uuid)
                 }
             )
@@ -142,12 +145,17 @@ struct HabitsView: View {
                 initialName: habit.name ?? "",
                 reminderOn: settings.isOn(habit.uuid),
                 reminderMinute: settings.minute(habit.uuid),
+                snoozeMinutes: settings.snoozeMinutes(habit.uuid),
                 problemFor: {
                     HabitRules.shared.nameProblem(name: $0, activeHabits: habits.active, forId: KotlinLong(value: habit.id))
                 },
+                minuteProblem: {
+                    ReminderText.taken(minute: $0, active: habits.active, excluding: habit.uuid, settings: settings)
+                },
                 onSave: { try? habits.rename(habit.id, to: $0) },
-                onSaved: { on, minute in
+                onSaved: { on, minute, snooze in
                     settings.setMinute(minute, for: habit.uuid)
+                    settings.setSnoozeMinutes(snooze, for: habit.uuid)
                     settings.setOn(on, for: habit.uuid)
                 }
             )
@@ -175,14 +183,28 @@ struct HabitsView: View {
         }
     }
 
+    /// Brings a habit back. When another active habit has taken its reminder minute meanwhile, the
+    /// restored habit moves to the nearest free time before it is unarchived, so the reconcile never
+    /// moves the habit that kept the minute, and the move is undone when the restore is refused.
     private func restore(_ habit: HabitRow) {
+        let active = habits.active.map(\.uuid)
+        let stored = settings.minute(habit.uuid)
+        let moved = settings.clash(minute: stored, among: active, excluding: habit.uuid) == nil
+            ? nil : settings.freeMinute(near: stored, among: active, excluding: habit.uuid)
+        if let moved { settings.setMinute(moved, for: habit.uuid) }
+        let undoMove = { if moved != nil { settings.setMinute(stored, for: habit.uuid) } }
         do {
             switch try habits.restore(habit.id) {
-            case .saved: notice = nil
-            case .rejected: notice = HabitText.restoreRefused(habit)
-            case .missing: notice = HabitText.missing
+            case .saved: notice = moved.map { HabitText.restoredTimeMoved(habit, minute: $0) }
+            case .rejected:
+                undoMove()
+                notice = HabitText.restoreRefused(habit)
+            case .missing:
+                undoMove()
+                notice = HabitText.missing
             }
         } catch {
+            undoMove()
             notice = HabitText.saveFailed
         }
     }

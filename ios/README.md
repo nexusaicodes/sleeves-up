@@ -10,9 +10,10 @@ shown habit's check-in and check-out, each through the presence gate, the open s
 its sessions today, and the close of a forgotten session at its own midnight; and History, the
 shown habit's month calendar and the sessions of a tapped day; and Reports, every figure and chart
 for one month or all time, exported as CSV through the share sheet; and the open session's "Still
-checked in?" reminders, whose Check Out action opens the gate; and each habit's daily reminder,
-planned ahead, timed and switched per habit, and replanned by background refresh while the app is
-not opened; and the open session's Live Activity on the Lock Screen and in the Dynamic Island,
+checked in?" reminders, whose Check Out action opens the gate; and each habit's reminder ladder,
+a first ring at its time and a ring again every snooze length until a check-in, Skip today or
+midnight, with Check In, Snooze and Skip today on the reminder, planned ahead, timed, snoozed and
+switched per habit, and replanned by background refresh while the app is not opened; and the open session's Live Activity on the Lock Screen and in the Dynamic Island,
 whose Check Out opens the gate; and the home-screen widget, which opens the gate or the habit
 picker; and Settings, with the Habits link and About (version, what the app collects, the privacy
 policy, feedback by email and the licences). Every tab re-reads at midnight while the app is open.
@@ -50,17 +51,32 @@ and the reasons for the defaults and file-timestamp reads.
   with a sound, in fixed slots that every read of the record re-syncs, so any close clears them.
   `NotificationTaps` and the `AppDelegate` turn a tap on one, or its Check Out action, into the gate
   on Check-In, recorded as `ClosedBy.REMINDER_NOTIFICATION`. Notifications are asked for once, after
-  a finished welcome tour and the naming step; a skipped tour asks at the first check-in instead. `HabitReminders` plans each active habit's reminders with
-  the shared `NudgePlan` (iOS rule 3) and replaces the plan whenever what it reads changes, on
-  open, on return and at midnight, so a check-in removes that day's reminder. `NudgeLedger`
-  (`nudges.sqlite`, apart from the record, as Android's `nudges.db`) keeps the plan and what was
-  shown, for the wording rotation. `NudgeCatalog` is Android's English copy under the same frozen
-  keys, and `ReminderSettings` each habit's minute and on/off by uuid. A reminder's tap shows its
-  habit and opens the gate, as the shared `TapRouting.forHabit` decides. `BackgroundRefresh` asks
-  the system to run app code every six hours or so, closing a forgotten session and replanning, so
-  a user who stays away keeps the two-week plan (the identifier is in `SleevesUpInfo.plist`, merged
-  into the generated Info.plist). iOS Settings' link to the app's notification settings opens the
-  Habits screen.
+  a finished welcome tour and the naming step; a skipped tour asks at the first check-in instead. `HabitReminders` plans each active habit's
+  ladder with the shared `NudgePlan.planLadders` (iOS rule 3) inside 52 of the 64 pending requests
+  iOS keeps, and replaces the plan whenever what it reads changes: on open, on return, at midnight,
+  after every check-in and check-out and on every reminder response. Each ring is its own request
+  (`nudge-<uuid>-<fireAtMs>`, carrying its `dateKey`) in one thread per habit (`habit-<uuid>`), and
+  every replan takes out of Notification Center every ring but the newest of each habit still
+  ringing today (iOS rule 7). Another habit's session open today holds the re-rings, not the first
+  ring, and the ladder resumes one snooze length after the day's last check-out. `NudgeLedger`
+  (`nudges.sqlite`, apart from the record, as Android's `nudges.db`) is scheduler state, never the
+  record: the plan and its cut (`plan_meta`, since migration v2), what was shown, for the wording
+  rotation and the ladder's anchor, and each Snooze and Skip today (`responses`, v2, kept from the start of yesterday).
+  `NudgeCatalog` is Android's English copy under the same frozen keys, and `ReminderSettings` each
+  habit's minute, snooze length and on/off by uuid, with the same-minute rule: no two active
+  habits, reminders-off ones included, share a minute, and every replan moves a later habit off an
+  older one's minute (`resolveClashes`). The habit reminder's category carries Check In, Snooze and
+  Skip today and `.customDismissAction`; `ReminderResponses.route` turns an answer into what to do,
+  and the `AppDelegate`'s async delegate method returns only after it is recorded and replanned, as
+  a background launch needs. A tap or Check In shows its habit and opens the gate, as the shared
+  `TapRouting.forHabit` decides, and counts as a snooze; Snooze and an explicit Clear move the
+  ladder one snooze length on; Skip today ends its day. An answer from a ring that carries no
+  `dateKey` (one planned by 1.0) records nothing. `BackgroundRefresh` asks the system to run app
+  code six hours on, or five minutes before the plan's cut when that is sooner (every caller of
+  `schedule()` reads the cut from the ledger, so none puts back a later request), closing a
+  forgotten session and replanning (the identifier is in `SleevesUpInfo.plist`, merged into the
+  generated Info.plist). An answer to a reminder runs the same steps (`refresh(responding:)`).
+  iOS Settings' link to the app's notification settings opens the Habits screen.
 - **`Common/`**: compiled into the app and the widget extension: `RecordLocation`,
   `SessionActivityAttributes`, `WidgetFace`, `Palette` (mudda's colours, Android's `Color.kt`
   values, following the system appearance) and `Brand.xcassets` (the template `Mark` image).
@@ -144,9 +160,12 @@ and the reasons for the defaults and file-timestamp reads.
   row shows only then. No rating row until a listing exists.
 - **`Habits/`**: the Habits screen (tap a row to show it; swipe or long-press to edit or archive; the first time it opens, the first
   row slides aside once to show those actions, skipped under Reduce Motion and VoiceOver),
-  the name editor with each habit's reminder (`ReminderFields`: on or off, iOS only, and the time,
-  05:00 to 21:00), the first-run naming step, which sets the time too, and `habitSwitcher`, the top
-  bar every tab carries. Rows state each habit's reminder time and nothing else.
+  the name editor with each habit's reminder (`ReminderFields`: on or off, iOS only, the time,
+  05:00 to 21:00, and the snooze length, 10 to 45 minutes), the first-run naming step, which sets
+  the time too, and `habitSwitcher`, the top bar every tab carries. A time another active habit
+  holds is named under the picker and refused at Save; a new habit opens on the nearest free time
+  to 10:00, and a habit restored onto a minute taken meanwhile moves to the nearest free time first,
+  with a toast saying so. Rows state each habit's reminder time and nothing else.
 
 Copy is English and Modern Standard Arabic, in one string catalog, `Common/Localizable.xcstrings`,
 compiled into the app and the widget extension (the two permission reasons are in
@@ -189,13 +208,18 @@ selection locked to a running habit, archive refusals and where an archive moves
 restore held to the name rule, a day shading at check-out and per habit, the month stepper and
 week start, Reports' window ending at yesterday until today is checked out of, per habit, and its
 Month / All time steps, the exported file's name and bytes, the session reminders' instants,
-sound and clearing, the Live Activity's start, rename, end and once-per-session-per-install rule, the widget's faces, the first-run prompts, the feedback draft and the bundled licence texts, the celebration's day figures and settle, and the habit reminders' plan, replan after a check-in and settled wording,
-against a fake notification center, and each habit's reminder settings. `NudgeCatalogTests` reads Android's `NudgeCatalog.kt` and
-`strings.xml` from the repository and fails if the iOS copy drifts from them, and
+sound and clearing, the Live Activity's start, rename, end and once-per-session-per-install rule, the widget's faces, the first-run prompts, the feedback draft and the bundled licence texts, the celebration's day figures and settle, and the habit reminders' ladder (first rings, re-rings every snooze length, the Hold, Snooze,
+Skip today, the budget across five habits, the plan's cut, Notification Center cleanup and the
+same-minute reconcile), against a fake notification center, the reminder ledger's migration and
+reads, the background refresh's cut-aware request, the routing of every reminder answer, and each
+habit's reminder settings. `NudgeCatalogTests` reads Android's `NudgeCatalog.kt` and
+`strings.xml` from the repository and fails if the iOS copy drifts from them (the reminder's
+action titles and the snooze lengths' plural included), and
 `RecordSchemaParityTests` reads the schema Android's Room exports (`android/schemas/`) and fails if
 the record's tables, columns, defaults or indexes drift from it. `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
 habit when they are owed. Six tests run every time: the welcome tour paging through to the app, Settings showing the licences, the gate offering device unlock with **Not now** writing nothing,
-creating a habit, switching to it and archiving it, History stepping back a month and showing a
+creating a habit (its snooze length, and a time the seed habit holds refused), switching to it
+and archiving it, History stepping back a month and showing a
 tapped day, and Reports switching between Month and All time and opening the share sheet over an
 export. A full check-in and
 check-out through simulated Face ID, closing the celebration, runs only when the host answers each Face ID prompt, so it is
@@ -283,5 +307,7 @@ The product decisions where iOS can't do what the Android app relies on are in
 [`../docs/ios-decisions.md`](../docs/ios-decisions.md), and stated as rules in CLAUDE.md's "iOS
 platform rules".
 
-CI runs on Linux and builds neither these targets nor the iOS app, so run the shared iOS tests
-before merging a change to `shared/`, and the app's build and tests before merging a change to `ios/`.
+CI's required job runs on Linux and builds neither these targets nor the iOS app. An advisory macOS
+job runs the shared iOS tests and this app's unit tests when `shared/`, `ios/` or the Gradle setup
+changes, but it is not a required check, so still run the shared iOS tests before merging a change
+to `shared/`, and the app's build, unit tests and UI tests before merging a change to `ios/`.

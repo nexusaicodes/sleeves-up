@@ -112,6 +112,17 @@ final class GateUITests: XCTestCase {
         app.buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts["Give it a name"].waitForExistence(timeout: 3), "an empty save shows the problem")
         XCTAssertTrue(app.switches["Reminders"].exists, "the editor sets the habit's reminder")
+        XCTAssertTrue(
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Snooze length'")).firstMatch.exists,
+            "the editor sets the habit's snooze length"
+        )
+        // The seed habit keeps the naming step's 10:00, so choosing it again is refused.
+        setReminderTime(app, hour: "10", minute: "00")
+        let taken = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'already has this time'")).firstMatch
+        XCTAssertTrue(taken.waitForExistence(timeout: 3), "a time another habit holds names the clash")
+        XCTAssertFalse(app.buttons["Save"].isEnabled, "Save waits for a free time")
+        setReminderTime(app, hour: "10", minute: "30")
+        XCTAssertFalse(taken.exists)
         field.tap()
         field.typeText(name)
         app.buttons["Save"].tap()
@@ -138,6 +149,17 @@ final class GateUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(action(app, "Check In").waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars.staticTexts[name].exists, "the selection moved off the archived habit")
+    }
+
+    /// Opens the editor's compact time picker, turns its wheels to `hour` and `minute`, and closes it.
+    @MainActor
+    private func setReminderTime(_ app: XCUIApplication, hour: String, minute: String) {
+        app.datePickers.firstMatch.tap()
+        let wheels = app.pickerWheels
+        XCTAssertTrue(wheels.firstMatch.waitForExistence(timeout: 3))
+        wheels.element(boundBy: 0).adjust(toPickerWheelValue: hour)
+        wheels.element(boundBy: 1).adjust(toPickerWheelValue: minute)
+        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
     @MainActor

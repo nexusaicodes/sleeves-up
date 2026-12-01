@@ -42,11 +42,10 @@ object NudgeSchedule {
     private const val EARLIEST_HOUR = 5
 
     /**
-     * How much of the day a band must keep before midnight. An inexact alarm may land up to an hour
-     * after its trigger, and a habit whose band opens just after another habit's reminder went out
-     * is held back by [NudgeConfig.MIN_GAP_MS] — ninety minutes — on top of that. A band narrower than
-     * the two together could close before either delivery lands, and after midnight the question
-     * is about a day that has already ended.
+     * How much of the day a band must keep before midnight: an hour of inexact slip on the first
+     * ring, since an allow-while-idle alarm may land up to an hour after its trigger, plus one more
+     * ring at the longest snooze length. A band narrower than the two together could close before the
+     * ladder has rung twice, and after midnight the question is about a day that has already ended.
      */
     private const val MIN_BAND_HOURS = 3
     private const val LATEST_HOUR = HOURS_PER_DAY - MIN_BAND_HOURS

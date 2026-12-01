@@ -67,27 +67,39 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
+    /// Returns only once the response is acted on: iOS may suspend a background launch the moment
+    /// this returns, so a Snooze, Skip today or Clear is written and replanned first.
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        didReceive response: UNNotificationResponse,
-        withCompletionHandler completionHandler: @escaping () -> Void
-    ) {
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
+    ) async {
+        // The response is not Sendable, so its strings are read here, before crossing to the main actor.
         let content = response.notification.request.content
-        let action = response.actionIdentifier
-        let habitUuid = content.userInfo[NotificationKinds.habitUuidKey] as? String
-        defer { completionHandler() }
-        let request: NotificationTaps.Request
-        switch content.categoryIdentifier {
-        case NotificationKinds.sessionReminder
-            where action == NotificationKinds.checkOutAction || action == UNNotificationDefaultActionIdentifier:
-            request = .checkOut
-        case NotificationKinds.habitReminder where action == UNNotificationDefaultActionIdentifier:
-            guard let habitUuid else { return }
-            request = .checkIn(habitUuid: habitUuid)
-        default:
-            return
+        let routed = ReminderResponse.route(
+            category: content.categoryIdentifier,
+            action: response.actionIdentifier,
+            habitUuid: content.userInfo[NotificationKinds.habitUuidKey] as? String,
+            dateKey: content.userInfo[NotificationKinds.dateKeyKey] as? String
+        )
+        guard let routed else { return }
+        await act(on: routed)
+    }
+
+    @MainActor
+    private func act(on routed: ReminderResponse) {
+        switch routed {
+        case .checkOut:
+            taps.receive(.checkOut)
+        case let .habit(uuid, dateKey, .open):
+            taps.receive(.checkIn(habitUuid: uuid))
+            if let dateKey { ReminderResponses.record(.snooze, habitUuid: uuid, ringDateKey: dateKey) }
+        case let .habit(uuid, dateKey?, .snooze):
+            ReminderResponses.record(.snooze, habitUuid: uuid, ringDateKey: dateKey)
+        case let .habit(uuid, dateKey?, .skip):
+            ReminderResponses.record(.skip, habitUuid: uuid, ringDateKey: dateKey)
+        case .habit(_, nil, _):
+            // `route` gives a Snooze or Skip today only with a day; nothing to record without one.
+            break
         }
-        Task { @MainActor in taps.receive(request) }
     }
 
     nonisolated func userNotificationCenter(

@@ -28,6 +28,16 @@ enum HabitText {
 
     static func restoreRefused(_ habit: HabitRow) -> String { String(app: "Another habit is already called \(name(habit))") }
 
+    /// A habit restored onto a reminder minute another active habit took meanwhile: it comes back on
+    /// the nearest free time, `minute`.
+    static func restoredTimeMoved(_ habit: HabitRow, minute: Int) -> String {
+        let time = ReminderText.clock(minute)
+        if let name = habit.name {
+            return String(app: "\(name) restored. Its reminder is now around \(time), since another habit has its old time.")
+        }
+        return String(app: "Habit restored. Its reminder is now around \(time), since another habit has its old time.")
+    }
+
     static var missing: String { String(app: "That habit is no longer here, so nothing was saved") }
 
     static func switchLocked(_ running: HabitRow?) -> String {
