@@ -41,8 +41,9 @@ class NudgeScheduleTest {
 
     /**
      * The latest choosable time still leaves three hours before midnight: an inexact alarm may land
-     * up to an hour late, and a habit held back behind another's reminder by the ninety-minute gap
-     * later still, so a narrower band could close before either delivery.
+     * up to an hour late, and the ladder needs room for one more ring at the longest snooze length
+     * (`NudgeConfigTest` pins the figure), so a narrower band could close before the ladder has rung
+     * twice.
      */
     @Test
     fun `every choosable band keeps three hours before midnight`() {

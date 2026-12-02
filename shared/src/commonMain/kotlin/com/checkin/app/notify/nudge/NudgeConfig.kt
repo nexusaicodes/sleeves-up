@@ -1,7 +1,5 @@
 package com.checkin.app.notify.nudge
 
-import com.checkin.app.util.MILLIS_PER_MINUTE
-
 /**
  * How often a habit reminder may ring. Its own file because this is what anyone tuning reminder
  * cadence is looking for, and the three files they would try first — [NudgeEligibility], which reads
@@ -12,8 +10,8 @@ import com.checkin.app.util.MILLIS_PER_MINUTE
  * swipe or Clear, and a ring left alone alike. **There is no daily cap across habits**, deliberately:
  * a user with four habits asked for four reminders, and a cap would decide on their behalf which
  * habits go unmentioned. Nor is there a gap between habits: no two active habits share a reminder
- * minute ([NudgeSchedule.clashFor]). The gap and the due-now delay below belong to iOS's once-a-day
- * plan, [NudgePlan.plan], alone.
+ * minute ([NudgeSchedule.clashFor]). A ring already due when an alarm is armed or a plan is made
+ * comes one snooze length later, the same interval again, so nothing here sets a delay of its own.
  */
 object NudgeConfig {
     /**
@@ -32,33 +30,4 @@ object NudgeConfig {
 
     /** The snooze length a [stored] value stands for: a value that is not a choice reads as the default. */
     fun snoozeMinutes(stored: Int): Int = if (stored in SNOOZE_MINUTES) stored else DEFAULT_SNOOZE_MINUTES
-
-    /**
-     * The once-a-day plan's minimum spacing between two nudges, **whichever habits they belong to**,
-     * read only by [NudgePlan.plan].
-     *
-     * Global rather than per habit, because per habit it would bound nothing: each habit sends once
-     * a day anyway. What it stops is two habits with the same time — or one whose inexact alarm
-     * slipped into another's — arriving back to back as a pair of high-importance messages, which
-     * reads as the app malfunctioning rather than as two reminders.
-     *
-     * It defers a nudge rather than cancelling it: the nudge is not marked sent, and the alarm is
-     * armed for the instant the gap clears while the band is still open. That is what keeps the rule
-     * from silently costing a habit its reminder, and why [NudgeSchedule]'s latest choosable time
-     * leaves room for it before midnight.
-     */
-    const val MIN_GAP_MS = 90L * MILLIS_PER_MINUTE
-
-    /**
-     * How long the once-a-day plan waits when the nudge it plans is already due, read only by
-     * [NudgePlan.plan].
-     *
-     * Only an arm made off the back of something else lands on a due nudge: a process start, a new
-     * reminder time, a pass that threw. The commonest of those is the user opening the app, and firing
-     * then posts "you haven't checked in" seconds later over the screen they opened to check in from.
-     * Half an hour gives them the chance to, and the pass that fires then asks again. It is also
-     * what keeps a pass that throws every time from re-arming itself at the alarm's minimum
-     * futurity, a wake every few seconds for the rest of the band.
-     */
-    const val DUE_NOW_DELAY_MS = 30L * MILLIS_PER_MINUTE
 }

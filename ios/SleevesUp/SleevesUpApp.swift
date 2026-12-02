@@ -202,8 +202,10 @@ struct SleevesUpApp: App {
     }
 
     /// A failed replan leaves the previous plan scheduled, which is still the best answer it has.
+    /// The next background refresh is asked for at the cut the replan stored.
     private func replanReminders() {
-        try? habitReminders?.replan()
+        _ = try? habitReminders?.replan()
+        BackgroundRefresh.schedule()
     }
 
     /// What the widget's face reads, so any change to it redraws the widget.
