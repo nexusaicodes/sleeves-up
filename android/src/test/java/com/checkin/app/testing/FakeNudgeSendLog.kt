@@ -10,6 +10,9 @@ class FakeNudgeSendLog : NudgeSendLog {
     val sends = mutableListOf<NudgeSending>()
     val responses = mutableListOf<NudgeResponding>()
 
+    /** Habits whose rings fail to record, as a locked or failing database would. */
+    val failingRecords = mutableSetOf<String>()
+
     override suspend fun record(
         habitUuid: String,
         nudge: Nudge,
@@ -18,6 +21,7 @@ class FakeNudgeSendLog : NudgeSendLog {
         titleKey: String?,
         bodyKey: String?,
     ) {
+        check(habitUuid !in failingRecords) { "record failed" }
         sends += NudgeSending(habitUuid, nudge.name, atMillis, posted, titleKey, bodyKey)
     }
 

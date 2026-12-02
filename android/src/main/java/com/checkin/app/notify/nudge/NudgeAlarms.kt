@@ -20,10 +20,13 @@ import java.time.ZoneId
  *
  * Inexact, for the reasons set out on [com.checkin.app.session.SessionAlarms]. An allow-while-idle
  * alarm may land up to three quarters of its futurity late, capped at an hour, and fires at most
- * about seven times an hour in Doze; the standby buckets allow fewer still on battery (working 10,
- * frequent 2, rare 1 an hour, restricted 1 a day). That is why no snooze length is under ten minutes
- * and why copy naming the interval says "about every". The ladder spaces each ring from when the
- * last one actually rang, so a late delivery never makes the next ones burst.
+ * about seven times an hour in Doze: an inexact one set through a `PendingIntent` takes the pre-S
+ * compat quota whatever the target SDK (`AlarmManagerService`, `lowerQuota = !exact`), not the 72
+ * an hour an exact one gets. That compat flag is not exempt from the standby buckets, which allow
+ * fewer still unless charging (working 10, frequent 2, rare 1 an hour, restricted 1 a day). That is
+ * why no snooze length is under ten minutes and why copy naming the interval says "about every". The
+ * ladder spaces each ring from when the last one actually rang, so a late delivery never makes the
+ * next ones burst.
  *
  * **Deliberately stateless, unlike [com.checkin.app.session.SessionAlarms].** That seam persists its
  * armed instants because they are derived from a session and cannot be recomputed without it. The
@@ -43,12 +46,13 @@ interface NudgeAlarms {
 }
 
 /**
- * What to arm when the habits or the day's rings cannot be read: the next opening of the earliest
- * band any habit could have. It needs no database — the times are prefs — and waking early costs
- * one pass, which re-arms from the real state if it can read it, where waking late costs a reminder.
+ * What to arm when the habits or the day's rings cannot be read: [NudgeSchedule.fallbackAfter] over
+ * the earliest band any habit could have — one shortest snooze length on while it is open, else its
+ * next opening. It needs no database — the times are prefs — and waking early costs one pass, which
+ * re-arms from the real state if it can read it, where waking late costs a reminder.
  */
 fun NudgeAlarms.armFallback(nowMs: Long, zone: ZoneId, settings: ReminderSettings) =
-    arm(NudgeSchedule.nextBandAfter(nowMs, zone.toKotlinTimeZone(), settings.earliestMinute()))
+    arm(NudgeSchedule.fallbackAfter(nowMs, zone.toKotlinTimeZone(), settings.earliestMinute()))
 
 class AndroidNudgeAlarms(private val context: Context) : NudgeAlarms {
 

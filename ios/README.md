@@ -66,7 +66,7 @@ and the reasons for the defaults and file-timestamp reads.
   habit's minute, snooze length and on/off by uuid, with the same-minute rule: no two active
   habits, reminders-off ones included, share a minute, and every replan moves a later habit off an
   older one's minute (`resolveClashes`). The habit reminder's category carries Check In, Snooze and
-  Skip today and `.customDismissAction`; `ReminderResponses.route` turns an answer into what to do,
+  Skip today and `.customDismissAction`; `NotificationResponseRoute.route` turns an answer into what to do,
   and the `AppDelegate`'s async delegate method returns only after it is recorded and replanned, as
   a background launch needs. A tap or Check In shows its habit and opens the gate, as the shared
   `TapRouting.forHabit` decides, and counts as a snooze; Snooze and an explicit Clear move the

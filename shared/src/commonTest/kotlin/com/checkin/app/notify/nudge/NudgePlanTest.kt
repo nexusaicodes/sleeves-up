@@ -99,7 +99,8 @@ class NudgePlanTest {
             val first = plan.rings.single { it.habitId == id && it.ring == NudgeDay.Ring.FIRST }
             assertEquals(jun15 + day + 10 * hour, first.fireAtMs, "habit $id")
         }
-        assertNull(plan.truncatedAtMs)
+        // 38 re-rings: two rounds of fourteen, then ten at 10:30, so habit 11's 10:30 is the cut.
+        assertEquals(jun15 + day + 10 * hour + 30 * minute, plan.truncatedAtMs)
     }
 
     @Test
@@ -128,7 +129,29 @@ class NudgePlanTest {
         assertEquals(jun15 + day + 10 * hour, tomorrows.first().fireAtMs)
         assertEquals(jun15 + day + 10 * hour + tenMinutes, tomorrows[1].fireAtMs)
         assertEquals(NudgePlan.BUDGET - (NudgePlan.MAX_DAYS - 1), tomorrows.count { it.ring == NudgeDay.Ring.AGAIN })
-        assertNull(plan.truncatedAtMs, "only today's ladders are cut")
+        // 39 re-rings reach 16:30 tomorrow, so the ladder runs dry at 16:40.
+        assertEquals(jun15 + day + 16 * hour + 40 * minute, plan.truncatedAtMs)
+    }
+
+    @Test
+    fun `a ladder still ringing today leaves room for tomorrows`() {
+        val plan = ladders(ladderHabit(1, minuteOfDay = 21 * 60), now = jun15 + 21 * hour + 5 * minute)
+        val nineTomorrow = jun15 + day + 21 * hour
+        assertEquals(
+            (1..17).map { nineTomorrow + it * tenMinutes },
+            plan.rings.filter { it.date == jun16 && it.ring == NudgeDay.Ring.AGAIN }.map { it.fireAtMs },
+        )
+        assertEquals(16, plan.todays().count { it.ring == NudgeDay.Ring.AGAIN })
+        assertNull(plan.truncatedAtMs)
+    }
+
+    @Test
+    fun `todays ladders take the budget before tomorrows`() {
+        val plan = ladders(ladderHabit(1, sessionToday = true), ladderHabit(2, minuteOfDay = 11 * 60))
+        // 25 first rings (habit 1 from tomorrow, habit 2 from today) leave 27 re-rings, all on habit 2's today.
+        assertEquals(27, plan.todays(2).count { it.ring == NudgeDay.Ring.AGAIN })
+        assertTrue(plan.rings.none { it.date == jun16 && it.ring == NudgeDay.Ring.AGAIN })
+        assertEquals(jun15 + 11 * hour + 28 * tenMinutes, plan.truncatedAtMs)
     }
 
     @Test

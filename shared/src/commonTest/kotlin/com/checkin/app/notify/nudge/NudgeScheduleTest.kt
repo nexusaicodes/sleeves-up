@@ -80,6 +80,20 @@ class NudgeScheduleTest {
         assertEquals(at(day, hour, 15), NudgeSchedule.nextBandAfter(at(day, hour), utc, quarterPast))
     }
 
+    // --- fallbackAfter ---
+
+    @Test
+    fun `the fallback before the band aims at its opening`() {
+        assertEquals(at(day, hour), NudgeSchedule.fallbackAfter(at(day, hour - 2), utc, minute))
+    }
+
+    /** A ladder may be ringing, so the fallback never waits for tomorrow while a band is open. */
+    @Test
+    fun `the fallback inside the band wakes one shortest snooze length on`() {
+        assertEquals(at(day, 14, 10), NudgeSchedule.fallbackAfter(at(day, 14), utc, minute))
+        assertEquals(at(day, hour, 10), NudgeSchedule.fallbackAfter(at(day, hour), utc, minute))
+    }
+
     // --- nextBandAfter ---
 
     @Test

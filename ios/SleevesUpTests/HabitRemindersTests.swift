@@ -330,7 +330,8 @@ final class HabitRemindersTests: XCTestCase {
 
         _ = try stores.sessions.checkIn()
         try stores.reminders.replan()
-        XCTAssertNil(try stores.ledger.planCutMs(), "nothing today, and tomorrow's first ring is planned")
+        // Nothing today; 13 first rings and 39 of tomorrow's re-rings, 10:10 to 16:30, so its 16:40 is cut.
+        XCTAssertEqual(try stores.ledger.planCutMs(), at(16, 40, days: 1))
     }
 
     func testReplanReportsTheCut() throws {

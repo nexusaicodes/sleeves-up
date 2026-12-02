@@ -78,7 +78,8 @@ Nothing runs when one fires (see decision 2).
 runs":
 - Each time app code runs, plan each active habit's ladder with the same rules
   (`NudgePlan.planLadders`, shared): its first ring at its minute on each day the budget reaches,
-  and the live ladder's re-rings one snooze length apart, each with its wording picked then.
+  then today's live ladders' re-rings one snooze length apart and, with what is left, tomorrow's,
+  each with its wording picked then, so tomorrow keeps a ladder even if no code runs overnight.
 - A check-in, a Snooze, a Skip today, a Clear and a tap each run code (decision 7), which replans: a
   check-in or a skip ends that habit's day in the plan, and a snooze or a tap moves its ladder.
 - The plan reports where it cut (`RingPlan.truncatedAtMs`), and the next background refresh is asked

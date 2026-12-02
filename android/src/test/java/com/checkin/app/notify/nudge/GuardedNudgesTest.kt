@@ -26,7 +26,7 @@ class GuardedNudgesTest {
 
     private val time = FakeTimeSource(1_000L, LocalDate.of(2026, 6, 15))
     private val settings = FakeReminderSettings()
-    private val fallbackAt = NudgeSchedule.nextBandAfter(1_000L, TimeZone.UTC, settings.earliestMinute())
+    private val fallbackAt = NudgeSchedule.fallbackAfter(1_000L, TimeZone.UTC, settings.earliestMinute())
 
     private fun coordinator(
         alarms: FakeNudgeAlarms,
@@ -180,20 +180,22 @@ class GuardedNudgesTest {
     }
 
     @Test
-    fun `a response that cannot be recorded throws nothing and still retires`() = runTest(UnconfinedTestDispatcher()) {
-        val alarms = FakeNudgeAlarms()
-        val retired = mutableListOf<Long>()
+    fun `a response that cannot be recorded throws nothing, still retires and leaves the alarm alone`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val alarms = FakeNudgeAlarms()
+            val retired = mutableListOf<Long>()
 
-        coordinator(
-            alarms,
-            backgroundScope,
-            recordResponse = { _, _, _ -> error("disk full") },
-            retireNow = { retired += it },
-        ).tapped(gym)
+            coordinator(
+                alarms,
+                backgroundScope,
+                recordResponse = { _, _, _ -> error("disk full") },
+                retireNow = { retired += it },
+            ).tapped(gym)
 
-        assertEquals(listOf(2L), retired)
-        assertEquals(listOf(fallbackAt), alarms.armed)
-    }
+            assertEquals(listOf(2L), retired)
+            // The alarm already armed was derived from a good read; the fallback would know less.
+            assertTrue(alarms.armed.isEmpty())
+        }
 
     @Test(expected = CancellationException::class)
     fun `cancellation propagates from a response`() = runTest(UnconfinedTestDispatcher()) {

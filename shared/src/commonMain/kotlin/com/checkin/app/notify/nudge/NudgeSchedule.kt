@@ -1,5 +1,6 @@
 package com.checkin.app.notify.nudge
 
+import com.checkin.app.util.MILLIS_PER_MINUTE
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -59,16 +60,32 @@ object NudgeSchedule {
      * The next band opening strictly after [fromMs] — today's if it is still ahead, otherwise
      * tomorrow's.
      *
-     * This is the fallback arm, used only when the state [NudgeEligibility.nextRingAt] needs cannot
-     * be read: it knows nothing of what has rung, so it aims at a first ring only and skips a band
-     * that is open but unrung, along with every re-ring.
-     * Strictly after, so it can never re-arm the instant that just fired and spin. It reads the
-     * instants off [bandOn], so the fallback and the rules cannot disagree about where a band opens.
+     * It is [fallbackAfter]'s answer outside an open band, used only when the state
+     * [NudgeEligibility.nextRingAt] needs cannot be read: it knows nothing of what has rung, so it
+     * aims at a first ring only. Strictly after, so it can never re-arm the instant that just fired
+     * and spin. It reads the instants off [bandOn], so the fallback and the rules cannot disagree
+     * about where a band opens.
      */
     fun nextBandAfter(fromMs: Long, zone: TimeZone, reminderMinute: Int): Long {
         val today = Instant.fromEpochMilliseconds(fromMs).toLocalDateTime(zone).date
         return bandOn(today, zone, reminderMinute).first.takeIf { it > fromMs }
             ?: bandOn(today.plus(1, DateTimeUnit.DAY), zone, reminderMinute).first
+    }
+
+    /**
+     * Where the fallback arm aims when no habit's day can be read: while [earliestMinute]'s band is
+     * open, one shortest snooze length after [fromMs], since some ladder may be ringing and its next
+     * ring is never further off than that; otherwise [nextBandAfter]. Waking early costs one pass,
+     * which re-arms from the real state if it can read it; waking at tomorrow's band would silence
+     * every ladder for the rest of today.
+     */
+    fun fallbackAfter(fromMs: Long, zone: TimeZone, earliestMinute: Int): Long {
+        val today = Instant.fromEpochMilliseconds(fromMs).toLocalDateTime(zone).date
+        return if (fromMs in bandOn(today, zone, earliestMinute)) {
+            fromMs + NudgeConfig.SNOOZE_MINUTES.first() * MILLIS_PER_MINUTE
+        } else {
+            nextBandAfter(fromMs, zone, earliestMinute)
+        }
     }
 
     /**

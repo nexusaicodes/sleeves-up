@@ -390,6 +390,7 @@
     <string name="habit_restored_time_moved">%1$s restored. Its reminder is now around %2$s, since another habit has its old time.</string>
     <string name="habit_restored_time_moved_unnamed">Habit restored. Its reminder is now around %1$s, since another habit has its old time.</string>
     <string name="habit_save_missing">That habit is no longer here, so nothing was saved</string>
+    <string name="habit_save_failed">That didn\'t save. Try again.</string>
     <!-- The switcher in the top bar. While a session runs it is locked to that habit on every tab. -->
     <string name="habit_switcher_cd">Habit: %1$s. Switch habit</string>
     <string name="habit_switch_locked">Check out of %1$s to switch or manage habits</string>

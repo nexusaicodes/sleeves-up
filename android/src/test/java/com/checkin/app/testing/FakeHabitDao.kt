@@ -26,6 +26,9 @@ class FakeHabitDao(seedName: String? = "Seed") : HabitDao {
     val habits: List<Habit> get() = store.value
     private var nextId = Habit.SEED_ID + 1
 
+    /** Makes [setArchived] throw, as a failed database write would. */
+    var failArchiveWrites = false
+
     override suspend fun insert(habit: Habit): Long {
         val stored = habit.copy(id = nextId++)
         store.value = store.value + stored
@@ -37,6 +40,7 @@ class FakeHabitDao(seedName: String? = "Seed") : HabitDao {
     }
 
     override suspend fun setArchived(id: Long, archived: Boolean) {
+        check(!failArchiveWrites) { "write failed" }
         store.value = store.value.map { if (it.id == id) it.copy(archived = archived) else it }
     }
 

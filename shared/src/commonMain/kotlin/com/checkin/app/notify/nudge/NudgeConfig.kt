@@ -18,9 +18,10 @@ object NudgeConfig {
      * The snooze lengths a habit may choose, in minutes, ascending. It is the interval between rings
      * whatever ended the last one — a snooze, a swipe or Clear, or no answer at all.
      *
-     * None is under ten because Android's alarm quotas cannot hold one: an allow-while-idle alarm
-     * fires at most about seven times an hour in Doze, shared with the session reminders, and far
-     * less often in the lower standby buckets. The alarm is inexact besides, so copy that names the
+     * None is under ten because Android's alarm quotas cannot hold one: an inexact allow-while-idle
+     * alarm fires at most about seven times an hour in Doze (the pre-S compat quota, which inexact
+     * ones keep whatever the target SDK), shared with the session reminders, and far less often in
+     * the lower standby buckets. The alarm is inexact besides, so copy that names the
      * interval says "about every" so many minutes.
      */
     val SNOOZE_MINUTES: List<Int> = listOf(10, 15, 20, 30, 45)

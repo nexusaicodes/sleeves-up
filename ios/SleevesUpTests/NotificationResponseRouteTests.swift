@@ -6,10 +6,10 @@ import XCTest
 /// Snooze and explicit Clear snooze and its Skip today skips, each only with the ring's day; the
 /// session reminder checks out; anything else asks for nothing. And the habit category those actions
 /// come from.
-final class ReminderResponseTests: XCTestCase {
+final class NotificationResponseRouteTests: XCTestCase {
 
-    private func route(_ action: String, dateKey: String? = "2026-06-15", uuid: String? = "a") -> ReminderResponse? {
-        ReminderResponse.route(category: NotificationKinds.habitReminder, action: action, habitUuid: uuid, dateKey: dateKey)
+    private func route(_ action: String, dateKey: String? = "2026-06-15", uuid: String? = "a") -> NotificationResponseRoute? {
+        NotificationResponseRoute.route(category: NotificationKinds.habitReminder, action: action, habitUuid: uuid, dateKey: dateKey)
     }
 
     func testATapOpensTheGate() {
@@ -35,11 +35,11 @@ final class ReminderResponseTests: XCTestCase {
     func testTheSessionReminderChecksOut() {
         for action in [UNNotificationDefaultActionIdentifier, NotificationKinds.checkOutAction] {
             XCTAssertEqual(
-                ReminderResponse.route(category: NotificationKinds.sessionReminder, action: action, habitUuid: nil, dateKey: nil),
+                NotificationResponseRoute.route(category: NotificationKinds.sessionReminder, action: action, habitUuid: nil, dateKey: nil),
                 .checkOut
             )
         }
-        XCTAssertNil(ReminderResponse.route(
+        XCTAssertNil(NotificationResponseRoute.route(
             category: NotificationKinds.sessionReminder, action: UNNotificationDismissActionIdentifier, habitUuid: nil, dateKey: nil
         ))
     }
@@ -51,7 +51,7 @@ final class ReminderResponseTests: XCTestCase {
 
     func testAnUnknownActionOrCategoryAsksForNothing() {
         XCTAssertNil(route("SOMETHING_ELSE"))
-        XCTAssertNil(ReminderResponse.route(
+        XCTAssertNil(NotificationResponseRoute.route(
             category: "OTHER", action: UNNotificationDefaultActionIdentifier, habitUuid: "a", dateKey: "2026-06-15"
         ))
     }
