@@ -10,6 +10,7 @@ import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -161,5 +162,154 @@ class NudgeScheduleTest {
 
         assertEquals(next, NudgeSchedule.nextBandAfter(next - 1, utc, minute))
         assertTrue(NudgeSchedule.nextBandAfter(next, utc, minute) > next)
+    }
+
+    // --- the same-minute rule ---
+
+    private fun hm(h: Int, m: Int = 0) = h * 60 + m
+
+    private fun slot(uuid: String, minute: Int) = ReminderSlot(uuid, minute)
+
+    /** The slots after applying [moves], in their original order. */
+    private fun applied(slots: List<ReminderSlot>, moves: List<ReminderSlot>): List<ReminderSlot> {
+        val moved = moves.associateBy { it.habitUuid }
+        return slots.map { moved[it.habitUuid] ?: it }
+    }
+
+    @Test
+    fun `the same minute on another active habit clashes`() {
+        val gym = slot("gym", hm(10))
+        assertEquals(gym, NudgeSchedule.clashFor(hm(10), listOf(slot("read", hm(7)), gym), forUuid = "write"))
+    }
+
+    @Test
+    fun `a minute apart is no clash`() {
+        assertNull(NudgeSchedule.clashFor(hm(10, 1), listOf(slot("gym", hm(10))), forUuid = "write"))
+    }
+
+    @Test
+    fun `a habit never clashes with itself`() {
+        assertNull(NudgeSchedule.clashFor(hm(10), listOf(slot("gym", hm(10))), forUuid = "gym"))
+    }
+
+    @Test
+    fun `a new habit clashes with any holder`() {
+        val first = slot("gym", hm(10))
+        assertEquals(first, NudgeSchedule.clashFor(hm(10), listOf(first, slot("read", hm(10))), forUuid = null))
+    }
+
+    /** A stored minute outside the range reads as its clamped minute, so that is what it holds. */
+    @Test
+    fun `clashes compare clamped minutes`() {
+        val late = slot("gym", hm(23))
+        assertEquals(late, NudgeSchedule.clashFor(NudgeSchedule.minuteRange.last, listOf(late), forUuid = null))
+        assertEquals(late, NudgeSchedule.clashFor(hm(22), listOf(late), forUuid = null))
+    }
+
+    @Test
+    fun `the free minute is the preferred one when nobody holds it`() {
+        assertEquals(hm(10), NudgeSchedule.freeMinute(hm(10), listOf(slot("gym", hm(9)))))
+        assertEquals(hm(10), NudgeSchedule.freeMinute(hm(10), listOf(slot("gym", hm(10))), forUuid = "gym"))
+    }
+
+    @Test
+    fun `a taken minute takes the nearest free step later first on a tie`() {
+        assertEquals(hm(10, 15), NudgeSchedule.freeMinute(hm(10), listOf(slot("a", hm(10)))))
+        assertEquals(hm(9, 45), NudgeSchedule.freeMinute(hm(10), listOf(slot("a", hm(10)), slot("b", hm(10, 15)))))
+    }
+
+    @Test
+    fun `a taken minute at the latest end steps back rather than wrapping`() {
+        assertEquals(hm(20, 45), NudgeSchedule.freeMinute(hm(21), listOf(slot("a", hm(21)))))
+    }
+
+    @Test
+    fun `a taken minute at the earliest end steps forward`() {
+        assertEquals(hm(5, 15), NudgeSchedule.freeMinute(hm(5), listOf(slot("a", hm(5)))))
+    }
+
+    @Test
+    fun `steps keep the minute's own offset`() {
+        assertEquals(hm(10, 22), NudgeSchedule.freeMinute(hm(10, 7), listOf(slot("a", hm(10, 7)))))
+        assertEquals(
+            hm(9, 52),
+            NudgeSchedule.freeMinute(hm(10, 7), listOf(slot("a", hm(10, 7)), slot("b", hm(10, 22)))),
+        )
+    }
+
+    @Test
+    fun `the free minute is always inside the range`() {
+        val held = listOf(slot("a", hm(21)), slot("b", hm(5)))
+        for (preferred in listOf(0, hm(4, 59), hm(5), hm(21), hm(22), 1439)) {
+            assertTrue(NudgeSchedule.freeMinute(preferred, held) in NudgeSchedule.minuteRange, "preferred $preferred")
+        }
+    }
+
+    /** Every quarter step from 10:00 held, and then some: the search falls back to single minutes. */
+    @Test
+    fun `every free minute is unheld while one exists`() {
+        val range = NudgeSchedule.minuteRange
+        val quarterSteps = (range.first..range.last step NudgeSchedule.FREE_STEP_MINUTES).map { slot("q$it", it) }
+        val free = NudgeSchedule.freeMinute(hm(10), quarterSteps)
+        assertTrue(quarterSteps.none { it.minute == free }, "landed on a held minute $free")
+        assertEquals(hm(10, 1), free)
+
+        val crowded = range.filter { it != hm(13, 37) }.map { slot("m$it", it) }
+        assertEquals(hm(13, 37), NudgeSchedule.freeMinute(hm(10), crowded))
+    }
+
+    @Test
+    fun `the first holder keeps a shared minute and later ones move`() {
+        val moves = NudgeSchedule.clashMoves(listOf(slot("a", hm(10)), slot("b", hm(10))))
+        assertEquals(listOf(slot("b", hm(10, 15))), moves)
+    }
+
+    @Test
+    fun `a habit holding a minute alone is never moved`() {
+        val slots = listOf(slot("a", hm(10)), slot("b", hm(10)), slot("c", hm(10, 15)))
+        assertEquals(listOf(slot("b", hm(9, 45))), NudgeSchedule.clashMoves(slots))
+    }
+
+    @Test
+    fun `two habits at the latest minute end at 21 00 and 20 45`() {
+        val slots = listOf(slot("a", hm(21)), slot("b", hm(21)))
+        assertEquals(listOf(hm(21), hm(20, 45)), applied(slots, NudgeSchedule.clashMoves(slots)).map { it.minute })
+    }
+
+    @Test
+    fun `moved minutes clash neither with each other nor with the rest`() {
+        val slots = listOf(
+            slot("a", hm(10)),
+            slot("b", hm(10)),
+            slot("c", hm(10)),
+            slot("d", hm(10, 15)),
+            slot("e", hm(9, 45)),
+            slot("f", hm(10)),
+            slot("g", hm(21)),
+            slot("h", hm(21)),
+        )
+        val after = applied(slots, NudgeSchedule.clashMoves(slots)).map { it.minute }
+        assertEquals(after.size, after.toSet().size, "a minute is still shared: $after")
+        assertEquals(listOf(hm(10), hm(10, 15), hm(9, 45), hm(21)), listOf(after[0], after[3], after[4], after[6]))
+    }
+
+    @Test
+    fun `resolving a resolved list moves nothing`() {
+        val slots =
+            listOf(slot("a", hm(10)), slot("b", hm(10)), slot("c", hm(10)), slot("d", hm(21)), slot("e", hm(21)))
+        val once = applied(slots, NudgeSchedule.clashMoves(slots))
+        assertEquals(emptyList(), NudgeSchedule.clashMoves(once))
+    }
+
+    @Test
+    fun `three habits at the default end at 10 00 10 15 and 09 45`() {
+        val default = NudgeSchedule.DEFAULT_MINUTE
+        val slots = listOf(slot("a", default), slot("b", default), slot("c", default))
+        assertEquals(
+            listOf(hm(10), hm(10, 15), hm(9, 45)),
+            applied(slots, NudgeSchedule.clashMoves(slots)).map {
+                it.minute
+            },
+        )
     }
 }
