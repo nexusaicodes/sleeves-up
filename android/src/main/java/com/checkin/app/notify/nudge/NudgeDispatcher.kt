@@ -123,10 +123,10 @@ class NudgeDispatcher(
     /**
      * Arms the alarm for [NudgeEligibility.nextRingAcross] without running a pass — for every site
      * that has just lost or moved the alarm: process start (which every boot, force stop and update
-     * goes through), a new or changed reminder time, every change to the habits table, and every
-     * check-in and check-out. Serialised with [runOnce] on the same lock, so the reads, the decision
-     * and the arm are one step: a choice stored before this is called cannot be overwritten by an arm
-     * derived from the value it replaced.
+     * goes through), a new or changed reminder time or snooze length, every change to the habits
+     * table, and every check-in and check-out. Serialised with [runOnce] on the same lock, so the
+     * reads, the decision and the arm are one step: a choice stored before this is called cannot be
+     * overwritten by an arm derived from the value it replaced.
      *
      * A ring already due when the alarm was lost is put off one snooze length rather than rung at
      * once: these sites are usually the user opening the app or changing a time, and a "you haven't

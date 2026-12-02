@@ -99,7 +99,10 @@ class HabitRepository(
         return true
     }
 
-    /** Creates a habit. Its reminder time is the caller's to store, against the returned uuid. */
+    /**
+     * Creates a habit. Its reminder time and snooze length are the caller's to store, against the
+     * returned uuid.
+     */
     suspend fun create(name: String): HabitEdit {
         HabitRules.nameProblem(name, habitDao.activeHabits())?.let { return HabitEdit.Rejected(it) }
         val uuid = newUuid()

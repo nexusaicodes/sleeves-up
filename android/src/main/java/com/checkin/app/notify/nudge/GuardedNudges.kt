@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
  * calls this, never the dispatcher.
  *
  * The fire-and-forget entry points to the nudge layer: the receiver and worker run a pass, the
- * habits collector, time choosers and session writers re-arm, and a reminder's answers and taps
+ * habits collector, reminder choosers and session writers re-arm, and a reminder's answers and taps
  * respond. Each **never throws except to cancel** — callers launch on the application scope, which
  * has no handler.
  *
@@ -63,7 +63,10 @@ class GuardedNudges(
         scope.launch { respond(habit.uuid, NudgeResponse.SNOOZE, null) }
     }
 
-    /** Launches [rearmNow]; what every time chooser hands to `chooseReminderTime`, and every session writer calls. */
+    /**
+     * Launches [rearmNow]; what every reminder chooser hands to `chooseReminder`, and every session
+     * writer calls.
+     */
     fun launchRearm() {
         scope.launch { rearmNow() }
     }

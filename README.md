@@ -26,11 +26,15 @@ grade: a day counts because you turned up for it, not because its hours cleared 
   and the switcher stays on its habit until you check out. Habits are archived rather than deleted
   and can be restored, records intact, from the Habits screen.
 - **Check-in reminders** — on by default, one per habit, around the time you choose, only on a day
-  that habit has no session. Turn one off like any notification: long-press it, or find the habit's
-  channel under **Habit Reminders** in Android's settings for the app.
+  that habit has no session, then about every 10 minutes (10–45, chosen per habit) until you check
+  in, skip the day or the day ends. Check In, Snooze and Skip today sit on the reminder; skipping is
+  recorded nowhere but the reminder's own schedule. Two habits can't share a reminder time. Turn one
+  off like any notification: long-press it, or find the habit's channel under **Habit Reminders** in
+  Android's settings for the app.
 - **Self-contained** — Room-only storage, no backend, no internet permission. CSV export via the
-  share sheet. The record, habits and reminder times travel in Android's own cloud backup when the
-  user has it turned on, and in a device-to-device transfer, so a new phone restores them.
+  share sheet. The record, habits, reminder times and snooze lengths travel in Android's own cloud
+  backup when the user has it turned on, and in a device-to-device transfer, so a new phone restores
+  them.
 - **English (UK) and Arabic**, chosen through Android's per-app language setting.
 
 ## Tabs
@@ -40,7 +44,7 @@ grade: a day counts because you turned up for it, not because its hours cleared 
 | **Check In** | Live timer and the check-in/out button, with today's sessions a tap away |
 | **History** | Monthly calendar marking every day you showed up; tap a day for its sessions |
 | **Reports** | A month or all time: the numbers, days split, daily hours, hours by month, start times, sessions per day, and CSV export of that span |
-| **Settings** | Manage habits (names, reminder times, archive, restore), app language, and About: privacy, feedback, licences |
+| **Settings** | Manage habits (names, reminder times, snooze lengths, archive, restore), app language, and About: privacy, feedback, licences |
 
 ## Requirements
 

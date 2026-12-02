@@ -20,8 +20,10 @@ import com.checkin.app.data.local.Habit
  *
  * **A name and nothing that measures it.** [detail] is the habit's reminder time on the Habits screen
  * and absent in the picker; a count, a total or a mark of today's state beside a name would rank the
- * user's habits against each other, which no list of them ever does. [leading] is the Habits screen's
- * selection check. The 48dp floor is reached through the vertical padding, single line or two.
+ * user's habits against each other, which no list of them ever does. That includes the reminder's
+ * day: whether a habit has rung, been snoozed or been skipped today is scheduler state and is never
+ * drawn beside its name. [leading] is the Habits screen's selection check. The 48dp floor is
+ * reached through the vertical padding, single line or two.
  */
 @Composable
 internal fun HabitNameRow(
