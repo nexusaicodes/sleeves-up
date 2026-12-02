@@ -74,7 +74,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     ) async {
         // The response is not Sendable, so its strings are read here, before crossing to the main actor.
         let content = response.notification.request.content
-        let routed = ReminderResponse.route(
+        let routed = NotificationResponseRoute.route(
             category: content.categoryIdentifier,
             action: response.actionIdentifier,
             habitUuid: content.userInfo[NotificationKinds.habitUuidKey] as? String,
@@ -85,17 +85,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     @MainActor
-    private func act(on routed: ReminderResponse) {
+    private func act(on routed: NotificationResponseRoute) {
         switch routed {
         case .checkOut:
             taps.receive(.checkOut)
         case let .habit(uuid, dateKey, .open):
             taps.receive(.checkIn(habitUuid: uuid))
-            if let dateKey { ReminderResponses.record(.snooze, habitUuid: uuid, ringDateKey: dateKey) }
+            if let dateKey { HabitReminderResponses.record(.snooze, habitUuid: uuid, ringDateKey: dateKey) }
         case let .habit(uuid, dateKey?, .snooze):
-            ReminderResponses.record(.snooze, habitUuid: uuid, ringDateKey: dateKey)
+            HabitReminderResponses.record(.snooze, habitUuid: uuid, ringDateKey: dateKey)
         case let .habit(uuid, dateKey?, .skip):
-            ReminderResponses.record(.skip, habitUuid: uuid, ringDateKey: dateKey)
+            HabitReminderResponses.record(.skip, habitUuid: uuid, ringDateKey: dateKey)
         case .habit(_, nil, _):
             // `route` gives a Snooze or Skip today only with a day; nothing to record without one.
             break

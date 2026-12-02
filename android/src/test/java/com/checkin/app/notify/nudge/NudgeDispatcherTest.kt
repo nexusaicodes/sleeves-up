@@ -599,6 +599,23 @@ class NudgeDispatcherTest {
     }
 
     /**
+     * A ring posted just after midnight, then a westward zone change, carries tomorrow's day while
+     * today's ledger already counts it; dropping its Skip today would leave the ladder ringing.
+     */
+    @Test
+    fun `a response stamped for a later day counts as todays`() = runTest {
+        rang(seed, triggerHour)
+
+        dispatcherAt(chosenHour, 5).respond(seed.uuid, NudgeResponse.SKIP, today.plusDays(1).toString())
+
+        assertEquals(
+            listOf(NudgeResponding(seed.uuid, NudgeResponse.SKIP.key, at(chosenHour, 5))),
+            log.responses,
+        )
+        assertEquals(listOf(tomorrowsBand), alarms.armed)
+    }
+
+    /**
      * A check-in retires its habit's reminder outside the pass lock, so a pass that read the day
      * before the row existed can post the ring after that retire. The writer's re-arm runs after the
      * pass and must clear it, or a tap on it runs the gate for nothing.
@@ -713,6 +730,16 @@ class NudgeDispatcherTest {
         val gym = newHabit("Gym", chosenHour)
 
         assertEquals(listOf(Habit.SEED_ID, gym.id), dispatcher().runOnce().map { it.id })
+    }
+
+    /** One habit's failure costs only its own ring, or a habit that keeps failing starves the rest. */
+    @Test
+    fun `a habit whose ring fails does not hold back the habits after it`() = runTest {
+        val gym = newHabit("Gym", chosenHour)
+        log.failingRecords += seed.uuid
+
+        assertEquals(listOf(gym.id), dispatcher().runOnce().map { it.id })
+        assertEquals(listOf(gym.uuid), log.sends.map { it.habitUuid })
     }
 
     @Test

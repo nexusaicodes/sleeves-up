@@ -107,13 +107,14 @@ class NudgeDispatcher(
             val zone = day.zone.toKotlinTimeZone()
             for (state in day.states) {
                 val ring = NudgeEligibility.ringNow(state.facts, zone) ?: continue
-                if (ring(state, ring, day)) rung += state.habit
+                if (ringAlone(state, ring, day)) rung += state.habit
             }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             // Absorbed: the arm below runs regardless, so a thrown pass costs this pass's rings and
             // nothing after it. There is nowhere to report it to and nothing that would read it.
+            // A single habit's failure is absorbed in ringAlone and costs only that habit's ring.
         } finally {
             armFromLedger()
         }
@@ -143,8 +144,11 @@ class NudgeDispatcher(
      * it today would skip or move a ladder it was never about, but still clears that reminder, which
      * is still showing after a zone or clock change: its buttons must not look dead. That cannot clear
      * today's ring, since a re-ring replaces the entry with intents carrying today's day, and the
-     * timeout's delete intent arrives at midnight, before any band opens. A habit no longer active
-     * records nothing.
+     * timeout's delete intent arrives at midnight, before any band opens. A ring dated after today
+     * (posted before a westward zone change across midnight) is answered as today's: it rang before
+     * now, so the ledger, which reads rings by instant, already counts it in today's ladder, and
+     * dropping the answer would leave that ladder ringing after a Skip today. A habit no longer
+     * active records nothing.
      *
      * The record comes first, so a failure to write leaves the reminder posted and the arm untouched
      * rather than clearing a ring whose answer was lost. Throws on a failed read or write; callers go
@@ -154,7 +158,8 @@ class NudgeDispatcher(
         val now = timeSource.nowMillis()
         val todayKey = Instant.ofEpochMilli(now).atZone(timeSource.zone()).toLocalDate().format(dateFormatter)
         val habit = habits.activeHabits().firstOrNull { it.uuid == habitUuid } ?: return@withLock
-        if (day != null && day != todayKey) {
+        // ISO dates order as strings.
+        if (day != null && day < todayKey) {
             retire(habit.id)
             return@withLock
         }
@@ -169,6 +174,20 @@ class NudgeDispatcher(
      */
     override fun retire(habitId: Long) {
         Nudge.entries.forEach { notifier.cancel(it.notificationIdFor(habitId)) }
+    }
+
+    /**
+     * [ring], with a failure costing only this habit's ring: another habit's ring never holds this
+     * one back, so one habit that keeps failing (a bad format string, a locked ledger) must not starve
+     * every habit after it in id order, pass after pass.
+     */
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private suspend fun ringAlone(state: HabitState, ring: NudgeDay.Ring, day: Day): Boolean = try {
+        ring(state, ring, day)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
     }
 
     /**
@@ -280,10 +299,14 @@ class NudgeDispatcher(
     private suspend fun armFromLedger() {
         val day = readDay()
         day?.states?.forEach { if (it.facts.hasCheckedInToday) runCatching { retire(it.habit.id) } }
-        val at = day?.let {
-            NudgeEligibility.nextRingAcross(it.states.map { state -> state.facts }, it.zone.toKotlinTimeZone())
+        if (day == null) {
+            armFallback()
+            return
         }
-        if (at == null) armFallback() else runCatching { alarms.arm(at) }
+        // Null only with no active habit, which has nothing to remind: the habits collector re-arms
+        // when one is added or restored.
+        val at = NudgeEligibility.nextRingAcross(day.states.map { it.facts }, day.zone.toKotlinTimeZone())
+        if (at != null) runCatching { alarms.arm(at) }
     }
 
     private fun armFallback() {

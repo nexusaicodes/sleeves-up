@@ -40,9 +40,9 @@ data class PlannedRing(
 
 /**
  * A ladder plan: [rings] soonest first, and [truncatedAtMs], the earliest ring the plan left out that
- * it should hold — one of today's rings the budget cut, or tomorrow's first ring when the budget
- * covers only today — which is where the plan must be redone before it runs dry. Null when today's
- * ladders and tomorrow's first rings all fit.
+ * it should hold — a first ring, or a re-ring of today or tomorrow, the budget cut, or tomorrow's
+ * first ring when the budget covers only today — which is where the plan must be redone before it
+ * runs dry. Null when every first ring and today's and tomorrow's ladders all fit.
  */
 data class RingPlan(val rings: List<PlannedRing>, val truncatedAtMs: Long?)
 
@@ -52,9 +52,9 @@ data class RingPlan(val rings: List<PlannedRing>, val truncatedAtMs: Long?)
  * scheduled and the plan is redone whenever app code runs.
  *
  * [planLadders] asks the ladder rules ([NudgeDay]) of a plan: each habit's first ring at its minute
- * for as many days as the budget's first-ring share allows, then re-rings one snooze length apart on
- * the live ladder — today's while today can still re-ring, otherwise tomorrow's — shared round-robin
- * across habits within what is left of [BUDGET]. A check-in, a check-out, a snooze or a skip each runs
+ * for as many days as the budget's first-ring share allows, then re-rings one snooze length apart:
+ * today's live ladders first, then tomorrow's, each shared round-robin across habits within what is
+ * left of [BUDGET]. A check-in, a check-out, a snooze or a skip each runs
  * app code, which replans, so the plan anticipates none.
  *
  * Wording follows `NudgeVoice`: the voice from the last session day, the least recently shown title
@@ -97,11 +97,13 @@ object NudgePlan {
      * The ladder rings for [habits] from [nowMs] on, soonest first and at most [BUDGET] of them.
      *
      * Each habit's first rings are fixed: today's if today's ladder has not rung yet, and the band
-     * opening of each later day within [daysAhead]. What the budget has left goes to re-rings
-     * one per live ladder per round, in habit-id order, the last partial round soonest-next-ring
-     * first; so a ladder that runs out early (a long snooze, a late minute) leaves its share to the
-     * others. A ring already due starts one snooze length from now, as [NudgeEligibility.nextRingAt]
-     * arms it.
+     * opening of each later day within [daysAhead]. What the budget has left goes to today's
+     * re-rings, one per live ladder per round, in habit-id order, the last partial round
+     * soonest-next-ring first; so a ladder that runs out early (a long snooze, a late minute) leaves
+     * its share to the others. What is still left goes the same way to tomorrow's re-rings, whose
+     * first rings are fixed whenever [daysAhead] reaches two, so tomorrow keeps a ladder even when no
+     * code runs overnight. A ring already due starts one snooze length from now, as
+     * [NudgeEligibility.nextRingAt] arms it.
      *
      * Every ring of one habit's day carries that day's wording: today's rung wording when today's
      * ladder is already ringing, otherwise a fresh [NudgeVoice.word] pick that counts as shown at the
@@ -116,7 +118,9 @@ object NudgePlan {
         val days = daysAhead(habits.size)
         val ladders = habits.sortedBy { it.habitId }.map { ladderFor(it, today, nowMs, zone, days) }
         val fixed = ladders.flatMap { it.firstRings }
-        val chosen = (fixed + shareReRings(ladders, BUDGET - fixed.size))
+        val todays = shareReRings(ladders.map { it.todaysReRings }, BUDGET - fixed.size)
+        val tomorrows = shareReRings(ladders.map { it.tomorrowsReRings }, BUDGET - fixed.size - todays.size)
+        val chosen = (fixed + todays + tomorrows)
             .sortedWith(compareBy<Slot>({ it.fireAtMs }, { it.habit.habitId }))
             .take(BUDGET)
         val planned = chosen.toSet()
@@ -126,10 +130,10 @@ object NudgePlan {
         } else {
             emptyList()
         }
-        val todayCut = (fixed + ladders.flatMap { it.reRings })
-            .filter { it.date == today && it !in planned }
+        val cut = (fixed + ladders.flatMap { it.todaysReRings + it.tomorrowsReRings })
+            .filter { it !in planned }
             .map { it.fireAtMs }
-        val truncatedAtMs = (todayCut + tomorrowUnplanned).minOrNull()
+        val truncatedAtMs = (cut + tomorrowUnplanned).minOrNull()
         val worded = wordAll(chosen, today, copy)
         return RingPlan(chosen.map { worded.getValue(it) }, truncatedAtMs)
     }
@@ -137,8 +141,8 @@ object NudgePlan {
     /** A ring's instant before it is worded. Compared by identity, so two habits' rings never merge. */
     private class Slot(val habit: LadderHabit, val date: LocalDate, val fireAtMs: Long, val ring: NudgeDay.Ring)
 
-    /** One habit's fixed first rings and its live ladder's re-ring candidates, soonest first. */
-    private class Ladder(val firstRings: List<Slot>, val reRings: List<Slot>)
+    /** One habit's fixed first rings and its re-ring candidates for today and tomorrow, soonest first. */
+    private class Ladder(val firstRings: List<Slot>, val todaysReRings: List<Slot>, val tomorrowsReRings: List<Slot>)
 
     private fun ladderFor(habit: LadderHabit, today: LocalDate, nowMs: Long, zone: TimeZone, days: Int): Ladder {
         val facts = habit.today.copy(nowMillis = nowMs)
@@ -158,19 +162,21 @@ object NudgePlan {
             }
         }
         // A start is a re-ring candidate itself only when it is one (AGAIN); a FIRST start is fixed above.
-        val reRings = when {
-            start != null && !facts.heldByOtherSession -> {
-                val from = if (start.ring == NudgeDay.Ring.AGAIN) start.fireAtMs else start.fireAtMs + facts.snoozeMs
-                stepsWithin(habit, today, todaysBand, from, facts.snoozeMs)
-            }
-            days >= 2 -> {
-                val tomorrow = today.plus(1, DateTimeUnit.DAY)
-                val band = NudgeSchedule.bandOn(tomorrow, zone, facts.reminderMinute)
-                stepsWithin(habit, tomorrow, band, band.first + facts.snoozeMs, facts.snoozeMs)
-            }
-            else -> emptyList()
+        val todaysReRings = if (start != null && !facts.heldByOtherSession) {
+            val from = if (start.ring == NudgeDay.Ring.AGAIN) start.fireAtMs else start.fireAtMs + facts.snoozeMs
+            stepsWithin(habit, today, todaysBand, from, facts.snoozeMs)
+        } else {
+            emptyList()
         }
-        return Ladder(firstRings, reRings)
+        // Tomorrow's ladder follows tomorrow's first ring, which is planned only when days reach two.
+        val tomorrowsReRings = if (days >= 2) {
+            val tomorrow = today.plus(1, DateTimeUnit.DAY)
+            val band = NudgeSchedule.bandOn(tomorrow, zone, facts.reminderMinute)
+            stepsWithin(habit, tomorrow, band, band.first + facts.snoozeMs, facts.snoozeMs)
+        } else {
+            emptyList()
+        }
+        return Ladder(firstRings, todaysReRings, tomorrowsReRings)
     }
 
     /** Re-rings on [date] from [from] in [stepMs] steps, strictly inside [band]. */
@@ -186,19 +192,19 @@ object NudgePlan {
         .toList()
 
     /** Up to [budget] re-rings, one per ladder per round; a partial round goes soonest-next-ring first. */
-    private fun shareReRings(ladders: List<Ladder>, budget: Int): List<Slot> {
+    private fun shareReRings(ladders: List<List<Slot>>, budget: Int): List<Slot> {
         val next = IntArray(ladders.size)
         val taken = mutableListOf<Slot>()
         var left = budget
         while (left > 0) {
-            val open = ladders.indices.filter { next[it] < ladders[it].reRings.size }
+            val open = ladders.indices.filter { next[it] < ladders[it].size }
             if (open.isEmpty()) break
             val round = if (open.size <= left) {
                 open
             } else {
-                open.sortedBy { ladders[it].reRings[next[it]].fireAtMs }.take(left)
+                open.sortedBy { ladders[it][next[it]].fireAtMs }.take(left)
             }
-            round.forEach { taken += ladders[it].reRings[next[it]++] }
+            round.forEach { taken += ladders[it][next[it]++] }
             left -= round.size
         }
         return taken

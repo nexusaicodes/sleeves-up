@@ -101,6 +101,7 @@ fun HabitsScreen(
                         ?: resources.getString(R.string.habit_restored_time_moved_unnamed, time)
                 }
                 HabitsEvent.SaveMissing -> resources.getString(R.string.habit_save_missing)
+                HabitsEvent.SaveFailed -> resources.getString(R.string.habit_save_failed)
             }
             snackbarHostState.showSnackbar(message)
         }

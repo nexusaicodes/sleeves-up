@@ -282,6 +282,7 @@
     <string name="habit_restored_time_moved">استُعيدت عادة %1$s، وصار تذكيرها قرابة %2$s لأن عادة أخرى تشغل وقتها السابق.</string>
     <string name="habit_restored_time_moved_unnamed">استُعيدت العادة، وصار تذكيرها قرابة %1$s لأن عادة أخرى تشغل وقتها السابق.</string>
     <string name="habit_save_missing">لم تعد هذه العادة موجودة، فلم يُحفظ شيء</string>
+    <string name="habit_save_failed">تعذّر الحفظ. حاول مرة أخرى.</string>
     <string name="habit_switcher_cd">العادة: %1$s. تبديل العادة</string>
     <string name="habit_switch_locked">سجّل انصرافك من %1$s للتبديل أو لإدارة العادات</string>
     <string name="update_downloaded">إصدار جديد جاهز للتثبيت</string>

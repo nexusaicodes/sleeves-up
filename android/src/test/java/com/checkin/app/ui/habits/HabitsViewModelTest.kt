@@ -310,6 +310,28 @@ class HabitsViewModelTest {
     }
 
     @Test
+    fun `a restore that fails puts its moved time back and says so`() = runTest {
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        reminders.setReminderMinute(gym.uuid, 8 * 60)
+        habits.archive(gym.id)
+        val run = (habits.create("Run") as HabitEdit.Saved).habit
+        reminders.setReminderMinute(run.uuid, 8 * 60)
+        habitDao.failArchiveWrites = true
+        val viewModel = viewModel()
+        val events = mutableListOf<HabitsEvent>()
+        // Unconfined, so each event lands as it is sent: advanceUntilIdle does not wait on background work.
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
+
+        viewModel.restore(habitDao.byId(gym.id)!!)
+        advanceUntilIdle()
+
+        assertEquals(listOf<HabitsEvent>(HabitsEvent.SaveFailed), events)
+        assertTrue(habitDao.byId(gym.id)!!.archived)
+        assertEquals(8 * 60, reminders.reminderMinute(gym.uuid))
+        assertEquals(0, rearms)
+    }
+
+    @Test
     fun `restoring onto a free time keeps it and says nothing`() = runTest {
         val gym = (habits.create("Gym") as HabitEdit.Saved).habit
         reminders.setReminderMinute(gym.uuid, 8 * 60)

@@ -25,7 +25,7 @@ extension UNUserNotificationCenter: NotificationScheduling {
 
 /// The notification categories and actions the app registers once at launch. Every identifier and
 /// `userInfo` key here is frozen: a delivered notification carries them across an update, and the
-/// response that comes back is routed by them (`ReminderResponse.route`).
+/// response that comes back is routed by them (`NotificationResponseRoute.route`).
 enum NotificationKinds {
     /// The session reminder, with its Check Out action.
     static let sessionReminder = "SESSION_REMINDER"

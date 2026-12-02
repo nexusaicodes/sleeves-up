@@ -17,6 +17,7 @@ import com.checkin.app.notify.nudge.NudgeSchedule
 import com.checkin.app.notify.nudge.ReminderSettings
 import com.checkin.app.notify.nudge.ReminderSlot
 import com.checkin.app.notify.nudge.chooseReminder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -70,6 +71,9 @@ sealed interface HabitsEvent {
 
     /** The habit being saved no longer exists; nothing was written. */
     data object SaveMissing : HabitsEvent
+
+    /** A write failed; whatever it had moved was put back. */
+    data object SaveFailed : HabitsEvent
 }
 
 /**
@@ -215,16 +219,31 @@ class HabitsViewModel(
      * restored habit moves to the nearest free time **before** it is unarchived and the screen says
      * so ([HabitsEvent.RestoredTimeMoved]); moved after, `HabitSync`'s reconcile would keep the older
      * habit's minute, which is often the restored one's, and move the habit the user did not touch. A
-     * refused restore puts the old minute back, so an archived habit keeps the time it was put away with.
+     * refused or failed restore puts the old minute back, so an archived habit keeps the time it was
+     * put away with; a failed one says so ([HabitsEvent.SaveFailed]), as iOS does.
      */
+    @Suppress("TooGenericExceptionCaught")
     fun restore(habit: Habit) {
         viewModelScope.launch {
-            val slots = habits.activeHabits().map { ReminderSlot(it.uuid, reminderSettings.reminderMinute(it.uuid)) }
             val stored = reminderSettings.reminderMinute(habit.uuid)
-            val moved = NudgeSchedule.clashFor(stored, slots, habit.uuid)
-                ?.let { NudgeSchedule.freeMinute(stored, slots, habit.uuid) }
-            moved?.let { reminderSettings.setReminderMinute(habit.uuid, it) }
-            when (habits.restore(habit.id)) {
+            var moved: Int? = null
+            val result = try {
+                val slots = habits.activeHabits().map {
+                    ReminderSlot(it.uuid, reminderSettings.reminderMinute(it.uuid))
+                }
+                moved = NudgeSchedule.clashFor(stored, slots, habit.uuid)
+                    ?.let { NudgeSchedule.freeMinute(stored, slots, habit.uuid) }
+                moved?.let { reminderSettings.setReminderMinute(habit.uuid, it) }
+                habits.restore(habit.id)
+            } catch (e: CancellationException) {
+                moved?.let { reminderSettings.setReminderMinute(habit.uuid, stored) }
+                throw e
+            } catch (_: Exception) {
+                moved?.let { reminderSettings.setReminderMinute(habit.uuid, stored) }
+                eventChannel.send(HabitsEvent.SaveFailed)
+                return@launch
+            }
+            when (result) {
                 is HabitEdit.Saved -> {
                     if (moved != null) {
                         eventChannel.send(HabitsEvent.RestoredTimeMoved(habit.name, moved))

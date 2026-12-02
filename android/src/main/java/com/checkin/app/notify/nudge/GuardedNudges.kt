@@ -16,10 +16,12 @@ import kotlinx.coroutines.launch
  * has no handler.
  *
  * [runOnce], [rearm], [recordResponse] and [retireNow] are `NudgeDispatcher`'s, deferred because
- * building it over both databases can throw; then [armFallback] runs instead, so the checkpoint
- * alarm's chain never ends. Each is named apart from the member that calls it: a member call
- * resolves before a function-typed property's `invoke`, so a parameter sharing the member's name
- * would make the member call itself.
+ * building it over both databases can throw. A pass or re-arm that fails runs [armFallback] instead,
+ * so the checkpoint alarm's chain never ends. A response that fails arms nothing: the alarm in place
+ * was armed from a good read, and an answer that was not recorded changed nothing it was derived
+ * from, so the fallback, which knows less, would only replace it. Each is named apart from the
+ * member that calls it: a member call resolves before a function-typed property's `invoke`, so a
+ * parameter sharing the member's name would make the member call itself.
  *
  * **Nothing runs, responds or is armed while [firstRunPending]**: the launch-time notification ask
  * is still owed and the permission is not held, so a post would be refused for want of a permission
@@ -41,17 +43,17 @@ class GuardedNudges(
 ) : NudgeResponses {
 
     /** One dispatcher pass, for the checkpoint receiver and the hourly worker. */
-    suspend fun runPass() = guarded(runOnce)
+    suspend fun runPass() = guarded(call = runOnce)
 
     /** Re-arms the checkpoint alarm from the current habits, times, rings and responses. */
-    suspend fun rearmNow() = guarded(rearm)
+    suspend fun rearmNow() = guarded(call = rearm)
 
     /**
      * Records [response] to [habitUuid]'s reminder for the ring of [day] (`yyyy-MM-dd`, or null for a
      * tap), then clears it and re-arms; see `NudgeDispatcher.respond`.
      */
     suspend fun respond(habitUuid: String, response: NudgeResponse, day: String?) =
-        guarded { recordResponse(habitUuid, response, day) }
+        guarded(fallBack = false) { recordResponse(habitUuid, response, day) }
 
     /**
      * Retires [habit]'s reminder at once, on the caller's thread, so it is gone before the gate the
@@ -78,14 +80,14 @@ class GuardedNudges(
     }
 
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private suspend fun guarded(call: suspend () -> Unit) {
+    private suspend fun guarded(fallBack: Boolean = true, call: suspend () -> Unit) {
         if (firstRunPending()) return
         try {
             call()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            armFallback()
+            if (fallBack) armFallback()
         }
     }
 }
