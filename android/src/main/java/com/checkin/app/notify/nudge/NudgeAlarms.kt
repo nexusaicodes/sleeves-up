@@ -8,8 +8,8 @@ import kotlinx.datetime.toKotlinTimeZone
 import java.time.ZoneId
 
 /**
- * The single wake-up that carries every habit's check-in nudge: one alarm, set for the instant
- * [NudgeEligibility.nextAlarmAcross] names — the soonest any habit is due.
+ * The single wake-up that carries every habit's reminder rings: one alarm, set for the instant
+ * [NudgeEligibility.nextRingAcross] names — the soonest any habit's first ring or re-ring is due.
  *
  * **This exists because a periodic worker could not do the job.** [NudgeWorker] asks its question at
  * whatever moment it happens to run, and an app the user is not opening drops through Android's
@@ -18,17 +18,22 @@ import java.time.ZoneId
  * fires again, and the failure is self-reinforcing: the user this feature exists for is precisely the one
  * whose worker has stopped running. A time-of-day trigger needs a time-of-day primitive.
  *
- * Inexact, for the reasons set out on [com.checkin.app.session.SessionAlarms] — and with more room
- * to spare here, since encouragement has no deadline at all.
+ * Inexact, for the reasons set out on [com.checkin.app.session.SessionAlarms]. An allow-while-idle
+ * alarm may land up to three quarters of its futurity late, capped at an hour, and fires at most
+ * about seven times an hour in Doze; the standby buckets allow fewer still on battery (working 10,
+ * frequent 2, rare 1 an hour, restricted 1 a day). That is why no snooze length is under ten minutes
+ * and why copy naming the interval says "about every". The ladder spaces each ring from when the
+ * last one actually rang, so a late delivery never makes the next ones burst.
  *
  * **Deliberately stateless, unlike [com.checkin.app.session.SessionAlarms].** That seam persists its
  * armed instants because they are derived from a session and cannot be recomputed without it. The
- * next nudge instant is derivable from now, the chosen times and the day's sends, so there is nothing
- * to store and nothing to reconcile against `AlarmManager` (which cannot be asked what is still set).
+ * next ring is derivable from now, the chosen times, the record and the day's rings and responses,
+ * so there is nothing to store and nothing to reconcile against `AlarmManager` (which cannot be asked
+ * what is still set).
  *
  * **This seam only sets an instant; [NudgeDispatcher] decides it.** The alarm is one `PendingIntent`,
- * so whatever arms last wins, and a caller arming a plain band opening would replace a retry the gap
- * was holding or skip a band that is open but unsent. Arming sites therefore go through
+ * so whatever arms last wins, and a caller arming a plain band opening would replace a re-ring or a
+ * snoozed ring, or skip a band that is open but unrung. Arming sites therefore go through
  * [NudgeDispatcher] — via `GuardedNudges.runPass` and `GuardedNudges.rearmNow`, which fall back
  * to [armFallback] when the dispatcher cannot be built — never through [arm] directly.
  */
@@ -38,7 +43,7 @@ interface NudgeAlarms {
 }
 
 /**
- * What to arm when the habits or the day's sends cannot be read: the next opening of the earliest
+ * What to arm when the habits or the day's rings cannot be read: the next opening of the earliest
  * band any habit could have. It needs no database — the times are prefs — and waking early costs
  * one pass, which re-arms from the real state if it can read it, where waking late costs a reminder.
  */

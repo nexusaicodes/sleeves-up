@@ -5,16 +5,15 @@ import com.checkin.app.util.MILLIS_PER_MINUTE
 /**
  * How often a habit reminder may ring. Its own file because this is what anyone tuning reminder
  * cadence is looking for, and the three files they would try first — [NudgeEligibility], which reads
- * these values but does not own them, [NudgeSchedule], which owns the bands, and the Android app's
- * `NudgeCatalog`, which owns the copy — are all dead ends.
+ * the snooze length through [NudgeFacts] but does not own it, [NudgeSchedule], which owns the bands,
+ * and the Android app's `NudgeCatalog`, which owns the copy — are all dead ends.
  *
  * The ladder rules ([NudgeDay]) take only the snooze length from here: one interval for a snooze, a
- * swipe or Clear, and a ring left alone alike. The gap and the due-now delay belong to the once-a-day rules.
- *
- * Under the once-a-day rules frequency is bounded two ways and the band is **not** one of them: this
- * object holds the gap, and [NudgeSnapshot.spentToday] is the other — one nudge per habit per day.
- * **There is no daily cap across habits**, deliberately: a user with four habits asked for four
- * reminders, and a cap would decide on their behalf which habits go unmentioned.
+ * swipe or Clear, and a ring left alone alike. **There is no daily cap across habits**, deliberately:
+ * a user with four habits asked for four reminders, and a cap would decide on their behalf which
+ * habits go unmentioned. Nor is there a gap between habits: no two active habits share a reminder
+ * minute ([NudgeSchedule.clashFor]). The gap and the due-now delay below belong to iOS's once-a-day
+ * plan, [NudgePlan.plan], alone.
  */
 object NudgeConfig {
     /**
@@ -35,8 +34,8 @@ object NudgeConfig {
     fun snoozeMinutes(stored: Int): Int = if (stored in SNOOZE_MINUTES) stored else DEFAULT_SNOOZE_MINUTES
 
     /**
-     * The once-a-day rules' minimum spacing between two nudges, **whichever habits they belong to**,
-     * read by [NudgeEligibility]'s once-a-day rules and by [NudgePlan.plan].
+     * The once-a-day plan's minimum spacing between two nudges, **whichever habits they belong to**,
+     * read only by [NudgePlan.plan].
      *
      * Global rather than per habit, because per habit it would bound nothing: each habit sends once
      * a day anyway. What it stops is two habits with the same time — or one whose inexact alarm
@@ -51,8 +50,8 @@ object NudgeConfig {
     const val MIN_GAP_MS = 90L * MILLIS_PER_MINUTE
 
     /**
-     * How long the once-a-day alarm waits when the nudge it is armed for is already due, read by
-     * [NudgeEligibility]'s once-a-day rules and by [NudgePlan.plan].
+     * How long the once-a-day plan waits when the nudge it plans is already due, read only by
+     * [NudgePlan.plan].
      *
      * Only an arm made off the back of something else lands on a due nudge: a process start, a new
      * reminder time, a pass that threw. The commonest of those is the user opening the app, and firing

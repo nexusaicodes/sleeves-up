@@ -73,8 +73,8 @@ class FakeCheckInSessionDao : CheckInSessionDao {
     override suspend fun getSessionById(sessionId: Long): CheckInSession? =
         store.value.firstOrNull { it.id == sessionId }
 
-    override suspend fun getSessionsByDate(habitId: Long, dateKey: String): List<CheckInSession> =
-        store.value.filter { it.habitId == habitId && it.dateKey == dateKey }
+    override suspend fun getSessionsOnDay(dateKey: String): List<CheckInSession> =
+        store.value.filter { it.dateKey == dateKey }.sortedBy { it.startedAt }
 
     override fun getSessionsByDateFlow(habitId: Long, dateKey: String): Flow<List<CheckInSession>> =
         store.map { list -> list.filter { it.habitId == habitId && it.dateKey == dateKey } }

@@ -18,8 +18,8 @@ data class ReminderSlot(val habitUuid: String, val minute: Int)
  * When a habit's reminder may ring, the pure maths for finding the next instant, and the rule that
  * no two active habits share a minute.
  *
- * This is the single source of truth for "when is a habit's band", read by [NudgeEligibility] both to
- * decide whether the current minute is inside one and to work out when the alarm should next fire.
+ * This is the single source of truth for "when is a habit's band", read by [NudgeDay] to decide
+ * where a habit's day stands and by [NudgeEligibility] to work out when the alarm should next fire.
  * Two copies of these times is how the alarm and the rule would come to disagree — the alarm firing
  * at an instant the rule then declines to act on, which is silence with nothing to point at.
  *
@@ -57,17 +57,12 @@ object NudgeSchedule {
     fun clampMinute(minute: Int): Int = minute.coerceIn(minuteRange)
 
     /**
-     * Whether the local [minuteOfDay] is inside the band of a habit reminded at [reminderMinute]: the
-     * band [bandOn] spans, read by minute for the once-a-day rules.
-     */
-    fun inBand(minuteOfDay: Int, reminderMinute: Int): Boolean = minuteOfDay >= reminderMinute
-
-    /**
      * The next band opening strictly after [fromMs] — today's if it is still ahead, otherwise
      * tomorrow's.
      *
-     * This is the fallback arm, used only when the state [NudgeEligibility.nextEligibleAt] needs
-     * cannot be read: it knows nothing of what was sent, so it skips a band that is open but unsent.
+     * This is the fallback arm, used only when the state [NudgeEligibility.nextRingAt] needs cannot
+     * be read: it knows nothing of what has rung, so it aims at a first ring only and skips a band
+     * that is open but unrung, along with every re-ring.
      * Strictly after, so it can never re-arm the instant that just fired and spin. It reads the
      * instants off [bandOn], so the fallback and the rules cannot disagree about where a band opens.
      */

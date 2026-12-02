@@ -7,6 +7,8 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
 import com.checkin.app.R
+import com.checkin.app.notify.nudge.NudgeResponse
+import com.checkin.app.notify.nudge.NudgeResponseReceiver
 
 /**
  * Turns a [NotificationSpec] into a platform [Notification] — the one place that decides how any of
@@ -30,7 +32,8 @@ class NotificationFactory(private val context: Context) {
             .setOngoing(spec.ongoing)
             .setSilent(spec.silent)
             // Always false, so the app decides when a notification leaves the tray. Whoever handles
-            // a tap cancels it explicitly — `PostedNudges.retire` for a nudge, the service for the
+            // a tap or an answer cancels it explicitly — `PostedNudges.retire` for a habit reminder's
+            // tap, `NudgeResponseReceiver` for its Snooze and Skip today, the service for the session
             // reminder — which keeps that cancel in one place per notification instead of splitting
             // it between the platform and the handler.
             .setAutoCancel(false)
@@ -51,12 +54,23 @@ class NotificationFactory(private val context: Context) {
         }
 
         spec.actions.forEachIndexed { index, action ->
-            builder.addAction(
-                action.iconRes,
-                action.label,
-                launchIntent(actionRequestCode(spec.id, index), action.launchExtra),
-            )
+            val intent = when (action) {
+                is NotificationAction.Launch -> launchIntent(actionRequestCode(spec.id, index), action.launchExtra)
+                is NotificationAction.SameAsTap -> contentIntent(spec)
+                is NotificationAction.Respond -> responseIntent(action.response, spec)
+            }
+            builder.addAction(action.iconRes, action.label, intent)
         }
+
+        // The very PendingIntent the Snooze action sends, so a swipe and Clear all are a snooze. Also
+        // sent when the timeout below removes the notification, at midnight — the day guard in
+        // `NudgeDispatcher.respond` drops that one.
+        spec.deleteResponse?.let { builder.setDeleteIntent(responseIntent(it, spec)) }
+        spec.timeoutAfterMs?.takeIf { it > 0 }?.let(builder::setTimeoutAfter)
+        spec.category?.let(builder::setCategory)
+        // Never `setOnlyAlertOnce`: a habit reminder's re-ring replaces it in place under the same id
+        // and must alert again. Never a full-screen intent or `CATEGORY_ALARM` either: a reminder is
+        // an ordinary notification on an inexact schedule, not a system alarm.
 
         return builder.build()
     }
@@ -93,6 +107,35 @@ class NotificationFactory(private val context: Context) {
         )
     }
 
+    /**
+     * A broadcast to [NudgeResponseReceiver] answering [spec]'s habit reminder with [response]. Every
+     * habit's Snooze shares [NUDGE_SNOOZE_REQUEST_CODE] and every Skip today [NUDGE_SKIP_REQUEST_CODE];
+     * the intent identifier `<uuid>/<yyyy-MM-dd>` tells habits and days apart, since `PendingIntent`
+     * equality compares it. No data URI: an explicit intent carrying data would not match the
+     * receiver's data-less filter under strict intent matching. The day in the identity also keeps
+     * `FLAG_UPDATE_CURRENT` from handing yesterday's tray entry today's extras.
+     */
+    private fun responseIntent(response: NudgeResponse, spec: NotificationSpec): PendingIntent {
+        val uuid = requireNotNull(spec.launchHabitUuid) { "a response needs the habit it answers" }
+        val day = requireNotNull(spec.responseDay) { "a response needs the day it answers" }
+        val intent = Intent(context, NudgeResponseReceiver::class.java)
+            .setAction(NudgeResponseReceiver.actionFor(response))
+            .setIdentifier("$uuid/$day")
+            .putExtra(NudgeResponseReceiver.EXTRA_HABIT_UUID, uuid)
+            .putExtra(NudgeResponseReceiver.EXTRA_DAY, day)
+        return PendingIntent.getBroadcast(
+            context,
+            responseRequestCode(response),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun responseRequestCode(response: NudgeResponse): Int = when (response) {
+        NudgeResponse.SNOOZE -> NUDGE_SNOOZE_REQUEST_CODE
+        NudgeResponse.SKIP -> NUDGE_SKIP_REQUEST_CODE
+    }
+
     private fun contentRequestCode(notificationId: Int): Int = CONTENT_REQUEST_BASE + notificationId
 
     private fun actionRequestCode(notificationId: Int, index: Int): Int =
@@ -114,11 +157,24 @@ class NotificationFactory(private val context: Context) {
          */
         const val ACTION_REQUEST_BASE = 10_000
 
-        /** Actions per notification the request-code scheme has room for. Android shows three. */
+        /**
+         * Actions per notification the request-code scheme has room for. Android shows three. A habit
+         * reminder never takes a [NotificationAction.Launch]: its ids in the 100_000s times this land
+         * past every band, in codes [NotificationIds] does not allocate.
+         */
         const val MAX_ACTIONS = 8
 
-        /** Every habit's nudge tap; listed with the other bands in [NotificationIds]. */
+        /**
+         * Every habit's reminder tap, and its Check In action, which is the same PendingIntent; listed
+         * with the other bands in [NotificationIds].
+         */
         const val NUDGE_TAP_REQUEST_CODE = 30_000
+
+        /** Every habit's Snooze and its delete intent, told apart by intent identifier. */
+        const val NUDGE_SNOOZE_REQUEST_CODE = 30_001
+
+        /** Every habit's Skip today, told apart by intent identifier. */
+        const val NUDGE_SKIP_REQUEST_CODE = 30_002
 
         /** The scheme exists only to make each habit's tap intent distinct; nothing resolves it. */
         const val NUDGE_TAP_URI_PREFIX = "checkin://nudge/"

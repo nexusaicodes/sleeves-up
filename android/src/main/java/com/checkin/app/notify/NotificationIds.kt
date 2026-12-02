@@ -24,16 +24,22 @@ import com.checkin.app.notify.nudge.Nudge
  * | 10_000+ | `NotificationFactory.ACTION_REQUEST_BASE` | its action buttons, `MAX_ACTIONS` apiece |
  * | 20_000, 20_001 | `session.SessionAlarms` | the session reminder and the day boundary |
  * | 20_010 | `notify.nudge.NudgeAlarms` | the nudge checkpoint |
- * | 30_000 | `NotificationFactory.NUDGE_TAP_REQUEST_CODE` | every habit's nudge tap target |
+ * | 30_000 | `NotificationFactory.NUDGE_TAP_REQUEST_CODE` | every habit's nudge tap target and its Check In action |
+ * | 30_001 | `NotificationFactory.NUDGE_SNOOZE_REQUEST_CODE` | every habit's Snooze and delete intent, by identifier |
+ * | 30_002 | `NotificationFactory.NUDGE_SKIP_REQUEST_CODE` | every habit's Skip today, by identifier |
  * | 40_000 | `widget.WidgetViews.TAP_REQUEST_CODE` | the home-screen widget's button, every face |
  *
  * The nudge tap is one code for every habit, told apart by its intent's data URI
  * (`checkin://nudge/<uuid>`) rather than by a code apiece: `PendingIntent` equality ignores extras
  * but not data, and a code per habit would be a band with no upper bound. Its content code would
  * otherwise come from the 1_000 band off a nudge id in the 100_000s — landing it in no band at all.
+ * Its two answers are broadcasts, told apart by intent identifier (`<uuid>/<yyyy-MM-dd>`) instead,
+ * since an explicit intent carrying a data URI would not match their receiver's data-less filter.
+ * For the same reason no habit reminder action may come from the 10_000+ band: `id × MAX_ACTIONS`
+ * off a nudge id leaves it.
  *
  * **The values are frozen**, for the same reason the ids are. A new sender takes a fresh band
- * and adds a row here. The three bases live in `NotificationFactory`'s private companion, so the
+ * and adds a row here. The factory's codes live in its private companion, so the
  * numbers are restated above rather than linked — this table is the readable copy.
  *
  * For how the two `notify` packages divide up, see the tree map in [Notifier].
@@ -56,7 +62,10 @@ object NotificationIds {
      */
     const val HABIT_NUDGE_BASE = 100_000
 
-    /** Ids per habit. One is used today; the rest are room for a second nudge without a re-cut. */
+    /**
+     * Ids per habit. Slot 0 is used today, and every ring of a habit's day replaces it in place; the
+     * rest are room for a second nudge without a re-cut.
+     */
     const val HABIT_NUDGE_SLOTS = 4
 
     /**
@@ -72,9 +81,9 @@ object NotificationIds {
     /**
      * Ids earlier builds posted nudges under and nothing posts under now: v3.0's three checkpoints,
      * all about the single record such an install had. Never reused, since a new notification on one
-     * would replace a stale one still in an updated install's tray rather than sit beside it; still
-     * cancelled by `PostedNudges.retire`, so that stale one clears at the next check-in like any
-     * other. Append, never replace.
+     * would replace a stale one still in an updated install's tray rather than sit beside it.
+     * Reserved only: nothing posts or cancels under them, since an update empties the app's tray.
+     * Append, never replace.
      */
     val RETIRED_NUDGES: List<Int> = listOf(10, 11, 12)
 }

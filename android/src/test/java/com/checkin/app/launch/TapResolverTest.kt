@@ -11,7 +11,7 @@ import com.checkin.app.launch.TapResolver
 import com.checkin.app.testing.FakeAppStateDao
 import com.checkin.app.testing.FakeCheckInSessionDao
 import com.checkin.app.testing.FakeHabitDao
-import com.checkin.app.testing.FakePostedNudges
+import com.checkin.app.testing.FakeNudgeResponses
 import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.open
 import com.checkin.app.ui.presence.PresenceCheckSignal
@@ -29,7 +29,7 @@ import kotlin.coroutines.EmptyCoroutineContext
 /**
  * What a tap from outside the app does to the rows and the signal, in order. [TapRouting][com.checkin.app.launch.TapRouting]
  * is tested alone in `TapRoutingTest`; this pins what is done with its answer: the reads before the
- * retire, the select before the raise, and that a failure raises and writes nothing.
+ * reminder's snooze, the select before the raise, and that a failure raises and writes nothing.
  *
  * The signal is process-global, so every test clears it afterwards.
  */
@@ -43,7 +43,7 @@ class TapResolverTest {
     private var uuids = 0
     private val habits = HabitRepository(habitDao, appState, sessionDao, time) { "uuid-${++uuids}" }
     private val sessions = CheckInRepository(sessionDao, time)
-    private val nudges = FakePostedNudges()
+    private val responses = FakeNudgeResponses()
     private val notices = RecordingNotices()
 
     @After
@@ -53,29 +53,20 @@ class TapResolverTest {
     }
 
     private fun resolver(scope: CoroutineScope, sessions: CheckInRepository = this.sessions) =
-        TapResolver(habits, sessions, nudges, time, scope, notices, EmptyCoroutineContext)
+        TapResolver(habits, sessions, responses, time, scope, notices, EmptyCoroutineContext)
 
     private suspend fun create(name: String) = (habits.create(name) as HabitEdit.Saved).habit
 
     @Test
-    fun `a nudge tap retires the nudge, selects its habit and raises its gate`() = runTest {
+    fun `a nudge tap snoozes the reminder, selects its habit and raises its gate`() = runTest {
         val gym = create("Gym")
 
         resolver(this).nudgeTapped(gym.uuid)
         advanceUntilIdle()
 
-        assertEquals(listOf(gym.id), nudges.retired)
+        assertEquals(listOf(gym.uuid), responses.tapped)
         assertEquals(gym.id, appState.selected.value)
         assertEquals(PresenceCheckSignal.Request(Reason.CHECK_IN, gym.id), PresenceCheckSignal.request.value)
-    }
-
-    @Test
-    fun `a nudge with no habit uuid is about the seed habit`() = runTest {
-        resolver(this).nudgeTapped(habitUuid = null)
-        advanceUntilIdle()
-
-        assertEquals(listOf(Habit.SEED_ID), nudges.retired)
-        assertEquals(PresenceCheckSignal.Request(Reason.CHECK_IN, Habit.SEED_ID), PresenceCheckSignal.request.value)
     }
 
     @Test
@@ -83,7 +74,7 @@ class TapResolverTest {
         resolver(this).nudgeTapped("orphaned-uuid")
         advanceUntilIdle()
 
-        assertTrue(nudges.retired.isEmpty())
+        assertTrue(responses.tapped.isEmpty())
         assertEquals(Reason.NONE, PresenceCheckSignal.request.value.reason)
         assertTrue(notices.events.isEmpty())
     }
@@ -96,8 +87,8 @@ class TapResolverTest {
         resolver(this).nudgeTapped(gym.uuid)
         advanceUntilIdle()
 
-        // The nudge has still served its purpose, so it is retired.
-        assertEquals(listOf(gym.id), nudges.retired)
+        // The reminder has still served its purpose, so the tap is recorded as a snooze and retires it.
+        assertEquals(listOf(gym.uuid), responses.tapped)
         assertEquals(listOf("running:Seed"), notices.events)
         assertEquals(Reason.NONE, PresenceCheckSignal.request.value.reason)
     }
@@ -106,10 +97,10 @@ class TapResolverTest {
     fun `a failed read leaves the nudge posted and raises nothing`() = runTest {
         val failing = CheckInRepository(ThrowingActiveSessionDao(sessionDao), time)
 
-        resolver(this, sessions = failing).nudgeTapped(habitUuid = null)
+        resolver(this, sessions = failing).nudgeTapped(FakeHabitDao.SEED_UUID)
         advanceUntilIdle()
 
-        assertTrue(nudges.retired.isEmpty())
+        assertTrue(responses.tapped.isEmpty())
         assertEquals(listOf("not-resolved"), notices.events)
         assertEquals(Reason.NONE, PresenceCheckSignal.request.value.reason)
         assertEquals(0, PresenceCheckSignal.resolvingTaps.value)
@@ -180,7 +171,15 @@ class TapResolverTest {
         val racingHabits = HabitRepository(habitDao, appState, racing, time) { "uuid-${++uuids}" }
         sessions.open(Habit.SEED_ID)
 
-        TapResolver(racingHabits, CheckInRepository(racing, time), nudges, time, this, notices, EmptyCoroutineContext)
+        TapResolver(
+            racingHabits,
+            CheckInRepository(racing, time),
+            responses,
+            time,
+            this,
+            notices,
+            EmptyCoroutineContext,
+        )
             .nudgeTapped(gym.uuid)
         advanceUntilIdle()
 

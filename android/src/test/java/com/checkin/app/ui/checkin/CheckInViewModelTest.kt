@@ -49,6 +49,7 @@ class CheckInViewModelTest {
         alarms: FakeSessionAlarms = FakeSessionAlarms(),
         habitDao: FakeHabitDao = FakeHabitDao(),
         appState: FakeAppStateDao = FakeAppStateDao(),
+        onRearm: () -> Unit = {},
     ): CheckInViewModel {
         val repo = CheckInRepository(dao, time)
         val habits = HabitRepository(habitDao, appState, dao, time)
@@ -68,6 +69,7 @@ class CheckInViewModelTest {
             serviceController = service,
             lifecycle = reminder,
             postedNudges = nudges,
+            rearmHabitReminders = onRearm,
             scope = CoroutineScope(Dispatchers.Main),
             onCheckedOut = { raiseCheckOutCelebration(repo, habits, it, time.nowMillis()) },
         )
@@ -191,17 +193,20 @@ class CheckInViewModelTest {
     /**
      * Every check-in retires the posted nudges, not just the one a notification tap opened. Nothing
      * the app posts is `autoCancel`, so a nudge left in the tray sends the user back through the
-     * full presence gate only to reach a session that is already open.
+     * full presence gate only to reach a session that is already open. The re-arm is what holds every
+     * other habit's re-rings on the commonest check-in route.
      */
     @Test
-    fun `an in-app check-in retires any posted nudge`() = runTest {
+    fun `an in-app check-in retires any posted nudge and re-arms habit reminders`() = runTest {
         val dao = FakeCheckInSessionDao()
         val nudges = FakePostedNudges()
+        var rearms = 0
         val viewModel = buildViewModel(
             dao,
             FakeServiceController(),
             FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)),
             nudges,
+            onRearm = { rearms++ },
         )
 
         backgroundScope.launch { viewModel.uiState.collect {} }
@@ -210,6 +215,7 @@ class CheckInViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(Habit.SEED_ID), nudges.retired)
+        assertEquals(1, rearms)
     }
 
     /** The button names the habit it writes to, and the check-in lands on that habit. */

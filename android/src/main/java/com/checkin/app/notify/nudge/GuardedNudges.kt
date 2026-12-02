@@ -1,5 +1,6 @@
 package com.checkin.app.notify.nudge
 
+import com.checkin.app.data.local.Habit
 import com.checkin.app.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -10,34 +11,59 @@ import kotlinx.coroutines.launch
  * calls this, never the dispatcher.
  *
  * The fire-and-forget entry points to the nudge layer: the receiver and worker run a pass, the
- * habits collector and time choosers re-arm. Each **never throws except to cancel** — callers launch
- * on the application scope, which has no handler.
+ * habits collector, time choosers and session writers re-arm, and a reminder's answers and taps
+ * respond. Each **never throws except to cancel** — callers launch on the application scope, which
+ * has no handler.
  *
- * [runOnce] and [rearm] are `NudgeDispatcher`'s, deferred because building it over both databases
- * can throw; then [armFallback] runs instead, so the checkpoint alarm's chain never ends.
+ * [runOnce], [rearm], [recordResponse] and [retireNow] are `NudgeDispatcher`'s, deferred because
+ * building it over both databases can throw; then [armFallback] runs instead, so the checkpoint
+ * alarm's chain never ends. Each is named apart from the member that calls it: a member call
+ * resolves before a function-typed property's `invoke`, so a parameter sharing the member's name
+ * would make the member call itself.
  *
- * **Nothing runs and nothing is armed while [firstRunPending]**: the launch-time notification ask is
- * still owed and the permission is not held, so a post would be refused for want of a permission
- * never asked, and the refusal recorded, spending the habit's day under the tour. Below API 33 there
- * is nothing to ask and it never holds. First run's end calls [launchRearm], which starts the chain.
+ * **Nothing runs, responds or is armed while [firstRunPending]**: the launch-time notification ask
+ * is still owed and the permission is not held, so a post would be refused for want of a permission
+ * never asked, and the refusal recorded, ending the habit's ladder for the day under the tour. Below
+ * API 33 there is nothing to ask and it never holds. First run's end calls [launchRearm], which
+ * starts the chain.
  */
+@Suppress("LongParameterList") // One seam per parameter; GuardedNudgesTest fakes each on its own.
 class GuardedNudges(
     private val runOnce: suspend () -> Unit,
     private val rearm: suspend () -> Unit,
+    private val recordResponse: suspend (habitUuid: String, response: NudgeResponse, day: String?) -> Unit,
+    private val retireNow: (habitId: Long) -> Unit,
     private val alarms: NudgeAlarms,
     private val reminderSettings: ReminderSettings,
     private val timeSource: TimeSource,
     private val scope: CoroutineScope,
     private val firstRunPending: () -> Boolean,
-) {
+) : NudgeResponses {
 
     /** One dispatcher pass, for the checkpoint receiver and the hourly worker. */
     suspend fun runPass() = guarded(runOnce)
 
-    /** Re-arms the checkpoint alarm from the current habits, times and sends. */
+    /** Re-arms the checkpoint alarm from the current habits, times, rings and responses. */
     suspend fun rearmNow() = guarded(rearm)
 
-    /** Launches [rearmNow]; what every time chooser hands to `chooseReminderTime`. */
+    /**
+     * Records [response] to [habitUuid]'s reminder for the ring of [day] (`yyyy-MM-dd`, or null for a
+     * tap), then clears it and re-arms; see `NudgeDispatcher.respond`.
+     */
+    suspend fun respond(habitUuid: String, response: NudgeResponse, day: String?) =
+        guarded { recordResponse(habitUuid, response, day) }
+
+    /**
+     * Retires [habit]'s reminder at once, on the caller's thread, so it is gone before the gate the
+     * tap opens; the snooze is recorded on the application scope. Cancelling a posted notification
+     * needs no permission, so the retire is not gated on [firstRunPending]; the record is.
+     */
+    override fun tapped(habit: Habit) {
+        runCatching { retireNow(habit.id) }
+        scope.launch { respond(habit.uuid, NudgeResponse.SNOOZE, null) }
+    }
+
+    /** Launches [rearmNow]; what every time chooser hands to `chooseReminderTime`, and every session writer calls. */
     fun launchRearm() {
         scope.launch { rearmNow() }
     }

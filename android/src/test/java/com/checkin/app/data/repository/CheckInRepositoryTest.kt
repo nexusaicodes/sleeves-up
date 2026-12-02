@@ -292,8 +292,17 @@ class CheckInRepositoryTest {
     fun `a day's sessions never include another habit's`() = runBlocking {
         val repo = twoHabitRepository()
 
-        assertEquals(listOf(GYM), repo.getSessionsByDate(GYM, "2026-06-10").map { it.habitId })
+        assertEquals(listOf(GYM), repo.sessionsForDateFlow(GYM, "2026-06-10").first().map { it.habitId })
         assertEquals(listOf(WRITING), repo.sessionsForDateFlow(WRITING, "2026-06-10").first().map { it.habitId })
+    }
+
+    /** The one record read that spans habits on purpose: reminder scheduling asks which habits are done today. */
+    @Test
+    fun `sessionsOn reads every habit's rows for the day and no other day's`() = runBlocking {
+        val repo = twoHabitRepository()
+
+        assertEquals(setOf(GYM, WRITING), repo.sessionsOn(LocalDate.of(2026, 6, 10)).map { it.habitId }.toSet())
+        assertEquals(listOf(WRITING), repo.sessionsOn(LocalDate.of(2026, 6, 12)).map { it.habitId })
     }
 
     @Test

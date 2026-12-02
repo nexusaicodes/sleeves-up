@@ -53,6 +53,32 @@ class NudgeCopyRulesTest {
         }
     }
 
+    /**
+     * The words around the reminder are held to the same rules as its lines: an action label or a
+     * channel description that counted, hurried or said "again" would carry the verdict the lines
+     * leave out. Skip today is neutral, never destructive, and a description states no cadence,
+     * since the snooze length is per habit and delivery is inexact.
+     */
+    @Test
+    fun `the reminder's actions and channel descriptions ship in both languages and follow the rules`() {
+        mapOf("values" to BANNED_EN, "values-ar" to BANNED_AR).forEach { (dir, banned) ->
+            val strings = ShippedPatterns.strings(dir)
+            SURROUNDING_NAMES.forEach { name ->
+                val text = strings[name]
+                assertTrue("$dir/$name is missing", !text.isNullOrBlank())
+                val line = text.orEmpty().replace("%1\$s", "")
+                assertFalse("$dir/$name: \"$line\"", banned.containsMatchIn(line))
+                assertFalse("$dir/$name has a digit", line.any { it.isDigit() })
+            }
+            val skip = strings.getValue("nudge_action_skip_today")
+            assertFalse("$dir skip reads as destructive: \"$skip\"", DESTRUCTIVE.containsMatchIn(skip))
+            listOf("habit_channel_description", "nudge_channel_description").forEach { name ->
+                val text = strings.getValue(name)
+                assertFalse("$dir/$name states a cadence: \"$text\"", CADENCE.containsMatchIn(text))
+            }
+        }
+    }
+
     private companion object {
         const val VOICES = 3
         const val TITLES = 4
@@ -74,5 +100,17 @@ class NudgeCopyRulesTest {
         )
 
         val BANNED_AR = Regex("هدف|سلسلة|أمس|البارحة|مرة أخرى|ساعة|ساعات|صورة|أسرع|!")
+
+        /** The words beside the lines: the two background actions and both channel descriptions. */
+        val SURROUNDING_NAMES = listOf(
+            "nudge_action_snooze",
+            "nudge_action_skip_today",
+            "habit_channel_description",
+            "nudge_channel_description",
+        )
+
+        val DESTRUCTIVE = Regex("\\b(delete|remove|clear|dismiss|forever)\\b|حذف|إزالة|مسح", RegexOption.IGNORE_CASE)
+
+        val CADENCE = Regex("\\bonce\\b|مرة واحدة", RegexOption.IGNORE_CASE)
     }
 }

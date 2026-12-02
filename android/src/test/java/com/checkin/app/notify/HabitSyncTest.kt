@@ -32,8 +32,17 @@ class HabitSyncTest {
     private fun habit(id: Long, archived: Boolean = false) =
         Habit(id = id, uuid = "uuid-$id", name = "H$id", archived = archived, createdAt = 0L, channelId = "c$id")
 
-    private fun coordinator(scope: kotlinx.coroutines.CoroutineScope) =
-        GuardedNudges({}, { events += "rearm:${settings.active}" }, alarms, settings, time, scope) { false }
+    private fun coordinator(scope: kotlinx.coroutines.CoroutineScope) = GuardedNudges(
+        runOnce = {},
+        rearm = { events += "rearm:${settings.active}" },
+        recordResponse = { _, _, _ -> },
+        retireNow = {},
+        alarms = alarms,
+        reminderSettings = settings,
+        timeSource = time,
+        scope = scope,
+        firstRunPending = { false },
+    )
 
     @Test
     fun `each emission syncs channels, stores the active set, then re-arms`() = runTest(UnconfinedTestDispatcher()) {

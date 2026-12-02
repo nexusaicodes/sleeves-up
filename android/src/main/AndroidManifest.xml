@@ -87,16 +87,31 @@
             </intent-filter>
         </receiver>
 
-        <!-- The daily check-in nudge. Its own receiver rather than a third action on the session one:
-             notify/nudge/ is structurally isolated from service/, and this alarm has no
-             session to reason about. Not exported — the alarm is the app's own PendingIntent, so
-             nothing outside the app has cause to deliver this action. -->
+        <!-- Each habit's reminder: its first ring and every re-ring. Its own receiver rather than a
+             third action on the session one: notify/nudge/ is structurally isolated from service/,
+             and it only reads another habit's open session, for the hold, never writes one. Not
+             exported — the alarm is the app's own PendingIntent, so nothing outside the app has
+             cause to deliver this action. -->
         <receiver
             android:name=".notify.nudge.NudgeAlarmReceiver"
             android:enabled="true"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.checkin.app.NUDGE_CHECKPOINT_DUE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- A habit reminder's Snooze, Skip today and delete intent (a swipe or Clear all). Writes
+             reminder scheduler state only, never the record, and never starts an activity. Not
+             exported: only the app's own PendingIntents send these. The class path and both actions
+             are frozen, since a posted reminder's PendingIntents name them across an update. -->
+        <receiver
+            android:name=".notify.nudge.NudgeResponseReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.checkin.app.NUDGE_SNOOZE" />
+                <action android:name="com.checkin.app.NUDGE_SKIP_TODAY" />
             </intent-filter>
         </receiver>
 

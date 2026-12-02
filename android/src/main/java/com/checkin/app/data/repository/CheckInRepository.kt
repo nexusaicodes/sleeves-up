@@ -155,8 +155,12 @@ class CheckInRepository(private val dao: CheckInSessionDao, private val timeSour
     fun sessionStartsFlow(habitId: Long, startDate: String, endDate: String): Flow<List<Long>> =
         dao.getSessionStartsFlow(habitId, startDate, endDate)
 
-    suspend fun getSessionsByDate(habitId: Long, dateKey: String): List<CheckInSession> =
-        dao.getSessionsByDate(habitId, dateKey)
+    /**
+     * Every habit's rows for [day]. Never displayed: it schedules habit reminders (which habits are
+     * done, the Hold and its resume anchor). The only record read spanning habits apart from the
+     * open-session read.
+     */
+    suspend fun sessionsOn(day: LocalDate): List<CheckInSession> = dao.getSessionsOnDay(day.format(dateFormatter))
 
     /**
      * The day [habitId]'s tracking began — the day of its first session — or null when it has none.

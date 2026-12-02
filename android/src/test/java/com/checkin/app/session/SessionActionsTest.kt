@@ -39,6 +39,7 @@ class SessionActionsTest {
         val alarms = FakeSessionAlarms()
         val nudges = FakePostedNudges()
         val celebrated = mutableListOf<CheckInSession>()
+        var rearms = 0
         val actions = SessionActions(
             repository = repo,
             serviceController = service,
@@ -53,6 +54,7 @@ class SessionActionsTest {
                 time,
             ),
             postedNudges = nudges,
+            rearmHabitReminders = { rearms++ },
             scope = scope,
             onCheckedOut = {
                 celebrated += it
@@ -64,7 +66,7 @@ class SessionActionsTest {
     private fun TestScope.rig(onCheckedOut: suspend (CheckInSession) -> Unit = {}) = Rig(backgroundScope, onCheckedOut)
 
     @Test
-    fun `a check-in starts the timer, arms both alarms and retires the habit's nudge`() =
+    fun `a check-in starts the timer, arms both alarms, retires the habit's reminder and re-arms habit reminders`() =
         runTest(UnconfinedTestDispatcher()) {
             val rig = rig()
 
@@ -75,6 +77,7 @@ class SessionActionsTest {
             assertEquals(1, rig.alarms.reminders.size)
             assertEquals(1, rig.alarms.dayBoundaries.size)
             assertEquals(listOf(Habit.SEED_ID), rig.nudges.retired)
+            assertEquals(1, rig.rearms)
         }
 
     /** Re-arming an open session would reset its reminder count; nothing new was opened. */
@@ -89,14 +92,17 @@ class SessionActionsTest {
         assertTrue(result is CheckInResult.AlreadyOpen)
         assertEquals(armedBefore, rig.alarms.reminders.size)
         assertEquals(1, rig.service.started.size)
+        assertEquals(1, rig.nudges.retireCount)
+        assertEquals(1, rig.rearms)
     }
 
     @Test
-    fun `a check-out closes the row, cancels the alarms, stops the service and celebrates`() =
+    fun `a check-out closes the row, cancels the alarms, stops the service, re-arms habit reminders and celebrates`() =
         runTest(UnconfinedTestDispatcher()) {
             val rig = rig()
             rig.actions.open(Habit.SEED_ID)
             val cancelsBefore = rig.alarms.cancelCount
+            val rearmsBefore = rig.rearms
 
             val closed = rig.actions.close(ClosedBy.IN_APP)
 
@@ -105,6 +111,7 @@ class SessionActionsTest {
             assertEquals(cancelsBefore + 1, rig.alarms.cancelCount)
             assertEquals(1, rig.service.stopCount)
             assertEquals(listOf(closed), rig.celebrated)
+            assertEquals(rearmsBefore + 1, rig.rearms)
         }
 
     /**
@@ -120,10 +127,12 @@ class SessionActionsTest {
         val cancelsBefore = rig.alarms.cancelCount
         // Another closer — the day boundary — gets there first.
         rig.repo.checkOutAt(rig.repo.getActiveSession()!!.id, 2_000L, ClosedBy.DAY_BOUNDARY)
+        val rearmsBefore = rig.rearms
 
         val closed = rig.actions.close(ClosedBy.TIMER_NOTIFICATION)
 
         assertNull(closed)
+        assertEquals(rearmsBefore, rig.rearms)
         assertEquals(cancelsBefore, rig.alarms.cancelCount)
         assertEquals(1, rig.service.stopCount)
         assertEquals(1, rig.celebrated.size)

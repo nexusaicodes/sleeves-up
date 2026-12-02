@@ -38,7 +38,7 @@ class MainActivity : FragmentActivity() {
         TapResolver(
             habits = container.habitRepository,
             sessions = container.checkInRepository,
-            postedNudges = container.postedNudges,
+            responses = container.nudgeResponses,
             timeSource = container.timeSource,
             scope = container.applicationScope,
             notices = object : TapNotices {
@@ -134,7 +134,7 @@ class MainActivity : FragmentActivity() {
                 intent.removeExtra(LaunchExtras.NUDGE_TAP)
                 val habitUuid = intent.getStringExtra(LaunchExtras.HABIT_UUID)
                 intent.removeExtra(LaunchExtras.HABIT_UUID)
-                tapResolver.nudgeTapped(habitUuid)
+                habitUuid?.let(tapResolver::nudgeTapped)
             }
             intent?.getBooleanExtra(LaunchExtras.WIDGET_TAP, false) == true -> {
                 intent.removeExtra(LaunchExtras.WIDGET_TAP)

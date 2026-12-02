@@ -9,7 +9,6 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -39,23 +38,6 @@ class NudgeScheduleTest {
     private val newYorkMar8At0100 = 1_772_949_600_000L
     private val newYorkMar8At0800 = 1_772_971_200_000L
     private val newYorkMar9Midnight = 1_773_028_800_000L
-
-    // --- inBand ---
-
-    /** One band, from the chosen hour to the end of the day. */
-    @Test
-    fun `the band runs from the chosen hour to midnight`() {
-        for (h in hour..23) assertTrue(NudgeSchedule.inBand(h * 60, minute), "hour $h")
-    }
-
-    /**
-     * The hours before the chosen one are what keep a nudge out of the small hours, and they do it
-     * without a separate quiet-hours mechanism — the app deliberately has none.
-     */
-    @Test
-    fun `hours before the chosen hour are outside it`() {
-        for (h in 0 until hour) assertFalse(NudgeSchedule.inBand(h * 60, minute), "hour $h")
-    }
 
     /**
      * The latest choosable time still leaves three hours before midnight: an inexact alarm may land
@@ -90,8 +72,6 @@ class NudgeScheduleTest {
     fun `a time off the hour opens the band on its minute`() {
         val quarterPast = minute + 15
 
-        assertFalse(NudgeSchedule.inBand(quarterPast - 1, quarterPast))
-        assertTrue(NudgeSchedule.inBand(quarterPast, quarterPast))
         assertEquals(
             at(day, hour, 15) until at(nextDay, 0),
             NudgeSchedule.bandOn(day, utc, quarterPast),
@@ -149,7 +129,7 @@ class NudgeScheduleTest {
 
     // --- bandOn ---
 
-    /** The same band [NudgeSchedule.inBand] reads by minute, so the alarm and the rule mean the same span. */
+    /** The one span both the derivation and the alarm read, so they mean the same band. */
     @Test
     fun `the band's instants run from the chosen hour to midnight`() {
         assertEquals(at(day, hour) until at(nextDay, 0), NudgeSchedule.bandOn(day, utc, minute))
