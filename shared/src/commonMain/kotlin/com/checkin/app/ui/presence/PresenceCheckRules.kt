@@ -72,7 +72,13 @@ object PresenceCheckRules {
      */
     const val MIN_LOOKING_MS = 600L
 
-    /** The viewfinder letting go of the face and fading, and the preview dimming, before the mark lands. */
+    /** The viewfinder turning brass once a pass is shown, before it starts to fade. */
+    const val BRASS_MS = 100L
+
+    /**
+     * The preview dimming once a pass is shown, before the mark lands. The viewfinder fades over the
+     * same length, starting [BRASS_MS] in, so it is gone early in the mark's settle.
+     */
     const val LOCK_MS = 250L
 
     /** The landed mark and "You're here!" staying up before the gate hands back. */

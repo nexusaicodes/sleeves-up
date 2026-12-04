@@ -85,7 +85,7 @@ private const val TAG = "PresenceCheckScreen"
  * a confirm button would only ask the user to restate the hardware's answer, at the cost of a reach
  * to the bottom of the screen just when their face is least likely to still be in frame.
  * [onAuthSuccess] fires after the confirmation ([PresenceViewfinder] letting go and fading, the
- * brand mark landing mid-screen, a confirm haptic; [PresenceCheckRules.CONFIRMATION_MS]), which a device-unlock pass
+ * brand mark landing where the idle frame sits, a confirm haptic; [PresenceCheckRules.CONFIRMATION_MS]), which a device-unlock pass
  * plays too. That delay is composition-scoped, so a gate dismissed within it never succeeds.
  *
  * Device unlock is offered immediately when the camera cannot run a check at all — no face-detection

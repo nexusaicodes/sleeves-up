@@ -5,19 +5,19 @@ import SwiftUI
 enum GateStage {
     /// Searching: the viewfinder breathes in muted cream.
     case looking
-    /// A pass is shown: the viewfinder lets go of the face, turning brass as it fades, and the preview dims.
+    /// A pass is shown: the viewfinder lets go of the face, turning brass and then fading, and the preview dims.
     case locked
-    /// The brand mark lands in the middle of the dimmed preview.
+    /// The brand mark lands where the idle viewfinder sits, over the dimmed preview.
     case confirmed
 }
 
 /// The viewfinder drawn over the camera preview, as on Android's `PresenceViewfinder`: four corner
 /// brackets. With no face in view they frame a face-sized area in the middle of the screen and
 /// breathe, one uniform scale that says only that the gate is looking and fills nothing. A whole face
-/// draws them onto it, following it. Once the pass shows they let go of the face: they turn brass and
-/// fade as they widen from where it was, the live preview dims, and the brand mark settles in the
-/// middle of the screen, where the idle frame sits. Nothing in the confirmation is drawn over the
-/// face, so a face moving out of frame meanwhile leaves no empty box. A thin dark halo under each
+/// draws them onto it, following it. Once the pass shows they let go of the face: they turn brass,
+/// then fade as they widen from where it was, the live preview dims towards the night paper, and the
+/// brand mark settles where the idle frame sits, a little above centre. Nothing in the confirmation
+/// is drawn over the face, so a face moving out of frame meanwhile leaves no empty box. A thin dark halo under each
 /// stroke keeps the brackets visible over a white wall. Hidden from VoiceOver: the card under it says the same thing in words.
 /// With Reduce Motion, every stage is drawn at rest and moves without animating.
 ///
@@ -42,26 +42,30 @@ struct Viewfinder: View {
             let idle = target(nil, in: proxy.size)
             let looking = stage == .looking
             let color = looking ? Palette.nightInk.opacity(0.75) : Palette.nightBrass
-            let release: Animation? = reduceMotion
-                ? nil : .easeOut(duration: Double(PresenceCheckRules.shared.LOCK_MS) / 1000)
+            let lock = Double(PresenceCheckRules.shared.LOCK_MS) / 1000
+            let brass = Double(PresenceCheckRules.shared.BRASS_MS) / 1000
             ZStack {
                 Palette.nightPaper.opacity(looking ? 0 : Self.dimOpacity)
-                    .animation(release, value: stage)
+                    .animation(reduceMotion ? nil : .easeOut(duration: lock), value: stage)
+                // Each change animates on its own clock: the brass first, then the fade, with the
+                // widening (and the breath settling at rest) spanning both.
                 ZStack {
                     Brackets().stroke(.black.opacity(0.35), style: StrokeStyle(lineWidth: 7, lineCap: .round))
                     Brackets().stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 }
+                .animation(reduceMotion ? nil : .easeOut(duration: brass), value: stage)
                 .phaseAnimator([false, true]) { content, inhale in
                     content.scaleEffect(looking && face == nil && !reduceMotion && inhale ? Self.breathScale : 1)
                 } animation: { _ in
                     .easeInOut(duration: 1.4)
                 }
                 .scaleEffect(looking ? 1 : Self.releasedScale)
+                .animation(reduceMotion ? nil : .easeOut(duration: brass + lock), value: stage)
                 .opacity(looking ? 1 : 0)
+                .animation(reduceMotion ? nil : .easeOut(duration: lock).delay(brass), value: stage)
                 .frame(width: frame.width, height: frame.height)
                 .position(x: frame.midX, y: frame.midY)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: frame)
-                .animation(release, value: stage)
                 if stage == .confirmed {
                     let side = min(88, min(idle.width, idle.height) * 0.45)
                     BrandMark(mode: .settle, color: Palette.nightBrass)
