@@ -5,18 +5,20 @@ import SwiftUI
 enum GateStage {
     /// Searching: the viewfinder breathes in muted cream.
     case looking
-    /// A pass is shown: the viewfinder closes in and turns brass.
+    /// A pass is shown: the viewfinder lets go of the face, turning brass as it fades, and the preview dims.
     case locked
-    /// The brand mark lands inside the closed viewfinder.
+    /// The brand mark lands in the middle of the dimmed preview.
     case confirmed
 }
 
 /// The viewfinder drawn over the camera preview, as on Android's `PresenceViewfinder`: four corner
 /// brackets. With no face in view they frame a face-sized area in the middle of the screen and
 /// breathe, one uniform scale that says only that the gate is looking and fills nothing. A whole face
-/// draws them onto it, following it; once the pass shows they hold where the face was, close in and
-/// turn brass, then hold the brand mark as it settles. A thin dark halo under each stroke keeps them
-/// visible over a white wall. Hidden from VoiceOver: the card under it says the same thing in words.
+/// draws them onto it, following it. Once the pass shows they let go of the face: they turn brass and
+/// fade as they widen from where it was, the live preview dims, and the brand mark settles in the
+/// middle of the screen, where the idle frame sits. Nothing in the confirmation is drawn over the
+/// face, so a face moving out of frame meanwhile leaves no empty box. A thin dark halo under each
+/// stroke keeps the brackets visible over a white wall. Hidden from VoiceOver: the card under it says the same thing in words.
 /// With Reduce Motion, every stage is drawn at rest and moves without animating.
 ///
 /// `face` is in the coordinates of the full-screen preview, which this view also fills.
@@ -27,17 +29,24 @@ struct Viewfinder: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let lockedScale: CGFloat = 0.92
+    private static let releasedScale: CGFloat = 1.12
+    /// The scrim's opacity over the preview once the pass shows, so a face still moving in it recedes.
+    private static let dimOpacity = 0.6
     private static let breathScale: CGFloat = 0.96
     /// The brackets sit this fraction of the face's size outside it on every side.
     private static let facePadding: CGFloat = 0.18
 
     var body: some View {
         GeometryReader { proxy in
-            let frame = target(in: proxy.size)
+            let frame = target(face, in: proxy.size)
+            let idle = target(nil, in: proxy.size)
             let looking = stage == .looking
             let color = looking ? Palette.nightInk.opacity(0.75) : Palette.nightBrass
+            let release: Animation? = reduceMotion
+                ? nil : .easeOut(duration: Double(PresenceCheckRules.shared.LOCK_MS) / 1000)
             ZStack {
+                Palette.nightPaper.opacity(looking ? 0 : Self.dimOpacity)
+                    .animation(release, value: stage)
                 ZStack {
                     Brackets().stroke(.black.opacity(0.35), style: StrokeStyle(lineWidth: 7, lineCap: .round))
                     Brackets().stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
@@ -47,22 +56,25 @@ struct Viewfinder: View {
                 } animation: { _ in
                     .easeInOut(duration: 1.4)
                 }
-                .scaleEffect(looking ? 1 : Self.lockedScale)
+                .scaleEffect(looking ? 1 : Self.releasedScale)
+                .opacity(looking ? 1 : 0)
+                .frame(width: frame.width, height: frame.height)
+                .position(x: frame.midX, y: frame.midY)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: frame)
+                .animation(release, value: stage)
                 if stage == .confirmed {
-                    let side = min(88, min(frame.width, frame.height) * 0.45)
-                    BrandMark(mode: .settle, color: Palette.nightBrass).frame(width: side, height: side)
+                    let side = min(88, min(idle.width, idle.height) * 0.45)
+                    BrandMark(mode: .settle, color: Palette.nightBrass)
+                        .frame(width: side, height: side)
+                        .position(x: idle.midX, y: idle.midY)
                 }
             }
-            .frame(width: frame.width, height: frame.height)
-            .position(x: frame.midX, y: frame.midY)
-            .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: frame)
-            .animation(reduceMotion ? nil : .easeOut(duration: Double(PresenceCheckRules.shared.LOCK_MS) / 1000), value: stage)
         }
         .accessibilityHidden(true)
     }
 
     /// The face, padded, or with none a face-shaped area: most of the width, a little above centre.
-    private func target(in size: CGSize) -> CGRect {
+    private func target(_ face: CGRect?, in size: CGSize) -> CGRect {
         if let face {
             return face.insetBy(dx: -face.width * Self.facePadding, dy: -face.height * Self.facePadding)
         }

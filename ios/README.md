@@ -43,8 +43,8 @@ and the reasons for the defaults and file-timestamp reads.
   `PresenceGateView` applies the shared `PresenceCheckRules`, falls back to `DeviceUnlock`
   (`LocalAuthentication`), and with no passcode set says where to set one (iOS rule 6). A pass
   plays the shared confirmation as Android does: shown no sooner than `MIN_LOOKING_MS` after the
-  gate opens, then `Viewfinder`'s brackets close in brass, the brand mark settles in them with a
-  success haptic, and the gate hands back after `CONFIRMATION_MS`. The confirmation runs in a
+  gate opens, then `Viewfinder`'s brackets let go of the face, turning brass as they widen and fade
+  while the preview dims, the brand mark settles in the middle of the screen with a success haptic, and the gate hands back after `CONFIRMATION_MS`. The confirmation runs in a
   view-scoped task, so dismissing the gate during it passes nothing.
 - **`Notify/`**: notifications. `SessionReminders` schedules the open session's reminders two-hourly
   from check-in up to its own midnight (the shared `SessionSchedule.remindersAhead`), only the first

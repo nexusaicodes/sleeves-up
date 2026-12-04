@@ -84,8 +84,8 @@ private const val TAG = "PresenceCheckScreen"
  * **There is nothing to press.** The check completes itself the moment the camera reports a face;
  * a confirm button would only ask the user to restate the hardware's answer, at the cost of a reach
  * to the bottom of the screen just when their face is least likely to still be in frame.
- * [onAuthSuccess] fires after the confirmation ([PresenceViewfinder] closing in, the brand mark
- * landing in it, a confirm haptic; [PresenceCheckRules.CONFIRMATION_MS]), which a device-unlock pass
+ * [onAuthSuccess] fires after the confirmation ([PresenceViewfinder] letting go and fading, the
+ * brand mark landing mid-screen, a confirm haptic; [PresenceCheckRules.CONFIRMATION_MS]), which a device-unlock pass
  * plays too. That delay is composition-scoped, so a gate dismissed within it never succeeds.
  *
  * Device unlock is offered immediately when the camera cannot run a check at all — no face-detection
@@ -134,7 +134,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
     val cameraUsable by readings.cameraUsable.collectAsState()
     val facePresent by readings.facePresent.collectAsState()
     val faceBox by readings.faceBox.collectAsState()
-    // Where the viewfinder holds once the pass is shown: the face as it was then.
+    // Where the viewfinder fades from once the pass is shown: the face as it was then.
     var lockedFace by remember { mutableStateOf<FaceBox?>(null) }
     // The preview's size, read by the capture callback off the main thread to map faces onto it.
     val viewSize = remember { AtomicReference(IntSize.Zero) }

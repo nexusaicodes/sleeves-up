@@ -5,9 +5,9 @@ internal enum class GateStage {
     /** Searching: the viewfinder breathes in muted cream. */
     LOOKING,
 
-    /** A pass is shown: the viewfinder closes in and turns brass. */
+    /** A pass is shown: the viewfinder lets go of the face, turning brass as it fades, and the preview dims. */
     LOCKED,
 
-    /** The brand mark lands inside the closed viewfinder. */
+    /** The brand mark lands in the middle of the dimmed preview. */
     CONFIRMED,
 }
