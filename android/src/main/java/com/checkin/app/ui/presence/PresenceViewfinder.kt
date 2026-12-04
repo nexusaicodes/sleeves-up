@@ -41,8 +41,11 @@ import kotlin.math.roundToInt
  * The viewfinder drawn over the camera preview, as on iOS's `Viewfinder`: four corner brackets. With
  * no face in view they frame a face-sized area in the middle of the screen and breathe, one uniform
  * scale that says only that the gate is looking and fills nothing. A whole face ([face], in the
- * preview's pixels, which this fills) draws them onto it, following it; once the pass shows they hold
- * where the face was, close in and turn brass, then hold the brand mark as it settles.
+ * preview's pixels, which this fills) draws them onto it, following it. Once the pass shows they let
+ * go of the face: they turn brass, then fade as they widen from where it was, the live preview dims
+ * towards the dark paper, and the brand mark settles where the idle frame sits, a little above
+ * centre. Nothing in the confirmation is drawn over the face, so a face moving out of frame meanwhile
+ * leaves no empty box.
  *
  * Drawn in the dark scheme by its caller. A thin scrim-coloured halo under each stroke keeps the
  * brackets visible over a white wall. Hidden from accessibility services: the card under it says
@@ -54,8 +57,16 @@ internal fun PresenceViewfinder(stage: GateStage, face: FaceBox?, modifier: Modi
     val animated = animationsEnabled()
     val looking = stage == GateStage.LOOKING
     val lockMs = PresenceCheckRules.LOCK_MS.toInt()
+    val brassMs = PresenceCheckRules.BRASS_MS.toInt()
 
-    val breath = if (looking && face == null && animated) {
+    // The breath eases in and out through its depth rather than stopping, so a frame that stops
+    // breathing (a face found, a pass shown) settles at rest instead of jumping there.
+    val depth by animateFloatAsState(
+        targetValue = if (looking && face == null) 1f else 0f,
+        animationSpec = if (animated) tween(lockMs) else snap(),
+        label = "breath depth",
+    )
+    val breath = if (animated) {
         val transition = rememberInfiniteTransition(label = "viewfinder breath")
         val value by transition.animateFloat(
             initialValue = 1f,
@@ -63,44 +74,62 @@ internal fun PresenceViewfinder(stage: GateStage, face: FaceBox?, modifier: Modi
             animationSpec = infiniteRepeatable(tween(BREATH_MS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
             label = "breath",
         )
-        value
+        1f + (value - 1f) * depth
     } else {
         1f
     }
-    val closed by animateFloatAsState(
-        targetValue = if (looking) 1f else LOCKED_SCALE,
+    val widened by animateFloatAsState(
+        targetValue = if (looking) 1f else RELEASED_SCALE,
+        animationSpec = if (animated) tween(brassMs + lockMs, easing = FastOutSlowInEasing) else snap(),
+        label = "release",
+    )
+    val opacity by animateFloatAsState(
+        targetValue = if (looking) 1f else 0f,
+        animationSpec = if (animated) tween(lockMs, delayMillis = brassMs, easing = FastOutSlowInEasing) else snap(),
+        label = "fade",
+    )
+    val dim by animateFloatAsState(
+        targetValue = if (looking) 0f else DIM_ALPHA,
         animationSpec = if (animated) tween(lockMs, easing = FastOutSlowInEasing) else snap(),
-        label = "lock",
+        label = "dim",
     )
     val color by animateColorAsState(
         targetValue = if (looking) SparkTheme.colors.main.copy(alpha = LOOKING_ALPHA) else dayColor(),
-        animationSpec = if (animated) tween(lockMs) else snap(),
+        animationSpec = if (animated) tween(brassMs) else snap(),
         label = "colour",
     )
-    val halo = SparkTheme.colors.scrim.copy(alpha = HALO_ALPHA)
+    val scrim = SparkTheme.colors.scrim
+    val paper = SparkTheme.colors.background
     val density = LocalDensity.current
 
     BoxWithConstraints(modifier = modifier.clearAndSetSemantics { }) {
-        val target = with(density) { targetFor(face, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()) }
+        val width = constraints.maxWidth.toFloat()
+        val height = constraints.maxHeight.toFloat()
+        val target = targetFor(face, width, height)
         val frame by animateRectAsState(
             targetValue = target,
             animationSpec = if (animated) tween(FOLLOW_MS) else snap(),
             label = "frame",
         )
         Canvas(modifier = Modifier.fillMaxSize()) {
-            scale(breath * closed, pivot = frame.center) {
-                brackets(frame, halo, STROKE_WIDTH.toPx() + HALO_WIDTH.toPx() * 2)
-                brackets(frame, color, STROKE_WIDTH.toPx())
+            if (dim > 0f) drawRect(paper.copy(alpha = dim))
+            if (opacity > 0f) {
+                scale(breath * widened, pivot = frame.center) {
+                    val halo = scrim.copy(alpha = HALO_ALPHA * opacity)
+                    brackets(frame, halo, STROKE_WIDTH.toPx() + HALO_WIDTH.toPx() * 2)
+                    brackets(frame, color.copy(alpha = color.alpha * opacity), STROKE_WIDTH.toPx())
+                }
             }
         }
         if (stage == GateStage.CONFIRMED) {
-            val side = with(density) { minOf(MARK_SIZE.toPx(), frame.minDimension * MARK_FRAC) }
+            val idle = targetFor(null, width, height)
+            val side = with(density) { minOf(MARK_SIZE.toPx(), idle.minDimension * MARK_FRAC) }
             BrandGrid(
                 color = dayColor(),
                 settle = true,
                 modifier = Modifier
                     .offset {
-                        IntOffset((frame.center.x - side / 2).roundToInt(), (frame.center.y - side / 2).roundToInt())
+                        IntOffset((idle.center.x - side / 2).roundToInt(), (idle.center.y - side / 2).roundToInt())
                     }
                     .size(with(density) { side.toDp() }),
             )
@@ -170,7 +199,10 @@ private const val CORNER_FRAC = 0.12f
 private const val BRACKET_FRAC = 0.24f
 private const val BREATH_SCALE = 0.96f
 private const val BREATH_MS = 1_400
-private const val LOCKED_SCALE = 0.92f
+private const val RELEASED_SCALE = 1.12f
+
+/** The dark paper's alpha over the preview once the pass shows, so a face still moving in it recedes. */
+private const val DIM_ALPHA = 0.6f
 private const val FOLLOW_MS = 200
 private const val MARK_FRAC = 0.45f
 

@@ -23,7 +23,7 @@ struct PresenceGateView: View {
     @State private var cameraUsable: Bool?
     /// The whole face in view, in the preview's coordinates; nil while there is none.
     @State private var face: CGRect?
-    /// Where the viewfinder holds once the pass is shown: the face as it was then.
+    /// Where the viewfinder fades from once the pass is shown: the face as it was then.
     @State private var lockedFace: CGRect?
     @State private var startedAt = Date()
     @State private var openedAtMs = Clock.nowMs(Date())
