@@ -194,6 +194,7 @@ A 4-point scale. Three values sit off it, each with one job.
 |---|---|---|
 | `minTouchTarget` | 48 | Every tappable thing's minimum, reached with `heightIn(min = …)` / `.frame(minHeight:)`, applied **outside** any visual inset |
 | Button | 56 | Spark's `ButtonSize.Large`, full-screen actions |
+| Button, default | Spark's default size; iOS 48 (`minTouchTarget`) | In-place actions such as the gate's fallback, labelled in Label (14 Medium) |
 | Check-In action | 64 | `ACTION_HEIGHT` |
 | Icon | 24 | Spark's default; every inline icon |
 | Action icon | 28 | The Check-In button's icon |
@@ -239,7 +240,7 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 | `quick` | 200ms | Linear | The navigation fade |
 | `follow` | 200ms | FastOutSlowIn | The viewfinder following a face |
 | `expand` | 200ms | FastOutSlowIn | A list or section opening and closing: the Check-In screen's sessions |
-| `crossfade` | 400ms | FastOutSlowIn | Placeholder and example crossfades |
+| `crossfade` | 400ms | FastOutSlowIn | Placeholder and example crossfades; the Habits swipe hint's slide out and back (after a 600ms wait, holding 1,100ms between) |
 | Gate | `BRASS_MS` 100, `LOCK_MS` 250, `HOLD_MS` 300, `MIN_LOOKING_MS` 600 | FastOutSlowIn | Shared `PresenceCheckRules`; both apps read them |
 | Mark settle | `CELL_MS` 260 a cell, about 680 in all | Linear, `EaseOutBack` on the last cell | `BrandGridMotion`; also the splash's settle (`FADE_MS` 220) |
 | Breath | 1,400ms, reversing | FastOutSlowIn | The idle viewfinder |
@@ -264,6 +265,7 @@ Deliberate, and the only ones:
 | Bars, tabs, sheets | Spark | the system's, in this palette and these faces | iOS behaviour, Android look |
 | Gate dismiss | a cross, top-start | "Not now", top-trailing | Each platform's idiom; same overlay, colours and sizes |
 | Pressed feedback | Spark's ripple | `Opacity.pressed` | Each platform's own |
+| Device-unlock icon | Material's fingerprint | `faceid`, `touchid` or `lock`, by the device's biometry | Each names the unlock the device actually offers |
 | Widget metrics | 24dp mark, 15sp label, 3×1 strip | 32pt mark, `.headline`, small and medium families | Different widget families and system type scales |
 
 ## Contrast, every pair that carries text or must be seen
@@ -313,21 +315,4 @@ Read at the 4.2.1 tag. These hold whatever the palette; the tables above already
 
 Found by the design review of 2026-12-04 and agreed with the owner; each is fixed in `v5.0` and removed from this list by the change that fixes it. Until then, none is a precedent.
 
-**iOS**
-- [ ] `Palette.night*` are second hex copies of the dark values.
-- [ ] The gate's panels are navy at 0.88 (vermilion 3.44:1 over a white wall); the halo is raw black.
-- [ ] The gate's fallback is a filled button with no icon (Android: outlined, with the fingerprint icon); its panel's padding and message style differ from Android's.
-- [ ] `SessionIntervalRow` draws each session as a card at 14pt; Android's is a plain caption-size ledger row with tabular digits.
-- [ ] Month headings use `titleMedium`: `monthTitle` (22 Bold). `cardTitle` folds into `titleMedium`.
-- [ ] `AppFont.heading` (28 SemiBold) has no Android counterpart: screen titles are `headlineSmall`.
-- [ ] The celebration's mark is 96 and its figure 45: 72 and 36 Bold.
-- [ ] The welcome icon sits in a 96pt disc: hero icons are 56, bare.
-- [ ] The naming field is leading-aligned with a 2pt rule at rest: centred, `hairline` at rest, `emphasis` when focused or in error, padding 16.
-- [ ] The gauge's mark is 200/120 with a 20pt gap: 150–200, compact 110, gap 12.
-- [ ] Days outside the record are ink at 0.38: ink-muted at full strength.
-- [ ] Disabled is 0.38: `disabled` 0.40.
-- [ ] The bars' hairline is ink at 0.2: `divider`.
-- [ ] Reports' card gap 10 and chart gap 20: 12 and 16. The chart dash is 4pt (matches); the bar radius bypasses `Corner`.
-- [ ] The Check-In button's icon is 22 (28) and its colour swap `easeInOut(0.3)` (the default spring); the session list's max is 160 (180).
-- [ ] Viewfinder easing is `.easeOut`/`.smooth` (FastOutSlowIn); `WelcomeView`'s `withAnimation` and the viewfinder's `phaseAnimator` ignore Reduce Motion.
-- [ ] Opacity literals (0.8, 0.38, 0.25, 0.5, 0.4) bypass named tokens; the widget's rest alpha is a literal.
+None open.

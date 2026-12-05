@@ -3,29 +3,62 @@ import SwiftUI
 
 /// The name field both the editor and the naming step use, with the rule's problem shown only once
 /// the name has been edited or a save attempted, so an empty field opens without an error. A
-/// refusal from the write is shown until the name is edited.
+/// refusal from the write is shown until the name is edited. `titled` draws it as the naming step's
+/// field, Android's `TitleNameField`: the name centred at headline size on the page over a rule, a
+/// hairline in `outline` at rest, an emphasis-width ink line while focused, vermilion in error.
 struct HabitNameField: View {
 
     @Binding var name: String
     @Binding var showProblem: Bool
     @Binding var refused: NameProblem?
+    var titled = false
     /// The shared rule, asked of the name as typed.
     let problemFor: (String) -> NameProblem?
 
+    @FocusState private var focused: Bool
+
     var problem: NameProblem? { refused ?? problemFor(name) }
 
+    private var shownProblem: NameProblem? { showProblem ? problem : nil }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            TextField("Name", text: $name)
+        VStack(alignment: .leading, spacing: 4) {
+            field
                 .textInputAutocapitalization(.sentences)
+                .focused($focused)
                 .onChange(of: name) {
                     showProblem = true
                     refused = nil
                 }
-            if showProblem, let problem {
-                Text(HabitText.problem(problem)).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
+            if let shownProblem {
+                Text(HabitText.problem(shownProblem))
+                    .font(AppFont.bodySmall)
+                    .foregroundStyle(Palette.vermilion)
+                    .padding(.horizontal, titled ? 16 : 0)
             }
         }
+    }
+
+    @ViewBuilder
+    private var field: some View {
+        let prompt = Text("Name").foregroundStyle(Palette.inkMuted)
+        if titled {
+            TextField("Name", text: $name, prompt: prompt)
+                .font(AppFont.headlineSmall)
+                .foregroundStyle(Palette.ink)
+                .multilineTextAlignment(.center)
+                .padding(16)
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(ruleColor).frame(height: focused || shownProblem != nil ? 2 : 1)
+                }
+        } else {
+            TextField("Name", text: $name, prompt: prompt)
+        }
+    }
+
+    private var ruleColor: Color {
+        if shownProblem != nil { return Palette.vermilion }
+        return focused ? Palette.ink : Palette.outline
     }
 }
 
@@ -119,18 +152,6 @@ struct HabitEditorView: View {
     }
 }
 
-/// The naming step's field: the name at headline size on the page with an ink rule under it, as
-/// Android's `TitleNameField`, rather than a boxed form field.
-private struct TitleNameFieldStyle: TextFieldStyle {
-    func _body(configuration: TextField<Self._Label>) -> some View {
-        configuration
-            .font(AppFont.headlineSmall)
-            .foregroundStyle(Palette.ink)
-            .padding(.vertical, 8)
-            .overlay(alignment: .bottom) { Rectangle().fill(Palette.ink).frame(height: 2) }
-    }
-}
-
 /// The first-run naming step: the seed habit is created unnamed, and this asks for its name, and the
 /// time its reminder comes around, before anything else is shown. A time another active habit holds
 /// is refused, as in the editor; the snooze length stays the default, set later in the editor.
@@ -154,11 +175,10 @@ struct NameHabitView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Spacer()
-            Text("What are you showing up for?").font(AppFont.heading)
-            HabitNameField(name: $name, showProblem: $showProblem, refused: $refused) { typed in
+            Text("What are you showing up for?").font(AppFont.headlineSmall)
+            HabitNameField(name: $name, showProblem: $showProblem, refused: $refused, titled: true) { typed in
                 HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: KotlinLong(value: habit.id))
             }
-            .textFieldStyle(TitleNameFieldStyle())
             .onSubmit(save)
             Text("Add more in the app when you want.").font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
             ReminderFields(

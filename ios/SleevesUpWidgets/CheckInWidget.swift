@@ -88,12 +88,12 @@ private struct FaceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            // The mark at rest is the ink at 40%, at full colour while a session is open.
+            // The mark at rest is the ink at the widget's rest alpha, at full colour while a session is open.
             Image("Mark")
                 .renderingMode(.template)
                 .resizable()
                 .frame(width: 32, height: 32)
-                .foregroundStyle(Palette.ink.opacity(face.sessionOpen ? 1 : 0.4))
+                .foregroundStyle(Palette.ink.opacity(face.sessionOpen ? 1 : Palette.widgetRestAlpha))
                 .accessibilityHidden(true)
             Spacer(minLength: 0)
             Text(face.text)

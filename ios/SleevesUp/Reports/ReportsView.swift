@@ -68,7 +68,7 @@ struct ReportsView: View {
                     .accessibilityLabel("Previous month")
                     .disabled(reports.isAllTime)
                 Spacer()
-                Text(ReportText.scopeLabel(reports.scope)).font(AppFont.titleMedium).foregroundStyle(Palette.ink)
+                Text(ReportText.scopeLabel(reports.scope)).font(AppFont.monthTitle).foregroundStyle(Palette.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { act { try reports.nextMonth() } } label: { MonthArrow(systemName: "chevron.forward") }
@@ -132,9 +132,9 @@ private struct ReportCard<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(AppFont.cardTitle).foregroundStyle(Palette.ink)
+                Text(title).font(AppFont.titleMedium).foregroundStyle(Palette.ink)
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle { Text(subtitle).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
             }
@@ -173,7 +173,7 @@ private struct NumbersCard: View {
             StatRow(label: "Days tracked", value: ReportText.days(figures.totalDays))
             StatRow(label: "Showed up", value: ReportText.days(figures.showedUpDays))
             StatRow(label: "Missed", value: ReportText.days(figures.missedDays))
-            Divider().overlay(Palette.outline.opacity(0.5))
+            Rectangle().fill(Palette.outline.opacity(Opacity.divider)).frame(height: 1)
             StatRow(label: "Total hours", value: SessionText.short(figures.totalDurationMs))
             StatRow(label: "Total sessions", value: ReportText.sessions(figures.totalSessions))
             StatRow(label: "Hours per tracked day", value: SessionText.short(figures.avgDailyMs))
@@ -187,7 +187,7 @@ private struct SplitCard: View {
 
     var body: some View {
         ReportCard(title: "Days Split") {
-            HStack(spacing: 20) {
+            HStack(spacing: 24) {
                 DonutChartView(
                     values: [Int(figures.showedUpDays), Int(figures.missedDays)],
                     colors: [Palette.dayColor, Palette.outline],
@@ -311,7 +311,7 @@ private struct SplitRow: View {
     private let hues = Palette.descriptiveHues
 
     var body: some View {
-        HStack(spacing: 20) {
+        HStack(spacing: 24) {
             DonutChartView(values: values, colors: hues, emptyColor: Palette.outline, description: description)
             Legend(colors: hues, labels: labels, values: values)
         }
@@ -324,10 +324,10 @@ private struct Legend: View {
     let values: [Int]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(labels.indices, id: \.self) { index in
                 HStack(spacing: 8) {
-                    Circle().fill(colors[index]).frame(width: 10, height: 10)
+                    Circle().fill(colors[index]).frame(width: 8, height: 8)
                     Text(labels[index]).foregroundStyle(Palette.inkMuted)
                     Spacer(minLength: 8)
                     Text(verbatim: "\(values[index])").monospacedDigit().foregroundStyle(Palette.ink)

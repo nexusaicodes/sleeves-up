@@ -6,7 +6,7 @@ import SwiftUI
 /// VoiceOver, so each takes the sentence it is read as. Time runs from the leading edge, so each
 /// mirrors under a right-to-left language.
 
-/// Daily hours as a line over a fading fill, with an optional dashed reference line (the window's
+/// Daily hours as a line over one flat fill, with an optional dashed reference line (the window's
 /// own mean, never a target).
 struct LineChartView: View {
 
@@ -53,13 +53,7 @@ struct LineChartView: View {
             fill.addLine(to: CGPoint(x: points[points.count - 1].x, y: plotTop + plotHeight))
             fill.addLine(to: CGPoint(x: points[0].x, y: plotTop + plotHeight))
             fill.closeSubpath()
-            context.fill(
-                fill,
-                with: .linearGradient(
-                    Gradient(colors: [Palette.ink.opacity(0.25), .clear]),
-                    startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)
-                )
-            )
+            context.fill(fill, with: .color(Palette.ink.opacity(Opacity.chartFill)))
             context.stroke(line, with: .color(Palette.ink), style: StrokeStyle(lineWidth: stroke, lineCap: .round))
         }
         .flipsForRightToLeftLayoutDirection(true)
@@ -94,7 +88,7 @@ struct BarChartView: View {
                     x: CGFloat(bar.left), y: CGFloat(bar.top),
                     width: CGFloat(bar.right - bar.left), height: CGFloat(bar.bottom - bar.top)
                 )
-                context.fill(Path(roundedRect: rect, cornerRadius: 4), with: .color(Palette.ink))
+                context.fill(Path(roundedRect: rect, cornerRadius: Corner.chartBar), with: .color(Palette.ink))
             }
         }
         .flipsForRightToLeftLayoutDirection(true)
@@ -112,12 +106,12 @@ struct DonutChartView: View {
     let emptyColor: Color
     let description: String
 
-    /// Grows with Dynamic Type from 112 to at most 140 points, as Android's ring grows with font scale.
+    /// Grows with Dynamic Type from 112 to at most 136 points, as Android's ring grows with font scale.
     @ScaledMetric private var scaled: CGFloat = 112
     private let stroke: CGFloat = 12
 
     var body: some View {
-        let side = min(max(scaled, 112), 140)
+        let side = min(max(scaled, 112), 136)
         Canvas { context, size in
             let diameter = min(size.width, size.height) - stroke
             let center = CGPoint(x: size.width / 2, y: size.height / 2)

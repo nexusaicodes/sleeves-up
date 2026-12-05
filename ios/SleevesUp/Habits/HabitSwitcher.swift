@@ -49,10 +49,11 @@ private struct HabitSwitcher: ViewModifier {
 
     private var switcher: some View {
         Button(action: openHabits) {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 Text(habits.selected.map(HabitText.name) ?? "").font(AppFont.titleLarge).lineLimit(1)
                 Image(systemName: habits.isLocked ? "lock.fill" : "arrow.left.arrow.right").font(AppFont.bodySmall)
             }
+            .opacity(habits.isLocked ? Opacity.muted : 1)
         }
         .accessibilityIdentifier("habitSwitcher")
         .accessibilityLabel("Habit: \(habits.selected.map(HabitText.name) ?? ""). Switch habit")
