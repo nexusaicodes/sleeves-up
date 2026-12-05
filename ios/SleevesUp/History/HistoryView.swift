@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The History tab: a month calendar for the selected habit and the sessions of whichever day is
 /// tapped. A day is shaded for holding a completed session, whatever it held, and only days outside
-/// the record are faded; nothing here derives a figure beyond restating the rows on screen.
+/// the record are quieter; nothing here derives a figure beyond restating the rows on screen.
 struct HistoryView: View {
 
     let history: HistoryStore
@@ -84,7 +84,7 @@ struct HistoryView: View {
             Button { act { try history.previousMonth() } } label: { MonthArrow(systemName: "chevron.backward") }
                 .accessibilityLabel("Previous month")
             Spacer()
-            Text(HistoryText.monthYear(history.month)).font(AppFont.titleMedium).foregroundStyle(Palette.ink)
+            Text(HistoryText.monthYear(history.month)).font(AppFont.monthTitle).foregroundStyle(Palette.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Button { act { try history.nextMonth() } } label: { MonthArrow(systemName: "chevron.forward") }
@@ -107,8 +107,10 @@ struct HistoryView: View {
                     Text(HistoryText.daySummary(history.selectedSessions))
                         .font(AppFont.labelLarge)
                         .foregroundStyle(Palette.inkMuted)
-                    ForEach(history.selectedSessions, id: \.id) { session in
-                        SessionIntervalRow(session: session)
+                    VStack(spacing: 4) {
+                        ForEach(history.selectedSessions, id: \.id) { session in
+                            SessionIntervalRow(session: session)
+                        }
                     }
                 }
             }
@@ -172,7 +174,7 @@ private struct DayCell: View {
                 Text(verbatim: "\(day.date.day)")
                     .font(day.today ? AppFont.bodyMediumBold : AppFont.bodyMedium)
                     .foregroundStyle(numberStyle)
-                Circle().frame(width: 4, height: 4).opacity(day.today ? 1 : 0)
+                Circle().frame(width: 5, height: 5).opacity(day.today ? 1 : 0)
                     .foregroundStyle(Palette.ink)
             }
             .frame(maxWidth: .infinity, minHeight: height)
@@ -194,9 +196,10 @@ private struct DayCell: View {
         return day.today ? String(app: "\(dated ?? date), today") : dated ?? date
     }
 
-    /// Only days outside the record are faded; an empty past day is drawn as plainly as any other.
+    /// Only days outside the record are quieter, in ink-muted at full strength; an empty past day is
+    /// drawn as plainly as any other.
     private var numberStyle: Color {
-        day.outsideRecord && !day.today ? Palette.ink.opacity(0.38) : Palette.ink
+        day.outsideRecord && !day.today ? Palette.inkMuted : Palette.ink
     }
 }
 
@@ -210,7 +213,7 @@ struct MonthArrow: View {
     var body: some View {
         Image(systemName: systemName)
             .font(.system(size: size, weight: .semibold))
-            .foregroundStyle(Palette.ink.opacity(isEnabled ? 1 : 0.38))
+            .foregroundStyle(Palette.ink.opacity(isEnabled ? 1 : Opacity.disabled))
             .frame(width: 48, height: 48)
             .contentShape(Rectangle())
     }

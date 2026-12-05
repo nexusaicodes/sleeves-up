@@ -79,9 +79,9 @@ struct HabitsView: View {
         try? await Task.sleep(for: .milliseconds(600))
         guard !Task.isCancelled else { return }
         prompts.markHabitsSwipeHintSeen()
-        withAnimation(.smooth(duration: 0.45)) { peek = swipeHintWidth }
+        withAnimation(.crossfade) { peek = swipeHintWidth }
         try? await Task.sleep(for: .milliseconds(1100))
-        withAnimation(.smooth(duration: 0.45)) { peek = 0 }
+        withAnimation(.crossfade) { peek = 0 }
     }
 
     private func activeRow(_ habit: HabitRow, peek: CGFloat) -> some View {

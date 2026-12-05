@@ -54,6 +54,7 @@ struct WelcomeView: View {
     let onExit: (FirstRun.Exit) -> Void
 
     @State private var page = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isLast: Bool { page == WelcomePage.all.count - 1 }
 
@@ -76,7 +77,7 @@ struct WelcomeView: View {
             .tabViewStyle(.page(indexDisplayMode: .always))
             .indexViewStyle(.page(backgroundDisplayMode: .never))
             Button {
-                if isLast { onExit(.finished) } else { withAnimation { page += 1 } }
+                if isLast { onExit(.finished) } else { withAnimation(reduceMotion ? nil : .default) { page += 1 } }
             } label: {
                 Text(isLast ? LocalizedStringKey("Get started") : LocalizedStringKey("Next")).frame(maxWidth: .infinity)
             }
@@ -90,24 +91,27 @@ struct WelcomeView: View {
 }
 
 struct WelcomePageView: View {
-    @ScaledMetric(relativeTo: .largeTitle) private var symbolSize: CGFloat = 44
     let page: WelcomePage
 
+    /// A hero icon, drawn bare in ink as Android's `MessageIcon`.
+    private static let iconSize: CGFloat = 56
+
+    /// Android's `FullScreenMessage`: 24 from the icon to the title, 16 from the title to the body.
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 16) {
             Spacer()
             Group {
                 if let symbol = page.symbol {
-                    Image(systemName: symbol).font(.system(size: symbolSize)).foregroundStyle(Palette.ink)
+                    Image(systemName: symbol).resizable().scaledToFit().foregroundStyle(Palette.ink)
                 } else {
-                    BrandMark(color: Palette.ink).frame(width: 52, height: 52)
+                    BrandMark(color: Palette.ink)
                 }
             }
-            .frame(width: 96, height: 96)
-            .background(Palette.paper200, in: Circle())
+            .frame(width: Self.iconSize, height: Self.iconSize)
+            .padding(.bottom, 8)
             .accessibilityHidden(true)
             Text(page.title)
-                .font(AppFont.heading)
+                .font(AppFont.headlineSmall)
                 .foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.center)
             Text(page.body)

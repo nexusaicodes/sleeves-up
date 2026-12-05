@@ -21,7 +21,7 @@ struct CheckInView: View {
     @State private var openHabits = false
     @State private var sessionsExpanded = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .title2) private var actionIconSize: CGFloat = 22
+    @ScaledMetric(relativeTo: .title2) private var actionIconSize: CGFloat = 28
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum GateAction: Identifiable {
@@ -63,14 +63,18 @@ struct CheckInView: View {
     /// size the same content scrolls instead, since a fixed layout would clip rather than shrink.
     private var screen: some View {
         GeometryReader { proxy in
-            let compact = proxy.size.height < Self.compactHeight || dynamicTypeSize.isAccessibilitySize
+            // As on Android, the screen's whole height, its bars included, decides both whether it
+            // scrolls and how large the mark is.
+            let screenHeight = proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
+            let compact = screenHeight < Self.compactHeight || dynamicTypeSize.isAccessibilitySize
+            let mark = markSide(height: screenHeight)
             Group {
                 if compact {
                     ScrollView {
-                        content(compact: true).frame(minHeight: proxy.size.height)
+                        content(compact: true, markSide: mark).frame(minHeight: proxy.size.height)
                     }
                 } else {
-                    content(compact: false).frame(height: proxy.size.height)
+                    content(compact: false, markSide: mark).frame(height: proxy.size.height)
                 }
             }
         }
@@ -99,13 +103,13 @@ struct CheckInView: View {
     /// Android's `COMPACT_HEIGHT_THRESHOLD`: below it the screen scrolls.
     private static let compactHeight: CGFloat = 560
 
-    private func content(compact: Bool) -> some View {
+    private func content(compact: Bool, markSide: CGFloat) -> some View {
         VStack(spacing: 0) {
             Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(AppLocale.current)))
                 .font(AppFont.bodyMediumEmphasis)
                 .foregroundStyle(Palette.inkMuted)
             if compact { Spacer().frame(height: 8) } else { Spacer(minLength: 8).frame(maxHeight: 80) }
-            if store.hasEverTracked { gauge } else { welcome }
+            if store.hasEverTracked { gauge(markSide: markSide) } else { welcome }
             if compact { Spacer().frame(height: 12) } else { Spacer(minLength: 12) }
             if let message = failure ?? (store.readFailed ? HistoryText.readFailed : nil) {
                 Text(message).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
@@ -123,13 +127,14 @@ struct CheckInView: View {
         .readableWidth()
     }
 
-    /// The first-run empty state, in place of a gauge that would only ever read zero: the mark and a
-    /// title, no message, since the action below already says what to do.
+    /// The first-run empty state, in place of a gauge that would only ever read zero: the mark at the
+    /// hero size and a title, as Android's `EmptyState`, no message, since the action below already
+    /// says what to do.
     private var welcome: some View {
-        VStack(spacing: 20) {
-            BrandMark(color: Palette.ink).frame(width: 96, height: 96)
+        VStack(spacing: 12) {
+            BrandMark(color: Palette.ink).frame(width: 56, height: 56)
             Text("Ready when you are")
-                .font(AppFont.heading)
+                .font(AppFont.titleMedium)
                 .foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.center)
         }
@@ -138,14 +143,14 @@ struct CheckInView: View {
     /// The brand lattice breathing while a session is open, still at rest, above the open session's
     /// time counting up from its check-in (zero between sessions). The mark says one thing, whether a
     /// session is open; the readout is the current session, never the day's total.
-    private var gauge: some View {
-        VStack(spacing: 20) {
+    private func gauge(markSide: CGFloat) -> some View {
+        VStack(spacing: 12) {
             BrandMark(mode: .pulse(running: store.openSession != nil), color: Palette.ink)
                 .frame(maxWidth: markSide, maxHeight: markSide)
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let elapsed = store.openSession.map { Clock.nowMs(context.date) - $0.startedAt } ?? 0
                 Text(SessionText.live(max(elapsed, 0)))
-                    .font(dynamicTypeSize.isAccessibilitySize ? AppFont.readoutCompact : AppFont.readout)
+                    .font(markSide < Self.markMin || dynamicTypeSize.isAccessibilitySize ? AppFont.readoutCompact : AppFont.readout)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -154,16 +159,23 @@ struct CheckInView: View {
         }
     }
 
-    /// The mark's side: generous on a tall phone, smaller at large Dynamic Type so the readout,
-    /// the pill and the action still share one screen.
-    private var markSide: CGFloat { dynamicTypeSize.isAccessibilitySize ? 120 : 200 }
+    /// The mark's side, Android's `SessionTimer` sizing: 26% of the screen's whole height within 150
+    /// to 200 points, and 110 on a screen shorter than `compactHeight`. An accessibility text size
+    /// steps the readout down a style and scrolls the screen, but leaves the mark its size.
+    private func markSide(height: CGFloat) -> CGFloat {
+        height < Self.compactHeight ? Self.compactMark : min(max(height * 0.26, Self.markMin), Self.markMax)
+    }
+
+    private static let compactMark: CGFloat = 110
+    private static let markMin: CGFloat = 150
+    private static let markMax: CGFloat = 200
 
     /// Today's sessions as a pill stating the day once (`n sessions · Xh Ym today`, the open interval
     /// included live), which opens into the ledger rows.
     private func sessions(scrollsInside: Bool) -> some View {
         VStack(spacing: 8) {
             Button {
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { sessionsExpanded.toggle() }
+                withAnimation(reduceMotion ? nil : .expand) { sessionsExpanded.toggle() }
             } label: {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     HStack(spacing: 4) {
@@ -190,7 +202,7 @@ struct CheckInView: View {
                 if scrollsInside {
                     ScrollView { rows }
                         .scrollBounceBehavior(.basedOnSize)
-                        .frame(maxHeight: 160)
+                        .frame(maxHeight: 180)
                         .transition(.opacity)
                 } else {
                     rows.transition(.opacity)
@@ -245,7 +257,7 @@ struct CheckInView: View {
             .frame(maxWidth: .infinity, minHeight: 64)
             .background(colors.fill, in: Capsule())
             .contentShape(Capsule())
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: running)
+            .animation(reduceMotion ? nil : .spring(), value: running)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("sessionAction")
