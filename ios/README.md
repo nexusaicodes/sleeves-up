@@ -46,7 +46,9 @@ and the reasons for the defaults and file-timestamp reads.
   gate opens, then `Viewfinder`'s brackets let go of the face, turning brass and then widening as
   they fade while the preview dims, the brand mark settles where the idle frame sits with a success
   haptic, and the gate hands back after `CONFIRMATION_MS`. The confirmation runs in a
-  view-scoped task, so dismissing the gate during it passes nothing.
+  view-scoped task, so dismissing the gate during it passes nothing. Everything over the preview
+  is in the night scheme on night paper at `Opacity.overlayPanel`, and the fallback is Android's
+  outlined button with the device's biometry symbol (a lock where the unlock is a passcode alone).
 - **`Notify/`**: notifications. `SessionReminders` schedules the open session's reminders two-hourly
   from check-in up to its own midnight (the shared `SessionSchedule.remindersAhead`), only the first
   with a sound, in fixed slots that every read of the record re-syncs, so any close clears them.
@@ -80,7 +82,8 @@ and the reasons for the defaults and file-timestamp reads.
   iOS Settings' link to the app's notification settings opens the Habits screen.
 - **`Common/`**: compiled into the app and the widget extension: `RecordLocation`,
   `SessionActivityAttributes`, `WidgetFace`, `Palette` (mudda's colours, Android's `Color.kt`
-  values, following the system appearance) and `Brand.xcassets` (the template `Mark` image).
+  values, following the system appearance; the `night*` colours over the camera preview are read
+  from each role's dark half) and `Brand.xcassets` (the template `Mark` image).
 - **`Theme/`**: the app's look, Android's on iOS's own behaviour: the system tab bar, navigation,
   sheets, lists and swipe-back stay, painted by `AppChrome` (paper bars, ink selection, Outfit
   titles). `AppFont` is Android's type split (Outfit for display, headline and title sizes,
@@ -95,7 +98,9 @@ and the reasons for the defaults and file-timestamp reads.
   app-wide tint is ink, which is cream on the dark theme, so a system control that draws white
   over its tint takes a colour of its own: the Reminders switch brass, a habit's swipe actions the
   fixed `Palette.editAction`/`archiveAction`. Settings rows come from `SettingsLabel`/`ExternalRow`
-  under `SectionHeader`s, and corners from `Corner` (surface, tile, cell).
+  under `SectionHeader`s, corners from `Corner` (surface, tile, cell, chart bar), alphas from
+  `Opacity` and the FastOutSlowIn easing from `Animation.fastOutSlowIn`, every value one of
+  [`../docs/design-system.md`](../docs/design-system.md)'s tokens.
 - **`Live/`**: the open session's Live Activity (iOS rule 4) and the widget's redraw.
   `SessionActivity` starts it at check-in, renames it with the habit and ends it at any close,
   re-synced on every read of the record as the reminders are; it starts once per session per
@@ -128,10 +133,12 @@ and the reasons for the defaults and file-timestamp reads.
   Check-In screen: today's date, the mark breathing while a session is open above the session's
   time (or, until the habit holds any session, the still mark and "Ready when you are"), today's
   sessions behind a pill that states the day once, and the start/stop action, which names the
-  habit ("Check in to Gym", "Check out of Gym"). Below 560 points of height or at an accessibility
-  text size the screen scrolls instead of holding one viewport. `SessionIntervalRow` is a session
-  as Check-In and History both draw it; an open one reads "… – ongoing" with three pulsing dots
-  where its duration will be.
+  habit ("Check in to Gym", "Check out of Gym"). Whether it scrolls and how large the mark is both read
+  the screen's whole height, its bars included, as on Android. Below 560 points or at an accessibility text size the screen
+  scrolls instead of holding one viewport. The mark is 26% of that height within 150–200 points,
+  and 110 below 560 points, as Android's `SessionTimer` sizes it. `SessionIntervalRow`
+  is a session as Check-In and History both draw it, a plain caption-size ledger row with tabular
+  figures; an open one reads "… – ongoing" with three pulsing dots where its duration will be.
 - **`History/`**: the History tab: a month stepper that stops at the current month, the calendar
   (shaded for a completed session whatever it held, faded only outside the record, on the device's
   week start, its cells sized from the viewport between 48 and 80 points), and the tapped day's

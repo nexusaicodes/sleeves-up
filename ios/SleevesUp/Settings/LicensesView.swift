@@ -52,7 +52,7 @@ struct LicensesView: View {
             .rowOnPaper()
             ForEach(OpenSourceLibrary.all) { library in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(library.name).font(AppFont.cardTitle)
+                    Text(library.name).font(AppFont.titleMedium)
                     Text(library.copyright).font(AppFont.bodySmall)
                     Text(library.license.rawValue).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
                     if let note = library.note { Text(note).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }

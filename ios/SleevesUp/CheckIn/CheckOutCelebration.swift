@@ -34,13 +34,13 @@ struct CheckOutCelebrationView: View {
         ZStack {
             Palette.paper.ignoresSafeArea()
             VStack(spacing: 12) {
-                BrandMark(mode: .settle, color: Palette.ink).frame(width: 96, height: 96).padding(.bottom, 12)
+                BrandMark(mode: .settle, color: Palette.ink).frame(width: 72, height: 72)
                 if let name = completed.habitName {
                     Text(name).font(AppFont.bodyMediumEmphasis).foregroundStyle(Palette.inkMuted)
                 }
-                Text("You showed up").font(AppFont.heading).foregroundStyle(Palette.ink)
+                Text("You showed up").font(AppFont.headlineSmall).foregroundStyle(Palette.ink)
                 Text(SessionText.short(completed.sessionMs))
-                    .font(AppFont.readout)
+                    .font(AppFont.celebrationFigure)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -51,7 +51,7 @@ struct CheckOutCelebrationView: View {
             .padding(32)
             VStack {
                 Spacer()
-                Text("Tap to close").font(AppFont.labelSmall).foregroundStyle(Palette.inkMuted).padding(.bottom, 48)
+                Text("Tap to close").font(AppFont.bodySmallEmphasis).foregroundStyle(Palette.inkMuted).padding(.bottom, 48)
             }
         }
         .contentShape(Rectangle())
