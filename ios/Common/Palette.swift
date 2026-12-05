@@ -3,7 +3,7 @@ import UIKit
 
 /// The app's colours: mudda's light and dark schemes (navy ink on cream paper, cream ink on night
 /// paper, brass for marks, vermilion as the one accent), the same values Android's `Color.kt` holds.
-/// `docs/palette.md` has the reasoning and the contrast of every pair that carries text. Each colour
+/// `docs/design-system.md` has the reasoning and the contrast of every pair that carries text. Each colour
 /// follows the system appearance on its own, so no view picks a scheme.
 ///
 /// There is no red action, no success or danger colour and no ramp: vermilion means an error or
