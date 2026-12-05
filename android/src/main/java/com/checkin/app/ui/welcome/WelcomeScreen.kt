@@ -21,8 +21,8 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Face
-import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -42,11 +42,13 @@ import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
 import com.checkin.app.ui.components.ConstrainedContent
+import com.checkin.app.ui.components.DOT_SIZE
 import com.checkin.app.ui.components.FullScreenAction
 import com.checkin.app.ui.components.FullScreenMessage
 import com.checkin.app.ui.components.HabitExampleIcon
 import com.checkin.app.ui.components.MESSAGE_BODY_TO_ACTION_GAP
 import com.checkin.app.ui.components.MESSAGE_PADDING
+import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.MessageIcon
 import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.components.cyclingHabitExample
@@ -89,14 +91,14 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit, onAddWidget: ((
                 .fillMaxSize()
                 .safeDrawingPadding(),
         ) {
-            // The row keeps its height on the last page, where the button is gone: collapsing it
+            // The row keeps a touch target's height on the last page, where the button is gone: collapsing it
             // would shift the whole tour up by a button's height on the final swipe. A minimum
             // rather than a fixed height, so the label still fits at the largest font scales.
             Box(
                 modifier = Modifier
                     .padding(horizontal = MESSAGE_PADDING)
                     .fillMaxWidth()
-                    .heightIn(min = SKIP_ROW_MIN_HEIGHT),
+                    .heightIn(min = MIN_TOUCH_TARGET),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 if (!onLastPage) {
@@ -214,8 +216,8 @@ private fun PageIcon(icon: WelcomeIcon) = when (icon) {
     WelcomeIcon.CHECK_IN_MARK -> MessageIcon(painterResource(R.drawable.ic_stat_check_in))
     // The camera disclosure's own icon, so the screen met at the first check-in reads as a
     // continuation of this one.
-    WelcomeIcon.FACE -> MessageIcon(SparkIcon.Vector(Icons.Rounded.Face))
-    WelcomeIcon.WIDGET -> MessageIcon(SparkIcon.Vector(Icons.Rounded.Widgets))
+    WelcomeIcon.FACE -> MessageIcon(SparkIcon.Vector(Icons.Default.Face))
+    WelcomeIcon.WIDGET -> MessageIcon(SparkIcon.Vector(Icons.Default.Widgets))
     // The habits being cycled through, the same carousel the naming step that follows opens on.
     WelcomeIcon.HABITS -> HabitExampleIcon(cyclingHabitExample())
 }
@@ -259,10 +261,6 @@ private suspend fun PagerState.goTo(page: Int, animated: Boolean) {
     if (animated) animateScrollToPage(page) else scrollToPage(page)
 }
 
-/** Reserved whether or not the Skip button is drawn — see the call site. */
-private val SKIP_ROW_MIN_HEIGHT = 48.dp
-
-private val DOT_SIZE = 8.dp
 private val DOT_GAP = 4.dp
 private val DOTS_TO_ACTION_GAP = 24.dp
 

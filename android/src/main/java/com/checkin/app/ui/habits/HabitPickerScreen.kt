@@ -18,6 +18,7 @@ import com.adevinta.spark.components.buttons.Ghost
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.ui.components.ConstrainedContent
+import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SectionCard
 import com.checkin.app.ui.components.SectionDivider
 import com.checkin.app.ui.theme.LocalAppTypography
@@ -48,7 +49,7 @@ fun HabitPickerScreen(active: List<HabitEntry>, onPick: (habitId: Long) -> Unit,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp),
+                contentPadding = PaddingValues(horizontal = SCREEN_GUTTER, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 item {

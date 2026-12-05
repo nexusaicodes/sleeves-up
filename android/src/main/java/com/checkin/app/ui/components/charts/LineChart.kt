@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -19,9 +18,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /**
- * A filled line chart over [values], scaled to a rounded ceiling derived from the data and
+ * A line chart over [values] with its area in one flat fill of [lineColor] at [CHART_FILL_ALPHA],
+ * scaled to a rounded ceiling derived from the data and
  * [referenceValue] together — so the reference line is always on screen and the tallest day
- * doesn't clip.
+ * doesn't clip. The fill is flat, never a gradient: a fill denser where the hours are higher is a
+ * ramp.
  *
  * @param referenceValue optional horizontal marker, drawn dashed. Reports pass the window's own
  *   mean: it shows where the window sits relative to itself, never a bar a day could fall short of.
@@ -32,7 +33,6 @@ fun LineChart(
     contentDescription: String,
     modifier: Modifier = Modifier,
     lineColor: Color = Color.Unspecified,
-    fillColor: Color = Color.Unspecified,
     referenceValue: Float? = null,
     referenceColor: Color = Color.Unspecified,
     strokeWidth: Dp = 2.dp,
@@ -68,7 +68,7 @@ fun LineChart(
                 start = Offset(0f, y),
                 end = Offset(size.width, y),
                 strokeWidth = 1.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH.toPx(), DASH.toPx())),
             )
         }
 
@@ -90,10 +90,7 @@ fun LineChart(
             close()
         }
 
-        drawPath(
-            path = fill,
-            brush = Brush.verticalGradient(listOf(fillColor, Color.Transparent)),
-        )
+        drawPath(path = fill, color = lineColor, alpha = CHART_FILL_ALPHA)
         drawPath(
             path = line,
             color = lineColor,
@@ -101,3 +98,9 @@ fun LineChart(
         )
     }
 }
+
+/** The `chartFill` opacity: the area under the line, over the line's own colour. Spark's `dim4`. */
+private const val CHART_FILL_ALPHA = 0.16f
+
+/** The `dash` stroke token: the reference line's dashes, and the gaps between them. */
+private val DASH = 4.dp

@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -35,8 +34,11 @@ import com.checkin.app.R
 import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.ui.components.ConstrainedContent
 import com.checkin.app.ui.components.EmptyState
+import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.MonthStepper
+import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SessionIntervalRow
+import com.checkin.app.ui.components.screenContentPadding
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
 import com.checkin.app.util.TimeFormat
@@ -66,14 +68,13 @@ fun HistoryScreen(
     }
 
     val widthSizeClass = calculateWindowSizeClass(checkNotNull(LocalActivity.current)).widthSizeClass
-    val topPad = innerPadding.calculateTopPadding() + 16.dp
-    val bottomPad = innerPadding.calculateBottomPadding() + 8.dp
+    val contentPadding = screenContentPadding(innerPadding)
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         // Cells are sized from what the grid can actually have: the real viewport (not the physical
         // screen, which counts the app bar and bottom nav as usable) less the chrome, the month
         // selector, the weekday header and — on a phone — the day slot below the grid.
-        val available = maxHeight - topPad - bottomPad
+        val available = maxHeight - contentPadding.calculateTopPadding() - contentPadding.calculateBottomPadding()
         // On an expanded width the day slot sits in its own pane beside the calendar, so it costs
         // the grid no height at all; only the single-column layout has to reserve room under it.
         val slotBudget = if (widthSizeClass == WindowWidthSizeClass.Expanded) {
@@ -94,8 +95,7 @@ fun HistoryScreen(
             viewModel = viewModel,
             widthSizeClass = widthSizeClass,
             cellHeight = cellHeight,
-            topPad = topPad,
-            bottomPad = bottomPad,
+            contentPadding = contentPadding,
         )
     }
 }
@@ -106,15 +106,16 @@ private fun HistoryContent(
     viewModel: HistoryViewModel,
     widthSizeClass: WindowWidthSizeClass,
     cellHeight: Dp,
-    topPad: Dp,
-    bottomPad: Dp,
+    contentPadding: PaddingValues,
 ) {
+    val topPad = contentPadding.calculateTopPadding()
+    val bottomPad = contentPadding.calculateBottomPadding()
     if (widthSizeClass == WindowWidthSizeClass.Expanded) {
         // Two-pane: the calendar on the left, the selected day's sessions on the right.
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = SCREEN_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             LazyColumn(
@@ -136,7 +137,7 @@ private fun HistoryContent(
         ConstrainedContent {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = topPad, bottom = bottomPad),
+                contentPadding = contentPadding,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 calendarItems(uiState, viewModel, cellHeight)
@@ -169,32 +170,34 @@ private fun LazyListScope.calendarItems(uiState: HistoryUiState, viewModel: Hist
     }
 }
 
-private val MIN_CELL_HEIGHT = 48.dp
+private val MIN_CELL_HEIGHT = MIN_TOUCH_TARGET
 
 // A cell is only ~53dp wide on a phone, so an unbounded height stretches it into a ribbon. This cap
 // keeps the proportions sane and leaves the day slot on screen alongside the grid.
 private val MAX_CELL_HEIGHT = 80.dp
 
-// What the grid has to share the viewport with, measured from the composables themselves.
-private val MONTH_SELECTOR_HEIGHT = 48.dp
+// What the grid has to share the viewport with, measured from the composables themselves: the
+// month selector is as tall as its icon buttons' touch target.
+private val MONTH_SELECTOR_HEIGHT = MIN_TOUCH_TARGET
 private val WEEKDAY_HEADER_HEIGHT = 20.dp
 
 /**
  * The day-detail slot, sized to whichever of its states is tallest.
  *
  * That is the placeholder rather than the sessions. `EmptyState` is 24dp of padding at each end, a
- * 48dp icon, 12dp, a 24dp title line (Outfit `titleMedium`), 4dp and the message in `body2` at 20dp a
- * line: 176dp with two lines. Two is the most it takes at the default font scale, since the longest
+ * 56dp icon, 12dp, a 24dp title line (Outfit `titleMedium`), 4dp and the message in `body2` at 20dp a
+ * line: 184dp with two lines. Two is the most it takes at the default font scale, since the longest
  * message, "Tap a day in the calendar to see its sessions.", is 284dp of Manrope against 280dp of
  * room on a 360dp phone (20dp screen and 24dp placeholder padding each side), and still two lines in
  * the 232dp a 320dp phone leaves. The sessions state is a 24dp date, a 16dp summary and 4dp, then
- * three 28dp ledger rows at a 4dp pitch: 140dp.
+ * three 24dp ledger rows at a 4dp pitch: 124dp. The constant is 4dp above the placeholder's 184dp,
+ * since it errs high.
  *
  * It is a constant rather than a measurement because the grid above has to be sized before the slot
  * below it is laid out. **Keep it in step with [daySlotItems]** — over-stating it costs the grid height
  * it could have used, and under-stating it pushes the slot off the bottom of the viewport.
  */
-private val DETAIL_SLOT_HEIGHT = 180.dp
+private val DETAIL_SLOT_HEIGHT = 188.dp
 private val SECTION_SPACING = 16.dp
 
 /**
@@ -267,7 +270,6 @@ private fun DayHeader(dateKey: String, sessions: List<CheckInSession>) {
             Text(
                 text = date,
                 style = LocalAppTypography.current.titleMedium,
-                fontWeight = FontWeight.SemiBold,
             )
         }
         Text(

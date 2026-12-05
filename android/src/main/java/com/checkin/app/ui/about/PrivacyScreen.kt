@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.icons.Icon
@@ -27,8 +26,10 @@ import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.BannedOutline
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.SparkIcon
+import com.adevinta.spark.tokens.highlight
 import com.checkin.app.R
 import com.checkin.app.ui.components.SectionCard
+import com.checkin.app.ui.components.screenContentPadding
 
 /**
  * The four claims the listing leads with, stated in the app's own words.
@@ -49,12 +50,7 @@ import com.checkin.app.ui.components.SectionCard
 fun PrivacyScreen(innerPadding: PaddingValues) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            top = innerPadding.calculateTopPadding() + 16.dp,
-            bottom = innerPadding.calculateBottomPadding() + 8.dp,
-        ),
+        contentPadding = screenContentPadding(innerPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
@@ -116,12 +112,11 @@ private fun ClaimRow(icon: SparkIcon, title: String, body: String) {
             tint = SparkTheme.colors.main,
             modifier = Modifier.size(24.dp),
         )
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = SparkTheme.typography.body1,
-                fontWeight = FontWeight.SemiBold,
+                style = SparkTheme.typography.body1.highlight,
             )
             Text(
                 text = body,
@@ -133,4 +128,4 @@ private fun ClaimRow(icon: SparkIcon, title: String, body: String) {
 }
 
 /** Between one claim and the next. Applied by the container, never counted at a call site. */
-private val CLAIM_SPACING = 20.dp
+private val CLAIM_SPACING = 24.dp

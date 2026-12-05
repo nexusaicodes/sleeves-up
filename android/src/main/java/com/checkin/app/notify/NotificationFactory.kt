@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.checkin.app.R
 import com.checkin.app.notify.nudge.NudgeResponse
@@ -26,6 +27,9 @@ class NotificationFactory(private val context: Context) {
             // The brand mark is the small icon for every notification the app sends, never platform
             // stock. Status-bar icons keep only their alpha, so this one is white-on-transparent.
             .setSmallIcon(R.drawable.ic_stat_check_in)
+            // Brass-fill for the icon chip and the action text, so neither takes the device's dynamic
+            // accent. One value in both themes; the system adjusts it for its own shade.
+            .setColor(ContextCompat.getColor(context, R.color.notification_accent))
             .setContentTitle(spec.title)
             .setContentText(spec.body)
             .setContentIntent(contentIntent(spec))

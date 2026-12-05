@@ -1,7 +1,10 @@
 package com.checkin.app.ui.history
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,8 +12,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,8 +34,11 @@ import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.data.local.DailyAggregate
+import com.checkin.app.ui.components.DOT_SIZE_SMALL
+import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.theme.CheckInAppTheme
 import com.checkin.app.ui.theme.LocalTimePatterns
+import com.checkin.app.ui.theme.RECORDED_DAY_ALPHA
 import com.checkin.app.ui.theme.dayColor
 import com.checkin.app.util.MILLIS_PER_HOUR
 import com.checkin.app.util.MILLIS_PER_MINUTE
@@ -61,7 +69,7 @@ import java.util.Locale
  * @param countedThrough the last day that shades. Today once it holds a completed session, otherwise
  *   yesterday, so a day takes its colour at check-out rather than at the next midnight.
  * @param cellHeight height of a single day cell. The caller derives it from the viewport so the grid
- *   can claim the top half of the screen instead of sitting in a fixed 48dp band.
+ *   can claim the top half of the screen instead of sitting in a fixed band of [MIN_TOUCH_TARGET].
  */
 @Composable
 fun CalendarGrid(
@@ -72,7 +80,7 @@ fun CalendarGrid(
     today: LocalDate,
     countedThrough: LocalDate,
     onDayClick: (String) -> Unit,
-    cellHeight: Dp = 48.dp,
+    cellHeight: Dp = MIN_TOUCH_TARGET,
 ) {
     val locale = LocalTimePatterns.current.locale
     val firstDayOfWeek = WeekFields.of(locale).firstDayOfWeek
@@ -131,17 +139,14 @@ fun CalendarGrid(
     }
 }
 
-/**
- * The one weight a recorded day is drawn at. A full-strength fill would win against the day number
- * sitting on it, so the hue stays a tint rather than a block.
- *
- * A constant, not a figure derived from the day's hours: every day the user showed up is drawn
- * identically, whatever it held.
- */
-private const val RECORDED_DAY_ALPHA = 0.40f
-
 /** The selected day's ring: ink, 7:1 on a recorded cell and 11:1 on the page. */
 private val SELECTION_RING = 2.dp
+
+/** The gap between neighbouring cells' drawn shapes, inside each cell's touch target. */
+private val CELL_INSET = 2.dp
+
+/** Today's marker sits this far under the number, so its row fits a 48dp cell at large font scales. */
+private val TODAY_MARKER_GAP = 2.dp
 
 @Composable
 private fun DayCell(
@@ -152,7 +157,7 @@ private fun DayCell(
     isToday: Boolean,
     isOutsideWindow: Boolean,
     modifier: Modifier = Modifier,
-    cellHeight: Dp = 48.dp,
+    cellHeight: Dp = MIN_TOUCH_TARGET,
     onClick: () -> Unit,
 ) {
     val patterns = LocalTimePatterns.current
@@ -173,13 +178,14 @@ private fun DayCell(
 
     val textColor = when {
         isToday -> SparkTheme.colors.main
-        // Only the future and the days before tracking began are faded, to Spark's disabled emphasis,
-        // and never a day the user missed. The fade separates "no record kept" from "in the record";
-        // applied to the past it would land on exactly the empty days the record covers, and a day
-        // drawn fainter for holding nothing is a verdict, which this calendar never renders. Colour
-        // alone is enough: a date after today reads as the future from its number, and a date before
-        // the record began sits outside every count the screen states.
-        isOutsideWindow -> SparkTheme.colors.onBackgroundVariant.copy(alpha = SparkTheme.colors.dim3)
+        // Only the future and the days before tracking began are quiet, in ink-muted at full
+        // strength (an alpha on text fails contrast), and never a day the user missed. The quiet
+        // colour separates "no record kept" from "in the record"; applied to the past it would land
+        // on exactly the empty days the record covers, and a day drawn fainter for holding nothing is
+        // a verdict, which this calendar never renders. Colour alone is enough: a date after today
+        // reads as the future from its number, and a date before the record began sits outside every
+        // count the screen states.
+        isOutsideWindow -> SparkTheme.colors.onBackgroundVariant
         else -> SparkTheme.colors.onSurface
     }
 
@@ -192,15 +198,25 @@ private fun DayCell(
     } ?: date
     val cellDescription = if (isToday) stringResource(R.string.cd_calendar_today, dated) else dated
 
+    // The whole cell is the touch target; the inset, the shape and the ripple are drawn inside it,
+    // so the gap between cells never shrinks what a tap can reach.
+    val interactions = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .heightIn(min = cellHeight)
-            .padding(2.dp)
+            .selectable(
+                selected = isSelected,
+                interactionSource = interactions,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = cellDescription }
+            .padding(CELL_INSET)
             .clip(cellShape)
             .background(bgColor)
             .then(selection)
-            .selectable(selected = isSelected, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = cellDescription },
+            .indication(interactions, LocalIndication.current),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -216,9 +232,9 @@ private fun DayCell(
             if (isToday) {
                 Box(
                     modifier = Modifier
-                        .padding(top = 2.dp)
-                        .background(SparkTheme.colors.main, SparkTheme.shapes.full)
-                        .padding(2.dp),
+                        .padding(top = TODAY_MARKER_GAP)
+                        .size(DOT_SIZE_SMALL)
+                        .background(SparkTheme.colors.main, SparkTheme.shapes.full),
                 )
             }
         }

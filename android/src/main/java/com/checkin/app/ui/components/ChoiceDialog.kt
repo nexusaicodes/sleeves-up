@@ -88,7 +88,7 @@ fun ChoiceRow(selected: Boolean, text: String, style: TextStyle, onClick: () -> 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = MIN_TOUCH_TARGET)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),

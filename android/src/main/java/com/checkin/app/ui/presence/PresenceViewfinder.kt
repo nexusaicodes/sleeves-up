@@ -43,14 +43,14 @@ import kotlin.math.roundToInt
  * scale that says only that the gate is looking and fills nothing. A whole face ([face], in the
  * preview's pixels, which this fills) draws them onto it, following it. Once the pass shows they let
  * go of the face: they turn brass, then fade as they widen from where it was, the live preview dims
- * towards the dark paper, and the brand mark settles where the idle frame sits, a little above
+ * towards night paper, and the brand mark settles where the idle frame sits, a little above
  * centre. Nothing in the confirmation is drawn over the face, so a face moving out of frame meanwhile
  * leaves no empty box.
  *
- * Drawn in the dark scheme by its caller. A thin scrim-coloured halo under each stroke keeps the
- * brackets visible over a white wall. Hidden from accessibility services: the card under it says
- * the same thing in words. With animations off, every stage is drawn at rest and moves without
- * animating.
+ * Drawn in the dark scheme by its caller, so its `background` is night paper. A thin night-paper
+ * halo under each stroke keeps the brackets visible over a white wall. Hidden from accessibility
+ * services: the card under it says the same thing in words. With animations off, every stage is
+ * drawn at rest and moves without animating.
  */
 @Composable
 internal fun PresenceViewfinder(stage: GateStage, face: FaceBox?, modifier: Modifier = Modifier) {
@@ -89,7 +89,7 @@ internal fun PresenceViewfinder(stage: GateStage, face: FaceBox?, modifier: Modi
         label = "fade",
     )
     val dim by animateFloatAsState(
-        targetValue = if (looking) 0f else DIM_ALPHA,
+        targetValue = if (looking) 0f else OVERLAY_DIM_ALPHA,
         animationSpec = if (animated) tween(lockMs, easing = FastOutSlowInEasing) else snap(),
         label = "dim",
     )
@@ -98,7 +98,6 @@ internal fun PresenceViewfinder(stage: GateStage, face: FaceBox?, modifier: Modi
         animationSpec = if (animated) tween(brassMs) else snap(),
         label = "colour",
     )
-    val scrim = SparkTheme.colors.scrim
     val paper = SparkTheme.colors.background
     val density = LocalDensity.current
 
@@ -115,7 +114,7 @@ internal fun PresenceViewfinder(stage: GateStage, face: FaceBox?, modifier: Modi
             if (dim > 0f) drawRect(paper.copy(alpha = dim))
             if (opacity > 0f) {
                 scale(breath * widened, pivot = frame.center) {
-                    val halo = scrim.copy(alpha = HALO_ALPHA * opacity)
+                    val halo = paper.copy(alpha = OVERLAY_HALO_ALPHA * opacity)
                     brackets(frame, halo, STROKE_WIDTH.toPx() + HALO_WIDTH.toPx() * 2)
                     brackets(frame, color.copy(alpha = color.alpha * opacity), STROKE_WIDTH.toPx())
                 }
@@ -193,7 +192,9 @@ private fun DrawScope.brackets(frame: Rect, color: Color, width: Float) {
 private val MARK_SIZE = 88.dp
 private val STROKE_WIDTH = 4.dp
 private val HALO_WIDTH = 1.5.dp
-private const val HALO_ALPHA = 0.35f
+
+/** The `overlayHalo` opacity: night paper under each bracket stroke. */
+private const val OVERLAY_HALO_ALPHA = 0.35f
 private const val LOOKING_ALPHA = 0.75f
 private const val CORNER_FRAC = 0.12f
 private const val BRACKET_FRAC = 0.24f
@@ -201,8 +202,11 @@ private const val BREATH_SCALE = 0.96f
 private const val BREATH_MS = 1_400
 private const val RELEASED_SCALE = 1.12f
 
-/** The dark paper's alpha over the preview once the pass shows, so a face still moving in it recedes. */
-private const val DIM_ALPHA = 0.6f
+/**
+ * The `overlayDim` opacity: night paper over the whole preview once the pass shows, so a face still
+ * moving in it recedes.
+ */
+private const val OVERLAY_DIM_ALPHA = 0.6f
 private const val FOLLOW_MS = 200
 private const val MARK_FRAC = 0.45f
 

@@ -66,7 +66,7 @@ internal fun HabitSwitcher(state: HabitsUiState, onOpen: () -> Unit, onLocked: (
                 .widthIn(max = 160.dp)
                 .align(Alignment.CenterVertically),
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Icon(
             sparkIcon = if (locked) LeboncoinIcons.LockOutline else SparkIcon.Vector(Icons.Default.SwapHoriz),
             contentDescription = null,

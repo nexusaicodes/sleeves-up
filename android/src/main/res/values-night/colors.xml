@@ -7,6 +7,7 @@
     <!-- The widget's dark counterparts; see values/colors.xml. -->
     <color name="widget_background">#0E1830</color>
     <color name="widget_text">#EFE4CB</color>
+    <!-- The widgetRest opacity (0.40) over cream ink: 0x66. -->
     <color name="widget_mark_rest">#66EFE4CB</color>
     <color name="widget_mark_running">#EFE4CB</color>
 </resources>
