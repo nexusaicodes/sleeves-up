@@ -63,4 +63,3 @@ fun HabitExampleIcon(example: HabitExample) {
 }
 
 private const val EXAMPLE_DWELL_MS = 1_800L
-private const val CROSSFADE_MS = 400

@@ -134,7 +134,9 @@ fun sparkTypographyFor(locale: Locale): SparkTypography {
  *
  * They sit outside Spark's typography because Spark stamps one family on everything it holds, and
  * outside `MaterialTheme.typography` because Spark's bridge maps `titleMedium` to its 32sp bold
- * `display2`. Only the six styles the app draws are here; a new size is a new field.
+ * `display2`. Only the styles the app draws are here, each with its one weight baked in (the roles
+ * in `docs/design-system.md`); a call site never passes `fontWeight`, and a new size or weight is a
+ * new field.
  */
 @Immutable
 data class AppTypography(
@@ -142,8 +144,20 @@ data class AppTypography(
     val displaySmall: TextStyle,
     val headlineMedium: TextStyle,
     val headlineSmall: TextStyle,
+    /** The top bar's title and the habit switcher: 22, Regular. */
     val titleLarge: TextStyle,
+    /** Every 16-point title (a card's, a section's, an empty state's, the gate card's): SemiBold. */
     val titleMedium: TextStyle,
+    /** The month steppers' heading: [titleLarge]'s size at Bold. */
+    val monthTitle: TextStyle,
+    /** The Check-In button's label: [titleMedium]'s size at Bold. */
+    val actionLabel: TextStyle,
+    /** The gauge's clock: [displayMedium]'s size at Bold. */
+    val readout: TextStyle,
+    /** The gauge's clock on a short viewport or a large font scale: [headlineMedium]'s size at Bold. */
+    val readoutCompact: TextStyle,
+    /** The check-out celebration's figure: [displaySmall]'s size at Bold. */
+    val celebrationFigure: TextStyle,
 )
 
 /** The [AppTypography] for [locale], at Material 3's metrics. */
@@ -155,7 +169,12 @@ fun appTypographyFor(locale: Locale): AppTypography {
         headlineMedium = m3.headlineMedium,
         headlineSmall = m3.headlineSmall,
         titleLarge = m3.titleLarge,
-        titleMedium = m3.titleMedium,
+        titleMedium = m3.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        monthTitle = m3.titleLarge.copy(fontWeight = FontWeight.Bold),
+        actionLabel = m3.titleMedium.copy(fontWeight = FontWeight.Bold),
+        readout = m3.displayMedium.copy(fontWeight = FontWeight.Bold),
+        readoutCompact = m3.headlineMedium.copy(fontWeight = FontWeight.Bold),
+        celebrationFigure = m3.displaySmall.copy(fontWeight = FontWeight.Bold),
     )
 }
 

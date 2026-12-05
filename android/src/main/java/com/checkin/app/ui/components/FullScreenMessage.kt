@@ -76,7 +76,7 @@ fun MessageIcon(icon: SparkIcon) {
     Icon(
         sparkIcon = icon,
         contentDescription = null,
-        modifier = Modifier.size(MESSAGE_ICON_SIZE),
+        modifier = Modifier.size(HERO_ICON_SIZE),
         tint = SparkTheme.colors.main,
     )
 }
@@ -87,7 +87,7 @@ fun MessageIcon(painter: Painter) {
     Icon(
         painter = painter,
         contentDescription = null,
-        modifier = Modifier.size(MESSAGE_ICON_SIZE),
+        modifier = Modifier.size(HERO_ICON_SIZE),
         tint = SparkTheme.colors.main,
     )
 }
@@ -120,7 +120,6 @@ val MESSAGE_PADDING = 32.dp
  */
 val MESSAGE_BODY_TO_ACTION_GAP = 24.dp
 
-private val MESSAGE_ICON_SIZE = 56.dp
 private val ICON_TO_TITLE_GAP = 24.dp
 private val TITLE_TO_BODY_GAP = 16.dp
 

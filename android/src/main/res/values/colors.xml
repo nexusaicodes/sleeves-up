@@ -13,6 +13,11 @@
          widget this is. -->
     <color name="widget_background">#F1E6CE</color>
     <color name="widget_text">#1B2A4A</color>
+    <!-- The widgetRest opacity (0.40, docs/design-system.md) over ink: 0x66. -->
     <color name="widget_mark_rest">#661B2A4A</color>
     <color name="widget_mark_running">#1B2A4A</color>
+
+    <!-- brass-fill, every notification's colour (setColor): the icon chip and action text never take
+         the device's dynamic accent. One value in both themes, so values-night has none. -->
+    <color name="notification_accent">#7F5F28</color>
 </resources>

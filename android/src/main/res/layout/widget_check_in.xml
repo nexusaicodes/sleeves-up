@@ -20,7 +20,7 @@
     android:contentDescription="@string/check_in"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingHorizontal="16dp">
+    android:paddingHorizontal="@dimen/widget_padding">
 
     <!-- At rest and running, as two views rather than one re-tinted: an XML tint is resolved by the
          launcher for its current theme, where a tint set from the app would be fixed at render.
@@ -29,8 +29,8 @@
          rest colour over the icon's white and renders it opaque. -->
     <ImageView
         android:id="@+id/widget_mark_rest"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="@dimen/widget_mark_size"
+        android:layout_height="@dimen/widget_mark_size"
         android:importantForAccessibility="no"
         android:src="@drawable/ic_stat_check_in"
         android:tint="@color/widget_mark_rest"
@@ -39,8 +39,8 @@
 
     <ImageView
         android:id="@+id/widget_mark_running"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="@dimen/widget_mark_size"
+        android:layout_height="@dimen/widget_mark_size"
         android:importantForAccessibility="no"
         android:src="@drawable/ic_stat_check_in"
         android:tint="@color/widget_mark_running"
@@ -53,7 +53,7 @@
         style="@style/WidgetLabel"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
+        android:layout_marginStart="@dimen/widget_label_gap"
         android:layout_weight="1"
         android:importantForAccessibility="no"
         android:text="@string/check_in" />
@@ -66,7 +66,7 @@
         android:id="@+id/widget_flipper"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
+        android:layout_marginStart="@dimen/widget_label_gap"
         android:layout_weight="1"
         android:measureAllChildren="true"
         android:autoStart="true"

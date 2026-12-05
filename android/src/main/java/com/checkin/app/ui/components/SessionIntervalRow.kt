@@ -70,7 +70,7 @@ internal fun SessionIntervalRow(session: CheckInSession) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp)
+            .padding(vertical = 4.dp)
             // One announcement per row: read as separate nodes it arrives as disconnected fragments.
             .clearAndSetSemantics { contentDescription = rowDescription },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -118,7 +118,7 @@ private fun OngoingPulse(color: Color) {
     val animated = animationsEnabled()
     val transition = rememberInfiniteTransition(label = "ongoing")
 
-    Row(horizontalArrangement = Arrangement.spacedBy(PULSE_DOT_GAP)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         repeat(PULSE_DOTS) { dot ->
             val alpha by transition.animateFloat(
                 initialValue = PULSE_MIN_ALPHA,
@@ -131,7 +131,7 @@ private fun OngoingPulse(color: Color) {
             )
             Box(
                 modifier = Modifier
-                    .size(PULSE_DOT_SIZE)
+                    .size(DOT_SIZE_SMALL)
                     .alpha(if (animated) alpha else 1f)
                     .background(color, SparkTheme.shapes.full),
             )
@@ -169,5 +169,3 @@ private const val PULSE_DOTS = 3
 private const val PULSE_CYCLE_MS = 600
 private const val PULSE_STAGGER_MS = 200
 private const val PULSE_MIN_ALPHA = 0.25f
-private val PULSE_DOT_SIZE = 5.dp
-private val PULSE_DOT_GAP = 3.dp

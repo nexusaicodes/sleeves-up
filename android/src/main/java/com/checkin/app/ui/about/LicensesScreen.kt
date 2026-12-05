@@ -5,11 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -36,7 +37,9 @@ import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.tokens.highlight
 import com.checkin.app.R
 import com.checkin.app.ui.components.LocalSnackbarHostState
+import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.SectionCard
+import com.checkin.app.ui.components.screenContentPadding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -86,12 +89,7 @@ fun LicensesScreen(innerPadding: PaddingValues) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            top = innerPadding.calculateTopPadding() + 16.dp,
-            bottom = innerPadding.calculateBottomPadding() + 8.dp,
-        ),
+        contentPadding = screenContentPadding(innerPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
@@ -116,7 +114,7 @@ fun LicensesScreen(innerPadding: PaddingValues) {
                     color = SparkTheme.colors.onBackgroundVariant,
                 )
                 library.note?.let {
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(text = stringResource(it), style = SparkTheme.typography.caption)
                 }
                 // Kept wide: the two CameraX licences sit side by side, and adjacent tap targets
@@ -131,7 +129,7 @@ fun LicensesScreen(innerPadding: PaddingValues) {
                             modifier = Modifier
                                 // A bare clickable Text is only as tall as its glyphs. The role makes
                                 // TalkBack announce a link rather than read it as prose, and the
-                                // padding brings the target to the 48dp minimum.
+                                // floor brings the target to the minimum, the text centred in it.
                                 .clickable(role = Role.Button) {
                                     if (!ExternalLinks.openUrl(context, license.url)) {
                                         val copied = ExternalLinks.copyToClipboard(
@@ -143,8 +141,8 @@ fun LicensesScreen(innerPadding: PaddingValues) {
                                         scope.launch { snackbarHostState.showSnackbar(message) }
                                     }
                                 }
-                                .defaultMinSize(minHeight = 48.dp)
-                                .padding(vertical = 14.dp),
+                                .heightIn(min = MIN_TOUCH_TARGET)
+                                .wrapContentHeight(Alignment.CenterVertically),
                         )
                     }
                 }

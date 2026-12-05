@@ -55,6 +55,7 @@ import com.checkin.app.R
 import com.checkin.app.data.HabitRules
 import com.checkin.app.data.NameProblem
 import com.checkin.app.data.local.Habit
+import com.checkin.app.ui.components.CROSSFADE_MS
 import com.checkin.app.ui.theme.LocalAppTypography
 
 /** What a form hands its save: the typed name and the chosen reminder settings, and where the result goes. */
@@ -345,17 +346,18 @@ private fun TitleNameField(
                         .padding(horizontal = 16.dp, vertical = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    // Faint and crossfading, so a cycling example never reads as a name already typed.
+                    // Quiet text (ink-muted at full strength) and crossfading, so a cycling example
+                    // never reads as a name already typed.
                     if (name.isEmpty()) {
                         Crossfade(
                             targetState = placeholder,
-                            animationSpec = tween(PLACEHOLDER_FADE_MS),
+                            animationSpec = tween(CROSSFADE_MS),
                             label = "placeholder",
                         ) {
                             Text(
                                 text = it,
                                 style = titleStyle,
-                                color = SparkTheme.colors.onBackgroundVariant.copy(alpha = PLACEHOLDER_ALPHA),
+                                color = SparkTheme.colors.onBackgroundVariant,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -417,7 +419,5 @@ fun HabitEditorDialog(
     )
 }
 
-private const val PLACEHOLDER_ALPHA = 0.35f
-private const val PLACEHOLDER_FADE_MS = 400
 private val REST_LINE = 1.dp
 private val FOCUSED_LINE = 2.dp
