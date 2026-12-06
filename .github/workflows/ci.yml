@@ -15,8 +15,50 @@ permissions:
   contents: read
 
 jobs:
+  # Which apps the change reaches: Android's job runs for android/ and shared/, iOS's for ios/ and
+  # shared/, and neither for anything else (a workflow, the listings, a README). Gradle's own setup
+  # builds both. CLAUDE.md and docs/*.md count as Android, since verifyDocMap reads them against the
+  # tree; android/schemas/ counts as iOS too, since the iOS record opens Room's tables. A push whose
+  # base is unknown (a new branch) runs both. A plain diff rather than a paths action: only GitHub's
+  # and verified creators' actions may run. Path filters on the workflow itself would leave the
+  # required check pending; a job skipped by its `if:` reports success instead.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.diff.outputs.android }}
+      ios: ${{ steps.diff.outputs.ios }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          gradle_setup='gradle/|gradlew(\.bat)?$|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$'
+          android="^(android/|shared/|config/|CLAUDE\.md$|docs/[^/]+\.md$|$gradle_setup)"
+          ios="^(ios/|shared/|android/schemas/|$gradle_setup)"
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "android=true" >> "$GITHUB_OUTPUT"
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$BASE" HEAD)
+          if grep -qE "$android" <<< "$changed"; then a=true; else a=false; fi
+          if grep -qE "$ios" <<< "$changed"; then i=true; else i=false; fi
+          echo "android=$a" >> "$GITHUB_OUTPUT"
+          echo "ios=$i" >> "$GITHUB_OUTPUT"
+          echo "Android: $a, iOS: $i"
+
+  # The required check. Skipped when the change reaches no Android or shared code, which GitHub
+  # counts as passing. It runs when the detection itself fails (no output), so a broken detector
+  # never waves a change through.
   build:
     name: Static analysis, tests, build & lint
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.android != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -112,37 +154,14 @@ jobs:
             shared/build/reports/ktlint
           if-no-files-found: ignore
 
-  # Whether the change reaches the iOS app or the shared code it links, which the iOS job builds.
-  # A plain diff rather than a paths action: only GitHub's and verified creators' actions may run.
-  ios-changes:
-    name: Detect iOS-relevant changes
-    runs-on: ubuntu-latest
-    outputs:
-      ios: ${{ steps.diff.outputs.ios }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - id: diff
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null \
-            || git diff --name-only "$BASE" HEAD \
-              | grep -qE '^(shared/|ios/|gradle/|\.github/workflows/|android/schemas/|build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties)'; then
-            echo "ios=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ios=false" >> "$GITHUB_OUTPUT"
-          fi
-
   # The shared code's tests built for iOS, and the iOS app's unit tests, on a simulator. Advisory
   # until it has run green for a while: it is not a required check, and a skipped run passes.
-  # The UI tests stay local (ios/README.md), since they keep state between runs.
+  # Like the Android job, it runs when the detection fails. The UI tests stay local
+  # (ios/README.md), since they keep state between runs.
   ios:
     name: iOS shared tests and app tests
-    needs: ios-changes
-    if: needs.ios-changes.outputs.ios == 'true'
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.ios != 'false' }}
     runs-on: macos-26
     timeout-minutes: 60
     env:
