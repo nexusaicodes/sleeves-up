@@ -20,6 +20,7 @@ import com.checkin.app.ui.components.ActionRow
 import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.LocalSnackbarHostState
 import com.checkin.app.ui.components.SectionCard
+import com.checkin.app.ui.components.screenContentPadding
 import kotlinx.coroutines.launch
 
 /**
@@ -58,12 +59,7 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            top = innerPadding.calculateTopPadding() + 16.dp,
-            bottom = innerPadding.calculateBottomPadding() + 8.dp,
-        ),
+        contentPadding = screenContentPadding(innerPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {

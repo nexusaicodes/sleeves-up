@@ -1,5 +1,7 @@
 package com.checkin.app.ui.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -15,6 +17,8 @@ import com.checkin.app.ui.about.PrivacyScreen
 import com.checkin.app.ui.checkin.CheckInScreen
 import com.checkin.app.ui.checkin.CheckInViewModel
 import com.checkin.app.ui.components.ConstrainedContent
+import com.checkin.app.ui.components.QUICK_MS
+import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.habits.HabitsScreen
 import com.checkin.app.ui.history.HistoryScreen
 import com.checkin.app.ui.reports.ReportsScreen
@@ -28,14 +32,16 @@ internal fun NavigationGraph(
     /** The habit with the open session, named; null when none is open. Managing habits waits for it. */
     runningHabitName: String?,
 ) {
+    // With animations off a destination swaps in at once rather than fading.
+    val animated = animationsEnabled()
     NavHost(
         navController,
         startDestination = Screen.CheckIn.route,
         enterTransition = {
-            fadeIn(animationSpec = tween(durationMillis = 200, easing = LinearEasing))
+            if (animated) fadeIn(animationSpec = tween(QUICK_MS, easing = LinearEasing)) else EnterTransition.None
         },
         exitTransition = {
-            fadeOut(animationSpec = tween(durationMillis = 200, easing = LinearEasing))
+            if (animated) fadeOut(animationSpec = tween(QUICK_MS, easing = LinearEasing)) else ExitTransition.None
         },
     ) {
         composable(Screen.CheckIn.route) {

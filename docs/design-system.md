@@ -150,10 +150,10 @@ Two bundled typefaces split by reading size: **Outfit** for display, headline an
 
 | Role | Face | Size | Weight | Android | iOS | Use |
 |---|---|---|---|---|---|---|
-| Readout | Outfit | 45 | Bold | `displayMedium` + readout weight | `AppFont.readout` | The gauge's clock, tabular |
-| Readout, compact | Outfit | 28 | Bold | `headlineMedium` + readout weight | `AppFont.readoutCompact` | The gauge on a short viewport or a large font scale |
-| Celebration figure | Outfit | 36 | Bold | `displaySmall` bold | `AppFont.celebrationFigure` | The check-out celebration's figure, tabular |
-| Screen title | Outfit | 24 | Regular | `headlineSmall` | `AppFont.headlineSmall` | A full-screen page's heading: welcome tour, naming step, celebration, full-screen messages, empty states |
+| Readout | Outfit | 45 | Bold | `readout` | `AppFont.readout` | The gauge's clock, tabular |
+| Readout, compact | Outfit | 28 | Bold | `readoutCompact` | `AppFont.readoutCompact` | The gauge on a short viewport or a large font scale |
+| Celebration figure | Outfit | 36 | Bold | `celebrationFigure` | `AppFont.celebrationFigure` | The check-out celebration's figure, tabular |
+| Screen title | Outfit | 24 | Regular | `headlineSmall` | `AppFont.headlineSmall` | A full-screen page's heading: welcome tour, naming step, celebration, full-screen messages |
 | Top-bar title | Outfit | 22 | Regular | `titleLarge` | `AppFont.titleLarge` | The top bar's title and the habit switcher |
 | Month title | Outfit | 22 | Bold | `monthTitle` | `AppFont.monthTitle` | The month steppers' heading (History, Reports) |
 | Card title | Outfit | 16 | SemiBold | `titleMedium` | `AppFont.titleMedium` | Any 16pt title: a card's or section's, an empty state's, the gate card's, a full-screen message's |
@@ -170,17 +170,18 @@ Two bundled typefaces split by reading size: **Outfit** for display, headline an
 
 ## Spacing
 
-A 4-point scale. Two values sit off it, each with one job.
+A 4-point scale. Three values sit off it, each with one job.
 
 | Step | Use |
 |---|---|
-| 2 | The calendar cell's inset only |
+| 2 | The calendar only: a cell's inset, and the gap above today's marker |
 | 4 | Tight gaps: a label under a figure, between dots |
 | 8 | A screen's bottom inset; a caption's gap; an icon or dot beside its label |
 | 12 | A card's content gap; the gauge-to-readout gap; an icon beside a title |
+| 14 | **A tappable row's vertical padding only** (`ROW_VERTICAL_PADDING`): one line of body text makes the row exactly 48 |
 | 16 | A card's padding; the gap between a screen's sections; a screen's top inset |
 | 20 | **The screen gutter only** (start and end of every scrolling screen) |
-| 24 | Full-screen messages and empty states |
+| 24 | Full-screen messages and empty states; a donut beside its legend; the Privacy screen's claims |
 | 32 | A full-screen message's own padding; the celebration's padding |
 | 48 | The gate card's distance from the bottom edge |
 
@@ -237,6 +238,7 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 |---|---|---|---|
 | `quick` | 200ms | Linear | The navigation fade |
 | `follow` | 200ms | FastOutSlowIn | The viewfinder following a face |
+| `expand` | 200ms | FastOutSlowIn | A list or section opening and closing: the Check-In screen's sessions |
 | `crossfade` | 400ms | FastOutSlowIn | Placeholder and example crossfades |
 | Gate | `BRASS_MS` 100, `LOCK_MS` 250, `HOLD_MS` 300, `MIN_LOOKING_MS` 600 | FastOutSlowIn | Shared `PresenceCheckRules`; both apps read them |
 | Mark settle | `CELL_MS` 260 a cell, about 680 in all | Linear, `EaseOutBack` on the last cell | `BrandGridMotion`; also the splash's settle (`FADE_MS` 220) |
@@ -283,6 +285,7 @@ Deliberate, and the only ones:
 | Chart hues on paper-200: ink / brass / teal | 10.47 / 3.67 / 4.54 | 12.37 / 6.75 / 6.55 | 3 |
 | Divider (`outline` at 0.5) on paper-200, inside a card | 1.71 | 1.79 | none: decorative, like mudda's hairline |
 | Gate text over a white wall, `overlayPanel` (night scheme): vermilion / ink / ink-muted / brass | 4.52 / 12.98 / 7.52 / 7.08 | same | 4.5 |
+| The gate's outlined fallback border (`outline`, night) on `overlayPanel` | 3.45 | same | 3 |
 | Widget mark at rest (`widgetRest`) on paper | 2.25 | 3.24 | none: the label carries it |
 | `notification_accent` on a white shade | 5.88 | system-adjusted | 3 |
 
@@ -309,23 +312,6 @@ Read at the 4.2.1 tag. These hold whatever the palette; the tables above already
 ## Open deviations
 
 Found by the design review of 2026-12-04 and agreed with the owner; each is fixed in `v5.0` and removed from this list by the change that fixes it. Until then, none is a precedent.
-
-**Android**
-- [ ] `PrivacyScreen` heading passes `fontWeight = SemiBold` on `body1` (emphasis is `.highlight`).
-- [ ] Calendar cells apply the 2dp inset before `selectable`, so the tap area is 44dp (`minTouchTarget`).
-- [ ] The name placeholder is ink-muted at 0.35 (1.69:1 / 2.09:1): quiet text is ink-muted at full strength.
-- [ ] Days outside the record are ink-muted at `dim3` (1.85:1 / 2.35:1): ink-muted at full strength.
-- [ ] The gate's text panels and halo draw Spark's black `scrim`: `overlayPanel` and `overlayHalo` in night paper.
-- [ ] The line chart's area is a gradient from 0.25: one flat `chartFill`.
-- [ ] Notifications set no colour: `notification_accent`.
-- [ ] Title weights are passed at call sites: `titleMedium` carries SemiBold (the gate card's title and `FullScreenMessage`'s line move up from Medium), and `monthTitle` and `actionLabel` are their own tokens.
-- [ ] Screen padding is copied across six screens: `screenContentPadding`.
-- [ ] 48dp targets reached three ways under three constant names: one `minTouchTarget`.
-- [ ] Off-scale spacing (6dp ×6, 3dp) and dot sizes (10, 8, 5, ~4); hero icons at 48 and 56.
-- [ ] Unnamed motion: `delay(1000)` in `CheckInScreen`, `tween(200, LinearEasing)` in `NavigationGraph`, two 400ms crossfade constants; the navigation fade, the Check-In colour swap and `AnimatedVisibility` ignore `animationsEnabled()`.
-- [ ] `RECORDED_DAY_ALPHA` and `TRACK_ALPHA` live in their screens, not in `Color.kt`; the bar chart's 4dp corner and the chart dash (8px) are literals.
-- [ ] `ReportsCards` rebuilds the donut-and-legend row `SplitRow` already draws; Material icons mix Filled and Rounded.
-- [ ] Widget metrics (15sp, 16dp, 24dp, 12dp) are literals, not `dimen`s.
 
 **iOS**
 - [ ] `Palette.night*` are second hex copies of the dark values.

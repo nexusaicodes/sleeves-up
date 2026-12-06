@@ -30,7 +30,7 @@ fun BarChart(
     modifier: Modifier = Modifier,
     barColor: Color = Color.Unspecified,
     baselineColor: Color = Color.Unspecified,
-    cornerRadius: Dp = 4.dp,
+    cornerRadius: Dp = EXTRA_SMALL_CORNER,
     baselineWidth: Dp = 1.dp,
 ) {
     // A Canvas does not mirror, but the axis labels under it are a Row, which does. Under a
@@ -71,3 +71,6 @@ fun BarChart(
         }
     }
 }
+
+/** Spark's `shapes.extraSmall` radius, as a length: a Canvas draws a corner radius, not a shape. */
+private val EXTRA_SMALL_CORNER = 4.dp

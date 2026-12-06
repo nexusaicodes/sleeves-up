@@ -46,7 +46,7 @@ private val CHART_CONTENT_SPACING = 16.dp
 @Composable
 fun LegendRow(color: Color, label: String, count: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.size(10.dp).background(color, SparkTheme.shapes.full))
+        Box(modifier = Modifier.size(DOT_SIZE).background(color, SparkTheme.shapes.full))
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = label,
@@ -54,7 +54,7 @@ fun LegendRow(color: Color, label: String, count: Int) {
             color = SparkTheme.colors.onBackgroundVariant,
             modifier = Modifier.weight(1f, fill = false),
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(text = "$count", style = SparkTheme.typography.body2.highlight, maxLines = 1)
     }
 }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.components.iconbuttons.IconButtonGhost
 import com.adevinta.spark.components.iconbuttons.IconButtonIntent
 import com.adevinta.spark.icons.SparkIcon
@@ -29,7 +28,7 @@ fun AppIconButton(
     intent: IconButtonIntent = IconButtonIntent.Main,
 ) {
     Box(
-        modifier = modifier.sizeIn(minWidth = TOUCH_TARGET, minHeight = TOUCH_TARGET),
+        modifier = modifier.sizeIn(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET),
         contentAlignment = Alignment.Center,
     ) {
         IconButtonGhost(
@@ -41,5 +40,3 @@ fun AppIconButton(
         )
     }
 }
-
-private val TOUCH_TARGET = 48.dp

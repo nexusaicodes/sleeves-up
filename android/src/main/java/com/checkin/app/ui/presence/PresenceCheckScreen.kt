@@ -439,27 +439,27 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
 }
 
 /**
- * A pocket of the dark scheme on a scrim, for anything drawn over the camera preview.
+ * A pocket of the dark scheme on a night-paper panel, for anything drawn over the camera preview.
  *
  * The preview is whatever the front camera sees, so it can be a white wall in either theme, and text
  * in the page's colours has nothing fixed to stand on. Inside, every colour is the dark scheme's, so
  * the hint, the error, the outlined fallback button and the dismiss mark stay light on dark whatever
- * the theme. [SCRIM_ALPHA] is sized for the worst case, the scrim over pure white, and the
- * vermilion error text is what sets it.
+ * the theme, and the panel is that scheme's own `background` (night paper). [OVERLAY_PANEL_ALPHA] is
+ * sized for the worst case, the panel over pure white, and the vermilion error text is what sets it.
  */
 @Composable
 private fun OverPreview(shape: Shape, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     SparkColorScope(transform = { SparkDark }, darkPalette = true) {
-        Box(modifier = modifier.background(SparkTheme.colors.scrim.copy(alpha = SCRIM_ALPHA), shape)) {
+        Box(modifier = modifier.background(SparkTheme.colors.background.copy(alpha = OVERLAY_PANEL_ALPHA), shape)) {
             content()
         }
     }
 }
 
 /**
- * Black at this alpha over pure white is #1F1F1F. On it the dark scheme reads at 4.57:1 for the
- * error's vermilion, 7.59:1 for the muted hint, 13.1:1 for the cream text and the dismiss mark,
- * and 3.49:1 for the fallback button's outline, against 4.5:1 for text and 3:1 for the outline.
- * Over anything darker than white, every figure only rises.
+ * The `overlayPanel` opacity. Night paper at this alpha over pure white is #151F36. On it the dark
+ * scheme reads at 4.52:1 for the error's vermilion, 12.98:1 for the cream text and the dismiss mark,
+ * 7.52:1 for the muted hint and 7.08:1 for brass, against 4.5:1 for text, and the fallback button's
+ * outline still clears 3:1. Over anything darker than white, every figure only rises.
  */
-private const val SCRIM_ALPHA = 0.88f
+private const val OVERLAY_PANEL_ALPHA = 0.97f

@@ -1,7 +1,18 @@
 package com.checkin.app.ui.checkin
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -29,12 +40,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -57,13 +68,18 @@ import com.adevinta.spark.tokens.highlight
 import com.checkin.app.R
 import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.session.SessionClock
+import com.checkin.app.ui.components.EXPAND_MS
 import com.checkin.app.ui.components.EmptyState
+import com.checkin.app.ui.components.MIN_TOUCH_TARGET
+import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SessionIntervalRow
+import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
 import com.checkin.app.ui.theme.SparkColorScope
 import com.checkin.app.ui.theme.startActionColors
 import com.checkin.app.ui.theme.stopActionColors
+import com.checkin.app.util.MILLIS_PER_SECOND
 import com.checkin.app.util.TimeFormat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -101,7 +117,7 @@ fun CheckInScreen(
         if (uiState.isRunning && startTime != null) {
             while (isActive) {
                 elapsed = SessionClock.elapsedMs(System.currentTimeMillis(), startTime)
-                delay(1000)
+                delay(MILLIS_PER_SECOND)
             }
         } else {
             elapsed = 0L
@@ -153,8 +169,8 @@ fun CheckInScreen(
                 .fillMaxSize()
                 .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(
-                    start = 20.dp,
-                    end = 20.dp,
+                    start = SCREEN_GUTTER,
+                    end = SCREEN_GUTTER,
                     top = innerPadding.calculateTopPadding(),
                     bottom = innerPadding.calculateBottomPadding() + ACTION_BOTTOM_GAP,
                 ),
@@ -248,9 +264,6 @@ private val ACTION_HEIGHT = 64.dp
  */
 private val FIXED_CONTENT_HEIGHT = 236.dp
 
-/** The pill's floor: a tighter look must never shrink the tap target below what a thumb needs. */
-private val MIN_TOUCH_TARGET = 48.dp
-
 /**
  * The part of that which is text, and so scales with the user's font-size setting — the date row,
  * the pill's label, and the gauge's readout, which is the largest type on the screen and so the
@@ -274,13 +287,16 @@ private fun CheckInOutButton(isRunning: Boolean, habitName: String?, onCheckIn: 
 
     // Start/stop, read at a glance and without the label: brass to check in, ink to check out. The
     // colour animates across the switch so the change reads as one control changing state rather
-    // than two buttons swapping places.
+    // than two buttons swapping places, and snaps when animations are off.
+    val colorSpec: AnimationSpec<Color> = if (animationsEnabled()) spring() else snap()
     val containerColor by animateColorAsState(
         targetValue = if (isRunning) stop.container else start.container,
+        animationSpec = colorSpec,
         label = "checkButtonContainer",
     )
     val contentColor by animateColorAsState(
         targetValue = if (isRunning) stop.content else start.content,
+        animationSpec = colorSpec,
         label = "checkButtonContent",
     )
 
@@ -312,7 +328,7 @@ private fun CheckInOutButton(isRunning: Boolean, habitName: String?, onCheckIn: 
             // screen.
             //
             // Measured unbounded and centred: ButtonSize.Large pads 18dp above and below, leaving
-            // 28dp, which titleMedium's 24dp line outgrows from a font scale of about 1.17. Drawn
+            // 28dp, which actionLabel's 24dp line outgrows from a font scale of about 1.17. Drawn
             // past that padding, the line has the whole 64dp before the button's shape clips it.
             Text(
                 text = when {
@@ -324,8 +340,7 @@ private fun CheckInOutButton(isRunning: Boolean, habitName: String?, onCheckIn: 
                 modifier = Modifier
                     .align(Alignment.CenterVertically)
                     .wrapContentHeight(unbounded = true),
-                style = LocalAppTypography.current.titleMedium,
-                fontWeight = FontWeight.Bold,
+                style = LocalAppTypography.current.actionLabel,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -361,7 +376,7 @@ private fun TodaySessions(
             color = SparkTheme.colors.backgroundVariant,
             contentColor = SparkTheme.colors.onBackgroundVariant,
             // Height goes on the Surface and the tighter padding inside it, so the pill can look
-            // compact without its touch target dropping below the 48dp minimum.
+            // compact without its touch target dropping below the minimum.
             modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET),
         ) {
             Row(
@@ -390,7 +405,12 @@ private fun TodaySessions(
             }
         }
 
-        AnimatedVisibility(visible = expanded) {
+        val animated = animationsEnabled()
+        AnimatedVisibility(
+            visible = expanded,
+            enter = if (animated) fadeIn(expand()) + expandVertically(expand()) else EnterTransition.None,
+            exit = if (animated) fadeOut(expand()) + shrinkVertically(expand()) else ExitTransition.None,
+        ) {
             if (listMaxHeight != null) {
                 // Bounded and internally scrolling, so a long day can't push the layout past the
                 // viewport no matter how many intervals it holds.
@@ -410,3 +430,6 @@ private fun TodaySessions(
         }
     }
 }
+
+/** The `expand` motion, for each property the session list's open and close animates. */
+private fun <T> expand(): FiniteAnimationSpec<T> = tween(EXPAND_MS)

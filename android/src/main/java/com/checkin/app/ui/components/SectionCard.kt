@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
@@ -47,7 +46,6 @@ fun SectionCard(
         Text(
             text = title,
             style = LocalAppTypography.current.titleMedium,
-            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.semantics { heading() },
         )
         if (subtitle != null) {

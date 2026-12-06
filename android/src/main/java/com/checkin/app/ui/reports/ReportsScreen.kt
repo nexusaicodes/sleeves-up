@@ -29,6 +29,7 @@ import com.checkin.app.ui.components.ChartCard
 import com.checkin.app.ui.components.EmptyState
 import com.checkin.app.ui.components.LocalSnackbarHostState
 import com.checkin.app.ui.components.MonthStepper
+import com.checkin.app.ui.components.screenContentPadding
 import com.checkin.app.ui.theme.LocalTimePatterns
 import com.checkin.app.util.TimeFormat
 import kotlinx.datetime.toJavaYearMonth
@@ -71,12 +72,7 @@ fun ReportsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            top = innerPadding.calculateTopPadding() + 16.dp,
-            bottom = innerPadding.calculateBottomPadding() + 8.dp,
-        ),
+        contentPadding = screenContentPadding(innerPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // The selector renders in **every** state, the empty one included. It is the only way back

@@ -16,7 +16,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -109,8 +108,7 @@ fun CheckOutCelebration(completed: CheckOutSignal.Completed, onDismiss: () -> Un
             )
             Text(
                 text = sessionText,
-                style = LocalAppTypography.current.displaySmall.tabularFigures(),
-                fontWeight = FontWeight.Bold,
+                style = LocalAppTypography.current.celebrationFigure.tabularFigures(),
                 color = SparkTheme.colors.main,
                 textAlign = TextAlign.Center,
             )

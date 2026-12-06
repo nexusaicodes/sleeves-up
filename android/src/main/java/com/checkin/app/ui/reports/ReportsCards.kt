@@ -116,7 +116,6 @@ internal fun DailyHoursCard(uiState: ReportsUiState) {
             values = hours,
             referenceValue = average,
             lineColor = SparkTheme.colors.main,
-            fillColor = SparkTheme.colors.main.copy(alpha = 0.25f),
             referenceColor = SparkTheme.colors.outline,
             // States the window and nothing else. No superlative here: naming the window's longest
             // day ranks one of the user's days against the others, which nothing in the app does.
@@ -151,29 +150,18 @@ internal fun SplitCard(uiState: ReportsUiState) {
     val missed = SparkTheme.colors.outline
 
     ChartCard(title = stringResource(R.string.chart_split_title)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            DonutChart(
-                values = listOf(uiState.showedUpDays.toFloat(), uiState.missedDays.toFloat()),
-                colors = listOf(showedUp, missed),
-                // Two counts, so neither can be the plural's own quantity: each is worded through
-                // `days_count` first and arrives here as a phrase.
-                contentDescription = stringResource(
-                    R.string.cd_days_split,
-                    pluralStringResource(R.plurals.days_count, uiState.showedUpDays, uiState.showedUpDays),
-                    pluralStringResource(R.plurals.days_count, uiState.missedDays, uiState.missedDays),
-                ),
-                // Nothing tracked yet still has to read as a ring rather than as blank space.
-                emptyColor = missed,
-                // The hole is left empty: the stats table directly above states `totalDays`, and a
-                // chart repeating a number rather than showing a shape adds nothing.
-                modifier = Modifier.size(DonutChartDefaults.size()),
-            )
-            Spacer(Modifier.width(20.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                LegendRow(showedUp, stringResource(R.string.stat_showed_up), uiState.showedUpDays)
-                LegendRow(missed, stringResource(R.string.stat_missed), uiState.missedDays)
-            }
-        }
+        SplitRow(
+            values = listOf(uiState.showedUpDays, uiState.missedDays),
+            colors = listOf(showedUp, missed),
+            labels = listOf(stringResource(R.string.stat_showed_up), stringResource(R.string.stat_missed)),
+            // Two counts, so neither can be the plural's own quantity: each is worded through
+            // `days_count` first and arrives here as a phrase.
+            contentDescription = stringResource(
+                R.string.cd_days_split,
+                pluralStringResource(R.plurals.days_count, uiState.showedUpDays, uiState.showedUpDays),
+                pluralStringResource(R.plurals.days_count, uiState.missedDays, uiState.missedDays),
+            ),
+        )
     }
 }
 
@@ -306,6 +294,8 @@ internal fun SessionsPerDayCard(uiState: ReportsUiState) {
 @Composable
 private fun SplitRow(values: List<Int>, colors: List<Color>, labels: List<String>, contentDescription: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
+        // The hole is left empty: the figures sit in the legend and the stats above, and a chart
+        // repeating a number rather than showing a shape adds nothing.
         DonutChart(
             values = values.map { it.toFloat() },
             colors = colors,
@@ -314,8 +304,8 @@ private fun SplitRow(values: List<Int>, colors: List<Color>, labels: List<String
             emptyColor = SparkTheme.colors.outline,
             modifier = Modifier.size(DonutChartDefaults.size()),
         )
-        Spacer(Modifier.width(20.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Spacer(Modifier.width(24.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             labels.forEachIndexed { index, label ->
                 LegendRow(colors[index], label, values[index])
             }
