@@ -17,7 +17,7 @@ enum GateStage {
 /// draws them onto it, following it. Once the pass shows they let go of the face: they turn brass,
 /// then fade as they widen from where it was, the live preview dims towards the night paper, and the
 /// brand mark settles where the idle frame sits, a little above centre. Nothing in the confirmation
-/// is drawn over the face, so a face moving out of frame meanwhile leaves no empty box. A thin dark halo under each
+/// is drawn over the face, so a face moving out of frame meanwhile leaves no empty box. A thin night-paper halo under each
 /// stroke keeps the brackets visible over a white wall. Hidden from VoiceOver: the card under it says the same thing in words.
 /// With Reduce Motion, every stage is drawn at rest and moves without animating.
 ///
@@ -30,9 +30,11 @@ struct Viewfinder: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let releasedScale: CGFloat = 1.12
-    /// The scrim's opacity over the preview once the pass shows, so a face still moving in it recedes.
-    private static let dimOpacity = 0.6
     private static let breathScale: CGFloat = 0.96
+    /// One idle breath, each way.
+    private static let breath = 1.4
+    /// How long the brackets take to follow a moving face.
+    private static let follow = 0.2
     /// The brackets sit this fraction of the face's size outside it on every side.
     private static let facePadding: CGFloat = 0.18
 
@@ -41,31 +43,40 @@ struct Viewfinder: View {
             let frame = target(face, in: proxy.size)
             let idle = target(nil, in: proxy.size)
             let looking = stage == .looking
-            let color = looking ? Palette.nightInk.opacity(0.75) : Palette.nightBrass
+            let color = looking ? Palette.nightInk.opacity(Opacity.lookingBrackets) : Palette.nightBrass
             let lock = Double(PresenceCheckRules.shared.LOCK_MS) / 1000
             let brass = Double(PresenceCheckRules.shared.BRASS_MS) / 1000
+            // Only the idle frame breathes, and not under Reduce Motion, where the animator holds one
+            // phase rather than cycling unseen.
+            let breathing = looking && face == nil && !reduceMotion
             ZStack {
-                Palette.nightPaper.opacity(looking ? 0 : Self.dimOpacity)
-                    .animation(reduceMotion ? nil : .easeOut(duration: lock), value: stage)
+                Palette.nightPaper.opacity(looking ? 0 : Opacity.overlayDim)
+                    .animation(reduceMotion ? nil : .fastOutSlowIn(lock), value: stage)
                 // Each change animates on its own clock: the brass first, then the fade, with the
                 // widening (and the breath settling at rest) spanning both.
                 ZStack {
-                    Brackets().stroke(.black.opacity(0.35), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    Brackets().stroke(
+                        Palette.nightPaper.opacity(Opacity.overlayHalo),
+                        style: StrokeStyle(lineWidth: 7, lineCap: .round)
+                    )
                     Brackets().stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 }
-                .animation(reduceMotion ? nil : .easeOut(duration: brass), value: stage)
-                .phaseAnimator([false, true]) { content, inhale in
-                    content.scaleEffect(looking && face == nil && !reduceMotion && inhale ? Self.breathScale : 1)
+                .animation(reduceMotion ? nil : .fastOutSlowIn(brass), value: stage)
+                // The phases stay fixed while the gate is open, so the cycle never has to restart;
+                // `breathing` only holds the scale at rest. Reduce Motion, which does not change
+                // mid-check, stops the cycle altogether.
+                .phaseAnimator(reduceMotion ? [false] : [false, true]) { content, inhale in
+                    content.scaleEffect(breathing && inhale ? Self.breathScale : 1)
                 } animation: { _ in
-                    .easeInOut(duration: 1.4)
+                    .fastOutSlowIn(Self.breath)
                 }
                 .scaleEffect(looking ? 1 : Self.releasedScale)
-                .animation(reduceMotion ? nil : .easeOut(duration: brass + lock), value: stage)
+                .animation(reduceMotion ? nil : .fastOutSlowIn(brass + lock), value: stage)
                 .opacity(looking ? 1 : 0)
-                .animation(reduceMotion ? nil : .easeOut(duration: lock).delay(brass), value: stage)
+                .animation(reduceMotion ? nil : .fastOutSlowIn(lock).delay(brass), value: stage)
                 .frame(width: frame.width, height: frame.height)
                 .position(x: frame.midX, y: frame.midY)
-                .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: frame)
+                .animation(reduceMotion ? nil : .fastOutSlowIn(Self.follow), value: frame)
                 if stage == .confirmed {
                     let side = min(88, min(idle.width, idle.height) * 0.45)
                     BrandMark(mode: .settle, color: Palette.nightBrass)

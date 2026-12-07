@@ -30,11 +30,12 @@ enum Palette {
     /// The third chart hue, the one colour not in mudda.
     static let teal = Color(uiColor: UI.teal)
 
-    /// The night scheme whatever the appearance, for what sits over the camera preview.
-    static let nightPaper = Color(hex: 0x0E1830)
-    static let nightInk = Color(hex: 0xEFE4CB)
-    static let nightVermilion = Color(hex: 0xE5583B)
-    static let nightBrass = Color(hex: 0xC9A56A)
+    /// The night scheme whatever the appearance, for what sits over the camera preview: the dark
+    /// half of each role, read from it rather than restated.
+    static let nightPaper = night(UI.paper)
+    static let nightInk = night(UI.ink)
+    static let nightInkMuted = night(UI.inkMuted)
+    static let nightBrass = night(UI.brass)
 
     // --- app tokens ------------------------------------------------------------------------------
 
@@ -60,6 +61,9 @@ enum Palette {
     /// The open session's mark at rest: the mark's own colour, faint.
     static let trackAlpha = 0.15
 
+    /// The home-screen widget's mark at rest; the label beside it carries the meaning.
+    static let widgetRestAlpha = 0.40
+
     /// The same colours as `UIColor`s, for what UIKit draws (the bars' appearance).
     enum UI {
         static let paper = dynamic(light: 0xF1E6CE, dark: 0x0E1830)
@@ -76,6 +80,10 @@ enum Palette {
         private static func dynamic(light: UInt32, dark: UInt32) -> UIColor {
             UIColor { traits in UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light) }
         }
+    }
+
+    private static func night(_ role: UIColor) -> Color {
+        Color(uiColor: role.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)))
     }
 }
 

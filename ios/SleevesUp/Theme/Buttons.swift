@@ -26,7 +26,7 @@ struct AppButtonStyle: ButtonStyle {
                 if kind == .tertiary { Capsule().strokeBorder(Palette.outline, lineWidth: 1) }
             }
             .contentShape(Capsule())
-            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.38)
+            .opacity(isEnabled ? (configuration.isPressed ? Opacity.pressed : 1) : Opacity.disabled)
     }
 
     private var fill: Color {
