@@ -72,7 +72,7 @@ struct HabitsView: View {
                 caption: ReminderText.summary(on: settings.isOn(habit.uuid), minute: settings.minute(habit.uuid))
             )
         }
-        .accessibilityHint("Edit this habit")
+        .accessibilityHint("Edit habit")
     }
 
     /// A row's title over its muted caption, with the chevron promising the screen it opens.

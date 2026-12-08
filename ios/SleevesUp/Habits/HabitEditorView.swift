@@ -41,9 +41,9 @@ struct HabitNameField: View {
 
     @ViewBuilder
     private var field: some View {
-        let prompt = Text("Name").foregroundStyle(Palette.inkMuted)
+        let prompt = Text("Habit name").foregroundStyle(Palette.inkMuted)
         if titled {
-            TextField("Name", text: $name, prompt: prompt)
+            TextField("Habit name", text: $name, prompt: prompt)
                 .font(AppFont.headlineSmall)
                 .foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.center)
@@ -52,7 +52,7 @@ struct HabitNameField: View {
                     Rectangle().fill(ruleColor).frame(height: focused || shownProblem != nil ? 2 : 1)
                 }
         } else {
-            TextField("Name", text: $name, prompt: prompt)
+            TextField("Habit name", text: $name, prompt: prompt)
         }
     }
 

@@ -1194,12 +1194,23 @@
         }
       }
     },
-    "Edit this habit" : {
+    "About every %@" : {
+      "comment" : "A snooze length as the habit editor's Rings again value (Android snooze_length_value); %@ is e.g. 10 minutes.",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تعديل هذه العادة"
+            "value" : "كل %@ تقريبًا"
+          }
+        }
+      }
+    },
+    "Edit habit" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعديل العادة"
           }
         }
       }
@@ -1634,12 +1645,12 @@
         }
       }
     },
-    "Name" : {
+    "Habit name" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الاسم"
+            "value" : "اسم العادة"
           }
         }
       }
@@ -2210,13 +2221,13 @@
         }
       }
     },
-    "Snooze length" : {
-      "comment" : "The habit editor's snooze length picker (Android snooze_length_dialog_title).",
+    "Rings again" : {
+      "comment" : "The habit editor's snooze length picker (Android habit_snooze_label).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "مدة الغفوة"
+            "value" : "يرنّ مجددًا"
           }
         }
       }

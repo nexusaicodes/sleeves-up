@@ -276,7 +276,7 @@
         <item quantity="other">%d عادة</item>
     </plurals>
     <string name="habit_new">عادة جديدة</string>
-    <string name="habit_edit">تعديل</string>
+    <string name="habit_edit">تعديل العادة</string>
     <string name="habit_switcher_sheet_title">عرض العادة</string>
     <string name="habit_select">عرض هذه العادة</string>
     <string name="habit_selected">معروضة</string>

@@ -105,14 +105,14 @@ final class GateUITests: XCTestCase {
         openManageHabits(app, switcher)
         app.buttons["New habit"].tap()
         let name = "UI \(Int(Date().timeIntervalSince1970) % 1_000_000)"
-        let field = app.textFields["Name"]
+        let field = app.textFields["Habit name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Archive habit"].exists, "a new habit's bottom row holds Save alone")
         app.buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts["Give it a name"].waitForExistence(timeout: 3), "an empty save shows the problem")
         XCTAssertTrue(app.switches["Reminders"].exists, "the editor sets the habit's reminder")
         XCTAssertTrue(
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Snooze length'")).firstMatch.exists,
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rings again'")).firstMatch.exists,
             "the editor sets the habit's snooze length"
         )
         // The seed habit keeps the naming step's 10:00, so choosing it again is refused.
@@ -287,7 +287,7 @@ final class GateUITests: XCTestCase {
     @MainActor
     private func nameTheSeedHabitIfAsked(_ app: XCUIApplication) {
         guard app.staticTexts["What are you showing up for?"].waitForExistence(timeout: 3) else { return }
-        let field = app.textFields["Name"]
+        let field = app.textFields["Habit name"]
         field.tap()
         field.typeText("Gym\n")
     }

@@ -53,9 +53,10 @@ import kotlinx.coroutines.launch
  * **Archive habit** is a ghost button in ink, never the error colour, since archiving destroys
  * nothing: the record is kept, and Restore is on the Archived screen. It needs no confirmation. Where
  * it cannot happen — the habit holds the open session, or it is the last active habit — it stays
- * enabled, and a tap archives nothing and says why in a line above the actions. Once the habit is
- * archived, here or from anywhere else, it is no longer active, there is nothing left to edit, and the
- * sheet closes; the scaffold's snackbar says it was archived.
+ * enabled, and a tap archives nothing and says why in a line above the actions. Otherwise a tap
+ * slides the sheet away and then archives, and the scaffold's snackbar says it was archived (or, if
+ * the write refuses it after all, why not). A habit archived from anywhere else is no longer active,
+ * there is nothing left to edit, and the sheet closes.
  *
  * The sheet keeps the focused name above the keyboard: Spark's sheet pads its content by
  * `BottomSheetDefaults.windowInsets`, the safe drawing area, which includes the IME, and the content
@@ -134,9 +135,18 @@ internal fun HabitEditorSheet(
                 ExistingHabitActions(
                     entry = entry,
                     refusal = state.archiveRefusal(entry.habit.id),
-                    // Nothing is archived once a save has closed the sheet.
-                    onArchive = { onResult -> if (!closing) viewModel.archive(entry.habit, onResult) },
-                    onArchived = close,
+                    // The sheet slides away first and the habit is archived once it has gone, so the
+                    // snackbar that follows is never under the sheet's scrim. Nothing is archived once
+                    // a save has started closing the sheet.
+                    onArchive = {
+                        if (!closing) {
+                            closing = true
+                            scope.launch { sheetState.hide() }.invokeOnCompletion {
+                                onDismiss()
+                                viewModel.archive(entry.habit)
+                            }
+                        }
+                    },
                     onSave = form::save,
                 )
             }
@@ -153,8 +163,7 @@ internal fun HabitEditorSheet(
 private fun ExistingHabitActions(
     entry: HabitEntry,
     refusal: ArchiveResult?,
-    onArchive: (onResult: (archived: Boolean) -> Unit) -> Unit,
-    onArchived: () -> Unit,
+    onArchive: () -> Unit,
     onSave: () -> Unit,
 ) {
     // Set by the first tap, so a second before the sheet closes cannot archive it again.
@@ -182,15 +191,7 @@ private fun ExistingHabitActions(
                     refusal != null -> explaining = true
                     !archiving -> {
                         archiving = true
-                        onArchive { archived ->
-                            if (archived) {
-                                onArchived()
-                            } else {
-                                // Refused at the write: the list catches up, and the line says why.
-                                archiving = false
-                                explaining = true
-                            }
-                        }
+                        onArchive()
                     }
                 }
             },

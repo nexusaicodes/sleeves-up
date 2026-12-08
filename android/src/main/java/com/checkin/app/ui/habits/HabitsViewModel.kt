@@ -210,8 +210,8 @@ class HabitsViewModel(
         }
     }
 
-    /** Archives [habit], says what happened through [events], then calls [onResult] with whether it was archived. */
-    fun archive(habit: Habit, onResult: (archived: Boolean) -> Unit = {}) {
+    /** Archives [habit] and says what happened through [events]. */
+    fun archive(habit: Habit) {
         viewModelScope.launch {
             val result = habits.archive(habit.id)
             val event = when (result) {
@@ -219,7 +219,6 @@ class HabitsViewModel(
                 else -> HabitsEvent.ArchiveRefused(result, habit.name)
             }
             eventChannel.send(event)
-            onResult(result == ArchiveResult.ARCHIVED)
         }
     }
 

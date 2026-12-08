@@ -125,17 +125,14 @@ class HabitsViewModelTest {
         // Unconfined, so each event lands as it is sent: advanceUntilIdle does not wait on background work.
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
 
-        val archived = mutableListOf<Boolean>()
         sessions.open(gym.id)
-        viewModel.archive(gym) { archived += it }
+        viewModel.archive(gym)
         advanceUntilIdle()
         sessions.checkOutAt(sessionDao.getActiveSession()!!.id, 6_000L, ClosedBy.IN_APP)
-        viewModel.archive(gym) { archived += it }
+        viewModel.archive(gym)
         advanceUntilIdle()
-        viewModel.archive(habitDao.byId(Habit.SEED_ID)!!) { archived += it }
+        viewModel.archive(habitDao.byId(Habit.SEED_ID)!!)
         advanceUntilIdle()
-
-        assertEquals(listOf(false, true, false), archived)
 
         assertEquals(
             listOf(
