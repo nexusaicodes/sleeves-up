@@ -24,6 +24,7 @@ import com.adevinta.spark.icons.Check
 import com.adevinta.spark.icons.GearOutline
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.checkin.app.R
+import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SheetHeader
 import com.checkin.app.ui.habits.HabitNameRow
@@ -32,7 +33,7 @@ import kotlinx.coroutines.launch
 
 /**
  * What the [HabitSwitcher] opens: Spark's modal bottom sheet, in its own shape, colours and drag
- * handle, titled **Habits** ([SheetHeader]) and listing the active habits by name with a check on the
+ * handle, titled **Habits** ([SheetHeader]) and listing the active habits by name, each a [RowGroup] tile, with a check on the
  * one every tab is showing. A tap on a habit calls [onSelect] and closes the sheet, staying on the
  * current tab; the header's gear, **Manage habits** to a screen reader, slides the sheet away and calls
  * [onManage], which opens the Habits screen. [onDismiss] runs once the sheet has closed, however it
@@ -75,24 +76,28 @@ internal fun HabitSwitcherSheet(
                 },
             )
             Spacer(modifier = Modifier.height(8.dp))
-            state.active.forEach { entry ->
-                HabitNameRow(
-                    habit = entry.habit,
-                    onClick = {
-                        onSelect(entry.habit.id)
-                        close()
-                    },
-                    onClickLabel = stringResource(R.string.habit_select),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    // Every row reserves the check's width, so the names line up.
-                    Box(modifier = Modifier.size(CHECK_SLOT), contentAlignment = Alignment.CenterStart) {
-                        if (entry.habit.id == state.selected?.id) {
-                            Icon(
-                                sparkIcon = LeboncoinIcons.Check,
-                                contentDescription = stringResource(R.string.habit_selected),
-                                tint = SparkTheme.colors.main,
-                            )
+            RowGroup {
+                state.active.forEach { entry ->
+                    row {
+                        HabitNameRow(
+                            habit = entry.habit,
+                            onClick = {
+                                onSelect(entry.habit.id)
+                                close()
+                            },
+                            onClickLabel = stringResource(R.string.habit_select),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            // Every row reserves the check's width, so the names line up.
+                            Box(modifier = Modifier.size(CHECK_SLOT), contentAlignment = Alignment.CenterStart) {
+                                if (entry.habit.id == state.selected?.id) {
+                                    Icon(
+                                        sparkIcon = LeboncoinIcons.Check,
+                                        contentDescription = stringResource(R.string.habit_selected),
+                                        tint = SparkTheme.colors.main,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

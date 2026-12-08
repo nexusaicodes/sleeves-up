@@ -119,10 +119,12 @@ enum AppChrome {
 }
 
 extension View {
-    /// A screen on the app's paper: a `List` or `Form` drops its grouped grey for it, and its rows sit
-    /// on the raised paper (`rowOnPaper()`).
+    /// A screen on the app's paper: a `List` or `Form` drops its grouped grey for it, its rows sit on
+    /// the raised paper (`rowOnPaper()`), and they stand 2 apart, each a distinct tile, as Android's
+    /// `RowGroup`.
     func screenBackground() -> some View {
         scrollContentBackground(.hidden)
+            .listRowSpacing(2)
             .background(Palette.paper.ignoresSafeArea())
     }
 

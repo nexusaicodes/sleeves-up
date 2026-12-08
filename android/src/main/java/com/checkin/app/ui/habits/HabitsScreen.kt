@@ -3,6 +3,7 @@ package com.checkin.app.ui.habits
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,15 +18,17 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.adevinta.spark.components.buttons.Button
+import com.adevinta.spark.components.buttons.Tertiary
 import com.adevinta.spark.components.snackbars.SnackbarHostState
+import com.adevinta.spark.icons.BoxOutline
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.Plus
 import com.checkin.app.R
 import com.checkin.app.data.ArchiveResult
 import com.checkin.app.ui.components.ActionRow
 import com.checkin.app.ui.components.AppIcons
-import com.checkin.app.ui.components.SectionCard
-import com.checkin.app.ui.components.SectionDivider
+import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.screenContentPadding
 import com.checkin.app.ui.theme.LocalTimePatterns
 import com.checkin.app.util.TimeFormat
@@ -55,44 +58,54 @@ fun HabitsScreen(innerPadding: PaddingValues, viewModel: HabitsViewModel, onOpen
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            SectionCard(title = stringResource(R.string.habits_section)) {
-                uiState.active.forEachIndexed { index, entry ->
-                    if (index > 0) SectionDivider()
-                    ActionRow(
-                        label = entry.habit.name ?: stringResource(R.string.habit_unnamed),
-                        icon = AppIcons.ChevronEnd,
-                        contentDescription = null,
-                        value = reminderTimeSummary(entry.reminderMinute),
-                        onClickLabel = editLabel,
-                        onClick = {
-                            adding = false
-                            editingId = entry.habit.id
-                        },
-                    )
+            // Untitled: the screen's title already says Habits.
+            RowGroup {
+                uiState.active.forEach { entry ->
+                    row {
+                        ActionRow(
+                            label = entry.habit.name ?: stringResource(R.string.habit_unnamed),
+                            icon = AppIcons.ChevronEnd,
+                            contentDescription = null,
+                            value = reminderTimeSummary(entry.reminderMinute),
+                            onClickLabel = editLabel,
+                            onClick = {
+                                adding = false
+                                editingId = entry.habit.id
+                            },
+                        )
+                    }
                 }
-                SectionDivider()
-                ActionRow(
-                    label = stringResource(R.string.habit_new),
-                    icon = LeboncoinIcons.Plus,
-                    contentDescription = null,
-                    onClick = {
-                        editingId = null
-                        adding = true
-                    },
-                )
-                if (uiState.archived.isNotEmpty()) {
-                    SectionDivider()
-                    ActionRow(
-                        label = stringResource(R.string.habits_archived_section),
-                        icon = AppIcons.ChevronEnd,
-                        contentDescription = null,
-                        value = pluralStringResource(
-                            R.plurals.habits_archived_count,
-                            uiState.archived.size,
-                            uiState.archived.size,
-                        ),
-                        onClick = onOpenArchived,
-                    )
+            }
+        }
+        item {
+            // An action rather than one more row, so it reads apart from the habits above it.
+            Button.Tertiary(
+                onClick = {
+                    editingId = null
+                    adding = true
+                },
+                text = stringResource(R.string.habit_new),
+                modifier = Modifier.fillMaxWidth(),
+                icon = LeboncoinIcons.Plus,
+            )
+        }
+        if (uiState.archived.isNotEmpty()) {
+            item {
+                RowGroup {
+                    row {
+                        ActionRow(
+                            label = stringResource(R.string.habits_archived_section),
+                            icon = AppIcons.ChevronEnd,
+                            contentDescription = null,
+                            value = pluralStringResource(
+                                R.plurals.habits_archived_count,
+                                uiState.archived.size,
+                                uiState.archived.size,
+                            ),
+                            leadingIcon = LeboncoinIcons.BoxOutline,
+                            onClick = onOpenArchived,
+                        )
+                    }
                 }
             }
         }

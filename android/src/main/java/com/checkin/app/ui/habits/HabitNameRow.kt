@@ -12,6 +12,7 @@ import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.data.local.Habit
+import com.checkin.app.ui.components.LocalRowInset
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.ROW_VERTICAL_PADDING
 
@@ -38,7 +39,7 @@ internal fun HabitNameRow(
         modifier = modifier
             .clickable(onClickLabel = onClickLabel, onClick = onClick)
             .heightIn(min = MIN_TOUCH_TARGET)
-            .padding(vertical = ROW_VERTICAL_PADDING),
+            .padding(horizontal = LocalRowInset.current, vertical = ROW_VERTICAL_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading()
