@@ -11,10 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.navArgument
 import com.checkin.app.ui.about.LicensesScreen
 import com.checkin.app.ui.about.PrivacyScreen
 import com.checkin.app.ui.checkin.CheckInScreen
@@ -23,7 +21,6 @@ import com.checkin.app.ui.components.ConstrainedContent
 import com.checkin.app.ui.components.QUICK_MS
 import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.habits.ArchivedHabitsScreen
-import com.checkin.app.ui.habits.HabitEditorScreen
 import com.checkin.app.ui.habits.HabitsScreen
 import com.checkin.app.ui.habits.HabitsViewModel
 import com.checkin.app.ui.history.HistoryScreen
@@ -86,37 +83,9 @@ internal fun NavigationGraph(
                 HabitsScreen(
                     innerPadding = innerPadding,
                     viewModel = habitsViewModel,
-                    onEdit = { id -> navController.navigate(Screen.HabitEdit.routeFor(id)) { launchSingleTop = true } },
-                    onNew = { navController.navigate(Screen.HabitNew.route) { launchSingleTop = true } },
                     onOpenArchived = {
                         navController.navigate(Screen.HabitsArchived.route) { launchSingleTop = true }
                     },
-                )
-            }
-        }
-        composable(Screen.HabitNew.route) { entry ->
-            ClosesWhileRunning(navController, runningHabitName)
-            ConstrainedContent {
-                HabitEditorScreen(
-                    innerPadding = innerPadding,
-                    viewModel = habitsViewModel,
-                    habitId = null,
-                    onDone = { navController.leave(entry) },
-                )
-            }
-        }
-        composable(
-            Screen.HabitEdit.route,
-            arguments = listOf(navArgument(HABIT_ID_ARG) { type = NavType.LongType }),
-        ) { entry ->
-            ClosesWhileRunning(navController, runningHabitName)
-            val habitId = entry.arguments?.getLong(HABIT_ID_ARG) ?: return@composable
-            ConstrainedContent {
-                HabitEditorScreen(
-                    innerPadding = innerPadding,
-                    viewModel = habitsViewModel,
-                    habitId = habitId,
-                    onDone = { navController.leave(entry) },
                 )
             }
         }
@@ -153,7 +122,7 @@ private fun ClosesWhileRunning(navController: NavHostController, runningHabitNam
 
 /**
  * Pops [entry] only while it is the top of the stack, so a screen that leaves on two signals at once —
- * a save landing and its habit disappearing — never pops the screen beneath it as well.
+ * the last restore landing and a session starting — never pops the screen beneath it as well.
  */
 private fun NavHostController.leave(entry: NavBackStackEntry) {
     if (currentBackStackEntry?.id == entry.id) popBackStack()

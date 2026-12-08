@@ -37,13 +37,6 @@ class ScreenTest {
         assertEquals(tabs, allScreens.filterIsInstance<Screen.Tab>())
     }
 
-    /** The title bar matches the registered pattern; the editor is navigated to with it filled in. */
-    @Test
-    fun `the habit editor's route fills its pattern with the habit id`() {
-        assertEquals("habit_edit/{$HABIT_ID_ARG}", Screen.HabitEdit.route)
-        assertEquals("habit_edit/42", Screen.HabitEdit.routeFor(42L))
-    }
-
     /** A detail parented to something the bottom bar does not draw would leave no tab lit. */
     @Test
     fun `every detail's parent is a tab`() {

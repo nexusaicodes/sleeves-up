@@ -86,7 +86,7 @@ sealed interface HabitsEvent {
 
 /**
  * The habits and their reminder settings, for everything that lists or edits them: the switcher and
- * its sheet, the Habits, editor and Archived screens, and the naming step. **One instance, scoped to
+ * its sheet, the Habits and Archived screens, the editor sheet, and the naming step. **One instance, scoped to
  * the activity**, so a write started on a screen outlives the pop that follows it, and [events] are
  * shown by the nav scaffold's snackbar host whichever screen is up when they land.
  *
@@ -182,7 +182,7 @@ class HabitsViewModel(
             val saved = when (edit) {
                 is HabitEdit.Saved -> edit.habit
                 is HabitEdit.Rejected -> return@launch onResult(HabitSaveProblem.Name(edit.problem))
-                // Nothing to rename and no problem with the name: the editor closes and a snackbar says why.
+                // Nothing to rename and no problem with the name: the editor sheet closes and a snackbar says why.
                 HabitEdit.Missing -> {
                     eventChannel.send(HabitsEvent.SaveMissing)
                     return@launch onResult(null)

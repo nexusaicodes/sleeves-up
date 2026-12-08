@@ -43,16 +43,16 @@ import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Secondary
 import com.adevinta.spark.components.text.Text
-import com.adevinta.spark.components.textfields.FormFieldStatus
-import com.adevinta.spark.components.textfields.TextField
-import com.adevinta.spark.icons.ClockArrow
 import com.adevinta.spark.icons.ClockOutline
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.checkin.app.R
 import com.checkin.app.data.HabitRules
 import com.checkin.app.data.NameProblem
 import com.checkin.app.data.local.Habit
+import com.checkin.app.ui.components.ActionRow
 import com.checkin.app.ui.components.CROSSFADE_MS
+import com.checkin.app.ui.components.SectionCard
+import com.checkin.app.ui.components.SectionDivider
 import com.checkin.app.ui.theme.LocalAppTypography
 
 /** What a form hands its save: the typed name and the chosen reminder settings, and where the result goes. */
@@ -68,7 +68,7 @@ internal class HabitFormActions(
 /**
  * The state behind [HabitFields]: the typed name, the chosen minute and snooze length, whether a
  * problem is shown yet, a refusal from the write, and whether a save is outstanding. Built by
- * [rememberHabitForm], so the editor screen and the naming step share one save rule rather than two copies
+ * [rememberHabitForm], so the editor sheet and the naming step share one save rule rather than two copies
  * of it — including the refusal of a minute another active habit holds.
  */
 @Stable
@@ -167,24 +167,31 @@ fun rememberHabitForm(
     return remember { HabitForm(name, minute, snooze, showProblem, refused, actions) }
 }
 
-/** How [HabitFields] draws the name. */
+/** How [HabitFields] lays out the reminder settings beneath the name. */
 sealed interface HabitFieldsStyle {
-    /** The editor screen's plain labelled field, start-aligned, with the snooze length beneath the time. */
-    data object Editor : HabitFieldsStyle
+    /** Stands in for the name while the field is empty. */
+    val placeholder: String
 
     /**
-     * The name as a title being written — large, centred, borderless but for its underline, with
-     * [placeholder] standing in for the label — for a screen that is about nothing else.
+     * The naming step's: the reminder time alone, as a brass button centred beneath the name, for a
+     * screen that is about nothing else.
      */
-    data class Title(val placeholder: String) : HabitFieldsStyle
+    data class Title(override val placeholder: String) : HabitFieldsStyle
+
+    /**
+     * The editor sheet's: the reminder time and the snooze length as value rows in an untitled card
+     * beneath the name, each opening its picker.
+     */
+    data class Sheet(override val placeholder: String) : HabitFieldsStyle
 }
 
 /**
  * A habit's name and reminder settings, as one set of fields. Every place a habit is created or named —
- * the editor screen and the first-run naming step — draws these, so a name cannot be accepted
+ * the editor sheet and the first-run naming step — draws these, so a name cannot be accepted
  * in one place and refused in another, and the time is always chosen beside the name it belongs to.
- * The snooze length is offered in the editor only: the naming step keeps its fit budget, and a new
- * install's habit rings at the default interval until it is edited.
+ * Both lead with the name as a title ([TitleNameField]). The snooze length is offered in the sheet
+ * only: the naming step keeps its fit budget, and a new install's habit rings at the default interval
+ * until it is edited.
  *
  * The form's problem is shown only once [HabitForm.showProblem] is set — after an attempt to save, or
  * an edit — so a field opened empty does not greet the user with an error for something they have not
@@ -199,67 +206,29 @@ fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = M
     // typed, the same rule the repository applies, rather than being cut short without a word.
     val shownProblem = form.problem?.takeIf { form.showProblem }?.let { problemText(it) }
     val clashText = form.clash?.let { reminderTimeTaken(it) }
-    val keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done)
-    val keyboardActions = KeyboardActions(onDone = { form.save() })
-    // Centred under the naming step's centred title field; start-aligned in the editor, under its
-    // start-aligned field.
-    val alignment = if (style is HabitFieldsStyle.Title) Alignment.CenterHorizontally else Alignment.Start
     Column(
         modifier = modifier,
-        horizontalAlignment = alignment,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(if (style is HabitFieldsStyle.Sheet) 16.dp else 12.dp),
     ) {
+        TitleNameField(
+            name = form.name,
+            onNameChange = form::editName,
+            placeholder = style.placeholder,
+            problem = shownProblem,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { form.save() }),
+        )
         when (style) {
-            HabitFieldsStyle.Editor -> TextField(
-                value = form.name,
-                onValueChange = form::editName,
-                label = stringResource(R.string.habit_name_label),
-                state = if (shownProblem != null) FormFieldStatus.Error else null,
-                stateMessage = shownProblem,
-                keyboardOptions = keyboardOptions,
-                keyboardActions = keyboardActions,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            is HabitFieldsStyle.Title -> TitleNameField(
-                name = form.name,
-                onNameChange = form::editName,
-                placeholder = style.placeholder,
-                problem = shownProblem,
-                keyboardOptions = keyboardOptions,
-                keyboardActions = keyboardActions,
-            )
-        }
-        // The label is only the time it shows, so the action names what a tap does.
-        val changeLabel = stringResource(R.string.reminder_time_change)
-        // Sized to its text rather than the field above it: a full-width bar reads as a second
-        // primary action beside Continue, where this is a setting with a sensible default.
-        Column(horizontalAlignment = alignment) {
-            Button.Secondary(
-                onClick = { picking = true },
-                text = reminderTimeSummary(form.minute),
-                modifier = Modifier.semantics {
-                    onClick(label = changeLabel, action = null)
-                    if (clashText != null) error(clashText)
-                },
-                icon = LeboncoinIcons.ClockOutline,
-            )
-            if (clashText != null) {
-                Text(
-                    text = clashText,
-                    style = SparkTheme.typography.caption,
-                    color = SparkTheme.colors.error,
-                    textAlign = if (style is HabitFieldsStyle.Title) TextAlign.Center else TextAlign.Start,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-        }
-        if (style == HabitFieldsStyle.Editor) {
-            val snoozeChangeLabel = stringResource(R.string.snooze_length_change)
-            Button.Secondary(
-                onClick = { pickingSnooze = true },
-                text = snoozeLengthSummary(form.snoozeMinutes),
-                modifier = Modifier.semantics { onClick(label = snoozeChangeLabel, action = null) },
-                icon = LeboncoinIcons.ClockArrow,
+            is HabitFieldsStyle.Title -> TimeButton(form, clashText, onPick = { picking = true })
+            is HabitFieldsStyle.Sheet -> ReminderRows(
+                form = form,
+                clashText = clashText,
+                onPickTime = { picking = true },
+                onPickSnooze = { pickingSnooze = true },
             )
         }
     }
@@ -282,6 +251,72 @@ fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = M
                 form.snoozeMinutes = it
             },
             onDismiss = { pickingSnooze = false },
+        )
+    }
+}
+
+/**
+ * The naming step's reminder time: a brass button showing the time, sized to its text rather than the
+ * field above it — a full-width bar would read as a second primary action beside Continue, where this
+ * is a setting with a sensible default — with [clashText] centred beneath in the error colour.
+ */
+@Composable
+private fun TimeButton(form: HabitForm, clashText: String?, onPick: () -> Unit) {
+    // The label is only the time it shows, so the action names what a tap does.
+    val changeLabel = stringResource(R.string.reminder_time_change)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Button.Secondary(
+            onClick = onPick,
+            text = reminderTimeSummary(form.minute),
+            modifier = Modifier.semantics {
+                onClick(label = changeLabel, action = null)
+                if (clashText != null) error(clashText)
+            },
+            icon = LeboncoinIcons.ClockOutline,
+        )
+        if (clashText != null) {
+            Text(
+                text = clashText,
+                style = SparkTheme.typography.caption,
+                color = SparkTheme.colors.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+/**
+ * The editor sheet's reminder settings, as value rows like Settings' App language row: **Reminder**
+ * over the time it is due, and **Rings again** over the snooze length. Each opens its picker in place,
+ * so neither carries a trailing icon. [clashText] sits under the Reminder row in the error colour.
+ */
+@Composable
+private fun ReminderRows(form: HabitForm, clashText: String?, onPickTime: () -> Unit, onPickSnooze: () -> Unit) {
+    SectionCard(title = null) {
+        ActionRow(
+            label = stringResource(R.string.habit_reminder_label),
+            icon = null,
+            contentDescription = null,
+            value = reminderTimeSummary(form.minute),
+            onClickLabel = stringResource(R.string.reminder_time_change),
+            onClick = onPickTime,
+        )
+        if (clashText != null) {
+            Text(
+                text = clashText,
+                style = SparkTheme.typography.caption,
+                color = SparkTheme.colors.error,
+            )
+        }
+        SectionDivider()
+        ActionRow(
+            label = stringResource(R.string.habit_snooze_label),
+            icon = null,
+            contentDescription = null,
+            value = snoozeLengthSummary(form.snoozeMinutes),
+            onClickLabel = stringResource(R.string.snooze_length_change),
+            onClick = onPickSnooze,
         )
     }
 }

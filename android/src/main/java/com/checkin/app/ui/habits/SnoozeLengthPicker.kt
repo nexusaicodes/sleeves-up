@@ -8,8 +8,8 @@ import com.checkin.app.notify.nudge.NudgeConfig
 import com.checkin.app.ui.components.ChoiceDialog
 
 /**
- * A habit's snooze length as the user reads it: "Rings again about every 10 minutes". One function
- * for every place it is shown, like [reminderTimeSummary] for the time.
+ * A habit's snooze length as the user reads it, beneath the editor sheet's Rings again label: "About
+ * every 10 minutes". One function for every place it is shown, like [reminderTimeSummary] for the time.
  *
  * Worded through `<plurals>` rather than `util/TimeFormat`: a snooze length is a setting's discrete
  * choice read as a count, never a duration taken from the record, and the time patterns carry no

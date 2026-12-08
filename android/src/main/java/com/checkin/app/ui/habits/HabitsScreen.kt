@@ -7,6 +7,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -27,10 +31,10 @@ import com.checkin.app.ui.theme.LocalTimePatterns
 import com.checkin.app.util.TimeFormat
 
 /**
- * Where habits are managed, and nothing else: each active habit's name and reminder time, leading to
- * its editor ([onEdit]); a way to add one ([onNew]); and, while any habit is archived, a row counting
- * them that leads to the Archived screen ([onOpenArchived]). Switching is not done here — the top
- * bar's sheet does that — so no row carries the selection.
+ * Where habits are managed, and nothing else: each active habit's name and reminder time, opening its
+ * editor sheet ([HabitEditorSheet]); a way to add one, opening the sheet empty; and, while any habit is
+ * archived, a row counting them that leads to the Archived screen ([onOpenArchived]). Switching is not
+ * done here — the top bar's sheet does that — so no row carries the selection.
  *
  * It lists habits and **compares none of them** — no figure sits beside a name, because a count or
  * a total next to each row is a ranking of the user's habits, which this app never makes. Their
@@ -38,15 +42,12 @@ import com.checkin.app.util.TimeFormat
  * a fact about the list, beside no habit's name.
  */
 @Composable
-fun HabitsScreen(
-    innerPadding: PaddingValues,
-    viewModel: HabitsViewModel,
-    onEdit: (habitId: Long) -> Unit,
-    onNew: () -> Unit,
-    onOpenArchived: () -> Unit,
-) {
+fun HabitsScreen(innerPadding: PaddingValues, viewModel: HabitsViewModel, onOpenArchived: () -> Unit) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val editLabel = stringResource(R.string.habit_edit)
+    // Whose editor sheet is up: an existing habit's row id, or a new habit while adding.
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -63,7 +64,10 @@ fun HabitsScreen(
                         contentDescription = null,
                         value = reminderTimeSummary(entry.reminderMinute),
                         onClickLabel = editLabel,
-                        onClick = { onEdit(entry.habit.id) },
+                        onClick = {
+                            adding = false
+                            editingId = entry.habit.id
+                        },
                     )
                 }
                 SectionDivider()
@@ -71,7 +75,10 @@ fun HabitsScreen(
                     label = stringResource(R.string.habit_new),
                     icon = LeboncoinIcons.Plus,
                     contentDescription = null,
-                    onClick = onNew,
+                    onClick = {
+                        editingId = null
+                        adding = true
+                    },
                 )
                 if (uiState.archived.isNotEmpty()) {
                     SectionDivider()
@@ -90,12 +97,27 @@ fun HabitsScreen(
             }
         }
     }
+
+    if (adding || editingId != null) {
+        // Keyed by whose it is, so each opening starts from that habit's stored values.
+        key(editingId) {
+            HabitEditorSheet(
+                state = uiState,
+                viewModel = viewModel,
+                habitId = editingId,
+                onDismiss = {
+                    adding = false
+                    editingId = null
+                },
+            )
+        }
+    }
 }
 
 /**
  * Shows each [HabitsEvent] in [snackbarHostState]. Composed by the nav scaffold rather than by a habit
- * screen, because the write that sends one often ends that screen: an archive closes the editor, and
- * the last restore closes the Archived screen.
+ * screen, because the write that sends one often ends that screen: an archive closes the editor sheet,
+ * and the last restore closes the Archived screen.
  */
 @Composable
 internal fun HabitEventSnackbars(viewModel: HabitsViewModel, snackbarHostState: SnackbarHostState) {

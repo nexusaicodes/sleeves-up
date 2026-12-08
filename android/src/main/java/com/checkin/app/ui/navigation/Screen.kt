@@ -34,18 +34,8 @@ sealed class Screen(val route: String, val titleRes: Int) {
     data object Privacy : Detail("privacy", R.string.nav_privacy, Settings)
     data object Licenses : Detail("licenses", R.string.nav_licenses, Settings)
     data object Habits : Detail("habits", R.string.nav_habits, Settings)
-    data object HabitNew : Detail("habit_new", R.string.habit_editor_new_title, Settings)
-
-    /** One habit's editor: [route] is the pattern the graph registers, [routeFor] the one navigated to. */
-    data object HabitEdit : Detail("habit_edit/{$HABIT_ID_ARG}", R.string.habit_editor_edit_title, Settings) {
-        fun routeFor(habitId: Long): String = "habit_edit/$habitId"
-    }
-
     data object HabitsArchived : Detail("habits_archived", R.string.habits_archived_section, Settings)
 }
-
-/** The argument [Screen.HabitEdit] carries: the edited habit's row id, a `Long`. */
-internal const val HABIT_ID_ARG = "habitId"
 
 /**
  * Every destination, in bottom-nav order with details after their parents. The one list a new screen
@@ -60,8 +50,6 @@ internal val allScreens: List<Screen> = listOf(
     Screen.Reports,
     Screen.Settings,
     Screen.Habits,
-    Screen.HabitNew,
-    Screen.HabitEdit,
     Screen.HabitsArchived,
     Screen.Privacy,
     Screen.Licenses,
