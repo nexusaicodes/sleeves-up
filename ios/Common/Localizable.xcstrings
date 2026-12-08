@@ -804,12 +804,12 @@
         }
       }
     },
-    "Archive habit" : {
+    "Archive" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أرشفة العادة"
+            "value" : "أرشفة"
           }
         }
       }
@@ -1651,6 +1651,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "اسم العادة"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاسم"
           }
         }
       }

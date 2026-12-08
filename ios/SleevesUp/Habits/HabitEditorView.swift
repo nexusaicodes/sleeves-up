@@ -41,9 +41,8 @@ struct HabitNameField: View {
 
     @ViewBuilder
     private var field: some View {
-        let prompt = Text("Habit name").foregroundStyle(Palette.inkMuted)
         if titled {
-            TextField("Habit name", text: $name, prompt: prompt)
+            TextField("Habit name", text: $name, prompt: Text("Habit name").foregroundStyle(Palette.inkMuted))
                 .font(AppFont.headlineSmall)
                 .foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.center)
@@ -52,7 +51,8 @@ struct HabitNameField: View {
                     Rectangle().fill(ruleColor).frame(height: focused || shownProblem != nil ? 2 : 1)
                 }
         } else {
-            TextField("Habit name", text: $name, prompt: prompt)
+            // Inside a habit's editor, so the habit goes without saying.
+            TextField("Name", text: $name, prompt: Text("Name").foregroundStyle(Palette.inkMuted))
         }
     }
 
@@ -63,13 +63,13 @@ struct HabitNameField: View {
 }
 
 /// New Habit and Edit Habit, as a sheet: the name, and the habit's reminder, over one bottom row
-/// pinned under the form, as Android's: Archive habit at the start for an existing habit, Save at the
+/// pinned under the form, as Android's: Archive at the start for an existing habit, Save at the
 /// end. Cancel stays in the toolbar and discards the edits. `onSave` performs the name write and
 /// returns what it did; the reminder is applied once the name has saved. Save is refused while
 /// `minuteProblem` says another habit holds the chosen time, asked again at the save.
 struct HabitEditorView: View {
 
-    /// The editor's Archive habit button. `refusal` is the shared rule: non-nil while the habit holds
+    /// The editor's Archive button. `refusal` is the shared rule: non-nil while the habit holds
     /// the open session or is the last active one, when a tap archives nothing and shows it instead.
     struct Archive {
         let refusal: () -> String?
@@ -93,7 +93,7 @@ struct HabitEditorView: View {
     @State private var reminderOn: Bool
     @State private var reminderMinute: Int
     @State private var snoozeMinutes: Int
-    /// Set by a refused Archive habit tap; the reason itself is asked again on every draw.
+    /// Set by a refused Archive tap; the reason itself is asked again on every draw.
     @State private var archiveTapped = false
 
     init(
@@ -151,10 +151,11 @@ struct HabitEditorView: View {
         }
     }
 
-    /// The sheet's bottom row on its paper, inside the screen gutter: Archive habit at the leading
-    /// edge in the ghost style, ink like any action since nothing is destroyed, and Save at the
-    /// trailing edge in the primary style at the in-place 48. A refused archive's reason sits as a
-    /// caption directly above the row once Archive habit has been tapped.
+    /// The sheet's bottom row on its paper, inside the screen gutter: Archive at the leading
+    /// edge in the tertiary (outlined) style with the archive box, ink like any action since nothing
+    /// is destroyed, and Save at the trailing edge in the primary style with a check, both at the
+    /// in-place 48. A refused archive's reason sits as a caption directly above the row once Archive
+    /// has been tapped.
     private var actionRow: some View {
         VStack(alignment: .leading, spacing: 8) {
             if archiveTapped, let refusal = archive?.refusal() {
@@ -162,11 +163,11 @@ struct HabitEditorView: View {
             }
             HStack(spacing: 8) {
                 if let archive {
-                    Button("Archive habit") { archiveTap(archive) }
-                        .buttonStyle(.ghost)
+                    Button { archiveTap(archive) } label: { Label("Archive", systemImage: "archivebox") }
+                        .buttonStyle(AppButtonStyle(kind: .tertiary, height: 48, font: AppFont.labelLarge))
                 }
                 Spacer(minLength: 0)
-                Button("Save", action: save)
+                Button(action: save) { Label("Save", systemImage: "checkmark") }
                     .buttonStyle(AppButtonStyle(kind: .primary, height: 48, font: AppFont.labelLarge))
                     .disabled(minuteProblem(reminderMinute) != nil)
             }

@@ -105,9 +105,9 @@ final class GateUITests: XCTestCase {
         openManageHabits(app, switcher)
         app.buttons["New habit"].tap()
         let name = "UI \(Int(Date().timeIntervalSince1970) % 1_000_000)"
-        let field = app.textFields["Habit name"]
+        let field = app.textFields["Name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Archive habit"].exists, "a new habit's bottom row holds Save alone")
+        XCTAssertFalse(app.buttons["Archive"].exists, "a new habit's bottom row holds Save alone")
         app.buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts["Give it a name"].waitForExistence(timeout: 3), "an empty save shows the problem")
         XCTAssertTrue(app.switches["Reminders"].exists, "the editor sets the habit's reminder")
@@ -139,15 +139,15 @@ final class GateUITests: XCTestCase {
         XCTAssertTrue(action(app, "Check In").waitForExistence(timeout: 5))
         XCTAssertTrue(app.navigationBars.staticTexts[name].exists, "the switcher names the shown habit")
 
-        // Archiving is the editor's: Manage habits, the habit's row, Archive habit.
+        // Archiving is the editor's: Manage habits, the habit's row, Archive.
         openManageHabits(app, switcher)
         // A row's label is its name, then its reminder time.
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
-        let archive = app.buttons["Archive habit"]
+        let archive = app.buttons["Archive"]
         XCTAssertTrue(archive.waitForExistence(timeout: 5))
-        XCTAssertTrue(archive.isHittable, "Archive habit sits in the bottom row, beside Save")
+        XCTAssertTrue(archive.isHittable, "Archive sits in the bottom row, beside Save")
         archive.tap()
         XCTAssertTrue(app.staticTexts["\(name) archived. Its record is kept."].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["archivedHabits"].exists, "the Archived row leads to the archived habits")

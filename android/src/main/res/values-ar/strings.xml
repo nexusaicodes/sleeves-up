@@ -281,7 +281,7 @@
     <string name="habit_edit">تعديل العادة</string>
     <string name="habit_select">عرض هذه العادة</string>
     <string name="habit_selected">معروضة</string>
-    <string name="habit_archive">أرشفة العادة</string>
+    <string name="habit_archive">أرشفة</string>
     <string name="habit_restore">استعادة</string>
     <string name="habit_unnamed">عادة بلا اسم</string>
     <string name="habit_archived">أُرشفت %1$s، وسجلّها محفوظ.</string>
@@ -299,7 +299,7 @@
     <string name="habit_running_check_out_first">%1$s جارية. سجّل انصرافك منها أولًا.</string>
     <string name="habit_running_check_out_first_unnamed">هناك جلسة جارية. سجّل انصرافك منها أولًا.</string>
     <string name="tap_not_resolved">تعذّر فتح ذلك. حاول مرة أخرى.</string>
-    <string name="habit_name_label">اسم العادة</string>
+    <string name="habit_name_label">الاسم</string>
     <string name="habit_reminder_label">التذكير</string>
     <string name="habit_snooze_label">يرنّ مجددًا</string>
     <string name="habit_name_blank">أعطها اسمًا</string>

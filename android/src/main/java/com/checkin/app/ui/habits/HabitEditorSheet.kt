@@ -28,9 +28,12 @@ import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.bottomsheet.BottomSheet
 import com.adevinta.spark.components.buttons.Button
-import com.adevinta.spark.components.buttons.Ghost
 import com.adevinta.spark.components.buttons.Primary
+import com.adevinta.spark.components.buttons.Tertiary
 import com.adevinta.spark.components.text.Text
+import com.adevinta.spark.icons.BoxOutline
+import com.adevinta.spark.icons.Check
+import com.adevinta.spark.icons.LeboncoinIcons
 import com.checkin.app.R
 import com.checkin.app.data.ArchiveResult
 import com.checkin.app.notify.nudge.NudgeConfig
@@ -44,16 +47,17 @@ import kotlinx.coroutines.launch
  * the Habits screen, titled **Edit Habit** or **New Habit** ([SheetHeader]): the name in a labelled
  * field with its character count ([HabitFields] in its sheet style, with the cycling example standing
  * in while it is empty), the reminder time and snooze length as value rows beneath,
- * and one row of actions at the bottom — **Save** at the end, and for an existing habit **Archive
- * habit** at the start. [onDismiss] runs once the sheet has closed, however it closed. A save that
+ * and one row of actions at the bottom — **Save** at the end, and for an existing habit **Archive** at
+ * the start. [onDismiss] runs once the sheet has closed, however it closed. A save that
  * lands closes it; a drag, a scrim tap or back closes it and discards what was typed.
  *
  * A save is refused in place, with the reason under the field it is about: a name the rules refuse, or
  * a time another active habit holds, naming it. A new habit opens on the nearest free time to the
  * default, never on a taken one.
  *
- * **Archive habit** is a ghost button in ink, never the error colour, since archiving destroys
- * nothing: the record is kept, and Restore is on the Archived screen. It needs no confirmation. Where
+ * **Save** is the primary button with a check. **Archive** is the outlined button with the
+ * archive box, in ink, never the error colour, since archiving destroys nothing: the record is kept,
+ * and Restore is on the Archived screen. It needs no confirmation. Where
  * it cannot happen — the habit holds the open session, or it is the last active habit — it stays
  * enabled, and a tap archives nothing and says why in a line above the actions. Otherwise a tap
  * slides the sheet away and then archives, and the scaffold's snackbar says it was archived (or, if
@@ -134,10 +138,15 @@ internal fun HabitEditorSheet(
                 style = HabitFieldsStyle.Sheet(placeholder = stringResource(example.nameRes)),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            // A wider step than the field's, so the actions read apart from what they act on.
+            Spacer(modifier = Modifier.height(24.dp))
             if (entry == null) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Button.Primary(onClick = form::save, text = stringResource(R.string.habit_save))
+                    Button.Primary(
+                        onClick = form::save,
+                        text = stringResource(R.string.habit_save),
+                        icon = LeboncoinIcons.Check,
+                    )
                 }
             } else {
                 ExistingHabitActions(
@@ -163,9 +172,9 @@ internal fun HabitEditorSheet(
 }
 
 /**
- * An existing habit's action row, Archive habit at the start and Save at the end, under the line that
+ * An existing habit's action row, Archive at the start and Save at the end, under the line that
  * explains a refused archive. [refusal] is why the habit cannot be archived as last listed; the line
- * shows it only after a tap on Archive habit, and only while it still holds.
+ * shows it only after a tap on Archive, and only while it still holds.
  */
 @Composable
 private fun ExistingHabitActions(
@@ -176,7 +185,7 @@ private fun ExistingHabitActions(
 ) {
     // Set by the first tap, so a second before the sheet closes cannot archive it again.
     var archiving by remember { mutableStateOf(false) }
-    // Whether Archive habit has been tapped while refused, which is what shows the reason.
+    // Whether Archive has been tapped while refused, which is what shows the reason.
     var explaining by remember { mutableStateOf(false) }
     if (explaining && refusal != null) {
         Text(
@@ -193,7 +202,7 @@ private fun ExistingHabitActions(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Button.Ghost(
+        Button.Tertiary(
             onClick = {
                 when {
                     refusal != null -> explaining = true
@@ -204,8 +213,9 @@ private fun ExistingHabitActions(
                 }
             },
             text = stringResource(R.string.habit_archive),
+            icon = LeboncoinIcons.BoxOutline,
         )
-        Button.Primary(onClick = onSave, text = stringResource(R.string.habit_save))
+        Button.Primary(onClick = onSave, text = stringResource(R.string.habit_save), icon = LeboncoinIcons.Check)
     }
 }
 

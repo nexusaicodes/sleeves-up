@@ -387,7 +387,7 @@
     <string name="habit_select">Show this habit</string>
     <!-- Spoken on the check beside the habit every tab is showing. -->
     <string name="habit_selected">Showing</string>
-    <string name="habit_archive">Archive habit</string>
+    <string name="habit_archive">Archive</string>
     <string name="habit_restore">Restore</string>
     <string name="habit_unnamed">Unnamed habit</string>
     <string name="habit_archived">%1$s archived. Its record is kept.</string>
@@ -412,7 +412,7 @@
     <string name="tap_not_resolved">Couldn\'t open that. Try again.</string>
     <!-- The name field the editor sheet shares with the first-run naming step, which has no visible
          label (a placeholder example stands in), so this is what TalkBack calls it. -->
-    <string name="habit_name_label">Habit name</string>
+    <string name="habit_name_label">Name</string>
     <!-- The editor sheet's value rows: each label sits over its current value
          (reminder_time_value, snooze_length_value). -->
     <string name="habit_reminder_label">Reminder</string>

@@ -173,8 +173,8 @@ and the reasons for the defaults and file-timestamp reads.
   which returns once the last is restored); the editor with each habit's reminder
   (`ReminderFields`: on or off, iOS only, the time, 05:00 to 21:00, and the snooze length, 10 to
   45 minutes) and one bottom row pinned under the form, as Android's: for an existing habit
-  Archive habit at the start, in ink, and Save at the end (Cancel stays in the toolbar). While the
-  habit holds the open session or is the last active one, a tap on Archive habit archives nothing
+  Archive at the start, in ink, and Save at the end (Cancel stays in the toolbar). While the
+  habit holds the open session or is the last active one, a tap on Archive archives nothing
   and shows the reason just above the row; and the first-run naming step,
   which sets the time too. A time another active habit
   holds is named under the picker and refused at Save; a new habit opens on the nearest free time
