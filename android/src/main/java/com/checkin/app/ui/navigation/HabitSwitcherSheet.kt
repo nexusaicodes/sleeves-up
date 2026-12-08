@@ -100,8 +100,11 @@ internal fun HabitSwitcherSheet(
                 icon = AppIcons.ChevronEnd,
                 contentDescription = null,
                 onClick = {
-                    onManage()
-                    close()
+                    // The sheet slides away first, so the Habits screen opens behind a closed sheet.
+                    scope.launch { sheetState.hide() }.invokeOnCompletion {
+                        onDismiss()
+                        onManage()
+                    }
                 },
             )
         }

@@ -198,13 +198,13 @@ struct ExternalRow: View {
 }
 
 /// A row's trailing chevron where the row is a button rather than a `NavigationLink` (it opens a
-/// sheet, or pushes once a sheet has closed): the promise of a screen inside the app, muted, at the
-/// switcher's icon size. `chevron.forward` mirrors under right to left.
+/// sheet, or pushes once a sheet has closed), drawn as the system draws a `NavigationLink`'s
+/// disclosure indicator, so these rows match Settings'. `chevron.forward` mirrors under right to left.
 struct DisclosureChevron: View {
     var body: some View {
         Image(systemName: "chevron.forward")
-            .font(AppFont.bodySmall)
-            .foregroundStyle(Palette.inkMuted)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color(uiColor: .tertiaryLabel))
             .accessibilityHidden(true)
     }
 }

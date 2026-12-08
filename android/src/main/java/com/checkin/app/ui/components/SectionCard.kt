@@ -21,8 +21,9 @@ import com.adevinta.spark.components.text.Text
 import com.checkin.app.ui.theme.LocalAppTypography
 
 /**
- * A titled block on a settings-style list. The heading is a plain [Text] rather than a top app bar
- * title — the nav scaffold owns that — so these stack inside a scrolling list.
+ * A block on a settings-style list, titled unless [title] is null (a screen whose own title already
+ * names the rows). The heading is a plain [Text] rather than a top app bar title — the nav scaffold
+ * owns that — so these stack inside a scrolling list.
  *
  * [contentSpacing] is the gap under the heading. It is a parameter rather than a constant because a
  * card holding a chart wants more air under its title than a card holding rows does — see
@@ -30,7 +31,7 @@ import com.checkin.app.ui.theme.LocalAppTypography
  */
 @Composable
 fun SectionCard(
-    title: String,
+    title: String?,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     contentSpacing: Dp = 12.dp,
@@ -43,11 +44,13 @@ fun SectionCard(
         colors = SparkTheme.colors.backgroundVariant,
         contentPadding = PaddingValues(16.dp),
     ) {
-        Text(
-            text = title,
-            style = LocalAppTypography.current.titleMedium,
-            modifier = Modifier.semantics { heading() },
-        )
+        if (title != null) {
+            Text(
+                text = title,
+                style = LocalAppTypography.current.titleMedium,
+                modifier = Modifier.semantics { heading() },
+            )
+        }
         if (subtitle != null) {
             Text(
                 text = subtitle,
@@ -55,7 +58,7 @@ fun SectionCard(
                 color = SparkTheme.colors.onBackgroundVariant,
             )
         }
-        Spacer(modifier = Modifier.height(contentSpacing))
+        if (title != null || subtitle != null) Spacer(modifier = Modifier.height(contentSpacing))
         content()
     }
 }

@@ -259,8 +259,9 @@ Habit switching and management (Android; iOS's form follows each row):
 | Component | Built from | Tokens |
 |---|---|---|
 | Switcher sheet (`HabitSwitcherSheet`) | Spark's modal `BottomSheet` with its defaults: its shape, `surface` container, drag handle and backdrop | Inside the 20 gutter: the title in `titleMedium`, 12 above the rows; each active habit a `HabitNameRow` (name in `body2`, 48 minimum), the selected one with the `main` check in a 36 slot (icon 24 plus 12) that every row reserves; then a `SectionDivider` and a **Manage habits** `ActionRow` with `ChevronEnd`; 8 at the bottom. iOS: the system sheet at `.medium`/`.large` with its drag indicator, on paper; names only, an ink `checkmark` on the shown habit, and **Manage habits** in its own grouped section |
-| Management row (Habits screen) | `ActionRow` | The habit's name in `body2`, its reminder time beneath in `caption` and `onBackgroundVariant`, a trailing `ChevronEnd` in `onBackgroundVariant`; a tap opens the editor. iOS: the same, with `DisclosureChevron` (`chevron.forward`, `AppFont.bodySmall`, `inkMuted`) |
+| Management row (Habits screen) | `ActionRow` | The habit's name in `body2`, its reminder time beneath in `caption` and `onBackgroundVariant`, a trailing `ChevronEnd` in `onBackgroundVariant`; a tap opens the editor. iOS: the same, with `DisclosureChevron`, drawn as the system's disclosure indicator so it matches Settings' `NavigationLink` rows (a listed platform difference); no gap between name and time, as on Android |
 | Archived row (Habits screen) | `ActionRow`, inside the Habits card after a `SectionDivider`, only while any habit is archived | "Archived" in `body2`, the count of archived habits beneath in `caption` and `onBackgroundVariant`, a trailing `ChevronEnd`. iOS: the same, with `DisclosureChevron` |
+| Archived screen (`ArchivedHabitsScreen`) | The note in `caption` and `onBackgroundVariant`, then an untitled `SectionCard` | Each archived habit's name in `body2` beside a `Button.Ghost` **Restore**, rows split by `SectionDivider`. iOS: the same rows in a grouped list section |
 | Editor actions (`HabitEditorScreen`) | Full-width Spark buttons at the default size | **Save** a `Button.Primary`, 16 below the fields; for an existing habit **Archive habit** a `Button.Tertiary` (outlined ink, never the error colour: archiving destroys nothing), 24 below Save. When it cannot happen it is disabled (`disabled`) with the reason 8 beneath in `caption` and `onBackgroundVariant`. iOS: the editor stays a sheet; **Archive habit** is its last section, in the in-place tertiary style (`AppButtonStyle(kind: .tertiary, height: 48, font: AppFont.labelLarge)`, as the gate's fallback), disabled with the reason in the section footer |
 
 ## Platform differences
@@ -271,6 +272,7 @@ Deliberate, and the only ones:
 |---|---|---|---|
 | Selection | brass (Spark's `support`) | ink | iOS's segmented control and tab bar tint one colour; ink keeps brass for marks (`ios/README.md`) |
 | Bars, tabs, sheets | Spark | the system's, in this palette and these faces | iOS behaviour, Android look |
+| Row chevron | `AppIcons.ChevronEnd`, 24, `onBackgroundVariant` | the system's disclosure indicator (`DisclosureChevron` where the row is a button) | Every iOS row that opens a screen matches Settings' `NavigationLink` rows |
 | Gate dismiss | a cross, top-start | "Not now", top-trailing | Each platform's idiom; same overlay, colours and sizes |
 | Pressed feedback | Spark's ripple | `Opacity.pressed` | Each platform's own |
 | Device-unlock icon | Material's fingerprint | `faceid`, `touchid` or `lock`, by the device's biometry | Each names the unlock the device actually offers |

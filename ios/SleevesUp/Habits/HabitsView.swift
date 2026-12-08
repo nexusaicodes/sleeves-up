@@ -78,7 +78,7 @@ struct HabitsView: View {
     /// A row's title over its muted caption, with the chevron promising the screen it opens.
     private func row(title: String, caption: String) -> some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(AppFont.bodyLarge).foregroundStyle(Palette.ink)
                 Text(caption).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
             }
