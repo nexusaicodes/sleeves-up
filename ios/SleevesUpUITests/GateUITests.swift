@@ -107,6 +107,7 @@ final class GateUITests: XCTestCase {
         let name = "UI \(Int(Date().timeIntervalSince1970) % 1_000_000)"
         let field = app.textFields["Name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Archive habit"].exists, "a new habit's bottom row holds Save alone")
         app.buttons["Save"].tap()
         XCTAssertTrue(app.staticTexts["Give it a name"].waitForExistence(timeout: 3), "an empty save shows the problem")
         XCTAssertTrue(app.switches["Reminders"].exists, "the editor sets the habit's reminder")
@@ -146,7 +147,7 @@ final class GateUITests: XCTestCase {
         row.tap()
         let archive = app.buttons["Archive habit"]
         XCTAssertTrue(archive.waitForExistence(timeout: 5))
-        if !archive.isHittable { app.swipeUp() }
+        XCTAssertTrue(archive.isHittable, "Archive habit sits in the bottom row, beside Save")
         archive.tap()
         XCTAssertTrue(app.staticTexts["\(name) archived. Its record is kept."].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["archivedHabits"].exists, "the Archived row leads to the archived habits")

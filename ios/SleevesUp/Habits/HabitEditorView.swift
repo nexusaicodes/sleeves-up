@@ -62,14 +62,15 @@ struct HabitNameField: View {
     }
 }
 
-/// New Habit and Edit Habit, as a sheet: the name, and the habit's reminder. `onSave` performs the
-/// name write and returns what it did; the reminder is applied once the name has saved. Save is
-/// refused while `minuteProblem` says another habit holds the chosen time, asked again at the save.
-/// An existing habit's editor ends with Archive, in ink like any action, since nothing is destroyed.
+/// New Habit and Edit Habit, as a sheet: the name, and the habit's reminder, over one bottom row
+/// pinned under the form, as Android's: Archive habit at the start for an existing habit, Save at the
+/// end. Cancel stays in the toolbar and discards the edits. `onSave` performs the name write and
+/// returns what it did; the reminder is applied once the name has saved. Save is refused while
+/// `minuteProblem` says another habit holds the chosen time, asked again at the save.
 struct HabitEditorView: View {
 
-    /// The editor's Archive button. `refusal` is asked on every draw, so the button is disabled, with
-    /// the reason under it, while the habit holds the open session or is the last active one.
+    /// The editor's Archive habit button. `refusal` is the shared rule: non-nil while the habit holds
+    /// the open session or is the last active one, when a tap archives nothing and shows it instead.
     struct Archive {
         let refusal: () -> String?
         let perform: () -> Void
@@ -92,6 +93,8 @@ struct HabitEditorView: View {
     @State private var reminderOn: Bool
     @State private var reminderMinute: Int
     @State private var snoozeMinutes: Int
+    /// Set by a refused Archive habit tap; the reason itself is asked again on every draw.
+    @State private var archiveTapped = false
 
     init(
         title: LocalizedStringKey,
@@ -136,42 +139,53 @@ struct HabitEditorView: View {
                         .font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
                 }
                 .rowOnPaper()
-                if let archive { archiveSection(archive) }
             }
             .font(AppFont.bodyLarge)
             .screenBackground()
+            .safeAreaInset(edge: .bottom) { actionRow }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).disabled(minuteProblem(reminderMinute) != nil)
-                }
             }
         }
     }
 
-    /// Archive, full width as an outlined in-place button on the page rather than in a card, with
-    /// the reason it is refused under it. It asks no confirmation: the record is kept and Restore
-    /// brings the habit back.
-    private func archiveSection(_ archive: Archive) -> some View {
-        let refusal = archive.refusal()
-        return Section {
-            Button {
-                archive.perform()
-                dismiss()
-            } label: {
-                Text("Archive habit").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(AppButtonStyle(kind: .tertiary, height: 48, font: AppFont.labelLarge))
-            .disabled(refusal != nil)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-        } footer: {
-            if let refusal {
+    /// The sheet's bottom row on its paper, inside the screen gutter: Archive habit at the leading
+    /// edge in the ghost style, ink like any action since nothing is destroyed, and Save at the
+    /// trailing edge in the primary style at the in-place 48. A refused archive's reason sits as a
+    /// caption directly above the row once Archive habit has been tapped.
+    private var actionRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if archiveTapped, let refusal = archive?.refusal() {
                 Text(verbatim: refusal).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
             }
+            HStack(spacing: 8) {
+                if let archive {
+                    Button("Archive habit") { archiveTap(archive) }
+                        .buttonStyle(.ghost)
+                }
+                Spacer(minLength: 0)
+                Button("Save", action: save)
+                    .buttonStyle(AppButtonStyle(kind: .primary, height: 48, font: AppFont.labelLarge))
+                    .disabled(minuteProblem(reminderMinute) != nil)
+            }
         }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .background(Palette.paper.ignoresSafeArea(edges: .bottom))
+    }
+
+    /// Archives and closes the sheet, with no confirmation: the record is kept and Restore brings the
+    /// habit back. While the shared rule refuses, the tap archives nothing and shows the reason.
+    private func archiveTap(_ archive: Archive) {
+        if let refusal = archive.refusal() {
+            archiveTapped = true
+            AccessibilityNotification.Announcement(refusal).post()
+            return
+        }
+        archive.perform()
+        dismiss()
     }
 
     private func save() {
