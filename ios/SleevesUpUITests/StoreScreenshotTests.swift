@@ -150,7 +150,6 @@ final class StoreScreenshotTests: XCTestCase {
             "-welcome_seen", tour ? "NO" : "YES",
             "-notifications_asked", "YES",
             "-widget_page_seen", "YES",
-            "-habits_swipe_hint_seen", "YES",
             "-AppleLanguages", arabic ? "(ar)" : "(en-GB)",
             "-AppleLocale", arabic ? "ar_AE@numbers=latn" : "en_GB",
         ]

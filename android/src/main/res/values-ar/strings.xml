@@ -272,7 +272,7 @@
         <item quantity="one">عادة واحدة</item>
         <item quantity="two">عادتان</item>
         <item quantity="few">%d عادات</item>
-        <item quantity="many">%d عادةً</item>
+        <item quantity="many">%d عادة</item>
         <item quantity="other">%d عادة</item>
     </plurals>
     <string name="habit_new">عادة جديدة</string>

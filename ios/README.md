@@ -96,9 +96,9 @@ and the reasons for the defaults and file-timestamp reads.
   (`AppChrome.refreshLiveBars`), since UIKit's appearance proxies reach only new bars. The Check-In action is brass-fill to check in and ink to check out; nothing
   is ever red, and vermilion marks only errors (a name problem, a failed save or check-in). The
   app-wide tint is ink, which is cream on the dark theme, so a system control that draws white
-  over its tint takes a colour of its own: the Reminders switch brass, a habit's swipe actions the
-  fixed `Palette.editAction`/`archiveAction`. Settings rows come from `SettingsLabel`/`ExternalRow`
-  under `SectionHeader`s, corners from `Corner` (surface, tile, cell, chart bar), alphas from
+  over its tint takes a colour of its own: the Reminders switch brass. Settings rows come from
+  `SettingsLabel`/`ExternalRow` under `SectionHeader`s, a button row that opens a screen trails a
+  `DisclosureChevron`, corners come from `Corner` (surface, cell, chart bar), alphas from
   `Opacity` and the FastOutSlowIn easing from `Animation.fastOutSlowIn`, every value one of
   [`../docs/design-system.md`](../docs/design-system.md)'s tokens.
 - **`Live/`**: the open session's Live Activity (iOS rule 4) and the widget's redraw.
@@ -151,8 +151,8 @@ and the reasons for the defaults and file-timestamp reads.
 - **`Welcome/`**: first run, ordered by the shared `FirstRun.step`: the four-page welcome tour
   (Android's copy; the widget page says how to place the widget, since iOS gives an app no way to
   add one), then the naming step, then the notification ask over the app. `SeenPrompts` keeps
-  Android's `welcome_seen`, `notifications_asked` and `widget_page_seen`, plus iOS's own
-  `habits_swipe_hint_seen`. An install that finished
+  Android's `welcome_seen`, `notifications_asked` and `widget_page_seen` (`habits_swipe_hint_seen`
+  is retired and never reused). An install that finished
   the tour before it held the widget page meets that page once, alone, when `FirstRun.widgetPageOwed`
   says so (two days holding a session of the shown habit, no widget placed), decided as the app comes
   to the front; a start that finds the widget placed ends the question.
@@ -166,11 +166,15 @@ and the reasons for the defaults and file-timestamp reads.
   The Language row opens the app's page in iOS Settings, where iOS keeps the per-app
   language; iOS lists one there only while the device has more than one preferred language, so the
   row shows only then. No rating row until a listing exists.
-- **`Habits/`**: the Habits screen (tap a row to show it; swipe or long-press to edit or archive; the first time it opens, the first
-  row slides aside once to show those actions, skipped under Reduce Motion and VoiceOver),
-  the name editor with each habit's reminder (`ReminderFields`: on or off, iOS only, the time,
-  05:00 to 21:00, and the snooze length, 10 to 45 minutes), the first-run naming step, which sets
-  the time too, and `habitSwitcher`, the top bar every tab carries. A time another active habit
+- **`Habits/`**: `habitSwitcher`, the top bar every tab carries, whose sheet lists the active
+  habits by name with the shown one checked (a tap shows it and stays on the tab) and ends with
+  Manage habits; the Habits screen, management only (a row opens its editor, New habit adds one,
+  and an Archived row, while any habit is archived, opens `ArchivedHabitsView`, each with Restore,
+  which returns once the last is restored); the editor with each habit's reminder
+  (`ReminderFields`: on or off, iOS only, the time, 05:00 to 21:00, and the snooze length, 10 to
+  45 minutes) and, for an existing habit, Archive habit in ink, disabled with the reason while
+  the habit holds the open session or is the last active one; and the first-run naming step,
+  which sets the time too. A time another active habit
   holds is named under the picker and refused at Save; a new habit opens on the nearest free time
   to 10:00, and a habit restored onto a minute taken meanwhile moves to the nearest free time first,
   with a toast saying so. Rows state each habit's reminder time and nothing else.
@@ -227,7 +231,7 @@ action titles and the snooze lengths' plural included), and
 the record's tables, columns, defaults or indexes drift from it. `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
 habit when they are owed. Six tests run every time: the welcome tour paging through to the app, Settings showing the licences, the gate offering device unlock with **Not now** writing nothing,
 creating a habit (its snooze length, and a time the seed habit holds refused), switching to it
-and archiving it, History stepping back a month and showing a
+from the switcher's sheet and archiving it from its editor, History stepping back a month and showing a
 tapped day, and Reports switching between Month and All time and opening the share sheet over an
 export. A full check-in and
 check-out through simulated Face ID, closing the celebration, runs only when the host answers each Face ID prompt, so it is

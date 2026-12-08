@@ -89,7 +89,6 @@ Surfaces and lines:
 | `stopActionColors()` / `stopAction` | `#1b2a4a` / `#f1e6ce` | `#efe4cb` / `#0e1830` | ink under paper: Check Out, and the Live Activity's Check Out pill. |
 | `descriptiveHues` | `#1b2a4a`, `#8c6a2e`, `#2c6a70` | `#efe4cb`, `#c9a56a`, `#79b2b0` | ink, brass and teal: the splits' three hues. Teal is the one colour not in mudda. |
 | `nightScheme` / `Palette.night*` | the dark column, whatever the theme | | What sits over the camera preview. iOS reads its `night*` colours from the dark half of each `UI.*` role, never a second hex. |
-| — / `editAction`, `archiveAction` | `#2c6a70`, `#7f5f28` | same | iOS's swipe actions, whose labels iOS draws white in both themes: fixed deep tones (light teal and light brass-fill) that hold white text. Archiving is not an error, so neither is vermilion. |
 | `notification_accent` | `#7f5f28` | `#7f5f28` | brass-fill, set on every notification so the icon chip and action text never take the device's dynamic accent. The system adjusts it for its own shade. |
 
 **Why brass and ink for the action.**
@@ -216,7 +215,7 @@ Spark's scale, on both apps:
 |---|---|---|---|
 | `extraSmall` | 4 | `Corner.chartBar` | A chart bar's top corners |
 | `small` | 8 | `Corner.cell` | Calendar cells |
-| `medium` | 12 | `Corner.tile` | Tiles |
+| `medium` | 12 | — | Tiles |
 | `large` | 16 | `Corner.surface` | Cards, the gate card, dialogs |
 | `extraLarge` | 28 | — | The Check-In screen's sessions pill |
 | `full` | round | `Capsule`/`Circle` | Dots, swatches, pills, the dismiss control |
@@ -240,7 +239,7 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 | `quick` | 200ms | Linear | The navigation fade |
 | `follow` | 200ms | FastOutSlowIn | The viewfinder following a face |
 | `expand` | 200ms | FastOutSlowIn | A list or section opening and closing: the Check-In screen's sessions |
-| `crossfade` | 400ms | FastOutSlowIn | Placeholder and example crossfades; the Habits swipe hint's slide out and back (after a 600ms wait, holding 1,100ms between) |
+| `crossfade` | 400ms | FastOutSlowIn | Placeholder and example crossfades |
 | Gate | `BRASS_MS` 100, `LOCK_MS` 250, `HOLD_MS` 300, `MIN_LOOKING_MS` 600 | FastOutSlowIn | Shared `PresenceCheckRules`; both apps read them |
 | Mark settle | `CELL_MS` 260 a cell, about 680 in all | Linear, `EaseOutBack` on the last cell | `BrandGridMotion`; also the splash's settle (`FADE_MS` 220) |
 | Breath | 1,400ms, reversing | FastOutSlowIn | The idle viewfinder |
@@ -255,14 +254,14 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 
 Spark's components on Android, the system's on iOS, both drawn in these tokens. The rules that guard them (banned Spark packages, one `SparkTheme`, `SparkColorScope`, mirroring, the M3 time picker exception) are in `docs/gotchas-ui-brand-distribution.md` and CLAUDE.md's Spark convention. In short: buttons are Spark's rebranded `Button.*` (`Primary` once per screen, `Secondary`, `Tertiary`, `Ghost`); cards are `Card.Flat`; dividers are `SectionDivider`; icon buttons go through `AppIconButton`; icons are `LeboncoinIcons` (directional ones from `AppIcons`), and where Spark has no glyph the Material vector in its **Filled** style.
 
-Habit switching and management, on Android:
+Habit switching and management (Android; iOS's form follows each row):
 
 | Component | Built from | Tokens |
 |---|---|---|
-| Switcher sheet (`HabitSwitcherSheet`) | Spark's modal `BottomSheet` with its defaults: its shape, `surface` container, drag handle and backdrop | Inside the 20 gutter: the title in `titleMedium`, 12 above the rows; each active habit a `HabitNameRow` (name in `body2`, 48 minimum), the selected one with the `main` check in a 36 slot (icon 24 plus 12) that every row reserves; then a `SectionDivider` and a **Manage habits** `ActionRow` with `ChevronEnd`; 8 at the bottom |
-| Management row (Habits screen) | `ActionRow` | The habit's name in `body2`, its reminder time beneath in `caption` and `onBackgroundVariant`, a trailing `ChevronEnd` in `onBackgroundVariant`; a tap opens the editor |
-| Archived row (Habits screen) | `ActionRow`, inside the Habits card after a `SectionDivider`, only while any habit is archived | "Archived" in `body2`, the count of archived habits beneath in `caption` and `onBackgroundVariant`, a trailing `ChevronEnd` |
-| Editor actions (`HabitEditorScreen`) | Full-width Spark buttons at the default size | **Save** a `Button.Primary`, 16 below the fields; for an existing habit **Archive habit** a `Button.Tertiary` (outlined ink, never the error colour: archiving destroys nothing), 24 below Save. When it cannot happen it is disabled (`disabled`) with the reason 8 beneath in `caption` and `onBackgroundVariant` |
+| Switcher sheet (`HabitSwitcherSheet`) | Spark's modal `BottomSheet` with its defaults: its shape, `surface` container, drag handle and backdrop | Inside the 20 gutter: the title in `titleMedium`, 12 above the rows; each active habit a `HabitNameRow` (name in `body2`, 48 minimum), the selected one with the `main` check in a 36 slot (icon 24 plus 12) that every row reserves; then a `SectionDivider` and a **Manage habits** `ActionRow` with `ChevronEnd`; 8 at the bottom. iOS: the system sheet at `.medium`/`.large` with its drag indicator, on paper; names only, an ink `checkmark` on the shown habit, and **Manage habits** in its own grouped section |
+| Management row (Habits screen) | `ActionRow` | The habit's name in `body2`, its reminder time beneath in `caption` and `onBackgroundVariant`, a trailing `ChevronEnd` in `onBackgroundVariant`; a tap opens the editor. iOS: the same, with `DisclosureChevron` (`chevron.forward`, `AppFont.bodySmall`, `inkMuted`) |
+| Archived row (Habits screen) | `ActionRow`, inside the Habits card after a `SectionDivider`, only while any habit is archived | "Archived" in `body2`, the count of archived habits beneath in `caption` and `onBackgroundVariant`, a trailing `ChevronEnd`. iOS: the same, with `DisclosureChevron` |
+| Editor actions (`HabitEditorScreen`) | Full-width Spark buttons at the default size | **Save** a `Button.Primary`, 16 below the fields; for an existing habit **Archive habit** a `Button.Tertiary` (outlined ink, never the error colour: archiving destroys nothing), 24 below Save. When it cannot happen it is disabled (`disabled`) with the reason 8 beneath in `caption` and `onBackgroundVariant`. iOS: the editor stays a sheet; **Archive habit** is its last section, in the in-place tertiary style (`AppButtonStyle(kind: .tertiary, height: 48, font: AppFont.labelLarge)`, as the gate's fallback), disabled with the reason in the section footer |
 
 ## Platform differences
 

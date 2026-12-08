@@ -14,8 +14,6 @@ final class GateUITests: XCTestCase {
     @MainActor
     private func launchBetweenSessions() throws -> XCUIApplication {
         let app = XCUIApplication()
-        // The Habits screen's one-time swipe hint would slide a row under the tests' taps.
-        app.launchArguments = ["-habits_swipe_hint_seen", "YES"]
         app.launch()
         finishTheTourIfShown(app)
         nameTheSeedHabitIfAsked(app)
@@ -104,7 +102,7 @@ final class GateUITests: XCTestCase {
         let switcher = app.buttons["habitSwitcher"]
         XCTAssertTrue(switcher.waitForExistence(timeout: 5))
 
-        switcher.tap()
+        openManageHabits(app, switcher)
         app.buttons["New habit"].tap()
         let name = "UI \(Int(Date().timeIntervalSince1970) % 1_000_000)"
         let field = app.textFields["Name"]
@@ -130,25 +128,43 @@ final class GateUITests: XCTestCase {
 
         let reminderTime = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Around '")).firstMatch
         XCTAssertTrue(reminderTime.exists, "rows state each habit's reminder time")
-        // Tapping the new row shows it and returns to Check-In.
-        // A row's label is its name, then its reminder time.
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch.tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // Picking the new habit in the switcher's sheet shows it and stays on Check-In.
+        switcher.tap()
+        let pick = app.buttons.matching(NSPredicate(format: "label == %@", name)).firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 5), "the sheet lists each habit by name alone")
+        pick.tap()
         XCTAssertTrue(action(app, "Check In").waitForExistence(timeout: 5))
         XCTAssertTrue(app.navigationBars.staticTexts[name].exists, "the switcher names the shown habit")
 
-        switcher.tap()
-        // The shown habit's row reads "<name>, <reminder time>, Showing".
+        // Archiving is the editor's: Manage habits, the habit's row, Archive habit.
+        openManageHabits(app, switcher)
+        // A row's label is its name, then its reminder time.
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        row.swipeLeft()
-        app.buttons["Archive"].tap()
+        row.tap()
+        let archive = app.buttons["Archive habit"]
+        XCTAssertTrue(archive.waitForExistence(timeout: 5))
+        if !archive.isHittable { app.swipeUp() }
+        archive.tap()
         XCTAssertTrue(app.staticTexts["\(name) archived. Its record is kept."].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Archived"].exists)
+        XCTAssertTrue(app.buttons["archivedHabits"].exists, "the Archived row leads to the archived habits")
         attach(app, "archived")
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(action(app, "Check In").waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars.staticTexts[name].exists, "the selection moved off the archived habit")
+    }
+
+    /// Opens the switcher's sheet and goes on from it to the Habits screen.
+    @MainActor
+    private func openManageHabits(_ app: XCUIApplication, _ switcher: XCUIElement) {
+        switcher.tap()
+        let manage = app.buttons["manageHabits"]
+        XCTAssertTrue(manage.waitForExistence(timeout: 5))
+        manage.tap()
+        XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
     }
 
     /// Opens the editor's compact time picker, turns its wheels to `hour` and `minute`, and closes it.

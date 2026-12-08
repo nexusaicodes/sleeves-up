@@ -386,6 +386,70 @@
         }
       }
     },
+    "%lld habits" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld habit"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld habits"
+                }
+              }
+            }
+          }
+        },
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld عادة"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "عادة واحدة"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "عادتان"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld عادات"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld عادة"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld عادة"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld minutes" : {
       "comment" : "A snooze length, a setting's choice read as a count (Android plurals/snooze_minutes): 10 takes Arabic few; 15, 20, 30 and 45 take many.",
       "localizations" : {
@@ -740,12 +804,12 @@
         }
       }
     },
-    "Archive" : {
+    "Archive habit" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أرشفة"
+            "value" : "أرشفة العادة"
           }
         }
       }
@@ -1120,22 +1184,22 @@
         }
       }
     },
-    "Edit" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعديل"
-          }
-        }
-      }
-    },
     "Edit Habit" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "تعديل العادة"
+          }
+        }
+      }
+    },
+    "Edit this habit" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعديل هذه العادة"
           }
         }
       }
@@ -1526,6 +1590,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "اجعلها صغيرة كما تشاء، فالبدء هو ما يُحتسب."
+          }
+        }
+      }
+    },
+    "Manage habits" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إدارة العادات"
           }
         }
       }
@@ -2020,12 +2094,12 @@
         }
       }
     },
-    "Show this habit" : {
+    "Show habit" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "عرض هذه العادة"
+            "value" : "عرض العادة"
           }
         }
       }
@@ -2058,16 +2132,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أيام الحضور"
-          }
-        }
-      }
-    },
-    "Showing" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "معروضة"
           }
         }
       }

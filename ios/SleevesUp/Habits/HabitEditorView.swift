@@ -65,7 +65,15 @@ struct HabitNameField: View {
 /// New Habit and Edit Habit, as a sheet: the name, and the habit's reminder. `onSave` performs the
 /// name write and returns what it did; the reminder is applied once the name has saved. Save is
 /// refused while `minuteProblem` says another habit holds the chosen time, asked again at the save.
+/// An existing habit's editor ends with Archive, in ink like any action, since nothing is destroyed.
 struct HabitEditorView: View {
+
+    /// The editor's Archive button. `refusal` is asked on every draw, so the button is disabled, with
+    /// the reason under it, while the habit holds the open session or is the last active one.
+    struct Archive {
+        let refusal: () -> String?
+        let perform: () -> Void
+    }
 
     let title: LocalizedStringKey
     let problemFor: (String) -> NameProblem?
@@ -73,6 +81,8 @@ struct HabitEditorView: View {
     let minuteProblem: (Int) -> String?
     let onSave: (String) -> HabitStore.Edit?
     let onSaved: (_ reminderOn: Bool, _ reminderMinute: Int, _ snoozeMinutes: Int) -> Void
+    /// Nil for a new habit.
+    let archive: Archive?
 
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
@@ -92,13 +102,15 @@ struct HabitEditorView: View {
         problemFor: @escaping (String) -> NameProblem?,
         minuteProblem: @escaping (Int) -> String?,
         onSave: @escaping (String) -> HabitStore.Edit?,
-        onSaved: @escaping (_ reminderOn: Bool, _ reminderMinute: Int, _ snoozeMinutes: Int) -> Void
+        onSaved: @escaping (_ reminderOn: Bool, _ reminderMinute: Int, _ snoozeMinutes: Int) -> Void,
+        archive: Archive? = nil
     ) {
         self.title = title
         self.problemFor = problemFor
         self.minuteProblem = minuteProblem
         self.onSave = onSave
         self.onSaved = onSaved
+        self.archive = archive
         _name = State(initialValue: initialName)
         _reminderOn = State(initialValue: reminderOn)
         _reminderMinute = State(initialValue: reminderMinute)
@@ -124,6 +136,7 @@ struct HabitEditorView: View {
                         .font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
                 }
                 .rowOnPaper()
+                if let archive { archiveSection(archive) }
             }
             .font(AppFont.bodyLarge)
             .screenBackground()
@@ -134,6 +147,29 @@ struct HabitEditorView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save).disabled(minuteProblem(reminderMinute) != nil)
                 }
+            }
+        }
+    }
+
+    /// Archive, full width as an outlined in-place button on the page rather than in a card, with
+    /// the reason it is refused under it. It asks no confirmation: the record is kept and Restore
+    /// brings the habit back.
+    private func archiveSection(_ archive: Archive) -> some View {
+        let refusal = archive.refusal()
+        return Section {
+            Button {
+                archive.perform()
+                dismiss()
+            } label: {
+                Text("Archive habit").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(AppButtonStyle(kind: .tertiary, height: 48, font: AppFont.labelLarge))
+            .disabled(refusal != nil)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+        } footer: {
+            if let refusal {
+                Text(verbatim: refusal).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
             }
         }
     }
