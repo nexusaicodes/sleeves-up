@@ -2,7 +2,7 @@ import SwiftUI
 
 extension View {
     /// A tab's top bar: the selected habit's name as the switcher, which opens the habit sheet (pick
-    /// the habit every tab shows, or go on to Manage habits). While a session runs it shows a lock
+    /// the habit every tab shows, or the gear on to Manage habits). While a session runs it shows a lock
     /// and says why it will not open. Every tab carries it. Setting `open` opens the Habits screen
     /// itself from elsewhere, as iOS Settings' link does.
     func habitSwitcher(_ habits: HabitStore, open: Binding<Bool> = .constant(false)) -> some View {
@@ -100,8 +100,8 @@ private struct HabitSwitcher: ViewModifier {
     }
 }
 
-/// The switcher's sheet: the active habits by name alone (no times, as the widget's picker), the
-/// shown one checked, and a way on to Manage habits. Nothing in it ranks or totals the habits.
+/// The switcher's sheet, titled Habits: the active habits by name alone (no times, as the widget's
+/// picker), the shown one checked, and a gear on to Manage habits. Nothing in it ranks or totals them.
 private struct HabitSheet: View {
 
     let habits: HabitStore
@@ -109,27 +109,31 @@ private struct HabitSheet: View {
     let onManage: () -> Void
 
     var body: some View {
-        List {
-            Section {
-                ForEach(habits.active, id: \.id) { habit in
-                    habitRow(habit, shown: habit.id == habits.selected?.id)
-                }
-            } header: {
-                Text("Show habit").font(AppFont.titleMedium).foregroundStyle(Palette.ink).textCase(nil)
-            }
-            .rowOnPaper()
-            Section {
-                Button(action: onManage) {
-                    HStack {
-                        Text("Manage habits").foregroundStyle(Palette.ink)
-                        Spacer()
-                        DisclosureChevron()
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(habits.active, id: \.id) { habit in
+                        habitRow(habit, shown: habit.id == habits.selected?.id)
                     }
-                    .contentShape(Rectangle())
                 }
-                .accessibilityIdentifier("manageHabits")
+                .rowOnPaper()
             }
-            .rowOnPaper()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                // Centred and large, as Android's sheet header, with Manage habits as its gear.
+                ToolbarItem(placement: .principal) {
+                    Text("Habits").font(AppFont.headlineSmall).foregroundStyle(Palette.ink)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: onManage) {
+                        Image(systemName: "gearshape").foregroundStyle(Palette.ink)
+                    }
+                    .accessibilityLabel("Manage habits")
+                    .accessibilityIdentifier("manageHabits")
+                }
+            }
+            .screenBackground()
         }
         .font(AppFont.bodyLarge)
         .screenBackground()

@@ -167,8 +167,8 @@ and the reasons for the defaults and file-timestamp reads.
   language; iOS lists one there only while the device has more than one preferred language, so the
   row shows only then. No rating row until a listing exists.
 - **`Habits/`**: `habitSwitcher`, the top bar every tab carries, whose sheet lists the active
-  habits by name with the shown one checked (a tap shows it and stays on the tab) and ends with
-  Manage habits; the Habits screen, management only (a row opens its editor, New habit adds one,
+  habits by name with the shown one checked (a tap shows it and stays on the tab), titled Habits
+  with a gear on to Manage habits; the Habits screen, management only (a row opens its editor, New habit adds one,
   and an Archived row, while any habit is archived, opens `ArchivedHabitsView`, each with Restore,
   which returns once the last is restored); the editor with each habit's reminder
   (`ReminderFields`: on or off, iOS only, the time, 05:00 to 21:00, and the snooze length, 10 to

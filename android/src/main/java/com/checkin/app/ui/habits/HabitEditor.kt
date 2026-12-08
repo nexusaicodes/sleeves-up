@@ -2,13 +2,18 @@ package com.checkin.app.ui.habits
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -43,14 +48,18 @@ import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Secondary
 import com.adevinta.spark.components.text.Text
+import com.adevinta.spark.components.textfields.TextField
+import com.adevinta.spark.components.textfields.TextFieldCharacterCounter
+import com.adevinta.spark.components.textfields.TextFieldState
 import com.adevinta.spark.icons.ClockOutline
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.checkin.app.R
 import com.checkin.app.data.HabitRules
 import com.checkin.app.data.NameProblem
 import com.checkin.app.data.local.Habit
-import com.checkin.app.ui.components.ActionRow
 import com.checkin.app.ui.components.CROSSFADE_MS
+import com.checkin.app.ui.components.MIN_TOUCH_TARGET
+import com.checkin.app.ui.components.ROW_VERTICAL_PADDING
 import com.checkin.app.ui.components.SectionCard
 import com.checkin.app.ui.components.SectionDivider
 import com.checkin.app.ui.theme.LocalAppTypography
@@ -179,8 +188,8 @@ sealed interface HabitFieldsStyle {
     data class Title(override val placeholder: String) : HabitFieldsStyle
 
     /**
-     * The editor sheet's: the reminder time and the snooze length as value rows in an untitled card
-     * beneath the name, each opening its picker.
+     * The editor sheet's: the name in Spark's labelled text field with its character count, then the
+     * reminder time and the snooze length as value rows in an untitled card, each opening its picker.
      */
     data class Sheet(override val placeholder: String) : HabitFieldsStyle
 }
@@ -189,7 +198,7 @@ sealed interface HabitFieldsStyle {
  * A habit's name and reminder settings, as one set of fields. Every place a habit is created or named —
  * the editor sheet and the first-run naming step — draws these, so a name cannot be accepted
  * in one place and refused in another, and the time is always chosen beside the name it belongs to.
- * Both lead with the name as a title ([TitleNameField]). The snooze length is offered in the sheet
+ * The naming step leads with the name as a title ([TitleNameField]); the sheet with a labelled field. The snooze length is offered in the sheet
  * only: the naming step keeps its fit budget, and a new install's habit rings at the default interval
  * until it is edited.
  *
@@ -208,20 +217,40 @@ fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = M
     val clashText = form.clash?.let { reminderTimeTaken(it) }
     Column(
         modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = if (style is HabitFieldsStyle.Sheet) Alignment.Start else Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (style is HabitFieldsStyle.Sheet) 16.dp else 12.dp),
     ) {
-        TitleNameField(
-            name = form.name,
-            onNameChange = form::editName,
-            placeholder = style.placeholder,
-            problem = shownProblem,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Sentences,
-                imeAction = ImeAction.Done,
-            ),
-            keyboardActions = KeyboardActions(onDone = { form.save() }),
+        val keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Sentences,
+            imeAction = ImeAction.Done,
         )
+        val keyboardActions = KeyboardActions(onDone = { form.save() })
+        when (style) {
+            is HabitFieldsStyle.Title -> TitleNameField(
+                name = form.name,
+                onNameChange = form::editName,
+                placeholder = style.placeholder,
+                problem = shownProblem,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+            )
+            // A labelled field with its count, so the name reads as something to edit.
+            is HabitFieldsStyle.Sheet -> TextField(
+                value = form.name,
+                onValueChange = form::editName,
+                modifier = Modifier.fillMaxWidth(),
+                label = stringResource(R.string.habit_name_label),
+                placeholder = style.placeholder,
+                counter = TextFieldCharacterCounter(
+                    count = form.name.codePointCount(0, form.name.length),
+                    maxCharacter = HabitRules.MAX_NAME_LENGTH,
+                ),
+                state = if (shownProblem != null) TextFieldState.Error else null,
+                stateMessage = shownProblem,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+            )
+        }
         when (style) {
             is HabitFieldsStyle.Title -> TimeButton(form, clashText, onPick = { picking = true })
             is HabitFieldsStyle.Sheet -> ReminderRows(
@@ -294,10 +323,8 @@ private fun TimeButton(form: HabitForm, clashText: String?, onPick: () -> Unit) 
 @Composable
 private fun ReminderRows(form: HabitForm, clashText: String?, onPickTime: () -> Unit, onPickSnooze: () -> Unit) {
     SectionCard(title = null) {
-        ActionRow(
+        SettingRow(
             label = stringResource(R.string.habit_reminder_label),
-            icon = null,
-            contentDescription = null,
             value = reminderTimeSummary(form.minute),
             onClickLabel = stringResource(R.string.reminder_time_change),
             onClick = onPickTime,
@@ -310,13 +337,37 @@ private fun ReminderRows(form: HabitForm, clashText: String?, onPickTime: () -> 
             )
         }
         SectionDivider()
-        ActionRow(
+        SettingRow(
             label = stringResource(R.string.habit_snooze_label),
-            icon = null,
-            contentDescription = null,
             value = snoozeLengthSummary(form.snoozeMinutes),
             onClickLabel = stringResource(R.string.snooze_length_change),
             onClick = onPickSnooze,
+        )
+    }
+}
+
+/**
+ * One setting on one line, as the Clock app's alarm sheet draws them: the label at the start, its
+ * current value at the end in `onBackgroundVariant`, a tap opening its picker. [MIN_TOUCH_TARGET] tall
+ * at a single line, growing with the font scale; the value wraps rather than pushing the label out.
+ */
+@Composable
+private fun SettingRow(label: String, value: String, onClickLabel: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = onClickLabel, onClick = onClick)
+            .heightIn(min = MIN_TOUCH_TARGET)
+            .padding(vertical = ROW_VERTICAL_PADDING),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = label, style = SparkTheme.typography.body2, modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = value,
+            style = SparkTheme.typography.body2,
+            color = SparkTheme.colors.onBackgroundVariant,
+            textAlign = TextAlign.End,
         )
     }
 }

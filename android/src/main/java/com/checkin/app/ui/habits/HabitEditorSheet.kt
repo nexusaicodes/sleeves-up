@@ -35,13 +35,15 @@ import com.checkin.app.R
 import com.checkin.app.data.ArchiveResult
 import com.checkin.app.notify.nudge.NudgeConfig
 import com.checkin.app.ui.components.SCREEN_GUTTER
+import com.checkin.app.ui.components.SheetHeader
 import com.checkin.app.ui.components.cyclingHabitExample
 import kotlinx.coroutines.launch
 
 /**
  * Creates a habit when [habitId] is null, otherwise edits that one, in Spark's modal bottom sheet over
- * the Habits screen: the name as the sheet's title ([HabitFields] in its sheet style, with the cycling
- * example standing in while it is empty), the reminder time and snooze length as value rows beneath,
+ * the Habits screen, titled **Edit Habit** or **New Habit** ([SheetHeader]): the name in a labelled
+ * field with its character count ([HabitFields] in its sheet style, with the cycling example standing
+ * in while it is empty), the reminder time and snooze length as value rows beneath,
  * and one row of actions at the bottom — **Save** at the end, and for an existing habit **Archive
  * habit** at the start. [onDismiss] runs once the sheet has closed, however it closed. A save that
  * lands closes it; a drag, a scrim tap or back closes it and discards what was typed.
@@ -121,12 +123,18 @@ internal fun HabitEditorSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, bottom = 8.dp),
         ) {
+            SheetHeader(
+                title = stringResource(
+                    if (entry == null) R.string.habit_editor_new_title else R.string.habit_editor_edit_title,
+                ),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
             HabitFields(
                 form = form,
                 style = HabitFieldsStyle.Sheet(placeholder = stringResource(example.nameRes)),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             if (entry == null) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     Button.Primary(onClick = form::save, text = stringResource(R.string.habit_save))

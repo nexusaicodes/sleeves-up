@@ -2105,16 +2105,6 @@
         }
       }
     },
-    "Show habit" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عرض العادة"
-          }
-        }
-      }
-    },
     "Show today's sessions" : {
       "localizations" : {
         "ar" : {

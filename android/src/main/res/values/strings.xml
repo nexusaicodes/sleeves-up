@@ -379,10 +379,11 @@
     </plurals>
     <string name="habit_new">New habit</string>
     <!-- A Habits screen row's tap action, spoken by TalkBack: it opens that habit's editor. -->
+    <string name="habit_editor_new_title">New Habit</string>
+    <string name="habit_editor_edit_title">Edit Habit</string>
     <string name="habit_edit">Edit habit</string>
     <!-- The switcher's sheet: its title, and each row's tap action, spoken by TalkBack, which shows
          that habit on every tab. -->
-    <string name="habit_switcher_sheet_title">Show habit</string>
     <string name="habit_select">Show this habit</string>
     <!-- Spoken on the check beside the habit every tab is showing. -->
     <string name="habit_selected">Showing</string>

@@ -16,31 +16,27 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.bottomsheet.BottomSheet
 import com.adevinta.spark.components.icons.Icon
-import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.Check
+import com.adevinta.spark.icons.GearOutline
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.checkin.app.R
-import com.checkin.app.ui.components.ActionRow
-import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.SCREEN_GUTTER
-import com.checkin.app.ui.components.SectionDivider
+import com.checkin.app.ui.components.SheetHeader
 import com.checkin.app.ui.habits.HabitNameRow
 import com.checkin.app.ui.habits.HabitsUiState
-import com.checkin.app.ui.theme.LocalAppTypography
 import kotlinx.coroutines.launch
 
 /**
  * What the [HabitSwitcher] opens: Spark's modal bottom sheet, in its own shape, colours and drag
- * handle, listing the active habits by name with a check on the one every tab is showing. A tap on a
- * habit calls [onSelect] and closes the sheet, staying on the current tab; **Manage habits** below
- * them calls [onManage], which opens the Habits screen. [onDismiss] runs once the sheet has closed,
- * however it closed.
+ * handle, titled **Habits** ([SheetHeader]) and listing the active habits by name with a check on the
+ * one every tab is showing. A tap on a habit calls [onSelect] and closes the sheet, staying on the
+ * current tab; the header's gear, **Manage habits** to a screen reader, slides the sheet away and calls
+ * [onManage], which opens the Habits screen. [onDismiss] runs once the sheet has closed, however it
+ * closed.
  *
  * Names only, in creation order, like every list of habits: nothing beside a name measures it.
  * Never shown while a session runs — the switcher is locked then and opens nothing.
@@ -66,12 +62,19 @@ internal fun HabitSwitcherSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, bottom = 8.dp),
         ) {
-            Text(
-                text = stringResource(R.string.habit_switcher_sheet_title),
-                style = LocalAppTypography.current.titleMedium,
-                modifier = Modifier.semantics { heading() },
+            SheetHeader(
+                title = stringResource(R.string.habits_section),
+                actionIcon = LeboncoinIcons.GearOutline,
+                actionDescription = stringResource(R.string.habits_manage),
+                // The sheet slides away first, so the Habits screen opens behind a closed sheet.
+                onAction = {
+                    scope.launch { sheetState.hide() }.invokeOnCompletion {
+                        onDismiss()
+                        onManage()
+                    }
+                },
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             state.active.forEach { entry ->
                 HabitNameRow(
                     habit = entry.habit,
@@ -94,19 +97,6 @@ internal fun HabitSwitcherSheet(
                     }
                 }
             }
-            SectionDivider()
-            ActionRow(
-                label = stringResource(R.string.habits_manage),
-                icon = AppIcons.ChevronEnd,
-                contentDescription = null,
-                onClick = {
-                    // The sheet slides away first, so the Habits screen opens behind a closed sheet.
-                    scope.launch { sheetState.hide() }.invokeOnCompletion {
-                        onDismiss()
-                        onManage()
-                    }
-                },
-            )
         }
     }
 }
