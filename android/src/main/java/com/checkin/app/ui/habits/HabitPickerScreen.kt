@@ -27,10 +27,10 @@ import com.checkin.app.ui.theme.LocalAppTypography
  * Which habit a check-in is for, asked when the home-screen widget's one button is pressed with more
  * than one habit to choose from. A pick goes straight on to the presence gate for that habit.
  *
- * **The Habits screen with everything but choosing taken out.** It lists the same habits in the same
- * order through the same [HabitNameRow], and nothing else: no reminder times, no add, edit or archive,
- * since the user arrived here to check in rather than to manage anything — and a row here means "check
- * in to this", where on the Habits screen it means "show this". Names only, like every list of habits.
+ * **The switcher's sheet with a different verb.** It lists the same habits in the same order through
+ * the same [HabitNameRow], and nothing else: no selection check and no way to manage habits, since the
+ * user arrived here to check in rather than to manage anything — and a row here means "check in to
+ * this", where in the sheet it means "show this". Names only, like every list of habits.
  *
  * Drawn at the root where the gate is, by [AppRoot][com.checkin.app.ui.AppRoot], so it is ranked like
  * one: below the welcome tour and the naming step, and with the nav host not composed beneath it.

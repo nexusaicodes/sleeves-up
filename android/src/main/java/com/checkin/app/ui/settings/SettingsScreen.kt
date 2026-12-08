@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
  * channel — an in-app switch beside one could only ever agree with it or lie about it, and Android
  * has no API to migrate a stored opt-out back into the system. The two things a user does set for
  * each habit, its reminder time and snooze length, are *timing*, not consent — no channel setting can
- * say when a reminder is due or how soon it rings again — and they live on the Habits screen beside
+ * say when a reminder is due or how soon it rings again — and they live in each habit's editor beside
  * the habit they belong to, so this screen holds no state of its own; [runningHabitName] is passed in
  * only to lock the Habits link while a session runs. The language is the platform's per-app
  * setting: [LanguageRow] reads and writes it through `LocaleManager`, so its short list and

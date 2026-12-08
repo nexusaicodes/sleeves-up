@@ -1,7 +1,6 @@
 package com.checkin.app.ui.habits
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -17,15 +16,15 @@ import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.ROW_VERTICAL_PADDING
 
 /**
- * A habit's name as a tap target: the one way a list of habits draws a habit, shared by the Habits
- * screen and the picker the widget opens, so the two cannot come to render the same habit differently.
+ * A habit's name as a tap target, for the two lists that choose a habit: the switcher's sheet and the
+ * picker the widget opens, so the two cannot come to render the same habit differently. (The Habits
+ * screen, which leads to each habit's editor, draws its rows as [ActionRow][com.checkin.app.ui.components.ActionRow]s.)
  *
- * **A name and nothing that measures it.** [detail] is the habit's reminder time on the Habits screen
- * and absent in the picker; a count, a total or a mark of today's state beside a name would rank the
- * user's habits against each other, which no list of them ever does. That includes the reminder's
- * day: whether a habit has rung, been snoozed or been skipped today is scheduler state and is never
- * drawn beside its name. [leading] is the Habits screen's selection check. The row is at least
- * [MIN_TOUCH_TARGET] tall, single line or two.
+ * **A name and nothing that measures it.** A count, a total or a mark of today's state beside a name
+ * would rank the user's habits against each other, which no list of them ever does. That includes the
+ * reminder's day: whether a habit has rung, been snoozed or been skipped today is scheduler state and
+ * is never drawn beside its name. [leading] is the sheet's selection check. The row is at least
+ * [MIN_TOUCH_TARGET] tall, at any font scale.
  */
 @Composable
 internal fun HabitNameRow(
@@ -33,7 +32,6 @@ internal fun HabitNameRow(
     onClick: () -> Unit,
     onClickLabel: String,
     modifier: Modifier = Modifier,
-    detail: String? = null,
     leading: @Composable () -> Unit = {},
 ) {
     Row(
@@ -44,18 +42,9 @@ internal fun HabitNameRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leading()
-        Column {
-            Text(
-                text = habit.name ?: stringResource(R.string.habit_unnamed),
-                style = SparkTheme.typography.body2,
-            )
-            if (detail != null) {
-                Text(
-                    text = detail,
-                    style = SparkTheme.typography.caption,
-                    color = SparkTheme.colors.onBackgroundVariant,
-                )
-            }
-        }
+        Text(
+            text = habit.name ?: stringResource(R.string.habit_unnamed),
+            style = SparkTheme.typography.body2,
+        )
     }
 }

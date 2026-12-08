@@ -267,12 +267,20 @@
     <string name="habits_manage_locked">سجّل انصرافك من %1$s أولًا</string>
     <string name="habits_archived_section">المؤرشفة</string>
     <string name="habits_archived_note">تحتفظ العادات المؤرشفة بسجلّاتها ولا ترسل أي تذكيرات.</string>
+    <plurals name="habits_archived_count">
+        <item quantity="zero">%d عادة</item>
+        <item quantity="one">عادة واحدة</item>
+        <item quantity="two">عادتان</item>
+        <item quantity="few">%d عادات</item>
+        <item quantity="many">%d عادةً</item>
+        <item quantity="other">%d عادة</item>
+    </plurals>
     <string name="habit_new">عادة جديدة</string>
     <string name="habit_edit">تعديل</string>
-    <string name="habit_more_actions">خيارات إضافية لـ%1$s</string>
+    <string name="habit_switcher_sheet_title">عرض العادة</string>
     <string name="habit_select">عرض هذه العادة</string>
     <string name="habit_selected">معروضة</string>
-    <string name="habit_archive">أرشفة</string>
+    <string name="habit_archive">أرشفة العادة</string>
     <string name="habit_restore">استعادة</string>
     <string name="habit_unnamed">عادة بلا اسم</string>
     <string name="habit_archived">أُرشفت %1$s، وسجلّها محفوظ.</string>

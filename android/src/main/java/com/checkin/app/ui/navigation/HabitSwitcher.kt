@@ -28,10 +28,9 @@ import com.checkin.app.ui.theme.LocalAppTypography
 
 /**
  * The habit switcher in the top bar: the habit every tab is showing, in the title's own type so the
- * bar reads as one line, and a swap mark saying a tap leads to the others. A tap opens the Habits
- * screen, which is where switching happens — one list for choosing, adding and editing, rather than
- * a menu restating half of it. It names the selected habit and nothing else, since a figure beside
- * it would invite comparing.
+ * bar reads as one line, and a swap mark saying a tap leads to the others. A tap calls [onOpen], which
+ * raises the [HabitSwitcherSheet]: the habits to switch to, and a way on to managing them. It names
+ * the selected habit and nothing else, since a figure beside it would invite comparing.
  *
  * **Locked while a session runs**, on every tab. There is one open session across all habits, so
  * the app is about the running habit until it is checked out of; the swap mark becomes a lock, the

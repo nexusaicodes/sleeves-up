@@ -39,12 +39,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.adevinta.spark.ExperimentalSparkApi
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
-import com.adevinta.spark.components.buttons.Ghost
 import com.adevinta.spark.components.buttons.Secondary
-import com.adevinta.spark.components.dialog.AlertDialog
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.components.textfields.FormFieldStatus
 import com.adevinta.spark.components.textfields.TextField
@@ -71,7 +68,7 @@ internal class HabitFormActions(
 /**
  * The state behind [HabitFields]: the typed name, the chosen minute and snooze length, whether a
  * problem is shown yet, a refusal from the write, and whether a save is outstanding. Built by
- * [rememberHabitForm], so the dialog and the naming step share one save rule rather than two copies
+ * [rememberHabitForm], so the editor screen and the naming step share one save rule rather than two copies
  * of it — including the refusal of a minute another active habit holds.
  */
 @Stable
@@ -172,8 +169,8 @@ fun rememberHabitForm(
 
 /** How [HabitFields] draws the name. */
 sealed interface HabitFieldsStyle {
-    /** The plain labelled field a dialog wants, start-aligned. */
-    data object Dialog : HabitFieldsStyle
+    /** The editor screen's plain labelled field, start-aligned, with the snooze length beneath the time. */
+    data object Editor : HabitFieldsStyle
 
     /**
      * The name as a title being written — large, centred, borderless but for its underline, with
@@ -184,9 +181,9 @@ sealed interface HabitFieldsStyle {
 
 /**
  * A habit's name and reminder settings, as one set of fields. Every place a habit is created or named —
- * the editor dialog and the first-run naming step — draws these, so a name cannot be accepted
+ * the editor screen and the first-run naming step — draws these, so a name cannot be accepted
  * in one place and refused in another, and the time is always chosen beside the name it belongs to.
- * The snooze length is offered in the dialog only: the naming step keeps its fit budget, and a new
+ * The snooze length is offered in the editor only: the naming step keeps its fit budget, and a new
  * install's habit rings at the default interval until it is edited.
  *
  * The form's problem is shown only once [HabitForm.showProblem] is set — after an attempt to save, or
@@ -204,7 +201,7 @@ fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = M
     val clashText = form.clash?.let { reminderTimeTaken(it) }
     val keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done)
     val keyboardActions = KeyboardActions(onDone = { form.save() })
-    // Centred under the naming step's centred title field; start-aligned in a dialog, under its
+    // Centred under the naming step's centred title field; start-aligned in the editor, under its
     // start-aligned field.
     val alignment = if (style is HabitFieldsStyle.Title) Alignment.CenterHorizontally else Alignment.Start
     Column(
@@ -213,7 +210,7 @@ fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = M
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when (style) {
-            HabitFieldsStyle.Dialog -> TextField(
+            HabitFieldsStyle.Editor -> TextField(
                 value = form.name,
                 onValueChange = form::editName,
                 label = stringResource(R.string.habit_name_label),
@@ -256,7 +253,7 @@ fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = M
                 )
             }
         }
-        if (style == HabitFieldsStyle.Dialog) {
+        if (style == HabitFieldsStyle.Editor) {
             val snoozeChangeLabel = stringResource(R.string.snooze_length_change)
             Button.Secondary(
                 onClick = { pickingSnooze = true },
@@ -383,40 +380,6 @@ private fun problemText(problem: NameProblem): String = when (problem) {
     NameProblem.TOO_LONG ->
         pluralStringResource(R.plurals.habit_name_too_long, HabitRules.MAX_NAME_LENGTH, HabitRules.MAX_NAME_LENGTH)
     NameProblem.DUPLICATE -> stringResource(R.string.habit_name_duplicate)
-}
-
-/**
- * Creates or edits a habit in a dialog. [nameProblem] is asked on every edit and before saving, and
- * [timeClash] of every minute shown or picked; a save either refuses keeps the dialog open with the
- * reason shown.
- *
- * [onSave] reports back through its last argument: null once the write has landed, which is the
- * caller's cue to close the dialog, or why the write stored nothing, which the dialog then shows until
- * the name or the time is changed. Save does nothing while a write is outstanding, so a double tap
- * cannot create the habit twice.
- */
-@OptIn(ExperimentalSparkApi::class)
-@Composable
-fun HabitEditorDialog(
-    title: String,
-    initialName: String,
-    initialMinute: Int,
-    initialSnoozeMinutes: Int,
-    nameProblem: (String) -> NameProblem?,
-    timeClash: (Int) -> Habit?,
-    onSave: HabitSave,
-    onDismiss: () -> Unit,
-) {
-    val form = rememberHabitForm(initialName, initialMinute, initialSnoozeMinutes, nameProblem, timeClash, onSave)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, style = LocalAppTypography.current.headlineSmall) },
-        text = {
-            HabitFields(form = form, style = HabitFieldsStyle.Dialog)
-        },
-        confirmButton = { Button.Ghost(onClick = form::save, text = stringResource(R.string.habit_save)) },
-        dismissButton = { Button.Ghost(onClick = onDismiss, text = stringResource(R.string.action_cancel)) },
-    )
 }
 
 private val REST_LINE = 1.dp

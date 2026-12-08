@@ -78,7 +78,7 @@ Surfaces and lines:
 | `surfaceTint` | as `surface` | `#4f7ebc` | Light: unused. Dark: derived so Spark's elevation steps land on mudda's night papers (see Spark's source, point 4) |
 | `outline` | `#717886` | `#6a7388` | Derived: ink-muted mixed into paper until it clears 3:1 on paper and paper-200, the WCAG minimum for a control's boundary |
 | `outlineHigh` | `#1b2a4a` | `#efe4cb` | ink. Spark's default is its near-black text colour. |
-| `scrim`, `dimContent1`–`5` | Spark's | Spark's | Unchanged. Spark's `scrim` is black; **the app draws no overlay in it** (see *Camera overlay*) |
+| `scrim`, `dimContent1`–`5` | Spark's | Spark's | Unchanged. Spark's `scrim` is black; **the app draws no overlay in it** (see *Camera overlay*). The one place it shows is behind Spark's own modal bottom sheet (the habit switcher), which draws it as its backdrop and takes no other |
 
 ### App tokens
 
@@ -181,7 +181,7 @@ A 4-point scale. Three values sit off it, each with one job.
 | 14 | **A tappable row's vertical padding only** (`ROW_VERTICAL_PADDING`): one line of body text makes the row exactly 48 |
 | 16 | A card's padding; the gap between a screen's sections; a screen's top inset |
 | 20 | **The screen gutter only** (start and end of every scrolling screen) |
-| 24 | Full-screen messages and empty states; a donut beside its legend; the Privacy screen's claims |
+| 24 | Full-screen messages and empty states; a donut beside its legend; the Privacy screen's claims; the habit editor's Archive habit below Save |
 | 32 | A full-screen message's own padding; the celebration's padding |
 | 48 | The gate card's distance from the bottom edge |
 
@@ -254,6 +254,15 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 ## Components
 
 Spark's components on Android, the system's on iOS, both drawn in these tokens. The rules that guard them (banned Spark packages, one `SparkTheme`, `SparkColorScope`, mirroring, the M3 time picker exception) are in `docs/gotchas-ui-brand-distribution.md` and CLAUDE.md's Spark convention. In short: buttons are Spark's rebranded `Button.*` (`Primary` once per screen, `Secondary`, `Tertiary`, `Ghost`); cards are `Card.Flat`; dividers are `SectionDivider`; icon buttons go through `AppIconButton`; icons are `LeboncoinIcons` (directional ones from `AppIcons`), and where Spark has no glyph the Material vector in its **Filled** style.
+
+Habit switching and management, on Android:
+
+| Component | Built from | Tokens |
+|---|---|---|
+| Switcher sheet (`HabitSwitcherSheet`) | Spark's modal `BottomSheet` with its defaults: its shape, `surface` container, drag handle and backdrop | Inside the 20 gutter: the title in `titleMedium`, 12 above the rows; each active habit a `HabitNameRow` (name in `body2`, 48 minimum), the selected one with the `main` check in a 36 slot (icon 24 plus 12) that every row reserves; then a `SectionDivider` and a **Manage habits** `ActionRow` with `ChevronEnd`; 8 at the bottom |
+| Management row (Habits screen) | `ActionRow` | The habit's name in `body2`, its reminder time beneath in `caption` and `onBackgroundVariant`, a trailing `ChevronEnd` in `onBackgroundVariant`; a tap opens the editor |
+| Archived row (Habits screen) | `ActionRow`, inside the Habits card after a `SectionDivider`, only while any habit is archived | "Archived" in `body2`, the count of archived habits beneath in `caption` and `onBackgroundVariant`, a trailing `ChevronEnd` |
+| Editor actions (`HabitEditorScreen`) | Full-width Spark buttons at the default size | **Save** a `Button.Primary`, 16 below the fields; for an existing habit **Archive habit** a `Button.Tertiary` (outlined ink, never the error colour: archiving destroys nothing), 24 below Save. When it cannot happen it is disabled (`disabled`) with the reason 8 beneath in `caption` and `onBackgroundVariant` |
 
 ## Platform differences
 
