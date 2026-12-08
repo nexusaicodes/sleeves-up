@@ -386,6 +386,70 @@
         }
       }
     },
+    "%lld habits" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld habit"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld habits"
+                }
+              }
+            }
+          }
+        },
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld عادة"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "عادة واحدة"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "عادتان"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld عادات"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld عادة"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld عادة"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld minutes" : {
       "comment" : "A snooze length, a setting's choice read as a count (Android plurals/snooze_minutes): 10 takes Arabic few; 15, 20, 30 and 45 take many.",
       "localizations" : {
@@ -1120,17 +1184,28 @@
         }
       }
     },
-    "Edit" : {
+    "Edit Habit" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تعديل"
+            "value" : "تعديل العادة"
           }
         }
       }
     },
-    "Edit Habit" : {
+    "About every %@" : {
+      "comment" : "A snooze length as the habit editor's Rings again value (Android snooze_length_value); %@ is e.g. 10 minutes.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل %@ تقريبًا"
+          }
+        }
+      }
+    },
+    "Edit habit" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -1530,6 +1605,16 @@
         }
       }
     },
+    "Manage habits" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إدارة العادات"
+          }
+        }
+      }
+    },
     "Missed" : {
       "localizations" : {
         "ar" : {
@@ -1556,6 +1641,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الصباح"
+          }
+        }
+      }
+    },
+    "Habit name" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسم العادة"
           }
         }
       }
@@ -2020,16 +2115,6 @@
         }
       }
     },
-    "Show this habit" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عرض هذه العادة"
-          }
-        }
-      }
-    },
     "Show today's sessions" : {
       "localizations" : {
         "ar" : {
@@ -2058,16 +2143,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أيام الحضور"
-          }
-        }
-      }
-    },
-    "Showing" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "معروضة"
           }
         }
       }
@@ -2146,13 +2221,13 @@
         }
       }
     },
-    "Snooze length" : {
-      "comment" : "The habit editor's snooze length picker (Android snooze_length_dialog_title).",
+    "Rings again" : {
+      "comment" : "The habit editor's snooze length picker (Android habit_snooze_label).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "مدة الغفوة"
+            "value" : "يرنّ مجددًا"
           }
         }
       }

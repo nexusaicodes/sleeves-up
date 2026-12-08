@@ -16,6 +16,9 @@ enum HabitText {
         }
     }
 
+    /// How many habits a row holds, as the Archived row's caption.
+    static func habitCount(_ count: Int) -> String { String(app: "\(count) habits") }
+
     static func archived(_ habit: HabitRow) -> String { String(app: "\(name(habit)) archived. Its record is kept.") }
 
     static func archiveRefused(_ result: ArchiveResult, _ habit: HabitRow) -> String? {

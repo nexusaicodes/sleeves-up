@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.adevinta.spark.icons.LeboncoinIcons
+import com.adevinta.spark.icons.List
 import com.adevinta.spark.icons.LockOutline
 import com.checkin.app.CheckInApplication
 import com.checkin.app.R
@@ -19,7 +20,7 @@ import com.checkin.app.ui.about.AboutCard
 import com.checkin.app.ui.components.ActionRow
 import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.LocalSnackbarHostState
-import com.checkin.app.ui.components.SectionCard
+import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.screenContentPadding
 import kotlinx.coroutines.launch
 
@@ -30,7 +31,7 @@ import kotlinx.coroutines.launch
  * channel — an in-app switch beside one could only ever agree with it or lie about it, and Android
  * has no API to migrate a stored opt-out back into the system. The two things a user does set for
  * each habit, its reminder time and snooze length, are *timing*, not consent — no channel setting can
- * say when a reminder is due or how soon it rings again — and they live on the Habits screen beside
+ * say when a reminder is due or how soon it rings again — and they live in each habit's editor beside
  * the habit they belong to, so this screen holds no state of its own; [runningHabitName] is passed in
  * only to lock the Habits link while a session runs. The language is the platform's per-app
  * setting: [LanguageRow] reads and writes it through `LocaleManager`, so its short list and
@@ -63,29 +64,26 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            SectionCard(title = stringResource(R.string.habits_section)) {
-                // Locked while a session runs, as the switcher is: the app is about the running habit
-                // until it is checked out of.
-                ActionRow(
-                    label = stringResource(R.string.habits_manage),
-                    icon = if (runningHabitName ==
-                        null
-                    ) {
-                        AppIcons.ChevronEnd
-                    } else {
-                        LeboncoinIcons.LockOutline
-                    },
-                    contentDescription = null,
-                    value = runningHabitName?.let { stringResource(R.string.habits_manage_locked, it) },
-                    enabled = runningHabitName == null,
-                    onClick = onOpenHabits,
-                )
+            RowGroup(label = stringResource(R.string.habits_section)) {
+                row {
+                    // Locked while a session runs, as the switcher is: the app is about the running
+                    // habit until it is checked out of.
+                    ActionRow(
+                        label = stringResource(R.string.habits_manage),
+                        icon = if (runningHabitName == null) AppIcons.ChevronEnd else LeboncoinIcons.LockOutline,
+                        contentDescription = null,
+                        value = runningHabitName?.let { stringResource(R.string.habits_manage_locked, it) },
+                        leadingIcon = LeboncoinIcons.List,
+                        enabled = runningHabitName == null,
+                        onClick = onOpenHabits,
+                    )
+                }
             }
         }
         languageSettings?.let { settings ->
             item {
-                SectionCard(title = stringResource(R.string.language_section)) {
-                    LanguageRow(settings)
+                RowGroup(label = stringResource(R.string.language_section)) {
+                    row { LanguageRow(settings) }
                 }
             }
         }

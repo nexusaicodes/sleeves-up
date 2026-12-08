@@ -78,7 +78,7 @@ Surfaces and lines:
 | `surfaceTint` | as `surface` | `#4f7ebc` | Light: unused. Dark: derived so Spark's elevation steps land on mudda's night papers (see Spark's source, point 4) |
 | `outline` | `#717886` | `#6a7388` | Derived: ink-muted mixed into paper until it clears 3:1 on paper and paper-200, the WCAG minimum for a control's boundary |
 | `outlineHigh` | `#1b2a4a` | `#efe4cb` | ink. Spark's default is its near-black text colour. |
-| `scrim`, `dimContent1`–`5` | Spark's | Spark's | Unchanged. Spark's `scrim` is black; **the app draws no overlay in it** (see *Camera overlay*) |
+| `scrim`, `dimContent1`–`5` | Spark's | Spark's | Unchanged. Spark's `scrim` is black; **the app draws no overlay in it** (see *Camera overlay*). The one place it shows is behind Spark's own modal bottom sheet (the habit switcher), which draws it as its backdrop and takes no other |
 
 ### App tokens
 
@@ -89,7 +89,6 @@ Surfaces and lines:
 | `stopActionColors()` / `stopAction` | `#1b2a4a` / `#f1e6ce` | `#efe4cb` / `#0e1830` | ink under paper: Check Out, and the Live Activity's Check Out pill. |
 | `descriptiveHues` | `#1b2a4a`, `#8c6a2e`, `#2c6a70` | `#efe4cb`, `#c9a56a`, `#79b2b0` | ink, brass and teal: the splits' three hues. Teal is the one colour not in mudda. |
 | `nightScheme` / `Palette.night*` | the dark column, whatever the theme | | What sits over the camera preview. iOS reads its `night*` colours from the dark half of each `UI.*` role, never a second hex. |
-| — / `editAction`, `archiveAction` | `#2c6a70`, `#7f5f28` | same | iOS's swipe actions, whose labels iOS draws white in both themes: fixed deep tones (light teal and light brass-fill) that hold white text. Archiving is not an error, so neither is vermilion. |
 | `notification_accent` | `#7f5f28` | `#7f5f28` | brass-fill, set on every notification so the icon chip and action text never take the device's dynamic accent. The system adjusts it for its own shade. |
 
 **Why brass and ink for the action.**
@@ -153,7 +152,7 @@ Two bundled typefaces split by reading size: **Outfit** for display, headline an
 | Readout | Outfit | 45 | Bold | `readout` | `AppFont.readout` | The gauge's clock, tabular |
 | Readout, compact | Outfit | 28 | Bold | `readoutCompact` | `AppFont.readoutCompact` | The gauge on a short viewport or a large font scale |
 | Celebration figure | Outfit | 36 | Bold | `celebrationFigure` | `AppFont.celebrationFigure` | The check-out celebration's figure, tabular |
-| Screen title | Outfit | 24 | Regular | `headlineSmall` | `AppFont.headlineSmall` | A full-screen page's heading: welcome tour, naming step, celebration, full-screen messages |
+| Screen title | Outfit | 24 | Regular | `headlineSmall` | `AppFont.headlineSmall` | A full-screen page's heading: welcome tour, naming step, celebration, full-screen messages; the name field (`TitleNameField`) on the naming step and the habit editor sheet |
 | Top-bar title | Outfit | 22 | Regular | `titleLarge` | `AppFont.titleLarge` | The top bar's title and the habit switcher |
 | Month title | Outfit | 22 | Bold | `monthTitle` | `AppFont.monthTitle` | The month steppers' heading (History, Reports) |
 | Card title | Outfit | 16 | SemiBold | `titleMedium` | `AppFont.titleMedium` | Any 16pt title: a card's or section's, an empty state's, the gate card's, a full-screen message's |
@@ -174,14 +173,14 @@ A 4-point scale. Three values sit off it, each with one job.
 
 | Step | Use |
 |---|---|
-| 2 | The calendar only: a cell's inset, and the gap above today's marker |
+| 2 | The calendar (a cell's inset, the gap above today's marker) and the gap between a `RowGroup`'s tiles |
 | 4 | Tight gaps: a label under a figure, between dots |
 | 8 | A screen's bottom inset; a caption's gap; an icon or dot beside its label |
-| 12 | A card's content gap; the gauge-to-readout gap; an icon beside a title |
+| 12 | A card's content gap; the gauge-to-readout gap; an icon beside a title; a row's leading icon beside its label |
 | 14 | **A tappable row's vertical padding only** (`ROW_VERTICAL_PADDING`): one line of body text makes the row exactly 48 |
 | 16 | A card's padding; the gap between a screen's sections; a screen's top inset |
 | 20 | **The screen gutter only** (start and end of every scrolling screen) |
-| 24 | Full-screen messages and empty states; a donut beside its legend; the Privacy screen's claims |
+| 24 | Full-screen messages and empty states; a donut beside its legend; the Privacy screen's claims; the habit editor sheet's action row below its reminder rows |
 | 32 | A full-screen message's own padding; the celebration's padding |
 | 48 | The gate card's distance from the bottom edge |
 
@@ -216,7 +215,7 @@ Spark's scale, on both apps:
 |---|---|---|---|
 | `extraSmall` | 4 | `Corner.chartBar` | A chart bar's top corners |
 | `small` | 8 | `Corner.cell` | Calendar cells |
-| `medium` | 12 | `Corner.tile` | Tiles |
+| `medium` | 12 | — | Tiles |
 | `large` | 16 | `Corner.surface` | Cards, the gate card, dialogs |
 | `extraLarge` | 28 | — | The Check-In screen's sessions pill |
 | `full` | round | `Capsule`/`Circle` | Dots, swatches, pills, the dismiss control |
@@ -240,7 +239,7 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 | `quick` | 200ms | Linear | The navigation fade |
 | `follow` | 200ms | FastOutSlowIn | The viewfinder following a face |
 | `expand` | 200ms | FastOutSlowIn | A list or section opening and closing: the Check-In screen's sessions |
-| `crossfade` | 400ms | FastOutSlowIn | Placeholder and example crossfades; the Habits swipe hint's slide out and back (after a 600ms wait, holding 1,100ms between) |
+| `crossfade` | 400ms | FastOutSlowIn | Placeholder and example crossfades |
 | Gate | `BRASS_MS` 100, `LOCK_MS` 250, `HOLD_MS` 300, `MIN_LOOKING_MS` 600 | FastOutSlowIn | Shared `PresenceCheckRules`; both apps read them |
 | Mark settle | `CELL_MS` 260 a cell, about 680 in all | Linear, `EaseOutBack` on the last cell | `BrandGridMotion`; also the splash's settle (`FADE_MS` 220) |
 | Breath | 1,400ms, reversing | FastOutSlowIn | The idle viewfinder |
@@ -255,6 +254,18 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 
 Spark's components on Android, the system's on iOS, both drawn in these tokens. The rules that guard them (banned Spark packages, one `SparkTheme`, `SparkColorScope`, mirroring, the M3 time picker exception) are in `docs/gotchas-ui-brand-distribution.md` and CLAUDE.md's Spark convention. In short: buttons are Spark's rebranded `Button.*` (`Primary` once per screen, `Secondary`, `Tertiary`, `Ghost`); cards are `Card.Flat`; dividers are `SectionDivider`; icon buttons go through `AppIconButton`; icons are `LeboncoinIcons` (directional ones from `AppIcons`), and where Spark has no glyph the Material vector in its **Filled** style.
 
+Habit switching and management (Android; iOS's form follows each row):
+
+| Component | Built from | Tokens |
+|---|---|---|
+| Grouped rows (`RowGroup`) | Every list of rows: the switcher sheet, the Habits and Archived screens, the editor's settings and Settings | Each row its own tile on `backgroundVariant`, tiles 2 apart, the group's outer corners `large` (16) and inner ones `extraSmall` (4); a row's content 16 in from the tile's edges (`LocalRowInset`, inside its click area); an optional label above the group in `body2` and `onBackgroundVariant`, 16 in and 8 above the tiles. A row may lead with a 24 icon in `onSurface`, 12 before its label (Settings' rows, the editor's settings); a habit's row never does. iOS: the inset-grouped list with `listRowSpacing(2)` (`screenBackground()`), each row its own rounded cell |
+| Switcher sheet (`HabitSwitcherSheet`) | Spark's modal `BottomSheet` with its defaults: its shape, `surface` container, drag handle and backdrop | Inside the 20 gutter: a `SheetHeader` titled **Habits** (`headlineSmall`, centred between two 48 slots) whose end slot is the `GearOutline` `AppIconButton`, **Manage habits** to a screen reader; 8 below it each active habit a `HabitNameRow` (name in `body2`, 48 minimum), the selected one with the `main` check in a 36 slot (icon 24 plus 12) that every row reserves; 8 at the bottom. iOS: the system sheet at `.medium`/`.large` with its drag indicator, on paper; **Habits** in `headlineSmall` as the inline bar's centred title and `gearshape` as its trailing button; names only, an ink `checkmark` on the shown habit |
+| Management row (Habits screen) | `ActionRow`, a tile of an untitled `RowGroup` (the screen's title names it) | The habit's name in `body2`, its reminder time beneath in `caption` and `onBackgroundVariant`, a trailing `ChevronEnd` in `onBackgroundVariant`; a tap opens the editor sheet. iOS: the same, with `DisclosureChevron`, drawn as the system's disclosure indicator so it matches Settings' `NavigationLink` rows (a listed platform difference); no gap between name and time, as on Android |
+| New habit (Habits screen) | A full-width `Button.Tertiary` with `Plus`, 16 below the habits' group | An action, not a row, so it reads apart from the habits. iOS: the toolbar's **+** (the platform's place for a list's add) |
+| Archived row (Habits screen) | `ActionRow` in its own `RowGroup` below **New habit**, only while any habit is archived, leading with `BoxOutline` | "Archived" in `body2`, the count of archived habits beneath in `caption` and `onBackgroundVariant`, a trailing `ChevronEnd`. iOS: the same, with `DisclosureChevron` |
+| Archived screen (`ArchivedHabitsScreen`) | The note in `caption` and `onBackgroundVariant`, then an untitled `RowGroup`, a tile per habit | Each archived habit's name in `body2` beside a `Button.Ghost` **Restore**, rows split by `SectionDivider`. iOS: the same rows in a grouped list section |
+| Editor sheet (`HabitEditorSheet`) | Spark's modal `BottomSheet` with its defaults, as the switcher sheet; opened over the Habits screen by a habit's row (that habit) or New habit (empty) | Inside the 20 gutter: a `SheetHeader` titled **Edit Habit** or **New Habit**; 8 below it the name in Spark's `TextField`, labelled **Name**, with its character count (of 25) and the cycling habit example as its placeholder, a refused name as its error message; 16 below it an untitled `RowGroup` of two one-line setting rows — **Reminder** (`ClockOutline`) and **Rings again** (`ClockArrow`), each icon and label in `body2` at the start and its value in `body2` and `onBackgroundVariant` at the end, 48 minimum, a tap opening its picker; a taken time in `caption` and `error` under the Reminder row. 24 below the card, one row at Spark's default button size: **Archive** a `Button.Tertiary` with `BoxOutline` (outlined in ink, never the error colour: archiving destroys nothing) at the start and **Save** a `Button.Primary` with `Check` at the end, `SpaceBetween`; a new habit has Save alone, at the end. Archive is never disabled: when it cannot happen, a tap archives nothing and shows the reason in `caption` and `onBackgroundVariant`, 8 above the row. 8 at the bottom. iOS: the editor stays a sheet with Cancel in the toolbar, and the same bottom row is pinned under the form on paper, 20 at the sides and 8 above and below: Archive in the tertiary style with `archivebox`, Save in the primary style with `checkmark`, both at the in-place 48 (Label); the field's placeholder is **Name**. A refused Archive tap shows the reason 8 above the row in `bodySmall`/`inkMuted` and announces it |
+
 ## Platform differences
 
 Deliberate, and the only ones:
@@ -263,6 +274,7 @@ Deliberate, and the only ones:
 |---|---|---|---|
 | Selection | brass (Spark's `support`) | ink | iOS's segmented control and tab bar tint one colour; ink keeps brass for marks (`ios/README.md`) |
 | Bars, tabs, sheets | Spark | the system's, in this palette and these faces | iOS behaviour, Android look |
+| Row chevron | `AppIcons.ChevronEnd`, 24, `onBackgroundVariant` | the system's disclosure indicator (`DisclosureChevron` where the row is a button) | Every iOS row that opens a screen matches Settings' `NavigationLink` rows |
 | Gate dismiss | a cross, top-start | "Not now", top-trailing | Each platform's idiom; same overlay, colours and sizes |
 | Pressed feedback | Spark's ripple | `Opacity.pressed` | Each platform's own |
 | Device-unlock icon | Material's fingerprint | `faceid`, `touchid` or `lock`, by the device's biometry | Each names the unlock the device actually offers |

@@ -26,9 +26,9 @@ struct ReminderFields: View {
             }
         }
         if on && showsSnooze {
-            Picker(String(app: "Snooze length"), selection: $snoozeMinutes) {
+            Picker(String(app: "Rings again"), selection: $snoozeMinutes) {
                 ForEach(ReminderText.snoozeChoices, id: \.self) { minutes in
-                    Text(ReminderText.snoozeChoice(minutes)).tag(minutes)
+                    Text(ReminderText.ringsAgainChoice(minutes)).tag(minutes)
                 }
             }
             .pickerStyle(.menu)
@@ -77,6 +77,9 @@ enum ReminderText {
     /// A snooze length as a count of minutes ("10 minutes"): a setting's choice, not a duration from
     /// the record, so a plural rather than `SessionText`.
     static func snoozeChoice(_ minutes: Int) -> String { String(app: "\(minutes) minutes") }
+
+    /// A snooze length as the editor's Rings again value ("About every 10 minutes"), as Android's row.
+    static func ringsAgainChoice(_ minutes: Int) -> String { String(app: "About every \(snoozeChoice(minutes))") }
 
     /// The editor's footer: the allowed range, then how often an unanswered reminder rings again.
     /// "About", since a planned ring can land late, as Android's inexact one does.

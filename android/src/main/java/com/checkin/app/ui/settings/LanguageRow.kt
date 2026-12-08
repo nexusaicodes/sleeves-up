@@ -1,5 +1,7 @@
 package com.checkin.app.ui.settings
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,6 +12,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.adevinta.spark.SparkTheme
+import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
 import com.checkin.app.platform.LanguageSettings
 import com.checkin.app.platform.choose
@@ -47,6 +50,7 @@ internal fun LanguageRow(settings: LanguageSettings) {
         label = stringResource(R.string.language_app),
         // No chevron: a tap opens the picker in place rather than leading to another screen.
         icon = null,
+        leadingIcon = SparkIcon.Vector(Icons.Outlined.Language),
         contentDescription = null,
         value = when {
             stored == null -> null

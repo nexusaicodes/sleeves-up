@@ -326,14 +326,15 @@
     <string name="export_failed">Export failed: %1$s</string>
 
     <!--
-      A habit's reminder time, chosen to the minute wherever the habit is named and changeable on
-      the Habits screen. "Around" is load-bearing on every time stated: the alarm is inexact, so the
+      A habit's reminder time, chosen to the minute wherever the habit is named and changeable in
+      its editor. "Around" is load-bearing on every time stated: the alarm is inexact, so the
       time is when a reminder becomes due, not when it lands. Every place the time is shown shares
       the one summary string. No two active habits share a minute: the picker and the editor refuse a
       taken one and name its holder, and a new habit opens on the nearest free 15-minute step to 10:00.
     -->
     <string name="reminder_time_value">Around %1$s</string>
-    <!-- A time button's click action, spoken by TalkBack after the summary it shows. -->
+    <!-- The reminder time's click action, spoken by TalkBack: on the naming step's time button and
+         the editor sheet's Reminder row. -->
     <string name="reminder_time_change">Change reminder time</string>
     <string name="reminder_time_dialog_title">Reminder Time</string>
     <string name="reminder_time_confirm">Set</string>
@@ -345,12 +346,13 @@
 
     <!--
       A habit's snooze length: how long after a ring, a snooze, a swipe or a tap the reminder rings
-      again, chosen per habit from 10, 15, 20, 30 and 45 minutes (default 10), on the Habits screen's
+      again, chosen per habit from 10, 15, 20, 30 and 45 minutes (default 10), in the habit's
       editor only. "About" is load-bearing: the alarm is inexact, so the length is when the next ring
       becomes due, not when it lands. The editor may say "rings again"; the notification itself never does.
     -->
-    <string name="snooze_length_value">Rings again about every %1$s</string>
-    <!-- The snooze button's click action, spoken by TalkBack after the summary it shows. -->
+    <!-- Read beneath the editor sheet's "Rings again" label (habit_snooze_label). -->
+    <string name="snooze_length_value">About every %1$s</string>
+    <!-- The Rings again row's click action, spoken by TalkBack. -->
     <string name="snooze_length_change">Change snooze length</string>
     <string name="snooze_length_dialog_title">Snooze Length</string>
     <string name="snooze_length_help">If you snooze a reminder, swipe it away or leave it, it rings again about this long after, until you check in, skip the day or the day ends.</string>
@@ -370,11 +372,18 @@
     <string name="habits_manage_locked">Check out of %1$s first</string>
     <string name="habits_archived_section">Archived</string>
     <string name="habits_archived_note">Archived habits keep their records and send no reminders.</string>
+    <!-- Under the Habits screen's Archived row: how many habits are archived, beside no habit's name. -->
+    <plurals name="habits_archived_count">
+        <item quantity="one">%d habit</item>
+        <item quantity="other">%d habits</item>
+    </plurals>
     <string name="habit_new">New habit</string>
-    <string name="habit_edit">Edit</string>
-    <!-- A habit row's overflow button, spoken by TalkBack with the habit it belongs to. -->
-    <string name="habit_more_actions">More options for %1$s</string>
-    <!-- A habit row's tap action, spoken by TalkBack: it shows that habit on every tab. -->
+    <!-- A Habits screen row's tap action, spoken by TalkBack: it opens that habit's editor. -->
+    <string name="habit_editor_new_title">New Habit</string>
+    <string name="habit_editor_edit_title">Edit Habit</string>
+    <string name="habit_edit">Edit habit</string>
+    <!-- The switcher's sheet: its title, and each row's tap action, spoken by TalkBack, which shows
+         that habit on every tab. -->
     <string name="habit_select">Show this habit</string>
     <!-- Spoken on the check beside the habit every tab is showing. -->
     <string name="habit_selected">Showing</string>
@@ -401,10 +410,13 @@
     <string name="habit_running_check_out_first">%1$s is running. Check out of it first.</string>
     <string name="habit_running_check_out_first_unnamed">A session is running. Check out of it first.</string>
     <string name="tap_not_resolved">Couldn\'t open that. Try again.</string>
-    <!-- The editor dialog shared by every place a habit is created or edited. -->
-    <string name="habit_editor_new_title">New Habit</string>
-    <string name="habit_editor_edit_title">Edit Habit</string>
+    <!-- The name field the editor sheet shares with the first-run naming step, which has no visible
+         label (a placeholder example stands in), so this is what TalkBack calls it. -->
     <string name="habit_name_label">Name</string>
+    <!-- The editor sheet's value rows: each label sits over its current value
+         (reminder_time_value, snooze_length_value). -->
+    <string name="habit_reminder_label">Reminder</string>
+    <string name="habit_snooze_label">Rings again</string>
     <string name="habit_name_blank">Give it a name</string>
     <plurals name="habit_name_too_long">
         <item quantity="one">Keep it to %d character</item>

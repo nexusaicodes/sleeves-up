@@ -27,7 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 
-/** The Habits screen's writes: what each stores, what it reports back, and when it reports it. */
+/** The habit screens' writes: what each stores, what it reports back, and when it reports it. */
 class HabitsViewModelTest {
 
     @get:Rule
@@ -142,6 +142,25 @@ class HabitsViewModelTest {
             ),
             events,
         )
+    }
+
+    @Test
+    fun `the state says which habits the editor may archive and why the others may not`() = runTest {
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        sessions.open(gym.id)
+        advanceUntilIdle()
+        val running = viewModel.uiState.first { !it.loading && it.running != null }
+        assertEquals(ArchiveResult.RUNNING, running.archiveRefusal(gym.id))
+        assertNull(running.archiveRefusal(Habit.SEED_ID))
+
+        sessions.checkOutAt(sessionDao.getActiveSession()!!.id, 6_000L, ClosedBy.IN_APP)
+        habits.archive(gym.id)
+        advanceUntilIdle()
+        val alone = viewModel.uiState.first { it.running == null && it.active.size == 1 }
+        assertEquals(ArchiveResult.LAST_ACTIVE, alone.archiveRefusal(Habit.SEED_ID))
     }
 
     @Test

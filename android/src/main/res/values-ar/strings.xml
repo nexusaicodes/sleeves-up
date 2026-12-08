@@ -247,7 +247,7 @@
     <string name="reminder_time_taken_unnamed">هذا الوقت مختار بالفعل لعادة أخرى</string>
 
     <!-- A habit's snooze length. "About" (تقريبًا) is load-bearing: the alarm is inexact. 10 takes few; 15, 20, 30 and 45 take many. -->
-    <string name="snooze_length_value">يرنّ مجددًا كل %1$s تقريبًا</string>
+    <string name="snooze_length_value">كل %1$s تقريبًا</string>
     <string name="snooze_length_change">تغيير مدة الغفوة</string>
     <string name="snooze_length_dialog_title">مدة الغفوة</string>
     <string name="snooze_length_help">إن أجّلت التذكير أو أزحته أو تركته، يرنّ مجددًا بعد هذه المدة تقريبًا، حتى تسجّل حضورك أو تتخطّى اليوم أو ينتهي اليوم.</string>
@@ -267,9 +267,18 @@
     <string name="habits_manage_locked">سجّل انصرافك من %1$s أولًا</string>
     <string name="habits_archived_section">المؤرشفة</string>
     <string name="habits_archived_note">تحتفظ العادات المؤرشفة بسجلّاتها ولا ترسل أي تذكيرات.</string>
+    <plurals name="habits_archived_count">
+        <item quantity="zero">%d عادة</item>
+        <item quantity="one">عادة واحدة</item>
+        <item quantity="two">عادتان</item>
+        <item quantity="few">%d عادات</item>
+        <item quantity="many">%d عادة</item>
+        <item quantity="other">%d عادة</item>
+    </plurals>
     <string name="habit_new">عادة جديدة</string>
-    <string name="habit_edit">تعديل</string>
-    <string name="habit_more_actions">خيارات إضافية لـ%1$s</string>
+    <string name="habit_editor_new_title">عادة جديدة</string>
+    <string name="habit_editor_edit_title">تعديل العادة</string>
+    <string name="habit_edit">تعديل العادة</string>
     <string name="habit_select">عرض هذه العادة</string>
     <string name="habit_selected">معروضة</string>
     <string name="habit_archive">أرشفة</string>
@@ -290,9 +299,9 @@
     <string name="habit_running_check_out_first">%1$s جارية. سجّل انصرافك منها أولًا.</string>
     <string name="habit_running_check_out_first_unnamed">هناك جلسة جارية. سجّل انصرافك منها أولًا.</string>
     <string name="tap_not_resolved">تعذّر فتح ذلك. حاول مرة أخرى.</string>
-    <string name="habit_editor_new_title">عادة جديدة</string>
-    <string name="habit_editor_edit_title">تعديل العادة</string>
     <string name="habit_name_label">الاسم</string>
+    <string name="habit_reminder_label">التذكير</string>
+    <string name="habit_snooze_label">يرنّ مجددًا</string>
     <string name="habit_name_blank">أعطها اسمًا</string>
     <plurals name="habit_name_too_long">
         <item quantity="zero">اجعله في حدود %d حرف</item>

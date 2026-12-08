@@ -119,10 +119,12 @@ enum AppChrome {
 }
 
 extension View {
-    /// A screen on the app's paper: a `List` or `Form` drops its grouped grey for it, and its rows sit
-    /// on the raised paper (`rowOnPaper()`).
+    /// A screen on the app's paper: a `List` or `Form` drops its grouped grey for it, its rows sit on
+    /// the raised paper (`rowOnPaper()`), and they stand 2 apart, each a distinct tile, as Android's
+    /// `RowGroup`.
     func screenBackground() -> some View {
         scrollContentBackground(.hidden)
+            .listRowSpacing(2)
             .background(Palette.paper.ignoresSafeArea())
     }
 
@@ -197,11 +199,22 @@ struct ExternalRow: View {
     }
 }
 
+/// A row's trailing chevron where the row is a button rather than a `NavigationLink` (it opens a
+/// sheet, or pushes once a sheet has closed), drawn as the system draws a `NavigationLink`'s
+/// disclosure indicator, so these rows match Settings'. `chevron.forward` mirrors under right to left.
+struct DisclosureChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.forward")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color(uiColor: .tertiaryLabel))
+            .accessibilityHidden(true)
+    }
+}
+
 /// Corner radii, Spark's shape scale: a raised surface holding content (cards, toasts, the gate's
-/// panel), a small action tile, a calendar day cell, and a chart bar's top corners.
+/// panel), a calendar day cell, and a chart bar's top corners.
 enum Corner {
     static let surface: CGFloat = 16
-    static let tile: CGFloat = 12
     static let cell: CGFloat = 8
     static let chartBar: CGFloat = 4
 }

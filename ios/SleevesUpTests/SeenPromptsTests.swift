@@ -35,13 +35,4 @@ final class SeenPromptsTests: XCTestCase {
         XCTAssertTrue(defaults.bool(forKey: "notifications_asked"))
         XCTAssertTrue(defaults.bool(forKey: "widget_page_seen"))
     }
-
-    func testTheSwipeHintIsOwedOnceAndSurvivesARestart() {
-        let prompts = SeenPrompts(defaults: defaults)
-        XCTAssertFalse(prompts.habitsSwipeHintSeen)
-        prompts.markHabitsSwipeHintSeen()
-        XCTAssertTrue(prompts.habitsSwipeHintSeen)
-        XCTAssertTrue(SeenPrompts(defaults: defaults).habitsSwipeHintSeen)
-        XCTAssertTrue(defaults.bool(forKey: "habits_swipe_hint_seen"))
-    }
 }

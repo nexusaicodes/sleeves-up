@@ -45,8 +45,8 @@ fun reminderTimeSummary(minute: Int): String =
     stringResource(R.string.reminder_time_value, TimeFormat.timeOfDay(minute, LocalTimePatterns.current))
 
 /**
- * Says which habit already has a reminder time: "Gym already has this time". Under the editor's time
- * button and in the picker alike, so a refusal reads the same wherever it is met.
+ * Says which habit already has a reminder time: "Gym already has this time". Under the time in the
+ * naming step and the editor sheet, and in the picker, so a refusal reads the same wherever it is met.
  */
 @Composable
 fun reminderTimeTaken(holder: Habit): String = holder.name
@@ -67,7 +67,7 @@ fun reminderTimeTaken(holder: Habit): String = holder.name
  * way and names the holder, rather than being nudged to a neighbouring minute: no two active habits
  * share a reminder minute, and which free minute to take instead is the user's choice.
  *
- * Shared by every place a habit's time is chosen — the naming step and the habit editor — because all
+ * Shared by every place a habit's time is chosen — the naming step and the habit editor sheet — because all
  * are the same choice and a second copy is how one would come to offer times another refuses.
  *
  * Spark has no time picker, so the picker is Material 3's, inside a local [MaterialTheme] carrying the

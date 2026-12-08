@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.checkin.app.CheckInApplication
 import com.checkin.app.data.ArchiveResult
 import com.checkin.app.data.HabitRules
+import com.checkin.app.data.HabitWrites
 import com.checkin.app.data.NameProblem
 import com.checkin.app.data.local.Habit
 import com.checkin.app.data.repository.CheckInRepository
@@ -49,6 +50,13 @@ data class HabitsUiState(
 
     /** The time a new habit opens on: the nearest free step to the default, so it never starts out taken. */
     val freeMinute: Int get() = NudgeSchedule.freeMinute(NudgeSchedule.DEFAULT_MINUTE, slots)
+
+    /**
+     * Why [habitId] cannot be archived as last listed — it holds the open session, or it is the last
+     * active habit — or null when it can. The repository asks again at the write.
+     */
+    fun archiveRefusal(habitId: Long): ArchiveResult? =
+        HabitWrites.archiveRefusal(habitId, running?.id, active.map { it.habit })
 }
 
 /** Why a save stored nothing. */
@@ -77,12 +85,14 @@ sealed interface HabitsEvent {
 }
 
 /**
- * The habits and their reminder settings, for everything that lists or edits them: the switcher, the
- * Habits screen and the naming step.
+ * The habits and their reminder settings, for everything that lists or edits them: the switcher and
+ * its sheet, the Habits and Archived screens, the editor sheet, and the naming step. **One instance, scoped to
+ * the activity**, so a write started on a screen outlives the pop that follows it, and [events] are
+ * shown by the nav scaffold's snackbar host whichever screen is up when they land.
  *
  * Every reminder setting of an existing habit goes through [chooseReminder], and every name through
- * [HabitRules] — checked here so the dialog can say what is wrong before anything is written, and
- * again in [HabitRepository] at the write, since two dialogs can be open on one list. **No two active
+ * [HabitRules] — checked here so the editor can say what is wrong before anything is written, and
+ * again in [HabitRepository] at the write, since another write can land between the two. **No two active
  * habits share a reminder minute**: [timeClash] answers the screens from the last emitted list, and
  * [save] asks again of freshly read habits and times before it writes anything. A restore that would
  * land on a taken minute moves the restored habit first ([restore]); `HabitSync`'s reconcile repairs
@@ -144,8 +154,8 @@ class HabitsViewModel(
      * stored nothing: [HabitSaveProblem.TimeTaken] when another active habit holds [minute], asked of
      * freshly read habits and times before any write, or [HabitSaveProblem.Name] when the repository
      * refuses the name. A habit that no longer exists stores nothing, sends [HabitsEvent.SaveMissing]
-     * and calls [onResult] with null. A new habit is not selected: adding one on the Habits screen
-     * leaves the current one showing, and switching is a tap on its row.
+     * and calls [onResult] with null. A new habit is not selected: adding one leaves the current one
+     * showing, and switching is the top bar's sheet.
      *
      * The result comes back because [nameProblem] and [timeClash] read the last emitted list, which a
      * write elsewhere can have overtaken: the caller keeps its fields until the write has landed.
@@ -172,7 +182,7 @@ class HabitsViewModel(
             val saved = when (edit) {
                 is HabitEdit.Saved -> edit.habit
                 is HabitEdit.Rejected -> return@launch onResult(HabitSaveProblem.Name(edit.problem))
-                // Nothing to rename and no problem with the name: the dialog closes and the screen says why.
+                // Nothing to rename and no problem with the name: the editor sheet closes and a snackbar says why.
                 HabitEdit.Missing -> {
                     eventChannel.send(HabitsEvent.SaveMissing)
                     return@launch onResult(null)
@@ -192,11 +202,7 @@ class HabitsViewModel(
         }
     }
 
-    /**
-     * Shows [habitId] on every tab, then calls [onSelected]. After the write rather than beside it,
-     * because the usual [onSelected] leaves the Habits screen — clearing a ViewModel scoped to it,
-     * and with it this scope — and a select cancelled before it lands is a tap that did nothing.
-     */
+    /** Shows [habitId] on every tab, then calls [onSelected] once the selection is stored. */
     fun select(habitId: Long, onSelected: () -> Unit = {}) {
         viewModelScope.launch {
             habits.select(habitId)
@@ -204,9 +210,11 @@ class HabitsViewModel(
         }
     }
 
+    /** Archives [habit] and says what happened through [events]. */
     fun archive(habit: Habit) {
         viewModelScope.launch {
-            val event = when (val result = habits.archive(habit.id)) {
+            val result = habits.archive(habit.id)
+            val event = when (result) {
                 ArchiveResult.ARCHIVED -> HabitsEvent.Archived(habit.name)
                 else -> HabitsEvent.ArchiveRefused(result, habit.name)
             }
