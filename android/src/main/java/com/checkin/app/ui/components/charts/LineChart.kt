@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.checkin.app.ui.components.HAIRLINE
 
 /**
  * A line chart over [values] with its area in one flat fill of [lineColor] at [CHART_FILL_ALPHA],
@@ -28,7 +29,8 @@ import androidx.compose.ui.unit.dp
  * @param referenceValue optional horizontal marker, drawn dashed. Reports pass the window's own
  *   mean: it shows where the window sits relative to itself, never a bar a day could fall short of.
  * @param baselineColor the hairline rule along the chart's foot, the same rule the bar chart stands
- *   on. A stretch of zero days runs along it, so the chart's edge is the rule rather than the line.
+ *   on. The plot's floor sits on top of it, so a stretch of zero days runs just above the rule and
+ *   the chart's bottom edge is always the rule, never the line.
  */
 @Composable
 fun LineChart(
@@ -58,14 +60,15 @@ fun LineChart(
         // The stroke is centred on the path, so a value sitting exactly on the floor or the ceiling
         // would lose its outer half to the canvas edge. A window of all-zero days is the case that
         // matters: drawn flush to the bottom it reads as a blank chart rather than as a flat zero,
-        // which is a real answer the reader is owed. Inset by a full stroke and draw inside that.
+        // which is a real answer the reader is owed. Inset by a full stroke, and lift the floor off
+        // the baseline rule, so the stroke never covers it.
         val stroke = strokeWidth.toPx()
-        val plotHeight = (size.height - stroke).coerceAtLeast(0f)
+        val rule = HAIRLINE.toPx()
+        val plotHeight = (size.height - stroke - rule).coerceAtLeast(0f)
         val plotTop = stroke / 2f
         val points = ChartGeometry.linePoints(values, size.width, plotHeight, ceiling)
             .map { ChartGeometry.Point(it.x, it.y + plotTop) }
 
-        val rule = HAIRLINE.toPx()
         drawRect(
             color = baselineColor,
             topLeft = Offset(0f, size.height - rule),
@@ -78,7 +81,7 @@ fun LineChart(
                 color = referenceColor,
                 start = Offset(0f, y),
                 end = Offset(size.width, y),
-                strokeWidth = 1.dp.toPx(),
+                strokeWidth = HAIRLINE.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(DASH.toPx(), DASH.toPx())),
             )
         }
@@ -112,9 +115,6 @@ fun LineChart(
 
 /** The `chartFill` opacity: the area under the line, over the line's own colour. Spark's `dim4`. */
 private const val CHART_FILL_ALPHA = 0.16f
-
-/** The `hairline` stroke token: the baseline along the chart's foot. */
-private val HAIRLINE = 1.dp
 
 /** The `dash` stroke token: the reference line's dashes, and the gaps between them. */
 private val DASH = 4.dp

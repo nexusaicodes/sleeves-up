@@ -16,8 +16,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
+import com.checkin.app.ui.components.HAIRLINE
 
 /**
  * Vertical bars over [values], their top corners rounded to Spark's `shapes.extraSmall` and their
@@ -86,6 +86,3 @@ fun BarChart(
         }
     }
 }
-
-/** The `hairline` stroke token: the baseline the bars stand on. */
-private val HAIRLINE = 1.dp
