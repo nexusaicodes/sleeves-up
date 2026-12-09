@@ -1,6 +1,7 @@
 package com.checkin.app.ui.theme
 
 import android.app.Activity
+import android.text.format.DateFormat
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -17,8 +18,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.adevinta.spark.SparkFeatureFlag
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.tokens.SparkColors
@@ -89,21 +92,32 @@ fun CheckInAppTheme(
     }
     val hoursMinutes = stringResource(R.string.time_hours_minutes)
     val minutesSeconds = stringResource(R.string.time_minutes_seconds)
-    val clock = stringResource(R.string.time_clock_pattern)
+    val clock12 = stringResource(R.string.time_clock_pattern)
+    val clock24 = stringResource(R.string.time_clock_pattern_24h)
     val dateWithYear = stringResource(R.string.date_with_year_pattern)
     val dateWithWeekday = stringResource(R.string.date_with_weekday_pattern)
     val axisDay = stringResource(R.string.date_axis_day_pattern)
     val axisMonth = stringResource(R.string.date_axis_month_pattern)
     val axisMonthWithYear = stringResource(R.string.date_axis_month_year_pattern)
     val monthYear = stringResource(R.string.date_month_year_pattern)
-    // Keyed on the locale alone: the patterns are resources of that same configuration, so a
-    // language change recreates the activity and rebuilds both together.
-    val patterns = remember(locale) {
+    // The device's 24-hour setting changes without a configuration change, so it is read again on
+    // every resume; a change rebuilds the patterns and recomposes everything that prints a clock.
+    val context = LocalContext.current
+    var use24HourClock by remember { mutableStateOf(DateFormat.is24HourFormat(context)) }
+    LifecycleResumeEffect(context) {
+        use24HourClock = DateFormat.is24HourFormat(context)
+        onPauseOrDispose {}
+    }
+    // Keyed on the locale and the clock setting: the patterns are resources of that same
+    // configuration, so a language change recreates the activity and rebuilds both together.
+    val patterns = remember(locale, use24HourClock) {
         TimePatterns(
             locale = locale,
             hoursMinutes = hoursMinutes,
             minutesSeconds = minutesSeconds,
-            clock = clock,
+            clock12 = clock12,
+            clock24 = clock24,
+            use24HourClock = use24HourClock,
             dateWithYear = dateWithYear,
             dateWithWeekday = dateWithWeekday,
             axisDay = axisDay,

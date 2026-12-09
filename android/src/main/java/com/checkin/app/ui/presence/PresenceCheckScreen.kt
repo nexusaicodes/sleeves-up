@@ -166,7 +166,6 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
     // Read in composition rather than through the context inside each callback, so a locale or
     // configuration change re-resolves them with the rest of the screen.
     val unavailableMessage = stringResource(R.string.biometric_unavailable)
-    val promptTitle = stringResource(R.string.biometric_title)
     val promptSubtitle = stringResource(R.string.biometric_subtitle)
     val faceDetectedMessage = stringResource(R.string.presence_face_detected)
 
@@ -179,7 +178,8 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
     // Rebuilt whenever the activity is, so the prompt's callback is always live.
     val launchBiometric = rememberDeviceUnlock(
         activity = activity,
-        promptTitle = promptTitle,
+        // The gate's own title, so the system sheet says what the unlock will write.
+        promptTitle = title,
         promptSubtitle = promptSubtitle,
         unavailableMessage = unavailableMessage,
         onSucceeded = { deviceUnlocked = true },
@@ -381,6 +381,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                         text = msg,
                         color = SparkTheme.colors.main,
                         style = SparkTheme.typography.body2,
+                        textAlign = TextAlign.Center,
                         // Announce the outcome to TalkBack as it changes.
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
@@ -391,6 +392,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                         text = msg,
                         color = SparkTheme.colors.error,
                         style = SparkTheme.typography.body2,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
@@ -406,6 +408,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                         ),
                         color = SparkTheme.colors.onBackgroundVariant,
                         style = SparkTheme.typography.body2,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 } else if (successMessage == null) {
@@ -413,13 +416,19 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                     // than from the first capture result, because a camera still being opened is a camera
                     // that has not found anyone either — and the alternative is a bare preview that
                     // states nothing at all for as long as the bind takes. It changes with the wait
-                    // running out, so the button that appears then is explained rather than simply there.
+                    // running out, so the button that appears then is explained rather than simply there, and
+                    // names the screen lock when that button is the route to set one up.
                     Text(
                         text = stringResource(
-                            if (searchTimedOut) R.string.presence_looking_slow else R.string.presence_looking,
+                            when {
+                                !searchTimedOut -> R.string.presence_looking
+                                canUseBiometric -> R.string.presence_looking_slow
+                                else -> R.string.presence_looking_slow_no_unlock
+                            },
                         ),
                         color = SparkTheme.colors.onBackgroundVariant,
                         style = SparkTheme.typography.body2,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }

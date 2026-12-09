@@ -48,12 +48,12 @@
     <string name="presence_face_detected">أنت هنا!</string>
     <string name="presence_looking">جارٍ البحث عن وجه…</string>
     <string name="presence_looking_slow">ما زلنا نبحث. يمكنك استخدام قفل الجهاز بدلًا من ذلك.</string>
+    <string name="presence_looking_slow_no_unlock">ما زلنا نبحث. اضبط قفلًا للشاشة لتتمكن من استخدام قفل الجهاز بدلًا من ذلك.</string>
     <string name="presence_unsupported">لا تستطيع هذه الكاميرا التحقق من وجود وجه. استخدم قفل الجهاز بدلًا من ذلك.</string>
     <string name="presence_unsupported_no_unlock">لا تستطيع هذه الكاميرا التحقق من وجود وجه. اضبط قفلًا للشاشة لتتمكن من استخدام قفل الجهاز بدلًا من ذلك.</string>
     <string name="presence_set_up_screen_lock">إعداد قفل الشاشة</string>
 
     <!-- Biometric fallback -->
-    <string name="biometric_title">تحقّق من هويتك</string>
     <string name="biometric_subtitle">استخدم قفل جهازك للتحقق من حضورك</string>
     <string name="biometric_use_device_unlock">استخدام قفل الجهاز</string>
     <string name="biometric_unavailable">قفل الجهاز غير متاح</string>
@@ -328,6 +328,7 @@
     <!-- Language -->
     <string name="language_section">اللغة</string>
     <string name="language_app">لغة التطبيق</string>
+    <string name="language_dialog_title">لغة التطبيق</string>
     <string name="language_system_default">لغة النظام</string>
     <!-- The row's action, spoken by TalkBack: a tap opens the picker in place. -->
     <string name="language_change">تغيير اللغة</string>
@@ -336,7 +337,6 @@
     <string name="about_section">حول التطبيق</string>
     <string name="about_version">الإصدار %1$s (البنية %2$d)</string>
     <string name="about_developer">Nexus AI Technology Labs</string>
-    <string name="about_privacy_on_device">ما الذي يجمعه هذا التطبيق</string>
     <string name="about_privacy_policy">سياسة الخصوصية</string>
     <string name="about_feedback">إرسال ملاحظات</string>
     <string name="about_rate">التقييم على Google Play</string>
@@ -383,7 +383,7 @@
     <string name="notification_channel_name">مؤقّت الحضور</string>
     <string name="notification_channel_description">يعرض مؤقّت الحضور الجاري</string>
     <string name="notification_title">تم تسجيل الحضور</string>
-    <string name="notification_title_habit">تم تسجيل الحضور: %1$s</string>
+    <string name="notification_title_habit">%1$s: تم تسجيل الحضور</string>
     <string name="notification_running">نحتسب وقت جلستك</string>
     <string name="notification_action_stop">تسجيل الانصراف</string>
 
@@ -402,6 +402,7 @@
     <string name="time_hours_minutes">%1$d س %2$d د</string>
     <string name="time_minutes_seconds">%1$d د %2$d ث</string>
     <string name="time_clock_pattern">h:mm a</string>
+    <string name="time_clock_pattern_24h">HH:mm</string>
     <string name="date_with_year_pattern">d MMMM yyyy</string>
     <string name="date_with_weekday_pattern">EEEE، d MMMM</string>
     <string name="date_axis_day_pattern">d MMM</string>
