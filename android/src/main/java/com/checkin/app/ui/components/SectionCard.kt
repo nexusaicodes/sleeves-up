@@ -87,7 +87,10 @@ fun SectionDivider() {
     HorizontalDivider(
         modifier = Modifier
             .padding(vertical = Spacing.S)
-            .alpha(0.5f),
+            .alpha(DIVIDER_ALPHA),
         intent = DividerIntent.Outline,
     )
 }
+
+/** The `divider` opacity: `outline` at half strength, for every rule and hairline, the charts' baselines too. */
+const val DIVIDER_ALPHA = 0.5f

@@ -35,7 +35,6 @@ class SpacingLiteralsTest {
     /** `file:name` of a declared `dp` on the scale that is a stroke or a corner rather than spacing. */
     private val notSpacing = setOf(
         "habits/HabitEditor.kt:FOCUSED_LINE",
-        "components/charts/BarChart.kt:EXTRA_SMALL_CORNER",
         "components/charts/DonutChartDefaults.kt:StrokeWidth",
         "components/charts/LineChart.kt:DASH",
         "components/charts/LineChart.kt:strokeWidth",

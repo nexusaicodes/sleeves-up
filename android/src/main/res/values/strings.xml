@@ -259,18 +259,20 @@
     <!-- The same scope read inside a sentence ("Export all time"), where the Title Case form lands a
          capital mid-clause. A month name needs no such pair — it is a proper noun either way. -->
     <string name="scope_all_time_inline">all time</string>
+    <!-- The month stepper's label under all time: the span the scope covers, from the record's first
+         day ("Since 30 Nov 2026"). The date comes from TimeFormat.dateWithYear. -->
+    <string name="scope_since">Since %1$s</string>
     <!-- A scope covering no counted day: a month outside the record, or a record whose only day is
          a today still in progress. States the absence without rendering it as a row of zeros, which
          would assert the user showed up on none of some number of days. -->
     <string name="empty_scope_title">Nothing recorded here</string>
     <string name="empty_scope_message">No completed day in %1$s. Use the arrows to look at another month.</string>
-    <!-- The all-time counterpart. The month arrows are disabled under this scope, so pointing at
-         them would name a control the user cannot press. -->
+    <!-- The all-time counterpart. The month arrows are hidden under this scope, so pointing at
+         them would name a control that is not there. -->
     <string name="empty_scope_message_all_time">No day has been checked out of yet. Check out of a session and it appears here.</string>
     <string name="scope_stats_title">The Numbers</string>
     <string name="stat_showed_up">Showed up</string>
     <string name="stat_missed">Missed</string>
-    <string name="stat_tracking_since">Tracking since</string>
     <!-- Every day in the scope, including days with no sessions — not "days I recorded". -->
     <string name="stat_tracked_days">Days tracked</string>
     <!-- Totals and averages, stated and left alone. Nothing is measured against any of them, and
@@ -281,7 +283,8 @@
     <string name="stat_avg_per_day">Hours per tracked day</string>
     <string name="stat_sessions_per_day">Sessions per day showed up</string>
     <string name="chart_daily_hours_title">Daily Hours</string>
-    <!-- The dashed line is the window's own mean, not a target — nothing here is a bar to clear. -->
+    <!-- The dashed line is the window's own mean, not a target — nothing here is a bar to clear.
+         With an average of zero there is no line, and the subtitle is days_count alone. -->
     <plurals name="chart_daily_hours_subtitle">
         <item quantity="one">%1$d day · dashed line = average</item>
         <item quantity="other">%1$d days · dashed line = average</item>

@@ -56,6 +56,9 @@ val ROW_VERTICAL_PADDING = 14.dp
 /** The bare icon heading a full-screen message, an empty state or a welcome page. */
 val HERO_ICON_SIZE = 56.dp
 
+/** The `hairline` stroke: the bar and line charts' baseline and the line chart's dashed average. */
+val HAIRLINE = 1.dp
+
 /** The pager's dots and the chart legend's swatches. */
 val DOT_SIZE = 8.dp
 

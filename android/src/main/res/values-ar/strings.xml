@@ -182,13 +182,13 @@
     <string name="scope_month">الشهر</string>
     <string name="scope_all_time">كل الأوقات</string>
     <string name="scope_all_time_inline">كل الأوقات</string>
+    <string name="scope_since">منذ %1$s</string>
     <string name="empty_scope_title">لا شيء مسجّل هنا</string>
     <string name="empty_scope_message">لا يوم مكتمل في %1$s. استخدم الأسهم للانتقال إلى شهر آخر.</string>
     <string name="empty_scope_message_all_time">لم تسجّل انصرافك من أي يوم بعد. سجّل انصرافك من جلسة وسيظهر هنا.</string>
     <string name="scope_stats_title">الأرقام</string>
     <string name="stat_showed_up">أيام الحضور</string>
     <string name="stat_missed">أيام دون حضور</string>
-    <string name="stat_tracking_since">التتبّع منذ</string>
     <string name="stat_tracked_days">الأيام المتتبَّعة</string>
     <string name="stat_total_hours">إجمالي الساعات</string>
     <string name="stat_total_sessions">إجمالي الجلسات</string>
