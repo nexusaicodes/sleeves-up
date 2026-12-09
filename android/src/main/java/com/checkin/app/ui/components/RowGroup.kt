@@ -40,8 +40,8 @@ class RowGroupScope internal constructor() {
  * A grouped list: every row its own tile on `backgroundVariant`, the tiles [Spacing.Xxs] apart, the
  * group's outer corners `large` and its inner ones `extraSmall`, so the rows read as one group and
  * each as a distinct item. [label], when given, names the group above it, outside the tiles, in
- * `body2` and `onBackgroundVariant`. Every list of rows on the habit screens, the habit sheets and
- * Settings is one of these.
+ * `body2` and `onBackgroundVariant`. Every list of rows on the habit screens, the habit sheets,
+ * Settings and the Check-In session ledger is one of these.
  */
 @Composable
 fun RowGroup(modifier: Modifier = Modifier, label: String? = null, rows: RowGroupScope.() -> Unit) {

@@ -1,6 +1,8 @@
 package com.checkin.app.ui.theme
 
 import android.app.Activity
+import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -8,6 +10,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -16,7 +19,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.core.view.WindowCompat
 import com.adevinta.spark.SparkFeatureFlag
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.tokens.SparkColors
@@ -35,8 +37,21 @@ private val AppSparkFlags = SparkFeatureFlag(useRebrandedButtons = true, isConta
 /** Luminance above which a background takes dark system-bar icons. */
 internal const val LIGHT_BACKGROUND_LUMINANCE = 0.5f
 
+/**
+ * The app's one `SparkTheme`, and the writer of the system bars' appearance.
+ *
+ * [splashRemoved] only keys a rewrite: the splash's removal writes the theme's bar appearance back
+ * over the window (the platform restores what it saved, then androidx applies the XML theme's
+ * `windowLight*` values), which would undo a hold already taken by a screen composed under the
+ * splash, such as the presence check reached cold from a notification. Its change recomposes this,
+ * and the side effect writes again.
+ */
 @Composable
-fun CheckInAppTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun CheckInAppTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    splashRemoved: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val colors = if (darkTheme) SparkDark else SparkLight
     val lightBackground = colors.background.luminance() > LIGHT_BACKGROUND_LUMINANCE
     val view = LocalView.current
@@ -47,13 +62,22 @@ fun CheckInAppTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Compos
 
     // Skip the window side effect under @Preview (there is no host Activity to cast to).
     if (!view.isInEditMode) {
-        SideEffect {
-            val window = (view.context as Activity).window
-            val insetsController = WindowCompat.getInsetsController(window, view)
-            window.isNavigationBarContrastEnforced = false
-            // The flag reads backwards: true asks for dark icons, for a light background.
-            insetsController.isAppearanceLightStatusBars = lightBackground && !lightStatusIcons
-            insetsController.isAppearanceLightNavigationBars = lightBackground
+        // Keyed so the splash's removal runs the write again even when nothing else changed.
+        key(splashRemoved) {
+            SideEffect {
+                val window = (view.context as Activity).window
+                window.isNavigationBarContrastEnforced = false
+                // The platform controller, not androidx's compat one: below 35 the compat setter writes
+                // only the legacy systemUiVisibility flags, which the platform ignores once any caller
+                // (the splash's removal does) has set the appearance through this controller.
+                // "Light" bars carry dark icons, for a light background.
+                val darkStatusIcons = lightBackground && !lightStatusIcons
+                window.insetsController?.setSystemBarsAppearance(
+                    (if (darkStatusIcons) APPEARANCE_LIGHT_STATUS_BARS else 0) or
+                        (if (lightBackground) APPEARANCE_LIGHT_NAVIGATION_BARS else 0),
+                    APPEARANCE_LIGHT_STATUS_BARS or APPEARANCE_LIGHT_NAVIGATION_BARS,
+                )
+            }
         }
     }
 
@@ -158,9 +182,10 @@ val LocalTimePatterns = staticCompositionLocalOf<TimePatterns> {
 
 /**
  * Whether a screen holds the status bar's icons light whatever the theme, because it draws something
- * dark under them (the presence check's camera preview and its scrim). [CheckInAppTheme] is the only
- * writer of the window's appearance and reads this before writing, so its own side effect, which
- * runs on every recomposition, cannot undo the hold.
+ * dark under them (the presence check's camera preview and its scrim). `MainActivity`'s
+ * `enableEdgeToEdge` and the splash's removal write the window's appearance at launch; after them
+ * [CheckInAppTheme] is the only writer, and it reads this before writing, so its own side effect,
+ * which runs on every recomposition, cannot undo the hold.
  */
 @Stable
 class StatusBarOverride internal constructor() {
