@@ -100,6 +100,9 @@ struct CheckInView: View {
         }
     }
 
+    /// The Check-In action's height, the one button labelled in Action label.
+    private static let actionHeight: CGFloat = 64
+
     /// Android's `COMPACT_HEIGHT_THRESHOLD`: below it the screen scrolls.
     private static let compactHeight: CGFloat = 560
 
@@ -108,22 +111,23 @@ struct CheckInView: View {
             Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(AppLocale.current)))
                 .font(AppFont.bodyMediumEmphasis)
                 .foregroundStyle(Palette.inkMuted)
-            if compact { Spacer().frame(height: 8) } else { Spacer(minLength: 8).frame(maxHeight: 80) }
+            if compact { Spacer().frame(height: Spacing.s) } else { Spacer(minLength: Spacing.s).frame(maxHeight: 80) }
             if store.hasEverTracked { gauge(markSide: markSide) } else { welcome }
-            if compact { Spacer().frame(height: 12) } else { Spacer(minLength: 12) }
+            if compact { Spacer().frame(height: Spacing.m) } else { Spacer(minLength: Spacing.m) }
             if let message = failure ?? (store.readFailed ? HistoryText.readFailed : nil) {
                 Text(message).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
                     .multilineTextAlignment(.center)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, Spacing.m)
             }
             if !store.todaySessions.isEmpty {
-                sessions(scrollsInside: !compact).padding(.bottom, 12)
+                sessions(scrollsInside: !compact).padding(.bottom, Spacing.m)
             }
             action
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 8)
-        .padding(.bottom, 16)
+        // The date row sits a screen's top inset below the bar, as every tab's first line does.
+        .padding(.horizontal, Spacing.gutter)
+        .padding(.top, Spacing.l)
+        .padding(.bottom, Spacing.l)
         .readableWidth()
     }
 
@@ -131,8 +135,8 @@ struct CheckInView: View {
     /// hero size and a title, as Android's `EmptyState`, no message, since the action below already
     /// says what to do.
     private var welcome: some View {
-        VStack(spacing: 12) {
-            BrandMark(color: Palette.ink).frame(width: 56, height: 56)
+        VStack(spacing: Spacing.m) {
+            BrandMark(color: Palette.ink).frame(width: Size.heroIcon, height: Size.heroIcon)
             Text("Ready when you are")
                 .font(AppFont.titleMedium)
                 .foregroundStyle(Palette.ink)
@@ -144,7 +148,7 @@ struct CheckInView: View {
     /// time counting up from its check-in (zero between sessions). The mark says one thing, whether a
     /// session is open; the readout is the current session, never the day's total.
     private func gauge(markSide: CGFloat) -> some View {
-        VStack(spacing: 12) {
+        VStack(spacing: Spacing.m) {
             BrandMark(mode: .pulse(running: store.openSession != nil), color: Palette.ink)
                 .frame(maxWidth: markSide, maxHeight: markSide)
             TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -171,14 +175,14 @@ struct CheckInView: View {
     private static let markMax: CGFloat = 200
 
     /// Today's sessions as a pill stating the day once (`n sessions · Xh Ym today`, the open interval
-    /// included live), which opens into the ledger rows.
+    /// included live), which opens 8 below into the ledger, a tile per session.
     private func sessions(scrollsInside: Bool) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Spacing.s) {
             Button {
                 withAnimation(reduceMotion ? nil : .expand) { sessionsExpanded.toggle() }
             } label: {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    HStack(spacing: 4) {
+                    HStack(spacing: Spacing.s) {
                         Text(String(app: "\(ReportText.sessions(store.todaySessions.count)) · \(SessionText.short(todayTotal(at: context.date))) today"))
                             .font(AppFont.bodyMedium)
                         Image(systemName: sessionsExpanded ? "chevron.up" : "chevron.down")
@@ -187,9 +191,9 @@ struct CheckInView: View {
                     }
                 }
                 .foregroundStyle(Palette.inkMuted)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .frame(minHeight: 48)
+                .padding(.horizontal, Spacing.l)
+                .padding(.vertical, Spacing.s)
+                .frame(minHeight: Size.minTouchTarget)
                 .background(Palette.paper200, in: Capsule())
                 .contentShape(Capsule())
             }
@@ -197,12 +201,12 @@ struct CheckInView: View {
             .accessibilityIdentifier("todaySessions")
             .accessibilityHint(sessionsExpanded ? String(app: "Hide today's sessions") : String(app: "Show today's sessions"))
             if sessionsExpanded {
-                // Bounded and scrolling inside itself in the one-viewport layout; in full when the
-                // whole screen already scrolls.
+                // Bounded and scrolling inside itself in the one-viewport layout, the gap above it
+                // inside the cap; in full when the whole screen already scrolls.
                 if scrollsInside {
                     ScrollView { rows }
                         .scrollBounceBehavior(.basedOnSize)
-                        .frame(maxHeight: 180)
+                        .frame(maxHeight: Self.sessionListMax - Spacing.s)
                         .transition(.opacity)
                 } else {
                     rows.transition(.opacity)
@@ -221,10 +225,20 @@ struct CheckInView: View {
         return habits.selected?.name.map { String(app: "Check in to \($0)") } ?? String(app: "Check In")
     }
 
+    /// Android's `SESSION_LIST_MAX`: the opened list and the gap above it, four 40-point tiles whole
+    /// and about half of a fifth, so the cut reads as more to scroll.
+    private static let sessionListMax: CGFloat = 200
+
+    /// A tile per session, Android's untitled `RowGroup`: the row 16 in from the tile's sides with 8
+    /// above and below it, beyond the row's own 4, so one caption line makes a 40-point tile.
     private var rows: some View {
-        VStack(spacing: 4) {
-            ForEach(store.todaySessions, id: \.id) { session in
+        let sessions = store.todaySessions
+        return VStack(spacing: Spacing.xxs) {
+            ForEach(Array(sessions.enumerated()), id: \.element.id) { index, session in
                 SessionIntervalRow(session: session)
+                    .padding(.horizontal, Spacing.l)
+                    .padding(.vertical, Spacing.s)
+                    .background(Palette.paper200, in: Corner.tile(first: index == 0, last: index == sessions.count - 1))
             }
         }
     }
@@ -244,7 +258,7 @@ struct CheckInView: View {
         return Button {
             gateFor = running ? .checkOut : .checkIn
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: Spacing.m) {
                 Image(systemName: running ? "square.and.arrow.up" : "square.and.arrow.down")
                     .font(.system(size: actionIconSize, weight: .semibold))
                     .accessibilityHidden(true)
@@ -254,7 +268,7 @@ struct CheckInView: View {
                     .truncationMode(.tail)
             }
             .foregroundStyle(colors.label)
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .frame(maxWidth: .infinity, minHeight: Self.actionHeight)
             .background(colors.fill, in: Capsule())
             .contentShape(Capsule())
             .animation(reduceMotion ? nil : .spring(), value: running)

@@ -258,6 +258,16 @@
         }
       }
     },
+    "%@: checked in" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: تم تسجيل الحضور"
+          }
+        }
+      }
+    },
     "%lld days" : {
       "localizations" : {
         "en" : {
@@ -874,6 +884,16 @@
         }
       }
     },
+    "Checked in" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تسجيل الحضور"
+          }
+        }
+      }
+    },
     "CSV ready to share" : {
       "localizations" : {
         "ar" : {
@@ -1004,26 +1024,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "سجّل انصرافك من %1$@ للتبديل أو لإدارة العادات"
-          }
-        }
-      }
-    },
-    "Checked In" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تم تسجيل الحضور"
-          }
-        }
-      }
-    },
-    "Checked In: %@" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تم تسجيل الحضور: %1$@"
           }
         }
       }
@@ -2053,7 +2053,7 @@
         }
       }
     },
-    "Sessions Per Day" : {
+    "Sessions per Day" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -2165,6 +2165,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الحضور هو ما يُحتسب"
+          }
+        }
+      }
+    },
+    "Since %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "منذ %1$@"
           }
         }
       }
@@ -2304,6 +2314,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "هل ما زلت مسجّل الحضور؟"
+          }
+        }
+      }
+    },
+    "Still looking. Set a passcode to use device unlock instead." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما زلنا نبحث. عيّن رمز دخول لتتمكن من استخدام قفل الجهاز بدلًا من ذلك."
           }
         }
       }
@@ -2502,6 +2522,16 @@
         }
       }
     },
+    "This camera can't check for a face. Set a passcode to use device unlock instead." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا تستطيع هذه الكاميرا التحقق من وجود وجه. عيّن رمز دخول لتتمكن من استخدام قفل الجهاز بدلًا من ذلك."
+          }
+        }
+      }
+    },
     "This camera can't check for a face. Use device unlock instead." : {
       "localizations" : {
         "ar" : {
@@ -2636,16 +2666,6 @@
         }
       }
     },
-    "Tracking since" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "التتبّع منذ"
-          }
-        }
-      }
-    },
     "Unnamed habit" : {
       "localizations" : {
         "ar" : {
@@ -2662,16 +2682,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استخدام قفل الجهاز"
-          }
-        }
-      }
-    },
-    "Use your device unlock to verify your presence" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "استخدم قفل جهازك للتحقق من حضورك"
           }
         }
       }

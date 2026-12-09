@@ -67,8 +67,8 @@ struct WelcomeView: View {
                 }
             }
             .buttonStyle(.ghost)
-            .frame(height: 48)
-            .padding(.horizontal)
+            .frame(height: Size.minTouchTarget)
+            .padding(.horizontal, Spacing.l)
             TabView(selection: $page) {
                 ForEach(WelcomePage.all) { item in
                     WelcomePageView(page: item).tag(item.id)
@@ -82,7 +82,7 @@ struct WelcomeView: View {
                 Text(isLast ? LocalizedStringKey("Get started") : LocalizedStringKey("Next")).frame(maxWidth: .infinity)
             }
             .buttonStyle(.primary)
-            .padding(24)
+            .padding(Spacing.xl)
             .accessibilityIdentifier("welcomeAction")
         }
         .readableWidth()
@@ -93,41 +93,50 @@ struct WelcomeView: View {
 struct WelcomePageView: View {
     let page: WelcomePage
 
-    /// A hero icon, drawn bare in ink as Android's `MessageIcon`.
-    private static let iconSize: CGFloat = 56
+    /// Where the icon's top sits, as a fraction of the page's height: Android's `anchorTop`, so pages
+    /// with paragraphs of different lengths keep their icon and title still from page to page.
+    private static let anchorTop: CGFloat = 0.22
 
-    /// Android's `FullScreenMessage`: 24 from the icon to the title, 16 from the title to the body.
+    /// Android's `FullScreenMessage`: the hero icon drawn bare in ink, 24 from the icon to the title,
+    /// 16 from the title to the body, 32 at the sides; it scrolls when the text outgrows the page.
     var body: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Group {
-                if let symbol = page.symbol {
-                    Image(systemName: symbol).resizable().scaledToFit().foregroundStyle(Palette.ink)
-                } else {
-                    BrandMark(color: Palette.ink)
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    Group {
+                        if let symbol = page.symbol {
+                            Image(systemName: symbol).resizable().scaledToFit().foregroundStyle(Palette.ink)
+                        } else {
+                            BrandMark(color: Palette.ink)
+                        }
+                    }
+                    .frame(width: Size.heroIcon, height: Size.heroIcon)
+                    .accessibilityHidden(true)
+                    .padding(.top, proxy.size.height * Self.anchorTop)
+                    Text(page.title)
+                        .font(AppFont.headlineSmall)
+                        .foregroundStyle(Palette.ink)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, Spacing.xl)
+                    Text(page.body)
+                        .font(AppFont.bodyLarge)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(Palette.inkMuted)
+                        .padding(.top, Spacing.l)
+                    if let note = page.note {
+                        Text(note)
+                            .font(AppFont.bodySmall)
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(Palette.inkMuted)
+                            .padding(.top, Spacing.l)
+                    }
                 }
+                .padding(.horizontal, Spacing.xxl)
+                .padding(.bottom, Spacing.xxl)
+                .frame(maxWidth: .infinity)
             }
-            .frame(width: Self.iconSize, height: Self.iconSize)
-            .padding(.bottom, 8)
-            .accessibilityHidden(true)
-            Text(page.title)
-                .font(AppFont.headlineSmall)
-                .foregroundStyle(Palette.ink)
-                .multilineTextAlignment(.center)
-            Text(page.body)
-                .font(AppFont.bodyLarge)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(Palette.inkMuted)
-            if let note = page.note {
-                Text(note)
-                    .font(AppFont.bodySmall)
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(Palette.inkMuted)
-            }
-            Spacer()
-            Spacer()
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .padding(.horizontal, 32)
     }
 }
 
@@ -142,7 +151,7 @@ struct WidgetPageView: View {
             WelcomePageView(page: WelcomePage.widget)
             Button(action: onDone) { Text("Done").frame(maxWidth: .infinity) }
                 .buttonStyle(.primary)
-                .padding(24)
+                .padding(Spacing.xl)
         }
         .readableWidth()
         .background(Palette.paper.ignoresSafeArea())

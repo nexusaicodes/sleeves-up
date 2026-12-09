@@ -5,7 +5,9 @@ import SwiftUI
 /// time it comes around, held to `NudgeSchedule.minuteRange` by the picker itself rather than by
 /// moving a visible choice afterwards, and, in the editor, the snooze length its re-rings keep.
 /// `minuteProblem` names another habit already holding the time; while there is one the time stays
-/// shown, reminders on or off, since a habit with its reminders off still holds its minute.
+/// shown, reminders on or off, since a habit with its reminders off still holds its minute. In the
+/// editor's grouped list the problem is drawn below the group on paper by the caller
+/// (`problemInline` false), where vermilion keeps 4.5:1, and read with the time.
 struct ReminderFields: View {
 
     @Binding var on: Bool
@@ -15,13 +17,16 @@ struct ReminderFields: View {
     var showsToggle = true
     var showsSnooze = true
     var minuteProblem: String?
+    /// Whether the problem is drawn here, under the time, or by the caller below the group.
+    var problemInline = true
 
     var body: some View {
         // Brass, not the app-wide ink tint: on the dark theme ink is cream, which swallows the white knob.
         if showsToggle { Toggle("Reminders", isOn: $on).tint(Palette.brass) }
         if on || !showsToggle || minuteProblem != nil {
             DatePicker("Around", selection: time, in: ReminderText.allowedTimes, displayedComponents: .hourAndMinute)
-            if let minuteProblem {
+                .accessibilityHint(problemInline ? "" : minuteProblem ?? "")
+            if problemInline, let minuteProblem {
                 Text(minuteProblem).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
             }
         }

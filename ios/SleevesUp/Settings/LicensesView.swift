@@ -51,13 +51,15 @@ struct LicensesView: View {
             }
             .rowOnPaper()
             ForEach(OpenSourceLibrary.all) { library in
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
                     Text(library.name).font(AppFont.titleMedium)
-                    Text(library.copyright).font(AppFont.bodySmall)
+                    // Latin in both languages: isolated left to right inside the page's direction,
+                    // so an Arabic page keeps its order and punctuation.
+                    Text(verbatim: "\u{2066}\(library.copyright)\u{2069}").font(AppFont.bodySmall)
                     Text(library.license.rawValue).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
                     if let note = library.note { Text(note).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, Spacing.xs)
                 .rowOnPaper()
             }
             Section {
@@ -82,10 +84,12 @@ private struct LicenseTextView: View {
 
     var body: some View {
         ScrollView {
-            Text(Self.text(license))
+            // Latin prose in both languages, so set left to right whatever the page's direction.
+            Text(verbatim: LicenceReflow.reflow(Self.text(license)))
                 .font(AppFont.bodySmall)
-                .padding()
+                .padding(Spacing.l)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .environment(\.layoutDirection, .leftToRight)
         }
         .background(Palette.paper.ignoresSafeArea())
         .navigationTitle(license.rawValue)
@@ -95,5 +99,42 @@ private struct LicenseTextView: View {
     static func text(_ license: OpenSourceLibrary.License) -> String {
         Bundle.main.url(forResource: license.resource, withExtension: "txt")
             .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+    }
+}
+
+/// A licence's shipped text with its hard wraps undone, so it flows to the screen's width in the body
+/// face, as Android's `reflowParagraph`: paragraphs stay apart at their blank lines, and inside one,
+/// wrapped lines join with a space. A line keeps its own line when it is a ruler (no letter at all),
+/// a centred title line (indented `centredIndent` or more), or a heading: the paragraph's first line,
+/// with no lower-case letter, under half as long as its longest line. Every word is kept.
+enum LicenceReflow {
+
+    /// A shipped line indented this far is centred text (Apache-2.0's title block), never a wrapped one.
+    static let centredIndent = 12
+
+    static func reflow(_ text: String) -> String {
+        text.replacingOccurrences(of: "\r\n", with: "\n")
+            .components(separatedBy: "\n")
+            .split { $0.trimmingCharacters(in: .whitespaces).isEmpty }
+            .map { paragraph(Array($0)) }
+            .joined(separator: "\n\n")
+    }
+
+    static func paragraph(_ lines: [String]) -> String {
+        let trimmed = lines.map { $0.trimmingCharacters(in: .whitespaces) }
+        let longest = trimmed.map(\.count).max() ?? 0
+        let alone = lines.indices.map { index -> Bool in
+            let text = trimmed[index]
+            let indent = lines[index].prefix { $0 == " " || $0 == "\t" }.count
+            return !text.contains(where: \.isLetter)
+                || indent >= centredIndent
+                || (index == 0 && !text.contains(where: \.isLowercase) && text.count * 2 < longest)
+        }
+        var out = ""
+        for index in lines.indices {
+            if index > 0 { out += alone[index - 1] || alone[index] ? "\n" : " " }
+            out += trimmed[index]
+        }
+        return out
     }
 }
