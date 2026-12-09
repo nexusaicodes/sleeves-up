@@ -381,6 +381,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                         text = msg,
                         color = SparkTheme.colors.main,
                         style = SparkTheme.typography.body2,
+                        textAlign = TextAlign.Center,
                         // Announce the outcome to TalkBack as it changes.
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
@@ -391,6 +392,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                         text = msg,
                         color = SparkTheme.colors.error,
                         style = SparkTheme.typography.body2,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
@@ -406,6 +408,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                         ),
                         color = SparkTheme.colors.onBackgroundVariant,
                         style = SparkTheme.typography.body2,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 } else if (successMessage == null) {
@@ -425,6 +428,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                         ),
                         color = SparkTheme.colors.onBackgroundVariant,
                         style = SparkTheme.typography.body2,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
