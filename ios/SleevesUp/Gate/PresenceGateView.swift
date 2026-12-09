@@ -139,9 +139,13 @@ struct PresenceGateView: View {
 
     private var message: String {
         if stage != .looking { return String(app: "You're here!") }
-        if cameraUsable == false { return String(app: "This camera can't check for a face. Use device unlock instead.") }
+        // With no passcode, the button beneath is the route to set one, so both fallback lines name it.
+        if cameraUsable == false {
+            return unlockAvailable
+                ? String(app: "This camera can't check for a face. Use device unlock instead.")
+                : String(app: "This camera can't check for a face. Set a passcode to use device unlock instead.")
+        }
         if searchTimedOut {
-            // With no passcode, the button beneath is the route to set one, so the line names it.
             return unlockAvailable
                 ? String(app: "Still looking. You can use device unlock instead.")
                 : String(app: "Still looking. Set a passcode to use device unlock instead.")

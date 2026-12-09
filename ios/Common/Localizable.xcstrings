@@ -2522,6 +2522,16 @@
         }
       }
     },
+    "This camera can't check for a face. Set a passcode to use device unlock instead." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا تستطيع هذه الكاميرا التحقق من وجود وجه. عيّن رمز دخول لتتمكن من استخدام قفل الجهاز بدلًا من ذلك."
+          }
+        }
+      }
+    },
     "This camera can't check for a face. Use device unlock instead." : {
       "localizations" : {
         "ar" : {

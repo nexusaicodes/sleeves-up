@@ -44,9 +44,9 @@ struct LineChartView: View {
                 line.move(to: CGPoint(x: 0, y: y))
                 line.addLine(to: CGPoint(x: size.width, y: y))
                 context.stroke(
-                line, with: .color(Palette.outline),
-                style: StrokeStyle(lineWidth: ChartStroke.hairline, dash: [ChartStroke.dash, ChartStroke.dash])
-            )
+                    line, with: .color(Palette.outline),
+                    style: StrokeStyle(lineWidth: ChartStroke.hairline, dash: [ChartStroke.dash, ChartStroke.dash])
+                )
             }
             // A single reading has no segment to stroke, so it is a dot.
             if points.count == 1 {

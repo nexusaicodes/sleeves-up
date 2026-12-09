@@ -124,7 +124,7 @@ extension View {
     /// `RowGroup`.
     func screenBackground() -> some View {
         scrollContentBackground(.hidden)
-            .listRowSpacing(2)
+            .listRowSpacing(Spacing.xxs)
             .background(Palette.paper.ignoresSafeArea())
     }
 

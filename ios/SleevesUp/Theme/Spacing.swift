@@ -22,8 +22,6 @@ enum Spacing {
     /// The screen gutter only: the sides of every screen, a toast's sides, and the gate's card and
     /// dismiss control from the screen's sides.
     static let gutter: CGFloat = 20
-    /// A tappable row's vertical padding: one line of body text makes the row exactly 48.
-    static let rowVertical: CGFloat = 14
     /// The check-out celebration's dismiss hint, above the bottom safe area.
     static let dismissHintBottom: CGFloat = 48
 }
