@@ -4,8 +4,13 @@ import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
@@ -35,6 +40,10 @@ fun CheckInAppTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Compos
     val colors = if (darkTheme) SparkDark else SparkLight
     val lightBackground = colors.background.luminance() > LIGHT_BACKGROUND_LUMINANCE
     val view = LocalView.current
+    val statusBarOverride = remember { StatusBarOverride() }
+    // Read here, in composition, so a screen taking or releasing the override recomposes this and
+    // the side effect below writes the new appearance.
+    val lightStatusIcons = statusBarOverride.lightIconsHeld
 
     // Skip the window side effect under @Preview (there is no host Activity to cast to).
     if (!view.isInEditMode) {
@@ -42,7 +51,8 @@ fun CheckInAppTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Compos
             val window = (view.context as Activity).window
             val insetsController = WindowCompat.getInsetsController(window, view)
             window.isNavigationBarContrastEnforced = false
-            insetsController.isAppearanceLightStatusBars = lightBackground
+            // The flag reads backwards: true asks for dark icons, for a light background.
+            insetsController.isAppearanceLightStatusBars = lightBackground && !lightStatusIcons
             insetsController.isAppearanceLightNavigationBars = lightBackground
         }
     }
@@ -98,6 +108,7 @@ fun CheckInAppTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Compos
             LocalAppTypography provides appTypography,
             LocalAppSparkFontFamily provides fontFamily,
             LocalDarkPalette provides darkTheme,
+            LocalStatusBarOverride provides statusBarOverride,
             content = content,
         )
     }
@@ -143,4 +154,30 @@ private val LocalAppSparkFontFamily = staticCompositionLocalOf<SparkFontFamily> 
  */
 val LocalTimePatterns = staticCompositionLocalOf<TimePatterns> {
     error("LocalTimePatterns is provided by CheckInAppTheme")
+}
+
+/**
+ * Whether a screen holds the status bar's icons light whatever the theme, because it draws something
+ * dark under them (the presence check's camera preview and its scrim). [CheckInAppTheme] is the only
+ * writer of the window's appearance and reads this before writing, so its own side effect, which
+ * runs on every recomposition, cannot undo the hold.
+ */
+@Stable
+class StatusBarOverride internal constructor() {
+    internal var lightIconsHeld by mutableStateOf(false)
+}
+
+/** The theme's [StatusBarOverride], taken through [HoldLightStatusBarIcons]. */
+val LocalStatusBarOverride = staticCompositionLocalOf<StatusBarOverride> {
+    error("LocalStatusBarOverride is provided by CheckInAppTheme")
+}
+
+/** Holds the status bar's icons light while this is composed, and gives them back to the theme after. */
+@Composable
+fun HoldLightStatusBarIcons() {
+    val override = LocalStatusBarOverride.current
+    DisposableEffect(override) {
+        override.lightIconsHeld = true
+        onDispose { override.lightIconsHeld = false }
+    }
 }

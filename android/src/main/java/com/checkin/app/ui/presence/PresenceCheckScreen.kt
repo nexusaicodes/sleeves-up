@@ -13,11 +13,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.runtime.Composable
@@ -44,7 +47,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -62,7 +64,9 @@ import com.adevinta.spark.icons.LockOutline
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
 import com.checkin.app.ui.components.AppIconButton
+import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.Spacing
+import com.checkin.app.ui.theme.HoldLightStatusBarIcons
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.SparkColorScope
 import com.checkin.app.ui.theme.SparkDark
@@ -227,6 +231,10 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
         if (cameraUsable == false) searchTimedOut = true
     }
 
+    // The preview runs under the status bar in both themes, so its icons stay light over the scrim
+    // below for as long as the check is on screen.
+    HoldLightStatusBarIcons()
+
     DisposableEffect(lifecycleOwner) {
         // See CameraReadings.onStop: a face from before the stop must not pass the check after it.
         val observer = LifecycleEventObserver { _, event ->
@@ -322,12 +330,22 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
             }
         }
 
+        // The status scrim: night paper at `overlayDim` behind the status bar, so its light icons
+        // read over a preview that may be a white wall.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(SparkDark.background.copy(alpha = OVERLAY_DIM_ALPHA)),
+        )
+
         OverPreview(
             shape = SparkTheme.shapes.full,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
-                .padding(Spacing.L),
+                .padding(start = SCREEN_GUTTER, top = Spacing.L),
         ) {
             AppIconButton(
                 icon = LeboncoinIcons.Cross,
@@ -341,7 +359,8 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(start = Spacing.L, end = Spacing.L, bottom = 48.dp),
+                .navigationBarsPadding()
+                .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, bottom = Spacing.L),
         ) {
             Column(
                 modifier = Modifier

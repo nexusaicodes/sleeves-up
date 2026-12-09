@@ -133,12 +133,12 @@ One scale, named once. A new alpha is a question for the owner, not a literal.
 
 ### Camera overlay
 
-Everything drawn over the camera preview darkens it with **night paper (`#0e1830`)**, on both apps, at one of three strengths. On Android these alphas live beside the code that draws them, in `ui/presence/` (`OVERLAY_PANEL_ALPHA` in `PresenceCheckScreen`, `OVERLAY_DIM_ALPHA` and `OVERLAY_HALO_ALPHA` in `PresenceViewfinder`), not in `Color.kt`:
+Everything drawn over the camera preview darkens it with **night paper (`#0e1830`)**, on both apps, at one of three strengths. On Android these alphas live beside the code that draws them, in `ui/presence/` (`OVERLAY_PANEL_ALPHA` in `PresenceCheckScreen`, `OVERLAY_DIM_ALPHA` and `OVERLAY_HALO_ALPHA` in `PresenceViewfinder`), not in `Color.kt`. The preview runs under the status bar in both themes, so while the check is on screen the status bar's icons are light in both (`HoldLightStatusBarIcons`, which `CheckInAppTheme` reads before it writes the window's appearance):
 
 | Token | Value | Use |
 |---|---|---|
 | `overlayPanel` | 0.97 | Behind text and controls over the preview: the dismiss control and the bottom card. Sized so vermilion error text clears 4.5:1 over a white wall (4.52:1); at 0.88 it would be 3.44:1, since navy is lighter than black |
-| `overlayDim` | 0.60 | The whole preview once a pass shows, so a face still moving in it recedes |
+| `overlayDim` | 0.60 | The whole preview once a pass shows, so a face still moving in it recedes; and the **status scrim**, a band the status bar's height at the top of the preview throughout the check, so the light icons read over a white wall |
 | `overlayHalo` | 0.35 | The thin halo under each bracket stroke, which keeps the brackets visible over a white wall |
 
 ## Typography
@@ -179,11 +179,11 @@ A 4-point scale. Three values sit off it, each with one job.
 | 8 | `Spacing.S` | `Spacing.s` | A screen's bottom inset; a caption's gap; an icon or dot beside its label |
 | 12 | `Spacing.M` | `Spacing.m` | A card's content gap; the gauge-to-readout gap; an icon beside a title; a row's leading icon beside its label; a one-line tappable row's vertical padding when it leads with a 24 icon; a dialog choice's radio beside its label; a snackbar's vertical padding |
 | 14 | `ROW_VERTICAL_PADDING` | — | **A tappable row's vertical padding only**: one line of body text makes the row exactly 48. A one-line row leading with a 24 icon takes 12 instead (24 + 2 × 12 = 48), so one-line rows with and without an icon are the same height; a row with a value beneath its label is taller than the icon and keeps 14 |
-| 16 | `Spacing.L` | `Spacing.l` | A card's padding; the gap between a screen's sections; a screen's top inset; a snackbar's horizontal padding |
-| 20 | `SCREEN_GUTTER` | — | **The screen gutter only** (start and end of every scrolling screen, the top bar's title, back arrow and switcher, and a snackbar's sides) |
+| 16 | `Spacing.L` | `Spacing.l` | A card's padding; the gap between a screen's sections; a screen's top inset (the Check-In screen's date row included); a snackbar's horizontal padding; the gate card's distance above the navigation bar's inset, and the dismiss control's below the status bar's |
+| 20 | `SCREEN_GUTTER` | — | **The screen gutter only** (start and end of every scrolling screen, the top bar's title, back arrow and switcher, a snackbar's sides, and the gate's card and dismiss control from the screen's sides) |
 | 24 | `Spacing.Xl` | `Spacing.xl` | Full-screen messages and empty states; a donut beside its legend; the Privacy screen's claims; the habit editor sheet's action row below its reminder rows |
 | 32 | `Spacing.Xxl` | `Spacing.xxl` | A full-screen message's own padding; the celebration's padding |
-| 48 | — | — | The gate card's distance from the bottom edge |
+| 48 | — | — | The check-out celebration's dismiss hint, above the navigation bar's inset (`DISMISS_HINT_BOTTOM_GAP`) |
 
 - **Every gap, padding and inset is a step or a role token, read by name.** On Android `Spacing` lives in `ui/components/DesignTokens.kt`, and `SpacingLiteralsTest` fails on a spacing `dp` literal anywhere else under `ui/` (inside `padding`, `PaddingValues`, `spacedBy`, a `Spacer`'s size, or a `val` declared as one). A constant naming a role in a screen's own arithmetic is defined as a step (`= Spacing.L`). Strokes and corners are not spacing, and nor are sizes.
 - **A card ending in a 48 text target trims the overhang** (`SectionCard`'s `endsWithTarget`): its bottom padding is 16 less the target's 14 inner padding, so the text ends 16 from the card's edge, as it starts.
@@ -197,7 +197,7 @@ A 4-point scale. Three values sit off it, each with one job.
 |---|---|---|
 | `minTouchTarget` | 48 | Every tappable thing's minimum, reached with `heightIn(min = …)` / `.frame(minHeight:)`, applied **outside** any visual inset |
 | Check-In action | 64 | `ACTION_HEIGHT`, the one button labelled in Action label |
-| Button, full-screen | 56 | Spark's `ButtonSize.Large` (`FullScreenAction`), the action pinned below a full-screen surface |
+| Button, full-screen | 56 | Spark's `ButtonSize.Large` (`FullScreenAction`), the action pinned below a full-screen surface: the tour, the naming step and the gate's messages (`GateMessageScreen`) |
 | Button, default | Spark's default size; iOS 48 (`minTouchTarget`) | Every action in content, such as the gate's fallback |
 | Icon | 24 | Spark's default (`IconSize.Medium`); every inline icon, icon buttons included (`AppIconButton`: the 24 glyph in the 48 target) |
 | Action icon | 28 | The Check-In button's icon |
@@ -207,7 +207,7 @@ A 4-point scale. Three values sit off it, each with one job.
 | Gauge mark | 150–200, compact 110 | `SessionTimer` (`MARK_MIN`/`MARK_MAX`/`COMPACT_MARK`) |
 | Celebration mark | 72 | `CheckOutCelebration` |
 | Gate mark | 88 | The presence check's settled mark |
-| Session list, max | 180 | The Check-In screen's expanded list |
+| Session list, max | 180 | The Check-In screen's expanded list, its 8 gap below the pill included: four 40 tiles whole, a fifth scrolling into view |
 | Duration column | 60, up to 120 | `SessionIntervalRow`, scaled with font scale |
 | Width cap | `ConstrainedContent` | Large screens |
 | Switcher name, max | 160 | `SWITCHER_NAME_MAX`: the top-bar switcher's name ellipsizes past it, leaving room for a tab title |
@@ -275,6 +275,10 @@ Shared surfaces (Android; iOS's form follows each row where it differs):
 | Icon button (`AppIconButton`) | A clickable 48 box with an unbounded ripple | The 24 icon in `onSurface` (at `disabled` when off) centred in the 48 target; every icon button: the back arrow, the month steppers' arrows, a sheet's gear, the gate's dismiss |
 | Top bar | Spark's `TopAppBar` | Start-aligned; a tab's title, the back arrow's glyph and the switcher's end each 20 from the edge, the gutter of the content below |
 | Action row (`ActionRow`) | A clickable row, usually a `RowGroup` tile | The label in `body2`, an optional value beneath in `caption` and `onBackgroundVariant`; vertical padding 14, or 12 for a one-line row leading with a 24 icon. Disabled, the label and icons draw at `disabled` and the value stays at full muted strength, since it is read |
+| Sessions pill and ledger (Check-In) | A `Surface` pill on `backgroundVariant`, `extraLarge`, 48 minimum; opened, an untitled `RowGroup` | The pill's label in `body2`, its chevron 8 after it. 8 below the pill, a tile per session: the `SessionIntervalRow` 16 in from the tile's sides (`LocalRowInset`) with 8 above and below it, beyond the row's own 4, so one caption line makes a 40 tile; the group scrolls inside the 180 cap |
+| Check-out celebration (`CheckOutCelebration`) | The full-screen message's rhythm on `background` | The 72 mark; 24 to the heading, the habit's name (`body2` highlight, muted) 8 above the title (`headlineSmall`); 16 to the figure (`celebrationFigure`, `main`), its day line (`body2`, muted) 4 below as its label; 32 padding; the dismiss hint (`caption` highlight, muted) 48 above the navigation bar's inset |
+| Gate message (`GateMessageScreen`) | `FullScreenMessage` over a pinned action, inside the safe-drawing insets | The message scrolls above; **Not now** a `Button.Ghost`, centred, 24 above a `FullScreenAction` (Primary, 56, full width), as the tour's standalone widget page stands its way out over its action |
+| Gate card and dismiss (`PresenceCheckScreen`) | `overlayPanel` panels in the dark scheme | The card `large`, 20 from the screen's sides and 16 above the navigation bar's inset, 16 padding, its lines 12 apart; the dismiss disc `full`, 20 from the start and 16 below the status bar; the status scrim (under *Camera overlay*) behind the status bar |
 | Hero icon | `MessageIcon`, `EmptyState` | 56, bare. Ink (`main`) for the brand mark and above every `FullScreenMessage`; `onBackgroundVariant` in an inline `EmptyState`, which spaces icon, title and message 12 and 4 (a `FullScreenMessage`, which owns the screen, spaces them 24 and 16) |
 
 Habit switching and management (Android; iOS's form follows each row):
@@ -372,3 +376,8 @@ Android ahead of iOS after the v5.0 polish's shared-component change; the iOS pa
 - **All time stepper**: iOS's all-time scope does not yet hide the month arrows and state "Since …" as the label, and still shows a **Tracking since** row in the stats card, which Android dropped as a repeat of the label.
 - **Licence direction**: iOS's Licences copyright lines and full texts are not yet verified left to right on an Arabic page.
 - **Taken time**: iOS's editor draws a taken reminder time as a row inside the reminder section (`ReminderFields`), not below the group on paper.
+- **Gate status scrim**: iOS's gate does not yet draw the `overlayDim` band behind the status bar or hold its icons light in both themes.
+- **Gate card and dismiss**: iOS's gate card and close control are not yet 20 from the screen's sides, nor the card 16 above the bottom safe area.
+- **Gate message**: iOS's camera-recovery screen does not yet stand its way out over a pinned 56 full-width primary.
+- **Check-In sessions**: iOS's opened session list is not yet a group of tiles 8 below the pill, and its first line is not yet verified 16 below the bar like the other tabs'.
+- **Celebration rhythm**: iOS's check-out celebration does not yet space mark, heading, figure and day line 24 / 8 / 16 / 4, nor its dismiss hint 48 above the bottom safe area.
