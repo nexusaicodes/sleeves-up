@@ -78,7 +78,8 @@ internal fun SessionIntervalRow(session: CheckInSession) {
     ) {
         Text(
             text = range,
-            // Tabular so the clock times stack into a column instead of shifting per digit width.
+            // Tabular so no digit's width shifts the range; rows stack into a column when their
+            // hours have the same number of digits (an unpadded hour moves a 10:xx row along).
             style = SparkTheme.typography.caption.tabularFigures(),
             color = color,
             maxLines = 1,
