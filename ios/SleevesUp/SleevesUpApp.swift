@@ -90,7 +90,7 @@ struct SleevesUpApp: App {
                         }
                     }
                 } else if openFailed {
-                    Text("Sleeves Up couldn't open its record.").padding()
+                    Text("Sleeves Up couldn't open its record.").padding(Spacing.l)
                 }
             }
             .font(AppFont.bodyMedium)

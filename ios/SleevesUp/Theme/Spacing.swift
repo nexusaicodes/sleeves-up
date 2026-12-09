@@ -1,0 +1,49 @@
+import SwiftUI
+
+/// `docs/design-system.md`'s spacing: a 4-point scale and three role values off it, each with one
+/// job. Every gap, padding and inset reads one of these by name; a value not here is a question for
+/// the design system, not a literal at a call site. Sizes, strokes and corners are not spacing.
+enum Spacing {
+    /// The calendar's cell inset and today-marker gap; the gap between grouped tiles.
+    static let xxs: CGFloat = 2
+    /// Tight gaps: a label under a figure, between dots.
+    static let xs: CGFloat = 4
+    /// A screen's bottom inset; a caption's gap; an icon or dot beside its label.
+    static let s: CGFloat = 8
+    /// A card's content gap; an icon beside a title; a toast's vertical padding.
+    static let m: CGFloat = 12
+    /// A card's padding; the gap between a screen's sections; a screen's top inset.
+    static let l: CGFloat = 16
+    /// Full-screen messages and empty states; a donut beside its legend.
+    static let xl: CGFloat = 24
+    /// A full-screen message's own padding; the celebration's padding.
+    static let xxl: CGFloat = 32
+
+    /// The screen gutter only: the sides of every screen, a toast's sides, and the gate's card and
+    /// dismiss control from the screen's sides.
+    static let gutter: CGFloat = 20
+    /// A tappable row's vertical padding: one line of body text makes the row exactly 48.
+    static let rowVertical: CGFloat = 14
+    /// The check-out celebration's dismiss hint, above the bottom safe area.
+    static let dismissHintBottom: CGFloat = 48
+}
+
+/// `docs/design-system.md`'s sizes that more than one screen reads.
+enum Size {
+    /// Every tappable thing's minimum.
+    static let minTouchTarget: CGFloat = 48
+    /// Every inline icon, an icon button's glyph included.
+    static let icon: CGFloat = 24
+    /// A hero icon: the welcome tour's, an empty state's.
+    static let heroIcon: CGFloat = 56
+}
+
+extension View {
+    /// A scrolling screen's content padding, Android's `screenContentPadding`: the gutter at the
+    /// sides, 16 below the top bar and 8 above the bottom one.
+    func screenPadding() -> some View {
+        padding(.horizontal, Spacing.gutter)
+            .padding(.top, Spacing.l)
+            .padding(.bottom, Spacing.s)
+    }
+}

@@ -1,15 +1,20 @@
 import SwiftUI
 
 /// The app's buttons, Spark's rebranded set: `primary` is ink (one per screen), `secondary` brass,
-/// `tertiary` outlined and `ghost` text alone. Each keeps a 48-point target whatever it looks like.
-/// None is ever red: an action is coloured by what it does, never by an outcome.
+/// `tertiary` outlined and `ghost` text alone, every label in Label (`labelLarge`). Each keeps a
+/// 48-point target whatever it looks like: `height` is 56 for the action pinned below a full-screen
+/// page (`primary`) and 48 in content. None is ever red: an action is coloured by what it does,
+/// never by an outcome.
 struct AppButtonStyle: ButtonStyle {
 
     enum Kind { case primary, secondary, tertiary, ghost }
 
     var kind: Kind = .primary
-    var height: CGFloat = 56
-    var font: Font = AppFont.titleMedium
+    var height: CGFloat = Self.fullScreenHeight
+    var font: Font = AppFont.labelLarge
+
+    /// The design system's full-screen button: the tour's, the naming step's.
+    static let fullScreenHeight: CGFloat = 56
 
     @Environment(\.isEnabled) private var isEnabled
 
@@ -18,8 +23,8 @@ struct AppButtonStyle: ButtonStyle {
             .font(font)
             .lineLimit(2)
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 24)
-            .frame(minHeight: kind == .ghost ? 48 : height)
+            .padding(.horizontal, Spacing.xl)
+            .frame(minHeight: kind == .ghost ? Size.minTouchTarget : height)
             .foregroundStyle(labelColor)
             .background(fill, in: Capsule())
             .overlay {
@@ -48,11 +53,14 @@ struct AppButtonStyle: ButtonStyle {
 extension ButtonStyle where Self == AppButtonStyle {
     static var primary: AppButtonStyle { AppButtonStyle(kind: .primary) }
     static var secondary: AppButtonStyle { AppButtonStyle(kind: .secondary) }
-    static var tertiary: AppButtonStyle { AppButtonStyle(kind: .tertiary) }
-    static var ghost: AppButtonStyle { AppButtonStyle(kind: .ghost, font: AppFont.labelLarge) }
+    static var tertiary: AppButtonStyle { AppButtonStyle(kind: .tertiary, height: Size.minTouchTarget) }
+    static var ghost: AppButtonStyle { AppButtonStyle(kind: .ghost) }
 }
 
-/// A transient notice drawn over a screen: Android's snackbar, ink under paper.
+/// A transient notice drawn over a screen, Android's `AppSnackbar`: the page's inverse (ink filled,
+/// paper text, which swap in dark), `Corner.surface`, no border, icon or shadow, the screen's width
+/// inside the gutter and 8 above whatever sits below it. The message is start-aligned, 16 in from the
+/// sides and 12 from top and bottom, in a row at least 48 tall.
 struct Toast: View {
     let text: String
 
@@ -60,9 +68,12 @@ struct Toast: View {
         Text(text)
             .font(AppFont.bodyMedium)
             .foregroundStyle(Palette.paper)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, Spacing.l)
+            .padding(.vertical, Spacing.m)
+            .frame(maxWidth: .infinity, minHeight: Size.minTouchTarget, alignment: .leading)
             .background(Palette.ink, in: RoundedRectangle(cornerRadius: Corner.surface))
-            .padding()
+            .padding(.horizontal, Spacing.gutter)
+            .padding(.bottom, Spacing.s)
+            .readableWidth()
     }
 }

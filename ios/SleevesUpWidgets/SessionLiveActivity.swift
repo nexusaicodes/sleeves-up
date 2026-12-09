@@ -93,7 +93,7 @@ private struct SessionClock: View {
 /// The activity's copy, Android's timer notification strings in the app's language.
 enum SessionActivityText {
     static func title(_ habitName: String?) -> String {
-        habitName.map { String(app: "Checked In: \($0)") } ?? String(app: "Checked In")
+        habitName.map { String(app: "\($0): checked in") } ?? String(app: "Checked in")
     }
 
     static var checkOut: String { String(app: "Check Out") }

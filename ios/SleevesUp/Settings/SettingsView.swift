@@ -56,13 +56,13 @@ struct SettingsView: View {
                 } header: {
                     SectionHeader("About")
                 } footer: {
-                    VStack(spacing: 2) {
+                    VStack(spacing: Spacing.xxs) {
                         Text(verbatim: "Sleeves Up").font(AppFont.bodyMediumEmphasis)
                         Text(verbatim: "Nexus AI Technology Labs").font(AppFont.bodySmall)
                     }
                     .foregroundStyle(Palette.inkMuted)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 24)
+                    .padding(.top, Spacing.xl)
                 }
                 .rowOnPaper()
             }

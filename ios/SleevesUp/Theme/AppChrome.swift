@@ -212,9 +212,22 @@ struct DisclosureChevron: View {
 }
 
 /// Corner radii, Spark's shape scale: a raised surface holding content (cards, toasts, the gate's
-/// panel), a calendar day cell, and a chart bar's top corners.
+/// panel, a group of tiles' outer corners), a calendar day cell, and a chart bar's top corners and a
+/// group's inner ones.
 enum Corner {
     static let surface: CGFloat = 16
     static let cell: CGFloat = 8
     static let chartBar: CGFloat = 4
+    static let tileInner: CGFloat = 4
+
+    /// One tile of a group drawn outside a `List`, Android's `RowGroup`: the group's outer corners
+    /// `surface`, its inner ones `tileInner`, so the tiles 2 apart read as one group.
+    static func tile(first: Bool, last: Bool) -> UnevenRoundedRectangle {
+        UnevenRoundedRectangle(cornerRadii: RectangleCornerRadii(
+            topLeading: first ? surface : tileInner,
+            bottomLeading: last ? surface : tileInner,
+            bottomTrailing: last ? surface : tileInner,
+            topTrailing: first ? surface : tileInner
+        ))
+    }
 }

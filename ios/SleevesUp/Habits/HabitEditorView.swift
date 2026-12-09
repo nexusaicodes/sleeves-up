@@ -22,7 +22,7 @@ struct HabitNameField: View {
     private var shownProblem: NameProblem? { showProblem ? problem : nil }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
             field
                 .textInputAutocapitalization(.sentences)
                 .focused($focused)
@@ -34,7 +34,7 @@ struct HabitNameField: View {
                 Text(HabitText.problem(shownProblem))
                     .font(AppFont.bodySmall)
                     .foregroundStyle(Palette.vermilion)
-                    .padding(.horizontal, titled ? 16 : 0)
+                    .padding(.horizontal, titled ? Spacing.l : 0)
             }
         }
     }
@@ -46,7 +46,7 @@ struct HabitNameField: View {
                 .font(AppFont.headlineSmall)
                 .foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.center)
-                .padding(16)
+                .padding(Spacing.l)
                 .overlay(alignment: .bottom) {
                     Rectangle().fill(ruleColor).frame(height: focused || shownProblem != nil ? 2 : 1)
                 }
@@ -132,11 +132,17 @@ struct HabitEditorView: View {
                 Section {
                     ReminderFields(
                         on: $reminderOn, minute: $reminderMinute, snoozeMinutes: $snoozeMinutes,
-                        minuteProblem: minuteProblem(reminderMinute)
+                        minuteProblem: minuteProblem(reminderMinute), problemInline: false
                     )
                 } footer: {
-                    Text(ReminderText.ringsAgainNote(snoozeMinutes: snoozeMinutes))
-                        .font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
+                    // A taken time sits below the group on paper, where vermilion keeps 4.5:1.
+                    VStack(alignment: .leading, spacing: Spacing.s) {
+                        if let taken = minuteProblem(reminderMinute) {
+                            Text(verbatim: taken).foregroundStyle(Palette.vermilion)
+                        }
+                        Text(ReminderText.ringsAgainNote(snoozeMinutes: snoozeMinutes)).foregroundStyle(Palette.inkMuted)
+                    }
+                    .font(AppFont.bodySmall)
                 }
                 .rowOnPaper()
             }
@@ -157,23 +163,23 @@ struct HabitEditorView: View {
     /// in-place 48. A refused archive's reason sits as a caption directly above the row once Archive
     /// has been tapped.
     private var actionRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.s) {
             if archiveTapped, let refusal = archive?.refusal() {
                 Text(verbatim: refusal).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
             }
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.s) {
                 if let archive {
                     Button { archiveTap(archive) } label: { Label("Archive", systemImage: "archivebox") }
-                        .buttonStyle(AppButtonStyle(kind: .tertiary, height: 48, font: AppFont.labelLarge))
+                        .buttonStyle(.tertiary)
                 }
                 Spacer(minLength: 0)
                 Button(action: save) { Label("Save", systemImage: "checkmark") }
-                    .buttonStyle(AppButtonStyle(kind: .primary, height: 48, font: AppFont.labelLarge))
+                    .buttonStyle(AppButtonStyle(kind: .primary, height: Size.minTouchTarget))
                     .disabled(minuteProblem(reminderMinute) != nil)
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Spacing.gutter)
+        .padding(.vertical, Spacing.s)
         .background(Palette.paper.ignoresSafeArea(edges: .bottom))
     }
 
@@ -224,7 +230,7 @@ struct NameHabitView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: Spacing.l) {
             Spacer()
             Text("What are you showing up for?").font(AppFont.headlineSmall)
             HabitNameField(name: $name, showProblem: $showProblem, refused: $refused, titled: true) { typed in
@@ -245,7 +251,7 @@ struct NameHabitView: View {
             }
             .buttonStyle(.primary)
         }
-        .padding(24)
+        .padding(Spacing.xl)
         .readableWidth()
         .background(Palette.paper.ignoresSafeArea())
     }

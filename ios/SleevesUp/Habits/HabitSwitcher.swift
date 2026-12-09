@@ -89,7 +89,7 @@ private struct HabitSwitcher: ViewModifier {
 
     private var switcher: some View {
         Button(action: choose) {
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.s) {
                 Text(habits.selected.map(HabitText.name) ?? "").font(AppFont.titleLarge).lineLimit(1)
                 Image(systemName: habits.isLocked ? "lock.fill" : "arrow.left.arrow.right").font(AppFont.bodySmall)
             }

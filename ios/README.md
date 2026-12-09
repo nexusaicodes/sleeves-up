@@ -47,7 +47,8 @@ and the reasons for the defaults and file-timestamp reads.
   they fade while the preview dims, the brand mark settles where the idle frame sits with a success
   haptic, and the gate hands back after `CONFIRMATION_MS`. The confirmation runs in a
   view-scoped task, so dismissing the gate during it passes nothing. Everything over the preview
-  is in the night scheme on night paper at `Opacity.overlayPanel`, and the fallback is Android's
+  is in the night scheme on night paper at `Opacity.overlayPanel`, with a status scrim at
+  `Opacity.overlayDim` behind the status bar, whose symbols stay light in both appearances, and the fallback is Android's
   outlined button with the device's biometry symbol (a lock where the unlock is a passcode alone).
 - **`Notify/`**: notifications. `SessionReminders` schedules the open session's reminders two-hourly
   from check-in up to its own midnight (the shared `SessionSchedule.remindersAhead`), only the first
@@ -92,7 +93,9 @@ and the reasons for the defaults and file-timestamp reads.
   `project.yml` and registered in `UIAppFonts`. `BrandMark` draws the mark from the shared
   `BrandGridMotion`, still, settling or pulsing (the Check-In gauge), and honours Reduce Motion.
   `AppButtonStyle` is the primary (ink), secondary (brass), tertiary (outlined) and ghost set, and
-  `Toast` the snackbar. A text-size change while the app runs re-paints the bars already on screen
+  `Toast` the snackbar (the page's inverse). `Spacing` and `Size` name the design system's spacing
+  steps, role values and shared sizes, and `screenPadding()` is a scrolling screen's content padding;
+  `Corner`, `Opacity` and `Motion` hold its shapes, alphas and timings. A text-size change while the app runs re-paints the bars already on screen
   (`AppChrome.refreshLiveBars`), since UIKit's appearance proxies reach only new bars. The Check-In action is brass-fill to check in and ink to check out; nothing
   is ever red, and vermilion marks only errors (a name problem, a failed save or check-in). The
   app-wide tint is ink, which is cream on the dark theme, so a system control that draws white
@@ -143,9 +146,10 @@ and the reasons for the defaults and file-timestamp reads.
   (shaded for a completed session whatever it held, faded only outside the record, on the device's
   week start, its cells sized from the viewport between 48 and 80 points), and the tapped day's
   sessions.
-- **`Reports/`**: the Reports tab: the Month / All time choice over a month stepper, an empty state
-  for a scope holding no counted day, and six cards (The Numbers, Days Split, Daily Hours, Hours by
-  Month under all time, Start Times, Sessions Per Day). `ReportCharts` draws the line, bar and ring
+- **`Reports/`**: the Reports tab: the Month / All time choice over a month stepper (under all time
+  its arrows hidden and its label the span, "Since" the record's first day), an empty state for a
+  scope holding no counted day, and six cards (The Numbers, Days Split, Daily Hours, Hours by Month
+  under all time, Start Times, Sessions per Day). `ReportCharts` draws the line, bar and ring
   charts from the shared `ChartGeometry`, as Android's are drawn. The last card exports the
   screen's window and opens the share sheet.
 - **`Welcome/`**: first run, ordered by the shared `FirstRun.step`: the four-page welcome tour

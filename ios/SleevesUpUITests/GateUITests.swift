@@ -217,8 +217,11 @@ final class GateUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Next month"].isEnabled)
 
         app.buttons["All time"].tap()
-        XCTAssertTrue(app.staticTexts["All time"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["Previous month"].isEnabled, "no month to step under all time")
+        // The label is the span from the record's first day, or "All time" while it holds none.
+        let since = app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH 'Since '"))
+        XCTAssertTrue(since.waitForExistence(timeout: 3) || app.staticTexts["All time"].exists, "the span as the label")
+        let arrows = app.buttons.matching(NSPredicate(format: "label == 'Previous month' OR label == 'Next month'"))
+        XCTAssertTrue(arrows.allElementsBoundByIndex.allSatisfy { !$0.isHittable }, "no month to step under all time")
         attach(app, "reports-all-time")
 
         // With a counted day, the last card exports the window and opens the share sheet.

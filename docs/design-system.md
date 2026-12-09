@@ -178,14 +178,14 @@ A 4-point scale. Three values sit off it, each with one job.
 | 4 | `Spacing.Xs` | `Spacing.xs` | Tight gaps: a label under a figure, between dots |
 | 8 | `Spacing.S` | `Spacing.s` | A screen's bottom inset; a caption's gap; an icon or dot beside its label |
 | 12 | `Spacing.M` | `Spacing.m` | A card's content gap; the gauge-to-readout gap; an icon beside a title; a row's leading icon beside its label; a one-line tappable row's vertical padding when it leads with a 24 icon; a dialog choice's radio beside its label; a snackbar's vertical padding |
-| 14 | `ROW_VERTICAL_PADDING` | — | **A tappable row's vertical padding only**: one line of body text makes the row exactly 48. A one-line row leading with a 24 icon takes 12 instead (24 + 2 × 12 = 48), so one-line rows with and without an icon are the same height; a row with a value beneath its label is taller than the icon and keeps 14 |
+| 14 | `ROW_VERTICAL_PADDING` | `Spacing.rowVertical` | **A tappable row's vertical padding only**: one line of body text makes the row exactly 48. A one-line row leading with a 24 icon takes 12 instead (24 + 2 × 12 = 48), so one-line rows with and without an icon are the same height; a row with a value beneath its label is taller than the icon and keeps 14 |
 | 16 | `Spacing.L` | `Spacing.l` | A card's padding; the gap between a screen's sections; a screen's top inset (the Check-In screen's date row included); a snackbar's horizontal padding; the gate card's distance above the navigation bar's inset, and the dismiss control's below the status bar's |
-| 20 | `SCREEN_GUTTER` | — | **The screen gutter only** (start and end of every scrolling screen, the top bar's title, back arrow and switcher, a snackbar's sides, and the gate's card and dismiss control from the screen's sides) |
+| 20 | `SCREEN_GUTTER` | `Spacing.gutter` | **The screen gutter only** (start and end of every scrolling screen, the top bar's title, back arrow and switcher, a snackbar's sides, and the gate's card and dismiss control from the screen's sides) |
 | 24 | `Spacing.Xl` | `Spacing.xl` | Full-screen messages and empty states; a donut beside its legend; the Privacy screen's claims; the habit editor sheet's action row below its reminder rows |
 | 32 | `Spacing.Xxl` | `Spacing.xxl` | A full-screen message's own padding; the celebration's padding |
-| 48 | — | — | The check-out celebration's dismiss hint, above the navigation bar's inset (`DISMISS_HINT_BOTTOM_GAP`) |
+| 48 | `DISMISS_HINT_BOTTOM_GAP` | `Spacing.dismissHintBottom` | The check-out celebration's dismiss hint, above the navigation bar's inset |
 
-- **Every gap, padding and inset is a step or a role token, read by name.** On Android `Spacing` lives in `ui/components/DesignTokens.kt`, and `SpacingLiteralsTest` fails on a spacing `dp` literal anywhere else under `ui/` (inside `padding`, `PaddingValues`, `spacedBy`, a `Spacer`'s size, or a `val` declared as one). A constant naming a role in a screen's own arithmetic is defined as a step (`= Spacing.L`). Strokes and corners are not spacing, and nor are sizes.
+- **Every gap, padding and inset is a step or a role token, read by name.** On iOS `Spacing` (with the shared sizes, `Size`) lives in `ios/SleevesUp/Theme/Spacing.swift`; nothing scans for literals there, so review holds it. On Android `Spacing` lives in `ui/components/DesignTokens.kt`, and `SpacingLiteralsTest` fails on a spacing `dp` literal anywhere else under `ui/` (inside `padding`, `PaddingValues`, `spacedBy`, a `Spacer`'s size, or a `val` declared as one). A constant naming a role in a screen's own arithmetic is defined as a step (`= Spacing.L`). Strokes and corners are not spacing, and nor are sizes.
 - **A card ending in a 48 text target trims the overhang** (`SectionCard`'s `endsWithTarget`): its bottom padding is 16 less the target's 14 inner padding, so the text ends 16 from the card's edge, as it starts.
 
 - **A screen's content padding is one helper** (`screenContentPadding(innerPadding)` in `ui/components`; iOS `.screenPadding()`): 20 at the sides, the inset plus 16 at the top, the inset plus 8 at the bottom, sections 16 apart.
@@ -221,9 +221,9 @@ Spark's scale, on both apps:
 
 | Spark | Radius | iOS | Use |
 |---|---|---|---|
-| `extraSmall` | 4 | `Corner.chartBar` | A chart bar's top corners |
+| `extraSmall` | 4 | `Corner.chartBar`, `Corner.tileInner` | A chart bar's top corners; a group's inner tile corners |
 | `small` | 8 | `Corner.cell` | Calendar cells |
-| `medium` | 12 | — | Unused: a `RowGroup`'s tiles are `large` outside and `extraSmall` inside |
+| `medium` | 12 | — | Unused: a `RowGroup`'s tiles are `large` outside and `extraSmall` inside (iOS `Corner.tile`, where a group is drawn outside a `List`) |
 | `large` | 16 | `Corner.surface` | Cards, the gate card, dialogs, the snackbar |
 | `extraLarge` | 28 | — | The Check-In screen's sessions pill |
 | `full` | round | `Capsule`/`Circle` | Dots, swatches, pills, the dismiss control |
@@ -234,11 +234,11 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 
 | Token | Width | Use |
 |---|---|---|
-| `hairline` | 1 | A text field's border at rest, chart grid lines and baselines (the bar and line charts' foot, at `divider`) |
+| `hairline` | 1 | A text field's border at rest, chart grid lines and baselines (the bar and line charts' foot, at `divider`); iOS `ChartStroke.hairline` in the charts |
 | `emphasis` | 2 | A focused field, the calendar's selected-day ring, the line chart's line |
 | `bracket` | 4 | The viewfinder's brackets, over a 1.5 halo each side |
 | `donut` | 12 | The donut chart's ring |
-| `dash` | 4 on, 4 off | Dashed chart lines, in dp/pt on both apps |
+| `dash` | 4 on, 4 off | Dashed chart lines, in dp/pt on both apps (iOS `ChartStroke.dash`) |
 
 ## Motion
 
@@ -277,7 +277,7 @@ Shared surfaces (Android; iOS's form follows each row where it differs):
 | Action row (`ActionRow`) | A clickable row, usually a `RowGroup` tile | The label in `body2`, an optional value beneath in `caption` and `onBackgroundVariant`; vertical padding 14, or 12 for a one-line row leading with a 24 icon. Disabled, the label and icons draw at `disabled` and the value stays at full muted strength, since it is read |
 | Sessions pill and ledger (Check-In) | A `Surface` pill on `backgroundVariant`, `extraLarge`, 48 minimum; opened, an untitled `RowGroup` | The pill's label in `body2`, its chevron 8 after it. 8 below the pill, a tile per session: the `SessionIntervalRow` 16 in from the tile's sides (`LocalRowInset`) with 8 above and below it, beyond the row's own 4, so one caption line makes a 40 tile; the group scrolls inside the 200 cap |
 | Check-out celebration (`CheckOutCelebration`) | The full-screen message's rhythm on `background` | The 72 mark; 24 to the heading, the habit's name (`body2` highlight, muted) 8 above the title (`headlineSmall`); 16 to the figure (`celebrationFigure`, `main`), its day line (`body2`, muted) 4 below as its label; 32 padding; the dismiss hint (`caption` highlight, muted) 48 above the navigation bar's inset |
-| Gate message (`GateMessageScreen`) | `FullScreenMessage` over a pinned action, inside the safe-drawing insets | The message scrolls above; **Not now** a `Button.Ghost`, centred, 24 above a `FullScreenAction` (Primary, 56, full width), as the tour's standalone widget page stands its way out over its action |
+| Gate message (`GateMessageScreen`) | `FullScreenMessage` over a pinned action, inside the safe-drawing insets | The message scrolls above; **Not now** a `Button.Ghost`, centred, 24 above a `FullScreenAction` (Primary, 56, full width), as the tour's standalone widget page stands its way out over its action. iOS: none, since a camera the gate cannot use falls straight back to device unlock in the gate card |
 | Gate card and dismiss (`PresenceCheckScreen`) | `overlayPanel` panels in the dark scheme | The card `large`, 20 from the screen's sides and 16 above the navigation bar's inset, 16 padding, its lines centred and 12 apart; the dismiss disc `full`, 20 from the start and 16 below the status bar; the status scrim (under *Camera overlay*) behind the status bar |
 | Hero icon | `MessageIcon`, `EmptyState` | 56, bare. Ink (`main`) for the brand mark and above every `FullScreenMessage`; `onBackgroundVariant` in an inline `EmptyState`, which spaces icon, title and message 12 and 4 (a `FullScreenMessage`, which owns the screen, spaces them 24 and 16) |
 
@@ -361,24 +361,6 @@ Read at the 4.2.1 tag. These hold whatever the palette; the tables above already
 
 ## Open deviations
 
-Found by the design review of 2026-12-04 and agreed with the owner; each is fixed in `v5.0` and removed from this list by the change that fixes it. Until then, none is a precedent.
+Found by the design review of 2026-12-04 and the v5.0 polish audit of 2026-12-09, and agreed with the owner; each is fixed in `v5.0` and removed from this list by the change that fixes it. Until then, none is a precedent.
 
-Android ahead of iOS after the v5.0 polish's shared-component change; the iOS parity change removes each entry as it lands.
-
-- **Spacing names**: iOS has no `Spacing` scale yet; its values are literals.
-- **Icon buttons**: iOS's month arrows and the gate's close control still draw a glyph smaller than 24.
-- **Cards**: iOS's `ReportCard` title in ink and body muted, and its subtitle in `bodySmall`, are unverified.
-- **Snackbar**: iOS's `Toast` (`Theme/Buttons.swift`) is not yet the inverse ink-and-paper surface.
-- **Legend**: iOS's donut legend counts are not yet one end-aligned tabular column.
-- **Full-screen anchor**: iOS's welcome pages do not yet anchor their icon at 0.22 of the viewport.
-- **History's empty day**: iOS's selected day with no sessions is not yet the start-aligned date over one `bodyMedium` line.
-- **Charts**: iOS's bars (`ReportCharts.swift`) still round all four corners, and its line chart's hairline baseline at `divider` is unverified; its daily chart's one-day axis label and its subtitle without the average clause are not yet done.
-- **All time stepper**: iOS's all-time scope does not yet hide the month arrows and state "Since …" as the label, and still shows a **Tracking since** row in the stats card, which Android dropped as a repeat of the label.
-- **Licence direction**: iOS's Licences copyright lines and full texts are not yet verified left to right on an Arabic page.
-- **Taken time**: iOS's editor draws a taken reminder time as a row inside the reminder section (`ReminderFields`), not below the group on paper.
-- **Gate status scrim**: iOS's gate does not yet draw the `overlayDim` band behind the status bar or hold its icons light in both themes.
-- **Gate card and dismiss**: iOS's gate card and close control are not yet 20 from the screen's sides, nor the card 16 above the bottom safe area.
-- **Gate message**: iOS's camera-recovery screen does not yet stand its way out over a pinned 56 full-width primary.
-- **Check-In sessions**: iOS's opened session list is not yet a group of tiles 8 below the pill inside the 200 cap (it caps at 180), and its first line is not yet verified 16 below the bar like the other tabs'.
-- **Copy**: iOS's Live Activity and notification still read "Checked In" and "Checked In: <name>" rather than "Checked in" and "<name>: checked in"; its device-unlock reason is not yet the gate's title; its gate's timeout line does not yet name the screen lock when none is set; its Reports title is not yet **Sessions per Day**, and its language picker title is unverified against **App Language**. Its clocks already follow the device's 24-hour setting (`.shortened`).
-- **Celebration rhythm**: iOS's check-out celebration does not yet space mark, heading, figure and day line 24 / 8 / 16 / 4, nor its dismiss hint 48 above the bottom safe area.
+None open: the iOS parity change brought iOS level with every row above.

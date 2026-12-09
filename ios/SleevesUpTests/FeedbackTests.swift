@@ -30,4 +30,18 @@ final class FeedbackTests: XCTestCase {
             XCTAssertGreaterThan(text.count, 500, license.rawValue)
         }
     }
+
+    func testALicenceReflowsItsWrappedLinesAndKeepsItsParagraphs() {
+        let text = "PREAMBLE\nThe goals of the\nproject are these.\n\n   Second\n   paragraph.\n"
+        XCTAssertEqual(
+            LicenceReflow.reflow(text),
+            "PREAMBLE\nThe goals of the project are these.\n\nSecond paragraph."
+        )
+    }
+
+    func testCentredTitleLinesAndRulersKeepTheirOwnLines() {
+        let title = "                              Apache License\n                        Version 2.0, January 2004"
+        XCTAssertEqual(LicenceReflow.reflow(title), "Apache License\nVersion 2.0, January 2004")
+        XCTAssertEqual(LicenceReflow.reflow("Text above\n-----\nText below"), "Text above\n-----\nText below")
+    }
 }

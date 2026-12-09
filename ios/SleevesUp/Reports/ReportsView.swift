@@ -21,7 +21,7 @@ struct ReportsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: Spacing.l) {
                     scopeSelector
                     if reports.readFailed { Text(HistoryText.readFailed).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
                     if reports.loaded {
@@ -32,7 +32,7 @@ struct ReportsView: View {
                         }
                     }
                 }
-                .padding()
+                .screenPadding()
                 .readableWidth()
             }
             .background(Palette.paper.ignoresSafeArea())
@@ -51,10 +51,12 @@ struct ReportsView: View {
         }
     }
 
-    /// The only control on the screen. The stepper keeps its slot under all time rather than
-    /// vanishing, so the row does not reflow with the choice.
+    /// The only control on the screen. Under all time there is no month to step from, so the arrows
+    /// are hidden (drawn at nothing, inert and silent to VoiceOver) in the same 48-point row, and the
+    /// label states the span instead: "Since" the record's first day, or "All time" while it holds
+    /// none. The row keeps its height, so the cards below do not move when the choice changes.
     private var scopeSelector: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Spacing.s) {
             Picker("Scope", selection: Binding(
                 get: { reports.isAllTime },
                 set: { allTime in act { try allTime ? reports.selectAllTime() : reports.selectMonth() } }
@@ -66,29 +68,38 @@ struct ReportsView: View {
             HStack {
                 Button { act { try reports.previousMonth() } } label: { MonthArrow(systemName: "chevron.backward") }
                     .accessibilityLabel("Previous month")
-                    .disabled(reports.isAllTime)
+                    .hiddenArrow(reports.isAllTime)
                 Spacer()
-                Text(ReportText.scopeLabel(reports.scope)).font(AppFont.monthTitle).foregroundStyle(Palette.ink)
+                Text(scopeHeading).font(AppFont.monthTitle).foregroundStyle(Palette.ink)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { act { try reports.nextMonth() } } label: { MonthArrow(systemName: "chevron.forward") }
                     .accessibilityLabel("Next month")
                     .disabled(!reports.hasNextMonth)
+                    .hiddenArrow(reports.isAllTime)
             }
         }
     }
 
+    /// The stepper's label: the month, or under all time the span it covers.
+    private var scopeHeading: String {
+        guard reports.isAllTime, let start = reports.trackingStart else { return ReportText.scopeLabel(reports.scope) }
+        return ReportText.since(start)
+    }
+
     private var emptyScope: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
             Text("Nothing recorded here").font(AppFont.titleMedium).foregroundStyle(Palette.ink)
             Text(ReportText.emptyMessage(reports.scope)).foregroundStyle(Palette.inkMuted)
         }
-        .padding(.top, 24)
+        .padding(.top, Spacing.xl)
     }
 
     @ViewBuilder
     private func cards(_ figures: ReportFigures) -> some View {
-        NumbersCard(figures: figures, trackingStart: reports.isAllTime ? reports.trackingStart : nil)
+        NumbersCard(figures: figures)
         SplitCard(figures: figures)
         DailyHoursCard(figures: figures)
         // Two bars or more: one bar states nothing the total above has not already stated.
@@ -124,23 +135,27 @@ struct ReportsView: View {
     }
 }
 
-/// A titled card on raised paper, as Android's `ChartCard` and `SectionCard` are.
+/// A titled card on raised paper, as Android's `SectionCard` and `ChartCard` are: the title in
+/// ink, an optional subtitle muted under it, and the content `contentSpacing` below (12, or 16 in a
+/// chart card), its parts 8 apart and muted unless they say otherwise.
 private struct ReportCard<Content: View>: View {
 
     let title: LocalizedStringKey
     var subtitle: String?
+    var contentSpacing: CGFloat = Spacing.m
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: contentSpacing) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(AppFont.titleMedium).foregroundStyle(Palette.ink)
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle { Text(subtitle).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
             }
-            content
+            VStack(alignment: .leading, spacing: Spacing.s) { content }
+                .foregroundStyle(Palette.inkMuted)
         }
-        .padding(16)
+        .padding(Spacing.l)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.paper200, in: RoundedRectangle(cornerRadius: Corner.surface))
     }
@@ -154,7 +169,7 @@ private struct StatRow: View {
         HStack {
             Text(label).foregroundStyle(Palette.inkMuted)
             Spacer()
-            Text(value).monospacedDigit().foregroundStyle(Palette.ink)
+            Text(value).font(AppFont.bodyMediumEmphasis).monospacedDigit().foregroundStyle(Palette.ink)
         }
         .font(AppFont.bodyMedium)
         .accessibilityElement(children: .combine)
@@ -165,15 +180,14 @@ private struct StatRow: View {
 /// denominator to fill a ring against is the user's own best.
 private struct NumbersCard: View {
     let figures: ReportFigures
-    let trackingStart: Kotlinx_datetimeLocalDate?
 
+    // No start date here: the selector above states the span, a month's name or all time's "Since …".
     var body: some View {
         ReportCard(title: "The Numbers") {
-            if let trackingStart { StatRow(label: "Tracking since", value: ReportText.dateWithYear(trackingStart)) }
             StatRow(label: "Days tracked", value: ReportText.days(figures.totalDays))
             StatRow(label: "Showed up", value: ReportText.days(figures.showedUpDays))
             StatRow(label: "Missed", value: ReportText.days(figures.missedDays))
-            Rectangle().fill(Palette.outline.opacity(Opacity.divider)).frame(height: 1)
+            Rectangle().fill(Palette.outline.opacity(Opacity.divider)).frame(height: 1).padding(.vertical, Spacing.xs)
             StatRow(label: "Total hours", value: SessionText.short(figures.totalDurationMs))
             StatRow(label: "Total sessions", value: ReportText.sessions(figures.totalSessions))
             StatRow(label: "Hours per tracked day", value: SessionText.short(figures.avgDailyMs))
@@ -186,8 +200,8 @@ private struct SplitCard: View {
     let figures: ReportFigures
 
     var body: some View {
-        ReportCard(title: "Days Split") {
-            HStack(spacing: 24) {
+        ReportCard(title: "Days Split", contentSpacing: Spacing.l) {
+            HStack(spacing: Spacing.xl) {
                 DonutChartView(
                     values: [Int(figures.showedUpDays), Int(figures.missedDays)],
                     colors: [Palette.dayColor, Palette.outline],
@@ -208,15 +222,26 @@ private struct DailyHoursCard: View {
         let hours = figures.dailySeries.map { Float($0.durationMs) / Float(ReportText.msPerHour) }
         let average = hours.isEmpty ? 0 : hours.reduce(0, +) / Float(hours.count)
         let days = figures.dailySeries.count
-        ReportCard(title: "Daily Hours", subtitle: String(app: "\(days) days · dashed line = average")) {
+        // The subtitle names the dashed line only while there is one: an average of zero draws none,
+        // and a key to a line that is not there sends the eye looking for it.
+        let subtitle = average > 0 ? String(app: "\(days) days · dashed line = average") : ReportText.days(days)
+        ReportCard(title: "Daily Hours", subtitle: subtitle, contentSpacing: Spacing.l) {
             LineChartView(values: hours, reference: average, description: String(app: "Daily hours over \(days) days."))
                 .frame(height: 140)
             HStack {
-                Text(figures.dailySeries.first.map { ReportText.axisDay($0.date) } ?? "")
-                Spacer()
-                Text(figures.dailySeries.last.map { ReportText.axisDay($0.date) } ?? "")
+                if days == 1 {
+                    // One day is drawn as one centred dot, so it takes one centred label rather than
+                    // the same date at both ends of an axis that has no span.
+                    Spacer()
+                    Text(figures.dailySeries.first.map { ReportText.axisDay($0.date) } ?? "")
+                    Spacer()
+                } else {
+                    Text(figures.dailySeries.first.map { ReportText.axisDay($0.date) } ?? "")
+                    Spacer()
+                    Text(figures.dailySeries.last.map { ReportText.axisDay($0.date) } ?? "")
+                }
             }
-            .font(AppFont.labelSmall)
+            .font(AppFont.bodySmall)
             .foregroundStyle(Palette.inkMuted)
             .accessibilityHidden(true)
         }
@@ -236,7 +261,7 @@ private struct MonthlyHoursCard: View {
         let label = { (point: MonthPoint) in ReportText.axisMonth(point.month, multiYear: multiYear) }
         let spoken = series.map { String(app: "\(label($0)) \(SessionText.short($0.durationMs))") }
             .joined(separator: ReportText.listSeparator)
-        ReportCard(title: "Hours by Month") {
+        ReportCard(title: "Hours by Month", contentSpacing: Spacing.l) {
             BarChartView(
                 values: series.map { Float($0.durationMs) / Float(ReportText.msPerHour) },
                 description: String(app: "Hours by month: \(spoken)")
@@ -246,7 +271,7 @@ private struct MonthlyHoursCard: View {
                 if series.count <= monthLabelsUpTo {
                     HStack(spacing: 0) {
                         ForEach(Array(series.enumerated()), id: \.offset) { _, point in
-                            VStack(spacing: 2) {
+                            VStack(spacing: Spacing.xs) {
                                 Text(label(point))
                                 Text(SessionText.short(point.durationMs)).monospacedDigit()
                             }
@@ -261,7 +286,7 @@ private struct MonthlyHoursCard: View {
                     }
                 }
             }
-            .font(AppFont.labelSmall)
+            .font(AppFont.bodySmall)
             .foregroundStyle(Palette.inkMuted)
             .accessibilityHidden(true)
         }
@@ -274,7 +299,7 @@ private struct StartTimesCard: View {
     var body: some View {
         let counts = [StartBucket.morning, .afternoon, .evening].map { Int(figures.startBuckets[$0]?.int32Value ?? 0) }
         let spoken = counts.map(ReportText.sessions)
-        ReportCard(title: "Start Times") {
+        ReportCard(title: "Start Times", contentSpacing: Spacing.l) {
             SplitRow(
                 values: counts,
                 labels: [String(app: "Morning"), String(app: "Afternoon"), String(app: "Evening")],
@@ -291,7 +316,7 @@ private struct SessionsPerDayCard: View {
         let counts = [SessionBand.one, .two, .threePlus].map { Int(figures.sessionBands[$0]?.int32Value ?? 0) }
         let spoken = counts.map(ReportText.days)
         let average = ReportText.average(figures.avgSessionsPerDay)
-        ReportCard(title: "Sessions Per Day") {
+        ReportCard(title: "Sessions per Day", contentSpacing: Spacing.l) {
             SplitRow(
                 values: counts,
                 labels: [ReportText.sessions(1), ReportText.sessions(2), String(app: "3 or more")],
@@ -311,26 +336,36 @@ private struct SplitRow: View {
     private let hues = Palette.descriptiveHues
 
     var body: some View {
-        HStack(spacing: 24) {
+        HStack(spacing: Spacing.xl) {
             DonutChartView(values: values, colors: hues, emptyColor: Palette.outline, description: description)
             Legend(colors: hues, labels: labels, values: values)
         }
     }
 }
 
+/// The ring's key: a dot, the label muted, and the count in ink. The label takes what the count
+/// leaves and wraps into it, so the counts end at one edge in tabular figures, one column.
 private struct Legend: View {
     let colors: [Color]
     let labels: [String]
     let values: [Int]
 
+    /// The design system's dot.
+    private static let dot: CGFloat = 8
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.s) {
             ForEach(labels.indices, id: \.self) { index in
-                HStack(spacing: 8) {
-                    Circle().fill(colors[index]).frame(width: 8, height: 8)
+                HStack(spacing: Spacing.s) {
+                    Circle().fill(colors[index]).frame(width: Self.dot, height: Self.dot)
                     Text(labels[index]).foregroundStyle(Palette.inkMuted)
-                    Spacer(minLength: 8)
-                    Text(verbatim: "\(values[index])").monospacedDigit().foregroundStyle(Palette.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(verbatim: "\(values[index])")
+                        .font(AppFont.bodyMediumEmphasis)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize()
+                        .foregroundStyle(Palette.ink)
                 }
                 .font(AppFont.bodyMedium)
             }

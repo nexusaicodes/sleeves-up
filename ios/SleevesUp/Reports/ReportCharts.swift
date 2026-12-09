@@ -7,7 +7,7 @@ import SwiftUI
 /// mirrors under a right-to-left language.
 
 /// Daily hours as a line over one flat fill, with an optional dashed reference line (the window's
-/// own mean, never a target).
+/// own mean, never a target), standing on the same hairline baseline as the bar chart.
 struct LineChartView: View {
 
     let values: [Float]
@@ -21,9 +21,16 @@ struct LineChartView: View {
             guard !values.isEmpty else { return }
             let ceiling = ChartGeometry.shared.niceMaxY(rawMax: max(values.max() ?? 0, reference ?? 0))
             // The stroke is centred on the path, so a value on the floor would lose half its width
-            // to the edge and an all-zero window would read as a blank chart. Inset by a full stroke.
-            let plotHeight = max(size.height - stroke, 0)
+            // to the edge and an all-zero window would read as a blank chart. Inset by a full stroke,
+            // and lift the plot's floor above the baseline rule, so a stretch of zero days runs just
+            // above the rule and the chart's foot is always the rule, never the line.
+            let rule = ChartStroke.hairline
+            let plotHeight = max(size.height - stroke - rule, 0)
             let plotTop = stroke / 2
+            context.fill(
+                Path(CGRect(x: 0, y: size.height - rule, width: size.width, height: rule)),
+                with: .color(Palette.outline.opacity(Opacity.divider))
+            )
             let points = ChartGeometry.shared.linePoints(
                 values: values.map { KotlinFloat(value: $0) },
                 width: Float(size.width),
@@ -36,7 +43,10 @@ struct LineChartView: View {
                 var line = Path()
                 line.move(to: CGPoint(x: 0, y: y))
                 line.addLine(to: CGPoint(x: size.width, y: y))
-                context.stroke(line, with: .color(Palette.outline), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                context.stroke(
+                line, with: .color(Palette.outline),
+                style: StrokeStyle(lineWidth: ChartStroke.hairline, dash: [ChartStroke.dash, ChartStroke.dash])
+            )
             }
             // A single reading has no segment to stroke, so it is a dot.
             if points.count == 1 {
@@ -63,7 +73,8 @@ struct LineChartView: View {
 }
 
 /// Hours by month. The baseline rule is always drawn, so an all-zero record reads as a row of zeros
-/// rather than a failed chart; a zero-height bar is skipped rather than drawn as a sliver.
+/// rather than a failed chart; a zero-height bar is skipped rather than drawn as a sliver. A bar
+/// rounds its top corners only, its foot square on the rule.
 struct BarChartView: View {
 
     let values: [Float]
@@ -73,9 +84,12 @@ struct BarChartView: View {
         Canvas { context, size in
             guard !values.isEmpty else { return }
             let ceiling = ChartGeometry.shared.niceMaxY(rawMax: values.max() ?? 0)
-            let rule: CGFloat = 1
+            let rule = ChartStroke.hairline
             let plotHeight = max(size.height - rule, 0)
-            context.fill(Path(CGRect(x: 0, y: plotHeight, width: size.width, height: rule)), with: .color(Palette.outline))
+            context.fill(
+                Path(CGRect(x: 0, y: plotHeight, width: size.width, height: rule)),
+                with: .color(Palette.outline.opacity(Opacity.divider))
+            )
             let bars = ChartGeometry.shared.barRects(
                 values: values.map { KotlinFloat(value: $0) },
                 width: Float(size.width),
@@ -88,7 +102,8 @@ struct BarChartView: View {
                     x: CGFloat(bar.left), y: CGFloat(bar.top),
                     width: CGFloat(bar.right - bar.left), height: CGFloat(bar.bottom - bar.top)
                 )
-                context.fill(Path(roundedRect: rect, cornerRadius: Corner.chartBar), with: .color(Palette.ink))
+                let corners = RectangleCornerRadii(topLeading: Corner.chartBar, topTrailing: Corner.chartBar)
+                context.fill(UnevenRoundedRectangle(cornerRadii: corners).path(in: rect), with: .color(Palette.ink))
             }
         }
         .flipsForRightToLeftLayoutDirection(true)
@@ -144,4 +159,11 @@ struct DonutChartView: View {
         .accessibilityElement()
         .accessibilityLabel(description)
     }
+}
+
+/// `docs/design-system.md`'s strokes for the charts: the hairline every baseline and reference line
+/// is drawn in, and the dash's on and off length.
+enum ChartStroke {
+    static let hairline: CGFloat = 1
+    static let dash: CGFloat = 4
 }
