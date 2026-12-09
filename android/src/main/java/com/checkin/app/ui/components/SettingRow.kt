@@ -50,14 +50,19 @@ fun SettingRow(
     ) {
         Icon(sparkIcon = icon, contentDescription = null, tint = SparkTheme.colors.onSurface)
         Spacer(modifier = Modifier.width(Spacing.M))
-        Text(text = label, style = SparkTheme.typography.body2, modifier = Modifier.weight(1f))
-        if (value != null) {
+        // The label is measured first, at its own width, and the value takes what is left: the value
+        // wraps before the label does. With no value the label takes the row.
+        if (value == null) {
+            Text(text = label, style = SparkTheme.typography.body2, modifier = Modifier.weight(1f))
+        } else {
+            Text(text = label, style = SparkTheme.typography.body2)
             Spacer(modifier = Modifier.width(Spacing.M))
             Text(
                 text = value,
                 style = SparkTheme.typography.body2,
                 color = SparkTheme.colors.onBackgroundVariant,
                 textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
             )
         }
     }

@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextDirection
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Tertiary
@@ -106,15 +107,17 @@ fun LicensesScreen(innerPadding: PaddingValues) {
         items(OPEN_SOURCE_LIBRARIES) { library ->
             // Every card ends in its links' 48 targets, so its bottom padding gives up their overhang.
             SectionCard(title = library.name, endsWithTarget = true) {
-                // Maven coordinates are code, so they take monospace, the app's one code face.
+                // Maven coordinates are code, so they take monospace, the app's one code face. They and
+                // the copyright line are Latin text in either language, so each is isolated left to right
+                // and keeps its order ("androidx.*", a closing full stop) on an Arabic page.
                 Text(
-                    text = library.coordinates,
+                    text = isolatedLtr(library.coordinates),
                     style = SparkTheme.typography.caption,
                     fontFamily = FontFamily.Monospace,
                     color = SparkTheme.colors.onBackgroundVariant,
                 )
                 Text(
-                    text = library.copyright,
+                    text = isolatedLtr(library.copyright),
                     style = SparkTheme.typography.caption,
                     color = SparkTheme.colors.onBackgroundVariant,
                 )
@@ -165,8 +168,14 @@ fun LicensesScreen(innerPadding: PaddingValues) {
                 }
             }
             if (open) {
+                // The licence texts are English documents in either language, so they read left to right,
+                // each paragraph the list's full width so a one-line paragraph sits at the left edge too.
                 items(paragraphs[license.name].orEmpty()) { paragraph ->
-                    Text(text = paragraph, style = SparkTheme.typography.caption)
+                    Text(
+                        text = paragraph,
+                        style = SparkTheme.typography.caption.copy(textDirection = TextDirection.Ltr),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
@@ -222,15 +231,21 @@ private const val CENTRED_INDENT = 12
 
 /**
  * One paragraph of a licence's shipped text, its hard wraps undone so it flows to the screen's width in
- * the body face. Wrapped lines join with a space; a line with no lower-case letter (a heading such as
- * `PREAMBLE`, or a ruler of dashes) or one indented [CENTRED_INDENT] or more (a centred title line)
- * keeps its own line, so the text's structure survives the reflow. Every word is kept: only the line
- * breaks and the indentation around them change.
+ * the body face. Wrapped lines join with a space. A line keeps its own line when it is a ruler (no
+ * letter at all), a centred title line (indented [CENTRED_INDENT] or more), or a heading: the
+ * paragraph's first line, with no lower-case letter, under half as long as the paragraph's longest line
+ * (OFL's `PREAMBLE` and `DISCLAIMER`). A warranty paragraph set wholly in capitals runs to the wrap
+ * column, so it reflows like any other. Every word is kept: only the line breaks and the indentation
+ * around them change.
  */
 internal fun reflowParagraph(paragraph: String): String {
     val lines = paragraph.lines().filter(String::isNotBlank)
-    val alone = lines.map { raw ->
-        raw.none(Char::isLowerCase) || raw.length - raw.trimStart().length >= CENTRED_INDENT
+    val longest = lines.maxOfOrNull { it.trim().length } ?: 0
+    val alone = lines.mapIndexed { index, raw ->
+        val text = raw.trim()
+        text.none(Char::isLetter) ||
+            raw.length - raw.trimStart().length >= CENTRED_INDENT ||
+            (index == 0 && text.none(Char::isLowerCase) && text.length * 2 < longest)
     }
     return buildString {
         lines.forEachIndexed { index, raw ->
@@ -239,3 +254,9 @@ internal fun reflowParagraph(paragraph: String): String {
         }
     }
 }
+
+/**
+ * [text] inside a left-to-right isolate (U+2066 … U+2069): its own characters keep left-to-right order
+ * while the paragraph around it stays in the page's direction and alignment.
+ */
+internal fun isolatedLtr(text: String): String = "\u2066$text\u2069"

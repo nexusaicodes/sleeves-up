@@ -165,7 +165,7 @@ Two bundled typefaces split by reading size: **Outfit** for display, headline an
 
 - **Emphasis in body and caption text is the Medium weight** (Spark's `.highlight`; iOS's `…Emphasis`), never SemiBold or Bold. The one Bold body text is the calendar's today number, since today and other days share ink and weight is half of what marks it.
 - **Ticking and stacked figures are tabular**: `tabularFigures()` (Android), `.monospacedDigit()` (iOS). Outfit's `1` is half the width of its `0`.
-- **Monospace is the one code face**, and code is the only thing it sets: the Licences screen's Maven coordinates (`FontFamily.Monospace`). A licence's full text is prose, reflowed into `caption` Manrope.
+- **Monospace is the one code face**, and code is the only thing it sets: the Licences screen's Maven coordinates (`FontFamily.Monospace`). A licence's full text is prose, reflowed into `caption` Manrope. Licence text is Latin in both languages: the full text is set left to right, and the coordinates and copyright lines are isolated left to right inside the page's direction, so an Arabic page keeps their order (`androidx.*`, a closing full stop).
 - **The widget and the Live Activity draw the system face** (Android `sans-serif-medium`, iOS's text styles), deliberately: neither extension bundles the app's fonts.
 
 ## Spacing
@@ -294,7 +294,7 @@ Settings and About (Android; iOS's form follows each row):
 
 | Component | Built from | Tokens |
 |---|---|---|
-| Value row (`SettingRow`) | A clickable one-line row, a `RowGroup` tile | A setting with a value: its 24 icon in `onSurface`, 12 before its label in `body2` at the start, the current value in `body2` and `onBackgroundVariant` at the end, 12 above and below, 48 minimum; a tap opens its picker in place, so no trailing icon. The editor sheet's Reminder and Rings again, Settings' App language. iOS: a `Picker` or `DatePicker` row, value trailing |
+| Value row (`SettingRow`) | A clickable one-line row, a `RowGroup` tile | A setting with a value: its 24 icon in `onSurface`, 12 before its label in `body2` at the start, the current value in `body2` and `onBackgroundVariant` at the end, 12 above and below, 48 minimum, growing with the font scale; the label keeps its line and the value wraps, end-aligned. A tap opens its picker in place, so no trailing icon. The editor sheet's Reminder and Rings again, Settings' App language. iOS: a `Picker` or `DatePicker` row, value trailing |
 | Licence link | A clickable row in a licence card, the card's links in a `FlowRow` 16 apart | The licence's name in `body2` emphasis and `main`, no underline, then `AppIcons.OpenElsewhere` 24 in `onBackgroundVariant` 8 after it, the mark every row leaving the app carries; 48 minimum, so the card takes `endsWithTarget`. iOS: a `NavigationLink` to the text |
 | Privacy claim | A row in the Privacy screen's card, claims 24 apart | Its icon 24 in `main`, 12 before a title in `titleMedium` and ink over the mechanism in `body2` and `onBackgroundVariant`; read as one node. iOS: no Privacy screen |
 
@@ -370,4 +370,5 @@ Android ahead of iOS after the v5.0 polish's shared-component change; the iOS pa
 - **History's empty day**: iOS's selected day with no sessions is not yet the start-aligned date over one `bodyMedium` line.
 - **Charts**: iOS's bars (`ReportCharts.swift`) still round all four corners, and its line chart's hairline baseline at `divider` is unverified; its daily chart's one-day axis label and its subtitle without the average clause are not yet done.
 - **All time stepper**: iOS's all-time scope does not yet hide the month arrows and state "Since …" as the label, and still shows a **Tracking since** row in the stats card, which Android dropped as a repeat of the label.
+- **Licence direction**: iOS's Licences copyright lines and full texts are not yet verified left to right on an Arabic page.
 - **Taken time**: iOS's editor draws a taken reminder time as a row inside the reminder section (`ReminderFields`), not below the group on paper.

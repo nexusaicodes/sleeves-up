@@ -46,6 +46,34 @@ class LicensesScreenTest {
     }
 
     @Test
+    fun `a paragraph set in capitals reflows like any other`() {
+        assertEquals(
+            "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT " +
+                "NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, SOFTWARE.",
+            reflowParagraph(
+                "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n" +
+                    "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n" +
+                    "SOFTWARE.",
+            ),
+        )
+    }
+
+    @Test
+    fun `a heading in capitals keeps its own line above a paragraph in capitals`() {
+        assertEquals(
+            "DISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED",
+            reflowParagraph(
+                "DISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED",
+            ),
+        )
+    }
+
+    @Test
+    fun `latin text is wrapped in a left-to-right isolate`() {
+        assertEquals("\u2066androidx.*\u2069", isolatedLtr("androidx.*"))
+    }
+
+    @Test
     fun `every shipped word survives the reflow`() {
         listOf("apache_2_0", "mit", "ofl_1_1").forEach { name ->
             val text = File("src/main/res/raw/$name.txt").readText()
