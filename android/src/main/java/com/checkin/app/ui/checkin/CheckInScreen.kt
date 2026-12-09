@@ -285,9 +285,10 @@ private val TEXT_CONTENT_HEIGHT = 116.dp
 /**
  * The most an expanded list may claim, its [Spacing.S] gap below the pill included. Each session is a
  * tile of one caption line (16dp) with [LEDGER_ROW_PADDING] and the row's own [Spacing.Xs] above and
- * below, 40dp, the tiles [Spacing.Xxs] apart: four rows show whole (174dp) and a fifth scrolls into view.
+ * below, 40dp, the tiles [Spacing.Xxs] apart: four rows show whole (176dp with the fifth's gap) and about
+ * half of a fifth, so a longer day's cut reads as more to scroll rather than as a stray rule.
  */
-private val SESSION_LIST_MAX = 180.dp
+private val SESSION_LIST_MAX = 200.dp
 
 /** Below this an expanded list shows two rows at most, so the whole screen scrolls instead. */
 private val SESSION_LIST_MIN = 96.dp

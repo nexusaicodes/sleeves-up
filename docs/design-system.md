@@ -207,7 +207,7 @@ A 4-point scale. Three values sit off it, each with one job.
 | Gauge mark | 150–200, compact 110 | `SessionTimer` (`MARK_MIN`/`MARK_MAX`/`COMPACT_MARK`) |
 | Celebration mark | 72 | `CheckOutCelebration` |
 | Gate mark | 88 | The presence check's settled mark |
-| Session list, max | 180 | The Check-In screen's expanded list, its 8 gap below the pill included: four 40 tiles whole, a fifth scrolling into view |
+| Session list, max | 200 | The Check-In screen's expanded list, its 8 gap below the pill included: four 40 tiles whole and about half of a fifth, so the cut reads as more to scroll |
 | Duration column | 60, up to 120 | `SessionIntervalRow`, scaled with font scale |
 | Width cap | `ConstrainedContent` | Large screens |
 | Switcher name, max | 160 | `SWITCHER_NAME_MAX`: the top-bar switcher's name ellipsizes past it, leaving room for a tab title |
@@ -275,7 +275,7 @@ Shared surfaces (Android; iOS's form follows each row where it differs):
 | Icon button (`AppIconButton`) | A clickable 48 box with an unbounded ripple | The 24 icon in `onSurface` (at `disabled` when off) centred in the 48 target; every icon button: the back arrow, the month steppers' arrows, a sheet's gear, the gate's dismiss |
 | Top bar | Spark's `TopAppBar` | Start-aligned; a tab's title, the back arrow's glyph and the switcher's end each 20 from the edge, the gutter of the content below |
 | Action row (`ActionRow`) | A clickable row, usually a `RowGroup` tile | The label in `body2`, an optional value beneath in `caption` and `onBackgroundVariant`; vertical padding 14, or 12 for a one-line row leading with a 24 icon. Disabled, the label and icons draw at `disabled` and the value stays at full muted strength, since it is read |
-| Sessions pill and ledger (Check-In) | A `Surface` pill on `backgroundVariant`, `extraLarge`, 48 minimum; opened, an untitled `RowGroup` | The pill's label in `body2`, its chevron 8 after it. 8 below the pill, a tile per session: the `SessionIntervalRow` 16 in from the tile's sides (`LocalRowInset`) with 8 above and below it, beyond the row's own 4, so one caption line makes a 40 tile; the group scrolls inside the 180 cap |
+| Sessions pill and ledger (Check-In) | A `Surface` pill on `backgroundVariant`, `extraLarge`, 48 minimum; opened, an untitled `RowGroup` | The pill's label in `body2`, its chevron 8 after it. 8 below the pill, a tile per session: the `SessionIntervalRow` 16 in from the tile's sides (`LocalRowInset`) with 8 above and below it, beyond the row's own 4, so one caption line makes a 40 tile; the group scrolls inside the 200 cap |
 | Check-out celebration (`CheckOutCelebration`) | The full-screen message's rhythm on `background` | The 72 mark; 24 to the heading, the habit's name (`body2` highlight, muted) 8 above the title (`headlineSmall`); 16 to the figure (`celebrationFigure`, `main`), its day line (`body2`, muted) 4 below as its label; 32 padding; the dismiss hint (`caption` highlight, muted) 48 above the navigation bar's inset |
 | Gate message (`GateMessageScreen`) | `FullScreenMessage` over a pinned action, inside the safe-drawing insets | The message scrolls above; **Not now** a `Button.Ghost`, centred, 24 above a `FullScreenAction` (Primary, 56, full width), as the tour's standalone widget page stands its way out over its action |
 | Gate card and dismiss (`PresenceCheckScreen`) | `overlayPanel` panels in the dark scheme | The card `large`, 20 from the screen's sides and 16 above the navigation bar's inset, 16 padding, its lines 12 apart; the dismiss disc `full`, 20 from the start and 16 below the status bar; the status scrim (under *Camera overlay*) behind the status bar |
@@ -379,5 +379,5 @@ Android ahead of iOS after the v5.0 polish's shared-component change; the iOS pa
 - **Gate status scrim**: iOS's gate does not yet draw the `overlayDim` band behind the status bar or hold its icons light in both themes.
 - **Gate card and dismiss**: iOS's gate card and close control are not yet 20 from the screen's sides, nor the card 16 above the bottom safe area.
 - **Gate message**: iOS's camera-recovery screen does not yet stand its way out over a pinned 56 full-width primary.
-- **Check-In sessions**: iOS's opened session list is not yet a group of tiles 8 below the pill, and its first line is not yet verified 16 below the bar like the other tabs'.
+- **Check-In sessions**: iOS's opened session list is not yet a group of tiles 8 below the pill inside the 200 cap (it caps at 180), and its first line is not yet verified 16 below the bar like the other tabs'.
 - **Celebration rhythm**: iOS's check-out celebration does not yet space mark, heading, figure and day line 24 / 8 / 16 / 4, nor its dismiss hint 48 above the bottom safe area.
