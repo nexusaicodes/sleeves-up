@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Ghost
@@ -50,6 +49,7 @@ import com.checkin.app.ui.components.MESSAGE_BODY_TO_ACTION_GAP
 import com.checkin.app.ui.components.MESSAGE_PADDING
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.MessageIcon
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.components.cyclingHabitExample
 import com.checkin.app.ui.theme.CheckInAppTheme
@@ -129,7 +129,7 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit, onAddWidget: ((
 
             PageDots(pageCount = pages.size, current = pagerState.currentPage)
 
-            Spacer(modifier = Modifier.height(DOTS_TO_ACTION_GAP))
+            Spacer(modifier = Modifier.height(Spacing.Xl))
 
             FullScreenAction(
                 text = stringResource(if (onLastPage) R.string.welcome_start else R.string.welcome_next),
@@ -169,7 +169,7 @@ fun WidgetPageScreen(onAddWidget: (() -> Unit)?, onDone: () -> Unit) {
                     text = stringResource(R.string.presence_gate_cancel),
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
-                Spacer(modifier = Modifier.height(DOTS_TO_ACTION_GAP))
+                Spacer(modifier = Modifier.height(Spacing.Xl))
             }
             FullScreenAction(
                 text = actionText,
@@ -239,7 +239,7 @@ private fun PageDots(pageCount: Int, current: Int) {
         repeat(pageCount) { page ->
             Box(
                 modifier = Modifier
-                    .padding(horizontal = DOT_GAP)
+                    .padding(horizontal = Spacing.Xs)
                     .size(DOT_SIZE)
                     .background(
                         // `outline`, the lightest line that still clears 3:1 on the page in both
@@ -260,9 +260,6 @@ private fun PageDots(pageCount: Int, current: Int) {
 private suspend fun PagerState.goTo(page: Int, animated: Boolean) {
     if (animated) animateScrollToPage(page) else scrollToPage(page)
 }
-
-private val DOT_GAP = 4.dp
-private val DOTS_TO_ACTION_GAP = 24.dp
 
 @Preview(showBackground = true)
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

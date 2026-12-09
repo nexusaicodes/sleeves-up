@@ -62,6 +62,7 @@ import com.adevinta.spark.icons.LockOutline
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
 import com.checkin.app.ui.components.AppIconButton
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.SparkColorScope
 import com.checkin.app.ui.theme.SparkDark
@@ -326,7 +327,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
-                .padding(16.dp),
+                .padding(Spacing.L),
         ) {
             AppIconButton(
                 icon = LeboncoinIcons.Cross,
@@ -340,13 +341,13 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 48.dp),
+                .padding(start = Spacing.L, end = Spacing.L, bottom = 48.dp),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(Spacing.L),
+                verticalArrangement = Arrangement.spacedBy(Spacing.M),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(

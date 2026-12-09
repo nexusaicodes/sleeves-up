@@ -24,6 +24,7 @@ import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.tokens.highlight
 import com.checkin.app.R
 import com.checkin.app.ui.components.BrandGrid
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.CheckInAppTheme
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
@@ -84,8 +85,8 @@ fun CheckOutCelebration(completed: CheckOutSignal.Completed, onDismiss: () -> Un
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(32.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.M),
+            modifier = Modifier.padding(Spacing.Xxl),
         ) {
             // The record gaining an entry rather than a congratulation appearing (see `BrandGrid`'s
             // settle). It plays once and rests, and nothing about it changes with the duration.

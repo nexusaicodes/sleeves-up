@@ -10,7 +10,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.List
 import com.adevinta.spark.icons.LockOutline
@@ -21,6 +20,7 @@ import com.checkin.app.ui.components.ActionRow
 import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.LocalSnackbarHostState
 import com.checkin.app.ui.components.RowGroup
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.screenContentPadding
 import kotlinx.coroutines.launch
 
@@ -61,7 +61,7 @@ fun SettingsScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = screenContentPadding(innerPadding),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.L),
     ) {
         item {
             RowGroup(label = stringResource(R.string.habits_section)) {

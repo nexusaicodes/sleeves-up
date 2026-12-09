@@ -13,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
@@ -23,6 +22,7 @@ import com.checkin.app.R
 import com.checkin.app.data.local.Habit
 import com.checkin.app.ui.components.LocalRowInset
 import com.checkin.app.ui.components.RowGroup
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.screenContentPadding
 
 /**
@@ -44,7 +44,7 @@ fun ArchivedHabitsScreen(innerPadding: PaddingValues, viewModel: HabitsViewModel
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = screenContentPadding(innerPadding),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.L),
     ) {
         item {
             Text(

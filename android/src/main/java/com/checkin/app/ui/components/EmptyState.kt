@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.icons.Icon
 import com.adevinta.spark.components.icons.rememberSparkIconPainter
@@ -50,7 +49,7 @@ fun EmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(24.dp),
+            .padding(Spacing.Xl),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
@@ -59,10 +58,10 @@ fun EmptyState(
             tint = tint,
             modifier = Modifier.size(HERO_ICON_SIZE),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Spacing.M))
         Text(title, style = LocalAppTypography.current.titleMedium)
         if (message != null) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Spacing.Xs))
             Text(
                 text = message,
                 style = SparkTheme.typography.body2,

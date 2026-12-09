@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Ghost
 import com.adevinta.spark.components.text.Text
@@ -21,6 +20,7 @@ import com.checkin.app.ui.components.ConstrainedContent
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SectionCard
 import com.checkin.app.ui.components.SectionDivider
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.LocalAppTypography
 
 /**
@@ -49,14 +49,14 @@ fun HabitPickerScreen(active: List<HabitEntry>, onPick: (habitId: Long) -> Unit,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = SCREEN_GUTTER, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(horizontal = SCREEN_GUTTER, vertical = Spacing.Xl),
+                verticalArrangement = Arrangement.spacedBy(Spacing.L),
             ) {
                 item {
                     Text(
                         text = stringResource(R.string.habit_picker_title),
                         style = LocalAppTypography.current.headlineSmall,
-                        modifier = Modifier.padding(horizontal = 4.dp),
+                        modifier = Modifier.padding(horizontal = Spacing.Xs),
                     )
                 }
                 item {
@@ -76,7 +76,7 @@ fun HabitPickerScreen(active: List<HabitEntry>, onPick: (habitId: Long) -> Unit,
             Button.Ghost(
                 onClick = onDismiss,
                 text = stringResource(R.string.presence_gate_cancel),
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = Modifier.padding(bottom = Spacing.S),
             )
         }
     }

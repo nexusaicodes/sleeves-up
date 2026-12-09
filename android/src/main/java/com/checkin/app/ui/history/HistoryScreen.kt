@@ -38,6 +38,7 @@ import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.MonthStepper
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SessionIntervalRow
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.screenContentPadding
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
@@ -116,19 +117,19 @@ private fun HistoryContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = SCREEN_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.L),
         ) {
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 contentPadding = PaddingValues(top = topPad, bottom = bottomPad),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.L),
             ) {
                 calendarItems(uiState, viewModel, cellHeight)
             }
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 contentPadding = PaddingValues(top = topPad, bottom = bottomPad),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.S),
             ) {
                 daySlotItems(uiState)
             }
@@ -138,7 +139,7 @@ private fun HistoryContent(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = contentPadding,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.L),
             ) {
                 calendarItems(uiState, viewModel, cellHeight)
                 daySlotItems(uiState)
@@ -198,7 +199,7 @@ private val WEEKDAY_HEADER_HEIGHT = 20.dp
  * it could have used, and under-stating it pushes the slot off the bottom of the viewport.
  */
 private val DETAIL_SLOT_HEIGHT = 188.dp
-private val SECTION_SPACING = 16.dp
+private val SECTION_SPACING = Spacing.L
 
 /**
  * The part of the above that grows with the user's font setting: the slot is text all the way down —
@@ -246,7 +247,7 @@ private fun LazyListScope.daySlotItems(uiState: HistoryUiState) {
         // its items for cards, and a ledger set at that pitch reads as a list of unrelated lines
         // rather than as the shape of a day. The rows carry their own 4dp, as they do on Check-In.
         else -> item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.Xs)) {
                 DayHeader(dateKey, sessions)
                 // The open session is wanted: History would otherwise render today as incomplete
                 // against the Check-In screen, with nothing on the tab to explain the difference.
@@ -265,7 +266,7 @@ private fun LazyListScope.daySlotItems(uiState: HistoryUiState) {
 @Composable
 private fun DayHeader(dateKey: String, sessions: List<CheckInSession>) {
     val patterns = LocalTimePatterns.current
-    Column(modifier = Modifier.padding(bottom = 4.dp)) {
+    Column(modifier = Modifier.padding(bottom = Spacing.Xs)) {
         TimeFormat.dateKeyWithWeekday(dateKey, patterns)?.let { date ->
             Text(
                 text = date,

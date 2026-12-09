@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.icons.Icon
 import com.adevinta.spark.components.text.Text
@@ -28,6 +27,7 @@ import com.adevinta.spark.icons.SparkIcon
 import com.adevinta.spark.tokens.highlight
 import com.checkin.app.R
 import com.checkin.app.ui.components.SectionCard
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.screenContentPadding
 
 /**
@@ -50,12 +50,12 @@ fun PrivacyScreen(innerPadding: PaddingValues) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = screenContentPadding(innerPadding),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.L),
     ) {
         item {
             SectionCard(title = stringResource(R.string.privacy_cannot_title)) {
                 // The container owns the spacing, so a fifth claim needs nothing said about it.
-                Column(verticalArrangement = Arrangement.spacedBy(CLAIM_SPACING)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.Xl)) {
                     ClaimRow(
                         icon = SparkIcon.Vector(Icons.Outlined.CloudOff),
                         title = stringResource(R.string.privacy_no_internet_title),
@@ -110,7 +110,7 @@ private fun ClaimRow(icon: SparkIcon, title: String, body: String) {
             contentDescription = null,
             tint = SparkTheme.colors.main,
         )
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(Spacing.M))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -124,6 +124,3 @@ private fun ClaimRow(icon: SparkIcon, title: String, body: String) {
         }
     }
 }
-
-/** Between one claim and the next. Applied by the container, never counted at a call site. */
-private val CLAIM_SPACING = 24.dp

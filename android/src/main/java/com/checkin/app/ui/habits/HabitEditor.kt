@@ -222,7 +222,7 @@ fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = M
     Column(
         modifier = modifier,
         horizontalAlignment = if (style is HabitFieldsStyle.Sheet) Alignment.Start else Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (style is HabitFieldsStyle.Sheet) 16.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (style is HabitFieldsStyle.Sheet) Spacing.L else Spacing.M),
     ) {
         val keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.Sentences,
@@ -313,7 +313,7 @@ private fun TimeButton(form: HabitForm, clashText: String?, onPick: () -> Unit) 
                 style = SparkTheme.typography.caption,
                 color = SparkTheme.colors.error,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = Spacing.Xs),
             )
         }
     }
@@ -344,7 +344,7 @@ private fun ReminderRows(form: HabitForm, clashText: String?, onPickTime: () -> 
                         modifier = Modifier.padding(
                             start = LocalRowInset.current,
                             end = LocalRowInset.current,
-                            bottom = 8.dp,
+                            bottom = Spacing.S,
                         ),
                     )
                 }
@@ -445,7 +445,7 @@ private fun TitleNameField(
                             val y = size.height - lineWidth.toPx() / 2
                             drawLine(lineColor, Offset(0f, y), Offset(size.width, y), lineWidth.toPx())
                         }
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                        .padding(horizontal = Spacing.L, vertical = Spacing.L),
                     contentAlignment = Alignment.Center,
                 ) {
                     // Quiet text (ink-muted at full strength) and crossfading, so a cycling example
@@ -473,7 +473,7 @@ private fun TitleNameField(
                 text = problem,
                 style = SparkTheme.typography.caption,
                 color = SparkTheme.colors.error,
-                modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp),
+                modifier = Modifier.padding(start = Spacing.L, top = Spacing.Xs, end = Spacing.L),
             )
         }
     }

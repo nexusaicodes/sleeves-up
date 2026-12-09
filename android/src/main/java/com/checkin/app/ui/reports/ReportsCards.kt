@@ -26,6 +26,7 @@ import com.checkin.app.ui.components.AxisLabel
 import com.checkin.app.ui.components.ChartCard
 import com.checkin.app.ui.components.LegendRow
 import com.checkin.app.ui.components.SectionDivider
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.StatsRow
 import com.checkin.app.ui.components.charts.BarChart
 import com.checkin.app.ui.components.charts.DonutChart
@@ -126,7 +127,7 @@ internal fun DailyHoursCard(uiState: ReportsUiState) {
             ),
             modifier = Modifier.fillMaxWidth().height(140.dp),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.S))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             AxisLabel(
                 uiState.dailySeries.firstOrNull()?.date?.let {
@@ -195,7 +196,7 @@ internal fun MonthlyHoursCard(uiState: ReportsUiState) {
             contentDescription = stringResource(R.string.cd_monthly_chart, spoken),
             modifier = Modifier.fillMaxWidth().height(120.dp),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.S))
         if (uiState.monthlySeries.size <= MONTH_LABELS_UP_TO) {
             // Bars alone carry no scale, so at this width each one states its own total underneath.
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -304,8 +305,8 @@ private fun SplitRow(values: List<Int>, colors: List<Color>, labels: List<String
             emptyColor = SparkTheme.colors.outline,
             modifier = Modifier.size(DonutChartDefaults.size()),
         )
-        Spacer(Modifier.width(24.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.width(Spacing.Xl))
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.S)) {
             labels.forEachIndexed { index, label ->
                 LegendRow(colors[index], label, values[index])
             }

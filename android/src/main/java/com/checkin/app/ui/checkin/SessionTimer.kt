@@ -20,6 +20,7 @@ import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.ui.components.BrandGridPulse
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.CheckInAppTheme
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
@@ -45,7 +46,7 @@ internal val MARK_MAX = 200.dp
  * Both are terms of `CheckInScreen`'s budget — see [COMPACT_MARK] — and the second is the one that
  * grows with the font scale, so it is charged there as text rather than as fixed chrome.
  */
-internal val MARK_TO_READOUT_GAP = 12.dp
+internal val MARK_TO_READOUT_GAP = Spacing.M
 internal val READOUT_HEIGHT = 56.dp
 
 /**
@@ -113,7 +114,7 @@ internal fun SessionTimer(elapsedMs: Long, running: Boolean, markSize: Dp = MARK
 @Composable
 private fun SessionTimerRunningPreview() {
     CheckInAppTheme {
-        Box(modifier = Modifier.padding(16.dp)) {
+        Box(modifier = Modifier.padding(Spacing.L)) {
             SessionTimer(elapsedMs = 5 * MILLIS_PER_HOUR + 45 * MILLIS_PER_MINUTE, running = true)
         }
     }
@@ -125,7 +126,7 @@ private fun SessionTimerRunningPreview() {
 @Composable
 private fun SessionTimerAtRestPreview() {
     CheckInAppTheme {
-        Box(modifier = Modifier.padding(16.dp)) {
+        Box(modifier = Modifier.padding(Spacing.L)) {
             SessionTimer(elapsedMs = 0L, running = false)
         }
     }
