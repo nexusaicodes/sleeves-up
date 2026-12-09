@@ -43,6 +43,8 @@ fun ActionRow(
 ) {
     // Disabled reads as dimmed, at Spark's disabled emphasis, on everything but the value.
     val dimmed = Modifier.alpha(if (enabled) 1f else SparkTheme.colors.dim3)
+    // The icon sets the height only on a one-line row; a value beneath the label is taller than it.
+    val verticalPadding = rowVerticalPadding(leadsWithIcon = leadingIcon != null && value == null)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -50,7 +52,7 @@ fun ActionRow(
             // A floor, not a fixed height, so the row still grows with a large font scale; the
             // padding is the row's visual spacing inside it.
             .heightIn(min = MIN_TOUCH_TARGET)
-            .padding(horizontal = LocalRowInset.current, vertical = rowVerticalPadding(leadingIcon != null)),
+            .padding(horizontal = LocalRowInset.current, vertical = verticalPadding),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -86,8 +88,9 @@ fun ActionRow(
 }
 
 /**
- * A row's vertical padding: [ROW_VERTICAL_PADDING] around a line of body text, and [Spacing.M] when it
- * leads with a 24dp icon, which is taller than the line, so a row with an icon is the same
- * [MIN_TOUCH_TARGET] as one without.
+ * A row's vertical padding: [ROW_VERTICAL_PADDING] around its text, and [Spacing.M] for a one-line row
+ * leading with a 24dp icon, which is taller than the line, so that row is the same [MIN_TOUCH_TARGET] as
+ * one without an icon. A row with a value beneath its label is taller than the icon, so it keeps
+ * [ROW_VERTICAL_PADDING] and matches a two-line row without one.
  */
 internal fun rowVerticalPadding(leadsWithIcon: Boolean) = if (leadsWithIcon) Spacing.M else ROW_VERTICAL_PADDING

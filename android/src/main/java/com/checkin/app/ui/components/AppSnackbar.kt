@@ -24,8 +24,8 @@ import com.checkin.app.ui.theme.SparkColorScope
  * The message is `body2`, [Spacing.L] in from the start and [Spacing.M] from the top and bottom, in a
  * row at least [MIN_TOUCH_TARGET] tall, so a one-line snackbar is 48dp with or without an action. An
  * action (the update's Restart) is a [Button.Ghost] at the end, its own 48dp target, under a
- * [SparkColorScope] that hands it the inverse colours (a ghost button draws in `onSurface`, and a
- * Spark button takes no colours of its own); a tap performs it.
+ * [SparkColorScope] that hands it the inverse colours (a ghost button's label takes the content colour
+ * the scope's nested theme provides, and a Spark button takes no colours of its own); a tap performs it.
  */
 @Composable
 fun AppSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {

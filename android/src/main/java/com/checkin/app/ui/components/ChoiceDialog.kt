@@ -27,9 +27,10 @@ import com.checkin.app.ui.theme.LocalAppTypography
 /**
  * A single-choice dialog: [title], an optional [caption] above the choices, one [ChoiceRow] per
  * choice, and Cancel. Spark's dialog in the app's dialog treatment: `surface`, `large` corners, the
- * title start-aligned, the choices in ink and the caption muted. Choosing a row is the confirmation, so the one button only dismisses it.
- * [selected] is null when the current value is none of [choices], so no row is marked. [labelStyle]
- * lets a choice carry its own face (each language's name in that language's type).
+ * title start-aligned, the choices in ink and the caption muted. Choosing a row is the confirmation, so
+ * the one button only dismisses it. [selected] is null when the current value is none of [choices], so
+ * no row is marked. [labelStyle] lets a choice carry its own face (each language's name in that
+ * language's type).
  *
  * The language picker and the snooze-length picker both draw it, so neither copies the row below.
  */

@@ -365,7 +365,7 @@ private fun ReminderRows(form: HabitForm, clashText: String?, onPickTime: () -> 
 /**
  * One setting on one line, as the Clock app's alarm sheet draws them: its icon and label at the start, its
  * current value at the end in `onBackgroundVariant`, a tap opening its picker. [MIN_TOUCH_TARGET] tall
- * at a single line (the icon row's padding, [rowVerticalPadding]), growing with the font scale; the
+ * at a single line (a one-line icon row's padding, [rowVerticalPadding]), growing with the font scale; the
  * value wraps rather than pushing the label out.
  */
 @Composable
