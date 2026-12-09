@@ -126,7 +126,7 @@ One scale, named once. A new alpha is a question for the owner, not a literal.
 | `track` | 0.15 | `TRACK_ALPHA` (`Color.kt`) | `Palette.trackAlpha` | The gauge's mark at rest |
 | `pulseFloor` | 0.25 | `PULSE_MIN_ALPHA` | `Opacity.pulseFloor` | The ongoing row's pulse at its faintest |
 | `chartFill` | 0.16 | `CHART_FILL_ALPHA` | `Opacity.chartFill` | The line chart's area: one flat fill, never a gradient (a fill denser where hours are higher is a ramp) |
-| `divider` | 0.50 | `SectionDivider` | `Opacity.divider` | `outline` at half strength: every rule and hairline, the bars' included |
+| `divider` | 0.50 | `DIVIDER_ALPHA` | `Opacity.divider` | `outline` at half strength: every rule and hairline, `SectionDivider` and both charts' baselines |
 | `pressed` | 0.80 | Spark's ripple | `Opacity.pressed` | iOS's pressed button; Android takes Spark's own feedback |
 | `widgetRest` | 0.40 | `widget_mark_rest` | `Palette.widgetRestAlpha` | The widget's mark at rest: 2.25:1 / 3.24:1, acceptable only because the label carries the meaning |
 | `lookingBrackets` | 0.75 | `LOOKING_ALPHA` | `Opacity.lookingBrackets` | The viewfinder's cream brackets while the gate looks |
@@ -159,7 +159,7 @@ Two bundled typefaces split by reading size: **Outfit** for display, headline an
 | Action label | Outfit | 16 | Bold | `actionLabel` | `AppFont.actionLabel` | The Check-In button's label |
 | Body large | Manrope | 16 | Regular | Spark `body1` | `AppFont.bodyLarge` | Running text that leads a screen |
 | Body | Manrope | 14 | Regular | Spark `body2` (unstyled default) | `AppFont.bodyMedium` | Rows, a dialog's choices, a snackbar's message, help, most text |
-| Caption | Manrope | 12 | Regular | Spark `caption` | `AppFont.bodySmall` | Secondary lines, a card's subtitle, the session ledger, chart axes |
+| Caption | Manrope | 12 | Regular | Spark `caption` | `AppFont.bodySmall` | Secondary lines; every subtitle (a card's, History's day summary), in `onBackgroundVariant` and never emphasised; the session ledger, chart axes |
 | Small | Manrope | 11 | Medium | Spark `small` | `AppFont.labelSmall` | The smallest labels |
 | Label | Manrope | 14 | Medium | Spark `callout` | `AppFont.labelLarge` | Every button's label but the Check-In action's, full-screen actions included |
 
@@ -233,7 +233,7 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 
 | Token | Width | Use |
 |---|---|---|
-| `hairline` | 1 | A text field's border at rest, chart grid lines and baselines |
+| `hairline` | 1 | A text field's border at rest, chart grid lines and baselines (the bar and line charts' foot, at `divider`) |
 | `emphasis` | 2 | A focused field, the calendar's selected-day ring, the line chart's line |
 | `bracket` | 4 | The viewfinder's brackets, over a 1.5 halo each side |
 | `donut` | 12 | The donut chart's ring |
@@ -268,6 +268,9 @@ Shared surfaces (Android; iOS's form follows each row where it differs):
 | Card (`SectionCard`, `ChartCard`) | Spark's `Card.Flat` on `backgroundVariant` | `large` corners (16), 16 padding (the bottom trimmed by `endsWithTarget`, under Spacing); the title in `titleMedium` and **ink** (`onSurface`), an optional subtitle in `caption` and `onBackgroundVariant`, 12 below the heading (16 in a chart card); the body inherits the card's muted `onBackgroundVariant`. A figure is ink and its label muted: a stat's value and a legend's count are ink, and a legend's counts end at one edge in tabular figures, one column |
 | Dialog (`ChoiceDialog`, `ReminderTimePicker`) | Spark's `AlertDialog` | On `surface`, `large` corners (16), the title in `headlineSmall` **start-aligned** (Material's dialog idiom; a sheet's title is centred), text in ink with a caption muted; each choice a 48 row, Spark's radio 12 before its label in `body2` |
 | Snackbar (`AppSnackbar`) | Spark's `Surface` in the scaffold's `SnackbarHost` | The page's inverse: `surfaceInverse` fill, `onSurfaceInverse` text, `large` corners, no border, icon or elevation; 20 from the screen's sides and 8 above the bottom bar, the message in `body2` 16 in from the sides and 12 from top and bottom; an action is a `Button.Ghost` in the inverse colours at the end. iOS: `Toast` |
+| Month stepper (`MonthStepper`) | Two `AppIconButton` arrows around a `monthTitle` label, 48 tall | The label centred, up to two lines; a disabled arrow keeps its slot. Under Reports' all time the arrows are hidden (drawn at 0, inert and hidden from a screen reader) in the same 48 row, and the label is the span, "Since" the record's first day in `dateWithYear` ("All time" while the record holds none) |
+| History's day slot | Below the calendar | Nothing selected: an `EmptyState`. A selected day, with or without sessions: its date in `titleMedium`, start-aligned, over its summary in `caption` and `onBackgroundVariant` and the session ledger, or over one `body2` line in `onBackgroundVariant` saying it holds none |
+| Charts (`LineChart`, `BarChart`) | Hand-drawn `Canvas` | Both stand on a `hairline` baseline in `outline` at `divider`. Bars round their top corners only (`extraSmall`), feet square on the baseline. The daily chart labels its axis with the first and last day, or one centred day when it plots one; its subtitle names the dashed average line only when there is one (an average of zero draws none) |
 | Icon button (`AppIconButton`) | A clickable 48 box with an unbounded ripple | The 24 icon in `onSurface` (at `disabled` when off) centred in the 48 target; every icon button: the back arrow, the month steppers' arrows, a sheet's gear, the gate's dismiss |
 | Top bar | Spark's `TopAppBar` | Start-aligned; a tab's title, the back arrow's glyph and the switcher's end each 20 from the edge, the gutter of the content below |
 | Action row (`ActionRow`) | A clickable row, usually a `RowGroup` tile | The label in `body2`, an optional value beneath in `caption` and `onBackgroundVariant`; vertical padding 14, or 12 for a one-line row leading with a 24 icon. Disabled, the label and icons draw at `disabled` and the value stays at full muted strength, since it is read |
@@ -354,3 +357,6 @@ Android ahead of iOS after the v5.0 polish's shared-component change; the iOS pa
 - **Snackbar**: iOS's `Toast` (`Theme/Buttons.swift`) is not yet the inverse ink-and-paper surface.
 - **Legend**: iOS's donut legend counts are not yet one end-aligned tabular column.
 - **Full-screen anchor**: iOS's welcome pages do not yet anchor their icon at 0.22 of the viewport.
+- **History's empty day**: iOS's selected day with no sessions is not yet the start-aligned date over one `bodyMedium` line.
+- **Charts**: iOS's bars (`ReportCharts.swift`) still round all four corners, and its line chart's hairline baseline at `divider` is unverified; its daily chart's one-day axis label and its subtitle without the average clause are not yet done.
+- **All time stepper**: iOS's all-time scope does not yet hide the month arrows and state "Since …" as the label, and still shows a **Tracking since** row in the stats card, which Android dropped as a repeat of the label.

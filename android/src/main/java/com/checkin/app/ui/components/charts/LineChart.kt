@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -26,6 +27,8 @@ import androidx.compose.ui.unit.dp
  *
  * @param referenceValue optional horizontal marker, drawn dashed. Reports pass the window's own
  *   mean: it shows where the window sits relative to itself, never a bar a day could fall short of.
+ * @param baselineColor the hairline rule along the chart's foot, the same rule the bar chart stands
+ *   on. A stretch of zero days runs along it, so the chart's edge is the rule rather than the line.
  */
 @Composable
 fun LineChart(
@@ -35,6 +38,7 @@ fun LineChart(
     lineColor: Color = Color.Unspecified,
     referenceValue: Float? = null,
     referenceColor: Color = Color.Unspecified,
+    baselineColor: Color = Color.Unspecified,
     strokeWidth: Dp = 2.dp,
 ) {
     // A Canvas does not mirror, but the axis labels under it are a Row, which does. Under a
@@ -60,6 +64,13 @@ fun LineChart(
         val plotTop = stroke / 2f
         val points = ChartGeometry.linePoints(values, size.width, plotHeight, ceiling)
             .map { ChartGeometry.Point(it.x, it.y + plotTop) }
+
+        val rule = HAIRLINE.toPx()
+        drawRect(
+            color = baselineColor,
+            topLeft = Offset(0f, size.height - rule),
+            size = Size(size.width, rule),
+        )
 
         if (referenceValue != null && referenceValue > 0f) {
             val y = plotTop + plotHeight - (referenceValue / ceiling).coerceIn(0f, 1f) * plotHeight
@@ -101,6 +112,9 @@ fun LineChart(
 
 /** The `chartFill` opacity: the area under the line, over the line's own colour. Spark's `dim4`. */
 private const val CHART_FILL_ALPHA = 0.16f
+
+/** The `hairline` stroke token: the baseline along the chart's foot. */
+private val HAIRLINE = 1.dp
 
 /** The `dash` stroke token: the reference line's dashes, and the gaps between them. */
 private val DASH = 4.dp
