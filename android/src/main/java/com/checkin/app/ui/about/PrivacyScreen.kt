@@ -24,11 +24,11 @@ import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.BannedOutline
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.SparkIcon
-import com.adevinta.spark.tokens.highlight
 import com.checkin.app.R
 import com.checkin.app.ui.components.SectionCard
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.screenContentPadding
+import com.checkin.app.ui.theme.LocalAppTypography
 
 /**
  * The four claims the listing leads with, stated in the app's own words.
@@ -112,9 +112,11 @@ private fun ClaimRow(icon: SparkIcon, title: String, body: String) {
         )
         Spacer(modifier = Modifier.width(Spacing.M))
         Column(modifier = Modifier.weight(1f)) {
+            // A sub-title like any other 16 title: Outfit, in ink over the card's muted body.
             Text(
                 text = title,
-                style = SparkTheme.typography.body1.highlight,
+                style = LocalAppTypography.current.titleMedium,
+                color = SparkTheme.colors.onSurface,
             )
             Text(
                 text = body,

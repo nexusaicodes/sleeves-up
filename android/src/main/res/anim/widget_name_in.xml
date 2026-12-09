@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's incoming habit name: the second half of the crossfade token, starting as the outgoing
+     name ends, so the whole swap takes CROSSFADE_MS (400ms). -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="200"
+    android:fromAlpha="0.0"
+    android:interpolator="@android:interpolator/fast_out_slow_in"
+    android:startOffset="200"
+    android:toAlpha="1.0" />

@@ -16,8 +16,8 @@ import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
 import com.checkin.app.platform.LanguageSettings
 import com.checkin.app.platform.choose
-import com.checkin.app.ui.components.ActionRow
 import com.checkin.app.ui.components.ChoiceDialog
+import com.checkin.app.ui.components.SettingRow
 import com.checkin.app.ui.theme.typographyFor
 import com.checkin.app.util.AppLanguage
 import java.util.Locale
@@ -46,12 +46,10 @@ internal fun LanguageRow(settings: LanguageSettings) {
     }
 
     val current = stored?.let(AppLanguage::of)
-    ActionRow(
+    // The habit editor's value row: the language trails the label, and a tap opens the picker in place.
+    SettingRow(
+        icon = SparkIcon.Vector(Icons.Outlined.Language),
         label = stringResource(R.string.language_app),
-        // No chevron: a tap opens the picker in place rather than leading to another screen.
-        icon = null,
-        leadingIcon = SparkIcon.Vector(Icons.Outlined.Language),
-        contentDescription = null,
         value = when {
             stored == null -> null
             current != null -> current.label()

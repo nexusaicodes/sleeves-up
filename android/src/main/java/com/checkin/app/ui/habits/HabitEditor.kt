@@ -2,18 +2,13 @@ package com.checkin.app.ui.habits
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -36,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.onClick
@@ -47,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Secondary
-import com.adevinta.spark.components.icons.Icon
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.components.textfields.TextField
 import com.adevinta.spark.components.textfields.TextFieldCharacterCounter
@@ -55,17 +50,14 @@ import com.adevinta.spark.components.textfields.TextFieldState
 import com.adevinta.spark.icons.ClockArrow
 import com.adevinta.spark.icons.ClockOutline
 import com.adevinta.spark.icons.LeboncoinIcons
-import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
 import com.checkin.app.data.HabitRules
 import com.checkin.app.data.NameProblem
 import com.checkin.app.data.local.Habit
 import com.checkin.app.ui.components.CROSSFADE_MS
-import com.checkin.app.ui.components.LocalRowInset
-import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.RowGroup
+import com.checkin.app.ui.components.SettingRow
 import com.checkin.app.ui.components.Spacing
-import com.checkin.app.ui.components.rowVerticalPadding
 import com.checkin.app.ui.theme.LocalAppTypography
 
 /** What a form hands its save: the typed name and the chosen reminder settings, and where the result goes. */
@@ -320,74 +312,46 @@ private fun TimeButton(form: HabitForm, clashText: String?, onPick: () -> Unit) 
 }
 
 /**
- * The editor sheet's reminder settings, as value rows like Settings' App language row: **Reminder**
- * over the time it is due, and **Rings again** over the snooze length. Each opens its picker in place,
- * so neither carries a trailing icon. [clashText] sits under the Reminder row in the error colour.
+ * The editor sheet's reminder settings, as [SettingRow]s like Settings' App language row: **Reminder**
+ * over the time it is due, and **Rings again** over the snooze length. Each opens its picker in place.
+ * [clashText] sits below the group on the page, 16 in from its start, level with the rows' icons, in the error
+ * colour, which keeps its contrast on paper where a tile's fill would lower it; the Reminder row
+ * carries it as its error, so a screen reader hears it with the row it is about.
  */
 @Composable
 private fun ReminderRows(form: HabitForm, clashText: String?, onPickTime: () -> Unit, onPickSnooze: () -> Unit) {
-    RowGroup {
-        row {
-            Column {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        RowGroup {
+            row {
                 SettingRow(
                     icon = LeboncoinIcons.ClockOutline,
                     label = stringResource(R.string.habit_reminder_label),
                     value = reminderTimeSummary(form.minute),
                     onClickLabel = stringResource(R.string.reminder_time_change),
                     onClick = onPickTime,
+                    error = clashText,
                 )
-                if (clashText != null) {
-                    Text(
-                        text = clashText,
-                        style = SparkTheme.typography.caption,
-                        color = SparkTheme.colors.error,
-                        modifier = Modifier.padding(
-                            start = LocalRowInset.current,
-                            end = LocalRowInset.current,
-                            bottom = Spacing.S,
-                        ),
-                    )
-                }
+            }
+            row {
+                SettingRow(
+                    icon = LeboncoinIcons.ClockArrow,
+                    label = stringResource(R.string.habit_snooze_label),
+                    value = snoozeLengthSummary(form.snoozeMinutes),
+                    onClickLabel = stringResource(R.string.snooze_length_change),
+                    onClick = onPickSnooze,
+                )
             }
         }
-        row {
-            SettingRow(
-                icon = LeboncoinIcons.ClockArrow,
-                label = stringResource(R.string.habit_snooze_label),
-                value = snoozeLengthSummary(form.snoozeMinutes),
-                onClickLabel = stringResource(R.string.snooze_length_change),
-                onClick = onPickSnooze,
+        if (clashText != null) {
+            Text(
+                text = clashText,
+                style = SparkTheme.typography.caption,
+                color = SparkTheme.colors.error,
+                modifier = Modifier
+                    .padding(start = Spacing.L, end = Spacing.L, top = Spacing.S)
+                    .clearAndSetSemantics { },
             )
         }
-    }
-}
-
-/**
- * One setting on one line, as the Clock app's alarm sheet draws them: its icon and label at the start, its
- * current value at the end in `onBackgroundVariant`, a tap opening its picker. [MIN_TOUCH_TARGET] tall
- * at a single line (a one-line icon row's padding, [rowVerticalPadding]), growing with the font scale; the
- * value wraps rather than pushing the label out.
- */
-@Composable
-private fun SettingRow(icon: SparkIcon, label: String, value: String, onClickLabel: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClickLabel = onClickLabel, onClick = onClick)
-            .heightIn(min = MIN_TOUCH_TARGET)
-            .padding(horizontal = LocalRowInset.current, vertical = rowVerticalPadding(leadsWithIcon = true)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(sparkIcon = icon, contentDescription = null, tint = SparkTheme.colors.onSurface)
-        Spacer(modifier = Modifier.width(Spacing.M))
-        Text(text = label, style = SparkTheme.typography.body2, modifier = Modifier.weight(1f))
-        Spacer(modifier = Modifier.width(Spacing.M))
-        Text(
-            text = value,
-            style = SparkTheme.typography.body2,
-            color = SparkTheme.colors.onBackgroundVariant,
-            textAlign = TextAlign.End,
-        )
     }
 }
 
