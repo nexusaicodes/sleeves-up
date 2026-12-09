@@ -21,8 +21,8 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material.icons.outlined.Face
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Ghost
@@ -50,6 +49,7 @@ import com.checkin.app.ui.components.MESSAGE_BODY_TO_ACTION_GAP
 import com.checkin.app.ui.components.MESSAGE_PADDING
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.MessageIcon
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.components.cyclingHabitExample
 import com.checkin.app.ui.theme.CheckInAppTheme
@@ -129,7 +129,7 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit, onAddWidget: ((
 
             PageDots(pageCount = pages.size, current = pagerState.currentPage)
 
-            Spacer(modifier = Modifier.height(DOTS_TO_ACTION_GAP))
+            Spacer(modifier = Modifier.height(Spacing.Xl))
 
             FullScreenAction(
                 text = stringResource(if (onLastPage) R.string.welcome_start else R.string.welcome_next),
@@ -169,7 +169,7 @@ fun WidgetPageScreen(onAddWidget: (() -> Unit)?, onDone: () -> Unit) {
                     text = stringResource(R.string.presence_gate_cancel),
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
-                Spacer(modifier = Modifier.height(DOTS_TO_ACTION_GAP))
+                Spacer(modifier = Modifier.height(Spacing.Xl))
             }
             FullScreenAction(
                 text = actionText,
@@ -216,8 +216,8 @@ private fun PageIcon(icon: WelcomeIcon) = when (icon) {
     WelcomeIcon.CHECK_IN_MARK -> MessageIcon(painterResource(R.drawable.ic_stat_check_in))
     // The camera disclosure's own icon, so the screen met at the first check-in reads as a
     // continuation of this one.
-    WelcomeIcon.FACE -> MessageIcon(SparkIcon.Vector(Icons.Default.Face))
-    WelcomeIcon.WIDGET -> MessageIcon(SparkIcon.Vector(Icons.Default.Widgets))
+    WelcomeIcon.FACE -> MessageIcon(SparkIcon.Vector(Icons.Outlined.Face))
+    WelcomeIcon.WIDGET -> MessageIcon(SparkIcon.Vector(Icons.Outlined.Widgets))
     // The habits being cycled through, the same carousel the naming step that follows opens on.
     WelcomeIcon.HABITS -> HabitExampleIcon(cyclingHabitExample())
 }
@@ -239,7 +239,7 @@ private fun PageDots(pageCount: Int, current: Int) {
         repeat(pageCount) { page ->
             Box(
                 modifier = Modifier
-                    .padding(horizontal = DOT_GAP)
+                    .padding(horizontal = Spacing.Xs)
                     .size(DOT_SIZE)
                     .background(
                         // `outline`, the lightest line that still clears 3:1 on the page in both
@@ -260,9 +260,6 @@ private fun PageDots(pageCount: Int, current: Int) {
 private suspend fun PagerState.goTo(page: Int, animated: Boolean) {
     if (animated) animateScrollToPage(page) else scrollToPage(page)
 }
-
-private val DOT_GAP = 4.dp
-private val DOTS_TO_ACTION_GAP = 24.dp
 
 @Preview(showBackground = true)
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

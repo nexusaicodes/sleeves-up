@@ -73,6 +73,7 @@ import com.checkin.app.ui.components.EmptyState
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SessionIntervalRow
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
@@ -184,7 +185,7 @@ fun CheckInScreen(
 
             // Splits the free space ~0.6 : 1 above and below the gauge, which drops it roughly 15%
             // of the viewport from the top and leaves the action sitting in the thumb arc.
-            if (scrolls) Spacer(Modifier.height(8.dp)) else Spacer(Modifier.weight(0.6f))
+            if (scrolls) Spacer(Modifier.height(Spacing.S)) else Spacer(Modifier.weight(0.6f))
 
             when {
                 // Whether this is a first run is a DB read away, so the slot is held at the gauge's
@@ -209,7 +210,7 @@ fun CheckInScreen(
                 )
             }
 
-            if (scrolls) Spacer(Modifier.height(12.dp)) else Spacer(Modifier.weight(1f))
+            if (scrolls) Spacer(Modifier.height(Spacing.M)) else Spacer(Modifier.weight(1f))
 
             // Sessions sit above the button so expanding them grows upward into the spacers. The
             // primary action stays pinned to the bottom and never moves under the user's thumb.
@@ -223,7 +224,7 @@ fun CheckInScreen(
                     // would be measured with unbounded height and crash.
                     listMaxHeight = listMax.takeUnless { scrolls },
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Spacing.M))
             }
 
             CheckInOutButton(
@@ -243,7 +244,7 @@ private val COMPACT_HEIGHT_THRESHOLD = 560.dp
  * budget as well as applied as padding, or an expanded session list reclaims exactly this much and
  * the gap closes again on the one layout that needs it most.
  */
-private val ACTION_BOTTOM_GAP = 16.dp
+private val ACTION_BOTTOM_GAP = Spacing.L
 
 /**
  * The primary action's height, and a term of [FIXED_CONTENT_HEIGHT] below rather than a loose
@@ -320,7 +321,7 @@ private fun CheckInOutButton(isRunning: Boolean, habitName: String?, onCheckIn: 
                     .size(28.dp)
                     .align(Alignment.CenterVertically),
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(Spacing.M))
             // Names the habit, because the switcher is the only other place that says which record
             // this button writes to. One line, ellipsized: the button's height is a term in this
             // screen's fit budget, so a long name gives way rather than growing it. Bare only for a
@@ -380,8 +381,8 @@ private fun TodaySessions(
             modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(horizontal = Spacing.L, vertical = Spacing.S),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -416,14 +417,14 @@ private fun TodaySessions(
                 // viewport no matter how many intervals it holds.
                 LazyColumn(
                     modifier = Modifier.heightIn(max = listMaxHeight),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.Xs),
                 ) {
                     items(sessions, key = { session -> session.id }) { session ->
                         SessionIntervalRow(session)
                     }
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.Xs)) {
                     sessions.forEach { session -> SessionIntervalRow(session) }
                 }
             }

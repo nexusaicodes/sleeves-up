@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.BubbleTextOutline
@@ -24,6 +23,7 @@ import com.checkin.app.R
 import com.checkin.app.ui.components.ActionRow
 import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.RowGroup
+import com.checkin.app.ui.components.Spacing
 
 /**
  * The five meta links, a [RowGroup] labelled About, then app identity as a footer beneath it.
@@ -138,7 +138,7 @@ fun AboutCard(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Spacing.L))
         Identity()
     }
 }

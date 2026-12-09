@@ -105,6 +105,6 @@ private fun AppLanguage.label(): String = stringResource(
  */
 @Composable
 private fun AppLanguage.labelStyle(): TextStyle {
-    val own = remember(locale) { locale?.let { typographyFor(it).bodyLarge } }
-    return own ?: SparkTheme.typography.body1
+    val own = remember(locale) { locale?.let { typographyFor(it).bodyMedium } }
+    return own ?: SparkTheme.typography.body2
 }

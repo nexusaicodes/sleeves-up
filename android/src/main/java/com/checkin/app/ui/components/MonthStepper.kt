@@ -11,7 +11,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.ui.theme.LocalAppTypography
@@ -34,7 +33,7 @@ fun MonthStepper(
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppIconButton(

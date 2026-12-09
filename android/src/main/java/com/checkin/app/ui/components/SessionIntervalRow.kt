@@ -70,10 +70,10 @@ internal fun SessionIntervalRow(session: CheckInSession) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .padding(vertical = Spacing.Xs)
             // One announcement per row: read as separate nodes it arrives as disconnected fragments.
             .clearAndSetSemantics { contentDescription = rowDescription },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.S),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -118,7 +118,7 @@ private fun OngoingPulse(color: Color) {
     val animated = animationsEnabled()
     val transition = rememberInfiniteTransition(label = "ongoing")
 
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Xs)) {
         repeat(PULSE_DOTS) { dot ->
             val alpha by transition.animateFloat(
                 initialValue = PULSE_MIN_ALPHA,

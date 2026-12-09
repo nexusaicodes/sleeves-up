@@ -29,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Tertiary
@@ -39,6 +38,7 @@ import com.checkin.app.R
 import com.checkin.app.ui.components.LocalSnackbarHostState
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.SectionCard
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.screenContentPadding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -90,7 +90,7 @@ fun LicensesScreen(innerPadding: PaddingValues) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = screenContentPadding(innerPadding),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.L),
     ) {
         item {
             Text(
@@ -114,12 +114,12 @@ fun LicensesScreen(innerPadding: PaddingValues) {
                     color = SparkTheme.colors.onBackgroundVariant,
                 )
                 library.note?.let {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Spacing.S))
                     Text(text = stringResource(it), style = SparkTheme.typography.caption)
                 }
                 // Kept wide: the two CameraX licences sit side by side, and adjacent tap targets
                 // this small are easy to confuse for one another.
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.L)) {
                     library.licenses.forEach { license ->
                         Text(
                             text = license.displayName,

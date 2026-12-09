@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.text.Text
@@ -38,7 +37,7 @@ class RowGroupScope internal constructor() {
 }
 
 /**
- * A grouped list: every row its own tile on `backgroundVariant`, the tiles [TILE_GAP] apart, the
+ * A grouped list: every row its own tile on `backgroundVariant`, the tiles [Spacing.Xxs] apart, the
  * group's outer corners `large` and its inner ones `extraSmall`, so the rows read as one group and
  * each as a distinct item. [label], when given, names the group above it, outside the tiles, in
  * `body2` and `onBackgroundVariant`. Every list of rows on the habit screens, the habit sheets and
@@ -56,13 +55,13 @@ fun RowGroup(modifier: Modifier = Modifier, label: String? = null, rows: RowGrou
                 style = SparkTheme.typography.body2,
                 color = SparkTheme.colors.onBackgroundVariant,
                 modifier = Modifier
-                    .padding(start = TILE_INSET, bottom = 8.dp)
+                    .padding(start = Spacing.L, bottom = Spacing.S)
                     .semantics { heading() },
             )
         }
         val last = scope.rows.lastIndex
         scope.rows.forEachIndexed { index, content ->
-            if (index > 0) Spacer(modifier = Modifier.height(TILE_GAP))
+            if (index > 0) Spacer(modifier = Modifier.height(Spacing.Xxs))
             val shape = RoundedCornerShape(
                 topStart = if (index == 0) outer.topStart else inner.topStart,
                 topEnd = if (index == 0) outer.topEnd else inner.topEnd,
@@ -75,14 +74,8 @@ fun RowGroup(modifier: Modifier = Modifier, label: String? = null, rows: RowGrou
                     .clip(shape)
                     .background(SparkTheme.colors.backgroundVariant),
             ) {
-                CompositionLocalProvider(LocalRowInset provides TILE_INSET) { content() }
+                CompositionLocalProvider(LocalRowInset provides Spacing.L) { content() }
             }
         }
     }
 }
-
-/** The gap between two tiles of a group: a hairline of the page, so each row reads apart. */
-private val TILE_GAP: Dp = 2.dp
-
-/** A tile's content inset, as a card's. */
-private val TILE_INSET: Dp = 16.dp

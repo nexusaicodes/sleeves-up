@@ -1,7 +1,9 @@
 package com.checkin.app.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -12,6 +14,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -20,6 +24,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.adevinta.spark.ExperimentalSparkApi
 import com.adevinta.spark.components.appbar.TopAppBar
+import com.adevinta.spark.components.icons.IconSize
 import com.adevinta.spark.components.scaffold.Scaffold
 import com.adevinta.spark.components.snackbars.SnackbarHost
 import com.adevinta.spark.components.snackbars.SnackbarHostState
@@ -28,7 +33,11 @@ import com.checkin.app.R
 import com.checkin.app.ui.checkin.CheckInViewModel
 import com.checkin.app.ui.components.AppIconButton
 import com.checkin.app.ui.components.AppIcons
+import com.checkin.app.ui.components.AppSnackbar
 import com.checkin.app.ui.components.LocalSnackbarHostState
+import com.checkin.app.ui.components.MIN_TOUCH_TARGET
+import com.checkin.app.ui.components.SCREEN_GUTTER
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.habits.HabitEventSnackbars
 import com.checkin.app.ui.habits.HabitsViewModel
 import com.checkin.app.ui.presence.PresenceGate
@@ -117,7 +126,7 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
             }
         },
         bottomBar = { BottomNavigationBar(navController, currentScreen, selectedTab) },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(snackbarHostState) { data -> AppSnackbar(data) } },
     ) { innerPadding ->
         CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
             NavigationGraph(navController, innerPadding, checkInViewModel, habitsViewModel, runningName)
@@ -144,7 +153,10 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
 @Composable
 private fun AppTopBar(currentScreen: Screen, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit) {
     // Start-aligned, so the title and the habit switcher at the end each keep their own side rather
-    // than the title being centred in whatever width the switcher leaves.
+    // than the title being centred in whatever width the switcher leaves. Spark's bar insets its
+    // slots by its own amounts, so each is padded out to the screen gutter: a tab's title, the back
+    // arrow's glyph and the switcher's end all sit SCREEN_GUTTER from the edge, as the content does.
+    // A detail screen's title follows the back arrow's target at Spark's own spacing.
     TopAppBar(
         title = {
             Text(
@@ -152,17 +164,34 @@ private fun AppTopBar(currentScreen: Screen, onBack: (() -> Unit)?, actions: @Co
                 style = LocalAppTypography.current.titleLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = if (onBack == null) Modifier.padding(start = SCREEN_GUTTER - TITLE_INSET) else Modifier,
             )
         },
-        actions = actions,
+        actions = {
+            Row(
+                modifier = Modifier.padding(end = SCREEN_GUTTER - SLOT_INSET),
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions,
+            )
+        },
         navigationIcon = {
             if (onBack != null) {
                 AppIconButton(
                     icon = AppIcons.Back,
                     contentDescription = stringResource(R.string.nav_back),
                     onClick = onBack,
+                    modifier = Modifier.padding(start = SCREEN_GUTTER - SLOT_INSET - BACK_GLYPH_INSET),
                 )
             }
         },
     )
 }
+
+/** Spark's top bar starts its title this far from the edge when there is no navigation icon. */
+private val TITLE_INSET = Spacing.L
+
+/** Spark's top bar insets its navigation and actions slots this far from the edges. */
+private val SLOT_INSET = Spacing.Xs
+
+/** How far an [AppIconButton]'s 24dp glyph sits inside its 48dp target. */
+private val BACK_GLYPH_INSET = (MIN_TOUCH_TARGET - IconSize.Medium.size) / 2

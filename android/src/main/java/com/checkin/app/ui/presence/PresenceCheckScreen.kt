@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +62,7 @@ import com.adevinta.spark.icons.LockOutline
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
 import com.checkin.app.ui.components.AppIconButton
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.SparkColorScope
 import com.checkin.app.ui.theme.SparkDark
@@ -326,7 +327,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
-                .padding(16.dp),
+                .padding(Spacing.L),
         ) {
             AppIconButton(
                 icon = LeboncoinIcons.Cross,
@@ -340,13 +341,13 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 48.dp),
+                .padding(start = Spacing.L, end = Spacing.L, bottom = 48.dp),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(Spacing.L),
+                verticalArrangement = Arrangement.spacedBy(Spacing.M),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -415,7 +416,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                         Button.Tertiary(
                             onClick = { launchBiometric() },
                             text = stringResource(R.string.biometric_use_device_unlock),
-                            icon = SparkIcon.Vector(Icons.Default.Fingerprint),
+                            icon = SparkIcon.Vector(Icons.Outlined.Fingerprint),
                         )
                     } else {
                         // The fallback the message names does not exist yet. Handing the user the screen

@@ -27,6 +27,7 @@ import com.checkin.app.R
 import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SheetHeader
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.habits.HabitNameRow
 import com.checkin.app.ui.habits.HabitsUiState
 import kotlinx.coroutines.launch
@@ -61,7 +62,7 @@ internal fun HabitSwitcherSheet(
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, bottom = 8.dp),
+                .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, bottom = Spacing.S),
         ) {
             SheetHeader(
                 title = stringResource(R.string.habits_section),
@@ -75,7 +76,7 @@ internal fun HabitSwitcherSheet(
                     }
                 },
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Spacing.S))
             RowGroup {
                 state.active.forEach { entry ->
                     row {
