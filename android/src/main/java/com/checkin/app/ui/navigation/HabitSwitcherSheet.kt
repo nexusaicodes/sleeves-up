@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -90,7 +90,7 @@ internal fun HabitSwitcherSheet(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             // Every row reserves the check's width, so the names line up.
-                            Box(modifier = Modifier.size(CHECK_SLOT), contentAlignment = Alignment.CenterStart) {
+                            Box(modifier = Modifier.width(CHECK_SLOT), contentAlignment = Alignment.CenterStart) {
                                 if (entry.habit.id == state.selected?.id) {
                                     Icon(
                                         sparkIcon = LeboncoinIcons.Check,

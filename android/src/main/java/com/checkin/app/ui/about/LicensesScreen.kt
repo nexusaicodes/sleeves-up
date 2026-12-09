@@ -2,6 +2,7 @@ package com.checkin.app.ui.about
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -28,13 +29,14 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextDecoration
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Tertiary
+import com.adevinta.spark.components.icons.Icon
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.tokens.highlight
 import com.checkin.app.R
+import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.LocalSnackbarHostState
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.SectionCard
@@ -82,6 +84,7 @@ fun LicensesScreen(innerPadding: PaddingValues) {
                         .bufferedReader()
                         .use { it.readText() }
                         .split(PARAGRAPH_BREAK)
+                        .map(::reflowParagraph)
                 }
             }
         }
@@ -101,7 +104,9 @@ fun LicensesScreen(innerPadding: PaddingValues) {
         }
 
         items(OPEN_SOURCE_LIBRARIES) { library ->
-            SectionCard(title = library.name) {
+            // Every card ends in its links' 48 targets, so its bottom padding gives up their overhang.
+            SectionCard(title = library.name, endsWithTarget = true) {
+                // Maven coordinates are code, so they take monospace, the app's one code face.
                 Text(
                     text = library.coordinates,
                     style = SparkTheme.typography.caption,
@@ -118,31 +123,22 @@ fun LicensesScreen(innerPadding: PaddingValues) {
                     Text(text = stringResource(it), style = SparkTheme.typography.caption)
                 }
                 // Kept wide: the two CameraX licences sit side by side, and adjacent tap targets
-                // this small are easy to confuse for one another.
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.L)) {
+                // this small are easy to confuse for one another. A row that runs out of width wraps.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.L)) {
                     library.licenses.forEach { license ->
-                        Text(
-                            text = license.displayName,
-                            style = SparkTheme.typography.body2.highlight,
-                            color = SparkTheme.colors.main,
-                            textDecoration = TextDecoration.Underline,
-                            modifier = Modifier
-                                // A bare clickable Text is only as tall as its glyphs. The role makes
-                                // TalkBack announce a link rather than read it as prose, and the
-                                // floor brings the target to the minimum, the text centred in it.
-                                .clickable(role = Role.Button) {
-                                    if (!ExternalLinks.openUrl(context, license.url)) {
-                                        val copied = ExternalLinks.copyToClipboard(
-                                            context,
-                                            label = license.displayName,
-                                            text = license.url,
-                                        )
-                                        val message = if (copied) noBrowser else noHandler
-                                        scope.launch { snackbarHostState.showSnackbar(message) }
-                                    }
+                        LicenseLink(
+                            license = license,
+                            onClick = {
+                                if (!ExternalLinks.openUrl(context, license.url)) {
+                                    val copied = ExternalLinks.copyToClipboard(
+                                        context,
+                                        label = license.displayName,
+                                        text = license.url,
+                                    )
+                                    val message = if (copied) noBrowser else noHandler
+                                    scope.launch { snackbarHostState.showSnackbar(message) }
                                 }
-                                .heightIn(min = MIN_TOUCH_TARGET)
-                                .wrapContentHeight(Alignment.CenterVertically),
+                            },
                         )
                     }
                 }
@@ -170,11 +166,7 @@ fun LicensesScreen(innerPadding: PaddingValues) {
             }
             if (open) {
                 items(paragraphs[license.name].orEmpty()) { paragraph ->
-                    Text(
-                        text = paragraph,
-                        style = SparkTheme.typography.caption,
-                        fontFamily = FontFamily.Monospace,
-                    )
+                    Text(text = paragraph, style = SparkTheme.typography.caption)
                 }
             }
         }
@@ -193,5 +185,53 @@ private fun LibraryLicense.rawTextRes(): Int = when (this) {
     else -> error("$name has no bundled text")
 }
 
+/**
+ * One licence link: its name in `body2` emphasis and `main`, then the trailing [AppIcons.OpenElsewhere]
+ * that every link leaving the app carries (Settings' About rows draw the same), [Spacing.S] apart. A
+ * bare clickable text is only as tall as its glyphs, so the floor brings the target to
+ * [MIN_TOUCH_TARGET] with the link centred in it; the role makes TalkBack announce a button rather than
+ * read it as prose, and the icon says it opens outside the app, as on the About rows.
+ */
+@Composable
+private fun LicenseLink(license: LibraryLicense, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = MIN_TOUCH_TARGET),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = license.displayName,
+            style = SparkTheme.typography.body2.highlight,
+            color = SparkTheme.colors.main,
+        )
+        Spacer(modifier = Modifier.width(Spacing.S))
+        Icon(
+            sparkIcon = AppIcons.OpenElsewhere,
+            contentDescription = stringResource(R.string.about_open_link),
+            tint = SparkTheme.colors.onBackgroundVariant,
+        )
+    }
+}
+
 /** Paragraphs in the licence text are separated by a blank line. */
 private val PARAGRAPH_BREAK = Regex("\\n\\s*\\n")
+
+/**
+ * One paragraph of a licence's shipped text, its hard wraps undone so it flows to the screen's width in
+ * the body face. Wrapped lines join with a space; a line with no lower-case letter (a heading such as
+ * `PREAMBLE`, or a ruler of dashes) keeps its own line, so the text's structure survives the reflow.
+ * Every word is kept: only the line breaks and the indentation around them change.
+ */
+internal fun reflowParagraph(paragraph: String): String {
+    val lines = paragraph.lines().map(String::trim).filter(String::isNotEmpty)
+    return buildString {
+        lines.forEachIndexed { index, line ->
+            if (index > 0) {
+                val standsAlone = lines[index - 1].none(Char::isLowerCase) || line.none(Char::isLowerCase)
+                append(if (standsAlone) '\n' else ' ')
+            }
+            append(line)
+        }
+    }
+}

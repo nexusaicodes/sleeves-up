@@ -124,7 +124,7 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit, onAddWidget: ((
             ) { page ->
                 // No horizontal padding above this: each page brings MESSAGE_PADDING of its own, so
                 // the shared message layout owns its insets exactly as it does behind the gate.
-                WelcomePageContent(pages[page], onAddWidget, inlineAdd = true)
+                WelcomePageContent(pages[page], onAddWidget, inTour = true)
             }
 
             PageDots(pageCount = pages.size, current = pagerState.currentPage)
@@ -161,7 +161,7 @@ fun WidgetPageScreen(onAddWidget: (() -> Unit)?, onDone: () -> Unit) {
                 .safeDrawingPadding(),
         ) {
             Box(modifier = Modifier.weight(1f)) {
-                WelcomePageContent(WelcomePages.widget, onAddWidget, inlineAdd = false)
+                WelcomePageContent(WelcomePages.widget, onAddWidget, inTour = false)
             }
             if (canAdd) {
                 Button.Ghost(
@@ -183,17 +183,20 @@ fun WidgetPageScreen(onAddWidget: (() -> Unit)?, onDone: () -> Unit) {
 }
 
 /**
- * Drawn through the shared full-screen message, so the tour and the gate cannot drift apart. A page
- * that [adds the widget][WelcomePage.addsWidget] carries the request as a button when [inlineAdd]
- * (the tour, whose own button is Next), and where the launcher cannot take the request, says how to
- * place one by hand.
+ * Drawn through the shared full-screen message, so the tour and the gate cannot drift apart. In the
+ * tour ([inTour]) every page anchors its icon at the same height, so the icon and title stay still as
+ * the pages swipe past, whatever each paragraph's length; the widget page shown alone is centred. A
+ * page that [adds the widget][WelcomePage.addsWidget] carries the request as a button in the tour,
+ * whose own button is Next, and where the launcher cannot take the request, says how to place one by
+ * hand.
  */
 @Composable
-private fun WelcomePageContent(page: WelcomePage, onAddWidget: (() -> Unit)?, inlineAdd: Boolean) {
+private fun WelcomePageContent(page: WelcomePage, onAddWidget: (() -> Unit)?, inTour: Boolean) {
     FullScreenMessage(
         icon = { PageIcon(page.icon) },
         title = stringResource(page.titleRes),
         message = stringResource(page.bodyRes),
+        anchorTop = inTour,
     ) {
         if (page.addsWidget) {
             Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
@@ -204,7 +207,7 @@ private fun WelcomePageContent(page: WelcomePage, onAddWidget: (() -> Unit)?, in
                     color = SparkTheme.colors.onBackgroundVariant,
                     textAlign = TextAlign.Center,
                 )
-                inlineAdd -> Button.Tertiary(onClick = onAddWidget, text = stringResource(R.string.welcome_widget_add))
+                inTour -> Button.Tertiary(onClick = onAddWidget, text = stringResource(R.string.welcome_widget_add))
             }
         }
     }
@@ -234,12 +237,11 @@ private fun PageDots(pageCount: Int, current: Int) {
         modifier = Modifier
             .fillMaxWidth()
             .clearAndSetSemantics { contentDescription = position },
-        horizontalArrangement = Arrangement.Center,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Xs, Alignment.CenterHorizontally),
     ) {
         repeat(pageCount) { page ->
             Box(
                 modifier = Modifier
-                    .padding(horizontal = Spacing.Xs)
                     .size(DOT_SIZE)
                     .background(
                         // `outline`, the lightest line that still clears 3:1 on the page in both
