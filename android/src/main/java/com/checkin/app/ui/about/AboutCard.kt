@@ -71,7 +71,7 @@ fun AboutCard(
         RowGroup(label = stringResource(R.string.about_section)) {
             row {
                 ActionRow(
-                    label = stringResource(R.string.about_privacy_on_device),
+                    label = stringResource(R.string.nav_privacy),
                     leadingIcon = LeboncoinIcons.VerifiedShieldOutline,
                     icon = AppIcons.ChevronEnd,
                     contentDescription = null,

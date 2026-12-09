@@ -85,14 +85,16 @@ fun reminderTimeTaken(holder: Habit): String = holder.name
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReminderTimePicker(selectedMinute: Int, takenBy: (Int) -> Habit?, onPicked: (Int) -> Unit, onDismiss: () -> Unit) {
+    val patterns = LocalTimePatterns.current
+    // The dial follows the same 24-hour reading as every printed clock.
     val state = rememberTimePickerState(
         initialHour = selectedMinute / MINUTES_PER_HOUR,
         initialMinute = selectedMinute % MINUTES_PER_HOUR,
+        is24Hour = patterns.use24HourClock,
     )
     val picked = state.hour * MINUTES_PER_HOUR + state.minute
     val inRange = picked in NudgeSchedule.minuteRange
     val taken = takenBy(picked)?.let { reminderTimeTaken(it) }
-    val patterns = LocalTimePatterns.current
     val typography = remember(patterns.locale) { typographyFor(patterns.locale) }
     MaterialTheme(typography = typography) {
         PickerDialog(state, inRange, taken, onConfirm = { onPicked(picked) }, onDismiss = onDismiss)

@@ -37,7 +37,7 @@
     <!-- A settled session row, spoken as one phrase: its clock range, then its duration. -->
     <string name="cd_session_row">%1$s, %2$s</string>
     <!-- A session's start and end, each a clock time or "ongoing". -->
-    <string name="session_range">%1$s - %2$s</string>
+    <string name="session_range">%1$s – %2$s</string>
     <plurals name="sessions_count">
         <item quantity="one">%d session</item>
         <item quantity="other">%d sessions</item>
@@ -63,6 +63,9 @@
          saying the camera is working on it explains nothing, and this line is inside the live region,
          so it is also the only announcement a screen reader gets that anything changed. -->
     <string name="presence_looking_slow">Still looking. You can use device unlock instead.</string>
+    <!-- Same moment, but the device has no screen lock, so the fallback the line above names does
+         not exist yet; the button beneath it opens the settings screen that creates one. -->
+    <string name="presence_looking_slow_no_unlock">Still looking. Set up a screen lock to use device unlock instead.</string>
     <!-- Shown when the camera reports no face-detection mode: it will never find anyone, so device
          unlock is offered straight away rather than after the usual wait. -->
     <string name="presence_unsupported">This camera can\'t check for a face. Use device unlock instead.</string>
@@ -71,9 +74,8 @@
     <string name="presence_unsupported_no_unlock">This camera can\'t check for a face. Set up a screen lock to use device unlock instead.</string>
     <string name="presence_set_up_screen_lock">Set up screen lock</string>
 
-    <!-- Biometric fallback. One gate serves check-in, check-out and re-auth, so the subtitle names
-         the presence check rather than any one of them. -->
-    <string name="biometric_title">Verify it\'s you</string>
+    <!-- Biometric fallback. The prompt's title is the gate's own title (the action and the habit it
+         writes to); the subtitle names the presence check, which every gate shares. -->
     <string name="biometric_subtitle">Use your device unlock to verify your presence</string>
     <string name="biometric_use_device_unlock">Use device unlock</string>
     <string name="biometric_unavailable">Device unlock isn\'t available</string>
@@ -309,7 +311,7 @@
          and no right number of blocks to break a day into, and any copy implying one would be the
          deleted daily target applied to the shape of a day instead of its length. -->
     <string name="chart_start_times_title">Start Times</string>
-    <string name="chart_sessions_per_day_title">Sessions Per Day</string>
+    <string name="chart_sessions_per_day_title">Sessions per Day</string>
     <string name="bucket_morning">Morning</string>
     <string name="bucket_afternoon">Afternoon</string>
     <string name="bucket_evening">Evening</string>
@@ -452,6 +454,9 @@
          are never translated: someone who cannot read the current language can still find theirs. -->
     <string name="language_section">Language</string>
     <string name="language_app">App language</string>
+    <!-- The language picker's title, a dialog title and so Title Case; the row that opens it is
+         the sentence-case line above. -->
+    <string name="language_dialog_title">App Language</string>
     <string name="language_system_default">System default</string>
     <!-- The row's action, spoken by TalkBack: a tap opens the picker in place. -->
     <string name="language_change">Change language</string>
@@ -462,7 +467,6 @@
     <string name="about_section">About</string>
     <string name="about_version">Version %1$s (build %2$d)</string>
     <string name="about_developer">Nexus AI Technology Labs</string>
-    <string name="about_privacy_on_device">What this app collects</string>
     <string name="about_privacy_policy">Privacy policy</string>
     <string name="about_feedback">Send feedback</string>
     <string name="about_rate">Rate on Google Play</string>
@@ -515,8 +519,9 @@
     <!-- Notification (Foreground Service) -->
     <string name="notification_channel_name">Check-In Timer</string>
     <string name="notification_channel_description">Shows the active check-in timer</string>
-    <string name="notification_title">Checked In</string>
-    <string name="notification_title_habit">Checked In: %1$s</string>
+    <string name="notification_title">Checked in</string>
+    <!-- The habit's name leads, as it does in the habit's reminders ("Name: make a start"). -->
+    <string name="notification_title_habit">%1$s: checked in</string>
     <!-- The elapsed time is drawn by the platform's own chronometer in the timestamp slot, so the
          body must not print it too — it would appear twice, and the copy would be the stale one. -->
     <string name="notification_running">Timing your session</string>
@@ -542,13 +547,15 @@
       Time and date formats. These are patterns, not prose: each language sets its own unit letters
       and field order. The duration templates take two whole numbers (%1$d then %2$d); the date
       patterns are java.time DateTimeFormatter patterns (d day, EEEE weekday, MMM/MMMM month, yy/yyyy
-      year, hh/h hour, mm minute, a am/pm; text in single quotes is literal, and \'\' is one
-      apostrophe). Digits are always Latin. Translate the order and the punctuation, never the letters
-      of a pattern.
+      year, h hour on a 12-hour clock, HH hour on a 24-hour clock, mm minute, a am/pm; text in single
+      quotes is literal, and \'\' is one apostrophe). Digits are always Latin. Translate the order
+      and the punctuation, never the letters of a pattern.
     -->
     <string name="time_hours_minutes">%1$dh %2$dm</string>
     <string name="time_minutes_seconds">%1$dm %2$ds</string>
-    <string name="time_clock_pattern">hh:mm a</string>
+    <!-- The clock in both forms; the device's 24-hour setting picks one. -->
+    <string name="time_clock_pattern">h:mm a</string>
+    <string name="time_clock_pattern_24h">HH:mm</string>
     <string name="date_with_year_pattern">d MMM yyyy</string>
     <string name="date_with_weekday_pattern">EEEE d MMM</string>
     <string name="date_axis_day_pattern">d MMM</string>

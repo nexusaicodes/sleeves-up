@@ -77,7 +77,7 @@ internal fun LanguageRow(settings: LanguageSettings) {
 @Composable
 private fun LanguageDialog(current: AppLanguage?, onChoose: (AppLanguage) -> Unit, onDismiss: () -> Unit) {
     ChoiceDialog(
-        title = stringResource(R.string.language_app),
+        title = stringResource(R.string.language_dialog_title),
         choices = AppLanguage.entries,
         selected = current,
         label = { it.label() },
