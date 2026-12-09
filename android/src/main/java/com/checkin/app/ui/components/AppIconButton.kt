@@ -1,22 +1,29 @@
 package com.checkin.app.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.adevinta.spark.components.iconbuttons.IconButtonGhost
-import com.adevinta.spark.components.iconbuttons.IconButtonIntent
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.adevinta.spark.SparkTheme
+import com.adevinta.spark.components.icons.Icon
+import com.adevinta.spark.components.icons.IconSize
 import com.adevinta.spark.icons.SparkIcon
+import com.adevinta.spark.tokens.ripple
 
 /**
- * Spark's ghost icon button, centred in the app's 48dp touch target.
+ * An icon button: a 24dp icon in `onSurface`, centred in the app's 48dp touch target, with an
+ * unbounded Spark ripple filling that target. Disabled, the icon draws at Spark's `dim3` and taps are
+ * ignored.
  *
- * Spark lays an icon button out at 44dp. The platform widens a smaller touch target to 48dp at the
- * input layer, but only into space the layout leaves free, so the button sits centred in a box of
- * at least 48dp. The size cannot go on the button's own modifier: Spark applies that to an outer box
- * and pins the button to its top-start corner. [contentDescription] is required, since an icon alone
- * names nothing to a screen reader, and Spark also shows it as the button's long-press tooltip.
+ * Built on a plain clickable box rather than Spark's icon buttons, which draw a 16dp glyph at their
+ * 44dp size and a 24dp one only at 56dp: here an icon button's glyph is the same 24 as every other
+ * inline icon, inside the 48 target. [contentDescription] is required, since an icon alone names
+ * nothing to a screen reader.
  */
 @Composable
 fun AppIconButton(
@@ -25,18 +32,26 @@ fun AppIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    intent: IconButtonIntent = IconButtonIntent.Main,
 ) {
+    val tint = SparkTheme.colors.onSurface
     Box(
-        modifier = modifier.sizeIn(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET),
+        modifier = modifier
+            .sizeIn(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET)
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                interactionSource = null,
+                indication = ripple(bounded = false, radius = MIN_TOUCH_TARGET / 2),
+                onClick = onClick,
+            )
+            .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        IconButtonGhost(
-            icon = icon,
-            onClick = onClick,
-            enabled = enabled,
-            intent = intent,
-            contentDescription = contentDescription,
+        Icon(
+            sparkIcon = icon,
+            contentDescription = null,
+            tint = if (enabled) tint else tint.copy(alpha = SparkTheme.colors.dim3),
+            size = IconSize.Medium,
         )
     }
 }

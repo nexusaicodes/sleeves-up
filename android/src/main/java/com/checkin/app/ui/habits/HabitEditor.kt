@@ -63,8 +63,9 @@ import com.checkin.app.data.local.Habit
 import com.checkin.app.ui.components.CROSSFADE_MS
 import com.checkin.app.ui.components.LocalRowInset
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
-import com.checkin.app.ui.components.ROW_VERTICAL_PADDING
 import com.checkin.app.ui.components.RowGroup
+import com.checkin.app.ui.components.Spacing
+import com.checkin.app.ui.components.rowVerticalPadding
 import com.checkin.app.ui.theme.LocalAppTypography
 
 /** What a form hands its save: the typed name and the chosen reminder settings, and where the result goes. */
@@ -364,7 +365,8 @@ private fun ReminderRows(form: HabitForm, clashText: String?, onPickTime: () -> 
 /**
  * One setting on one line, as the Clock app's alarm sheet draws them: its icon and label at the start, its
  * current value at the end in `onBackgroundVariant`, a tap opening its picker. [MIN_TOUCH_TARGET] tall
- * at a single line, growing with the font scale; the value wraps rather than pushing the label out.
+ * at a single line (the icon row's padding, [rowVerticalPadding]), growing with the font scale; the
+ * value wraps rather than pushing the label out.
  */
 @Composable
 private fun SettingRow(icon: SparkIcon, label: String, value: String, onClickLabel: String, onClick: () -> Unit) {
@@ -373,13 +375,13 @@ private fun SettingRow(icon: SparkIcon, label: String, value: String, onClickLab
             .fillMaxWidth()
             .clickable(onClickLabel = onClickLabel, onClick = onClick)
             .heightIn(min = MIN_TOUCH_TARGET)
-            .padding(horizontal = LocalRowInset.current, vertical = ROW_VERTICAL_PADDING),
+            .padding(horizontal = LocalRowInset.current, vertical = rowVerticalPadding(leadsWithIcon = true)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(sparkIcon = icon, contentDescription = null, tint = SparkTheme.colors.onSurface)
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(Spacing.M))
         Text(text = label, style = SparkTheme.typography.body2, modifier = Modifier.weight(1f))
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(Spacing.M))
         Text(
             text = value,
             style = SparkTheme.typography.body2,

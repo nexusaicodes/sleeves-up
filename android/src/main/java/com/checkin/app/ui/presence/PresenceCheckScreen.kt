@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -415,7 +415,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                         Button.Tertiary(
                             onClick = { launchBiometric() },
                             text = stringResource(R.string.biometric_use_device_unlock),
-                            icon = SparkIcon.Vector(Icons.Default.Fingerprint),
+                            icon = SparkIcon.Vector(Icons.Outlined.Fingerprint),
                         )
                     } else {
                         // The fallback the message names does not exist yet. Handing the user the screen

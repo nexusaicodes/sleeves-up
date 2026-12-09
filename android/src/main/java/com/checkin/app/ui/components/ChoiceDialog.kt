@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.ExperimentalSparkApi
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
@@ -27,7 +26,8 @@ import com.checkin.app.ui.theme.LocalAppTypography
 
 /**
  * A single-choice dialog: [title], an optional [caption] above the choices, one [ChoiceRow] per
- * choice, and Cancel. Choosing a row is the confirmation, so the one button only dismisses it.
+ * choice, and Cancel. Spark's dialog in the app's dialog treatment: `surface`, `large` corners, the
+ * title start-aligned, the choices in ink and the caption muted. Choosing a row is the confirmation, so the one button only dismisses it.
  * [selected] is null when the current value is none of [choices], so no row is marked. [labelStyle]
  * lets a choice carry its own face (each language's name in that language's type).
  *
@@ -42,11 +42,14 @@ fun <T> ChoiceDialog(
     label: @Composable (T) -> String,
     onChoose: (T) -> Unit,
     onDismiss: () -> Unit,
-    labelStyle: @Composable (T) -> TextStyle = { SparkTheme.typography.body1 },
+    labelStyle: @Composable (T) -> TextStyle = { SparkTheme.typography.body2 },
     caption: String? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = SparkTheme.shapes.large,
+        containerColor = SparkTheme.colors.surface,
+        textContentColor = SparkTheme.colors.onSurface,
         title = { Text(title, style = LocalAppTypography.current.headlineSmall) },
         text = {
             Column {
@@ -55,7 +58,7 @@ fun <T> ChoiceDialog(
                         text = caption,
                         style = SparkTheme.typography.body2,
                         color = SparkTheme.colors.onBackgroundVariant,
-                        modifier = Modifier.padding(bottom = 8.dp),
+                        modifier = Modifier.padding(bottom = Spacing.S),
                     )
                 }
                 Column(modifier = Modifier.selectableGroup()) {
@@ -76,8 +79,8 @@ fun <T> ChoiceDialog(
 }
 
 /**
- * One choice of a [ChoiceDialog]: Spark's bare radio and its label, the whole row the target, at the
- * app's 48dp minimum.
+ * One choice of a [ChoiceDialog]: Spark's bare radio and its label, [Spacing.M] apart, the whole row
+ * the target, at the app's 48dp minimum.
  *
  * Spark's `RadioButtonLabelled` spaces its row with `Arrangement.Absolute`, which never mirrors, so
  * under Arabic it would put the radio on the left. This row is built around the bare radio with a
@@ -91,7 +94,7 @@ fun ChoiceRow(selected: Boolean, text: String, style: TextStyle, onClick: () -> 
             .heightIn(min = MIN_TOUCH_TARGET)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.M),
     ) {
         RadioButton(selected = selected, onClick = null)
         Text(text = text, style = style)

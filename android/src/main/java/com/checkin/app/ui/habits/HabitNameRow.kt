@@ -25,7 +25,7 @@ import com.checkin.app.ui.components.ROW_VERTICAL_PADDING
  * would rank the user's habits against each other, which no list of them ever does. That includes the
  * reminder's day: whether a habit has rung, been snoozed or been skipped today is scheduler state and
  * is never drawn beside its name. [leading] is the sheet's selection check. The row is at least
- * [MIN_TOUCH_TARGET] tall, at any font scale.
+ * [MIN_TOUCH_TARGET] tall, at any font scale, and the name is ink whatever surface holds the row.
  */
 @Composable
 internal fun HabitNameRow(
@@ -46,6 +46,7 @@ internal fun HabitNameRow(
         Text(
             text = habit.name ?: stringResource(R.string.habit_unnamed),
             style = SparkTheme.typography.body2,
+            color = SparkTheme.colors.onSurface,
         )
     }
 }

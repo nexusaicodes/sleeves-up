@@ -7,13 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.NoAccounts
-import androidx.compose.material.icons.filled.NoPhotography
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.NoAccounts
+import androidx.compose.material.icons.outlined.NoPhotography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -58,17 +57,17 @@ fun PrivacyScreen(innerPadding: PaddingValues) {
                 // The container owns the spacing, so a fifth claim needs nothing said about it.
                 Column(verticalArrangement = Arrangement.spacedBy(CLAIM_SPACING)) {
                     ClaimRow(
-                        icon = SparkIcon.Vector(Icons.Default.CloudOff),
+                        icon = SparkIcon.Vector(Icons.Outlined.CloudOff),
                         title = stringResource(R.string.privacy_no_internet_title),
                         body = stringResource(R.string.privacy_no_internet_body),
                     )
                     ClaimRow(
-                        icon = SparkIcon.Vector(Icons.Default.NoAccounts),
+                        icon = SparkIcon.Vector(Icons.Outlined.NoAccounts),
                         title = stringResource(R.string.privacy_no_account_title),
                         body = stringResource(R.string.privacy_no_account_body),
                     )
                     ClaimRow(
-                        icon = SparkIcon.Vector(Icons.Default.NoPhotography),
+                        icon = SparkIcon.Vector(Icons.Outlined.NoPhotography),
                         title = stringResource(R.string.privacy_no_photo_title),
                         body = stringResource(R.string.privacy_no_photo_body),
                     )
@@ -110,7 +109,6 @@ private fun ClaimRow(icon: SparkIcon, title: String, body: String) {
             sparkIcon = icon,
             contentDescription = null,
             tint = SparkTheme.colors.main,
-            modifier = Modifier.size(24.dp),
         )
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
