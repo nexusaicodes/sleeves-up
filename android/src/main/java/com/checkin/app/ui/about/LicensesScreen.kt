@@ -215,23 +215,27 @@ private fun LicenseLink(license: LibraryLicense, onClick: () -> Unit) {
 }
 
 /** Paragraphs in the licence text are separated by a blank line. */
-private val PARAGRAPH_BREAK = Regex("\\n\\s*\\n")
+internal val PARAGRAPH_BREAK = Regex("\\n\\s*\\n")
+
+/** A shipped line indented this far is centred text (Apache-2.0's title block), never a wrapped one. */
+private const val CENTRED_INDENT = 12
 
 /**
  * One paragraph of a licence's shipped text, its hard wraps undone so it flows to the screen's width in
  * the body face. Wrapped lines join with a space; a line with no lower-case letter (a heading such as
- * `PREAMBLE`, or a ruler of dashes) keeps its own line, so the text's structure survives the reflow.
- * Every word is kept: only the line breaks and the indentation around them change.
+ * `PREAMBLE`, or a ruler of dashes) or one indented [CENTRED_INDENT] or more (a centred title line)
+ * keeps its own line, so the text's structure survives the reflow. Every word is kept: only the line
+ * breaks and the indentation around them change.
  */
 internal fun reflowParagraph(paragraph: String): String {
-    val lines = paragraph.lines().map(String::trim).filter(String::isNotEmpty)
+    val lines = paragraph.lines().filter(String::isNotBlank)
+    val alone = lines.map { raw ->
+        raw.none(Char::isLowerCase) || raw.length - raw.trimStart().length >= CENTRED_INDENT
+    }
     return buildString {
-        lines.forEachIndexed { index, line ->
-            if (index > 0) {
-                val standsAlone = lines[index - 1].none(Char::isLowerCase) || line.none(Char::isLowerCase)
-                append(if (standsAlone) '\n' else ' ')
-            }
-            append(line)
+        lines.forEachIndexed { index, raw ->
+            if (index > 0) append(if (alone[index - 1] || alone[index]) '\n' else ' ')
+            append(raw.trim())
         }
     }
 }

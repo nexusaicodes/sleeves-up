@@ -314,7 +314,7 @@ private fun TimeButton(form: HabitForm, clashText: String?, onPick: () -> Unit) 
 /**
  * The editor sheet's reminder settings, as [SettingRow]s like Settings' App language row: **Reminder**
  * over the time it is due, and **Rings again** over the snooze length. Each opens its picker in place.
- * [clashText] sits below the group on the page, 16 in from its start like the rows' text, in the error
+ * [clashText] sits below the group on the page, 16 in from its start, level with the rows' icons, in the error
  * colour, which keeps its contrast on paper where a tile's fill would lower it; the Reminder row
  * carries it as its error, so a screen reader hears it with the row it is about.
  */

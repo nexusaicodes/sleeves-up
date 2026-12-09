@@ -70,8 +70,8 @@ fun ArchivedHabitsScreen(innerPadding: PaddingValues, viewModel: HabitsViewModel
 /**
  * One archived habit: its name, padded like any row's text so a long one wraps inside the row, and
  * **Restore** at the end. The row is [MIN_TOUCH_TARGET] tall at least; Restore's end inset is
- * [RESTORE_END_INSET], which with the ghost button's own inner padding ends its label level with
- * every other row's trailing content, 16 in from the tile's edge.
+ * [RESTORE_END_INSET], which with the ghost button's own inner padding (about 3) ends its label about
+ * 15 in from the tile's edge, within a dp of every other row's trailing content at 16.
  */
 @Composable
 private fun ArchivedRow(habit: Habit, onRestore: () -> Unit) {
@@ -93,5 +93,5 @@ private fun ArchivedRow(habit: Habit, onRestore: () -> Unit) {
     }
 }
 
-/** The row's end inset beside a ghost button, whose own inner padding makes up the rest of the 16. */
+/** The row's end inset beside a ghost button: the spacing token nearest 16 less the button's own inner padding. */
 private val RESTORE_END_INSET = Spacing.M

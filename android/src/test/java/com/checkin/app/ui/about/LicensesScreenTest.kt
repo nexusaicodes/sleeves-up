@@ -34,10 +34,22 @@ class LicensesScreenTest {
     }
 
     @Test
+    fun `a centred title block keeps a line apiece`() {
+        assertEquals(
+            "Apache License\nVersion 2.0, January 2004\nhttp://www.apache.org/licenses/",
+            reflowParagraph(
+                "                                 Apache License\n" +
+                    "                           Version 2.0, January 2004\n" +
+                    "                        http://www.apache.org/licenses/",
+            ),
+        )
+    }
+
+    @Test
     fun `every shipped word survives the reflow`() {
         listOf("apache_2_0", "mit", "ofl_1_1").forEach { name ->
             val text = File("src/main/res/raw/$name.txt").readText()
-            val paragraphs = text.split(Regex("\\n\\s*\\n"))
+            val paragraphs = text.split(PARAGRAPH_BREAK)
             val words = paragraphs.flatMap { it.split(Regex("\\s+")).filter(String::isNotEmpty) }
             val reflowed = paragraphs.flatMap { reflowParagraph(it).split(Regex("\\s+")).filter(String::isNotEmpty) }
             assertEquals(name, words, reflowed)
