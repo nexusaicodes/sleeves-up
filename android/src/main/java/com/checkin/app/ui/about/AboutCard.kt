@@ -17,7 +17,6 @@ import com.adevinta.spark.icons.BubbleTextOutline
 import com.adevinta.spark.icons.FileOutline
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.StarOutline
-import com.adevinta.spark.icons.VerifiedShieldOutline
 import com.checkin.app.BuildConfig
 import com.checkin.app.R
 import com.checkin.app.ui.components.ActionRow
@@ -26,23 +25,18 @@ import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.Spacing
 
 /**
- * The five meta links, a [RowGroup] labelled About, then app identity as a footer beneath it.
+ * The four meta links, a [RowGroup] labelled About, then app identity as a footer beneath it.
  *
- * A group rather than its own screen: it is seven rows, and a dedicated destination for that would add
- * a tap without adding anything to read. Only what a row opens onto — the privacy explainer and the
- * licence list, which is longer than the whole of Settings — earns a route of its own.
+ * A group rather than its own screen: it is four rows, and a dedicated destination for that would add
+ * a tap without adding anything to read. Only what a row opens onto — the licence list, which is
+ * longer than the whole of Settings — earns a route of its own.
  *
  * [showMessage] is supplied by the host rather than launched from a scope in here: this card is a
  * `LazyColumn` item, so a scope remembered locally dies the moment the card scrolls out of view —
  * taking the fallback snackbar with it, exactly when the user needs to read it.
  */
 @Composable
-fun AboutCard(
-    onOpenPrivacy: () -> Unit,
-    onOpenLicenses: () -> Unit,
-    showMessage: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun AboutCard(onOpenLicenses: () -> Unit, showMessage: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
 
     // Built once: none of these inputs can change while the process is alive.
@@ -69,15 +63,6 @@ fun AboutCard(
 
     Column(modifier = modifier) {
         RowGroup(label = stringResource(R.string.about_section)) {
-            row {
-                ActionRow(
-                    label = stringResource(R.string.nav_privacy),
-                    leadingIcon = LeboncoinIcons.VerifiedShieldOutline,
-                    icon = AppIcons.ChevronEnd,
-                    contentDescription = null,
-                    onClick = onOpenPrivacy,
-                )
-            }
             row {
                 ActionRow(
                     label = privacyPolicyLabel,

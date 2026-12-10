@@ -21,7 +21,6 @@
     <string name="nav_reports">Reports</string>
     <string name="nav_settings">Settings</string>
     <string name="nav_licenses">Licences</string>
-    <string name="nav_privacy">Privacy</string>
 
     <!-- Shared by every dialog's dismiss button. -->
     <string name="action_cancel">Cancel</string>
@@ -475,22 +474,6 @@
     <string name="about_no_email_app">No email app found. Address copied: %1$s</string>
     <string name="about_no_browser">No browser found. Link copied to the clipboard.</string>
     <string name="about_no_handler">Nothing on this device can open that.</string>
-
-    <!-- Privacy. Every line is a claim about a mechanism, not a promise about conduct:
-         each states the thing that makes it true, because a negative nobody can check is
-         worth nothing. Re-verify the internet line against the merged manifest before a
-         release — a new dependency can make it false without a word here changing. -->
-    <string name="privacy_cannot_title">What This App Does Not Do</string>
-    <string name="privacy_no_internet_title">No internet permission</string>
-    <string name="privacy_no_internet_body">It holds no permission to reach the network, so it cannot upload anything.</string>
-    <string name="privacy_no_account_title">No account, no server</string>
-    <string name="privacy_no_account_body">There is nothing to sign in to. Your sessions live in a database on this phone. If you have Android\'s backup turned on, it also keeps a copy in your own Google account, end-to-end encrypted when your phone has a screen lock.</string>
-    <string name="privacy_no_photo_title">No photo is taken</string>
-    <string name="privacy_no_photo_body">Your camera reports where a face is in frame, as an outline. The app reads that outline and nothing else.</string>
-    <string name="privacy_no_analytics_title">No analytics, no ads</string>
-    <string name="privacy_no_analytics_body">Nothing here measures how you use the app. The only question asked of anyone else is whether Google Play has a newer version.</string>
-    <string name="privacy_check_title">How to Check</string>
-    <string name="privacy_check_body">You don\'t have to take this on trust. Android lists every permission an app declares under App info, and Google Play lists them on the store page. This app has no network permission to list.</string>
 
     <!-- Licences. The library names, copyrights and licence names on that screen are
          proper nouns and legal text and stay as written; only these notes are prose. -->

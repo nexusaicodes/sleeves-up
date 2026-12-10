@@ -48,7 +48,7 @@ CAPTION_LEADING = 66
 DEVICE_TOP = 320
 DEVICE_BOTTOM = 1856
 DEVICE_RADIUS = 38
-EXPECTED = 8
+EXPECTED = 7
 
 ROW = re.compile(r"^\|\s*(\d)\s*\|\s*`([^`]+)`\s*\|[^|]*\|\s*([^|]+?)\s*\|\s*$")
 AR_HEADING = "### Screenshot captions"
