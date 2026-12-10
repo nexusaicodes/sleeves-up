@@ -181,7 +181,7 @@ A 4-point scale. Three values sit off it, each with one job.
 | 14 | `ROW_VERTICAL_PADDING` | — (rows come from `List`) | **A tappable row's vertical padding only**: one line of body text makes the row exactly 48. A one-line row leading with a 24 icon takes 12 instead (24 + 2 × 12 = 48), so one-line rows with and without an icon are the same height; a row with a value beneath its label is taller than the icon and keeps 14 |
 | 16 | `Spacing.L` | `Spacing.l` | A card's padding; the gap between a screen's sections; a screen's top inset (the Check-In screen's date row included); a snackbar's horizontal padding; the gate card's distance above the navigation bar's inset, and the dismiss control's below the status bar's |
 | 20 | `SCREEN_GUTTER` | `Spacing.gutter` | **The screen gutter only** (start and end of every scrolling screen, the top bar's title, back arrow and switcher, a snackbar's sides, and the gate's card and dismiss control from the screen's sides) |
-| 24 | `Spacing.Xl` | `Spacing.xl` | Full-screen messages and empty states; a donut beside its legend; the Privacy screen's claims; the habit editor sheet's action row below its reminder rows |
+| 24 | `Spacing.Xl` | `Spacing.xl` | Full-screen messages and empty states; a donut beside its legend; the habit editor sheet's action row below its reminder rows |
 | 32 | `Spacing.Xxl` | `Spacing.xxl` | A full-screen message's own padding; the celebration's padding |
 | 48 | `DISMISS_HINT_BOTTOM_GAP` | `Spacing.dismissHintBottom` | The check-out celebration's dismiss hint, above the navigation bar's inset |
 
@@ -300,7 +300,6 @@ Settings and About (Android; iOS's form follows each row):
 |---|---|---|
 | Value row (`SettingRow`) | A clickable one-line row, a `RowGroup` tile | A setting with a value: its 24 icon in `onSurface`, 12 before its label in `body2` at the start, the current value in `body2` and `onBackgroundVariant` at the end, 12 above and below, 48 minimum, growing with the font scale; the label keeps its line and the value wraps, end-aligned. A tap opens its picker in place, so no trailing icon. The editor sheet's Reminder and Rings again, Settings' App language. iOS: a `Picker` or `DatePicker` row, value trailing |
 | Licence link | A clickable row in a licence card, the card's links in a `FlowRow` 16 apart | The licence's name in `body2` emphasis and `main`, no underline, then `AppIcons.OpenElsewhere` 24 in `onBackgroundVariant` 8 after it, the mark every row leaving the app carries; 48 minimum, so the card takes `endsWithTarget`. iOS: a `NavigationLink` to the text |
-| Privacy claim | A row in the Privacy screen's card, claims 24 apart | Its icon 24 in `main`, 12 before a title in `titleMedium` and ink over the mechanism in `body2` and `onBackgroundVariant`; read as one node. iOS: no Privacy screen |
 
 ## Platform differences
 

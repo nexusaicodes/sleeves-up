@@ -43,7 +43,6 @@ fun SettingsScreen(
     innerPadding: PaddingValues,
     runningHabitName: String?,
     onOpenHabits: () -> Unit,
-    onOpenPrivacy: () -> Unit,
     onOpenLicenses: () -> Unit,
 ) {
     // Screen-scoped, not item-scoped: the About card that posts these messages is a lazy item, and a
@@ -89,7 +88,6 @@ fun SettingsScreen(
         }
         item {
             AboutCard(
-                onOpenPrivacy = onOpenPrivacy,
                 onOpenLicenses = onOpenLicenses,
                 showMessage = showMessage,
             )
