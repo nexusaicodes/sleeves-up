@@ -56,3 +56,14 @@ extension ButtonStyle where Self == AppButtonStyle {
     static var tertiary: AppButtonStyle { AppButtonStyle(kind: .tertiary, height: Size.minTouchTarget) }
     static var ghost: AppButtonStyle { AppButtonStyle(kind: .ghost) }
 }
+
+extension View {
+    /// The action pinned below a full-screen surface (the tour, the naming step), Android's
+    /// `FullScreenAction`: 32 from the sides, as the message above it, 24 below the message and 16
+    /// above the bottom inset.
+    func fullScreenActionPadding() -> some View {
+        padding(.horizontal, Spacing.xxl)
+            .padding(.top, Spacing.xl)
+            .padding(.bottom, Spacing.l)
+    }
+}

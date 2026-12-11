@@ -3,8 +3,8 @@ import UIKit
 import UserNotifications
 
 /// The Settings tab: Habits, notifications and the app's language, Support, and About; it stores
-/// nothing of its own. The rows above About are led by their icons, as iOS settings rows are;
-/// About's are plain text. The Notifications row opens the app's notification settings in iOS
+/// nothing of its own. Every row is led by its icon, as iOS settings rows are; the version is
+/// reference text in About's footer, not a row. The Notifications row opens the app's notification settings in iOS
 /// Settings, or asks for notifications when they have never been asked for (iOS shows no switch
 /// until then), and reads Off while they are refused. The language row opens the app's page in iOS
 /// Settings, where iOS keeps the per-app language; iOS lists a language there only while the device
@@ -49,16 +49,16 @@ struct SettingsView: View {
                 }
                 .rowOnPaper()
                 Section {
-                    Text(String(app: "Version \(AppBuild.version) (build \(AppBuild.build))"))
-                    Button("Privacy policy") { openURL(Self.privacyPolicy) }
-                        .accessibilityHint("Opens outside the app")
-                    NavigationLink("Licences") { LicensesView() }
+                    ExternalRow("Privacy policy", icon: "doc") { openURL(Self.privacyPolicy) }
+                    NavigationLink { LicensesView() } label: { SettingsLabel("Licences", icon: "book") }
                 } header: {
                     SectionHeader("About")
                 } footer: {
                     VStack(spacing: Spacing.xxs) {
                         Text(verbatim: "Sleeves Up").font(AppFont.bodyMediumEmphasis)
                         Text(verbatim: "Nexus AI Technology Labs").font(AppFont.bodySmall)
+                        Text(String(app: "Version \(AppBuild.version) (build \(AppBuild.build))"))
+                            .font(AppFont.bodySmall)
                     }
                     .foregroundStyle(Palette.inkMuted)
                     .frame(maxWidth: .infinity)
@@ -66,7 +66,7 @@ struct SettingsView: View {
                 }
                 .rowOnPaper()
             }
-            .font(AppFont.bodyLarge)
+            .font(AppFont.bodyMedium)
             .screenBackground()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

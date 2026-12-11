@@ -18,7 +18,7 @@ struct SessionLiveActivity: Widget {
                             .font(.headline)
                             .lineLimit(2)
                     }
-                    LiveSessionClock(attributes: context.attributes)
+                    LiveSessionClock(attributes: context.attributes, alignment: .leading)
                         .font(.title2.weight(.semibold).monospacedDigit())
                 }
                 .foregroundStyle(Palette.ink)
@@ -41,7 +41,7 @@ struct SessionLiveActivity: Widget {
                     MarkImage().frame(width: 24, height: 24).foregroundStyle(Palette.nightInk)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    LiveSessionClock(attributes: context.attributes)
+                    LiveSessionClock(attributes: context.attributes, alignment: .trailing)
                         .font(.title3.monospacedDigit())
                         .frame(maxWidth: 110)
                 }
@@ -57,7 +57,7 @@ struct SessionLiveActivity: Widget {
             } compactLeading: {
                 MarkImage().frame(width: 16, height: 16).foregroundStyle(Palette.nightInk)
             } compactTrailing: {
-                LiveSessionClock(attributes: context.attributes)
+                LiveSessionClock(attributes: context.attributes, alignment: .trailing)
                     .monospacedDigit()
                     .frame(maxWidth: 64)
             } minimal: {
@@ -76,16 +76,19 @@ private struct MarkImage: View {
 }
 
 /// The session's clock, counting up from check-in and stopping at its own midnight, in Latin digits.
-
+/// A timer text takes the whole width it is offered, so `alignment` places the figures in it: under
+/// the title on the lock screen, against the edge in the Dynamic Island. It is the system's timer
+/// format ("0:35"), the only text a Live Activity can keep ticking, as Android's chronometer is.
 private struct LiveSessionClock: View {
     let attributes: SessionActivityAttributes
+    let alignment: TextAlignment
 
     var body: some View {
         Text(
             timerInterval: attributes.startedAt...max(attributes.startedAt, attributes.endsAt),
             countsDown: false
         )
-        .multilineTextAlignment(.trailing)
+        .multilineTextAlignment(alignment)
         .environment(\.locale, AppLocale.current)
     }
 }

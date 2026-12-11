@@ -16,11 +16,15 @@ struct ArchivedHabitsView: View {
         List {
             Section {
                 ForEach(habits.archived, id: \.id) { habit in
+                    // The name in ink, as any habit's. Restore's own 48 sets the row's height, with no
+                    // row inset above or below it, and the end inset of 12 brings Restore's label level
+                    // with other rows' trailing content.
                     HStack {
-                        Text(HabitText.name(habit)).font(AppFont.bodyLarge).foregroundStyle(Palette.inkMuted)
+                        Text(HabitText.name(habit)).font(AppFont.bodyMedium).foregroundStyle(Palette.ink)
                         Spacer()
                         Button("Restore") { restore(habit) }.buttonStyle(.ghost)
                     }
+                    .listRowInsets(EdgeInsets(top: 0, leading: Spacing.l, bottom: 0, trailing: Spacing.m))
                 }
             } header: {
                 Text("Archived habits keep their records and send no reminders.")

@@ -6,11 +6,14 @@ import SwiftUI
 /// refusal from the write is shown until the name is edited. `titled` draws it as the naming step's
 /// field, Android's `TitleNameField`: the name centred at headline size on the page over a rule, a
 /// hairline in `outline` at rest, an emphasis-width ink line while focused, vermilion in error.
+/// Otherwise it is the editor's row, its character count trailing. Its placeholder is the habit
+/// example on show.
 struct HabitNameField: View {
 
     @Binding var name: String
     @Binding var showProblem: Bool
     @Binding var refused: NameProblem?
+    let placeholder: String
     var titled = false
     /// The shared rule, asked of the name as typed.
     let problemFor: (String) -> NameProblem?
@@ -25,6 +28,8 @@ struct HabitNameField: View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             field
                 .textInputAutocapitalization(.sentences)
+                // A fixed name for VoiceOver: the placeholder cycles through the habit examples.
+                .accessibilityLabel(titled ? Text("Habit name") : Text("Name"))
                 .focused($focused)
                 .onChange(of: name) {
                     showProblem = true
@@ -42,7 +47,7 @@ struct HabitNameField: View {
     @ViewBuilder
     private var field: some View {
         if titled {
-            TextField("Habit name", text: $name, prompt: Text("Habit name").foregroundStyle(Palette.inkMuted))
+            TextField("Habit name", text: $name, prompt: Text(verbatim: placeholder).foregroundStyle(Palette.inkMuted))
                 .font(AppFont.headlineSmall)
                 .foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.center)
@@ -51,8 +56,16 @@ struct HabitNameField: View {
                     Rectangle().fill(ruleColor).frame(height: focused || shownProblem != nil ? 2 : 1)
                 }
         } else {
-            // Inside a habit's editor, so the habit goes without saying.
-            TextField("Name", text: $name, prompt: Text("Name").foregroundStyle(Palette.inkMuted))
+            HStack(spacing: Spacing.s) {
+                TextField("Name", text: $name, prompt: Text(verbatim: placeholder).foregroundStyle(Palette.inkMuted))
+                // The shared rule's count, code points of the normalised name, so the count and a too-long
+                // refusal agree.
+                Text(verbatim: "\(HabitRules.shared.normalise(name: name).unicodeScalars.count)/\(HabitRules.shared.MAX_NAME_LENGTH)")
+                    .font(AppFont.bodySmall)
+                    .monospacedDigit()
+                    .foregroundStyle(shownProblem == nil ? Palette.inkMuted : Palette.vermilion)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
@@ -124,9 +137,17 @@ struct HabitEditorView: View {
         NavigationStack {
             Form {
                 Section {
-                    HabitNameField(name: $name, showProblem: $showProblem, refused: $refused, problemFor: problemFor)
-                        .onSubmit(save)
+                    CyclingHabitExample { example in
+                        HabitNameField(
+                            name: $name, showProblem: $showProblem, refused: $refused,
+                            placeholder: example.name, problemFor: problemFor
+                        )
+                    }
+                    .onSubmit(save)
                     if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
+                } header: {
+                    // A group's label: Body in ink-muted above the tiles, as Android's `RowGroup`.
+                    Text("Name").font(AppFont.bodyMedium).foregroundStyle(Palette.inkMuted).textCase(nil)
                 }
                 .rowOnPaper()
                 Section {
@@ -135,18 +156,26 @@ struct HabitEditorView: View {
                         minuteProblem: minuteProblem(reminderMinute), problemInline: false
                     )
                 } footer: {
-                    // A taken time sits below the group on paper, where vermilion keeps 4.5:1.
+                    // A taken time sits below the group on paper, where vermilion keeps 4.5:1. The
+                    // note follows what is shown: how a reminder rings while it is on, and only the
+                    // time's range while it is off but its time stays for a clash.
                     VStack(alignment: .leading, spacing: Spacing.s) {
-                        if let taken = minuteProblem(reminderMinute) {
+                        let taken = minuteProblem(reminderMinute)
+                        if let taken {
                             Text(verbatim: taken).foregroundStyle(Palette.vermilion)
                         }
-                        Text(ReminderText.ringsAgainNote(snoozeMinutes: snoozeMinutes)).foregroundStyle(Palette.inkMuted)
+                        if reminderOn {
+                            Text(ReminderText.ringsAgainNote(snoozeMinutes: snoozeMinutes)).foregroundStyle(Palette.inkMuted)
+                        } else if taken != nil {
+                            Text(ReminderText.rangeNote).foregroundStyle(Palette.inkMuted)
+                        }
                     }
                     .font(AppFont.bodySmall)
                 }
                 .rowOnPaper()
             }
-            .font(AppFont.bodyLarge)
+            .font(AppFont.bodyMedium)
+            .fitsSheetToContent()
             .screenBackground()
             .safeAreaInset(edge: .bottom) { actionRow }
             .navigationTitle(title)

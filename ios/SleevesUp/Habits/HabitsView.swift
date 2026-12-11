@@ -13,6 +13,7 @@ struct HabitsView: View {
     @State private var editing: EditorTarget?
     @State private var showingArchived = false
     @State private var notice: String?
+    @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = Size.icon
 
     private enum EditorTarget: Identifiable {
         case new
@@ -36,7 +37,7 @@ struct HabitsView: View {
             if !habits.archived.isEmpty {
                 Section {
                     Button { showingArchived = true } label: {
-                        row(title: String(app: "Archived"), caption: HabitText.habitCount(habits.archived.count))
+                        row(title: String(app: "Archived"), caption: HabitText.habitCount(habits.archived.count), icon: "archivebox")
                     }
                     .accessibilityIdentifier("archivedHabits")
                 }
@@ -75,11 +76,19 @@ struct HabitsView: View {
         .accessibilityHint("Edit habit")
     }
 
-    /// A row's title over its muted caption, with the chevron promising the screen it opens.
-    private func row(title: String, caption: String) -> some View {
-        HStack {
+    /// A row's title over its muted caption, with the chevron promising the screen it opens, led by
+    /// `icon` in ink where the row has one (Archived; a habit's row never does).
+    private func row(title: String, caption: String, icon: String? = nil) -> some View {
+        HStack(spacing: Spacing.m) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(.system(size: iconSize))
+                    .foregroundStyle(Palette.ink)
+                    .frame(width: iconSize)
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(AppFont.bodyLarge).foregroundStyle(Palette.ink)
+                Text(title).font(AppFont.bodyMedium).foregroundStyle(Palette.ink)
                 Text(caption).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
             }
             Spacer()

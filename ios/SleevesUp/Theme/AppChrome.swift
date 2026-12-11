@@ -83,7 +83,8 @@ enum AppChrome {
         nav.shadowColor = hairline
         nav.titleTextAttributes = [
             .foregroundColor: Palette.UI.ink,
-            .font: AppFont.uiFont(display: true, size: 17, weight: .semibold, textStyle: .headline),
+            // Top-bar title: Outfit 22 Regular, `titleLarge`, as Android's bar and the switcher.
+            .font: AppFont.uiFont(display: true, size: 22, weight: .regular, textStyle: .title2),
         ]
         nav.largeTitleTextAttributes = [
             .foregroundColor: Palette.UI.ink,
@@ -91,7 +92,8 @@ enum AppChrome {
         ]
         let button = UIBarButtonItemAppearance()
         button.normal.titleTextAttributes = [
-            .font: AppFont.uiFont(display: false, size: 17, weight: .medium, textStyle: .body),
+            // Label, 14 Medium: every button's label but the Check-In action's.
+            .font: AppFont.uiFont(display: false, size: 14, weight: .medium, textStyle: .callout),
         ]
         nav.buttonAppearance = button
         nav.backButtonAppearance = button

@@ -1172,6 +1172,18 @@
         }
       }
     },
+    "Drawing" : {
+      "comment" : "A habit example on the naming step and in the editor (Android habit_example_drawing).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرسم"
+          }
+        }
+      }
+    },
     "Easy does it. One short session is enough." : {
       "comment" : "Habit reminder body returning.b10 (Android nudge_returning_body_10).",
       "extractionState" : "manual",
@@ -1317,6 +1329,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أعطها اسمًا"
+          }
+        }
+      }
+    },
+    "Guitar" : {
+      "comment" : "A habit example on the naming step and in the editor (Android habit_example_guitar).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الغيتار"
+          }
+        }
+      }
+    },
+    "Gym" : {
+      "comment" : "A habit example on the naming step and in the editor (Android habit_example_gym).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النادي الرياضي"
           }
         }
       }
@@ -1534,6 +1570,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "جارٍ البحث عن وجه…"
+          }
+        }
+      }
+    },
+    "Meditation" : {
+      "comment" : "A habit example on the naming step and in the editor (Android habit_example_meditation).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التأمل"
           }
         }
       }
@@ -1971,6 +2019,18 @@
         }
       }
     },
+    "Reading" : {
+      "comment" : "A habit example on the naming step and in the editor (Android habit_example_reading).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "القراءة"
+          }
+        }
+      }
+    },
     "Ready when you are" : {
       "comment" : "Habit reminder title not_started.t1 (Android nudge_not_started_title_unnamed_1); %1$s is the habit's name.",
       "extractionState" : "manual",
@@ -2019,6 +2079,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استعادة"
+          }
+        }
+      }
+    },
+    "Running" : {
+      "comment" : "A habit example on the naming step and in the editor (Android habit_example_running).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الجري"
           }
         }
       }
