@@ -31,7 +31,7 @@ final class FeedbackTests: XCTestCase {
         }
     }
 
-    func testALicenceReflowsItsWrappedLinesAndKeepsItsParagraphs() {
+    func testALicenseReflowsItsWrappedLinesAndKeepsItsParagraphs() {
         let text = "PREAMBLE\nThe goals of the\nproject are these.\n\n   Second\n   paragraph.\n"
         XCTAssertEqual(
             LicenseReflow.reflow(text),

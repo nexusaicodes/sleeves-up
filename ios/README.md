@@ -53,7 +53,8 @@ and the reasons for the defaults and file-timestamp reads.
 - **`Notify/`**: notifications. `SessionReminders` schedules the open session's reminders two-hourly
   from check-in up to its own midnight (the shared `SessionSchedule.remindersAhead`), only the first
   with a sound, in fixed slots that every read of the record re-syncs, so any close clears them.
-  `NotificationTaps` and the `AppDelegate` (at the app's root, beside `SleevesUpApp`) turn a tap
+  `NotificationTaps` and the `AppDelegate` (at the app's root, beside `SleevesUpApp` and
+  `SessionText`, every session's durations and times) turn a tap
   on one, or its Check Out action, into the gate
   on Check-In, recorded as `ClosedBy.REMINDER_NOTIFICATION`. Notifications are asked for once, after
   a finished welcome tour and the naming step; a skipped tour asks at the first check-in instead. `HabitReminders` plans each active habit's
@@ -94,7 +95,8 @@ and the reasons for the defaults and file-timestamp reads.
   `project.yml` and registered in `UIAppFonts`. `BrandMark` draws the mark from the shared
   `BrandGridMotion`, still, settling or pulsing (the Check-In gauge), and honours Reduce Motion.
   `AppButtonStyle` is the primary (ink), secondary (brass), tertiary (outlined) and ghost set, and
-  `Toast` the snackbar (the page's inverse). `Spacing` and `Size` name the design system's spacing
+  `Toast` the snackbar (the page's inverse), `MonthArrow` the month steppers' arrow (with
+  `hiddenArrow` for Reports' all time). `Spacing` and `Size` name the design system's spacing
   steps, role values and shared sizes, and `screenPadding()` is a scrolling screen's content padding;
   `Corner`, `Opacity` and `Motion` hold its shapes, alphas and timings. A text-size change while the app runs re-paints the bars already on screen
   (`AppChrome.refreshLiveBars`), since UIKit's appearance proxies reach only new bars. The Check-In action is brass-fill to check in and ink to check out; nothing

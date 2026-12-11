@@ -1,7 +1,5 @@
 import Observation
 import Shared
-import UIKit
-import UserNotifications
 
 /// What a tap on a notification asks the app to do, held until a screen acts on it. A tap can land
 /// before the record is open (a cold launch), so it waits here rather than being acted on at once.
