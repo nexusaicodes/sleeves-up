@@ -1,16 +1,6 @@
 import Shared
 import SwiftUI
 
-/// Where the gate's confirmation stands; the gate moves it forward and never back.
-enum GateStage {
-    /// Searching: the viewfinder breathes in muted cream.
-    case looking
-    /// A pass is shown: the viewfinder lets go of the face, turning brass and then fading, and the preview dims.
-    case locked
-    /// The brand mark lands where the idle viewfinder sits, over the dimmed preview.
-    case confirmed
-}
-
 /// The viewfinder drawn over the camera preview, as on Android's `PresenceViewfinder`: four corner
 /// brackets. With no face in view they frame a face-sized area in the middle of the screen and
 /// breathe, one uniform scale that says only that the gate is looking and fills nothing. A whole face

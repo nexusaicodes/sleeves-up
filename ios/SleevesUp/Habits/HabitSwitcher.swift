@@ -27,7 +27,7 @@ private struct HabitSwitcher: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $managing) { HabitsView(habits: habits) }
             .sheet(isPresented: $choosing, onDismiss: manageIfAsked) {
-                HabitSheet(habits: habits, onPick: pick) {
+                HabitSwitcherSheet(habits: habits, onPick: pick) {
                     manageAfterSheet = true
                     choosing = false
                 }
@@ -102,7 +102,7 @@ private struct HabitSwitcher: ViewModifier {
 
 /// The switcher's sheet, titled Habits: the active habits by name alone (no times, as the widget's
 /// picker), the shown one checked, and a gear on to Manage habits. Nothing in it ranks or totals them.
-private struct HabitSheet: View {
+private struct HabitSwitcherSheet: View {
 
     let habits: HabitStore
     let onPick: (HabitRow) -> Void
