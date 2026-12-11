@@ -22,22 +22,51 @@ struct ReminderFields: View {
 
     var body: some View {
         // Brass, not the app-wide ink tint: on the dark theme ink is cream, which swallows the white knob.
-        if showsToggle { Toggle("Reminders", isOn: $on).tint(Palette.brass) }
+        if showsToggle {
+            Toggle(isOn: $on) { rowLabel("Reminders", icon: "bell") }.tint(Palette.brass)
+        }
         if on || !showsToggle || minuteProblem != nil {
-            DatePicker("Around", selection: time, in: ReminderText.allowedTimes, displayedComponents: .hourAndMinute)
-                .accessibilityHint(problemInline ? "" : minuteProblem ?? "")
+            DatePicker(selection: time, in: ReminderText.allowedTimes, displayedComponents: .hourAndMinute) {
+                rowLabel("Around", icon: "clock")
+            }
+            .accessibilityHint(problemInline ? "" : minuteProblem ?? "")
             if problemInline, let minuteProblem {
                 Text(minuteProblem).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
             }
         }
         if on && showsSnooze {
-            Picker(String(app: "Rings again"), selection: $snoozeMinutes) {
-                ForEach(ReminderText.snoozeChoices, id: \.self) { minutes in
-                    Text(ReminderText.ringsAgainChoice(minutes)).tag(minutes)
+            // A menu rather than a menu-style picker, whose value the system draws at 17: the value
+            // trails in Body and ink-muted, as Android's `SettingRow`.
+            LabeledContent {
+                Menu {
+                    Picker(selection: $snoozeMinutes) {
+                        ForEach(ReminderText.snoozeChoices, id: \.self) { minutes in
+                            Text(ReminderText.ringsAgainChoice(minutes)).tag(minutes)
+                        }
+                    } label: {
+                        EmptyView()
+                    }
+                } label: {
+                    HStack(spacing: Spacing.xs) {
+                        Text(ReminderText.ringsAgainChoice(snoozeMinutes))
+                        Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                    }
+                    .font(AppFont.bodyMedium)
+                    .foregroundStyle(Palette.inkMuted)
                 }
+                .accessibilityLabel(String(app: "Rings again"))
+                .accessibilityValue(ReminderText.ringsAgainChoice(snoozeMinutes))
+            } label: {
+                rowLabel("Rings again", icon: "clock.arrow.circlepath")
             }
-            .pickerStyle(.menu)
         }
+    }
+
+    /// A row's label, led by its icon in the editor (Android's `ClockOutline` and `ClockArrow`); the
+    /// naming step's single time row has none.
+    @ViewBuilder
+    private func rowLabel(_ title: LocalizedStringKey, icon: String) -> some View {
+        if showsToggle { SettingsLabel(title, icon: icon) } else { Text(title) }
     }
 
     private var time: Binding<Date> {

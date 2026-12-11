@@ -21,29 +21,53 @@ struct NameHabitView: View {
         ReminderText.taken(minute: reminderMinute, active: habits.active, excluding: habit.uuid, settings: settings)
     }
 
+    /// Android's `NameHabitScreen` in the full-screen message's rhythm: the cycling habit example's
+    /// icon, 24 to the title, 16 to the line under it, 24 to the name field, whose placeholder is the
+    /// same example; then the time row, kept in iOS's form, and the action 32 from the sides and 16
+    /// above the bottom inset.
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.l) {
-            Spacer()
-            Text("What are you showing up for?").font(AppFont.headlineSmall)
-            HabitNameField(name: $name, showProblem: $showProblem, refused: $refused, titled: true) { typed in
-                HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: KotlinLong(value: habit.id))
+        CyclingHabitExample { example in
+            VStack(spacing: 0) {
+                Spacer()
+                HabitExampleIcon(example: example)
+                Text("What are you showing up for?")
+                    .font(AppFont.headlineSmall)
+                    .foregroundStyle(Palette.ink)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, Spacing.xl)
+                Text("Add more in the app when you want.")
+                    .font(AppFont.bodyMedium)
+                    .foregroundStyle(Palette.inkMuted)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, Spacing.l)
+                VStack(alignment: .leading, spacing: Spacing.l) {
+                    HabitNameField(
+                        name: $name, showProblem: $showProblem, refused: $refused,
+                        placeholder: example.name, titled: true
+                    ) { typed in
+                        HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: KotlinLong(value: habit.id))
+                    }
+                    .onSubmit(save)
+                    ReminderFields(
+                        on: .constant(true), minute: $reminderMinute, snoozeMinutes: .constant(0),
+                        showsToggle: false, showsSnooze: false, minuteProblem: minuteProblem
+                    )
+                    Text("A reminder comes around then on days you haven't checked in yet, and rings again until you check in or skip the day.")
+                        .font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
+                    if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
+                }
+                .padding(.top, Spacing.xl)
+                Spacer()
             }
-            .onSubmit(save)
-            Text("Add more in the app when you want.").font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
-            ReminderFields(
-                on: .constant(true), minute: $reminderMinute, snoozeMinutes: .constant(0),
-                showsToggle: false, showsSnooze: false, minuteProblem: minuteProblem
-            )
-            Text("A reminder comes around then on days you haven't checked in yet, and rings again until you check in or skip the day.")
-                .font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
-            if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
-            Spacer()
+            .padding(.horizontal, Spacing.xxl)
+        }
+        .safeAreaInset(edge: .bottom) {
             Button(action: save) {
                 Text("Continue").frame(maxWidth: .infinity)
             }
             .buttonStyle(.primary)
+            .fullScreenActionPadding()
         }
-        .padding(Spacing.xl)
         .readableWidth()
         .background(Palette.paper.ignoresSafeArea())
     }

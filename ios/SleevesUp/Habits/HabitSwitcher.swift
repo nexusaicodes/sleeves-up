@@ -133,11 +133,12 @@ private struct HabitSwitcherSheet: View {
                     .accessibilityIdentifier("manageHabits")
                 }
             }
+            .contentMargins(.horizontal, Spacing.gutter, for: .scrollContent)
+            .fitsSheetToContent()
             .screenBackground()
         }
-        .font(AppFont.bodyLarge)
+        .font(AppFont.bodyMedium)
         .screenBackground()
-        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
 

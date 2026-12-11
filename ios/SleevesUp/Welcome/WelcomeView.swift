@@ -4,10 +4,12 @@ import SwiftUI
 /// One page of the welcome tour, Android's `WelcomePages` copy in the app's language.
 struct WelcomePage: Identifiable {
     let id: Int
-    /// The page's icon, or nil for the brand mark.
+    /// The page's icon, or nil for the brand mark or, with `cyclesExamples`, the habit examples.
     let symbol: String?
     let title: String
     let body: String
+    /// The habits page: its icon cycles through the habit examples the naming step opens on.
+    var cyclesExamples = false
     /// Below the body: how to place the widget, which iOS gives an app no way to do for the user.
     var note: String?
 
@@ -39,9 +41,10 @@ struct WelcomePage: Identifiable {
             widget,
             WelcomePage(
                 id: 3,
-                symbol: "square.stack",
+                symbol: nil,
                 title: String(app: "One habit at a time"),
-                body: String(app: "Start with one habit you want to build, and add more later — each keeps its own record.")
+                body: String(app: "Start with one habit you want to build, and add more later — each keeps its own record."),
+                cyclesExamples: true
             ),
         ]
     }
@@ -82,7 +85,7 @@ struct WelcomeView: View {
                 Text(isLast ? LocalizedStringKey("Get started") : LocalizedStringKey("Next")).frame(maxWidth: .infinity)
             }
             .buttonStyle(.primary)
-            .padding(Spacing.xl)
+            .fullScreenActionPadding()
             .accessibilityIdentifier("welcomeAction")
         }
         .readableWidth()
@@ -104,7 +107,9 @@ struct WelcomePageView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     Group {
-                        if let symbol = page.symbol {
+                        if page.cyclesExamples {
+                            CyclingHabitExample { HabitExampleIcon(example: $0) }
+                        } else if let symbol = page.symbol {
                             Image(systemName: symbol).resizable().scaledToFit().foregroundStyle(Palette.ink)
                         } else {
                             BrandMark(color: Palette.ink)
@@ -119,7 +124,7 @@ struct WelcomePageView: View {
                         .multilineTextAlignment(.center)
                         .padding(.top, Spacing.xl)
                     Text(page.body)
-                        .font(AppFont.bodyLarge)
+                        .font(AppFont.bodyMedium)
                         .multilineTextAlignment(.center)
                         .foregroundStyle(Palette.inkMuted)
                         .padding(.top, Spacing.l)
@@ -151,7 +156,7 @@ struct WidgetPageView: View {
             WelcomePageView(page: WelcomePage.widget)
             Button(action: onDone) { Text("Done").frame(maxWidth: .infinity) }
                 .buttonStyle(.primary)
-                .padding(Spacing.xl)
+                .fullScreenActionPadding()
         }
         .readableWidth()
         .background(Palette.paper.ignoresSafeArea())

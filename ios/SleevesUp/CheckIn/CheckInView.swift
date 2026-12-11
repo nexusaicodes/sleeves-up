@@ -20,8 +20,12 @@ struct CheckInView: View {
     @State private var failure: String?
     @State private var openHabits = false
     @State private var sessionsExpanded = false
+    /// The opened list's rows at their natural height, which the list takes up to its cap.
+    @State private var rowsHeight: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .title2) private var actionIconSize: CGFloat = 28
+    /// The pill's chevron, the 24-point inline icon, as the month arrows draw it.
+    @ScaledMetric(relativeTo: .subheadline) private var chevronSize: CGFloat = Size.icon
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum GateAction: Identifiable {
@@ -106,14 +110,16 @@ struct CheckInView: View {
     /// Android's `COMPACT_HEIGHT_THRESHOLD`: below it the screen scrolls.
     private static let compactHeight: CGFloat = 560
 
+    /// The free height splits 0.6 above the gauge to 1 below it, Android's weights, so the gauge sits
+    /// a little above the middle of the space it has; a scrolling screen takes fixed gaps instead.
     private func content(compact: Bool, markSide: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(AppLocale.current)))
+        WeightedColumn {
+            Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(AppLocale.current)))
                 .font(AppFont.bodyMediumEmphasis)
                 .foregroundStyle(Palette.inkMuted)
-            if compact { Spacer().frame(height: Spacing.s) } else { Spacer(minLength: Spacing.s).frame(maxHeight: 80) }
+            if compact { Spacer().frame(height: Spacing.s) } else { Color.clear.layoutValue(key: Weight.self, value: 0.6) }
             if store.hasEverTracked { gauge(markSide: markSide) } else { welcome }
-            if compact { Spacer().frame(height: Spacing.m) } else { Spacer(minLength: Spacing.m) }
+            if compact { Spacer().frame(height: Spacing.m) } else { Color.clear.layoutValue(key: Weight.self, value: 1) }
             if let message = failure ?? (store.readFailed ? HistoryText.readFailed : nil) {
                 Text(message).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
                     .multilineTextAlignment(.center)
@@ -186,7 +192,7 @@ struct CheckInView: View {
                         Text(String(app: "\(ReportText.sessions(store.todaySessions.count)) · \(SessionText.short(todayTotal(at: context.date))) today"))
                             .font(AppFont.bodyMedium)
                         Image(systemName: sessionsExpanded ? "chevron.up" : "chevron.down")
-                            .font(AppFont.bodySmall)
+                            .font(.system(size: chevronSize, weight: .medium))
                             .accessibilityHidden(true)
                     }
                 }
@@ -201,13 +207,17 @@ struct CheckInView: View {
             .accessibilityIdentifier("todaySessions")
             .accessibilityHint(sessionsExpanded ? String(app: "Hide today's sessions") : String(app: "Show today's sessions"))
             if sessionsExpanded {
-                // Bounded and scrolling inside itself in the one-viewport layout, the gap above it
-                // inside the cap; in full when the whole screen already scrolls.
+                // As tall as its rows up to the cap, the gap above it inside the cap, scrolling
+                // inside itself past it in the one-viewport layout; in full when the whole screen
+                // already scrolls. A scroll view takes every point it is offered, so it is given
+                // its rows' measured height rather than a maximum.
                 if scrollsInside {
-                    ScrollView { rows }
-                        .scrollBounceBehavior(.basedOnSize)
-                        .frame(maxHeight: Self.sessionListMax - Spacing.s)
-                        .transition(.opacity)
+                    ScrollView {
+                        rows.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: min(rowsHeight, Self.sessionListMax - Spacing.s))
+                    .transition(.opacity)
                 } else {
                     rows.transition(.opacity)
                 }
@@ -259,7 +269,7 @@ struct CheckInView: View {
             gateFor = running ? .checkOut : .checkIn
         } label: {
             HStack(spacing: Spacing.m) {
-                Image(systemName: running ? "square.and.arrow.up" : "square.and.arrow.down")
+                Image(systemName: running ? "tray.and.arrow.up" : "tray.and.arrow.down")
                     .font(.system(size: actionIconSize, weight: .semibold))
                     .accessibilityHidden(true)
                 Text(actionLabel(running: running))
@@ -350,4 +360,43 @@ struct CheckInView: View {
             failure = HabitText.saveFailed
         }
     }
+}
+
+/// A column whose fixed children take their own heights and whose `Weight`ed children share the
+/// height left over in proportion to their weights, Compose's `Modifier.weight` in a `Column`.
+private struct WeightedColumn: Layout {
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        let fixed = heights(subviews, width: width, offered: proposal.height).reduce(0, +)
+        return CGSize(width: width, height: max(proposal.height ?? fixed, fixed))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let fixed = heights(subviews, width: bounds.width, offered: bounds.height)
+        let free = max(bounds.height - fixed.reduce(0, +), 0)
+        let weights = subviews.reduce(CGFloat(0)) { $0 + $1[Weight.self] }
+        var y = bounds.minY
+        for (index, subview) in subviews.enumerated() {
+            let weight = subview[Weight.self]
+            let height = weight > 0 ? free * weight / weights : fixed[index]
+            subview.place(
+                at: CGPoint(x: bounds.midX, y: y), anchor: .top,
+                proposal: ProposedViewSize(width: bounds.width, height: height)
+            )
+            y += height
+        }
+    }
+
+    /// Each fixed child's height at `width`, offered the column's whole height; zero for a weighted one.
+    private func heights(_ subviews: Subviews, width: CGFloat, offered: CGFloat?) -> [CGFloat] {
+        subviews.map {
+            $0[Weight.self] > 0 ? 0 : $0.sizeThatFits(ProposedViewSize(width: width, height: offered)).height
+        }
+    }
+}
+
+/// A `WeightedColumn` child's share of the free height; zero for a child sized by its content.
+private struct Weight: LayoutValueKey {
+    static let defaultValue: CGFloat = 0
 }

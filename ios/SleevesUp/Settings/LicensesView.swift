@@ -45,22 +45,25 @@ struct LicensesView: View {
 
     var body: some View {
         List {
+            // The intro is plain caption text on paper above the cards, as Android's, not a tile.
             Section {
-                Text("Sleeves Up is built on these projects. Grouped by upstream project rather than by artifact.")
-                    .foregroundStyle(Palette.inkMuted)
-            }
-            .rowOnPaper()
-            ForEach(OpenSourceLibrary.all) { library in
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(library.name).font(AppFont.titleMedium)
-                    // Latin in both languages: isolated left to right inside the page's direction,
-                    // so an Arabic page keeps its order and punctuation.
-                    Text(verbatim: "\u{2066}\(library.copyright)\u{2069}").font(AppFont.bodySmall)
-                    Text(library.license.rawValue).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
-                    if let note = library.note { Text(note).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
+                ForEach(OpenSourceLibrary.all) { library in
+                    VStack(alignment: .leading, spacing: Spacing.xs) {
+                        Text(library.name).font(AppFont.titleMedium)
+                        // Latin in both languages: isolated left to right inside the page's direction,
+                        // so an Arabic page keeps its order and punctuation.
+                        Text(verbatim: "\u{2066}\(library.copyright)\u{2069}").font(AppFont.bodySmall)
+                        Text(library.license.rawValue).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
+                        if let note = library.note { Text(note).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
+                    }
+                    .padding(.vertical, Spacing.xs)
+                    .rowOnPaper()
                 }
-                .padding(.vertical, Spacing.xs)
-                .rowOnPaper()
+            } header: {
+                Text("Sleeves Up is built on these projects. Grouped by upstream project rather than by artifact.")
+                    .font(AppFont.bodySmall)
+                    .foregroundStyle(Palette.inkMuted)
+                    .textCase(nil)
             }
             Section {
                 ForEach([OpenSourceLibrary.License.apache2, .mit, .ofl], id: \.self) { license in

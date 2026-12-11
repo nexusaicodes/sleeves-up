@@ -90,11 +90,11 @@ struct ReportsView: View {
     }
 
     private var emptyScope: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            Text("Nothing recorded here").font(AppFont.titleMedium).foregroundStyle(Palette.ink)
-            Text(ReportText.emptyMessage(reports.scope)).foregroundStyle(Palette.inkMuted)
-        }
-        .padding(.top, Spacing.xl)
+        EmptyState(
+            symbol: "chart.bar",
+            title: String(app: "Nothing recorded here"),
+            message: ReportText.emptyMessage(reports.scope)
+        )
     }
 
     @ViewBuilder
@@ -109,8 +109,12 @@ struct ReportsView: View {
         // Last, so it never competes with the figures, and only with a window to write: offering it
         // on an empty scope would offer a no-op.
         ReportCard(title: "Export Data") {
-            Button("Export \(ReportText.scopeInline(reports.scope))", action: export)
-                .buttonStyle(.tertiary)
+            // The screen's one primary, full width, at the in-content 48.
+            Button(action: export) {
+                Label(String(app: "Export \(ReportText.scopeInline(reports.scope))"), systemImage: "arrow.down.doc")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(AppButtonStyle(kind: .primary, height: Size.minTouchTarget))
         }
     }
 

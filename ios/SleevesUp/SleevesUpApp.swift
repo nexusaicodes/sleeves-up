@@ -41,19 +41,19 @@ struct SleevesUpApp: App {
                             TabView(selection: $tab) {
                                 CheckInView(store: store, habits: habits, taps: delegate.taps)
                                     .environment(reminderSettings)
-                                    .tabItem { Label("Check In", systemImage: "checkmark.circle") }
+                                    .tabItem { tabLabel("Check In", "clock") }
                                     .tag(Tab.checkIn)
                                 HistoryView(history: history, habits: habits)
                                     .environment(reminderSettings)
-                                    .tabItem { Label("History", systemImage: "calendar") }
+                                    .tabItem { tabLabel("History", "calendar") }
                                     .tag(Tab.history)
                                 ReportsView(reports: reports, habits: habits)
                                     .environment(reminderSettings)
-                                    .tabItem { Label("Reports", systemImage: "chart.bar") }
+                                    .tabItem { tabLabel("Reports", "chart.bar") }
                                     .tag(Tab.reports)
                                 SettingsView(habits: habits)
                                     .environment(reminderSettings)
-                                    .tabItem { Label("Settings", systemImage: "gearshape") }
+                                    .tabItem { tabLabel("Settings", "gearshape") }
                                     .tag(Tab.settings)
                             }
                             .environment(prompts)
@@ -267,5 +267,11 @@ struct SleevesUpApp: App {
                 try? refresh(store, habits, history, reports)
             }
         }
+    }
+
+    /// A tab's item in the outlined glyph Android's tabs draw: the tab bar swaps in a symbol's
+    /// `.fill` variant unless told not to.
+    private func tabLabel(_ title: LocalizedStringKey, _ symbol: String) -> some View {
+        Label(title, systemImage: symbol).environment(\.symbolVariants, .none)
     }
 }

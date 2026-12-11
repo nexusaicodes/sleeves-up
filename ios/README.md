@@ -96,7 +96,10 @@ and the reasons for the defaults and file-timestamp reads.
   `BrandGridMotion`, still, settling or pulsing (the Check-In gauge), and honours Reduce Motion.
   `AppButtonStyle` is the primary (ink), secondary (brass), tertiary (outlined) and ghost set, and
   `Toast` the snackbar (the page's inverse), `MonthArrow` the month steppers' arrow (with
-  `hiddenArrow` for Reports' all time). `Spacing` and `Size` name the design system's spacing
+  `hiddenArrow` for Reports' all time), `EmptyState` the inline empty state (History's day slot,
+  an empty Reports scope), `fitsSheetToContent()` a sheet opening at its content's height (the
+  switcher's and the editor's). `Habits/HabitExample` is the cycling habit example the tour's
+  habits page, the naming step and the editor's placeholder share. `Spacing` and `Size` name the design system's spacing
   steps, role values and shared sizes, and `screenPadding()` is a scrolling screen's content padding;
   `Corner`, `Opacity` and `Motion` hold its shapes, alphas and timings. A text-size change while the app runs re-paints the bars already on screen
   (`AppChrome.refreshLiveBars`), since UIKit's appearance proxies reach only new bars. The Check-In action is brass-fill to check in and ink to check out; nothing

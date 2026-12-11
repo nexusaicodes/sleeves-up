@@ -10,8 +10,7 @@ struct HistoryView: View {
     let habits: HabitStore
 
     @Environment(\.horizontalSizeClass) private var widthClass
-    /// The area between the bars: the scroll view's size less its insets, so the grid is sized to
-    /// what shows. The scroll view is the stack's root, as on every tab, which is what lets the
+    /// The area between the bars, so the grid is sized to what shows. The scroll view is the stack's root, as on every tab, which is what lets the
     /// navigation stack inset its content below the bar.
     @State private var viewport: CGSize = .zero
 
@@ -38,12 +37,9 @@ struct HistoryView: View {
                     .readableWidth()
                 }
             }
-            .onGeometryChange(for: CGSize.self) { proxy in
-                CGSize(
-                    width: proxy.size.width,
-                    height: proxy.size.height - proxy.safeAreaInsets.top - proxy.safeAreaInsets.bottom
-                )
-            } action: { viewport = $0 }
+            // The scroll view is laid out inside the bars, so its size is already the area between
+            // them; its safe-area insets are the bars it draws under, not more to take away.
+            .onGeometryChange(for: CGSize.self) { proxy in proxy.size } action: { viewport = $0 }
             .background(Palette.paper.ignoresSafeArea())
             .habitSwitcher(habits)
             .onAppear { act { try history.reload() } }
@@ -116,10 +112,11 @@ struct HistoryView: View {
                 }
             }
         } else {
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                Text("No day selected").font(AppFont.titleMedium).foregroundStyle(Palette.ink)
-                Text("Tap a day in the calendar to see its sessions.").foregroundStyle(Palette.inkMuted)
-            }
+            EmptyState(
+                symbol: "calendar",
+                title: String(app: "No day selected"),
+                message: String(app: "Tap a day in the calendar to see its sessions.")
+            )
         }
     }
 
@@ -145,7 +142,7 @@ enum HistoryText {
                   from: DateComponents(year: Int(date.year), month: Int(Clock.monthNumber(date)), day: Int(date.day))
               )
         else { return key }
-        return day.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(AppLocale.current))
+        return day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(AppLocale.current))
     }
 
     /// The count of the rows shown and the sum of their printed durations; an open session adds to
