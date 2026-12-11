@@ -53,7 +53,8 @@ and the reasons for the defaults and file-timestamp reads.
 - **`Notify/`**: notifications. `SessionReminders` schedules the open session's reminders two-hourly
   from check-in up to its own midnight (the shared `SessionSchedule.remindersAhead`), only the first
   with a sound, in fixed slots that every read of the record re-syncs, so any close clears them.
-  `NotificationTaps` and the `AppDelegate` turn a tap on one, or its Check Out action, into the gate
+  `NotificationTaps` and the `AppDelegate` (at the app's root, beside `SleevesUpApp`) turn a tap
+  on one, or its Check Out action, into the gate
   on Check-In, recorded as `ClosedBy.REMINDER_NOTIFICATION`. Notifications are asked for once, after
   a finished welcome tour and the naming step; a skipped tour asks at the first check-in instead. `HabitReminders` plans each active habit's
   ladder with the shared `NudgePlan.planLadders` (iOS rule 3) inside 52 of the 64 pending requests

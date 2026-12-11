@@ -18,7 +18,7 @@ struct SessionLiveActivity: Widget {
                             .font(.headline)
                             .lineLimit(2)
                     }
-                    SessionClock(attributes: context.attributes)
+                    LiveSessionClock(attributes: context.attributes)
                         .font(.title2.weight(.semibold).monospacedDigit())
                 }
                 .foregroundStyle(Palette.ink)
@@ -41,7 +41,7 @@ struct SessionLiveActivity: Widget {
                     MarkImage().frame(width: 24, height: 24).foregroundStyle(Palette.nightInk)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    SessionClock(attributes: context.attributes)
+                    LiveSessionClock(attributes: context.attributes)
                         .font(.title3.monospacedDigit())
                         .frame(maxWidth: 110)
                 }
@@ -57,7 +57,7 @@ struct SessionLiveActivity: Widget {
             } compactLeading: {
                 MarkImage().frame(width: 16, height: 16).foregroundStyle(Palette.nightInk)
             } compactTrailing: {
-                SessionClock(attributes: context.attributes)
+                LiveSessionClock(attributes: context.attributes)
                     .monospacedDigit()
                     .frame(maxWidth: 64)
             } minimal: {
@@ -77,7 +77,7 @@ private struct MarkImage: View {
 
 /// The session's clock, counting up from check-in and stopping at its own midnight, in Latin digits.
 
-private struct SessionClock: View {
+private struct LiveSessionClock: View {
     let attributes: SessionActivityAttributes
 
     var body: some View {

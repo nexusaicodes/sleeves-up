@@ -85,7 +85,7 @@ private struct LicenseTextView: View {
     var body: some View {
         ScrollView {
             // Latin prose in both languages, so set left to right whatever the page's direction.
-            Text(verbatim: LicenceReflow.reflow(Self.text(license)))
+            Text(verbatim: LicenseReflow.reflow(Self.text(license)))
                 .font(AppFont.bodySmall)
                 .padding(Spacing.l)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -107,7 +107,7 @@ private struct LicenseTextView: View {
 /// wrapped lines join with a space. A line keeps its own line when it is a ruler (no letter at all),
 /// a centred title line (indented `centredIndent` or more), or a heading: the paragraph's first line,
 /// with no lower-case letter, under half as long as its longest line. Every word is kept.
-enum LicenceReflow {
+enum LicenseReflow {
 
     /// A shipped line indented this far is centred text (Apache-2.0's title block), never a wrapped one.
     static let centredIndent = 12
