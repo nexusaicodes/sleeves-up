@@ -7,14 +7,13 @@ import com.checkin.app.CheckInApplication
 import kotlinx.coroutines.launch
 
 /**
- * Receives a habit reminder's background answers — Snooze, Skip today, and its delete intent, which
- * is the Snooze PendingIntent itself — and hands each to `GuardedNudges.respond`, which records it
- * in the reminder ledger, cancels the reminder and re-arms; an earlier day's answer is only cancelled.
+ * Receives a habit reminder's background answers — Snooze and Skip today — and hands each to
+ * `GuardedNudges.respond`, which records it in the reminder ledger, cancels the reminder and re-arms;
+ * an earlier day's answer is only cancelled. Every intent carries the ring's day, so an answer to a
+ * reminder still showing from before a zone or clock change is told apart and not recorded.
  *
- * Per AOSP's `NotificationManagerService`, the delete intent is sent on a swipe (`REASON_CANCEL`), on
- * Clear all (`REASON_CANCEL_ALL`) and when `setTimeoutAfter` removes the reminder at midnight
- * (`REASON_TIMEOUT`); the app's own cancel and a deleted channel send none. The timeout's lands in
- * the new day, which is why every intent carries the ring's day and the dispatcher records no stale one.
+ * A swipe or Clear all reaches nothing here: the reminder sets no delete intent, so dismissing it is
+ * a ring left alone, and the ladder backs off.
  *
  * Writes scheduler state only — never the `_app` record — and never starts an activity: Snooze and
  * Skip today need no gate, and Check In is the reminder's tap intent, not a broadcast. Not exported,
@@ -60,7 +59,7 @@ class NudgeResponseReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        /** Frozen once shipped: a posted reminder's Snooze and delete intent name it. */
+        /** Frozen once shipped: a posted reminder's Snooze names it. */
         const val ACTION_SNOOZE = "com.checkin.app.NUDGE_SNOOZE"
 
         /** Frozen once shipped: a posted reminder's Skip today names it. */

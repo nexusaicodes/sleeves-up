@@ -3,7 +3,7 @@ import XCTest
 @testable import SleevesUp
 
 /// How a response to a notification is routed: a habit ring's tap and Check In open the gate, its
-/// Snooze and explicit Clear snooze and its Skip today skips, each only with the ring's day; the
+/// Snooze snoozes and its Skip today skips, each only with the ring's day; the
 /// session reminder checks out; anything else asks for nothing. And the habit category those actions
 /// come from.
 final class NotificationResponseRouteTests: XCTestCase {
@@ -24,8 +24,9 @@ final class NotificationResponseRouteTests: XCTestCase {
         XCTAssertEqual(route(NotificationKinds.snoozeAction), .habit(uuid: "a", dateKey: "2026-06-15", .snooze))
     }
 
-    func testAClearSnoozes() {
-        XCTAssertEqual(route(UNNotificationDismissActionIdentifier), .habit(uuid: "a", dateKey: "2026-06-15", .snooze))
+    /// A Clear is a ring left alone: the category asks for no dismissal, and one that arrived would route nowhere.
+    func testAClearAsksForNothing() {
+        XCTAssertNil(route(UNNotificationDismissActionIdentifier))
     }
 
     func testSkipTodaySkips() {
@@ -60,9 +61,8 @@ final class NotificationResponseRouteTests: XCTestCase {
         XCTAssertNil(route(NotificationKinds.skipTodayAction, dateKey: nil))
     }
 
-    func testAOneZeroSnoozeOrClearWithoutDateKeyIsIgnored() {
+    func testAOneZeroSnoozeWithoutDateKeyIsIgnored() {
         XCTAssertNil(route(NotificationKinds.snoozeAction, dateKey: nil))
-        XCTAssertNil(route(UNNotificationDismissActionIdentifier, dateKey: nil))
     }
 
     func testAOneZeroTapWithoutDateKeyStillOpens() {
@@ -70,14 +70,14 @@ final class NotificationResponseRouteTests: XCTestCase {
         XCTAssertEqual(route(NotificationKinds.checkInAction, dateKey: nil), .habit(uuid: "a", dateKey: nil, .open))
     }
 
-    func testTheHabitCategoryHasThreeActionsAndCustomDismiss() throws {
+    func testTheHabitCategoryHasThreeActionsAndNoCustomDismiss() throws {
         let category = try XCTUnwrap(NotificationKinds.categories().first { $0.identifier == NotificationKinds.habitReminder })
         XCTAssertEqual(
             category.actions.map(\.identifier),
             [NotificationKinds.checkInAction, NotificationKinds.snoozeAction, NotificationKinds.skipTodayAction]
         )
         XCTAssertEqual(category.actions.map(\.title), ["Check In", "Snooze", "Skip today"])
-        XCTAssertTrue(category.options.contains(.customDismissAction))
+        XCTAssertFalse(category.options.contains(.customDismissAction))
         XCTAssertEqual(category.actions[0].options, [.foreground], "Check In opens the gate")
         for action in category.actions.dropFirst() {
             XCTAssertEqual(action.options, [], "\(action.identifier) is answered in the background, unlocked or not")

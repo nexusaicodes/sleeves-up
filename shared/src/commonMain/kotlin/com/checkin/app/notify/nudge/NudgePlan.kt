@@ -52,10 +52,10 @@ data class RingPlan(val rings: List<PlannedRing>, val truncatedAtMs: Long?)
  * scheduled and the plan is redone whenever app code runs.
  *
  * [planLadders] asks the ladder rules ([NudgeDay]) of a plan: each habit's first ring at its minute
- * for as many days as the budget's first-ring share allows, then re-rings one snooze length apart:
- * today's live ladders first, then tomorrow's, each shared round-robin across habits within what is
- * left of [BUDGET]. A check-in, a check-out, a snooze or a skip each runs
- * app code, which replans, so the plan anticipates none.
+ * for as many days as the budget's first-ring share allows, then re-rings spaced as the ladder backs
+ * off ([NudgeConfig.gapMs]), every ring assumed left alone: today's live ladders first, then
+ * tomorrow's, each shared round-robin across habits within what is left of [BUDGET]. A check-in, a
+ * check-out, a snooze or a skip each runs app code, which replans, so the plan anticipates none.
  *
  * Wording follows `NudgeVoice`: the voice from the last session day, the least recently shown title
  * and body, ties broken by the same seed, and one wording for every ring of a habit's day.
@@ -103,7 +103,9 @@ object NudgePlan {
      * its share to the others. What is still left goes the same way to tomorrow's re-rings, whose
      * first rings are fixed whenever [daysAhead] reaches two, so tomorrow keeps a ladder even when no
      * code runs overnight. A ring already due starts one snooze length from now, as
-     * [NudgeEligibility.nextRingAt] arms it.
+     * [NudgeEligibility.nextRingAt] arms it. Re-rings are spaced by [NudgeConfig.gapMs] as if each ring
+     * is left alone: today's continue from the step today's ladder has reached, and tomorrow's start
+     * over after tomorrow's first ring. Any answer runs code, which replans.
      *
      * Every ring of one habit's day carries that day's wording: today's rung wording when today's
      * ladder is already ringing, otherwise a fresh [NudgeVoice.word] pick that counts as shown at the
@@ -163,8 +165,9 @@ object NudgePlan {
         }
         // A start is a re-ring candidate itself only when it is one (AGAIN); a FIRST start is fixed above.
         val todaysReRings = if (start != null && !facts.heldByOtherSession) {
-            val from = if (start.ring == NudgeDay.Ring.AGAIN) start.fireAtMs else start.fireAtMs + facts.snoozeMs
-            stepsWithin(habit, today, todaysBand, from, facts.snoozeMs)
+            val step = facts.ringsSinceReset + 1
+            val all = stepsWithin(habit, today, todaysBand, start.fireAtMs, step)
+            if (start.ring == NudgeDay.Ring.AGAIN) all else all.drop(1)
         } else {
             emptyList()
         }
@@ -172,23 +175,29 @@ object NudgePlan {
         val tomorrowsReRings = if (days >= 2) {
             val tomorrow = today.plus(1, DateTimeUnit.DAY)
             val band = NudgeSchedule.bandOn(tomorrow, zone, facts.reminderMinute)
-            stepsWithin(habit, tomorrow, band, band.first + facts.snoozeMs, facts.snoozeMs)
+            stepsWithin(habit, tomorrow, band, band.first, 1).drop(1)
         } else {
             emptyList()
         }
         return Ladder(firstRings, todaysReRings, tomorrowsReRings)
     }
 
-    /** Re-rings on [date] from [from] in [stepMs] steps, strictly inside [band]. */
+    /**
+     * Rings on [date] from [from] on, strictly inside [band], each spaced from the one before by [NudgeConfig.gapMs] at
+     * the habit's snooze length; the ring at [from] is the [fromStep]th since the last reset. All are marked
+     * [NudgeDay.Ring.AGAIN], so a caller whose [from] is a first ring drops it.
+     */
     private fun stepsWithin(
         habit: LadderHabit,
         date: LocalDate,
         band: LongRange,
         from: Long,
-        stepMs: Long,
-    ): List<Slot> = generateSequence(from) { it + stepMs }
-        .takeWhile { it in band }
-        .map { Slot(habit, date, it, NudgeDay.Ring.AGAIN) }
+        fromStep: Int,
+    ): List<Slot> = generateSequence(from to fromStep) { (at, step) ->
+        at + NudgeConfig.gapMs(habit.today.snoozeMinutes, step) to step + 1
+    }
+        .takeWhile { (at, _) -> at in band }
+        .map { (at, _) -> Slot(habit, date, at, NudgeDay.Ring.AGAIN) }
         .toList()
 
     /** Up to [budget] re-rings, one per ladder per round; a partial round goes soonest-next-ring first. */

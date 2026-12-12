@@ -101,7 +101,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- A habit reminder's Snooze, Skip today and delete intent (a swipe or Clear all). Writes
+        <!-- A habit reminder's Snooze and Skip today; a swipe or Clear all sends nothing. Writes
              reminder scheduler state only, never the record, and never starts an activity. Not
              exported: only the app's own PendingIntents send these. The class path and both actions
              are frozen, since a posted reminder's PendingIntents name them across an update. -->

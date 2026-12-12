@@ -10,7 +10,7 @@ import kotlin.time.Instant
  * reminder ledger and the record. Passing a plain value — rather than letting the rules reach into a
  * database or a clock — is what keeps [NudgeDay] pure and both apps' readings of it identical.
  *
- * Every field is undefaulted: a builder that forgot [lastRingAtMs] would read every pass as the day's
+ * Every field is undefaulted: a builder that forgot [ringsTodayMs] would read every pass as the day's
  * first ring, and one that forgot [reminderMinute] would derive the band of the default time while the
  * alarm was armed from the stored one.
  */
@@ -30,9 +30,9 @@ data class NudgeFacts(
     val skippedToday: Boolean,
     /** One of today's rings was refused by the platform (on iOS, which cannot tell, always false). */
     val refusedToday: Boolean,
-    /** This habit's latest ring today, posted or refused; null when nothing has rung today. */
-    val lastRingAtMs: Long?,
-    /** This habit's latest [NudgeResponse.SNOOZE] today: Snooze, a swipe or Clear, a tap or Check In. */
+    /** Every ring of this habit today, posted or refused, ascending; empty when nothing has rung today. */
+    val ringsTodayMs: List<Long>,
+    /** This habit's latest [NudgeResponse.SNOOZE] today: Snooze, a tap or Check In. */
     val lastSnoozeAtMs: Long?,
     /** Another habit's session is open **and dated today**; one left open from an earlier day holds nothing. */
     val heldByOtherSession: Boolean,
@@ -40,14 +40,30 @@ data class NudgeFacts(
     val lastCheckOutTodayMs: Long?,
 ) {
     val snoozeMs: Long get() = snoozeMinutes * MILLIS_PER_MINUTE
+
+    /** This habit's latest ring today; null when nothing has rung today. */
+    val lastRingAtMs: Long? get() = ringsTodayMs.maxOrNull()
+
+    /**
+     * Today's rings since the last reset — a Snooze (a tap and Check In record one too) or any habit's
+     * check-out today — which is what [NudgeConfig.gapMs] doubles the gap by. A swipe or Clear records
+     * nothing, so it resets nothing.
+     */
+    val ringsSinceReset: Int
+        get() {
+            val reset = maxOf(lastSnoozeAtMs ?: Long.MIN_VALUE, lastCheckOutTodayMs ?: Long.MIN_VALUE)
+            return ringsTodayMs.count { it > reset }
+        }
 }
 
 /**
  * Where one habit's reminder stands today, derived afresh from [NudgeFacts] every time it is asked —
  * nothing stores a state, so a process death, a reboot or an update changes nothing.
  *
- * The day is a ladder: a first ring at the habit's minute, then another one snooze length after the
- * later of the last ring and the last snooze, until a check-in, Skip today, a refused ring or midnight.
+ * The day is a ladder: a first ring at the habit's minute, then another one gap after the latest of
+ * the last ring, the last snooze and today's last check-out, until a check-in, Skip today, a refused
+ * ring or midnight. The gap is the snooze length after a reset and doubles with each ring left alone,
+ * up to an hour ([NudgeConfig.gapMs]), so an ignored reminder backs off instead of nagging.
  * Spacing runs from the instant a ring actually happened, not the instant it was armed for, so an
  * inexact alarm that delivered late spaces the next ring from when the user heard it and the ladder
  * never bursts to catch up.
@@ -89,20 +105,22 @@ sealed interface NudgeDay {
         fun of(facts: NudgeFacts, zone: TimeZone): NudgeDay {
             val today = Instant.fromEpochMilliseconds(facts.nowMillis).toLocalDateTime(zone).date
             val band = NudgeSchedule.bandOn(today, zone, facts.reminderMinute)
+            val lastRing = facts.lastRingAtMs
             return when {
                 facts.hasCheckedInToday -> Done
                 facts.skippedToday -> Skipped
                 facts.refusedToday -> Refused
-                facts.lastRingAtMs == null && facts.nowMillis < band.first -> BeforeBand(band.first)
-                facts.lastRingAtMs == null -> FirstDue
+                lastRing == null && facts.nowMillis < band.first -> BeforeBand(band.first)
+                lastRing == null -> FirstDue
                 facts.heldByOtherSession -> Held
                 else -> {
                     val anchor = maxOf(
-                        facts.lastRingAtMs,
+                        lastRing,
                         facts.lastSnoozeAtMs ?: Long.MIN_VALUE,
                         facts.lastCheckOutTodayMs ?: Long.MIN_VALUE,
                     )
-                    val next = maxOf(band.first, anchor + facts.snoozeMs)
+                    val gap = NudgeConfig.gapMs(facts.snoozeMinutes, facts.ringsSinceReset)
+                    val next = maxOf(band.first, anchor + gap)
                     if (next in band) Ringing(next) else Over
                 }
             }

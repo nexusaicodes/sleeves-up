@@ -244,11 +244,11 @@
     <string name="reminder_time_taken">هذا الوقت مختار بالفعل لعادة %1$s</string>
     <string name="reminder_time_taken_unnamed">هذا الوقت مختار بالفعل لعادة أخرى</string>
 
-    <!-- A habit's snooze length. "About" (تقريبًا) is load-bearing: the alarm is inexact. 10 takes few; 15, 20, 30 and 45 take many. -->
-    <string name="snooze_length_value">كل %1$s تقريبًا</string>
+    <!-- A habit's snooze length; a ring left alone waits twice as long each time, up to an hour. "About" (تقريبًا) in the help is load-bearing: the alarm is inexact. 10 takes few; 15, 20, 30 and 45 take many. -->
+    <string name="snooze_length_value">بعد %1$s، ثم على فترات أطول</string>
     <string name="snooze_length_change">تغيير مدة الغفوة</string>
     <string name="snooze_length_dialog_title">مدة الغفوة</string>
-    <string name="snooze_length_help">إن أجّلت التذكير أو أزحته أو تركته، يرنّ مجددًا بعد هذه المدة تقريبًا، حتى تسجّل حضورك أو تتخطّى اليوم أو ينتهي اليوم.</string>
+    <string name="snooze_length_help">إن أجّلت التذكير، يرنّ مجددًا بعد هذه المدة تقريبًا. وإن تركته أو أزحته، يرنّ مجددًا بعد هذه المدة تقريبًا، ثم تتضاعف المدة في كل مرة حتى ساعة، إلى أن تسجّل حضورك أو تتخطّى اليوم أو ينتهي اليوم.</string>
     <plurals name="snooze_minutes">
         <item quantity="zero">%d دقيقة</item>
         <item quantity="one">دقيقة واحدة</item>

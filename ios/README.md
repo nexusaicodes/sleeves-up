@@ -64,7 +64,9 @@ and the reasons for the defaults and file-timestamp reads.
   (`nudge-<uuid>-<fireAtMs>`, carrying its `dateKey`) in one thread per habit (`habit-<uuid>`), and
   every replan takes out of Notification Center every ring but the newest of each habit still
   ringing today (iOS rule 7). Another habit's session open today holds the re-rings, not the first
-  ring, and the ladder resumes one snooze length after the day's last check-out. `NudgeLedger`
+  ring, and the ladder resumes one snooze length after the day's last check-out. An ignored ladder
+  backs off as on Android (`NudgeConfig.gapMs`: the snooze length, doubling per ring left alone, up
+  to an hour), and the plan spaces its re-rings so. `NudgeLedger`
   (`nudges.sqlite`, apart from the record, as Android's `nudges.db`) is scheduler state, never the
   record: the plan and its cut (`plan_meta`, since migration v2), what was shown, for the wording
   rotation and the ladder's anchor, and each Snooze and Skip today (`responses`, v2, kept from the start of yesterday).
@@ -72,11 +74,11 @@ and the reasons for the defaults and file-timestamp reads.
   habit's minute, snooze length and on/off by uuid, with the same-minute rule: no two active
   habits, reminders-off ones included, share a minute, and every replan moves a later habit off an
   older one's minute (`resolveClashes`). The habit reminder's category carries Check In, Snooze and
-  Skip today and `.customDismissAction`; `NotificationResponseRoute.route` turns an answer into what to do,
+  Skip today and no `.customDismissAction`, so a Clear is a ring left alone; `NotificationResponseRoute.route` turns an answer into what to do,
   and the `AppDelegate`'s async delegate method returns only after it is recorded and replanned, as
   a background launch needs. A tap or Check In shows its habit and opens the gate, as the shared
-  `TapRouting.forHabit` decides, and counts as a snooze; Snooze and an explicit Clear move the
-  ladder one snooze length on; Skip today ends its day. An answer from a ring that carries no
+  `TapRouting.forHabit` decides, and counts as a snooze; Snooze moves the ladder one snooze length
+  on and resets its back-off; Skip today ends its day. An answer from a ring that carries no
   `dateKey` (one planned by 1.0) records nothing. `BackgroundRefresh` asks the system to run app
   code six hours on, or five minutes before the plan's cut when that is sooner (every caller of
   `schedule()` reads the cut from the ledger, so none puts back a later request), closing a

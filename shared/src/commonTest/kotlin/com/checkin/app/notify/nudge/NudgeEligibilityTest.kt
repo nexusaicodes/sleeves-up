@@ -42,6 +42,7 @@ class NudgeEligibilityTest {
         skippedToday: Boolean = false,
         refusedToday: Boolean = false,
         lastRingAtMs: Long? = null,
+        rings: List<Long> = listOfNotNull(lastRingAtMs),
         lastSnoozeAtMs: Long? = null,
         heldByOtherSession: Boolean = false,
         lastCheckOutTodayMs: Long? = null,
@@ -52,7 +53,7 @@ class NudgeEligibilityTest {
         hasCheckedInToday = hasCheckedInToday,
         skippedToday = skippedToday,
         refusedToday = refusedToday,
-        lastRingAtMs = lastRingAtMs,
+        ringsTodayMs = rings,
         lastSnoozeAtMs = lastSnoozeAtMs,
         heldByOtherSession = heldByOtherSession,
         lastCheckOutTodayMs = lastCheckOutTodayMs,
@@ -94,6 +95,22 @@ class NudgeEligibilityTest {
         assertNull(NudgeEligibility.ringNow(ladder(at(chosen, 9), lastRingAtMs = rang), utc))
         assertEquals(NudgeDay.Ring.AGAIN, NudgeEligibility.ringNow(ladder(at(chosen, 10), lastRingAtMs = rang), utc))
         assertEquals(at(chosen, 10), NudgeEligibility.nextRingAt(ladder(at(chosen, 1), lastRingAtMs = rang), utc))
+    }
+
+    @Test
+    fun `an ignored ladder's next ring backs off and a snooze brings it back`() {
+        val rings = listOf(at(chosen), at(chosen, 10), at(chosen, 30))
+        assertEquals(at(chosen + 1, 10), NudgeEligibility.nextRingAt(ladder(at(chosen, 31), rings = rings), utc))
+        val snoozed = ladder(at(chosen, 33), rings = rings, lastSnoozeAtMs = at(chosen, 32))
+        assertEquals(at(chosen, 42), NudgeEligibility.nextRingAt(snoozed, utc))
+    }
+
+    @Test
+    fun `a backed-off ring past midnight arms tomorrow's band`() {
+        val rings = listOf(at(22, 10), at(22, 20), at(22, 40), at(23, 20))
+        val facts = ladder(at(23, 21), reminderMinute = 22 * 60 + 10, rings = rings)
+        assertNull(NudgeEligibility.ringNow(facts, utc))
+        assertEquals(at(22, 10, nextDay), NudgeEligibility.nextRingAt(facts, utc))
     }
 
     @Test
@@ -231,7 +248,7 @@ class NudgeEligibilityTest {
         // strictly after, cannot return: on a device the alarm armed the day before fires there.
         if (NudgeEligibility.ringNow(facts, zone) == NudgeDay.Ring.FIRST) {
             rings += start
-            facts = facts.copy(lastRingAtMs = start)
+            facts = facts.copy(ringsTodayMs = listOf(start))
         }
         repeat(MAX_RINGS_A_DAY) {
             val next = NudgeEligibility.nextRingAt(facts, zone)
@@ -241,7 +258,7 @@ class NudgeEligibilityTest {
             val expected = if (rings.isEmpty()) NudgeDay.Ring.FIRST else NudgeDay.Ring.AGAIN
             assertEquals(expected, NudgeEligibility.ringNow(atNext, zone), "$label at $next")
             rings += next
-            facts = atNext.copy(lastRingAtMs = next)
+            facts = atNext.copy(ringsTodayMs = facts.ringsTodayMs + next)
         }
         error("$label: more than $MAX_RINGS_A_DAY rings in a day")
     }
@@ -253,7 +270,10 @@ class NudgeEligibilityTest {
             sweptMinutes.forEach { minute ->
                 val rings = simulateDay(zone, date, minute)
                 assertTrue(rings.isNotEmpty(), "$zone $date minute=$minute rang nothing")
-                rings.zipWithNext().forEach { (a, b) -> assertTrue(b - a >= snoozeMs, "$zone $date $a then $b") }
+                rings.zipWithNext().forEachIndexed { i, (a, b) ->
+                    val gap = NudgeConfig.gapMs(NudgeConfig.DEFAULT_SNOOZE_MINUTES, i + 1)
+                    assertEquals(gap, b - a, "$zone $date $a then $b")
+                }
             }
         }
     }
@@ -298,7 +318,7 @@ class NudgeEligibilityTest {
                 assertEquals(firstRing, rings.first(), label)
                 assertTrue(rings.last() < pinned.midnight, "$label: last ring ${rings.last()} after midnight")
                 assertTrue(
-                    rings.last() + snoozeMs >= pinned.midnight,
+                    rings.last() + NudgeConfig.gapMs(NudgeConfig.DEFAULT_SNOOZE_MINUTES, rings.size) >= pinned.midnight,
                     "$label: ladder stopped early at ${rings.last()}",
                 )
             }

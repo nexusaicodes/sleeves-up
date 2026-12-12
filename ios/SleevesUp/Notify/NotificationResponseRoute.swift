@@ -9,7 +9,7 @@ enum NotificationResponseRoute: Equatable {
         /// A tap or Check In: the presence gate for the habit. It counts as a snooze, so no ring
         /// lands over the gate.
         case open
-        /// Snooze, or an explicit Clear.
+        /// Snooze.
         case snooze
         /// Skip today.
         case skip
@@ -20,8 +20,9 @@ enum NotificationResponseRoute: Equatable {
     /// A habit's ring, for the day `dateKey` names (nil on a ring planned before the ladder).
     case habit(uuid: String, dateKey: String?, Kind)
 
-    /// The response's meaning, or nil when it asks for nothing. A Snooze, Skip today or Clear on a
-    /// ring carrying no day records nothing: it cannot say which day it was for, so recording it
+    /// The response's meaning, or nil when it asks for nothing, as a dismissal does (the category
+    /// asks for none, and a Clear is a ring left alone). A Snooze or Skip today on a ring carrying no
+    /// day records nothing: it cannot say which day it was for, so recording it
     /// could move or end today's ladder. Its tap or Check In still opens the gate.
     static func route(category: String, action: String, habitUuid: String?, dateKey: String?) -> NotificationResponseRoute? {
         switch category {
@@ -34,7 +35,7 @@ enum NotificationResponseRoute: Equatable {
             switch action {
             case UNNotificationDefaultActionIdentifier, NotificationKinds.checkInAction:
                 return .habit(uuid: habitUuid, dateKey: dateKey, .open)
-            case NotificationKinds.snoozeAction, UNNotificationDismissActionIdentifier:
+            case NotificationKinds.snoozeAction:
                 kind = .snooze
             case NotificationKinds.skipTodayAction:
                 kind = .skip

@@ -66,10 +66,6 @@ class NotificationFactory(private val context: Context) {
             builder.addAction(action.iconRes, action.label, intent)
         }
 
-        // The very PendingIntent the Snooze action sends, so a swipe and Clear all are a snooze. Also
-        // sent when the timeout below removes the notification, at midnight — the day guard in
-        // `NudgeDispatcher.respond` drops that one.
-        spec.deleteResponse?.let { builder.setDeleteIntent(responseIntent(it, spec)) }
         spec.timeoutAfterMs?.takeIf { it > 0 }?.let(builder::setTimeoutAfter)
         spec.category?.let(builder::setCategory)
         // Never `setOnlyAlertOnce`: a habit reminder's re-ring replaces it in place under the same id
@@ -174,7 +170,7 @@ class NotificationFactory(private val context: Context) {
          */
         const val NUDGE_TAP_REQUEST_CODE = 30_000
 
-        /** Every habit's Snooze and its delete intent, told apart by intent identifier. */
+        /** Every habit's Snooze, told apart by intent identifier. */
         const val NUDGE_SNOOZE_REQUEST_CODE = 30_001
 
         /** Every habit's Skip today, told apart by intent identifier. */

@@ -347,17 +347,19 @@
     <string name="reminder_time_taken_unnamed">Another habit already has this time</string>
 
     <!--
-      A habit's snooze length: how long after a ring, a snooze, a swipe or a tap the reminder rings
-      again, chosen per habit from 10, 15, 20, 30 and 45 minutes (default 10), in the habit's
-      editor only. "About" is load-bearing: the alarm is inexact, so the length is when the next ring
-      becomes due, not when it lands. The editor may say "rings again"; the notification itself never does.
+      A habit's snooze length: how long after a snooze, a tap or the day's first ring the reminder
+      rings again, chosen per habit from 10, 15, 20, 30 and 45 minutes (default 10), in the habit's
+      editor only. A ring left alone or swiped away doubles the wait each time, up to an hour, so the
+      value says "then less often" and the help says how. "About" is load-bearing: the alarm is
+      inexact, so the length is when the next ring becomes due, not when it lands. The editor may say
+      "rings again"; the notification itself never does.
     -->
     <!-- Read beneath the editor sheet's "Rings again" label (habit_snooze_label). -->
-    <string name="snooze_length_value">About every %1$s</string>
+    <string name="snooze_length_value">After %1$s, then less often</string>
     <!-- The Rings again row's click action, spoken by TalkBack. -->
     <string name="snooze_length_change">Change snooze length</string>
     <string name="snooze_length_dialog_title">Snooze Length</string>
-    <string name="snooze_length_help">If you snooze a reminder, swipe it away or leave it, it rings again about this long after, until you check in, skip the day or the day ends.</string>
+    <string name="snooze_length_help">If you snooze a reminder, it rings again about this long after. Left alone or swiped away, it rings again about this long after, then waits twice as long each time, up to an hour, until you check in, skip the day or the day ends.</string>
     <plurals name="snooze_minutes">
         <item quantity="one">%d minute</item>
         <item quantity="other">%d minutes</item>
