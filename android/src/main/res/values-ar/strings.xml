@@ -241,7 +241,6 @@
     <string name="reminder_time_change">تغيير وقت التذكير</string>
     <string name="reminder_time_dialog_title">وقت التذكير</string>
     <string name="reminder_time_confirm">تعيين</string>
-    <string name="reminder_time_range">بين %1$s و%2$s</string>
     <string name="reminder_time_taken">هذا الوقت مختار بالفعل لعادة %1$s</string>
     <string name="reminder_time_taken_unnamed">هذا الوقت مختار بالفعل لعادة أخرى</string>
 

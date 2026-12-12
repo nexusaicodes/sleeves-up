@@ -331,7 +331,7 @@
 
     <!--
       A habit's reminder time, chosen to the minute wherever the habit is named and changeable in
-      its editor. "Around" is load-bearing on every time stated: the alarm is inexact, so the
+      its editor, any minute of the day. "Around" is load-bearing on every time stated: the alarm is inexact, so the
       time is when a reminder becomes due, not when it lands. Every place the time is shown shares
       the one summary string. No two active habits share a minute: the picker and the editor refuse a
       taken one and name its holder, and a new habit opens on the nearest free 15-minute step to 10:00.
@@ -342,8 +342,6 @@
     <string name="reminder_time_change">Change reminder time</string>
     <string name="reminder_time_dialog_title">Reminder Time</string>
     <string name="reminder_time_confirm">Set</string>
-    <!-- Under the clock: the range a reminder may be set in, turning to the error colour outside it. -->
-    <string name="reminder_time_range">Between %1$s and %2$s</string>
     <!-- Under the time, in the error colour, when another active habit already has that minute. -->
     <string name="reminder_time_taken">%1$s already has this time</string>
     <string name="reminder_time_taken_unnamed">Another habit already has this time</string>

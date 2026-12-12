@@ -2,8 +2,7 @@ import Shared
 import SwiftUI
 
 /// A habit's reminder as its editor and the naming step set it: on or off (iOS only, rule 1), the
-/// time it comes around, held to `NudgeSchedule.minuteRange` by the picker itself rather than by
-/// moving a visible choice afterwards, and, in the editor, the snooze length its re-rings keep.
+/// time it comes around, any minute of the day, and, in the editor, the snooze length its re-rings keep.
 /// `minuteProblem` names another habit already holding the time; while there is one the time stays
 /// shown, reminders on or off, since a habit with its reminders off still holds its minute. In the
 /// editor's grouped list the problem is drawn below the group on paper by the caller
@@ -26,7 +25,7 @@ struct ReminderFields: View {
             Toggle(isOn: $on) { rowLabel("Reminders", icon: "bell") }.tint(Palette.brass)
         }
         if on || !showsToggle || minuteProblem != nil {
-            DatePicker(selection: time, in: ReminderText.allowedTimes, displayedComponents: .hourAndMinute) {
+            DatePicker(selection: time, displayedComponents: .hourAndMinute) {
                 rowLabel("Around", icon: "clock")
             }
             .accessibilityHint(problemInline ? "" : minuteProblem ?? "")
@@ -77,14 +76,6 @@ struct ReminderFields: View {
 /// How a reminder's time is written and picked, in the app's language with Latin digits.
 enum ReminderText {
 
-    static var range: ClosedRange<Int> {
-        let minutes = NudgeSchedule.shared.minuteRange
-        return Int(minutes.start)...Int(minutes.endInclusive)
-    }
-
-    /// Today's instants at the earliest and latest allowed minute, for the picker's range.
-    static var allowedTimes: ClosedRange<Date> { date(minute: range.lowerBound)...date(minute: range.upperBound) }
-
     static func date(minute: Int) -> Date {
         Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: Date()) ?? Date()
     }
@@ -103,8 +94,6 @@ enum ReminderText {
         on ? String(app: "Around \(clock(minute))") : String(app: "Reminders off")
     }
 
-    static var rangeNote: String { String(app: "Between \(clock(range.lowerBound)) and \(clock(range.upperBound))") }
-
     /// The snooze lengths a habit may choose, ascending (`NudgeConfig.SNOOZE_MINUTES`).
     static var snoozeChoices: [Int] { NudgeConfig.shared.SNOOZE_MINUTES.map(\.intValue) }
 
@@ -114,12 +103,6 @@ enum ReminderText {
 
     /// A snooze length as the editor's Rings again value ("About every 10 minutes"), as Android's row.
     static func ringsAgainChoice(_ minutes: Int) -> String { String(app: "About every \(snoozeChoice(minutes))") }
-
-    /// The editor's footer: the allowed range, then how often an unanswered reminder rings again.
-    /// "About", since a planned ring can land late, as Android's inexact one does.
-    static func ringsAgainNote(snoozeMinutes: Int) -> String {
-        String(app: "\(rangeNote). Rings again about every \(snoozeChoice(snoozeMinutes)) until you check in or skip the day.")
-    }
 
     /// Under the time when another habit in `active` other than `habitUuid` already holds `minute`
     /// (reminders-off habits included), naming the holder when it has a name; nil when it is free.

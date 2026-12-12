@@ -181,7 +181,7 @@ and the reasons for the defaults and file-timestamp reads.
   with a gear on to Manage habits; the Habits screen, management only (a row opens its editor, New habit adds one,
   and an Archived row, while any habit is archived, opens `ArchivedHabitsView`, each with Restore,
   which returns once the last is restored); the editor with each habit's reminder
-  (`ReminderFields`: on or off, iOS only, the time, 05:00 to 21:00, and the snooze length, 10 to
+  (`ReminderFields`: on or off, iOS only, the time, any minute of the day, and the snooze length, 10 to
   45 minutes) and one bottom row pinned under the form, as Android's: for an existing habit
   Archive at the start, in ink, and Save at the end (Cancel stays in the toolbar). While the
   habit holds the open session or is the last active one, a tap on Archive archives nothing

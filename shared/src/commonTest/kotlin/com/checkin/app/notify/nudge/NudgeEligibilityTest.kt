@@ -214,9 +214,8 @@ class NudgeEligibilityTest {
         TimeZone.of("Europe/London") to LocalDate(2026, 10, 25),
     )
 
-    /** The range ends, the chosen hour, and a time off the hour, since reminders are chosen to the minute. */
-    private val sweptMinutes =
-        listOf(NudgeSchedule.minuteRange.first, chosen * 60, chosen * 60 + 25, NudgeSchedule.minuteRange.last)
+    /** The day's first and last minute, the chosen hour, and a time off it (reminders are chosen to the minute). */
+    private val sweptMinutes = listOf(0, chosen * 60, chosen * 60 + 25, 23 * 60 + 59)
 
     /**
      * A day lived ring by ring: from the day's start, jump to [NudgeEligibility.nextRingAt], ask
@@ -225,8 +224,15 @@ class NudgeEligibilityTest {
      */
     private fun simulateDay(zone: TimeZone, date: LocalDate, reminderMinute: Int): List<Long> {
         val label = "$zone $date minute=$reminderMinute"
-        var facts = ladder(date.atStartOfDayIn(zone).toEpochMilliseconds(), reminderMinute = reminderMinute)
+        val start = date.atStartOfDayIn(zone).toEpochMilliseconds()
+        var facts = ladder(start, reminderMinute = reminderMinute)
         val rings = mutableListOf<Long>()
+        // A band opening at the day's first instant is due at the start itself, which nextRingAt,
+        // strictly after, cannot return: on a device the alarm armed the day before fires there.
+        if (NudgeEligibility.ringNow(facts, zone) == NudgeDay.Ring.FIRST) {
+            rings += start
+            facts = facts.copy(lastRingAtMs = start)
+        }
         repeat(MAX_RINGS_A_DAY) {
             val next = NudgeEligibility.nextRingAt(facts, zone)
             assertTrue(next > facts.nowMillis, "$label: the alarm did not move forward from ${facts.nowMillis}")
@@ -260,23 +266,23 @@ class NudgeEligibilityTest {
     private val pinnedDays = listOf(
         PinnedDay(
             1_781_568_000_000L,
-            listOf(1_781_499_600_000L, 1_781_510_400_000L, 1_781_511_900_000L, 1_781_557_200_000L),
+            listOf(1_781_481_600_000L, 1_781_510_400_000L, 1_781_511_900_000L, 1_781_567_940_000L),
         ),
         PinnedDay(
             1_788_667_200_000L,
-            listOf(1_788_598_800_000L, 1_788_609_600_000L, 1_788_611_100_000L, 1_788_656_400_000L),
+            listOf(1_788_580_800_000L, 1_788_609_600_000L, 1_788_611_100_000L, 1_788_667_140_000L),
         ),
         PinnedDay(
             1_775_361_600_000L,
-            listOf(1_775_289_600_000L, 1_775_300_400_000L, 1_775_301_900_000L, 1_775_347_200_000L),
+            listOf(1_775_271_600_000L, 1_775_300_400_000L, 1_775_301_900_000L, 1_775_357_940_000L),
         ),
         PinnedDay(
             1_774_825_200_000L,
-            listOf(1_774_756_800_000L, 1_774_767_600_000L, 1_774_769_100_000L, 1_774_814_400_000L),
+            listOf(1_774_742_400_000L, 1_774_767_600_000L, 1_774_769_100_000L, 1_774_825_140_000L),
         ),
         PinnedDay(
             1_792_972_800_000L,
-            listOf(1_792_904_400_000L, 1_792_915_200_000L, 1_792_916_700_000L, 1_792_962_000_000L),
+            listOf(1_792_882_800_000L, 1_792_915_200_000L, 1_792_916_700_000L, 1_792_972_740_000L),
         ),
     )
 

@@ -156,21 +156,10 @@ struct HabitEditorView: View {
                         minuteProblem: minuteProblem(reminderMinute), problemInline: false
                     )
                 } footer: {
-                    // A taken time sits below the group on paper, where vermilion keeps 4.5:1. The
-                    // note follows what is shown: how a reminder rings while it is on, and only the
-                    // time's range while it is off but its time stays for a clash.
-                    VStack(alignment: .leading, spacing: Spacing.s) {
-                        let taken = minuteProblem(reminderMinute)
-                        if let taken {
-                            Text(verbatim: taken).foregroundStyle(Palette.vermilion)
-                        }
-                        if reminderOn {
-                            Text(ReminderText.ringsAgainNote(snoozeMinutes: snoozeMinutes)).foregroundStyle(Palette.inkMuted)
-                        } else if taken != nil {
-                            Text(ReminderText.rangeNote).foregroundStyle(Palette.inkMuted)
-                        }
+                    // A taken time sits below the group on paper, where vermilion keeps 4.5:1.
+                    if let taken = minuteProblem(reminderMinute) {
+                        Text(verbatim: taken).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
                     }
-                    .font(AppFont.bodySmall)
                 }
                 .rowOnPaper()
             }

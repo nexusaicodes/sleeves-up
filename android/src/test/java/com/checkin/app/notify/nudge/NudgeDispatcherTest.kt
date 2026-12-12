@@ -755,7 +755,7 @@ class NudgeDispatcherTest {
 
     @Test
     fun `the ladder ends at midnight`() = runTest {
-        reminderSettings.setReminderMinute(seed.uuid, NudgeSchedule.minuteRange.last)
+        reminderSettings.setReminderMinute(seed.uuid, 21 * 60)
         rang(seed, at(23, 55))
 
         assertTrue(dispatcherAt(23, 59).runOnce().isEmpty())
