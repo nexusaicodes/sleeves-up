@@ -247,17 +247,6 @@
         }
       }
     },
-    "%@. Rings again about every %@ until you check in or skip the day." : {
-      "comment" : "The habit editor's reminder footer: the allowed range, then the snooze length as \"%lld minutes\". \"About\" is load-bearing: a planned ring can land late.",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@. يرنّ مجددًا كل %2$@ تقريبًا حتى تسجّل حضورك أو تتخطّى اليوم."
-          }
-        }
-      }
-    },
     "%@: checked in" : {
       "localizations" : {
         "ar" : {
@@ -664,17 +653,6 @@
         }
       }
     },
-    "A reminder comes around then on days you haven't checked in yet, and rings again until you check in or skip the day." : {
-      "comment" : "The naming step, under the reminder time.",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يصلك تذكير قرابة ذلك الوقت في الأيام التي لم تسجّل فيها حضورك بعد، ويرنّ مجددًا حتى تسجّل حضورك أو تتخطّى اليوم."
-          }
-        }
-      }
-    },
     "A short check-in today is a full day in the record." : {
       "comment" : "Habit reminder body returning.b12 (Android nudge_returning_body_12).",
       "extractionState" : "manual",
@@ -737,6 +715,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أضف التطبيق المصغّر لتسجيل الحضور أو الانصراف دون فتح التطبيق أولًا. ويجري التحقق من الحضور نفسه."
+          }
+        }
+      }
+    },
+    "Add Widget" : {
+      "comment" : "The title of the sheet the widget page's Add widget opens, naming iOS's own Add Widget control.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة أداة"
+          }
+        }
+      }
+    },
+    "Add widget" : {
+      "comment" : "The widget page's button, opening the steps for placing the widget.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة أداة"
           }
         }
       }
@@ -860,16 +860,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "قرابة %1$@"
-          }
-        }
-      }
-    },
-    "Between %@ and %@" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "بين %1$@ و%2$@"
           }
         }
       }

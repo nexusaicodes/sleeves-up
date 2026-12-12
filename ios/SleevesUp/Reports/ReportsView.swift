@@ -39,15 +39,7 @@ struct ReportsView: View {
             .habitSwitcher(habits)
             .onAppear { act { try reports.reload() } }
             .sheet(item: $sharing) { file in ShareSheet(items: [file.url]) }
-            .safeAreaInset(edge: .bottom) {
-                if let notice {
-                    Toast(text: notice)
-                        .task(id: notice) {
-                            try? await Task.sleep(for: .seconds(4))
-                            self.notice = nil
-                        }
-                }
-            }
+            .toast($notice)
         }
     }
 

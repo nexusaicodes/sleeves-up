@@ -3,6 +3,7 @@ package com.checkin.app.ui.navigation
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -16,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,18 +28,17 @@ import com.adevinta.spark.ExperimentalSparkApi
 import com.adevinta.spark.components.appbar.TopAppBar
 import com.adevinta.spark.components.icons.IconSize
 import com.adevinta.spark.components.scaffold.Scaffold
-import com.adevinta.spark.components.snackbars.SnackbarHost
 import com.adevinta.spark.components.snackbars.SnackbarHostState
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.ui.checkin.CheckInViewModel
 import com.checkin.app.ui.components.AppIconButton
 import com.checkin.app.ui.components.AppIcons
-import com.checkin.app.ui.components.AppSnackbar
 import com.checkin.app.ui.components.LocalSnackbarHostState
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.Spacing
+import com.checkin.app.ui.components.TopSnackbarHost
 import com.checkin.app.ui.habits.HabitEventSnackbars
 import com.checkin.app.ui.habits.HabitsViewModel
 import com.checkin.app.ui.presence.PresenceGate
@@ -53,8 +54,8 @@ import kotlinx.coroutines.launch
  * active section, so a screen never has to draw its own heading; screens receive the combined inset
  * through the Scaffold's padding. The bar's actions hold the [HabitSwitcher] on every tab, which opens
  * the [HabitSwitcherSheet]; the habit screens' messages ([HabitEventSnackbars]) post to its snackbar
- * host, so one outlives the screen whose write sent it. With [offerUpdates] it composes
- * [AppUpdateOffer] inside the snackbar host it posts to; otherwise, and
+ * host, [TopSnackbarHost], laid over the content under the top bar, so one outlives the screen whose
+ * write sent it. With [offerUpdates] it composes [AppUpdateOffer], which posts there too; otherwise, and
  * while its presence gate is up, it forfeits the [updateTurn].
  */
 @Composable
@@ -126,7 +127,6 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
             }
         },
         bottomBar = { BottomNavigationBar(navController, currentScreen, selectedTab) },
-        snackbarHost = { SnackbarHost(snackbarHostState) { data -> AppSnackbar(data) } },
     ) { innerPadding ->
         CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
             NavigationGraph(navController, innerPadding, checkInViewModel, habitsViewModel, runningName)
@@ -144,6 +144,15 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
             } else {
                 ForfeitUpdateCheck(updateTurn)
             }
+            // Last, so it draws over the screen; clipped to the content area, so a message slides
+            // out from under the top bar's edge.
+            TopSnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = innerPadding.calculateTopPadding())
+                    .clipToBounds(),
+            )
         }
     }
 }

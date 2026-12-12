@@ -52,15 +52,7 @@ struct HabitsView: View {
             }
         }
         .navigationDestination(isPresented: $showingArchived) { ArchivedHabitsView(habits: habits, notice: $notice) }
-        .safeAreaInset(edge: .bottom) {
-            if let notice {
-                Toast(text: notice)
-                    .task(id: notice) {
-                        try? await Task.sleep(for: .seconds(4))
-                        self.notice = nil
-                    }
-            }
-        }
+        .toast($notice)
         .sheet(item: $editing) { target in editor(for: target) }
     }
 

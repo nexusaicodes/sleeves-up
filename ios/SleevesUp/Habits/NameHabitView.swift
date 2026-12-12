@@ -23,8 +23,8 @@ struct NameHabitView: View {
 
     /// Android's `NameHabitScreen` in the full-screen message's rhythm: the cycling habit example's
     /// icon, 24 to the title, 16 to the line under it, 24 to the name field, whose placeholder is the
-    /// same example; then the time row, kept in iOS's form, and the action 32 from the sides and 16
-    /// above the bottom inset.
+    /// same example; then the time row centred as Android's time button, a taken time centred under
+    /// it, and the action 32 from the sides and 16 above the bottom inset.
     var body: some View {
         CyclingHabitExample { example in
             VStack(spacing: 0) {
@@ -52,8 +52,6 @@ struct NameHabitView: View {
                         on: .constant(true), minute: $reminderMinute, snoozeMinutes: .constant(0),
                         showsToggle: false, showsSnooze: false, minuteProblem: minuteProblem
                     )
-                    Text("A reminder comes around then on days you haven't checked in yet, and rings again until you check in or skip the day.")
-                        .font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
                     if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
                 }
                 .padding(.top, Spacing.xl)

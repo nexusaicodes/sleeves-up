@@ -26,8 +26,11 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section {
-                    NavigationLink { HabitsView(habits: habits) } label: { SettingsLabel("Habits", icon: "checklist") }
-                        .disabled(habits.isLocked)
+                    if habits.isLocked {
+                        lockedHabitsRow
+                    } else {
+                        NavigationLink { HabitsView(habits: habits) } label: { SettingsLabel("Habits", icon: "checklist") }
+                    }
                     ExternalRow("Notifications", icon: "bell", value: notificationsOff ? "Off" : nil) {
                         Task { await openNotificationSettings() }
                     }
@@ -36,8 +39,6 @@ struct SettingsView: View {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
                     }
-                } footer: {
-                    if habits.isLocked { footnote(HabitText.switchLocked(habits.active.first { $0.id == habits.runningHabitId })) }
                 }
                 .rowOnPaper()
                 Section {
@@ -101,6 +102,24 @@ struct SettingsView: View {
     }
 
     /// A section's footer: small and muted under the card, whatever the list's row font.
+    /// The Habits row while a session runs, as Android's: dimmed, a lock where the disclosure
+    /// indicator sits, at its size, in ink-muted at `disabled`, and no reason on screen; VoiceOver
+    /// reads the reason as the row's value, in the switcher's words.
+    private var lockedHabitsRow: some View {
+        Button {} label: {
+            HStack {
+                SettingsLabel("Habits", icon: "checklist")
+                Spacer()
+                Image(systemName: "lock")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.inkMuted.opacity(Opacity.disabled))
+                    .accessibilityHidden(true)
+            }
+        }
+        .disabled(true)
+        .accessibilityValue(HabitText.switchLocked(habits.active.first { $0.id == habits.runningHabitId }))
+    }
+
     private func footnote(_ text: String) -> some View {
         Text(verbatim: text).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
     }

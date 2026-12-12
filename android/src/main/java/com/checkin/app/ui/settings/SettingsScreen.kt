@@ -66,14 +66,15 @@ fun SettingsScreen(
             RowGroup(label = stringResource(R.string.habits_section)) {
                 row {
                     // Locked while a session runs, as the switcher is: the app is about the running
-                    // habit until it is checked out of.
+                    // habit until it is checked out of. Dimmed with a lock and no reason on screen;
+                    // TalkBack reads the reason, in the switcher's words.
                     ActionRow(
                         label = stringResource(R.string.habits_manage),
                         icon = if (runningHabitName == null) AppIcons.ChevronEnd else LeboncoinIcons.LockOutline,
                         contentDescription = null,
-                        value = runningHabitName?.let { stringResource(R.string.habits_manage_locked, it) },
                         leadingIcon = LeboncoinIcons.List,
                         enabled = runningHabitName == null,
+                        stateDescription = runningHabitName?.let { stringResource(R.string.habit_switch_locked, it) },
                         onClick = onOpenHabits,
                     )
                 }

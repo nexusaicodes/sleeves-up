@@ -95,7 +95,7 @@ and the reasons for the defaults and file-timestamp reads.
   `project.yml` and registered in `UIAppFonts`. `BrandMark` draws the mark from the shared
   `BrandGridMotion`, still, settling or pulsing (the Check-In gauge), and honours Reduce Motion.
   `AppButtonStyle` is the primary (ink), secondary (brass), tertiary (outlined) and ghost set, and
-  `Toast` the snackbar (the page's inverse), `MonthArrow` the month steppers' arrow (with
+  `Toast` and `.toast(_:)` the snackbar (the page's inverse at `Opacity.snackbar`, sliding down under the navigation bar), `MonthArrow` the month steppers' arrow (with
   `hiddenArrow` for Reports' all time), `EmptyState` the inline empty state (History's day slot,
   an empty Reports scope), `fitsSheetToContent()` a sheet opening at its content's height (the
   switcher's and the editor's). `Habits/HabitExample` is the cycling habit example the tour's
@@ -159,14 +159,14 @@ and the reasons for the defaults and file-timestamp reads.
   charts from the shared `ChartGeometry`, as Android's are drawn. The last card exports the
   screen's window and opens the share sheet.
 - **`Welcome/`**: first run, ordered by the shared `FirstRun.step`: the four-page welcome tour
-  (Android's copy; the widget page says how to place the widget, since iOS gives an app no way to
-  add one), then the naming step, then the notification ask over the app. `SeenPrompts` keeps
+  (Android's copy; the widget page's Add widget opens the steps for placing it, since iOS gives an app no
+  way to add one), then the naming step, then the notification ask over the app. `SeenPrompts` keeps
   Android's `welcome_seen`, `notifications_asked` and `widget_page_seen` (`habits_swipe_hint_seen`
   is retired and never reused). An install that finished
   the tour before it held the widget page meets that page once, alone, when `FirstRun.widgetPageOwed`
   says so (two days holding a session of the shown habit, no widget placed), decided as the app comes
   to the front; a start that finds the widget placed ends the question.
-- **`Settings/`**: the Settings tab. The Habits link is locked while a session runs. Support holds
+- **`Settings/`**: the Settings tab. The Habits link is locked while a session runs (a lock, the reason read to VoiceOver). Support holds
   a feedback email the user reads before sending (`Feedback`; with no mail app the address is
   copied). About states the version and the developer, and links to the privacy policy and the
   licences (`LicensesView`: GRDB, the Kotlin standard library, kotlinx-datetime,
@@ -181,12 +181,12 @@ and the reasons for the defaults and file-timestamp reads.
   with a gear on to Manage habits; the Habits screen, management only (a row opens its editor, New habit adds one,
   and an Archived row, while any habit is archived, opens `ArchivedHabitsView`, each with Restore,
   which returns once the last is restored); the editor with each habit's reminder
-  (`ReminderFields`: on or off, iOS only, the time, 05:00 to 21:00, and the snooze length, 10 to
+  (`ReminderFields`: on or off, iOS only, the time, any minute of the day, and the snooze length, 10 to
   45 minutes) and one bottom row pinned under the form, as Android's: for an existing habit
   Archive at the start, in ink, and Save at the end (Cancel stays in the toolbar). While the
   habit holds the open session or is the last active one, a tap on Archive archives nothing
   and shows the reason just above the row; and the first-run naming step,
-  which sets the time too. A time another active habit
+  which sets the time too, in one centred row as Android's time button. A time another active habit
   holds is named under the picker and refused at Save; a new habit opens on the nearest free time
   to 10:00, and a habit restored onto a minute taken meanwhile moves to the nearest free time first,
   with a toast saying so. Rows state each habit's reminder time and nothing else.

@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.icons.Icon
 import com.adevinta.spark.components.text.Text
@@ -23,7 +25,8 @@ import com.adevinta.spark.icons.SparkIcon
  * label, an optional [value] beneath it stating the current setting, and a trailing icon for where it
  * leads. Inside a tile its content keeps [LocalRowInset] from the edges, inside its own click area. A row
  * that is not [enabled] ignores taps and dims its label and icons to Spark's `dim3`; the [value] keeps
- * its full muted strength, since it is text that must still be read (it says why the row is off).
+ * its full muted strength, since it is text that must still be read. [stateDescription] is spoken
+ * with the row and never drawn: the reason a screen keeps silent (Settings' locked Habits row).
  * A row that opens a dialog in place leads nowhere, so it passes no [icon] — a chevron promises a new
  * screen — and names its action through [onClickLabel] instead.
  *
@@ -39,6 +42,7 @@ fun ActionRow(
     leadingIcon: SparkIcon? = null,
     enabled: Boolean = true,
     onClickLabel: String? = null,
+    stateDescription: String? = null,
     onClick: () -> Unit,
 ) {
     // Disabled reads as dimmed, at Spark's disabled emphasis, on everything but the value.
@@ -49,6 +53,7 @@ fun ActionRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled, onClickLabel = onClickLabel, onClick = onClick)
+            .semantics { stateDescription?.let { this.stateDescription = it } }
             // A floor, not a fixed height, so the row still grows with a large font scale; the
             // padding is the row's visual spacing inside it.
             .heightIn(min = MIN_TOUCH_TARGET)

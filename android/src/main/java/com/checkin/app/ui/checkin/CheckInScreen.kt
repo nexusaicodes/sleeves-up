@@ -60,8 +60,6 @@ import com.adevinta.spark.components.surface.Surface
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.ChevronHorizontalDown
 import com.adevinta.spark.icons.ChevronHorizontalUp
-import com.adevinta.spark.icons.Export
-import com.adevinta.spark.icons.Import
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.tokens.highlight
 import com.checkin.app.R
@@ -333,7 +331,7 @@ private fun CheckInOutButton(isRunning: Boolean, habitName: String?, onCheckIn: 
             // In the content rather than Spark's icon slot, which draws 16dp: this is the screen's
             // one action, and its mark is sized to the 64dp button.
             Icon(
-                if (isRunning) LeboncoinIcons.Export else LeboncoinIcons.Import,
+                if (isRunning) DoorIcons.CheckOut else DoorIcons.CheckIn,
                 contentDescription = null, // decorative — the button's text label conveys the action
                 modifier = Modifier
                     .size(28.dp)

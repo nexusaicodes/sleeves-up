@@ -38,29 +38,23 @@ class NudgeScheduleTest {
     private val newYorkMar8At0100 = 1_772_949_600_000L
     private val newYorkMar8At0800 = 1_772_971_200_000L
     private val newYorkMar9Midnight = 1_773_028_800_000L
+    private val newYorkMar8At0330 = 1_772_955_000_000L
+    private val londonOct25At0130FirstBst = 1_792_888_200_000L
 
-    /**
-     * The latest choosable time still leaves three hours before midnight: an inexact alarm may land
-     * up to an hour late, and the ladder needs room for one more ring at the longest snooze length
-     * (`NudgeConfigTest` pins the figure), so a narrower band could close before the ladder has rung
-     * twice.
-     */
+    /** A corrupt stored value is read as the nearest minute of the day, never used as-is. */
     @Test
-    fun `every choosable band keeps three hours before midnight`() {
-        NudgeSchedule.minuteRange.forEach { chosen -> assertTrue(24 * 60 - chosen >= 3 * 60, "chosen minute $chosen") }
-    }
-
-    /** A stored value from outside the range is read as the nearest valid time, never used as-is. */
-    @Test
-    fun `an out-of-range time is clamped`() {
-        assertEquals(NudgeSchedule.minuteRange.first, NudgeSchedule.clampMinute(0))
-        assertEquals(NudgeSchedule.minuteRange.last, NudgeSchedule.clampMinute(23 * 60 + 59))
+    fun `a stored minute outside the day is clamped to it`() {
+        assertEquals(0, NudgeSchedule.clampMinute(-1))
+        assertEquals(23 * 60 + 59, NudgeSchedule.clampMinute(24 * 60))
+        assertEquals(0, NudgeSchedule.clampMinute(0))
+        assertEquals(23 * 60 + 59, NudgeSchedule.clampMinute(23 * 60 + 59))
     }
 
     @Test
-    fun `the range runs from 05 00 to 21 00 inclusive`() {
-        assertEquals(5 * 60, NudgeSchedule.minuteRange.first)
-        assertEquals(21 * 60, NudgeSchedule.minuteRange.last)
+    fun `the range is the whole day`() {
+        assertEquals(0, NudgeSchedule.minuteRange.first)
+        assertEquals(23 * 60 + 59, NudgeSchedule.minuteRange.last)
+        assertEquals(24 * 60, NudgeSchedule.minuteRange.count())
     }
 
     @Test
@@ -142,12 +136,37 @@ class NudgeScheduleTest {
         assertEquals(newYorkMar8At0800 until newYorkMar9Midnight, NudgeSchedule.bandOn(springForward, newYork, minute))
     }
 
+    @Test
+    fun `a minute a spring-forward skips opens the band a gap later`() {
+        val newYork = TimeZone.of("America/New_York")
+        assertEquals(
+            newYorkMar8At0330 until newYorkMar9Midnight,
+            NudgeSchedule.bandOn(LocalDate(2026, 3, 8), newYork, 2 * 60 + 30),
+        )
+    }
+
+    @Test
+    fun `a minute a fall-back repeats opens at its first occurrence`() {
+        val london = TimeZone.of("Europe/London")
+        assertEquals(londonOct25At0130FirstBst, NudgeSchedule.bandOn(LocalDate(2026, 10, 25), london, 90).first)
+    }
+
     // --- bandOn ---
 
     /** The one span both the derivation and the alarm read, so they mean the same band. */
     @Test
     fun `the band's instants run from the chosen hour to midnight`() {
         assertEquals(at(day, hour) until at(nextDay, 0), NudgeSchedule.bandOn(day, utc, minute))
+    }
+
+    @Test
+    fun `the day's last minute opens a one-minute band`() {
+        assertEquals(at(day, 23, 59) until at(nextDay, 0), NudgeSchedule.bandOn(day, utc, 23 * 60 + 59))
+    }
+
+    @Test
+    fun `midnight's band is the whole day`() {
+        assertEquals(at(day, 0) until at(nextDay, 0), NudgeSchedule.bandOn(day, utc, 0))
     }
 
     /** Re-arming repeatedly must converge rather than walk the alarm forward a day at a time. */
@@ -193,12 +212,12 @@ class NudgeScheduleTest {
         assertEquals(first, NudgeSchedule.clashFor(hm(10), listOf(first, slot("read", hm(10))), forUuid = null))
     }
 
-    /** A stored minute outside the range reads as its clamped minute, so that is what it holds. */
+    /** A stored minute outside the day reads as its clamped minute, so that is what it holds. */
     @Test
     fun `clashes compare clamped minutes`() {
-        val late = slot("gym", hm(23))
-        assertEquals(late, NudgeSchedule.clashFor(NudgeSchedule.minuteRange.last, listOf(late), forUuid = null))
-        assertEquals(late, NudgeSchedule.clashFor(hm(22), listOf(late), forUuid = null))
+        val corrupt = slot("gym", 24 * 60 + 30)
+        assertEquals(corrupt, NudgeSchedule.clashFor(23 * 60 + 59, listOf(corrupt), forUuid = null))
+        assertNull(NudgeSchedule.clashFor(hm(22), listOf(slot("gym", hm(23))), forUuid = null))
     }
 
     @Test
@@ -214,13 +233,13 @@ class NudgeScheduleTest {
     }
 
     @Test
-    fun `a taken minute at the latest end steps back rather than wrapping`() {
-        assertEquals(hm(20, 45), NudgeSchedule.freeMinute(hm(21), listOf(slot("a", hm(21)))))
+    fun `a taken minute at the day's last minute steps back rather than wrapping`() {
+        assertEquals(hm(23, 44), NudgeSchedule.freeMinute(hm(23, 59), listOf(slot("a", hm(23, 59)))))
     }
 
     @Test
-    fun `a taken minute at the earliest end steps forward`() {
-        assertEquals(hm(5, 15), NudgeSchedule.freeMinute(hm(5), listOf(slot("a", hm(5)))))
+    fun `a taken midnight steps forward rather than wrapping`() {
+        assertEquals(hm(0, 15), NudgeSchedule.freeMinute(0, listOf(slot("a", 0))))
     }
 
     @Test
@@ -233,9 +252,9 @@ class NudgeScheduleTest {
     }
 
     @Test
-    fun `the free minute is always inside the range`() {
-        val held = listOf(slot("a", hm(21)), slot("b", hm(5)))
-        for (preferred in listOf(0, hm(4, 59), hm(5), hm(21), hm(22), 1439)) {
+    fun `the free minute is always inside the day`() {
+        val held = listOf(slot("a", hm(23, 59)), slot("b", 0))
+        for (preferred in listOf(-5, 0, hm(12), hm(23, 59), 1500)) {
             assertTrue(NudgeSchedule.freeMinute(preferred, held) in NudgeSchedule.minuteRange, "preferred $preferred")
         }
     }
@@ -266,9 +285,9 @@ class NudgeScheduleTest {
     }
 
     @Test
-    fun `two habits at the latest minute end at 21 00 and 20 45`() {
-        val slots = listOf(slot("a", hm(21)), slot("b", hm(21)))
-        assertEquals(listOf(hm(21), hm(20, 45)), applied(slots, NudgeSchedule.clashMoves(slots)).map { it.minute })
+    fun `two habits at the day's last minute end at 23 59 and 23 44`() {
+        val slots = listOf(slot("a", hm(23, 59)), slot("b", hm(23, 59)))
+        assertEquals(listOf(hm(23, 59), hm(23, 44)), applied(slots, NudgeSchedule.clashMoves(slots)).map { it.minute })
     }
 
     @Test
