@@ -269,8 +269,11 @@ struct CheckInView: View {
             gateFor = running ? .checkOut : .checkIn
         } label: {
             HStack(spacing: Spacing.m) {
-                Image(systemName: running ? "tray.and.arrow.up" : "tray.and.arrow.down")
+                // An open door, hinged left to walk in and right to walk out, as Android's: mirrored for
+                // the action, never for the reading direction, so it is held left to right.
+                Image(systemName: running ? "door.right.hand.open" : "door.left.hand.open")
                     .font(.system(size: actionIconSize, weight: .semibold))
+                    .environment(\.layoutDirection, .leftToRight)
                     .accessibilityHidden(true)
                 Text(actionLabel(running: running))
                     .font(AppFont.actionLabel)

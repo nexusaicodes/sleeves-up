@@ -201,7 +201,7 @@ A 4-point scale. Three values sit off it, each with one job.
 | Button, full-screen | 56 | Spark's `ButtonSize.Large` (`FullScreenAction`), the action pinned below a full-screen surface: the tour, the naming step and the gate's messages (`GateMessageScreen`) |
 | Button, default | Spark's default size; iOS 48 (`minTouchTarget`) | Every action in content, such as the gate's fallback |
 | Icon | 24 | Spark's default (`IconSize.Medium`); every inline icon, icon buttons included (`AppIconButton`: the 24 glyph in the 48 target) |
-| Action icon | 28 | The Check-In button's icon |
+| Action icon | 28 | The Check-In button's open door: hinged left to check in, mirrored to check out, the same in both reading directions |
 | Hero icon | 56 | `MessageIcon`, `EmptyState` and the welcome tour's icons, drawn bare (no disc) |
 | Dot | 8 | The pager and the chart legend |
 | Dot, small | 5 | The ongoing pulse and the calendar's today marker |
@@ -319,6 +319,7 @@ Deliberate, and the only ones:
 | Reminders switch | none (the habit's channel) | brass `Toggle` in the editor | iOS rule 1 gives iOS the switch; ink is cream in dark mode and would swallow the white knob |
 | Leaving the app | `AppIcons.OpenElsewhere` after the label | no mark (`ExternalRow`), a "Opens outside the app" hint to VoiceOver | An iOS settings row that leaves the app carries no glyph; a chevron would promise a screen inside it |
 | Tab titles | each tab's top bar titled, the switcher at its end | the switcher is the bar's centred title on Check-In, History and Reports; Settings, which has no switcher, shows its title | The system navigation bar holds one centred title |
+| Check-In action icon | Material Symbols `door_open` (Outlined) and its mirror (`DoorIcons`) | SF `door.left.hand.open` / `door.right.hand.open` | Spark has no door; each platform's own glyph |
 | Locked row | `LockOutline`, 24, `onBackgroundVariant` at `disabled` | SF `lock` at the disclosure indicator's size, ink-muted at `disabled` | Replaces each platform's own chevron |
 | Session clock outside the app | the chronometer in the timer notification | the system timer text ("0:35") in the Live Activity | The only text either system keeps ticking without the app |
 
