@@ -146,8 +146,8 @@
     <string name="welcome_showing_up_body">سجّل حضورك بنظرة إلى الكاميرا، وانصرافك بالطريقة نفسها. يُسجَّل وقتك، لكن الحضور هو ما يُحتسب.</string>
     <string name="welcome_habits_title">عادة واحدة في كل مرة</string>
     <string name="welcome_habits_body">ابدأ بعادة واحدة تريد بناءها، وأضف المزيد لاحقًا — لكل عادة سجلّها الخاص.</string>
-    <string name="welcome_widget_title">على شاشتك الرئيسية</string>
-    <string name="welcome_widget_body">أضف التطبيق المصغّر لتسجيل الحضور أو تسجيل الانصراف دون فتح التطبيق أولًا. ويجري التحقق من الحضور نفسه.</string>
+    <string name="welcome_widget_title">يمكن أن يكون تسجيل الحضور أو الانصراف أسهل</string>
+    <string name="welcome_widget_body">أضف التطبيق المصغّر لتفعل ذلك مباشرةً من شاشتك الرئيسية.</string>
     <string name="welcome_widget_add">إضافة التطبيق المصغّر</string>
     <string name="welcome_widget_manual">المس مكانًا فارغًا في الشاشة الرئيسية مع الاستمرار، ثم اختر «التطبيقات المصغّرة».</string>
     <string name="widget_page_done">تم</string>
@@ -311,7 +311,7 @@
     <string name="habit_name_duplicate">لديك عادة بهذا الاسم بالفعل</string>
     <string name="habit_save">حفظ</string>
     <string name="name_habit_title">لنبدأ</string>
-    <string name="name_habit_body">أضف المزيد من داخل التطبيق متى شئت.</string>
+    <string name="name_habit_body">أعدّ عادة تريد بناءها.</string>
     <string name="name_habit_continue">متابعة</string>
     <string name="habit_picker_title">تسجيل الحضور في…</string>
     <string name="widget_description">سجّل حضورك أو انصرافك من الشاشة الرئيسية</string>

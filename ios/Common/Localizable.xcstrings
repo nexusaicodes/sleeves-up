@@ -718,22 +718,22 @@
         }
       }
     },
-    "Add more in the app when you want." : {
+    "Set up a habit that you want to build." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أضف المزيد من داخل التطبيق متى شئت."
+            "value" : "أعدّ عادة تريد بناءها."
           }
         }
       }
     },
-    "Add the widget to check in or check out without opening the app first. The same presence check runs." : {
+    "Add the widget to do it right from your home screen." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أضف التطبيق المصغّر لتسجيل الحضور أو تسجيل الانصراف دون فتح التطبيق أولًا. ويجري التحقق من الحضور نفسه."
+            "value" : "أضف التطبيق المصغّر لتفعل ذلك مباشرةً من شاشتك الرئيسية."
           }
         }
       }
@@ -1921,12 +1921,12 @@
         }
       }
     },
-    "On your home screen" : {
+    "Checking in or out can be easier" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "على شاشتك الرئيسية"
+            "value" : "يمكن أن يكون تسجيل الحضور أو الانصراف أسهل"
           }
         }
       }

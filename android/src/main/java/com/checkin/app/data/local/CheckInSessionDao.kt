@@ -6,10 +6,11 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 /**
- * **Every query that reads a record is scoped to one habit, except the open-session ones and
- * [getSessionsOnDay].** There is one open session across all habits — the switcher locks while it
- * runs — and that rule is a single query only while [getActiveSession] stays unscoped.
- * [getSessionsOnDay] schedules habit reminders and is never displayed. Everything else takes a
+ * **Every query that reads a record is scoped to one habit, except the open-session ones,
+ * [getSessionsOnDay] and [hasUserCheckOut].** There is one open session across all habits — the
+ * switcher locks while it runs — and that rule is a single query only while [getActiveSession] stays
+ * unscoped. [getSessionsOnDay] schedules habit reminders and [hasUserCheckOut] times the widget page;
+ * neither is displayed. Everything else takes a
  * `habitId`, because a habit's record is read alone: nothing in the app compares or pools two of them.
  */
 @Dao
@@ -31,11 +32,13 @@ interface CheckInSessionDao {
     suspend fun getActiveSession(): CheckInSession?
 
     /**
-     * How many days hold a completed session of [habitId]'s, read by the widget page's rule at each
-     * start until the page is settled.
+     * Whether any habit holds a session the user checked out of, rather than one the day boundary
+     * closed. Unscoped and never displayed: it times the one-time widget page. The literal is
+     * `ClosedBy.DAY_BOUNDARY`'s frozen stored value, and `IS NOT` counts a closed row from before
+     * the column existed, whose value is null.
      */
-    @Query("SELECT COUNT(DISTINCT date_key) FROM sessions WHERE habit_id = :habitId AND stopped_at IS NOT NULL")
-    suspend fun countDaysWithSession(habitId: Long): Int
+    @Query("SELECT EXISTS(SELECT 1 FROM sessions WHERE stopped_at IS NOT NULL AND closed_by IS NOT 'day_boundary')")
+    suspend fun hasUserCheckOut(): Boolean
 
     @Query("SELECT * FROM sessions WHERE stopped_at IS NULL LIMIT 1")
     fun getActiveSessionFlow(): Flow<CheckInSession?>

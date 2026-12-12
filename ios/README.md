@@ -160,14 +160,15 @@ and the reasons for the defaults and file-timestamp reads.
   under all time, Start Times, Sessions per Day). `ReportCharts` draws the line, bar and ring
   charts from the shared `ChartGeometry`, as Android's are drawn. The last card exports the
   screen's window and opens the share sheet.
-- **`Welcome/`**: first run, ordered by the shared `FirstRun.step`: the four-page welcome tour
-  (Android's copy; the widget page's Add widget opens the steps for placing it, since iOS gives an app no
-  way to add one), then the naming step, then the notification ask over the app. `SeenPrompts` keeps
+- **`Welcome/`**: first run, ordered by the shared `FirstRun.step`: the three-page welcome tour
+  (Android's copy), then the naming step, then the notification ask over the app. `SeenPrompts` keeps
   Android's `welcome_seen`, `notifications_asked` and `widget_page_seen` (`habits_swipe_hint_seen`
-  is retired and never reused). An install that finished
-  the tour before it held the widget page meets that page once, alone, when `FirstRun.widgetPageOwed`
-  says so (two days holding a session of the shown habit, no widget placed), decided as the app comes
-  to the front; a start that finds the widget placed ends the question.
+  is retired and never reused). The widget page is
+  not the tour's: it shows once, as a sheet, when `FirstRun.widgetPageOwed` says so (the user has
+  checked out of any habit, a day-boundary close aside, and no widget is placed), asked once a
+  check-out's celebration has gone and as the app comes to the front. Its Add widget opens the steps
+  for placing it, since iOS gives an app no way to add one; finding the widget placed ends the
+  question.
 - **`Settings/`**: the Settings tab. The Habits link is locked while a session runs (a lock, the reason read to VoiceOver). Support holds
   a feedback email the user reads before sending (`Feedback`; with no mail app the address is
   copied). About states the version and the developer, and links to the privacy policy and the

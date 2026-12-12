@@ -211,8 +211,8 @@
          has none. -->
     <string name="welcome_habits_title">One habit at a time</string>
     <string name="welcome_habits_body">Start with one habit you want to build, and add more later — each keeps its own record.</string>
-    <string name="welcome_widget_title">On your home screen</string>
-    <string name="welcome_widget_body">Add the widget to check in or check out without opening the app first. The same presence check runs.</string>
+    <string name="welcome_widget_title">Checking in or out can be easier</string>
+    <string name="welcome_widget_body">Add the widget to do it right from your home screen.</string>
     <string name="welcome_widget_add">Add widget</string>
     <string name="welcome_widget_manual">Touch and hold an empty part of your home screen, then choose Widgets.</string>
     <string name="widget_page_done">Done</string>
@@ -433,7 +433,7 @@
          every fresh install, since the tour names nothing. It cannot be backed out of, because the Check In
          button names the habit and has nothing to say until it has a name. -->
     <string name="name_habit_title">Let\'s begin</string>
-    <string name="name_habit_body">Add more in the app when you want.</string>
+    <string name="name_habit_body">Set up a habit that you want to build.</string>
     <string name="name_habit_continue">Continue</string>
     <!-- The picker the home-screen widget opens when there is more than one habit: names only, and a
          pick goes straight on to the presence gate. A line, so sentence case. -->

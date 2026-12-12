@@ -79,13 +79,15 @@ final class SessionStore {
         }
     }
 
-    /// How many days hold a session of the shown habit, open ones included. Read only to decide
-    /// whether the widget page is owed, and never displayed.
-    func daysWithSession() throws -> Int {
+    /// Whether the user has ever checked out, of any habit: a closed session the day boundary did not
+    /// close. Unscoped and never displayed: it times the one-time widget page. The literal is
+    /// `ClosedBy.DAY_BOUNDARY`'s frozen stored value, and `IS NOT` counts a row whose value is null.
+    func hasUserCheckOut() throws -> Bool {
         try database.read { db in
-            try Int.fetchOne(
-                db, sql: "SELECT COUNT(DISTINCT date_key) FROM sessions WHERE habit_id = ?", arguments: [habitId]
-            ) ?? 0
+            try Bool.fetchOne(
+                db,
+                sql: "SELECT EXISTS(SELECT 1 FROM sessions WHERE stopped_at IS NOT NULL AND closed_by IS NOT 'day_boundary')"
+            ) ?? false
         }
     }
 

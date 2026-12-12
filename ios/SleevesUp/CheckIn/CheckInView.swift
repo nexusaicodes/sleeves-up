@@ -10,6 +10,8 @@ struct CheckInView: View {
     let store: SessionStore
     let habits: HabitStore
     let taps: NotificationTaps
+    /// Called once a check-out's celebration has gone, so the root can follow it with the widget page.
+    var onCelebrationEnded: () -> Void = {}
 
     @State private var gateFor: GateAction?
     /// The widget's picker, open while there is a habit to choose.
@@ -86,7 +88,7 @@ struct CheckInView: View {
         .sheet(isPresented: $choosing) {
             HabitPickerView(habits: habits.active, onPick: picked, onDismiss: { choosing = false })
         }
-        .fullScreenCover(item: $celebration) { completed in
+        .fullScreenCover(item: $celebration, onDismiss: onCelebrationEnded) { completed in
             CheckOutCelebrationView(completed: completed) { celebration = nil }
         }
         .fullScreenCover(item: $gateFor, onDismiss: {

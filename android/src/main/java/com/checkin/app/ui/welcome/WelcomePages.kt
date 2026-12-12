@@ -9,11 +9,8 @@ import com.checkin.app.R
  */
 enum class WelcomeIcon { CHECK_IN_MARK, FACE, WIDGET, HABITS }
 
-/**
- * One page of the welcome tour: what it says and which mark it carries, not how it looks.
- * [addsWidget] gives the page an action that asks the launcher to place the home-screen widget.
- */
-data class WelcomePage(val titleRes: Int, val bodyRes: Int, val icon: WelcomeIcon, val addsWidget: Boolean = false)
+/** One page of the welcome tour, or the widget page: what it says and which mark it carries, not how it looks. */
+data class WelcomePage(val titleRes: Int, val bodyRes: Int, val icon: WelcomeIcon)
 
 /**
  * The tour, in order — resource ids and a named icon, which is what makes it the one part of this
@@ -21,8 +18,15 @@ data class WelcomePage(val titleRes: Int, val bodyRes: Int, val icon: WelcomeIco
  */
 object WelcomePages {
 
-    /** The widget's page, which also stands alone for an install that ended the tour without seeing it. */
-    val widget: WelcomePage get() = all.single { it.addsWidget }
+    /**
+     * The widget's page, shown alone once after the first check-out (see [FirstRun.widgetPageOwed]),
+     * never in the tour: it is worth something once the long way in has been used.
+     */
+    val widget = WelcomePage(
+        titleRes = R.string.welcome_widget_title,
+        bodyRes = R.string.welcome_widget_body,
+        icon = WelcomeIcon.WIDGET,
+    )
 
     val all: List<WelcomePage> = listOf(
         // Why repetition, before anything about how.
@@ -38,14 +42,6 @@ object WelcomePages {
             titleRes = R.string.welcome_showing_up_title,
             bodyRes = R.string.welcome_showing_up_body,
             icon = WelcomeIcon.FACE,
-        ),
-        // The one way in that skips opening the app; the gate behind it is the one just described.
-        // Also shown alone, once, to an install that ended the tour without seeing it.
-        WelcomePage(
-            titleRes = R.string.welcome_widget_title,
-            bodyRes = R.string.welcome_widget_body,
-            icon = WelcomeIcon.WIDGET,
-            addsWidget = true,
         ),
         // Last, because it leads straight into the naming step, where the first habit is named and
         // its reminder time picked. The icon rides on the page rather than being picked by index, so

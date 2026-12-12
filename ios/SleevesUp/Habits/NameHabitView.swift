@@ -35,7 +35,7 @@ struct NameHabitView: View {
                     .foregroundStyle(Palette.ink)
                     .multilineTextAlignment(.center)
                     .padding(.top, Spacing.xl)
-                Text("Add more in the app when you want.")
+                Text("Set up a habit that you want to build.")
                     .font(AppFont.bodyMedium)
                     .foregroundStyle(Palette.inkMuted)
                     .multilineTextAlignment(.center)

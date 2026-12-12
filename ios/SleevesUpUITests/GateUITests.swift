@@ -10,10 +10,12 @@ import XCTest
 final class GateUITests: XCTestCase {
 
     /// Launches the app on the Check-In screen with no session open, through the welcome tour and
-    /// the naming step when they are owed.
+    /// the naming step when they are owed. The widget page is marked seen for this launch, since it
+    /// follows any check-out once and would cover whichever test checks out first.
     @MainActor
     private func launchBetweenSessions() throws -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments = ["-widget_page_seen", "YES"]
         app.launch()
         finishTheTourIfShown(app)
         nameTheSeedHabitIfAsked(app)
@@ -25,17 +27,17 @@ final class GateUITests: XCTestCase {
         return app
     }
 
-    /// The tour's four pages, Skip on all but the last, and Get started handing over to the app.
+    /// The tour's three pages, Skip on all but the last, and Get started handing over to the app.
     @MainActor
     func testTheWelcomeTourPagesThroughToTheApp() throws {
         let app = XCUIApplication()
         // Read ahead of the stored value for this launch only, so the tour is owed.
-        app.launchArguments = ["-welcome_seen", "NO"]
+        app.launchArguments = ["-welcome_seen", "NO", "-widget_page_seen", "YES"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Make it a habit"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Skip"].exists)
         let next = app.buttons["welcomeAction"]
-        for title in ["Showing up is what counts", "On your home screen", "One habit at a time"] {
+        for title in ["Showing up is what counts", "One habit at a time"] {
             next.tap()
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 3), title)
         }
