@@ -14,7 +14,7 @@ struct HabitPickerView: View {
         NavigationStack {
             List(habits, id: \.id) { habit in
                 Button(HabitText.name(habit)) { onPick(habit) }
-                    .font(AppFont.bodyLarge)
+                    .font(AppFont.bodyMedium)
                     .foregroundStyle(Palette.ink)
                     .rowOnPaper()
             }

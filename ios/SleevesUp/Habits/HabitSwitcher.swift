@@ -27,7 +27,7 @@ private struct HabitSwitcher: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $managing) { HabitsView(habits: habits) }
             .sheet(isPresented: $choosing, onDismiss: manageIfAsked) {
-                HabitSheet(habits: habits, onPick: pick) {
+                HabitSwitcherSheet(habits: habits, onPick: pick) {
                     manageAfterSheet = true
                     choosing = false
                 }
@@ -40,15 +40,7 @@ private struct HabitSwitcher: ViewModifier {
                 open = false
                 manage()
             }
-            .safeAreaInset(edge: .bottom) {
-                if let notice {
-                    Toast(text: notice)
-                        .task(id: notice) {
-                            try? await Task.sleep(for: .seconds(4))
-                            self.notice = nil
-                        }
-                }
-            }
+            .toast($notice)
     }
 
     private var runningHabit: HabitRow? { habits.active.first { $0.id == habits.runningHabitId } }
@@ -89,7 +81,7 @@ private struct HabitSwitcher: ViewModifier {
 
     private var switcher: some View {
         Button(action: choose) {
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.s) {
                 Text(habits.selected.map(HabitText.name) ?? "").font(AppFont.titleLarge).lineLimit(1)
                 Image(systemName: habits.isLocked ? "lock.fill" : "arrow.left.arrow.right").font(AppFont.bodySmall)
             }
@@ -102,7 +94,7 @@ private struct HabitSwitcher: ViewModifier {
 
 /// The switcher's sheet, titled Habits: the active habits by name alone (no times, as the widget's
 /// picker), the shown one checked, and a gear on to Manage habits. Nothing in it ranks or totals them.
-private struct HabitSheet: View {
+private struct HabitSwitcherSheet: View {
 
     let habits: HabitStore
     let onPick: (HabitRow) -> Void
@@ -133,11 +125,12 @@ private struct HabitSheet: View {
                     .accessibilityIdentifier("manageHabits")
                 }
             }
+            .contentMargins(.horizontal, Spacing.gutter, for: .scrollContent)
+            .fitsSheetToContent()
             .screenBackground()
         }
-        .font(AppFont.bodyLarge)
+        .font(AppFont.bodyMedium)
         .screenBackground()
-        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
 

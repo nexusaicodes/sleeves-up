@@ -20,7 +20,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.ExperimentalSparkApi
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
@@ -29,7 +28,7 @@ import com.adevinta.spark.components.dialog.AlertDialog
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.data.local.Habit
-import com.checkin.app.notify.nudge.NudgeSchedule
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
 import com.checkin.app.ui.theme.typographyFor
@@ -54,17 +53,15 @@ fun reminderTimeTaken(holder: Habit): String = holder.name
     ?: stringResource(R.string.reminder_time_taken_unnamed)
 
 /**
- * Picks a habit's reminder time on a clock, to the minute, within [NudgeSchedule.minuteRange].
+ * Picks a habit's reminder time on a clock, to the minute, any minute of the day.
  *
  * The minute is kept as chosen rather than rounded. The alarm is inexact, but the platform bounds
  * how inexact: `AlarmManagerService.maxTriggerTime` caps a one-off inexact alarm's window at an hour
  * past its trigger, and it never fires early — so a reminder lands at or after the minute picked,
  * which "Around" covers, and rounding would only discard a choice the user could see themselves make.
  *
- * A time outside the range disables the confirm button and says why, rather than being clamped on
- * confirm: a reminder silently moved from 22:30 to 21:00 is a setting the user did not choose. A
- * minute another active habit holds ([takenBy], asked of every minute shown) disables it the same
- * way and names the holder, rather than being nudged to a neighbouring minute: no two active habits
+ * A minute another active habit holds ([takenBy], asked of every minute shown) disables the confirm
+ * button and names the holder, rather than being nudged to a neighbouring minute: no two active habits
  * share a reminder minute, and which free minute to take instead is the user's choice.
  *
  * Shared by every place a habit's time is chosen — the naming step and the habit editor sheet — because all
@@ -73,10 +70,11 @@ fun reminderTimeTaken(holder: Habit): String = holder.name
  * Spark has no time picker, so the picker is Material 3's, inside a local [MaterialTheme] carrying the
  * app's M3 type: Spark's bridge maps `titleMedium` to a 32sp bold display style, which would oversize
  * the picker's digits. The dialog around it is Spark's, titled in the app's own headline style rather
- * than whatever the bridge would hand an unstyled title. The bridge also folds
+ * than whatever the bridge would hand an unstyled title, in the app's dialog treatment (`surface`,
+ * `large` corners, ink text), as [com.checkin.app.ui.components.ChoiceDialog]. The bridge also folds
  * every `surfaceContainer` role into the page colour, so the dial and the unselected time fields are
- * given the raised paper explicitly; the dialog itself stays on the page, which keeps the out-of-range
- * line in vermilion off a raised surface, where dark mode's would fall short of 4.5:1.
+ * given the raised paper explicitly; the dialog itself stays on the page, which keeps the taken line
+ * in vermilion off a raised surface, where dark mode's would fall short of 4.5:1.
  */
 // Spark's lint would have SparkTheme in place of the local MaterialTheme, but Spark has no time
 // picker and the M3 one reads its type from MaterialTheme alone (see above).
@@ -84,33 +82,30 @@ fun reminderTimeTaken(holder: Habit): String = holder.name
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReminderTimePicker(selectedMinute: Int, takenBy: (Int) -> Habit?, onPicked: (Int) -> Unit, onDismiss: () -> Unit) {
+    val patterns = LocalTimePatterns.current
+    // The dial follows the same 24-hour reading as every printed clock.
     val state = rememberTimePickerState(
         initialHour = selectedMinute / MINUTES_PER_HOUR,
         initialMinute = selectedMinute % MINUTES_PER_HOUR,
+        is24Hour = patterns.use24HourClock,
     )
     val picked = state.hour * MINUTES_PER_HOUR + state.minute
-    val inRange = picked in NudgeSchedule.minuteRange
     val taken = takenBy(picked)?.let { reminderTimeTaken(it) }
-    val patterns = LocalTimePatterns.current
     val typography = remember(patterns.locale) { typographyFor(patterns.locale) }
     MaterialTheme(typography = typography) {
-        PickerDialog(state, inRange, taken, onConfirm = { onPicked(picked) }, onDismiss = onDismiss)
+        PickerDialog(state, taken, onConfirm = { onPicked(picked) }, onDismiss = onDismiss)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSparkApi::class)
 @Composable
-private fun PickerDialog(
-    state: TimePickerState,
-    inRange: Boolean,
-    taken: String?,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val patterns = LocalTimePatterns.current
+private fun PickerDialog(state: TimePickerState, taken: String?, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val raised = SparkTheme.colors.backgroundVariant
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = SparkTheme.shapes.large,
+        containerColor = SparkTheme.colors.surface,
+        textContentColor = SparkTheme.colors.onSurface,
         title = {
             Text(stringResource(R.string.reminder_time_dialog_title), style = LocalAppTypography.current.headlineSmall)
         },
@@ -118,7 +113,7 @@ private fun PickerDialog(
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.S),
             ) {
                 // The dial formats its numbers with Locale.getDefault(), which the platform can reset
                 // while this dialog is open. Keyed on the selection, this recomposes ahead of the dial
@@ -130,16 +125,6 @@ private fun PickerDialog(
                         clockDialColor = raised,
                         timeSelectorUnselectedContainerColor = raised,
                     ),
-                )
-                Text(
-                    text = stringResource(
-                        R.string.reminder_time_range,
-                        TimeFormat.timeOfDay(NudgeSchedule.minuteRange.first, patterns),
-                        TimeFormat.timeOfDay(NudgeSchedule.minuteRange.last, patterns),
-                    ),
-                    style = SparkTheme.typography.caption,
-                    textAlign = TextAlign.Center,
-                    color = if (inRange) SparkTheme.colors.onBackgroundVariant else SparkTheme.colors.error,
                 )
                 // Read out as it appears, since the dial is where the focus is.
                 if (taken != null) {
@@ -157,7 +142,7 @@ private fun PickerDialog(
             Button.Ghost(
                 onClick = onConfirm,
                 text = stringResource(R.string.reminder_time_confirm),
-                enabled = inRange && taken == null,
+                enabled = taken == null,
             )
         },
         dismissButton = {

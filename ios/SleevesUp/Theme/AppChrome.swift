@@ -83,7 +83,8 @@ enum AppChrome {
         nav.shadowColor = hairline
         nav.titleTextAttributes = [
             .foregroundColor: Palette.UI.ink,
-            .font: AppFont.uiFont(display: true, size: 17, weight: .semibold, textStyle: .headline),
+            // Top-bar title: Outfit 22 Regular, `titleLarge`, as Android's bar and the switcher.
+            .font: AppFont.uiFont(display: true, size: 22, weight: .regular, textStyle: .title2),
         ]
         nav.largeTitleTextAttributes = [
             .foregroundColor: Palette.UI.ink,
@@ -91,7 +92,8 @@ enum AppChrome {
         ]
         let button = UIBarButtonItemAppearance()
         button.normal.titleTextAttributes = [
-            .font: AppFont.uiFont(display: false, size: 17, weight: .medium, textStyle: .body),
+            // Label, 14 Medium: every button's label but the Check-In action's.
+            .font: AppFont.uiFont(display: false, size: 14, weight: .medium, textStyle: .callout),
         ]
         nav.buttonAppearance = button
         nav.backButtonAppearance = button
@@ -124,7 +126,7 @@ extension View {
     /// `RowGroup`.
     func screenBackground() -> some View {
         scrollContentBackground(.hidden)
-            .listRowSpacing(2)
+            .listRowSpacing(Spacing.xxs)
             .background(Palette.paper.ignoresSafeArea())
     }
 
@@ -212,9 +214,22 @@ struct DisclosureChevron: View {
 }
 
 /// Corner radii, Spark's shape scale: a raised surface holding content (cards, toasts, the gate's
-/// panel), a calendar day cell, and a chart bar's top corners.
+/// panel, a group of tiles' outer corners), a calendar day cell, and a chart bar's top corners and a
+/// group's inner ones.
 enum Corner {
     static let surface: CGFloat = 16
     static let cell: CGFloat = 8
     static let chartBar: CGFloat = 4
+    static let tileInner: CGFloat = 4
+
+    /// One tile of a group drawn outside a `List`, Android's `RowGroup`: the group's outer corners
+    /// `surface`, its inner ones `tileInner`, so the tiles 2 apart read as one group.
+    static func tile(first: Bool, last: Bool) -> UnevenRoundedRectangle {
+        UnevenRoundedRectangle(cornerRadii: RectangleCornerRadii(
+            topLeading: first ? surface : tileInner,
+            bottomLeading: last ? surface : tileInner,
+            bottomTrailing: last ? surface : tileInner,
+            topTrailing: first ? surface : tileInner
+        ))
+    }
 }

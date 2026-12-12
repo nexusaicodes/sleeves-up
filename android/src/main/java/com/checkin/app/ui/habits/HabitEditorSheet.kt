@@ -24,7 +24,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.bottomsheet.BottomSheet
 import com.adevinta.spark.components.buttons.Button
@@ -39,6 +38,7 @@ import com.checkin.app.data.ArchiveResult
 import com.checkin.app.notify.nudge.NudgeConfig
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SheetHeader
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.cyclingHabitExample
 import kotlinx.coroutines.launch
 
@@ -125,21 +125,21 @@ internal fun HabitEditorSheet(
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, bottom = 8.dp),
+                .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, bottom = Spacing.S),
         ) {
             SheetHeader(
                 title = stringResource(
                     if (entry == null) R.string.habit_editor_new_title else R.string.habit_editor_edit_title,
                 ),
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Spacing.S))
             HabitFields(
                 form = form,
                 style = HabitFieldsStyle.Sheet(placeholder = stringResource(example.nameRes)),
                 modifier = Modifier.fillMaxWidth(),
             )
             // A wider step than the field's, so the actions read apart from what they act on.
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Spacing.Xl))
             if (entry == null) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     Button.Primary(
@@ -195,7 +195,7 @@ private fun ExistingHabitActions(
             // Appears in answer to a tap, so TalkBack reads it out rather than leaving it to be found.
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Spacing.S))
     }
     Row(
         modifier = Modifier.fillMaxWidth(),

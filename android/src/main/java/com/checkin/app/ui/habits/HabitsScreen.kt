@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Tertiary
@@ -29,6 +28,7 @@ import com.checkin.app.data.ArchiveResult
 import com.checkin.app.ui.components.ActionRow
 import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.RowGroup
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.screenContentPadding
 import com.checkin.app.ui.theme.LocalTimePatterns
 import com.checkin.app.util.TimeFormat
@@ -55,7 +55,7 @@ fun HabitsScreen(innerPadding: PaddingValues, viewModel: HabitsViewModel, onOpen
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = screenContentPadding(innerPadding),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.L),
     ) {
         item {
             // Untitled: the screen's title already says Habits.

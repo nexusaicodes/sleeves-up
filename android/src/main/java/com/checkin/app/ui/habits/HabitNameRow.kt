@@ -14,7 +14,7 @@ import com.checkin.app.R
 import com.checkin.app.data.local.Habit
 import com.checkin.app.ui.components.LocalRowInset
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
-import com.checkin.app.ui.components.ROW_VERTICAL_PADDING
+import com.checkin.app.ui.components.rowVerticalPadding
 
 /**
  * A habit's name as a tap target, for the two lists that choose a habit: the switcher's sheet and the
@@ -24,8 +24,10 @@ import com.checkin.app.ui.components.ROW_VERTICAL_PADDING
  * **A name and nothing that measures it.** A count, a total or a mark of today's state beside a name
  * would rank the user's habits against each other, which no list of them ever does. That includes the
  * reminder's day: whether a habit has rung, been snoozed or been skipped today is scheduler state and
- * is never drawn beside its name. [leading] is the sheet's selection check. The row is at least
- * [MIN_TOUCH_TARGET] tall, at any font scale.
+ * is never drawn beside its name. [leading] is the sheet's selection slot, a 24dp check or nothing; a
+ * row with one takes a one-line icon row's padding ([rowVerticalPadding]), so a row with the check and
+ * one without are both [MIN_TOUCH_TARGET] tall, at any font scale growing alike. The name is ink
+ * whatever surface holds the row.
  */
 @Composable
 internal fun HabitNameRow(
@@ -33,19 +35,23 @@ internal fun HabitNameRow(
     onClick: () -> Unit,
     onClickLabel: String,
     modifier: Modifier = Modifier,
-    leading: @Composable () -> Unit = {},
+    leading: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
             .clickable(onClickLabel = onClickLabel, onClick = onClick)
             .heightIn(min = MIN_TOUCH_TARGET)
-            .padding(horizontal = LocalRowInset.current, vertical = ROW_VERTICAL_PADDING),
+            .padding(
+                horizontal = LocalRowInset.current,
+                vertical = rowVerticalPadding(leadsWithIcon = leading != null),
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        leading()
+        leading?.invoke()
         Text(
             text = habit.name ?: stringResource(R.string.habit_unnamed),
             style = SparkTheme.typography.body2,
+            color = SparkTheme.colors.onSurface,
         )
     }
 }

@@ -6,12 +6,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.ui.theme.LocalAppTypography
@@ -21,7 +22,10 @@ import com.checkin.app.ui.theme.LocalAppTypography
  *
  * The label takes the row's remaining width and may wrap to two lines: at a large font scale a
  * single line clips "August 2026" to "Augus…", and a truncated month is not a date anyone can read.
- * The arrows keep their slot when disabled, so the row never reflows around them.
+ * The arrows keep their slot when disabled, so the row never reflows around them. [arrowsHidden]
+ * keeps the slots too but draws nothing in them, hidden from a screen reader and inert, for a label
+ * that names no month to step from (Reports' all time); the row stays 48 tall, so switching to it
+ * moves nothing below.
  */
 @Composable
 fun MonthStepper(
@@ -31,17 +35,20 @@ fun MonthStepper(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
     previousEnabled: Boolean = true,
+    arrowsHidden: Boolean = false,
 ) {
+    val arrow = if (arrowsHidden) Modifier.alpha(0f).semantics { hideFromAccessibility() } else Modifier
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppIconButton(
             icon = AppIcons.ChevronStart,
             contentDescription = stringResource(R.string.previous_month),
             onClick = onPrevious,
-            enabled = previousEnabled,
+            modifier = arrow,
+            enabled = previousEnabled && !arrowsHidden,
         )
         Text(
             text = label,
@@ -57,7 +64,8 @@ fun MonthStepper(
             icon = AppIcons.ChevronEnd,
             contentDescription = stringResource(R.string.next_month),
             onClick = onNext,
-            enabled = nextEnabled,
+            modifier = arrow,
+            enabled = nextEnabled && !arrowsHidden,
         )
     }
 }

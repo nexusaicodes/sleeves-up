@@ -167,13 +167,21 @@ final class HabitRemindersTests: XCTestCase {
         XCTAssertEqual(titles.count, Int(NudgePlan.shared.BUDGET))
     }
 
-    func testTheReminderMinuteIsClampedToTheAllowedRange() throws {
+    func testALateMinuteIsKeptAndRingsAtIt() throws {
         let stores = try makeStores()
         let uuid = try seedUuid(stores)
         stores.settings.setMinute(23 * 60, for: uuid)
-        XCTAssertEqual(stores.settings.minute(uuid), 21 * 60)
+        XCTAssertEqual(stores.settings.minute(uuid), 23 * 60)
         try stores.reminders.replan()
-        XCTAssertNotNil(center.request(firingAfter: 12 * 3600), "21:00 today, twelve hours from 09:00")
+        XCTAssertNotNil(center.request(firingAfter: 14 * 3600), "23:00 today, fourteen hours from 09:00")
+    }
+
+    func testTheDaysLastMinuteRingsOnce() throws {
+        let stores = try makeStores()
+        let uuid = try seedUuid(stores)
+        stores.settings.setMinute(23 * 60 + 59, for: uuid)
+        try stores.reminders.replan()
+        XCTAssertEqual(fireTimes(uuid, on: today), [at(23, 59)])
     }
 
     // MARK: - Answers

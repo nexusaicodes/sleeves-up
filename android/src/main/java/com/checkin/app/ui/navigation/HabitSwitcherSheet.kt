@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,6 +27,7 @@ import com.checkin.app.R
 import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SheetHeader
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.habits.HabitNameRow
 import com.checkin.app.ui.habits.HabitsUiState
 import kotlinx.coroutines.launch
@@ -61,7 +62,7 @@ internal fun HabitSwitcherSheet(
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, bottom = 8.dp),
+                .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, bottom = Spacing.S),
         ) {
             SheetHeader(
                 title = stringResource(R.string.habits_section),
@@ -75,7 +76,7 @@ internal fun HabitSwitcherSheet(
                     }
                 },
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Spacing.S))
             RowGroup {
                 state.active.forEach { entry ->
                     row {
@@ -89,7 +90,7 @@ internal fun HabitSwitcherSheet(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             // Every row reserves the check's width, so the names line up.
-                            Box(modifier = Modifier.size(CHECK_SLOT), contentAlignment = Alignment.CenterStart) {
+                            Box(modifier = Modifier.width(CHECK_SLOT), contentAlignment = Alignment.CenterStart) {
                                 if (entry.habit.id == state.selected?.id) {
                                     Icon(
                                         sparkIcon = LeboncoinIcons.Check,

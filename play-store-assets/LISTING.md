@@ -33,7 +33,7 @@ written under the same two rules and the vocabulary table's Arabic column.
    `com.google.android.play:app-update` binds to the Play Store app over IPC and declares nothing;
    its merge adds only the non-exported `PlayCoreDialogWrapperActivity` and the
    `com.google.android.gms.version` meta-data. Play's docs say the check sends Google the device
-   metadata, app version and installed modules, so neither the listing nor the Privacy screen may
+   metadata, app version and installed modules, so neither the listing nor the privacy policy may
    claim nothing at all leaves the device about the app. **The record is in Android's own backup**
    (`data_extraction_rules.xml`): the app sends nothing, but the copy names that backup as the
    second way the record leaves the phone, beside the CSV, and never says it stays or never leaves.
@@ -241,8 +241,7 @@ table, because `generate_screenshots.py` parses every table row of that shape as
 4. سجلّ لكل عادة. ولا شيء يقارن بينها.
 5. مؤقّت مباشر ما دمت حاضرًا. ولا يُطرح منه شيء.
 6. اعرف متى تبدأ فعلًا. لا توجد فترة هي الصحيحة.
-7. لا إذن بالإنترنت إطلاقًا. لا يستطيع الرفع، لأنه لا يستطيع الاتصال.
-8. صدّر كل شيء. تلك النسخة ملكك.
+7. صدّر كل شيء. تلك النسخة ملكك.
 
 ---
 
@@ -293,11 +292,11 @@ shares only `CORNER_FRAC` with `generate_icons.py` — so regenerating the mark 
 it stale. That coupling was real while the graphic pasted the icon in, and it is gone; run both
 anyway, since they are cheap and the wordmark and the mark are the same brand decision.
 
-### The eight phone screenshots
+### The seven phone screenshots
 
 Play shows only the **first two or three** in search results and in the "you might also like" rails,
 and most people never scroll the strip. So 1–3 have to work as a standalone three-panel pitch and
-4–8 are for someone already swiping. All eight are captioned in the same position, type and band —
+4–7 are for someone already swiping. All seven are captioned in the same position, type and band —
 a raw screenshot asks a stranger to decode a UI they have never seen, so the caption sells and the
 screenshot corroborates.
 
@@ -309,8 +308,7 @@ screenshot corroborates.
 | 4 | `04-habits.png` | The Habits screen: three habits, each with its reminder time and nothing else | One record per habit. Nothing compares them. |
 | 5 | `05-running.png` | The timer notification in the shade, chronometer running | A live timer while you're in. Nothing gets subtracted. |
 | 6 | `06-start-times.png` | The morning / afternoon / evening split | See when you actually start. No bucket is the right one. |
-| 7 | `07-privacy.png` | The in-app privacy screen | No internet permission at all, so it cannot upload. |
-| 8 | `08-export.png` | The system share sheet mid-export | Export everything. That copy is yours. |
+| 7 | `08-export.png` | The system share sheet mid-export | Export everything. That copy is yours. |
 
 Slot 1 is the hero and earns it mechanically rather than by taste: every habit tracker on Play uses
 an intensity ramp, so a binary calendar reads as *different* before a word is read, and what it
@@ -320,12 +318,7 @@ feature. Slot 4 is the release's headline, placed first after the pitch: it show
 times only, because a figure beside each habit would rank them, and its caption says so. Slot 6's second sentence is load-bearing: without it a viewer assumes morning is the good
 column, because every other productivity app has taught them to.
 
-Slot 7 is shot against **the app's own screen** (`ui/about/PrivacyScreen.kt`), never Android's system
-permission page — that page is not this app's UI, it varies by OEM and version, and Play is
-inconsistent about accepting system chrome. The claim is verifiable from the APK, which is what
-makes it worth making; the screen states it and says where to check it.
-
-**What may not appear in any of the eight** — each of these described a mechanism the app no longer
+**What may not appear in any of the seven** — each of these described a mechanism the app no longer
 has, so a screenshot showing one is a screenshot of a build that does not exist:
 
 - any ring, arc or progress bar filling toward a personal best

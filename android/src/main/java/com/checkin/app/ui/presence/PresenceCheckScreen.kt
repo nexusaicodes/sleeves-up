@@ -13,13 +13,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -44,7 +47,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -62,6 +64,9 @@ import com.adevinta.spark.icons.LockOutline
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
 import com.checkin.app.ui.components.AppIconButton
+import com.checkin.app.ui.components.SCREEN_GUTTER
+import com.checkin.app.ui.components.Spacing
+import com.checkin.app.ui.theme.HoldLightStatusBarIcons
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.SparkColorScope
 import com.checkin.app.ui.theme.SparkDark
@@ -161,7 +166,6 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
     // Read in composition rather than through the context inside each callback, so a locale or
     // configuration change re-resolves them with the rest of the screen.
     val unavailableMessage = stringResource(R.string.biometric_unavailable)
-    val promptTitle = stringResource(R.string.biometric_title)
     val promptSubtitle = stringResource(R.string.biometric_subtitle)
     val faceDetectedMessage = stringResource(R.string.presence_face_detected)
 
@@ -174,7 +178,8 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
     // Rebuilt whenever the activity is, so the prompt's callback is always live.
     val launchBiometric = rememberDeviceUnlock(
         activity = activity,
-        promptTitle = promptTitle,
+        // The gate's own title, so the system sheet says what the unlock will write.
+        promptTitle = title,
         promptSubtitle = promptSubtitle,
         unavailableMessage = unavailableMessage,
         onSucceeded = { deviceUnlocked = true },
@@ -225,6 +230,10 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
     LaunchedEffect(cameraUsable) {
         if (cameraUsable == false) searchTimedOut = true
     }
+
+    // The preview runs under the status bar in both themes, so its icons stay light over the scrim
+    // below for as long as the check is on screen.
+    HoldLightStatusBarIcons()
 
     DisposableEffect(lifecycleOwner) {
         // See CameraReadings.onStop: a face from before the stop must not pass the check after it.
@@ -321,12 +330,22 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
             }
         }
 
+        // The status scrim: night paper at `overlayDim` behind the status bar, so its light icons
+        // read over a preview that may be a white wall.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(SparkDark.background.copy(alpha = OVERLAY_DIM_ALPHA)),
+        )
+
         OverPreview(
             shape = SparkTheme.shapes.full,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
-                .padding(16.dp),
+                .padding(start = SCREEN_GUTTER, top = Spacing.L),
         ) {
             AppIconButton(
                 icon = LeboncoinIcons.Cross,
@@ -340,13 +359,14 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 48.dp),
+                .navigationBarsPadding()
+                .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, bottom = Spacing.L),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(Spacing.L),
+                verticalArrangement = Arrangement.spacedBy(Spacing.M),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -361,6 +381,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                         text = msg,
                         color = SparkTheme.colors.main,
                         style = SparkTheme.typography.body2,
+                        textAlign = TextAlign.Center,
                         // Announce the outcome to TalkBack as it changes.
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
@@ -371,6 +392,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                         text = msg,
                         color = SparkTheme.colors.error,
                         style = SparkTheme.typography.body2,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
@@ -386,6 +408,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                         ),
                         color = SparkTheme.colors.onBackgroundVariant,
                         style = SparkTheme.typography.body2,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 } else if (successMessage == null) {
@@ -393,13 +416,19 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                     // than from the first capture result, because a camera still being opened is a camera
                     // that has not found anyone either — and the alternative is a bare preview that
                     // states nothing at all for as long as the bind takes. It changes with the wait
-                    // running out, so the button that appears then is explained rather than simply there.
+                    // running out, so the button that appears then is explained rather than simply there, and
+                    // names the screen lock when that button is the route to set one up.
                     Text(
                         text = stringResource(
-                            if (searchTimedOut) R.string.presence_looking_slow else R.string.presence_looking,
+                            when {
+                                !searchTimedOut -> R.string.presence_looking
+                                canUseBiometric -> R.string.presence_looking_slow
+                                else -> R.string.presence_looking_slow_no_unlock
+                            },
                         ),
                         color = SparkTheme.colors.onBackgroundVariant,
                         style = SparkTheme.typography.body2,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
@@ -415,7 +444,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                         Button.Tertiary(
                             onClick = { launchBiometric() },
                             text = stringResource(R.string.biometric_use_device_unlock),
-                            icon = SparkIcon.Vector(Icons.Default.Fingerprint),
+                            icon = SparkIcon.Vector(Icons.Outlined.Fingerprint),
                         )
                     } else {
                         // The fallback the message names does not exist yet. Handing the user the screen

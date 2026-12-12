@@ -103,6 +103,17 @@ class TimeFormatTest {
     fun `a time of day reads in the language's own clock`() {
         assertEquals("10:00 am", TimeFormat.timeOfDay(10 * 60, english))
         assertEquals("10:00 ص", TimeFormat.timeOfDay(10 * 60, arabic))
-        assertEquals("09:05 pm", TimeFormat.timeOfDay(21 * 60 + 5, english))
+        assertEquals("9:05 pm", TimeFormat.timeOfDay(21 * 60 + 5, english))
+        assertEquals("9:05 م", TimeFormat.timeOfDay(21 * 60 + 5, arabic))
+    }
+
+    @Test
+    fun `a 24-hour device reads the 24-hour clock in both languages`() {
+        val english24 = ShippedPatterns.read("values", listOf(Locale.UK), use24HourClock = true)
+        val arabic24 = ShippedPatterns.read("values-ar", listOf(Locale.forLanguageTag("ar")), use24HourClock = true)
+        assertEquals("09:05", TimeFormat.timeOfDay(9 * 60 + 5, english24))
+        assertEquals("21:05", TimeFormat.timeOfDay(21 * 60 + 5, english24))
+        assertEquals("00:00", TimeFormat.timeOfDay(0, english24))
+        assertEquals("21:05", TimeFormat.timeOfDay(21 * 60 + 5, arabic24))
     }
 }

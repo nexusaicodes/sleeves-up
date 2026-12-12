@@ -97,6 +97,26 @@ class NudgeDayTest {
         assertEquals(NudgeDay.BeforeBand(jun16 + 8 * hour), day(facts(jun16 + 6 * hour)))
     }
 
+    /** A band opening at 23:59 lasts one minute, so its first ring is its last. */
+    @Test
+    fun `a ring at the day's last minute is its only ring`() {
+        val lastMinute = 23 * 60 + 59
+        assertEquals(NudgeDay.FirstDue, day(facts(utcAt(23, 59), reminderMinute = lastMinute)))
+        assertEquals(
+            NudgeDay.Over,
+            day(facts(utcAt(23, 59) + 30_000L, reminderMinute = lastMinute, lastRingAtMs = utcAt(23, 59))),
+        )
+    }
+
+    /** A first ring slipping past midnight finds the next band not yet open, so its own day never rings. */
+    @Test
+    fun `a first ring slipping past midnight meets the next day's band unopened`() {
+        assertEquals(
+            NudgeDay.BeforeBand(jun16 + 23 * hour + 59 * minute),
+            day(facts(jun16 + 30 * minute, reminderMinute = 23 * 60 + 59)),
+        )
+    }
+
     @Test
     fun `a check-in ends the day whatever else is recorded`() {
         val everything = facts(

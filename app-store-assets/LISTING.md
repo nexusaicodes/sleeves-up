@@ -244,8 +244,8 @@ set; it scales them to the smaller sizes itself.
 
 Slots 1–3 and 6 hold the Play set's pitch and reasons. Slot 2 is the tour's page rather than the gate
 itself, because the simulator has no camera and the gate would show its no-camera message. Slot 7 has
-no Play counterpart: the Play set's privacy screen is Android's, and iOS states its privacy in
-Settings' policy link instead.
+no Play counterpart. Neither set shows a privacy screen: both apps state their privacy through the
+policy link in Settings.
 
 The same exclusions as the Play set: no ring or bar filling toward a best, no duration-shaded
 calendar, no superlative, no streak, and no perfect month.

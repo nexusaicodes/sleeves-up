@@ -10,7 +10,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.List
 import com.adevinta.spark.icons.LockOutline
@@ -21,6 +20,7 @@ import com.checkin.app.ui.components.ActionRow
 import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.LocalSnackbarHostState
 import com.checkin.app.ui.components.RowGroup
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.screenContentPadding
 import kotlinx.coroutines.launch
 
@@ -43,7 +43,6 @@ fun SettingsScreen(
     innerPadding: PaddingValues,
     runningHabitName: String?,
     onOpenHabits: () -> Unit,
-    onOpenPrivacy: () -> Unit,
     onOpenLicenses: () -> Unit,
 ) {
     // Screen-scoped, not item-scoped: the About card that posts these messages is a lazy item, and a
@@ -61,20 +60,21 @@ fun SettingsScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = screenContentPadding(innerPadding),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.L),
     ) {
         item {
             RowGroup(label = stringResource(R.string.habits_section)) {
                 row {
                     // Locked while a session runs, as the switcher is: the app is about the running
-                    // habit until it is checked out of.
+                    // habit until it is checked out of. Dimmed with a lock and no reason on screen;
+                    // TalkBack reads the reason, in the switcher's words.
                     ActionRow(
                         label = stringResource(R.string.habits_manage),
                         icon = if (runningHabitName == null) AppIcons.ChevronEnd else LeboncoinIcons.LockOutline,
                         contentDescription = null,
-                        value = runningHabitName?.let { stringResource(R.string.habits_manage_locked, it) },
                         leadingIcon = LeboncoinIcons.List,
                         enabled = runningHabitName == null,
+                        stateDescription = runningHabitName?.let { stringResource(R.string.habit_switch_locked, it) },
                         onClick = onOpenHabits,
                     )
                 }
@@ -89,7 +89,6 @@ fun SettingsScreen(
         }
         item {
             AboutCard(
-                onOpenPrivacy = onOpenPrivacy,
                 onOpenLicenses = onOpenLicenses,
                 showMessage = showMessage,
             )

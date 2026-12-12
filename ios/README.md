@@ -47,12 +47,15 @@ and the reasons for the defaults and file-timestamp reads.
   they fade while the preview dims, the brand mark settles where the idle frame sits with a success
   haptic, and the gate hands back after `CONFIRMATION_MS`. The confirmation runs in a
   view-scoped task, so dismissing the gate during it passes nothing. Everything over the preview
-  is in the night scheme on night paper at `Opacity.overlayPanel`, and the fallback is Android's
+  is in the night scheme on night paper at `Opacity.overlayPanel`, with a status scrim at
+  `Opacity.overlayDim` behind the status bar, whose symbols stay light in both appearances, and the fallback is Android's
   outlined button with the device's biometry symbol (a lock where the unlock is a passcode alone).
 - **`Notify/`**: notifications. `SessionReminders` schedules the open session's reminders two-hourly
   from check-in up to its own midnight (the shared `SessionSchedule.remindersAhead`), only the first
   with a sound, in fixed slots that every read of the record re-syncs, so any close clears them.
-  `NotificationTaps` and the `AppDelegate` turn a tap on one, or its Check Out action, into the gate
+  `NotificationTaps` and the `AppDelegate` (at the app's root, beside `SleevesUpApp` and
+  `SessionText`, every session's durations and times) turn a tap
+  on one, or its Check Out action, into the gate
   on Check-In, recorded as `ClosedBy.REMINDER_NOTIFICATION`. Notifications are asked for once, after
   a finished welcome tour and the naming step; a skipped tour asks at the first check-in instead. `HabitReminders` plans each active habit's
   ladder with the shared `NudgePlan.planLadders` (iOS rule 3) inside 52 of the 64 pending requests
@@ -92,7 +95,13 @@ and the reasons for the defaults and file-timestamp reads.
   `project.yml` and registered in `UIAppFonts`. `BrandMark` draws the mark from the shared
   `BrandGridMotion`, still, settling or pulsing (the Check-In gauge), and honours Reduce Motion.
   `AppButtonStyle` is the primary (ink), secondary (brass), tertiary (outlined) and ghost set, and
-  `Toast` the snackbar. A text-size change while the app runs re-paints the bars already on screen
+  `Toast` and `.toast(_:)` the snackbar (the page's inverse at `Opacity.snackbar`, sliding down under the navigation bar), `MonthArrow` the month steppers' arrow (with
+  `hiddenArrow` for Reports' all time), `EmptyState` the inline empty state (History's day slot,
+  an empty Reports scope), `fitsSheetToContent()` a sheet opening at its content's height (the
+  switcher's and the editor's). `Habits/HabitExample` is the cycling habit example the tour's
+  habits page, the naming step and the editor's placeholder share. `Spacing` and `Size` name the design system's spacing
+  steps, role values and shared sizes, and `screenPadding()` is a scrolling screen's content padding;
+  `Corner`, `Opacity` and `Motion` hold its shapes, alphas and timings. A text-size change while the app runs re-paints the bars already on screen
   (`AppChrome.refreshLiveBars`), since UIKit's appearance proxies reach only new bars. The Check-In action is brass-fill to check in and ink to check out; nothing
   is ever red, and vermilion marks only errors (a name problem, a failed save or check-in). The
   app-wide tint is ink, which is cream on the dark theme, so a system control that draws white
@@ -143,20 +152,21 @@ and the reasons for the defaults and file-timestamp reads.
   (shaded for a completed session whatever it held, faded only outside the record, on the device's
   week start, its cells sized from the viewport between 48 and 80 points), and the tapped day's
   sessions.
-- **`Reports/`**: the Reports tab: the Month / All time choice over a month stepper, an empty state
-  for a scope holding no counted day, and six cards (The Numbers, Days Split, Daily Hours, Hours by
-  Month under all time, Start Times, Sessions Per Day). `ReportCharts` draws the line, bar and ring
+- **`Reports/`**: the Reports tab: the Month / All time choice over a month stepper (under all time
+  its arrows hidden and its label the span, "Since" the record's first day), an empty state for a
+  scope holding no counted day, and six cards (The Numbers, Days Split, Daily Hours, Hours by Month
+  under all time, Start Times, Sessions per Day). `ReportCharts` draws the line, bar and ring
   charts from the shared `ChartGeometry`, as Android's are drawn. The last card exports the
   screen's window and opens the share sheet.
 - **`Welcome/`**: first run, ordered by the shared `FirstRun.step`: the four-page welcome tour
-  (Android's copy; the widget page says how to place the widget, since iOS gives an app no way to
-  add one), then the naming step, then the notification ask over the app. `SeenPrompts` keeps
+  (Android's copy; the widget page's Add widget opens the steps for placing it, since iOS gives an app no
+  way to add one), then the naming step, then the notification ask over the app. `SeenPrompts` keeps
   Android's `welcome_seen`, `notifications_asked` and `widget_page_seen` (`habits_swipe_hint_seen`
   is retired and never reused). An install that finished
   the tour before it held the widget page meets that page once, alone, when `FirstRun.widgetPageOwed`
   says so (two days holding a session of the shown habit, no widget placed), decided as the app comes
   to the front; a start that finds the widget placed ends the question.
-- **`Settings/`**: the Settings tab. The Habits link is locked while a session runs. Support holds
+- **`Settings/`**: the Settings tab. The Habits link is locked while a session runs (a lock, the reason read to VoiceOver). Support holds
   a feedback email the user reads before sending (`Feedback`; with no mail app the address is
   copied). About states the version and the developer, and links to the privacy policy and the
   licences (`LicensesView`: GRDB, the Kotlin standard library, kotlinx-datetime,
@@ -171,12 +181,12 @@ and the reasons for the defaults and file-timestamp reads.
   with a gear on to Manage habits; the Habits screen, management only (a row opens its editor, New habit adds one,
   and an Archived row, while any habit is archived, opens `ArchivedHabitsView`, each with Restore,
   which returns once the last is restored); the editor with each habit's reminder
-  (`ReminderFields`: on or off, iOS only, the time, 05:00 to 21:00, and the snooze length, 10 to
+  (`ReminderFields`: on or off, iOS only, the time, any minute of the day, and the snooze length, 10 to
   45 minutes) and one bottom row pinned under the form, as Android's: for an existing habit
   Archive at the start, in ink, and Save at the end (Cancel stays in the toolbar). While the
   habit holds the open session or is the last active one, a tap on Archive archives nothing
   and shows the reason just above the row; and the first-run naming step,
-  which sets the time too. A time another active habit
+  which sets the time too, in one centred row as Android's time button. A time another active habit
   holds is named under the picker and refused at Save; a new habit opens on the nearest free time
   to 10:00, and a habit restored onto a minute taken meanwhile moves to the nearest free time first,
   with a toast saying so. Rows state each habit's reminder time and nothing else.

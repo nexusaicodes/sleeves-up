@@ -28,8 +28,9 @@ import kotlinx.coroutines.flow.callbackFlow
  * only ever counted by [earliestMinute]. Its own namespace rather than a key in `prompt_prefs`,
  * which records prompts already raised.
  *
- * **This is where the range is enforced, and the only place.** Both minute accessors clamp into
- * [NudgeSchedule.minuteRange], and both snooze accessors pass through [NudgeConfig.snoozeMinutes], so
+ * **This is where a stored minute is held to the day, and the only place.** Both minute accessors
+ * clamp into [NudgeSchedule.minuteRange], every minute of the day, which only a hand-edited or
+ * corrupt value ever meets, and both snooze accessors pass through [NudgeConfig.snoozeMinutes], so
  * everything downstream — the schedule maths, the rules, the copy — can take both as valid.
  *
  * **No two active habits share a minute.** The screens refuse a taken minute before writing, and
@@ -38,10 +39,10 @@ import kotlinx.coroutines.flow.callbackFlow
  * relies on it: two habits on one minute would simply ring together.
  */
 interface ReminderSettings {
-    /** [habitUuid]'s reminder time as a minute of the day, always within [NudgeSchedule.minuteRange]. */
+    /** [habitUuid]'s reminder time as a minute of the day, 00:00 to 23:59. */
     fun reminderMinute(habitUuid: String): Int
 
-    /** Stores [minute] for [habitUuid], clamped into [NudgeSchedule.minuteRange]. */
+    /** Stores [minute] for [habitUuid], clamped into the day. */
     fun setReminderMinute(habitUuid: String, minute: Int)
 
     /** [habitUuid]'s snooze length in minutes, always one of [NudgeConfig.SNOOZE_MINUTES]. */
@@ -129,8 +130,8 @@ class SharedPrefsReminderSettings(private val prefs: SharedPreferences) : Remind
         )
     }
 
-    // Clamped on read as well as on write: a value from an older range, or a hand-edited file, must
-    // not produce a band that runs past what the schedule allows.
+    // Clamped on read as well as on write: a hand-edited file must not hand the schedule a minute
+    // outside the day, which `LocalTime` refuses.
     override fun reminderMinute(habitUuid: String): Int = NudgeSchedule.clampMinute(
         prefs.getInt(KEY_PREFIX + habitUuid, NudgeSchedule.DEFAULT_MINUTE),
     )

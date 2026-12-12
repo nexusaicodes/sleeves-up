@@ -12,15 +12,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Ghost
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.ui.components.ConstrainedContent
-import com.checkin.app.ui.components.SCREEN_GUTTER
-import com.checkin.app.ui.components.SectionCard
-import com.checkin.app.ui.components.SectionDivider
+import com.checkin.app.ui.components.RowGroup
+import com.checkin.app.ui.components.Spacing
+import com.checkin.app.ui.components.screenContentPadding
 import com.checkin.app.ui.theme.LocalAppTypography
 
 /**
@@ -30,7 +29,8 @@ import com.checkin.app.ui.theme.LocalAppTypography
  * **The switcher's sheet with a different verb.** It lists the same habits in the same order through
  * the same [HabitNameRow], and nothing else: no selection check and no way to manage habits, since the
  * user arrived here to check in rather than to manage anything — and a row here means "check in to
- * this", where in the sheet it means "show this". Names only, like every list of habits.
+ * this", where in the sheet it means "show this". Names only, like every list of habits, in one
+ * untitled [RowGroup] under the screen's title, with **Not now** [Spacing.L] above the bottom inset.
  *
  * Drawn at the root where the gate is, by [AppRoot][com.checkin.app.ui.AppRoot], so it is ranked like
  * one: below the welcome tour and the naming step, and with the nav host not composed beneath it.
@@ -49,26 +49,28 @@ fun HabitPickerScreen(active: List<HabitEntry>, onPick: (habitId: Long) -> Unit,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = SCREEN_GUTTER, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                // The root has no scaffold, so there is no inset to add: the screen's own padding alone.
+                contentPadding = screenContentPadding(PaddingValues()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.L),
             ) {
                 item {
                     Text(
                         text = stringResource(R.string.habit_picker_title),
                         style = LocalAppTypography.current.headlineSmall,
-                        modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 }
                 item {
-                    SectionCard(title = stringResource(R.string.habits_section)) {
-                        active.forEachIndexed { index, entry ->
-                            if (index > 0) SectionDivider()
-                            HabitNameRow(
-                                habit = entry.habit,
-                                onClick = { onPick(entry.habit.id) },
-                                onClickLabel = stringResource(R.string.check_in),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                    // Untitled: the title above already names these rows, as on the Archived screen.
+                    RowGroup {
+                        active.forEach { entry ->
+                            row {
+                                HabitNameRow(
+                                    habit = entry.habit,
+                                    onClick = { onPick(entry.habit.id) },
+                                    onClickLabel = stringResource(R.string.check_in),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                 }
@@ -76,7 +78,7 @@ fun HabitPickerScreen(active: List<HabitEntry>, onPick: (habitId: Long) -> Unit,
             Button.Ghost(
                 onClick = onDismiss,
                 text = stringResource(R.string.presence_gate_cancel),
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = Modifier.padding(bottom = Spacing.L),
             )
         }
     }

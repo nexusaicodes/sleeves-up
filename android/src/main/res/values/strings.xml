@@ -21,7 +21,6 @@
     <string name="nav_reports">Reports</string>
     <string name="nav_settings">Settings</string>
     <string name="nav_licenses">Licences</string>
-    <string name="nav_privacy">Privacy</string>
 
     <!-- Shared by every dialog's dismiss button. -->
     <string name="action_cancel">Cancel</string>
@@ -37,7 +36,7 @@
     <!-- A settled session row, spoken as one phrase: its clock range, then its duration. -->
     <string name="cd_session_row">%1$s, %2$s</string>
     <!-- A session's start and end, each a clock time or "ongoing". -->
-    <string name="session_range">%1$s - %2$s</string>
+    <string name="session_range">%1$s – %2$s</string>
     <plurals name="sessions_count">
         <item quantity="one">%d session</item>
         <item quantity="other">%d sessions</item>
@@ -63,6 +62,9 @@
          saying the camera is working on it explains nothing, and this line is inside the live region,
          so it is also the only announcement a screen reader gets that anything changed. -->
     <string name="presence_looking_slow">Still looking. You can use device unlock instead.</string>
+    <!-- Same moment, but the device has no screen lock, so the fallback the line above names does
+         not exist yet; the button beneath it opens the settings screen that creates one. -->
+    <string name="presence_looking_slow_no_unlock">Still looking. Set up a screen lock to use device unlock instead.</string>
     <!-- Shown when the camera reports no face-detection mode: it will never find anyone, so device
          unlock is offered straight away rather than after the usual wait. -->
     <string name="presence_unsupported">This camera can\'t check for a face. Use device unlock instead.</string>
@@ -71,9 +73,8 @@
     <string name="presence_unsupported_no_unlock">This camera can\'t check for a face. Set up a screen lock to use device unlock instead.</string>
     <string name="presence_set_up_screen_lock">Set up screen lock</string>
 
-    <!-- Biometric fallback. One gate serves check-in, check-out and re-auth, so the subtitle names
-         the presence check rather than any one of them. -->
-    <string name="biometric_title">Verify it\'s you</string>
+    <!-- Biometric fallback. The prompt's title is the gate's own title (the action and the habit it
+         writes to); the subtitle names the presence check, which every gate shares. -->
     <string name="biometric_subtitle">Use your device unlock to verify your presence</string>
     <string name="biometric_use_device_unlock">Use device unlock</string>
     <string name="biometric_unavailable">Device unlock isn\'t available</string>
@@ -259,18 +260,20 @@
     <!-- The same scope read inside a sentence ("Export all time"), where the Title Case form lands a
          capital mid-clause. A month name needs no such pair — it is a proper noun either way. -->
     <string name="scope_all_time_inline">all time</string>
+    <!-- The month stepper's label under all time: the span the scope covers, from the record's first
+         day ("Since 30 Nov 2026"). The date comes from TimeFormat.dateWithYear. -->
+    <string name="scope_since">Since %1$s</string>
     <!-- A scope covering no counted day: a month outside the record, or a record whose only day is
          a today still in progress. States the absence without rendering it as a row of zeros, which
          would assert the user showed up on none of some number of days. -->
     <string name="empty_scope_title">Nothing recorded here</string>
     <string name="empty_scope_message">No completed day in %1$s. Use the arrows to look at another month.</string>
-    <!-- The all-time counterpart. The month arrows are disabled under this scope, so pointing at
-         them would name a control the user cannot press. -->
+    <!-- The all-time counterpart. The month arrows are hidden under this scope, so pointing at
+         them would name a control that is not there. -->
     <string name="empty_scope_message_all_time">No day has been checked out of yet. Check out of a session and it appears here.</string>
     <string name="scope_stats_title">The Numbers</string>
     <string name="stat_showed_up">Showed up</string>
     <string name="stat_missed">Missed</string>
-    <string name="stat_tracking_since">Tracking since</string>
     <!-- Every day in the scope, including days with no sessions — not "days I recorded". -->
     <string name="stat_tracked_days">Days tracked</string>
     <!-- Totals and averages, stated and left alone. Nothing is measured against any of them, and
@@ -281,7 +284,8 @@
     <string name="stat_avg_per_day">Hours per tracked day</string>
     <string name="stat_sessions_per_day">Sessions per day showed up</string>
     <string name="chart_daily_hours_title">Daily Hours</string>
-    <!-- The dashed line is the window's own mean, not a target — nothing here is a bar to clear. -->
+    <!-- The dashed line is the window's own mean, not a target — nothing here is a bar to clear.
+         With an average of zero there is no line, and the subtitle is days_count alone. -->
     <plurals name="chart_daily_hours_subtitle">
         <item quantity="one">%1$d day · dashed line = average</item>
         <item quantity="other">%1$d days · dashed line = average</item>
@@ -306,7 +310,7 @@
          and no right number of blocks to break a day into, and any copy implying one would be the
          deleted daily target applied to the shape of a day instead of its length. -->
     <string name="chart_start_times_title">Start Times</string>
-    <string name="chart_sessions_per_day_title">Sessions Per Day</string>
+    <string name="chart_sessions_per_day_title">Sessions per Day</string>
     <string name="bucket_morning">Morning</string>
     <string name="bucket_afternoon">Afternoon</string>
     <string name="bucket_evening">Evening</string>
@@ -327,7 +331,7 @@
 
     <!--
       A habit's reminder time, chosen to the minute wherever the habit is named and changeable in
-      its editor. "Around" is load-bearing on every time stated: the alarm is inexact, so the
+      its editor, any minute of the day. "Around" is load-bearing on every time stated: the alarm is inexact, so the
       time is when a reminder becomes due, not when it lands. Every place the time is shown shares
       the one summary string. No two active habits share a minute: the picker and the editor refuse a
       taken one and name its holder, and a new habit opens on the nearest free 15-minute step to 10:00.
@@ -338,8 +342,6 @@
     <string name="reminder_time_change">Change reminder time</string>
     <string name="reminder_time_dialog_title">Reminder Time</string>
     <string name="reminder_time_confirm">Set</string>
-    <!-- Under the clock: the range a reminder may be set in, turning to the error colour outside it. -->
-    <string name="reminder_time_range">Between %1$s and %2$s</string>
     <!-- Under the time, in the error colour, when another active habit already has that minute. -->
     <string name="reminder_time_taken">%1$s already has this time</string>
     <string name="reminder_time_taken_unnamed">Another habit already has this time</string>
@@ -368,8 +370,6 @@
     <string name="nav_habits">Habits</string>
     <string name="habits_section">Habits</string>
     <string name="habits_manage">Manage habits</string>
-    <!-- Under Settings' Manage habits row while a session runs, which locks it. -->
-    <string name="habits_manage_locked">Check out of %1$s first</string>
     <string name="habits_archived_section">Archived</string>
     <string name="habits_archived_note">Archived habits keep their records and send no reminders.</string>
     <!-- Under the Habits screen's Archived row: how many habits are archived, beside no habit's name. -->
@@ -449,6 +449,9 @@
          are never translated: someone who cannot read the current language can still find theirs. -->
     <string name="language_section">Language</string>
     <string name="language_app">App language</string>
+    <!-- The language picker's title, a dialog title and so Title Case; the row that opens it is
+         the sentence-case line above. -->
+    <string name="language_dialog_title">App Language</string>
     <string name="language_system_default">System default</string>
     <!-- The row's action, spoken by TalkBack: a tap opens the picker in place. -->
     <string name="language_change">Change language</string>
@@ -459,7 +462,6 @@
     <string name="about_section">About</string>
     <string name="about_version">Version %1$s (build %2$d)</string>
     <string name="about_developer">Nexus AI Technology Labs</string>
-    <string name="about_privacy_on_device">What this app collects</string>
     <string name="about_privacy_policy">Privacy policy</string>
     <string name="about_feedback">Send feedback</string>
     <string name="about_rate">Rate on Google Play</string>
@@ -468,22 +470,6 @@
     <string name="about_no_email_app">No email app found. Address copied: %1$s</string>
     <string name="about_no_browser">No browser found. Link copied to the clipboard.</string>
     <string name="about_no_handler">Nothing on this device can open that.</string>
-
-    <!-- Privacy. Every line is a claim about a mechanism, not a promise about conduct:
-         each states the thing that makes it true, because a negative nobody can check is
-         worth nothing. Re-verify the internet line against the merged manifest before a
-         release — a new dependency can make it false without a word here changing. -->
-    <string name="privacy_cannot_title">What This App Does Not Do</string>
-    <string name="privacy_no_internet_title">No internet permission</string>
-    <string name="privacy_no_internet_body">It holds no permission to reach the network, so it cannot upload anything.</string>
-    <string name="privacy_no_account_title">No account, no server</string>
-    <string name="privacy_no_account_body">There is nothing to sign in to. Your sessions live in a database on this phone. If you have Android\'s backup turned on, it also keeps a copy in your own Google account, end-to-end encrypted when your phone has a screen lock.</string>
-    <string name="privacy_no_photo_title">No photo is taken</string>
-    <string name="privacy_no_photo_body">Your camera reports where a face is in frame, as an outline. The app reads that outline and nothing else.</string>
-    <string name="privacy_no_analytics_title">No analytics, no ads</string>
-    <string name="privacy_no_analytics_body">Nothing here measures how you use the app. The only question asked of anyone else is whether Google Play has a newer version.</string>
-    <string name="privacy_check_title">How to Check</string>
-    <string name="privacy_check_body">You don\'t have to take this on trust. Android lists every permission an app declares under App info, and Google Play lists them on the store page. This app has no network permission to list.</string>
 
     <!-- Licences. The library names, copyrights and licence names on that screen are
          proper nouns and legal text and stay as written; only these notes are prose. -->
@@ -512,8 +498,9 @@
     <!-- Notification (Foreground Service) -->
     <string name="notification_channel_name">Check-In Timer</string>
     <string name="notification_channel_description">Shows the active check-in timer</string>
-    <string name="notification_title">Checked In</string>
-    <string name="notification_title_habit">Checked In: %1$s</string>
+    <string name="notification_title">Checked in</string>
+    <!-- The habit's name leads, as it does in the habit's reminders ("Name: make a start"). -->
+    <string name="notification_title_habit">%1$s: checked in</string>
     <!-- The elapsed time is drawn by the platform's own chronometer in the timestamp slot, so the
          body must not print it too — it would appear twice, and the copy would be the stale one. -->
     <string name="notification_running">Timing your session</string>
@@ -539,13 +526,15 @@
       Time and date formats. These are patterns, not prose: each language sets its own unit letters
       and field order. The duration templates take two whole numbers (%1$d then %2$d); the date
       patterns are java.time DateTimeFormatter patterns (d day, EEEE weekday, MMM/MMMM month, yy/yyyy
-      year, hh/h hour, mm minute, a am/pm; text in single quotes is literal, and \'\' is one
-      apostrophe). Digits are always Latin. Translate the order and the punctuation, never the letters
-      of a pattern.
+      year, h hour on a 12-hour clock, HH hour on a 24-hour clock, mm minute, a am/pm; text in single
+      quotes is literal, and \'\' is one apostrophe). Digits are always Latin. Translate the order
+      and the punctuation, never the letters of a pattern.
     -->
     <string name="time_hours_minutes">%1$dh %2$dm</string>
     <string name="time_minutes_seconds">%1$dm %2$ds</string>
-    <string name="time_clock_pattern">hh:mm a</string>
+    <!-- The clock in both forms; the device's 24-hour setting picks one. -->
+    <string name="time_clock_pattern">h:mm a</string>
+    <string name="time_clock_pattern_24h">HH:mm</string>
     <string name="date_with_year_pattern">d MMM yyyy</string>
     <string name="date_with_weekday_pattern">EEEE d MMM</string>
     <string name="date_axis_day_pattern">d MMM</string>

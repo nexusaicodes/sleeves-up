@@ -232,6 +232,12 @@ const val RECORDED_DAY_ALPHA = 0.40f
  */
 const val TRACK_ALPHA = 0.15f
 
+/**
+ * The snackbar's ink card over the content (`snackbar`): opaque enough that paper text keeps over 9:1
+ * on any page beneath, translucent enough to read as laid over it rather than part of it.
+ */
+const val SNACKBAR_ALPHA = 0.92f
+
 /** A filled button's container and the label on top of it. */
 data class ActionColors(val container: Color, val content: Color)
 

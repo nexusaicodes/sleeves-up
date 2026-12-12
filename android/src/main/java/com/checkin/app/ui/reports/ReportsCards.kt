@@ -24,8 +24,10 @@ import com.checkin.app.data.SessionBand
 import com.checkin.app.data.StartBucket
 import com.checkin.app.ui.components.AxisLabel
 import com.checkin.app.ui.components.ChartCard
+import com.checkin.app.ui.components.DIVIDER_ALPHA
 import com.checkin.app.ui.components.LegendRow
 import com.checkin.app.ui.components.SectionDivider
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.StatsRow
 import com.checkin.app.ui.components.charts.BarChart
 import com.checkin.app.ui.components.charts.DonutChart
@@ -61,14 +63,8 @@ private const val MILLIS_PER_HOUR = 3_600_000f
 @Composable
 internal fun ScopeStatsCard(uiState: ReportsUiState) {
     val patterns = LocalTimePatterns.current
+    // No start date here: the selector above states the span, a month's name or all time's "Since …".
     ChartCard(title = stringResource(R.string.scope_stats_title)) {
-        // Only meaningful under all time; a month scope's own start is the month, which the selector
-        // states directly above.
-        if (uiState.scope is ReportScope.AllTime) {
-            uiState.trackingStartDate?.let { start ->
-                StatsRow(stringResource(R.string.stat_tracking_since), TimeFormat.dateWithYear(start, patterns))
-            }
-        }
         StatsRow(
             stringResource(R.string.stat_tracked_days),
             pluralStringResource(R.plurals.days_count, uiState.totalDays, uiState.totalDays),
@@ -103,11 +99,12 @@ internal fun DailyHoursCard(uiState: ReportsUiState) {
 
     ChartCard(
         title = stringResource(R.string.chart_daily_hours_title),
-        // The dashed line needs naming somewhere; the subtitle keeps it out of the date axis. It
-        // states the span actually plotted rather than a hard-coded window: a month scope draws that
-        // month's days, and only all time falls back to the trailing thirty.
+        // The subtitle states the span actually plotted rather than a hard-coded window: a month scope
+        // draws that month's days, and only all time falls back to the trailing thirty. It names the
+        // dashed line too, keeping that out of the date axis, but only while there is one: an average
+        // of zero draws no line, and a key to a line that is not there sends the eye looking for it.
         subtitle = pluralStringResource(
-            R.plurals.chart_daily_hours_subtitle,
+            if (average > 0f) R.plurals.chart_daily_hours_subtitle else R.plurals.days_count,
             uiState.dailySeries.size,
             uiState.dailySeries.size,
         ),
@@ -117,6 +114,7 @@ internal fun DailyHoursCard(uiState: ReportsUiState) {
             referenceValue = average,
             lineColor = SparkTheme.colors.main,
             referenceColor = SparkTheme.colors.outline,
+            baselineColor = SparkTheme.colors.outline.copy(alpha = DIVIDER_ALPHA),
             // States the window and nothing else. No superlative here: naming the window's longest
             // day ranks one of the user's days against the others, which nothing in the app does.
             contentDescription = pluralStringResource(
@@ -126,18 +124,19 @@ internal fun DailyHoursCard(uiState: ReportsUiState) {
             ),
             modifier = Modifier.fillMaxWidth().height(140.dp),
         )
-        Spacer(Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            AxisLabel(
-                uiState.dailySeries.firstOrNull()?.date?.let {
-                    TimeFormat.axisDay(it.toJavaLocalDate(), patterns)
-                }.orEmpty(),
-            )
-            AxisLabel(
-                uiState.dailySeries.lastOrNull()?.date?.let {
-                    TimeFormat.axisDay(it.toJavaLocalDate(), patterns)
-                }.orEmpty(),
-            )
+        Spacer(Modifier.height(Spacing.S))
+        val axisDay = { point: DayPoint -> TimeFormat.axisDay(point.date.toJavaLocalDate(), patterns) }
+        if (uiState.dailySeries.size == 1) {
+            // One day is drawn as one centred dot, so it takes one centred label rather than the
+            // same date printed at both ends of an axis that has no span.
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                AxisLabel(axisDay(uiState.dailySeries.single()))
+            }
+        } else {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                AxisLabel(uiState.dailySeries.firstOrNull()?.let(axisDay).orEmpty())
+                AxisLabel(uiState.dailySeries.lastOrNull()?.let(axisDay).orEmpty())
+            }
         }
     }
 }
@@ -191,11 +190,11 @@ internal fun MonthlyHoursCard(uiState: ReportsUiState) {
         BarChart(
             values = hours,
             barColor = SparkTheme.colors.main,
-            baselineColor = SparkTheme.colors.outline,
+            baselineColor = SparkTheme.colors.outline.copy(alpha = DIVIDER_ALPHA),
             contentDescription = stringResource(R.string.cd_monthly_chart, spoken),
             modifier = Modifier.fillMaxWidth().height(120.dp),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Spacing.S))
         if (uiState.monthlySeries.size <= MONTH_LABELS_UP_TO) {
             // Bars alone carry no scale, so at this width each one states its own total underneath.
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -304,8 +303,8 @@ private fun SplitRow(values: List<Int>, colors: List<Color>, labels: List<String
             emptyColor = SparkTheme.colors.outline,
             modifier = Modifier.size(DonutChartDefaults.size()),
         )
-        Spacer(Modifier.width(24.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.width(Spacing.Xl))
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.S)) {
             labels.forEachIndexed { index, label ->
                 LegendRow(colors[index], label, values[index])
             }

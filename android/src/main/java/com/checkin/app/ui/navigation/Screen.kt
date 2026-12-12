@@ -31,7 +31,6 @@ sealed class Screen(val route: String, val titleRes: Int) {
     data object History : Tab("history", R.string.nav_history, LeboncoinIcons.CalendarTextOutline)
     data object Reports : Tab("reports", R.string.nav_reports, LeboncoinIcons.GraphOutline)
     data object Settings : Tab("settings", R.string.nav_settings, LeboncoinIcons.GearOutline)
-    data object Privacy : Detail("privacy", R.string.nav_privacy, Settings)
     data object Licenses : Detail("licenses", R.string.nav_licenses, Settings)
     data object Habits : Detail("habits", R.string.nav_habits, Settings)
     data object HabitsArchived : Detail("habits_archived", R.string.habits_archived_section, Settings)
@@ -51,7 +50,6 @@ internal val allScreens: List<Screen> = listOf(
     Screen.Settings,
     Screen.Habits,
     Screen.HabitsArchived,
-    Screen.Privacy,
     Screen.Licenses,
 )
 
