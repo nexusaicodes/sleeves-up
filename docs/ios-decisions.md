@@ -98,7 +98,8 @@ without an error. So the plan never relies on the ceiling: the shared `NudgePlan
 a session's two-hourly reminders (`SessionSchedule.MAX_REMINDERS_PER_SESSION`) and fills the other
 52, half with first rings (at most 14 days ahead) and the rest with re-rings shared round-robin
 across the live ladders. Since an ignored ladder backs off (10, 20, 40, then 60 minutes), one
-habit gets 14 days of first rings and both today's and tomorrow's whole ladders, 44 requests in all;
+habit with a 10:00 reminder gets 14 days of first rings and both today's and tomorrow's whole
+ladders, 44 requests in all (from 05:50 on, both ladders always fit; an earlier minute is cut);
 five habits get five days each (25 first rings) and 27 re-rings, six or seven rings each today,
 reaching three hours or more past each first ring (`NudgePlanTest`).
 

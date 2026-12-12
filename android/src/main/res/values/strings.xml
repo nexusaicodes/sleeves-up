@@ -359,7 +359,7 @@
     <!-- The Rings again row's click action, spoken by TalkBack. -->
     <string name="snooze_length_change">Change snooze length</string>
     <string name="snooze_length_dialog_title">Snooze Length</string>
-    <string name="snooze_length_help">If you snooze a reminder, it rings again about this long after. Left alone or swiped away, it waits twice as long each time, up to an hour, until you check in, skip the day or the day ends.</string>
+    <string name="snooze_length_help">If you snooze a reminder, it rings again about this long after. Left alone or swiped away, it rings again about this long after, then waits twice as long each time, up to an hour, until you check in, skip the day or the day ends.</string>
     <plurals name="snooze_minutes">
         <item quantity="one">%d minute</item>
         <item quantity="other">%d minutes</item>

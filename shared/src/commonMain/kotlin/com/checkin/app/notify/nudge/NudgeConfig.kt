@@ -14,7 +14,8 @@ import com.checkin.app.util.MILLIS_PER_MINUTE
  * a user with four habits asked for four reminders, and a cap would decide on their behalf which
  * habits go unmentioned. Nor is there a gap between habits: no two active habits share a reminder
  * minute ([NudgeSchedule.clashFor]). A ring already due when an alarm is armed or a plan is made
- * comes one snooze length later, the same interval again, so nothing here sets a delay of its own.
+ * comes one snooze length later, whatever step its ladder's back-off has reached, so nothing here
+ * sets a delay of its own.
  */
 object NudgeConfig {
     /**

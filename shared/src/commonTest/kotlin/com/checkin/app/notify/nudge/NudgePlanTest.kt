@@ -91,6 +91,15 @@ class NudgePlanTest {
         assertNull(plan.truncatedAtMs)
     }
 
+    /** The figure the docs quote: from 05:50 one habit's two backed-off ladders and first rings all fit. */
+    @Test
+    fun `one habit's ladders fit whole from a 05 50 reminder and are cut before it`() {
+        val fits = ladders(ladderHabit(1, minuteOfDay = 5 * 60 + 50), now = jun15)
+        assertEquals(NudgePlan.BUDGET, fits.rings.size)
+        assertNull(fits.truncatedAtMs)
+        assertTrue(ladders(ladderHabit(1, minuteOfDay = 5 * 60 + 49), now = jun15).truncatedAtMs != null)
+    }
+
     @Test
     fun `ladder days ahead split the first ring share`() {
         val expected = mapOf(
