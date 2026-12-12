@@ -370,8 +370,6 @@
     <string name="nav_habits">Habits</string>
     <string name="habits_section">Habits</string>
     <string name="habits_manage">Manage habits</string>
-    <!-- Under Settings' Manage habits row while a session runs, which locks it. -->
-    <string name="habits_manage_locked">Check out of %1$s first</string>
     <string name="habits_archived_section">Archived</string>
     <string name="habits_archived_note">Archived habits keep their records and send no reminders.</string>
     <!-- Under the Habits screen's Archived row: how many habits are archived, beside no habit's name. -->

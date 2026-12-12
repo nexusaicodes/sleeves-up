@@ -166,7 +166,7 @@ and the reasons for the defaults and file-timestamp reads.
   the tour before it held the widget page meets that page once, alone, when `FirstRun.widgetPageOwed`
   says so (two days holding a session of the shown habit, no widget placed), decided as the app comes
   to the front; a start that finds the widget placed ends the question.
-- **`Settings/`**: the Settings tab. The Habits link is locked while a session runs. Support holds
+- **`Settings/`**: the Settings tab. The Habits link is locked while a session runs (a lock, the reason read to VoiceOver). Support holds
   a feedback email the user reads before sending (`Feedback`; with no mail app the address is
   copied). About states the version and the developer, and links to the privacy policy and the
   licences (`LicensesView`: GRDB, the Kotlin standard library, kotlinx-datetime,

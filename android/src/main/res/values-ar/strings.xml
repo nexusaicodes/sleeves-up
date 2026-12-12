@@ -262,7 +262,6 @@
     <string name="nav_habits">العادات</string>
     <string name="habits_section">العادات</string>
     <string name="habits_manage">إدارة العادات</string>
-    <string name="habits_manage_locked">سجّل انصرافك من %1$s أولًا</string>
     <string name="habits_archived_section">المؤرشفة</string>
     <string name="habits_archived_note">تحتفظ العادات المؤرشفة بسجلّاتها ولا ترسل أي تذكيرات.</string>
     <plurals name="habits_archived_count">
