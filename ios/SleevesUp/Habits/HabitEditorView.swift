@@ -153,7 +153,7 @@ struct HabitEditorView: View {
                 Section {
                     ReminderFields(
                         on: $reminderOn, minute: $reminderMinute, snoozeMinutes: $snoozeMinutes,
-                        minuteProblem: minuteProblem(reminderMinute), problemInline: false
+                        minuteProblem: minuteProblem(reminderMinute)
                     )
                 } footer: {
                     // A taken time sits below the group on paper, where vermilion keeps 4.5:1.

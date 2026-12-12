@@ -4,9 +4,10 @@ import SwiftUI
 /// A habit's reminder as its editor and the naming step set it: on or off (iOS only, rule 1), the
 /// time it comes around, any minute of the day, and, in the editor, the snooze length its re-rings keep.
 /// `minuteProblem` names another habit already holding the time; while there is one the time stays
-/// shown, reminders on or off, since a habit with its reminders off still holds its minute. In the
-/// editor's grouped list the problem is drawn below the group on paper by the caller
-/// (`problemInline` false), where vermilion keeps 4.5:1, and read with the time.
+/// shown, reminders on or off, since a habit with its reminders off still holds its minute. It is
+/// read with the time. The naming step's time is one centred row, "Around" beside the picker as
+/// Android's time button, the problem centred 4 under it; in the editor's grouped list the problem is
+/// drawn below the group on paper by the caller, where vermilion keeps 4.5:1.
 struct ReminderFields: View {
 
     @Binding var on: Bool
@@ -16,22 +17,19 @@ struct ReminderFields: View {
     var showsToggle = true
     var showsSnooze = true
     var minuteProblem: String?
-    /// Whether the problem is drawn here, under the time, or by the caller below the group.
-    var problemInline = true
 
     var body: some View {
         // Brass, not the app-wide ink tint: on the dark theme ink is cream, which swallows the white knob.
         if showsToggle {
-            Toggle(isOn: $on) { rowLabel("Reminders", icon: "bell") }.tint(Palette.brass)
+            Toggle(isOn: $on) { SettingsLabel("Reminders", icon: "bell") }.tint(Palette.brass)
         }
-        if on || !showsToggle || minuteProblem != nil {
+        if !showsToggle {
+            centredTime
+        } else if on || minuteProblem != nil {
             DatePicker(selection: time, displayedComponents: .hourAndMinute) {
-                rowLabel("Around", icon: "clock")
+                SettingsLabel("Around", icon: "clock")
             }
-            .accessibilityHint(problemInline ? "" : minuteProblem ?? "")
-            if problemInline, let minuteProblem {
-                Text(minuteProblem).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
-            }
+            .accessibilityHint(minuteProblem ?? "")
         }
         if on && showsSnooze {
             // A menu rather than a menu-style picker, whose value the system draws at 17: the value
@@ -56,16 +54,32 @@ struct ReminderFields: View {
                 .accessibilityLabel(String(app: "Rings again"))
                 .accessibilityValue(ReminderText.ringsAgainChoice(snoozeMinutes))
             } label: {
-                rowLabel("Rings again", icon: "clock.arrow.circlepath")
+                SettingsLabel("Rings again", icon: "clock.arrow.circlepath")
             }
         }
     }
 
-    /// A row's label, led by its icon in the editor (Android's `ClockOutline` and `ClockArrow`); the
-    /// naming step's single time row has none.
-    @ViewBuilder
-    private func rowLabel(_ title: LocalizedStringKey, icon: String) -> some View {
-        if showsToggle { SettingsLabel(title, icon: icon) } else { Text(title) }
+    /// The naming step's time: "Around" and the picker side by side, centred, and a taken time
+    /// centred under them.
+    private var centredTime: some View {
+        VStack(spacing: Spacing.xs) {
+            HStack(spacing: Spacing.s) {
+                Text("Around").accessibilityHidden(true)
+                DatePicker("Around", selection: time, displayedComponents: .hourAndMinute)
+                    .labelsHidden()
+                    .accessibilityHint(minuteProblem ?? "")
+            }
+            .font(AppFont.bodyMedium)
+            .foregroundStyle(Palette.ink)
+            if let minuteProblem {
+                Text(minuteProblem)
+                    .font(AppFont.bodySmall)
+                    .foregroundStyle(Palette.vermilion)
+                    .multilineTextAlignment(.center)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var time: Binding<Date> {

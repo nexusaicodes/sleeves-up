@@ -186,7 +186,7 @@ and the reasons for the defaults and file-timestamp reads.
   Archive at the start, in ink, and Save at the end (Cancel stays in the toolbar). While the
   habit holds the open session or is the last active one, a tap on Archive archives nothing
   and shows the reason just above the row; and the first-run naming step,
-  which sets the time too. A time another active habit
+  which sets the time too, in one centred row as Android's time button. A time another active habit
   holds is named under the picker and refused at Save; a new habit opens on the nearest free time
   to 10:00, and a habit restored onto a minute taken meanwhile moves to the nearest free time first,
   with a toast saying so. Rows state each habit's reminder time and nothing else.

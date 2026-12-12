@@ -653,17 +653,6 @@
         }
       }
     },
-    "A reminder comes around then on days you haven't checked in yet, and rings again until you check in or skip the day." : {
-      "comment" : "The naming step, under the reminder time.",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يصلك تذكير قرابة ذلك الوقت في الأيام التي لم تسجّل فيها حضورك بعد، ويرنّ مجددًا حتى تسجّل حضورك أو تتخطّى اليوم."
-          }
-        }
-      }
-    },
     "A short check-in today is a full day in the record." : {
       "comment" : "Habit reminder body returning.b12 (Android nudge_returning_body_12).",
       "extractionState" : "manual",
