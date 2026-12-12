@@ -719,6 +719,28 @@
         }
       }
     },
+    "Add Widget" : {
+      "comment" : "The title of the sheet the widget page's Add widget opens, naming iOS's own Add Widget control.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة أداة"
+          }
+        }
+      }
+    },
+    "Add widget" : {
+      "comment" : "The widget page's button, opening the steps for placing the widget.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة أداة"
+          }
+        }
+      }
+    },
     "Afternoon" : {
       "localizations" : {
         "ar" : {

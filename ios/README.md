@@ -159,8 +159,8 @@ and the reasons for the defaults and file-timestamp reads.
   charts from the shared `ChartGeometry`, as Android's are drawn. The last card exports the
   screen's window and opens the share sheet.
 - **`Welcome/`**: first run, ordered by the shared `FirstRun.step`: the four-page welcome tour
-  (Android's copy; the widget page says how to place the widget, since iOS gives an app no way to
-  add one), then the naming step, then the notification ask over the app. `SeenPrompts` keeps
+  (Android's copy; the widget page's Add widget opens the steps for placing it, since iOS gives an app no
+  way to add one), then the naming step, then the notification ask over the app. `SeenPrompts` keeps
   Android's `welcome_seen`, `notifications_asked` and `widget_page_seen` (`habits_swipe_hint_seen`
   is retired and never reused). An install that finished
   the tour before it held the widget page meets that page once, alone, when `FirstRun.widgetPageOwed`
