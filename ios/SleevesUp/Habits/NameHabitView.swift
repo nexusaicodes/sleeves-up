@@ -30,7 +30,7 @@ struct NameHabitView: View {
             VStack(spacing: 0) {
                 Spacer()
                 HabitExampleIcon(example: example)
-                Text("What are you showing up for?")
+                Text("Let's begin")
                     .font(AppFont.headlineSmall)
                     .foregroundStyle(Palette.ink)
                     .multilineTextAlignment(.center)
@@ -83,7 +83,7 @@ struct NameHabitView: View {
             switch try habits.rename(habit.id, to: name) {
             case .saved: failure = nil
             case .rejected(let problem): refused = problem
-            case .missing: failure = HabitText.missing
+            case .missing: failure = HabitText.saveFailed
             }
         } catch {
             failure = HabitText.saveFailed

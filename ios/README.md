@@ -10,9 +10,9 @@ shown habit's check-in and check-out, each through the presence gate, the open s
 its sessions today, and the close of a forgotten session at its own midnight; and History, the
 shown habit's month calendar and the sessions of a tapped day; and Reports, every figure and chart
 for one month or all time, exported as CSV through the share sheet; and the open session's "Still
-checked in?" reminders, whose Check Out action opens the gate; and each habit's reminder ladder,
-a first ring at its time and a ring again every snooze length until a check-in, Skip today or
-midnight, with Check In, Snooze and Skip today on the reminder, planned ahead, timed, snoozed and
+checked in?" reminders, whose Dismiss clears one and whose Check Out action opens the gate; and
+each habit's reminder ladder, a first ring at its time and then rings again from one snooze length
+on, less often while left alone, until a check-in, Skip today or midnight, with Check In, Snooze and Skip today on the reminder, planned ahead, timed, snoozed and
 switched per habit, and replanned by background refresh while the app is not opened; and the open session's Live Activity on the Lock Screen and in the Dynamic Island,
 whose Check Out opens the gate; and the home-screen widget, which opens the gate or the habit
 picker; and Settings, with the Habits link and About (version, what the app collects, the privacy

@@ -4,8 +4,8 @@ import XCTest
 
 /// How a response to a notification is routed: a habit ring's tap and Check In open the gate, its
 /// Snooze snoozes and its Skip today skips, each only with the ring's day; the
-/// session reminder checks out; anything else asks for nothing. And the habit category those actions
-/// come from.
+/// session reminder checks out and its Dismiss asks for nothing, as anything else does. And the two
+/// categories those actions come from.
 final class NotificationResponseRouteTests: XCTestCase {
 
     private func route(_ action: String, dateKey: String? = "2026-06-15", uuid: String? = "a") -> NotificationResponseRoute? {
@@ -40,9 +40,24 @@ final class NotificationResponseRouteTests: XCTestCase {
                 .checkOut
             )
         }
-        XCTAssertNil(NotificationResponseRoute.route(
-            category: NotificationKinds.sessionReminder, action: UNNotificationDismissActionIdentifier, habitUuid: nil, dateKey: nil
-        ))
+        for action in [UNNotificationDismissActionIdentifier, NotificationKinds.dismissAction] {
+            XCTAssertNil(NotificationResponseRoute.route(
+                category: NotificationKinds.sessionReminder, action: action, habitUuid: nil, dateKey: nil
+            ))
+        }
+    }
+
+    func testTheSessionCategoryHasDismissThenCheckOut() throws {
+        let category = try XCTUnwrap(NotificationKinds.categories().first { $0.identifier == NotificationKinds.sessionReminder })
+        XCTAssertEqual(category.actions.map(\.identifier), [NotificationKinds.dismissAction, NotificationKinds.checkOutAction])
+        XCTAssertEqual(category.actions.map(\.title), ["Dismiss", "Check Out"])
+        XCTAssertEqual(category.actions[0].options, [], "Dismiss runs in the background, unlocked or not")
+        XCTAssertEqual(category.actions[1].options, [.foreground], "Check Out opens the gate")
+        // The frozen identifiers a delivered reminder carries across an update.
+        XCTAssertEqual(
+            [NotificationKinds.dismissAction, NotificationKinds.checkOutAction, NotificationKinds.sessionReminder],
+            ["DISMISS", "CHECK_OUT", "SESSION_REMINDER"]
+        )
     }
 
     func testAMissingUuidAsksForNothing() {

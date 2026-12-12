@@ -23,6 +23,15 @@ sealed interface NotificationAction {
      */
     data class Respond(override val iconRes: Int, override val label: String, val response: NudgeResponse) :
         NotificationAction
+
+    /**
+     * Takes the notification out of the tray and does nothing else, through
+     * [NotificationDismissReceiver]: the session reminder's Dismiss. No icon, since the platform's
+     * notification templates draw an action as its label alone.
+     */
+    data class Dismiss(override val label: String) : NotificationAction {
+        override val iconRes: Int = 0
+    }
 }
 
 /** A notification to post. Presentation only — the decision to send lives in the caller's rules. */

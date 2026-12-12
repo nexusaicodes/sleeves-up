@@ -87,6 +87,17 @@
             </intent-filter>
         </receiver>
 
+        <!-- A notification's Dismiss button: takes that notification out of the tray and nothing
+             else. Not exported: only the app's own PendingIntents send it. -->
+        <receiver
+            android:name=".notify.NotificationDismissReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.checkin.app.NOTIFICATION_DISMISS" />
+            </intent-filter>
+        </receiver>
+
         <!-- Each habit's reminder: its first ring and every re-ring. Its own receiver rather than a
              third action on the session one: notify/nudge/ is structurally isolated from service/,
              and it only reads another habit's open session, for the hold, never writes one. Not

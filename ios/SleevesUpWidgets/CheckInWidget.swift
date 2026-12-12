@@ -17,7 +17,7 @@ struct CheckInWidget: Widget {
                 .environment(\.locale, AppLocale.current)
         }
         .configurationDisplayName(Text(verbatim: "Sleeves Up"))
-        .description("Check in from your home screen")
+        .description("Check in or check out from your home screen")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

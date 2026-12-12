@@ -221,7 +221,7 @@ struct HabitEditorView: View {
             onSaved(reminderOn, reminderMinute, snoozeMinutes)
             dismiss()
         case .rejected(let problem): refused = problem
-        case .missing: failure = HabitText.missing
+        case .missing: failure = HabitText.saveFailed
         case nil: failure = HabitText.saveFailed
         }
     }

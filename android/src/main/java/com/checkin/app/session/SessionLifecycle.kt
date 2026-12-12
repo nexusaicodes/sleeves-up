@@ -280,6 +280,8 @@ class SessionLifecycle(
         title = strings.get(R.string.reminder_title),
         body = strings.get(R.string.reminder_text),
         actions = listOf(
+            // Dismiss only clears the tray; the next reminder is already armed and still comes.
+            NotificationAction.Dismiss(label = strings.get(R.string.notification_action_dismiss)),
             // Check-out from here runs the root gate exactly like the timer notification's action —
             // an ordinary check-out is still never un-gated. Only the day boundary is.
             NotificationAction.Launch(

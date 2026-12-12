@@ -20,8 +20,8 @@ enum NotificationResponseRoute: Equatable {
     /// A habit's ring, for the day `dateKey` names (nil on a ring planned before the ladder).
     case habit(uuid: String, dateKey: String?, Kind)
 
-    /// The response's meaning, or nil when it asks for nothing, as a dismissal does (the category
-    /// asks for none, and a Clear is a ring left alone). A Snooze or Skip today on a ring carrying no
+    /// The response's meaning, or nil when it asks for nothing: the session reminder's Dismiss, or
+    /// a dismissal (no category asks for one, and a Clear is a ring left alone). A Snooze or Skip today on a ring carrying no
     /// day records nothing: it cannot say which day it was for, so recording it
     /// could move or end today's ladder. Its tap or Check In still opens the gate.
     static func route(category: String, action: String, habitUuid: String?, dateKey: String?) -> NotificationResponseRoute? {

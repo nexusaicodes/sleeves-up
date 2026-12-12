@@ -19,7 +19,7 @@ struct WelcomePage: Identifiable {
             id: 2,
             symbol: "square.grid.2x2",
             title: String(app: "On your home screen"),
-            body: String(app: "Add the widget to check in or out without opening the app first. The same presence check runs."),
+            body: String(app: "Add the widget to check in or check out without opening the app first. The same presence check runs."),
             widgetSteps: String(app: "Touch and hold an empty part of your Home Screen, tap Edit, then Add Widget.")
         )
     }

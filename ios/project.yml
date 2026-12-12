@@ -68,7 +68,7 @@ targets:
           UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         # Says what happens and nothing more, as Android's camera disclosure does. Both reasons are
         # translated in SleevesUp/InfoPlist.xcstrings, which must keep the same English.
-        INFOPLIST_KEY_NSCameraUsageDescription: The front camera checks you're here when you check in or out.
+        INFOPLIST_KEY_NSCameraUsageDescription: The front camera checks you're here when you check in or check out.
         INFOPLIST_KEY_NSFaceIDUsageDescription: Face ID confirms it's you when the camera can't.
         # No encryption of the app's own (the record is under the system's file protection, which is
         # exempt), so an upload skips App Store Connect's export compliance question.

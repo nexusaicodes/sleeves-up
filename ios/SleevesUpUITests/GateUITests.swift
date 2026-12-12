@@ -53,7 +53,7 @@ final class GateUITests: XCTestCase {
         let app = try launchBetweenSessions()
         action(app, "Check In").tap()
 
-        XCTAssertTrue(app.staticTexts["This camera can't check for a face. Use device unlock instead."]
+        XCTAssertTrue(app.staticTexts["This camera is unsupported. Use device unlock instead."]
             .waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Use device unlock"].exists)
         attach(app, "gate")
@@ -149,7 +149,7 @@ final class GateUITests: XCTestCase {
         XCTAssertTrue(archive.waitForExistence(timeout: 5))
         XCTAssertTrue(archive.isHittable, "Archive sits in the bottom row, beside Save")
         archive.tap()
-        XCTAssertTrue(app.staticTexts["\(name) archived. Its record is kept."].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Archived \(name)"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["archivedHabits"].exists, "the Archived row leads to the archived habits")
         attach(app, "archived")
 
@@ -289,7 +289,7 @@ final class GateUITests: XCTestCase {
 
     @MainActor
     private func nameTheSeedHabitIfAsked(_ app: XCUIApplication) {
-        guard app.staticTexts["What are you showing up for?"].waitForExistence(timeout: 3) else { return }
+        guard app.staticTexts["Let's begin"].waitForExistence(timeout: 3) else { return }
         let field = app.textFields["Habit name"]
         field.tap()
         field.typeText("Gym\n")
