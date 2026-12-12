@@ -40,15 +40,7 @@ private struct HabitSwitcher: ViewModifier {
                 open = false
                 manage()
             }
-            .safeAreaInset(edge: .bottom) {
-                if let notice {
-                    Toast(text: notice)
-                        .task(id: notice) {
-                            try? await Task.sleep(for: .seconds(4))
-                            self.notice = nil
-                        }
-                }
-            }
+            .toast($notice)
     }
 
     private var runningHabit: HabitRow? { habits.active.first { $0.id == habits.runningHabitId } }

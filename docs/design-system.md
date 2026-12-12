@@ -130,6 +130,7 @@ One scale, named once. A new alpha is a question for the owner, not a literal.
 | `pressed` | 0.80 | Spark's ripple | `Opacity.pressed` | iOS's pressed button; Android takes Spark's own feedback |
 | `widgetRest` | 0.40 | `widget_mark_rest` | `Palette.widgetRestAlpha` | The widget's mark at rest: 2.25:1 / 3.24:1, acceptable only because the label carries the meaning |
 | `lookingBrackets` | 0.75 | `LOOKING_ALPHA` | `Opacity.lookingBrackets` | The viewfinder's cream brackets while the gate looks |
+| `snackbar` | 0.92 | `SNACKBAR_ALPHA` (`Color.kt`) | `Opacity.snackbar` | The snackbar's ink card over the content |
 
 ### Camera overlay
 
@@ -176,7 +177,7 @@ A 4-point scale. Three values sit off it, each with one job.
 |---|---|---|---|
 | 2 | `Spacing.Xxs` | `Spacing.xxs` | The calendar (a cell's inset, the gap above today's marker) and the gap between a `RowGroup`'s tiles |
 | 4 | `Spacing.Xs` | `Spacing.xs` | Tight gaps: a label under a figure, between dots |
-| 8 | `Spacing.S` | `Spacing.s` | A screen's bottom inset; a caption's gap; an icon or dot beside its label |
+| 8 | `Spacing.S` | `Spacing.s` | A screen's bottom inset; a caption's gap; an icon or dot beside its label; the snackbar's gap below the top bar |
 | 12 | `Spacing.M` | `Spacing.m` | A card's content gap; the gauge-to-readout gap; an icon beside a title; a row's leading icon beside its label; a one-line tappable row's vertical padding when it leads with a 24 icon; a dialog choice's radio beside its label; a snackbar's vertical padding |
 | 14 | `ROW_VERTICAL_PADDING` | — (rows come from `List`) | **A tappable row's vertical padding only**: one line of body text makes the row exactly 48. A one-line row leading with a 24 icon takes 12 instead (24 + 2 × 12 = 48), so one-line rows with and without an icon are the same height; a row with a value beneath its label is taller than the icon and keeps 14 |
 | 16 | `Spacing.L` | `Spacing.l` | A card's padding; the gap between a screen's sections; a screen's top inset (the Check-In screen's date row included); a snackbar's horizontal padding; the gate card's distance above the navigation bar's inset, and the dismiss control's below the status bar's |
@@ -246,7 +247,7 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 |---|---|---|---|
 | `quick` | 200ms | Linear | The navigation fade |
 | `follow` | 200ms | FastOutSlowIn | The viewfinder following a face |
-| `expand` | 200ms | FastOutSlowIn | A list or section opening and closing: the Check-In screen's sessions |
+| `expand` | 200ms | FastOutSlowIn | A list or section opening and closing: the Check-In screen's sessions; the snackbar sliding down and back up |
 | `crossfade` | 400ms | FastOutSlowIn | Placeholder and example crossfades; the widget's cycling names, as two halves: the old name out over the first 200 (`widget_name_out`), the new one in over the second (`widget_name_in`), so two names never overlap |
 | Gate | `BRASS_MS` 100, `LOCK_MS` 250, `HOLD_MS` 300, `MIN_LOOKING_MS` 600 | FastOutSlowIn | Shared `PresenceCheckRules`; both apps read them |
 | Mark settle | `CELL_MS` 260 a cell, about 680 in all | Linear, `EaseOutBack` on the last cell | `BrandGridMotion`; also the splash's settle (`FADE_MS` 220) |
@@ -254,9 +255,10 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 | Wave | 3,000ms a pass | Linear | The running gauge (`WAVE_MS`) |
 | Pulse | 600ms cycle, 200ms stagger | FastOutSlowIn | The ongoing row |
 | Colour swap | the platform's default spring | spring | The Check-In button between start and stop |
+| `snackbarHold` | 4,000ms; 10,000ms with an action (the update's Restart) | none | How long a snackbar stays: `SNACKBAR_SHORT_MS` / `SNACKBAR_LONG_MS` (`DesignTokens.kt`), lengthened on Android by the system's accessibility timeout; iOS `Toast.hold` |
 
 - **FastOutSlowIn is `cubic-bezier(0.4, 0, 0.2, 1)`**: Compose's `FastOutSlowInEasing`, SwiftUI's `.timingCurve(0.4, 0, 0.2, 1, duration:)`. Linear is for loops and settles; FastOutSlowIn for a change of state.
-- **Every animation honours the setting**: `animationsEnabled()` on Android (including finite ones: the navigation fade, the Check-In colour swap, `AnimatedVisibility`), Reduce Motion on iOS (including `withAnimation` and `phaseAnimator`, which stops rather than cycling unseen). With it off, each stage is drawn at rest.
+- **Every animation honours the setting**: `animationsEnabled()` on Android (including finite ones: the navigation fade, the Check-In colour swap, `AnimatedVisibility`), Reduce Motion on iOS (including `withAnimation` and `phaseAnimator`, which stops rather than cycling unseen). With it off, each stage is drawn at rest. A slide becomes a fade under Reduce Motion (a fade is not motion); with Android's animations off the same fade has no duration, so it is drawn at rest.
 
 ## Components
 
@@ -268,7 +270,7 @@ Shared surfaces (Android; iOS's form follows each row where it differs):
 |---|---|---|
 | Card (`SectionCard`, `ChartCard`) | Spark's `Card.Flat` on `backgroundVariant` | `large` corners (16), 16 padding (the bottom trimmed by `endsWithTarget`, under Spacing); the title in `titleMedium` and **ink** (`onSurface`), an optional subtitle in `caption` and `onBackgroundVariant`, 12 below the heading (16 in a chart card); the body inherits the card's muted `onBackgroundVariant`. A figure is ink and its label muted: a stat's value and a legend's count are ink, and a legend's counts end at one edge in tabular figures, one column |
 | Dialog (`ChoiceDialog`, `ReminderTimePicker`) | Spark's `AlertDialog` | On `surface`, `large` corners (16), the title in `headlineSmall` **start-aligned** (Material's dialog idiom; a sheet's title is centred), text in ink with a caption muted; each choice a 48 row, Spark's radio 12 before its label in `body2` |
-| Snackbar (`AppSnackbar`) | Spark's `Surface` in the scaffold's `SnackbarHost` | The page's inverse: `surfaceInverse` fill, `onSurfaceInverse` text, `large` corners, no border, icon or elevation; 20 from the screen's sides and 8 above the bottom bar, the message in `body2` 16 in from the sides and 12 from top and bottom; an action is a `Button.Ghost` in the inverse colours at the end. iOS: `Toast` |
+| Snackbar (`AppSnackbar`) | Spark's `Surface` in the scaffold's `TopSnackbarHost` | An overlay 8 below the top bar, over the content and never moving it; the page's inverse: `surfaceInverse` at `snackbar` with `onSurfaceInverse` text, `large` corners, no border, icon or elevation; 20 from the screen's sides, the message in `body2` 16 in from the sides and 12 from top and bottom; an action is a `Button.Ghost` in the inverse colours at the end. Slides down and back up over `expand` (a fade with animations off or under Reduce Motion), holds for `snackbarHold`, and a swipe up past half its height dismisses it; announced (a TalkBack live region with a dismiss action; a VoiceOver announcement). iOS: `Toast` through `.toast(_:)`, under the navigation bar on every screen |
 | Month stepper (`MonthStepper`) | Two `AppIconButton` arrows around a `monthTitle` label, 48 tall | The label centred, up to two lines; a disabled arrow keeps its slot. Under Reports' all time the arrows are hidden (drawn at 0, inert and hidden from a screen reader) in the same 48 row, and the label is the span, "Since" the record's first day in `dateWithYear` ("All time" while the record holds none) |
 | History's day slot | Below the calendar | Nothing selected: an `EmptyState`. A selected day, with or without sessions: its date in `titleMedium`, start-aligned, over its summary in `caption` and `onBackgroundVariant` and the session ledger, or over one `body2` line in `onBackgroundVariant` saying it holds none |
 | Charts (`LineChart`, `BarChart`) | Hand-drawn `Canvas` | Both stand on a `hairline` baseline in `outline` at `divider`. Bars round their top corners only (`extraSmall`), feet square on the baseline. The daily chart labels its axis with the first and last day, or one centred day when it plots one; its subtitle names the dashed average line only when there is one (an average of zero draws none) |
@@ -341,6 +343,7 @@ Deliberate, and the only ones:
 | The gate's outlined fallback border (`outline`, night) on `overlayPanel` | 3.45 | same | 3 |
 | Widget mark at rest (`widgetRest`) on paper | 2.25 | 3.24 | none: the label carries it |
 | `notification_accent` on a white shade | 5.88 | system-adjusted | 3 |
+| Snackbar text on its card (`snackbar`, 0.92) over paper / paper-200 / white | 9.30 / 9.41 / 9.01 | 11.92 / 12.02 (over night paper / paper-200) | 4.5 |
 
 **One known miss: vermilion as small text on paper-200 in dark (4.31:1).** Every red text sits on paper (the page or a dialog) or on the gate's overlay, never on a card. Keep error text off `backgroundVariant` surfaces. If one ever needs it, lift the dark error to `#e66649` (vermilion moved 10% toward cream: 4.73:1 there) rather than move mudda's vermilion.
 

@@ -95,7 +95,7 @@ and the reasons for the defaults and file-timestamp reads.
   `project.yml` and registered in `UIAppFonts`. `BrandMark` draws the mark from the shared
   `BrandGridMotion`, still, settling or pulsing (the Check-In gauge), and honours Reduce Motion.
   `AppButtonStyle` is the primary (ink), secondary (brass), tertiary (outlined) and ghost set, and
-  `Toast` the snackbar (the page's inverse), `MonthArrow` the month steppers' arrow (with
+  `Toast` and `.toast(_:)` the snackbar (the page's inverse at `Opacity.snackbar`, sliding down under the navigation bar), `MonthArrow` the month steppers' arrow (with
   `hiddenArrow` for Reports' all time), `EmptyState` the inline empty state (History's day slot,
   an empty Reports scope), `fitsSheetToContent()` a sheet opening at its content's height (the
   switcher's and the editor's). `Habits/HabitExample` is the cycling habit example the tour's

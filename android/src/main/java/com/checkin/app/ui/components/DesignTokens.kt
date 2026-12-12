@@ -87,3 +87,9 @@ const val EXPAND_MS = 200
 
 /** `crossfade`: a placeholder's or an example's crossfade, FastOutSlowIn (Compose's `tween` default). */
 const val CROSSFADE_MS = 400
+
+/** `snackbarHold`: how long a snackbar stays, before the system's accessibility timeout lengthens it. */
+const val SNACKBAR_SHORT_MS = 4_000L
+
+/** `snackbarHold` with an action (the update's Restart), which needs time to be reached. */
+const val SNACKBAR_LONG_MS = 10_000L

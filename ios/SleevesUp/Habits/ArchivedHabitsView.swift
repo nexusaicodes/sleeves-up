@@ -34,15 +34,7 @@ struct ArchivedHabitsView: View {
         }
         .screenBackground()
         .navigationTitle("Archived")
-        .safeAreaInset(edge: .bottom) {
-            if let notice {
-                Toast(text: notice)
-                    .task(id: notice) {
-                        try? await Task.sleep(for: .seconds(4))
-                        self.notice = nil
-                    }
-            }
-        }
+        .toast($notice)
         .onChange(of: habits.archived.isEmpty) { _, empty in
             if empty { dismiss() }
         }

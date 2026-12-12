@@ -18,6 +18,8 @@ enum Opacity {
     static let chartFill = 0.16
     /// The viewfinder's cream brackets while the gate looks.
     static let lookingBrackets = 0.75
+    /// The toast's ink card over the content: paper text keeps over 9:1 on any page beneath.
+    static let snackbar = 0.92
 
     // Night paper over the camera preview, at one of three strengths.
 
