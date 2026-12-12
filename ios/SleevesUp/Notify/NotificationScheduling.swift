@@ -32,8 +32,8 @@ enum NotificationKinds {
     /// The session reminder's action, which opens the app on the presence gate for a check-out.
     static let checkOutAction = "CHECK_OUT"
     /// A habit's reminder: one ring of its day's ladder (iOS rule 7), whose tap or Check In opens
-    /// the presence gate for a check-in to that habit, and whose Snooze, Skip today and explicit
-    /// Clear are answered in the background.
+    /// the presence gate for a check-in to that habit, and whose Snooze and Skip today are
+    /// answered in the background.
     static let habitReminder = "HABIT_REMINDER"
     /// The habit reminder's `userInfo` key holding the habit's uuid.
     static let habitUuidKey = "habitUuid"
@@ -64,11 +64,9 @@ enum NotificationKinds {
         ]
         return [
             UNNotificationCategory(identifier: sessionReminder, actions: [checkOut], intentIdentifiers: []),
-            // `customDismissAction` reports an explicit Clear, which counts as a snooze.
-            UNNotificationCategory(
-                identifier: habitReminder, actions: habitActions, intentIdentifiers: [],
-                options: [.customDismissAction]
-            ),
+            // No `customDismissAction`: a Clear runs no code, so the ladder reads it as a ring left
+            // alone and keeps backing off.
+            UNNotificationCategory(identifier: habitReminder, actions: habitActions, intentIdentifiers: []),
         ]
     }
 }

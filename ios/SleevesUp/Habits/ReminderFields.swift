@@ -115,8 +115,10 @@ enum ReminderText {
     /// the record, so a plural rather than `SessionText`.
     static func snoozeChoice(_ minutes: Int) -> String { String(app: "\(minutes) minutes") }
 
-    /// A snooze length as the editor's Rings again value ("About every 10 minutes"), as Android's row.
-    static func ringsAgainChoice(_ minutes: Int) -> String { String(app: "About every \(snoozeChoice(minutes))") }
+    /// A snooze length as the editor's Rings again value ("After 10 minutes, then less often"), as Android's row.
+    static func ringsAgainChoice(_ minutes: Int) -> String {
+        String(app: "After \(snoozeChoice(minutes)), then less often")
+    }
 
     /// Under the time when another habit in `active` other than `habitUuid` already holds `minute`
     /// (reminders-off habits included), naming the holder when it has a name; nil when it is free.

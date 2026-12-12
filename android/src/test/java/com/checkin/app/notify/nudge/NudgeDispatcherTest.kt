@@ -200,7 +200,7 @@ class NudgeDispatcherTest {
      * carrying its day, so the dismissal that timeout sends can be told apart.
      */
     @Test
-    fun `the posted spec carries the actions the delete snooze and a timeout to midnight`() = runTest {
+    fun `the posted spec carries the actions and a timeout to midnight`() = runTest {
         dispatcher().runOnce()
 
         val spec = notifier.shown.single()
@@ -220,24 +220,26 @@ class NudgeDispatcherTest {
             ),
             spec.actions,
         )
-        assertEquals(NudgeResponse.SNOOZE, spec.deleteResponse)
         assertEquals(at(0, date = today.plusDays(1)) - triggerHour, spec.timeoutAfterMs)
         assertEquals(todayKey, spec.responseDay)
         assertEquals(NotificationCompat.CATEGORY_REMINDER, spec.category)
         assertFalse(spec.silent)
     }
 
-    /** A swipe or Clear all sends the delete intent, which is the Snooze intent: the ladder moves on from it. */
+    /**
+     * Every ring today reaches the facts, so a ladder left alone backs off: 10 minutes, then 20. A
+     * swipe sends nothing, so it is the same as leaving the ring alone.
+     */
     @Test
-    fun `a swipe is a snooze`() = runTest {
+    fun `an ignored ladder backs off`() = runTest {
         dispatcher().runOnce()
-        val spec = notifier.shown.single()
+        assertEquals(listOf(Habit.SEED_ID), dispatcherAt(chosenHour, 10).runOnce().map { it.id })
 
-        dispatcherAt(chosenHour, 5).respond(seed.uuid, checkNotNull(spec.deleteResponse), spec.responseDay)
-
-        assertEquals(listOf(NudgeResponding(seed.uuid, NudgeResponse.SNOOZE.key, at(chosenHour, 5))), log.responses)
-        assertEquals(at(chosenHour, 15), alarms.armed.last())
-        assertTrue(dispatcherAt(chosenHour, 10).runOnce().isEmpty())
+        assertEquals(at(chosenHour, 30), alarms.armed.last())
+        assertTrue(dispatcherAt(chosenHour, 20).runOnce().isEmpty())
+        assertEquals(listOf(Habit.SEED_ID), dispatcherAt(chosenHour, 30).runOnce().map { it.id })
+        assertEquals(at(chosenHour + 1, 10), alarms.armed.last())
+        assertTrue(log.responses.isEmpty())
     }
 
     /** A post to a channel not yet created is discarded, and recorded as a refusal; it is ensured first. */
@@ -584,10 +586,9 @@ class NudgeDispatcherTest {
     }
 
     /**
-     * A ring's actions and delete intent carry the day they were posted on, and the delete intent also
-     * fires when the timeout clears yesterday's ring at midnight; applied today, it would skip or move
-     * a ladder it was never about. The reminder it came from is still cleared, so a button pressed on
-     * one left showing past a zone or clock change does something visible.
+     * A ring's actions carry the day they were posted on, so an answer to a ring still showing from an earlier day is
+     * told apart; applied today, it would skip or move a ladder it was never about. The reminder it came from is still
+     * cleared, so a button pressed on one left showing past a zone or clock change does something visible.
      */
     @Test
     fun `a response stamped for an earlier day is dropped but clears its reminder`() = runTest {
@@ -721,7 +722,8 @@ class NudgeDispatcherTest {
         rang(seed, at(chosenHour, 10), posted = false)
 
         assertEquals(listOf(gym.id), dispatcherAt(chosenHour, 10).runOnce().map { it.id })
-        assertEquals(listOf(at(chosenHour, 20)), alarms.armed)
+        // Gym's second ring left alone doubles its gap to 20 minutes.
+        assertEquals(listOf(at(chosenHour, 30)), alarms.armed)
     }
 
     /** No gap between habits: two habits at one minute both ring in the same pass. */
@@ -745,12 +747,13 @@ class NudgeDispatcherTest {
     @Test
     fun `each habit's snooze length sets its own ladder`() = runTest {
         val gym = newHabit("Gym", chosenHour)
-        reminderSettings.setSnoozeMinutes(seed.uuid, 30)
+        reminderSettings.setSnoozeMinutes(seed.uuid, 45)
         dispatcher().runOnce()
 
         assertEquals(listOf(gym.id), dispatcherAt(chosenHour, 10).runOnce().map { it.id })
-        assertEquals(at(chosenHour, 20), alarms.armed.last())
-        assertEquals(listOf(Habit.SEED_ID, gym.id), dispatcherAt(chosenHour, 30).runOnce().map { it.id })
+        assertEquals(at(chosenHour, 30), alarms.armed.last())
+        assertEquals(listOf(gym.id), dispatcherAt(chosenHour, 30).runOnce().map { it.id })
+        assertEquals(listOf(Habit.SEED_ID), dispatcherAt(chosenHour, 45).runOnce().map { it.id })
     }
 
     @Test

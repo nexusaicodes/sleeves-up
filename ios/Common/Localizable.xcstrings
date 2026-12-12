@@ -1196,13 +1196,13 @@
         }
       }
     },
-    "About every %@" : {
-      "comment" : "A snooze length as the habit editor's Rings again value (Android snooze_length_value); %@ is e.g. 10 minutes.",
+    "After %@, then less often" : {
+      "comment" : "A snooze length as the habit editor's Rings again value (Android snooze_length_value); %@ is e.g. 10 minutes. A ring left alone waits twice as long each time, up to an hour.",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "كل %@ تقريبًا"
+            "value" : "بعد %@، ثم على فترات أطول"
           }
         }
       }

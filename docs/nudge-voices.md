@@ -191,7 +191,7 @@ the same rules.
 | Fri 6 Nov | no session | 4 Nov (2 d) | `STEADY` | `nudge_steady_title_3` | `nudge_steady_body_11` |
 | Sat 7 Nov | no session | 4 Nov (3 d) | `RETURNING` | `nudge_returning_title_2` | `nudge_returning_body_10` |
 | Sun 8 Nov | no session | 4 Nov (4 d) | `RETURNING` | `nudge_returning_title_3` | `nudge_returning_body_1` |
-| Mon 9 Nov | reminder at 10:00, re-rung about every snooze length, then checked in at 18:00 | 4 Nov (5 d) | `RETURNING` | `nudge_returning_title_4` | `nudge_returning_body_3` |
+| Mon 9 Nov | reminder at 10:00, re-rung as its ladder backed off, then checked in at 18:00 | 4 Nov (5 d) | `RETURNING` | `nudge_returning_title_4` | `nudge_returning_body_3` |
 | Tue 10 Nov | channel turned off: post **refused**, no re-rings that day | 9 Nov (1 d) | `STEADY` | ~~`nudge_not_checked_in_title`~~ | ~~`nudge_steady_body_3`~~ |
 | Wed 11 Nov | channel back on | 9 Nov (2 d) | `STEADY` | `nudge_steady_title_2` | `nudge_steady_body_4` |
 
@@ -200,7 +200,7 @@ Reading the example:
 - **2–3 Nov**: the not-started pool, two different lines.
 - **4 Nov**: a check-in before the reminder minute ends that day's reminder.
 - **7 Nov**: the third empty day switches to returning. The text says nothing about the gap.
-- **9 Nov**: the 10:00 ring rang again about every snooze length until the 18:00 check-in, each time
+- **9 Nov**: the 10:00 ring rang again, less often each time, until the 18:00 check-in, each time
   with the same title and body, and it counts as one showing for the rotation. A check-in *after* the
   reminder doesn't change that day's text. It makes 10 Nov steady again.
 - **10–11 Nov**: a refused ring ends that day's ladder, so 10 Nov rang once and never again. The
