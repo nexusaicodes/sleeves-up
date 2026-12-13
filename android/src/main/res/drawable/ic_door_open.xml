@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Check-In button's check-in door (DoorIcons.CheckIn), hinged at the left: @string/path_door_open
+<!-- The Check-In button's check-in door (DoorIcons.CheckIn) and the Quick Settings tile's at rest, hinged at the left: @string/path_door_open
      as drawn, the group moving the symbol's viewBox (0 -960 960 960) onto the viewport. The fill is
      only a placeholder, since Spark's Icon tints it. Not auto-mirrored: the door faces the action,
      not the reading direction. -->
