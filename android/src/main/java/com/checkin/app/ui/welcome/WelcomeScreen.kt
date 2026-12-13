@@ -24,16 +24,28 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.LayoutDirection
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Ghost
@@ -51,35 +63,42 @@ import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.MessageIcon
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.animationsEnabled
+import com.checkin.app.ui.presence.OVERLAY_DIM_ALPHA
 import com.checkin.app.ui.theme.CheckInAppTheme
+import com.checkin.app.ui.theme.HoldLightStatusBarIcons
+import com.checkin.app.ui.theme.SparkColorScope
+import com.checkin.app.ui.theme.SparkDark
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * The first-run tour: two pages, shown once, ahead of the naming step and the `POST_NOTIFICATIONS`
  * request rather than beside them. It names nothing itself: naming the first habit, with its
  * reminder time, is the step [onFinished] leads to.
  *
- * The first page is a message with Next. The second is typed ([TypedLines]): its lines type out
- * under a bar at the top that fills over exactly the page's length, and the tour finishes by itself
- * when they have played, with Skip the one control. With animations off or TalkBack on, the lines
- * stand still, stacked, over Get started, and the tour waits.
+ * The first page is a clip ([VideoPage]) played once, edge to edge behind the bar and Skip, then the
+ * typed page ([TypedLines]) slides in by itself: its lines type out, and the tour finishes when they
+ * have played. A bar at the top holds a segment a page, each filling over exactly that page's
+ * length, and Skip is the one control; neither page is swiped, and Back from the typed page plays
+ * the clip again. With animations off or TalkBack on, the clip is left out and the tour is the
+ * typed lines standing still, stacked, over Get started.
  *
  * [onSkipped] retires the tour for good as finishing does, but does not release the notification
  * request — see [FirstRun.asksNotificationsAfter].
  */
 @Composable
 fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
-    val pages = WelcomePages.all
-    val pagerState = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
     val animated = animationsEnabled()
     val typing = animated && !touchExplorationEnabled()
+    val pages = WelcomePages.tour(playing = typing)
+    val pagerState = rememberPagerState(pageCount = { pages.size })
 
     // `settledPage`, never `currentPage`: the latter flips as soon as a scroll passes halfway, so the
     // button would relabel to "Get started" under a still-descending finger and the second tap of an
     // ordinary double-tap would finish the tour. It also keeps the label and the Skip button from
-    // flickering through a swipe, and starts the typed page only once it has landed.
+    // flickering through a swipe, and starts each playing page only once it has landed.
     val onLastPage = pagerState.settledPage == pages.lastIndex
 
     val typedIndex = pages.indexOfFirst { it is TypedLines }
@@ -91,9 +110,22 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
         playing = typing && pagerState.settledPage == typedIndex,
         onDone = onFinished,
     )
-    // On the typed page, when it plays, the tour's own Next and dots give way to the bar: hidden,
-    // unreachable and silent, while still holding their height so the pager never resizes mid-swipe.
-    val chromeHidden = typing && pagerState.settledPage == typedIndex
+
+    val videoIndex = pages.indexOfFirst { it is VideoPage }
+    val video = (pages.getOrNull(videoIndex) as? VideoPage)?.let { page ->
+        rememberVideoPlayback(
+            videoRes = page.videoRes,
+            playing = pagerState.settledPage == videoIndex,
+            onEnded = { scope.launch { pagerState.goTo(typedIndex, animated) } },
+        )
+    }
+    val overVideo = { if (video != null) pagerState.towards(videoIndex) else 0f }
+    val chromeOverVideo by remember(video) { derivedStateOf(overVideo) }
+    if (video != null && pagerState.currentPage == videoIndex) HoldLightStatusBarIcons()
+
+    // When the tour plays, its own Next and dots give way to the bar: hidden, unreachable and
+    // silent, while still holding their height so the typed page sits where it does when still.
+    val chromeHidden = typing
 
     // Owned here rather than by the caller, unlike the app's other full-screen surfaces: theirs map
     // to dismiss, which the caller owns, and this maps to page position, which only this knows.
@@ -102,91 +134,176 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
         scope.launch { pagerState.goTo(pagerState.currentPage - 1, animated) }
     }
 
-    ConstrainedContent {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding(),
-        ) {
-            // Held on every page, so nothing shifts as it fades in with the swipe to the typed page.
-            TypedProgressBar(
-                progress = { playback.progress },
-                // Fading out with the last line too, so the tour ends on bare paper rather than a cut.
-                visibility = { if (typing) pagerState.towards(typedIndex) * (1f - playback.ending) else 0f },
-            )
+    // Where the bar and Skip end, in the root's pixels, for the scrim under them on the clip.
+    var chromeBottom by remember { mutableIntStateOf(0) }
 
-            // The row keeps a touch target's height where the button is gone: collapsing it would
-            // shift the whole tour up by a button's height on the final swipe. A minimum rather than
-            // a fixed height, so the label still fits at the largest font scales.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (video != null) {
+            // The clip leaves with its page: drawn full-bleed behind the tour rather than inside the
+            // pager, whose pages sit within the safe area, and moved as far as the pager has moved.
             Box(
                 modifier = Modifier
-                    .padding(horizontal = MESSAGE_PADDING)
-                    .fillMaxWidth()
-                    .heightIn(min = MIN_TOUCH_TARGET),
-                contentAlignment = Alignment.CenterEnd,
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val moved = pagerState.currentPage + pagerState.currentPageOffsetFraction - videoIndex
+                        val direction = if (rtl) 1f else -1f
+                        translationX = direction * moved * size.width
+                    },
             ) {
-                // The still last page ends at Get started, a button away, so Skip there would only
-                // be a way to lose the notification ask; a playing page has no button, so Skip stays.
-                if (!onLastPage || typing) {
-                    Button.Ghost(
-                        onClick = onSkipped,
-                        text = stringResource(R.string.welcome_skip),
-                        modifier = Modifier.graphicsLayer { alpha = 1f - playback.ending },
-                    )
-                }
+                IntroVideo(playback = video, modifier = Modifier.fillMaxSize())
+                ClipScrim(bottomPx = { chromeBottom })
             }
+        }
 
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.weight(1f),
-                // The swipe is the tour's main interaction, so "remove animations" has to reach it
-                // too — gating only the Next button would leave a tap jumping and a drag sliding.
-                // Branched rather than always passing a spec, so the animated case keeps the
-                // platform's own snap spring rather than a tween chosen here.
-                flingBehavior = if (animated) {
-                    PagerDefaults.flingBehavior(state = pagerState)
-                } else {
-                    PagerDefaults.flingBehavior(
-                        state = pagerState,
-                        snapAnimationSpec = tween(durationMillis = 0),
-                    )
-                },
-            ) { page ->
-                // No horizontal padding above this: each page brings MESSAGE_PADDING of its own, so
-                // the shared message layout owns its insets exactly as it does behind the gate.
-                when (val content = pages[page]) {
-                    is WelcomePage -> WelcomePageContent(content, inTour = true)
-                    is TypedLines -> if (typing) {
-                        TypedLinesContent(typedLines, typedElements, playback)
-                    } else {
-                        StillLinesContent(typedLines, typedElements)
-                    }
-                }
-            }
-
+        ConstrainedContent {
             Column(
                 modifier = Modifier
-                    .graphicsLayer { alpha = if (typing) 1f - pagerState.towards(typedIndex) else 1f }
-                    .then(if (chromeHidden) Modifier.clearAndSetSemantics { } else Modifier),
+                    .fillMaxSize()
+                    .safeDrawingPadding(),
             ) {
-                PageDots(pageCount = pages.size, current = pagerState.currentPage)
-
-                Spacer(modifier = Modifier.height(Spacing.Xl))
-
-                FullScreenAction(
-                    text = stringResource(if (onLastPage) R.string.welcome_start else R.string.welcome_next),
-                    onClick = {
-                        when {
-                            chromeHidden -> Unit
-                            onLastPage -> onFinished()
-                            else -> scope.launch { pagerState.goTo(pagerState.settledPage + 1, animated) }
-                        }
+                Column(
+                    modifier = Modifier.onGloballyPositioned {
+                        chromeBottom = it.boundsInRoot().bottom.roundToInt()
                     },
-                )
+                ) {
+                    // Held whenever the tour plays, a segment a page; hidden when it stands still.
+                    TourProgressBar(
+                        segments = pages.size,
+                        progress = { segment ->
+                            val current = pagerState.currentPage
+                            when {
+                                segment < current -> 1f
+                                segment > current -> 0f
+                                segment == videoIndex -> video?.progress ?: 0f
+                                else -> playback.progress
+                            }
+                        },
+                        // Fading out with the last line, so the tour ends on bare paper rather than a cut.
+                        visibility = { if (typing) 1f - playback.ending else 0f },
+                        overVideo = overVideo,
+                    )
+
+                    // The row keeps a touch target's height where the button is gone: collapsing it
+                    // would shift the whole tour up by a button's height. A minimum rather than a
+                    // fixed height, so the label still fits at the largest font scales.
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = MESSAGE_PADDING)
+                            .fillMaxWidth()
+                            .heightIn(min = MIN_TOUCH_TARGET),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        // The still last page ends at Get started, a button away, so Skip there would
+                        // only be a way to lose the notification ask; a playing page has no button, so
+                        // Skip stays. Over the clip it takes the dark scheme's paper, crossing back to
+                        // ink as the typed page slides in.
+                        if (!onLastPage || typing) {
+                            SparkColorScope(
+                                transform = {
+                                    copy(
+                                        main = lerp(main, SparkDark.main, chromeOverVideo),
+                                        onMain = lerp(onMain, SparkDark.onMain, chromeOverVideo),
+                                    )
+                                },
+                            ) {
+                                Button.Ghost(
+                                    onClick = onSkipped,
+                                    text = stringResource(R.string.welcome_skip),
+                                    modifier = Modifier.graphicsLayer { alpha = 1f - playback.ending },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.weight(1f),
+                    // A playing tour moves by itself and is never swiped; a still one is.
+                    userScrollEnabled = !typing,
+                    // The swipe is the still tour's main interaction, so "remove animations" has to
+                    // reach it too. Branched rather than always passing a spec, so the animated case
+                    // keeps the platform's own snap spring rather than a tween chosen here.
+                    flingBehavior = if (animated) {
+                        PagerDefaults.flingBehavior(state = pagerState)
+                    } else {
+                        PagerDefaults.flingBehavior(
+                            state = pagerState,
+                            snapAnimationSpec = tween(durationMillis = 0),
+                        )
+                    },
+                ) { page ->
+                    // No horizontal padding above this: each page brings MESSAGE_PADDING of its own, so
+                    // the shared message layout owns its insets exactly as it does behind the gate.
+                    when (val content = pages[page]) {
+                        // The clip is drawn behind the pager, full-bleed; its page only holds the place.
+                        is VideoPage -> Box(modifier = Modifier.fillMaxSize())
+                        is WelcomePage -> WelcomePageContent(content, inTour = true)
+                        is TypedLines -> if (typing) {
+                            TypedLinesContent(typedLines, typedElements, playback)
+                        } else {
+                            StillLinesContent(typedLines, typedElements)
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .graphicsLayer { alpha = if (chromeHidden) 0f else 1f }
+                        .then(if (chromeHidden) Modifier.clearAndSetSemantics { } else Modifier),
+                ) {
+                    // One page has no position to give.
+                    if (pages.size > 1) PageDots(pageCount = pages.size, current = pagerState.currentPage)
+
+                    Spacer(modifier = Modifier.height(Spacing.Xl))
+
+                    FullScreenAction(
+                        text = stringResource(if (onLastPage) R.string.welcome_start else R.string.welcome_next),
+                        onClick = {
+                            when {
+                                chromeHidden -> Unit
+                                onLastPage -> onFinished()
+                                else -> scope.launch { pagerState.goTo(pagerState.settledPage + 1, animated) }
+                            }
+                        },
+                    )
+                }
             }
         }
     }
 }
+
+/**
+ * The scrim at the top of the clip: night paper at `overlayDim` from the screen's top edge to
+ * [bottomPx], under the status bar, the bar and Skip, so their paper reads over any frame, then
+ * fading to nothing over `Spacing.Xxl`. Read at draw time.
+ */
+@Composable
+private fun ClipScrim(bottomPx: () -> Int) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawBehind {
+                val solid = bottomPx().toFloat()
+                if (solid <= 0f) return@drawBehind
+                val end = solid + SCRIM_FADE.toPx()
+                val dim = SparkDark.background.copy(alpha = OVERLAY_DIM_ALPHA)
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colorStops = arrayOf(0f to dim, solid / end to dim, 1f to dim.copy(alpha = 0f)),
+                        startY = 0f,
+                        endY = end,
+                    ),
+                    size = Size(size.width, end),
+                )
+            },
+    )
+}
+
+/** How far the clip's scrim fades below Skip: `Spacing.Xxl`. */
+private val SCRIM_FADE = Spacing.Xxl
 
 /**
  * The widget page, once, after the first check-out — see [FirstRun.widgetPageOwed]. Its two buttons
@@ -250,7 +367,6 @@ private fun WelcomePageContent(page: WelcomePage, inTour: Boolean, extra: @Compo
 /** An expression, so adding a [WelcomeIcon] fails to compile rather than falling through to a bell. */
 @Composable
 private fun PageIcon(icon: WelcomeIcon) = when (icon) {
-    WelcomeIcon.CHECK_IN_MARK -> MessageIcon(painterResource(R.drawable.ic_stat_check_in))
     WelcomeIcon.WIDGET -> MessageIcon(SparkIcon.Vector(Icons.Outlined.Widgets))
 }
 

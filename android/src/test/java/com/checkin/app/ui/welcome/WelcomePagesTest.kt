@@ -12,18 +12,33 @@ import org.junit.Test
  */
 class WelcomePagesTest {
 
-    /** The count the dot row draws and the index the last page is found at. */
+    /** The count the bar's segments take and the index the last page is found at. */
     @Test
     fun `the tour is two pages`() {
         assertEquals(2, WelcomePages.all.size)
     }
 
-    /** The message page leads; the typed page is last, so the tour can end by itself as it finishes. */
+    /** The clip leads; the typed page is last, so the tour can end by itself as it finishes. */
     @Test
-    fun `the tour is a message page then the typed page`() {
-        assertTrue(WelcomePages.all.first() is WelcomePage)
+    fun `the tour is the clip then the typed page`() {
+        assertTrue(WelcomePages.all.first() is VideoPage)
         assertTrue(WelcomePages.all.last() is TypedLines)
         assertEquals(1, WelcomePages.all.count { it is TypedLines })
+    }
+
+    /** A playing tour shows every page. */
+    @Test
+    fun `a playing tour is the whole tour`() {
+        assertEquals(WelcomePages.all, WelcomePages.tour(playing = true))
+    }
+
+    /** A clip says nothing in words, so a still tour, for TalkBack or with animations off, is the typed lines alone. */
+    @Test
+    fun `a still tour leaves the clip out`() {
+        val still = WelcomePages.tour(playing = false)
+
+        assertTrue(still.none { it is VideoPage })
+        assertEquals(listOf(WelcomePages.all.last()), still)
     }
 
     /** A line duplicated while adding another reads as a page that has stopped moving: it types the same words twice. */

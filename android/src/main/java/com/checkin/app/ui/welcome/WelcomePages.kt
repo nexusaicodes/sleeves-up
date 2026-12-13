@@ -3,17 +3,24 @@ package com.checkin.app.ui.welcome
 import com.checkin.app.R
 
 /**
- * Which mark a page carries. Named rather than held as an `ImageVector` so this file stays free of
- * Compose and the unit suite can read it — one is a drawable the app ships, one a Material vector,
- * which is a difference only the composable needs to know.
+ * Which mark a message page carries. Named rather than held as an `ImageVector` so this file stays
+ * free of Compose and the unit suite can read it.
  */
-enum class WelcomeIcon { CHECK_IN_MARK, WIDGET }
+enum class WelcomeIcon { WIDGET, }
 
 /** One page of the tour, as the pager holds it. */
 sealed interface TourPage
 
-/** A message page — the tour's first, or the widget page: what it says and which mark it carries, not how it looks. */
+/** A message page — the widget page: what it says and which mark it carries, not how it looks. */
 data class WelcomePage(val titleRes: Int, val bodyRes: Int, val icon: WelcomeIcon) : TourPage
+
+/**
+ * The tour's first page: a clip played once, edge to edge and silent, under the first segment of the
+ * tour's bar, then the typed page slides in. Left out of the tour with animations off or a screen
+ * reader on ([WelcomePages.tour]): it says nothing in words, so a still frame would only stand in
+ * the way of the lines.
+ */
+data class VideoPage(val videoRes: Int) : TourPage
 
 /**
  * The typed page: each line typed out, held and risen out in turn ([TypingTimeline]), under a bar
@@ -49,12 +56,7 @@ object WelcomePages {
     )
 
     val all: List<TourPage> = listOf(
-        // Why repetition, before anything about how.
-        WelcomePage(
-            titleRes = R.string.welcome_quote_title,
-            bodyRes = R.string.welcome_quote_body,
-            icon = WelcomeIcon.CHECK_IN_MARK,
-        ),
+        VideoPage(R.raw.welcome_intro),
         // What showing up builds, how habits remind, and what the presence check is for, in that
         // order. Informational about the camera and asks for nothing: PresenceGate still raises the
         // prominent disclosure immediately before the permission request, where Play requires it.
@@ -67,4 +69,7 @@ object WelcomePages {
             ),
         ),
     )
+
+    /** The tour as it is shown: [all] when it plays, without the clip when it stands still. */
+    fun tour(playing: Boolean): List<TourPage> = if (playing) all else all.filterNot { it is VideoPage }
 }

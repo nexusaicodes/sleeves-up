@@ -198,8 +198,6 @@
       the nudge copy follows.
     -->
     <!-- The quote is Will Durant's summary of Aristotle, not Aristotle's words; the attribution says so. -->
-    <string name="welcome_quote_title">Make it a habit</string>
-    <string name="welcome_quote_body">“We are what we repeatedly do. Excellence, then, is not an act, but a habit.” — Will Durant, on Aristotle</string>
     <!--
       The typed page: three lines typed out one after another, so each is short enough to read in
       one breath. "Presence check", never "face scan": this is face detection, not recognition, and

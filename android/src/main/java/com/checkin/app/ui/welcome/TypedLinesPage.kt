@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
@@ -30,10 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
@@ -42,17 +38,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
-import com.checkin.app.ui.components.DIVIDER_ALPHA
 import com.checkin.app.ui.components.MESSAGE_PADDING
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.LocalAppTypography
 import java.util.Locale
-
-/** The bar's thickness: the `emphasis` stroke. */
-private val TYPED_BAR_HEIGHT = 2.dp
 
 /** The gap between a line's element and the line: `Spacing.Xl`. */
 private val ELEMENT_GAP = Spacing.Xl
@@ -223,36 +213,6 @@ private fun TypedLineGlimpse(element: TypedLineElement, time: GlimpseTime) {
             TypedLineElement.PRESENCE -> PresenceGlimpse(time)
         }
     }
-}
-
-/**
- * The bar at the top of the tour: ink filling over `outline` at the `divider` strength, as long as
- * the typed page plays. [visibility] fades it in as the pager reaches the typed page and out as it
- * leaves; both reads happen at draw time.
- */
-@Composable
-internal fun TypedProgressBar(progress: () -> Float, visibility: () -> Float, modifier: Modifier = Modifier) {
-    val track = SparkTheme.colors.outline
-    val fill = SparkTheme.colors.main
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(TYPED_BAR_HEIGHT)
-            .drawBehind {
-                val shown = visibility()
-                if (shown <= 0f) return@drawBehind
-                drawRect(color = track, alpha = DIVIDER_ALPHA * shown)
-                val filled = size.width * progress()
-                // Under right-to-left the bar fills from the right, as the page reads.
-                val left = if (layoutDirection == LayoutDirection.Rtl) size.width - filled else 0f
-                drawRect(
-                    color = fill,
-                    alpha = shown,
-                    topLeft = Offset(left, 0f),
-                    size = Size(filled, size.height),
-                )
-            },
-    )
 }
 
 /**
