@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // The Control Center control's tap is the home-screen widget's.
+        DoorTaps.receive = { [taps] in taps.receive(.widget) }
         NotificationKinds.register()
         BackgroundRefresh.register()
         return true

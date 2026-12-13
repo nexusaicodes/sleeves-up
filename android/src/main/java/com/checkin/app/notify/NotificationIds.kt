@@ -15,7 +15,7 @@ import com.checkin.app.notify.nudge.Nudge
  * A separate namespace from the ids above, shared process-wide **and with previously installed
  * versions**, whose notifications, alarms and placed widgets survive an update. `PendingIntent`
  * equality ignores extras, so two senders on one code means one silently rewrites the other's target.
- * Four files allocate out of it, so the bands are listed here — the ids file — rather than being
+ * Five files allocate out of it, so the bands are listed here — the ids file — rather than being
  * discoverable only by opening all four and hoping:
  *
  * | Band | Owner | Use |
@@ -28,6 +28,7 @@ import com.checkin.app.notify.nudge.Nudge
  * | 30_001 | `NotificationFactory.NUDGE_SNOOZE_REQUEST_CODE` | every habit's Snooze, by identifier |
  * | 30_002 | `NotificationFactory.NUDGE_SKIP_REQUEST_CODE` | every habit's Skip today, by identifier |
  * | 40_000 | `widget.WidgetViews.TAP_REQUEST_CODE` | the home-screen widget's button, every face |
+ * | 40_001 | `widget.CheckInTileService.TAP_REQUEST_CODE` | the Quick Settings tile, from API 34 |
  *
  * The nudge tap is one code for every habit, told apart by its intent's data URI
  * (`checkin://nudge/<uuid>`) rather than by a code apiece: `PendingIntent` equality ignores extras

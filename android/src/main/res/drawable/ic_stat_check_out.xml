@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "Check Out" notification action and the Check-In button's check-out door (DoorIcons.CheckOut):
+<!-- "Check Out" notification action, the Check-In button's check-out door (DoorIcons.CheckOut) and
+     the Quick Settings tile's while a session is open:
      @string/path_door_open mirrored by the group, the same path ic_door_open draws, so the
      notification and the UI agree. The group also moves the symbol's viewBox (0 -960 960 960) onto
      the viewport. White, since the system tints an action icon from its alpha. Not auto-mirrored:

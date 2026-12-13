@@ -39,7 +39,9 @@ enum class ClosedBy(val storedValue: String) {
     DAY_BOUNDARY("day_boundary"),
 
     /**
-     * The home-screen widget's button, through the root presence gate, while a session is open.
+     * The home-screen widget's button, through the root presence gate, while a session is open. The
+     * Quick Settings tile and iOS's control are the same door, sending the same tap, so they record
+     * this value too: the export says a door outside the app caught the session, never which one.
      *
      * Its own value rather than [IN_APP], though the gate it opens is inside the app: the widget is
      * reached without opening the app first, so a check-out from it is the same kind of fact as one

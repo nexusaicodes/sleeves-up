@@ -56,9 +56,17 @@ object LaunchExtras {
     const val HABIT_UUID = "habit_uuid"
 
     /**
-     * Set by the home-screen widget's button, and the only thing it carries: what the tap opens — the
-     * open session's check-out, the gate for the one habit, or the picker — is decided from the rows
-     * at the tap, never from what the widget was showing.
+     * Set by the home-screen widget's button and the Quick Settings tile, and the only thing either
+     * carries: what the tap opens — the open session's check-out, the gate for the one habit, or the
+     * picker — is decided from the rows at the tap, never from what the surface was showing. Both are
+     * the same door, so a check-out through either is recorded as
+     * [ClosedBy.WIDGET][com.checkin.app.data.local.ClosedBy.WIDGET].
      */
     const val WIDGET_TAP = "widget_tap"
+
+    /** [tapIntent] carrying [WIDGET_TAP]: what the widget's button and the tile start. */
+    fun widgetTapIntent(context: Context): Intent = tapIntent(context).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        putExtra(WIDGET_TAP, true)
+    }
 }

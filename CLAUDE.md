@@ -82,7 +82,7 @@ Packages are under `android/src/main/java/com/checkin/app/`. Files marked **shar
 - **`data/repository/`** — `CheckInRepository` (`checkIn`, `checkOut`, `checkOutAt`), `HabitRepository`.
 - **`di/`** — `AppContainer`.
 - **`platform/`** — side-effect seams: `SeenPrompts`, `LanguageSettings`, `CsvExporter`, `AppUpdates`; `UpdatePrompt` (pure). Shared: `CsvFormat` (frozen columns).
-- **`widget/`** — `CheckInWidgetProvider` (path frozen), `WidgetFace` (pure), `WidgetViews`, `WidgetSync`, `HomeWidgets`.
+- **`widget/`** — `CheckInWidgetProvider` (path frozen), `WidgetFace` (pure), `WidgetViews`, `WidgetSync`, `HomeWidgets`; `CheckInTileService` (the Quick Settings tile, the widget's door in the shade, never offered in the app; path frozen).
 - **`service/`** — `CheckInService` (timer notification only), `ServiceReconciler` (pure), `ServiceController`.
 - **`session/`** — `SessionActions` (gated check-in/out with every side effect), `SessionLifecycle` (package map in its KDoc), `SessionWatchdog`, `SessionAlarms`, `SessionZones`, `SessionAlarmReceiver`, `SessionRestoreReceiver`. Shared: `SessionSchedule`, `SessionRules` (the record's invariants), `SessionClock`.
 - **`notify/`** — `NotificationChannels`, `HabitChannels`, `HabitSync`, `NotificationIds`, `NotificationSpec`, `NotificationDismissReceiver`, `LaunchExtras`, `NotificationFactory`, `Notifier` (+ `NotificationDelivery`, the pure guard), `StringResolver`.

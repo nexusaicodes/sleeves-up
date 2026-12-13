@@ -86,7 +86,7 @@ and the reasons for the defaults and file-timestamp reads.
   generated Info.plist). An answer to a reminder runs the same steps (`refresh(responding:)`).
   iOS Settings' link to the app's notification settings opens the Habits screen.
 - **`Common/`**: compiled into the app and the widget extension: `RecordLocation`,
-  `SessionActivityAttributes`, `WidgetFace`, `Palette` (mudda's colours, Android's `Color.kt`
+  `SessionActivityAttributes`, `WidgetFace`, `OpenDoorIntent`, `Palette` (mudda's colours, Android's `Color.kt`
   values, following the system appearance; the `night*` colours over the camera preview are read
   from each role's dark half) and `Brand.xcassets` (the template `Mark` image).
 - **`Theme/`**: the app's look, Android's on iOS's own behaviour: the system tab bar, navigation,
@@ -137,6 +137,11 @@ and the reasons for the defaults and file-timestamp reads.
   `ClosedBy.WIDGET`), the gate for the one habit, or `HabitPickerView` ("Check in to…", names
   only), whose pick is routed as that habit's reminder would be. The widget's kind,
   `CheckInWidget`, is frozen once one is placed.
+  From iOS 18 the extension also holds **the Control Center control** (`CheckInControl`, kind
+  `CheckInControl`, frozen once placed), which reads the same face and names the same door: its
+  button runs `OpenDoorIntent` (in `Common/`, so in both targets), which opens the app and hands
+  the app delegate the widget's tap through `DoorTaps`. The intent is not discoverable and the app
+  never offers the control. `WidgetRedraw` reloads it beside the widget.
 - **`CheckIn/`**: the check-out celebration (`CheckOutCelebration`), raised by every gated
   check-out and never by the midnight close: the mark settling once (Android's schedule, already settled under
   Reduce Motion), the habit, "You showed up", the session's length and the closed session's own day,
