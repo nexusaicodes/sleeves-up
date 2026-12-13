@@ -27,7 +27,7 @@ final class GateUITests: XCTestCase {
         return app
     }
 
-    /// The tour's three pages, Skip on all but the last, and Get started handing over to the app.
+    /// The tour's two pages, Skip on all but the last, and Get started handing over to the app.
     @MainActor
     func testTheWelcomeTourPagesThroughToTheApp() throws {
         let app = XCUIApplication()
@@ -37,10 +37,8 @@ final class GateUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Make it a habit"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Skip"].exists)
         let next = app.buttons["welcomeAction"]
-        for title in ["Showing up is what counts", "One habit at a time"] {
-            next.tap()
-            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 3), title)
-        }
+        next.tap()
+        XCTAssertTrue(app.staticTexts["Showing up is what counts"].waitForExistence(timeout: 3))
         XCTAssertEqual(next.label, "Get started")
         XCTAssertFalse(app.buttons["Skip"].exists)
         attach(app, "last page")

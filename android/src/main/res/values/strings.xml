@@ -209,8 +209,6 @@
     <!-- The last page leads into the naming step, where the first habit's reminder time is picked
          immediately before the notification dialog. "Habit", never "goal": a goal is a target, and this app
          has none. -->
-    <string name="welcome_habits_title">One habit at a time</string>
-    <string name="welcome_habits_body">Start with one habit you want to build, and add more later — each keeps its own record.</string>
     <string name="welcome_widget_title">Checking in or out can be easier</string>
     <string name="welcome_widget_body">Add the widget to do it right from your home screen.</string>
     <string name="welcome_widget_add">Add widget</string>

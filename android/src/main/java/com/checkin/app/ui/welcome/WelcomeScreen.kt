@@ -45,14 +45,12 @@ import com.checkin.app.ui.components.ConstrainedContent
 import com.checkin.app.ui.components.DOT_SIZE
 import com.checkin.app.ui.components.FullScreenAction
 import com.checkin.app.ui.components.FullScreenMessage
-import com.checkin.app.ui.components.HabitExampleIcon
 import com.checkin.app.ui.components.MESSAGE_BODY_TO_ACTION_GAP
 import com.checkin.app.ui.components.MESSAGE_PADDING
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.MessageIcon
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.animationsEnabled
-import com.checkin.app.ui.components.cyclingHabitExample
 import com.checkin.app.ui.theme.CheckInAppTheme
 import kotlinx.coroutines.launch
 
@@ -212,8 +210,6 @@ private fun PageIcon(icon: WelcomeIcon) = when (icon) {
     // continuation of this one.
     WelcomeIcon.FACE -> MessageIcon(SparkIcon.Vector(Icons.Outlined.Face))
     WelcomeIcon.WIDGET -> MessageIcon(SparkIcon.Vector(Icons.Outlined.Widgets))
-    // The habits being cycled through, the same carousel the naming step that follows opens on.
-    WelcomeIcon.HABITS -> HabitExampleIcon(cyclingHabitExample())
 }
 
 /**

@@ -12,8 +12,8 @@ class WelcomePagesTest {
 
     /** The count the dot row draws and the index the last page is found at. */
     @Test
-    fun `the tour is three pages`() {
-        assertEquals(3, WelcomePages.all.size)
+    fun `the tour is two pages`() {
+        assertEquals(2, WelcomePages.all.size)
     }
 
     /**

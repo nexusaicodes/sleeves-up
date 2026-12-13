@@ -100,8 +100,8 @@ and the reasons for the defaults and file-timestamp reads.
   `Toast` and `.toast(_:)` the snackbar (the page's inverse at `Opacity.snackbar`, sliding down under the navigation bar), `MonthArrow` the month steppers' arrow (with
   `hiddenArrow` for Reports' all time), `EmptyState` the inline empty state (History's day slot,
   an empty Reports scope), `fitsSheetToContent()` a sheet opening at its content's height (the
-  switcher's and the editor's). `Habits/HabitExample` is the cycling habit example the tour's
-  habits page, the naming step and the editor's placeholder share. `Spacing` and `Size` name the design system's spacing
+  switcher's and the editor's). `Habits/HabitExample` is the cycling habit example the naming
+  step's icon and the editor's placeholder share. `Spacing` and `Size` name the design system's spacing
   steps, role values and shared sizes, and `screenPadding()` is a scrolling screen's content padding;
   `Corner`, `Opacity` and `Motion` hold its shapes, alphas and timings. A text-size change while the app runs re-paints the bars already on screen
   (`AppChrome.refreshLiveBars`), since UIKit's appearance proxies reach only new bars. The Check-In action is brass-fill to check in and ink to check out; nothing
@@ -160,7 +160,7 @@ and the reasons for the defaults and file-timestamp reads.
   under all time, Start Times, Sessions per Day). `ReportCharts` draws the line, bar and ring
   charts from the shared `ChartGeometry`, as Android's are drawn. The last card exports the
   screen's window and opens the share sheet.
-- **`Welcome/`**: first run, ordered by the shared `FirstRun.step`: the three-page welcome tour
+- **`Welcome/`**: first run, ordered by the shared `FirstRun.step`: the two-page welcome tour
   (Android's copy), then the naming step, then the notification ask over the app. `SeenPrompts` keeps
   Android's `welcome_seen`, `notifications_asked` and `widget_page_seen` (`habits_swipe_hint_seen`
   is retired and never reused). The widget page is

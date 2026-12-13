@@ -1930,16 +1930,6 @@
         }
       }
     },
-    "One habit at a time" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عادة واحدة في كل مرة"
-          }
-        }
-      }
-    },
     "One session makes the day" : {
       "comment" : "Habit reminder title returning.t2 (Android nudge_returning_title_unnamed_2); %1$s is the habit's name.",
       "extractionState" : "manual",
@@ -2373,16 +2363,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ابدأ بجلسة قصيرة"
-          }
-        }
-      }
-    },
-    "Start with one habit you want to build, and add more later — each keeps its own record." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ابدأ بعادة واحدة تريد بناءها، وأضف المزيد لاحقًا — لكل عادة سجلّها الخاص."
           }
         }
       }
