@@ -351,18 +351,14 @@
     <!--
       A habit's snooze length: how long after a snooze, a tap or the day's first ring the reminder
       rings again, chosen per habit from 10, 15, 20, 30 and 45 minutes (default 10), in the habit's
-      editor only. A ring left alone or swiped away doubles the wait each time, up to an hour, so the
-      value says "then less often"; the dialog's help only says what the length is, since a snooze
-      needs no explaining. "About" is load-bearing: the alarm is
-      inexact, so the length is when the next ring becomes due, not when it lands. The editor may say
-      "rings again"; the notification itself never does.
+      editor only. A ring left alone or swiped away doubles the wait each time, up to an hour; the
+      editor does not say so. Its row reads as a clock app's does, "Snooze length" over the bare
+      count (snooze_minutes), and the dialog's help only says what the length is.
     -->
-    <!-- Read beneath the editor sheet's "Rings again" label (habit_snooze_label). -->
-    <string name="snooze_length_value">After %1$s, then less often</string>
-    <!-- The Rings again row's click action, spoken by TalkBack. -->
+    <!-- The Snooze length row's click action, spoken by TalkBack. -->
     <string name="snooze_length_change">Change snooze length</string>
     <string name="snooze_length_dialog_title">Snooze Length</string>
-    <string name="snooze_length_help">How long before a reminder rings again</string>
+    <string name="snooze_length_help">How long before a snoozed reminder rings again</string>
     <plurals name="snooze_minutes">
         <item quantity="one">%d minute</item>
         <item quantity="other">%d minutes</item>
@@ -416,12 +412,13 @@
     <string name="habit_running_check_out_first_unnamed">You\'re checked in to another habit. Check out of it first.</string>
     <string name="tap_not_resolved">Couldn\'t open that. Try again.</string>
     <!-- The name field the editor sheet shares with the first-run naming step, which has no visible
-         label (a placeholder example stands in), so this is what TalkBack calls it. -->
+         label and keeps its placeholder (name_habit_placeholder) from TalkBack, so this is what
+         TalkBack calls it. -->
     <string name="habit_name_label">Name</string>
     <!-- The editor sheet's value rows: each label sits over its current value
-         (reminder_time_value, snooze_length_value). -->
+         (reminder_time_value, snooze_minutes). -->
     <string name="habit_reminder_label">Reminder</string>
-    <string name="habit_snooze_label">Rings again</string>
+    <string name="habit_snooze_label">Snooze length</string>
     <string name="habit_name_blank">Give it a name</string>
     <plurals name="habit_name_too_long">
         <item quantity="one">Keep it to %d character</item>
@@ -434,6 +431,8 @@
          button names the habit and has nothing to say until it has a name. -->
     <string name="name_habit_title">Let\'s begin</string>
     <string name="name_habit_body">Set up a habit that you want to build.</string>
+    <!-- The naming step's name field while it is empty. -->
+    <string name="name_habit_placeholder">Name your habit</string>
     <string name="name_habit_continue">Continue</string>
     <!-- The picker the home-screen widget opens when there is more than one habit: names only, and a
          pick goes straight on to the presence gate. A line, so sentence case. -->

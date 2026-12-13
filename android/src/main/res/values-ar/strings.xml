@@ -245,10 +245,9 @@
     <string name="reminder_time_taken_unnamed">هذا الوقت مختار بالفعل لعادة أخرى</string>
 
     <!-- A habit's snooze length; a ring left alone waits twice as long each time, up to an hour. "About" (تقريبًا) in the help is load-bearing: the alarm is inexact. 10 takes few; 15, 20, 30 and 45 take many. -->
-    <string name="snooze_length_value">بعد %1$s، ثم على فترات أطول</string>
     <string name="snooze_length_change">تغيير مدة الغفوة</string>
     <string name="snooze_length_dialog_title">مدة الغفوة</string>
-    <string name="snooze_length_help">المدة قبل أن يرنّ التذكير مجددًا</string>
+    <string name="snooze_length_help">المدة قبل أن يرنّ التذكير المؤجَّل مجددًا</string>
     <plurals name="snooze_minutes">
         <item quantity="zero">%d دقيقة</item>
         <item quantity="one">دقيقة واحدة</item>
@@ -298,7 +297,7 @@
     <string name="tap_not_resolved">تعذّر فتح ذلك. حاول مرة أخرى.</string>
     <string name="habit_name_label">الاسم</string>
     <string name="habit_reminder_label">التذكير</string>
-    <string name="habit_snooze_label">يرنّ مجددًا</string>
+    <string name="habit_snooze_label">مدة الغفوة</string>
     <string name="habit_name_blank">أعطها اسمًا</string>
     <plurals name="habit_name_too_long">
         <item quantity="zero">اجعله في حدود %d حرف</item>
@@ -312,6 +311,7 @@
     <string name="habit_save">حفظ</string>
     <string name="name_habit_title">لنبدأ</string>
     <string name="name_habit_body">أعدّ عادة تريد بناءها.</string>
+    <string name="name_habit_placeholder">سمِّ عادتك</string>
     <string name="name_habit_continue">متابعة</string>
     <string name="habit_picker_title">تسجيل الحضور في…</string>
     <string name="widget_description">سجّل حضورك أو انصرافك من الشاشة الرئيسية</string>

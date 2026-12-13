@@ -6,25 +6,37 @@ import SwiftUI
 /// refusal from the write is shown until the name is edited. `titled` draws it as the naming step's
 /// field, Android's `TitleNameField`: the name centred at headline size on the page over a rule, a
 /// hairline in `outline` at rest, an emphasis-width ink line while focused, vermilion in error.
-/// Otherwise it is the editor's row, its character count trailing. Its placeholder is the habit
-/// example on show.
+/// Its placeholder is "Name your habit" in `inkMuted`, and it is as wide as the name limit's worth of
+/// lowercase letters at that size plus its padding, so its size says a short name is expected; a
+/// wider name scrolls inside it. Otherwise it is the editor's row, its character count trailing, its
+/// placeholder the habit example on show.
 struct HabitNameField: View {
 
     @Binding var name: String
     @Binding var showProblem: Bool
     @Binding var refused: NameProblem?
-    let placeholder: String
+    var placeholder = ""
     var titled = false
     /// The shared rule, asked of the name as typed.
     let problemFor: (String) -> NameProblem?
 
     @FocusState private var focused: Bool
+    /// Read so the titled field's width follows a text size change.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var problem: NameProblem? { refused ?? problemFor(name) }
 
     private var shownProblem: NameProblem? { showProblem ? problem : nil }
 
     var body: some View {
+        if titled {
+            content.frame(maxWidth: titledWidth).frame(maxWidth: .infinity)
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             field
                 .textInputAutocapitalization(.sentences)
@@ -47,7 +59,7 @@ struct HabitNameField: View {
     @ViewBuilder
     private var field: some View {
         if titled {
-            TextField("Habit name", text: $name, prompt: Text(verbatim: placeholder).foregroundStyle(Palette.inkMuted))
+            TextField("Habit name", text: $name, prompt: Text("Name your habit").foregroundStyle(Palette.inkMuted))
                 .font(AppFont.headlineSmall)
                 .foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.center)
@@ -69,7 +81,15 @@ struct HabitNameField: View {
         }
     }
 
-    private var ruleColor: Color {
+    /// The name limit's worth of lowercase letters in the titled field's face, plus its padding.
+    private var titledWidth: CGFloat {
+        _ = dynamicTypeSize
+        let font = AppFont.uiFont(display: true, size: 24, weight: .regular, textStyle: .title1)
+        let sample = String(repeating: "n", count: Int(HabitRules.shared.MAX_NAME_LENGTH)) as NSString
+        return ceil(sample.size(withAttributes: [.font: font]).width) + Spacing.l * 2
+    }
+
+        private var ruleColor: Color {
         if shownProblem != nil { return Palette.vermilion }
         return focused ? Palette.ink : Palette.outline
     }

@@ -1215,17 +1215,6 @@
         }
       }
     },
-    "After %@, then less often" : {
-      "comment" : "A snooze length as the habit editor's Rings again value (Android snooze_length_value); %@ is e.g. 10 minutes. A ring left alone waits twice as long each time, up to an hour.",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "بعد %@، ثم على فترات أطول"
-          }
-        }
-      }
-    },
     "Edit habit" : {
       "localizations" : {
         "ar" : {
@@ -1717,6 +1706,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الاسم"
+          }
+        }
+      }
+    },
+    "Name your habit" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سمِّ عادتك"
           }
         }
       }
@@ -2311,13 +2310,13 @@
         }
       }
     },
-    "Rings again" : {
-      "comment" : "The habit editor's snooze length picker (Android habit_snooze_label).",
+    "Snooze length" : {
+      "comment" : "The habit editor's snooze length row (Android habit_snooze_label).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يرنّ مجددًا"
+            "value" : "مدة الغفوة"
           }
         }
       }

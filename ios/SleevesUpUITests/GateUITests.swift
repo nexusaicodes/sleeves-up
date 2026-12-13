@@ -114,7 +114,7 @@ final class GateUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Give it a name"].waitForExistence(timeout: 3), "an empty save shows the problem")
         XCTAssertTrue(app.switches["Reminders"].exists, "the editor sets the habit's reminder")
         XCTAssertTrue(
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rings again'")).firstMatch.exists,
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Snooze length'")).firstMatch.exists,
             "the editor sets the habit's snooze length"
         )
         // The seed habit keeps the naming step's 10:00, so choosing it again is refused.

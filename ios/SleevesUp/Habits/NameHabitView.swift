@@ -22,8 +22,8 @@ struct NameHabitView: View {
     }
 
     /// Android's `NameHabitScreen` in the full-screen message's rhythm: the cycling habit example's
-    /// icon, 24 to the title, 16 to the line under it, 24 to the name field, whose placeholder is the
-    /// same example; then the time row centred as Android's time button, a taken time centred under
+    /// icon, 24 to the title, 16 to the line under it, 24 to the name field, "Name your habit" until
+    /// typed into; then the time row centred as Android's time button, a taken time centred under
     /// it, and the action 32 from the sides and 16 above the bottom inset.
     var body: some View {
         CyclingHabitExample { example in
@@ -42,8 +42,7 @@ struct NameHabitView: View {
                     .padding(.top, Spacing.l)
                 VStack(alignment: .leading, spacing: Spacing.l) {
                     HabitNameField(
-                        name: $name, showProblem: $showProblem, refused: $refused,
-                        placeholder: example.name, titled: true
+                        name: $name, showProblem: $showProblem, refused: $refused, titled: true
                     ) { typed in
                         HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: KotlinLong(value: habit.id))
                     }

@@ -46,7 +46,7 @@ fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel) {
         onSave = { name, minute, snooze, onResult -> viewModel.save(entry.habit.id, name, minute, snooze, onResult) },
     )
 
-    // One example drives both the icon and the placeholder, so the runner is never captioned "Guitar".
+    // The examples cycle on the icon alone; the name field below stays empty until typed into.
     val example = cyclingHabitExample()
 
     ConstrainedContent {
@@ -65,7 +65,7 @@ fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel) {
                     Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
                     HabitFields(
                         form = form,
-                        style = HabitFieldsStyle.Title(placeholder = stringResource(example.nameRes)),
+                        style = HabitFieldsStyle.Title,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 },
