@@ -67,7 +67,9 @@ final class HabitReminders {
     }
 
     /// Records `response` to a ring of `habitUuid` for `ringDateKey`, then replans. An answer to an
-    /// earlier day's ring (given after midnight) or about a habit no longer active records nothing.
+    /// earlier day's ring (given after midnight) or about a habit no longer active records nothing. A
+    /// ring dated after today (one planned just past midnight, then a westward zone change) is
+    /// answered as today's, since today's ladder already counts it by its instant, as on Android.
     /// Returns the new plan's cut.
     @discardableResult
     func respond(_ response: NudgeResponse, habitUuid: String, ringDateKey: String) throws -> Int64? {
@@ -77,7 +79,8 @@ final class HabitReminders {
                 db, sql: "SELECT EXISTS (SELECT 1 FROM habits WHERE uuid = ? AND archived = 0)", arguments: [habitUuid]
             ) ?? false
         }
-        if active, ringDateKey == Clock.dateKey(nowDate, in: zone()) {
+        // ISO dates order as strings.
+        if active, ringDateKey >= Clock.dateKey(nowDate, in: zone()) {
             try ledger.recordResponse(habitUuid: habitUuid, at: Clock.nowMs(nowDate), response: response)
         }
         return try replan()

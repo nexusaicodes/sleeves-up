@@ -235,6 +235,20 @@ final class HabitRemindersTests: XCTestCase {
         XCTAssertEqual(fireTimes(uuid, on: today).first, at(10, 10), "today's ladder rings on")
     }
 
+    /// A ring planned just past midnight, then a westward zone change, carries tomorrow's date while
+    /// today's ladder already counts it; dropping its Skip today would leave the ladder ringing.
+    func testAResponseToALaterDaysRingCountsAsTodays() throws {
+        let stores = try makeStores()
+        let uuid = try seedUuid(stores)
+        try stores.reminders.replan()
+
+        nowMs = at(10, 3)
+        try stores.reminders.respond(.skip, habitUuid: uuid, ringDateKey: tomorrow)
+        XCTAssertNotNil(try stores.ledger.lastResponse(habitUuid: uuid, response: .skip, sinceMs: jun15))
+        XCTAssertTrue(rings(uuid, on: today).isEmpty, "today's ladder stops")
+        XCTAssertEqual(fireTimes(uuid, on: tomorrow).first, at(10, days: 1))
+    }
+
     func testACheckInRemovesEveryRingTodayAndCleansDeliveredOnes() throws {
         let stores = try makeStores()
         let uuid = try seedUuid(stores)
