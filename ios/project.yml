@@ -47,6 +47,9 @@ targets:
       - path: ../android/src/main/res/font
         type: folder
         buildPhase: resources
+      # The welcome tour's clip: Android's own file, referenced rather than copied.
+      - path: ../android/src/main/res/raw/welcome_intro.mp4
+        buildPhase: resources
     settings:
       base:
         # The product's name, not Android's applicationId (com.nexusai.checkin.app), which predates

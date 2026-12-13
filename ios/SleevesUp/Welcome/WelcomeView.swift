@@ -1,7 +1,7 @@
 import Shared
 import SwiftUI
 
-/// One page of the welcome tour, Android's `WelcomePages` copy in the app's language.
+/// A message page: today only the widget page, shown alone once after the first check-out.
 struct WelcomePage: Identifiable {
     let id: Int
     /// The page's icon, or nil for the brand mark.
@@ -23,66 +23,214 @@ struct WelcomePage: Identifiable {
             widgetSteps: String(app: "Touch and hold an empty part of your Home Screen, tap Edit, then Add Widget.")
         )
     }
-
-    /// The quote, then the thesis. The tour names nothing; the naming step follows.
-    static var all: [WelcomePage] {
-        [
-            WelcomePage(
-                id: 0,
-                symbol: nil,
-                title: String(app: "Make it a habit"),
-                body: String(app: "“We are what we repeatedly do. Excellence, then, is not an act, but a habit.” — Will Durant, on Aristotle")
-            ),
-            WelcomePage(
-                id: 1,
-                symbol: "face.smiling",
-                title: String(app: "Showing up is what counts"),
-                body: String(app: "Check in with a glance at the camera, and check out the same way. Your time is logged, but showing up is what counts.")
-            ),
-        ]
-    }
 }
 
-/// The first-run welcome tour: two pages, Skip and Next, then Get started on the last. A finish
-/// and a skip differ only in the notification ask that follows (`FirstRun.asksNotificationsAfter`).
+/// The first-run tour, Android's `WelcomeScreen`: two pages, shown once, ahead of the naming step and
+/// the notification ask. It names nothing itself; naming the first habit is the step that follows.
+///
+/// The first page is a clip (`IntroVideo`) played once, edge to edge behind the bar and Skip, under a
+/// scrim of night paper; then the typed page slides in by itself, its lines type out (the shared
+/// `TypingTimeline`), and the tour finishes when they have played. A bar at the top holds a segment a
+/// page, each filling over exactly that page's length, and Skip is the one control; neither page is
+/// swiped. The bar and Skip fade out with the last line, and the naming step rises in on its own. The
+/// status bar is hidden over the clip, where its dark symbols would not read, as a full-screen video
+/// hides it on iOS. With Reduce Motion or VoiceOver on, the clip is left out and the tour is the typed
+/// lines standing still, stacked, over Get started.
+///
+/// A finish and a skip differ only in the notification ask that follows
+/// (`FirstRun.asksNotificationsAfter`).
 struct WelcomeView: View {
 
     let onExit: (FirstRun.Exit) -> Void
 
-    @State private var page = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.scenePhase) private var scenePhase
 
-    private var isLast: Bool { page == WelcomePage.all.count - 1 }
+    /// How far the tour has slid from the clip to the typed page, 0 to 1.
+    @State private var slide: Double = 0
+    /// When the typed page landed and began playing; nil before.
+    @State private var typedStart: Date?
+    @State private var video: VideoPlayback?
+    /// Where the bar and Skip end, in the window's points, for the scrim under them on the clip.
+    @State private var chromeBottom: CGFloat = 0
+
+    private let lines = WelcomeTour.lines
+
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    /// Which way the next page lies: the reading direction's end.
+    private var direction: CGFloat { layoutDirection == .rightToLeft ? -1 : 1 }
+
+    /// Whether the tour plays, followed live: turning VoiceOver on mid-tour stills it, since typing
+    /// and moving on by itself would cut a listener off.
+    private var playing: Bool { !(reduceMotion || voiceOver) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Spacer()
-                if !isLast {
-                    Button("Skip") { onExit(.skipped) }
-                }
+        Group {
+            if playing {
+                playingTour
+            } else {
+                stillTour
             }
-            .buttonStyle(.ghost)
-            .frame(height: Size.minTouchTarget)
-            .padding(.horizontal, Spacing.l)
-            TabView(selection: $page) {
-                ForEach(WelcomePage.all) { item in
-                    WelcomePageView(page: item).tag(item.id)
-                }
-            }
-            .tabViewStyle(.page(indexDisplayMode: .always))
-            .indexViewStyle(.page(backgroundDisplayMode: .never))
-            Button {
-                if isLast { onExit(.finished) } else { withAnimation(reduceMotion ? nil : .default) { page += 1 } }
-            } label: {
-                Text(isLast ? LocalizedStringKey("Get started") : LocalizedStringKey("Next")).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.primary)
-            .fullScreenActionPadding()
-            .accessibilityIdentifier("welcomeAction")
         }
-        .readableWidth()
         .background(Palette.paper.ignoresSafeArea())
+        .onAppear { if playing { startClip() } }
+        .onChange(of: playing) { _, now in
+            if now {
+                startClip()
+            } else {
+                // Stilled mid-tour: a return to playing starts the tour over.
+                video?.stop()
+                video = nil
+                slide = 0
+                typedStart = nil
+            }
+        }
+        .onDisappear { video?.stop() }
+    }
+
+    // MARK: Playing
+
+    private var playingTour: some View {
+        let timeline = WelcomeTour.timeline(lines)
+        return TimelineView(.animation(paused: typedStart == nil)) { context in
+            let elapsedMs = typedStart.map { context.date.timeIntervalSince($0) * 1000 } ?? 0
+            let frame = timeline.frameAt(elapsedMs: Int64(elapsedMs))
+            let ending = Int(frame.line) == Int(timeline.lastLine) ? Double(frame.rise) : 0
+            let typedProgress = Double(timeline.progressAt(elapsedMs: Int64(elapsedMs)))
+            GeometryReader { proxy in
+                ZStack(alignment: .top) {
+                    // The clip leaves with its page, drawn full-bleed behind the tour, outside its
+                    // readable width, and moved as far as the tour has slid.
+                    if let video {
+                        ZStack(alignment: .top) {
+                            IntroVideo(playback: video)
+                            ClipScrim(bottom: chromeBottom)
+                        }
+                        .ignoresSafeArea()
+                        .offset(x: -slide * proxy.size.width * direction)
+                    }
+                    VStack(spacing: 0) {
+                        VStack(spacing: 0) {
+                            TourProgressBar(
+                                progress: [slide > 0 ? 1 : (video?.progress ?? 0), typedProgress],
+                                visibility: 1 - ending,
+                                overVideo: 1 - slide
+                            )
+                            HStack {
+                                Spacer()
+                                SkipButton(overVideo: 1 - slide) { onExit(.skipped) }
+                                    .opacity(1 - ending)
+                            }
+                            .frame(minHeight: Size.minTouchTarget)
+                            .padding(.horizontal, Spacing.xxl)
+                        }
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
+                            chromeBottom = $0
+                        }
+                        TypedLinesContent(lines: lines, timeline: timeline, elapsedMs: elapsedMs)
+                            .offset(x: (1 - slide) * proxy.size.width * direction)
+                    }
+                    .readableWidth()
+                }
+            }
+        }
+        .statusBarHidden(slide < 0.5)
+        .task(id: typedStart) {
+            guard typedStart != nil else { return }
+            try? await Task.sleep(for: .milliseconds(timeline.totalMs))
+            guard !Task.isCancelled else { return }
+            onExit(.finished)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard slide == 0 else { return }
+            if phase == .active { video?.play() } else { video?.pause() }
+        }
+    }
+
+    private func startClip() {
+        guard video == nil, slide == 0 else { return }
+        let playback = VideoPlayback()
+        playback.onEnded = { toTypedPage() }
+        video = playback
+        playback.play()
+    }
+
+    /// Slides the typed page in, then starts it once it has landed.
+    private func toTypedPage() {
+        guard slide == 0 else { return }
+        withAnimation(.default) {
+            slide = 1
+        } completion: {
+            typedStart = Date()
+        }
+    }
+
+    // MARK: Still
+
+    /// The typed lines stacked, each under its element's last frame, over Get started: no clip, no
+    /// bar, no Skip (Get started is a button away, so Skip would only lose the notification ask), and
+    /// nothing moves on unasked, which would cut a listener off.
+    private var stillTour: some View {
+        StillLinesContent(lines: lines)
+            .padding(.top, Size.minTouchTarget)
+            .readableWidth()
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    onExit(.finished)
+                } label: {
+                    Text("Get started").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.primary)
+                .fullScreenActionPadding()
+                .accessibilityIdentifier("welcomeAction")
+            }
+    }
+}
+
+/// The tour's one control while it plays: a ghost Skip, in the night scheme's ink over the clip,
+/// crossing to the page's ink as the typed page slides in.
+private struct SkipButton: View, Animatable {
+    var overVideo: Double
+    let action: () -> Void
+
+    nonisolated var animatableData: Double {
+        get { overVideo }
+        set { overVideo = newValue }
+    }
+
+    @Environment(\.self) private var environment
+
+    var body: some View {
+        Button("Skip", action: action)
+            .buttonStyle(AppButtonStyle(
+                kind: .ghost, tint: Palette.ink.lerp(to: Palette.nightInk, overVideo, in: environment)
+            ))
+            .accessibilityIdentifier("welcomeSkip")
+    }
+}
+
+/// The scrim at the top of the clip: night paper at `overlayDim` from the screen's top edge to
+/// `bottom`, under the status bar's place, the bar and Skip, so they read over any frame, then fading
+/// to nothing over `Spacing.xxl`.
+private struct ClipScrim: View {
+    let bottom: CGFloat
+
+    var body: some View {
+        let end = bottom + Spacing.xxl
+        let dim = Palette.nightPaper.opacity(Opacity.overlayDim)
+        LinearGradient(
+            stops: [
+                .init(color: dim, location: 0),
+                .init(color: dim, location: end > 0 ? bottom / end : 0),
+                .init(color: dim.opacity(0), location: 1),
+            ],
+            startPoint: .top, endPoint: .bottom
+        )
+        .frame(height: max(end, 0))
+        .frame(maxHeight: .infinity, alignment: .top)
+        .allowsHitTesting(false)
     }
 }
 

@@ -29,6 +29,9 @@ enum Palette {
     static let outline = Color(uiColor: UI.outline)
     /// The third chart hue, the one colour not in mudda.
     static let teal = Color(uiColor: UI.teal)
+    /// Android's Spark `supportVariant`: brass-fill moved toward ink (light) or white (dark), for
+    /// brass text on `paper200`, where brass-fill itself falls short of 4.5:1.
+    static let supportVariant = Color(uiColor: UI.supportVariant)
 
     /// The night scheme whatever the appearance, for what sits over the camera preview: the dark
     /// half of each role, read from it rather than restated.
@@ -36,6 +39,7 @@ enum Palette {
     static let nightInk = night(UI.ink)
     static let nightInkMuted = night(UI.inkMuted)
     static let nightBrass = night(UI.brass)
+    static let nightOutline = night(UI.outline)
 
     // --- app tokens ------------------------------------------------------------------------------
 
@@ -70,6 +74,7 @@ enum Palette {
         static let vermilion = dynamic(light: 0xB3341C, dark: 0xE5583B)
         static let outline = dynamic(light: 0x717886, dark: 0x6A7388)
         static let teal = dynamic(light: 0x2C6A70, dark: 0x79B2B0)
+        static let supportVariant = dynamic(light: 0x665230, dark: 0xD6BC8F)
 
         private static func dynamic(light: UInt32, dark: UInt32) -> UIColor {
             UIColor { traits in UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light) }

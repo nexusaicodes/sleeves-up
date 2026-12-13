@@ -15,6 +15,11 @@ struct NameHabitView: View {
     @State private var showProblem = false
     @State private var refused: NameProblem?
     @State private var failure: String?
+    /// The entrance, 0 to 1: the step rises `Spacing.xxl` into place as it fades in over `crossfade`,
+    /// the welcome tour's rising lines carried on into the step that follows them. Once per showing,
+    /// and not at all under Reduce Motion.
+    @State private var entrance: Double = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Another active habit already holding the chosen time, reminders-off ones included.
     private var minuteProblem: String? {
@@ -66,7 +71,13 @@ struct NameHabitView: View {
             .fullScreenActionPadding()
         }
         .readableWidth()
+        .opacity(entrance)
+        .offset(y: Spacing.xxl * (1 - entrance))
         .background(Palette.paper.ignoresSafeArea())
+        .onAppear {
+            guard entrance == 0 else { return }
+            withAnimation(reduceMotion ? nil : .crossfade) { entrance = 1 }
+        }
     }
 
     private func save() {

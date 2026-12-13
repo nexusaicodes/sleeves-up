@@ -27,26 +27,24 @@ final class GateUITests: XCTestCase {
         return app
     }
 
-    /// The tour's two pages, Skip on all but the last, and Get started handing over to the app.
+    /// The tour plays through by itself, Skip held throughout, and hands over to the naming step and
+    /// the app.
     @MainActor
-    func testTheWelcomeTourPagesThroughToTheApp() throws {
+    func testTheWelcomeTourPlaysThroughToTheApp() throws {
         let app = XCUIApplication()
         // Read ahead of the stored value for this launch only, so the tour is owed.
         app.launchArguments = ["-welcome_seen", "NO", "-widget_page_seen", "YES"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Make it a habit"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Skip"].exists)
-        let next = app.buttons["welcomeAction"]
-        next.tap()
-        XCTAssertTrue(app.staticTexts["Showing up is what counts"].waitForExistence(timeout: 3))
-        XCTAssertEqual(next.label, "Get started")
-        XCTAssertFalse(app.buttons["Skip"].exists)
-        attach(app, "last page")
-        next.tap()
+        XCTAssertTrue(app.buttons["welcomeSkip"].waitForExistence(timeout: 5))
+        attach(app, "clip")
+        XCTAssertTrue(app.staticTexts["Let's begin"].waitForExistence(timeout: Self.tourLength))
         nameTheSeedHabitIfAsked(app)
         allowNotificationsIfAsked()
         XCTAssertTrue(app.buttons.matching(identifier: "sessionAction").firstMatch.waitForExistence(timeout: 5))
     }
+
+    /// Longer than the playing tour: the clip's five seconds, the slide, and the typed page's ten.
+    private static let tourLength: TimeInterval = 30
 
     @MainActor
     func testTheGateOffersDeviceUnlockAndNotNowWritesNothing() throws {
@@ -277,14 +275,15 @@ final class GateUITests: XCTestCase {
         if allow.waitForExistence(timeout: 2) { allow.tap() }
     }
 
-    /// Pages through the welcome tour with Next and ends it with Get started.
+    /// Waits out the welcome tour, which plays through by itself (or, still, ends at Get started).
     @MainActor
     private func finishTheTourIfShown(_ app: XCUIApplication) {
-        let next = app.buttons["welcomeAction"]
-        guard next.waitForExistence(timeout: 3) else { return }
-        while next.exists, next.label == "Next" { next.tap() }
-        XCTAssertEqual(next.label, "Get started")
-        next.tap()
+        let start = app.buttons["welcomeAction"]
+        if start.waitForExistence(timeout: 3) {
+            start.tap()
+        } else if app.buttons["welcomeSkip"].exists {
+            _ = app.staticTexts["Let's begin"].waitForExistence(timeout: Self.tourLength)
+        }
     }
 
     @MainActor
