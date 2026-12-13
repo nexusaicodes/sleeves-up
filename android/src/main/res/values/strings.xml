@@ -201,11 +201,14 @@
     <string name="welcome_quote_title">Make it a habit</string>
     <string name="welcome_quote_body">“We are what we repeatedly do. Excellence, then, is not an act, but a habit.” — Will Durant, on Aristotle</string>
     <!--
-      The app's thesis. "A glance at the camera", never "scan": this is face detection, not
-      recognition, and no copy may read as matching the user against an enrolled identity.
+      The typed page: three lines typed out one after another, so each is short enough to read in
+      one breath. "Presence check", never "face scan": this is face detection, not recognition, and
+      no copy may read as matching the user against an enrolled identity. "Habit", never "goal": a
+      goal is a target, and this app has none. No full stops, as the lines are typed, not set.
     -->
-    <string name="welcome_showing_up_title">Showing up is what counts</string>
-    <string name="welcome_showing_up_body">Check in with a glance at the camera, and check out the same way. Your time is logged, but showing up is what counts.</string>
+    <string name="welcome_line_consistency">Showing up is what builds consistency</string>
+    <string name="welcome_line_nudge">You pick habits, we nudge daily</string>
+    <string name="welcome_line_presence">The presence check keeps you honest</string>
     <!-- The last page leads into the naming step, where the first habit's reminder time is picked
          immediately before the notification dialog. "Habit", never "goal": a goal is a target, and this app
          has none. -->

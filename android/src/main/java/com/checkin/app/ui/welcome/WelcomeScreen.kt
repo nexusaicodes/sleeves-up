@@ -22,12 +22,12 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -53,11 +53,17 @@ import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.theme.CheckInAppTheme
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /**
- * The first-run tour: four pages, shown once, ahead of the naming step and the `POST_NOTIFICATIONS`
- * request rather than beside them. It names nothing itself: the one path through is the pager and
- * its button, and naming the first habit, with its reminder time, is the step [onFinished] leads to.
+ * The first-run tour: two pages, shown once, ahead of the naming step and the `POST_NOTIFICATIONS`
+ * request rather than beside them. It names nothing itself: naming the first habit, with its
+ * reminder time, is the step [onFinished] leads to.
+ *
+ * The first page is a message with Next. The second is typed ([TypedLines]): its lines type out
+ * under a bar at the top that fills over exactly the page's length, and the tour finishes by itself
+ * when they have played, with Skip the one control. With animations off or TalkBack on, the lines
+ * stand still, stacked, over Get started, and the tour waits.
  *
  * [onSkipped] retires the tour for good as finishing does, but does not release the notification
  * request — see [FirstRun.asksNotificationsAfter].
@@ -68,13 +74,26 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
     val pagerState = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
     val animated = animationsEnabled()
+    val typing = animated && !touchExplorationEnabled()
 
-    // `settledPage`, never `currentPage`: the latter flips as soon as a scroll passes halfway, so on
-    // page 2 the button would relabel to "Get started" under a still-descending finger and the
-    // second tap of an ordinary double-tap would finish the tour — skipping the one page that
-    // explains the dialog it releases. It also keeps the label and the Skip button from flickering
-    // through a swipe.
+    // `settledPage`, never `currentPage`: the latter flips as soon as a scroll passes halfway, so the
+    // button would relabel to "Get started" under a still-descending finger and the second tap of an
+    // ordinary double-tap would finish the tour. It also keeps the label and the Skip button from
+    // flickering through a swipe, and starts the typed page only once it has landed.
     val onLastPage = pagerState.settledPage == pages.lastIndex
+
+    val typedIndex = pages.indexOfFirst { it is TypedLines }
+    val typed = (pages.getOrNull(typedIndex) as? TypedLines)?.lines.orEmpty()
+    val typedLines = typed.map { stringResource(it.textRes) }
+    val typedElements = typed.map { it.element }
+    val playback = rememberTypingPlayback(
+        lines = typedLines,
+        playing = typing && pagerState.settledPage == typedIndex,
+        onDone = onFinished,
+    )
+    // On the typed page, when it plays, the tour's own Next and dots give way to the bar: hidden,
+    // unreachable and silent, while still holding their height so the pager never resizes mid-swipe.
+    val chromeHidden = typing && pagerState.settledPage == typedIndex
 
     // Owned here rather than by the caller, unlike the app's other full-screen surfaces: theirs map
     // to dismiss, which the caller owns, and this maps to page position, which only this knows.
@@ -89,9 +108,16 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
                 .fillMaxSize()
                 .safeDrawingPadding(),
         ) {
-            // The row keeps a touch target's height on the last page, where the button is gone: collapsing it
-            // would shift the whole tour up by a button's height on the final swipe. A minimum
-            // rather than a fixed height, so the label still fits at the largest font scales.
+            // Held on every page, so nothing shifts as it fades in with the swipe to the typed page.
+            TypedProgressBar(
+                progress = { playback.progress },
+                // Fading out with the last line too, so the tour ends on bare paper rather than a cut.
+                visibility = { if (typing) pagerState.towards(typedIndex) * (1f - playback.ending) else 0f },
+            )
+
+            // The row keeps a touch target's height where the button is gone: collapsing it would
+            // shift the whole tour up by a button's height on the final swipe. A minimum rather than
+            // a fixed height, so the label still fits at the largest font scales.
             Box(
                 modifier = Modifier
                     .padding(horizontal = MESSAGE_PADDING)
@@ -99,8 +125,14 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
                     .heightIn(min = MIN_TOUCH_TARGET),
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                if (!onLastPage) {
-                    Button.Ghost(onClick = onSkipped, text = stringResource(R.string.welcome_skip))
+                // The still last page ends at Get started, a button away, so Skip there would only
+                // be a way to lose the notification ask; a playing page has no button, so Skip stays.
+                if (!onLastPage || typing) {
+                    Button.Ghost(
+                        onClick = onSkipped,
+                        text = stringResource(R.string.welcome_skip),
+                        modifier = Modifier.graphicsLayer { alpha = 1f - playback.ending },
+                    )
                 }
             }
 
@@ -122,23 +154,36 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
             ) { page ->
                 // No horizontal padding above this: each page brings MESSAGE_PADDING of its own, so
                 // the shared message layout owns its insets exactly as it does behind the gate.
-                WelcomePageContent(pages[page], inTour = true)
+                when (val content = pages[page]) {
+                    is WelcomePage -> WelcomePageContent(content, inTour = true)
+                    is TypedLines -> if (typing) {
+                        TypedLinesContent(typedLines, typedElements, playback)
+                    } else {
+                        StillLinesContent(typedLines, typedElements)
+                    }
+                }
             }
 
-            PageDots(pageCount = pages.size, current = pagerState.currentPage)
+            Column(
+                modifier = Modifier
+                    .graphicsLayer { alpha = if (typing) 1f - pagerState.towards(typedIndex) else 1f }
+                    .then(if (chromeHidden) Modifier.clearAndSetSemantics { } else Modifier),
+            ) {
+                PageDots(pageCount = pages.size, current = pagerState.currentPage)
 
-            Spacer(modifier = Modifier.height(Spacing.Xl))
+                Spacer(modifier = Modifier.height(Spacing.Xl))
 
-            FullScreenAction(
-                text = stringResource(if (onLastPage) R.string.welcome_start else R.string.welcome_next),
-                onClick = {
-                    if (onLastPage) {
-                        onFinished()
-                    } else {
-                        scope.launch { pagerState.goTo(pagerState.settledPage + 1, animated) }
-                    }
-                },
-            )
+                FullScreenAction(
+                    text = stringResource(if (onLastPage) R.string.welcome_start else R.string.welcome_next),
+                    onClick = {
+                        when {
+                            chromeHidden -> Unit
+                            onLastPage -> onFinished()
+                            else -> scope.launch { pagerState.goTo(pagerState.settledPage + 1, animated) }
+                        }
+                    },
+                )
+            }
         }
     }
 }
@@ -206,9 +251,6 @@ private fun WelcomePageContent(page: WelcomePage, inTour: Boolean, extra: @Compo
 @Composable
 private fun PageIcon(icon: WelcomeIcon) = when (icon) {
     WelcomeIcon.CHECK_IN_MARK -> MessageIcon(painterResource(R.drawable.ic_stat_check_in))
-    // The camera disclosure's own icon, so the screen met at the first check-in reads as a
-    // continuation of this one.
-    WelcomeIcon.FACE -> MessageIcon(SparkIcon.Vector(Icons.Outlined.Face))
     WelcomeIcon.WIDGET -> MessageIcon(SparkIcon.Vector(Icons.Outlined.Widgets))
 }
 
@@ -244,6 +286,13 @@ private fun PageDots(pageCount: Int, current: Int) {
         }
     }
 }
+
+/**
+ * How far the pager stands towards [page], 0 to 1: 1 settled on it, falling to 0 a page away. Read
+ * from a draw or layer lambda, so a swipe redraws without recomposing.
+ */
+private fun PagerState.towards(page: Int): Float =
+    (1f - abs(currentPage + currentPageOffsetFraction - page)).coerceIn(0f, 1f)
 
 /** Jumps rather than slides when the user has turned animations off. */
 private suspend fun PagerState.goTo(page: Int, animated: Boolean) {

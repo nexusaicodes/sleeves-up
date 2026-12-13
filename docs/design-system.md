@@ -150,6 +150,7 @@ Two bundled typefaces split by reading size: **Outfit** for display, headline an
 
 | Role | Face | Size | Weight | Android | iOS | Use |
 |---|---|---|---|---|---|---|
+| Welcome line | Outfit | 36 | Regular | `displaySmall` | — (iOS port pending) | The welcome tour's typed lines, start-aligned in ink, typing and still alike |
 | Readout | Outfit | 45 | Bold | `readout` | `AppFont.readout` | The gauge's clock, tabular |
 | Readout, compact | Outfit | 28 | Bold | `readoutCompact` | `AppFont.readoutCompact` | The gauge on a short viewport or a large font scale |
 | Celebration figure | Outfit | 36 | Bold | `celebrationFigure` | `AppFont.celebrationFigure` | The check-out celebration's figure, tabular |
@@ -202,7 +203,9 @@ A 4-point scale. Three values sit off it, each with one job.
 | Button, default | Spark's default size; iOS 48 (`minTouchTarget`) | Every action in content, such as the gate's fallback |
 | Icon | 24 | Spark's default (`IconSize.Medium`); every inline icon, icon buttons included (`AppIconButton`: the 24 glyph in the 48 target) |
 | Action icon | 28 | The Check-In button's open door: hinged left to check in, mirrored to check out, the same in both reading directions |
-| Hero icon | 56 | `MessageIcon`, `EmptyState` and the welcome tour's icons, drawn bare (no disc) |
+| Hero icon | 56 | `MessageIcon`, `EmptyState` and the welcome tour's icons, drawn bare (no disc); the face inside the typed page's brackets |
+| Glimpse icon | 16 | The brand mark in the typed page's reminder card, a notification's small-icon size (`GLIMPSE_ICON_SIZE`) |
+| Glimpse panel | 128 | The typed page's presence panel (`PANEL_HEIGHT`), the reminder card's weight; its face glides 48 in (`FACE_GLIDE`) |
 | Dot | 8 | The pager and the chart legend |
 | Dot, small | 5 | The ongoing pulse and the calendar's today marker |
 | Gauge mark | 150–200, compact 110 | `SessionTimer` (`MARK_MIN`/`MARK_MAX`/`COMPACT_MARK`) |
@@ -236,7 +239,7 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 | Token | Width | Use |
 |---|---|---|
 | `hairline` | 1 | A text field's border at rest, chart grid lines and baselines (the bar and line charts' foot, at `divider`); iOS `ChartStroke.hairline` in the charts |
-| `emphasis` | 2 | A focused field, the calendar's selected-day ring, the line chart's line |
+| `emphasis` | 2 | A focused field, the calendar's selected-day ring, the line chart's line; the welcome tour's progress bar (`TYPED_BAR_HEIGHT`), square-ended, `main` filling over `outline` at `divider`, the full content width below the status bar, filling from the reading side |
 | `bracket` | 4 | The viewfinder's brackets, over a 1.5 halo each side |
 | `donut` | 12 | The donut chart's ring |
 | `dash` | 4 on, 4 off | Dashed chart lines, in dp/pt on both apps (iOS `ChartStroke.dash`) |
@@ -255,6 +258,7 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 | Wave | 3,000ms a pass | Linear | The running gauge (`WAVE_MS`) |
 | Pulse | 600ms cycle, 200ms stagger | FastOutSlowIn | The ongoing row |
 | Colour swap | the platform's default spring | spring | The Check-In button between start and stop |
+| Typing | `typeLetter` 30ms a letter, `typeHold` 1,500ms, `typeRise` 400ms, `typeGap` 400ms | Linear for the letters and the bar; FastOutSlowIn for the rise | The welcome tour's typed page (shared `TypingTimeline`, both apps read it): each line types a grapheme at a time, holds full, then rises `Spacing.Xxl` (32) while fading out, the page stays empty for `typeGap`, and the next types in its place; the last rises too, the bar and Skip fading out with it, then the tour ends and the naming step enters, rising 32 into place while it fades in over `CROSSFADE_MS` (FastOutSlowIn), the lines' motion carried on across the two screens with nothing animated between them. The bar fills linearly over the whole page. Above each line, an element plays on that line's clock (`GlimpseTime`) and rises with it: the week's seven cells fill in `recordedDay` brass one after another across the typing, each over `QUICK_MS`; one reminder card in the notification's shape (`backgroundVariant`, `large` corners, 12 padding; the mark at 16 and the app name in Caption, the title in Body large Medium, the body in Body, the actions in Callout `supportVariant`, since brass-fill on paper-200 is 4.33:1) arrives as the line starts, dropping 32, growing from 0.94 and fading up over `CROSSFADE_MS`, its four rows then fading up over `QUICK_MS` each, 70 apart (the mark's settle stagger); the presence check passes as the gate plays it, in a 128-tall panel of the reminder card's surface: the brackets breathe in the middle, a face glides 48 in from the start edge over `CROSSFADE_MS` and the brackets close onto it over `LOCK_MS`, then on the last letter they turn brass over `BRASS_MS`, widen to 1.12 and fade over `LOCK_MS` as the face goes, and the brand mark (Hero icon, 56) settles in brass where it was. Still, each element shows its final frame |
 | `snackbarHold` | 4,000ms; 10,000ms with an action (the update's Restart) | none | How long a snackbar stays: `SNACKBAR_SHORT_MS` / `SNACKBAR_LONG_MS` (`DesignTokens.kt`), lengthened on Android by the system's accessibility timeout; iOS `Toast.hold` |
 
 - **FastOutSlowIn is `cubic-bezier(0.4, 0, 0.2, 1)`**: Compose's `FastOutSlowInEasing`, SwiftUI's `.timingCurve(0.4, 0, 0.2, 1, duration:)`. Linear is for loops and settles; FastOutSlowIn for a change of state.
@@ -374,4 +378,4 @@ Read at the 4.2.1 tag. These hold whatever the palette; the tables above already
 
 Found by the design review of 2026-12-04 and the v5.0 polish audit of 2026-12-09, and agreed with the owner; each is fixed in `v5.0` and removed from this list by the change that fixes it. Until then, none is a precedent.
 
-None open: the iOS parity change brought iOS level with every row above.
+- **The iOS welcome tour still shows the old second page** (a message page with the face icon). The typed page, its bar, its three line elements and the Welcome line style are Android only until the iOS port, which reads the same `TypingTimeline`.
