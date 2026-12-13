@@ -35,7 +35,8 @@ struct WelcomePage: Identifiable {
 /// swiped. The bar and Skip fade out with the last line, and the naming step rises in on its own. The
 /// status bar is hidden over the clip, where its dark symbols would not read, as a full-screen video
 /// hides it on iOS. With Reduce Motion or VoiceOver on, the clip is left out and the tour is the typed
-/// lines standing still, stacked, over Get started.
+/// lines standing still, stacked, over Get started. While the app is away the tour holds where it is,
+/// the clip paused and the typed page's clock (`TypedClock`) stopped, and continues from there.
 ///
 /// A finish and a skip differ only in the notification ask that follows
 /// (`FirstRun.asksNotificationsAfter`).
@@ -49,8 +50,13 @@ struct WelcomeView: View {
 
     /// How far the tour has slid from the clip to the typed page, 0 to 1.
     @State private var slide: Double = 0
-    /// When the typed page landed and began playing; nil before.
-    @State private var typedStart: Date?
+    /// Whether the typed page has slid in and landed.
+    @State private var typedLanded = false
+    /// The typed page's clock, running only while it has landed and the app is active.
+    @State private var typedClock = TypedClock.idle
+    /// Whether the typed page has played through and the tour has finished, so a later resume never
+    /// finishes it again.
+    @State private var typedFinished = false
     @State private var video: VideoPlayback?
     /// Where the bar and Skip end, in the window's points, for the scrim under them on the clip.
     @State private var chromeBottom: CGFloat = 0
@@ -84,7 +90,9 @@ struct WelcomeView: View {
                 video?.stop()
                 video = nil
                 slide = 0
-                typedStart = nil
+                typedLanded = false
+                typedClock = .idle
+                typedFinished = false
             }
         }
         .onDisappear { video?.stop() }
@@ -94,8 +102,8 @@ struct WelcomeView: View {
 
     private var playingTour: some View {
         let timeline = WelcomeTour.timeline(lines)
-        return TimelineView(.animation(paused: typedStart == nil)) { context in
-            let elapsedMs = typedStart.map { context.date.timeIntervalSince($0) * 1000 } ?? 0
+        return TimelineView(.animation(paused: !typedClock.isRunning)) { context in
+            let elapsedMs = typedClock.elapsedMs(at: context.date)
             let frame = timeline.frameAt(elapsedMs: Int64(elapsedMs))
             let ending = Int(frame.line) == Int(timeline.lastLine) ? Double(frame.rise) : 0
             let typedProgress = Double(timeline.progressAt(elapsedMs: Int64(elapsedMs)))
@@ -137,15 +145,22 @@ struct WelcomeView: View {
             }
         }
         .statusBarHidden(slide < 0.5)
-        .task(id: typedStart) {
-            guard typedStart != nil else { return }
-            try? await Task.sleep(for: .milliseconds(timeline.totalMs))
+        // Restarted whenever the clock pauses or resumes, so a sleep never spans time away.
+        .task(id: typedClock) {
+            guard typedClock.isRunning, !typedFinished else { return }
+            let remainingMs = max(Double(timeline.totalMs) - typedClock.bankedMs, 0)
+            try? await Task.sleep(for: .milliseconds(remainingMs))
             guard !Task.isCancelled else { return }
+            typedFinished = true
             onExit(.finished)
         }
         .onChange(of: scenePhase) { _, phase in
-            guard slide == 0 else { return }
-            if phase == .active { video?.play() } else { video?.pause() }
+            let active = phase == .active
+            if typedLanded {
+                typedClock = active ? typedClock.resumed(at: Date()) : typedClock.paused(at: Date())
+            } else if slide == 0 {
+                if active { video?.play() } else { video?.pause() }
+            }
         }
     }
 
@@ -163,7 +178,8 @@ struct WelcomeView: View {
         withAnimation(.default) {
             slide = 1
         } completion: {
-            typedStart = Date()
+            typedLanded = true
+            if scenePhase == .active { typedClock = typedClock.resumed(at: Date()) }
         }
     }
 

@@ -45,6 +45,36 @@ enum WelcomeTour {
     }
 }
 
+/// The typed page's clock: the time it has played, counted only while it runs. A pause banks what has
+/// played and a resume continues from it, so time spent away from the app never counts towards the page.
+struct TypedClock: Equatable {
+    /// What has played up to the last pause, in milliseconds.
+    let bankedMs: Double
+    /// When the page last resumed; nil while paused.
+    let resumedAt: Date?
+
+    var isRunning: Bool { resumedAt != nil }
+
+    /// What has played by `now`.
+    func elapsedMs(at now: Date) -> Double {
+        guard let resumedAt else { return bankedMs }
+        return bankedMs + max(now.timeIntervalSince(resumedAt) * 1000, 0)
+    }
+
+    /// Running from `now`, continuing from what has played; unchanged if already running.
+    func resumed(at now: Date) -> TypedClock {
+        isRunning ? self : TypedClock(bankedMs: bankedMs, resumedAt: now)
+    }
+
+    /// Held at what has played by `now`; unchanged if already paused.
+    func paused(at now: Date) -> TypedClock {
+        isRunning ? TypedClock(bankedMs: elapsedMs(at: now), resumedAt: nil) : self
+    }
+
+    /// Before the page has played at all.
+    static let idle = TypedClock(bankedMs: 0, resumedAt: nil)
+}
+
 /// A line element's clock, Android's `GlimpseTime`: `elapsedMs` since its line began and how long the
 /// line takes to type. `settled` is a clock long past every element's motion, which draws each at its
 /// final frame.

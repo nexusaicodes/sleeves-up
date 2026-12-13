@@ -4,7 +4,8 @@ import XCTest
 
 /// The tour's shape, as Android's `WelcomePagesTest` holds it: the clip then the typed page when it
 /// plays, the typed page alone when it stands still, three lines in a fixed element order, the clip
-/// bundled, and each line counted in graphemes.
+/// bundled, and each line counted in graphemes; and the typed page's clock, which counts only while it
+/// runs.
 @MainActor
 final class WelcomeTourTests: XCTestCase {
 
@@ -29,5 +30,34 @@ final class WelcomeTourTests: XCTestCase {
         let line = TypedLine(text: "Cafe\u{301}", element: .week)
         let timeline = WelcomeTour.timeline([line])
         XCTAssertEqual(timeline.typingMs(line: 0), 4 * TypingTimeline.companion.LETTER_MS)
+    }
+
+    private let start = Date(timeIntervalSinceReferenceDate: 1_000)
+
+    func testAnIdleClockReadsNothing() {
+        XCTAssertFalse(TypedClock.idle.isRunning)
+        XCTAssertEqual(TypedClock.idle.elapsedMs(at: start.addingTimeInterval(60)), 0)
+    }
+
+    func testARunningClockCountsFromItsResume() {
+        let clock = TypedClock.idle.resumed(at: start)
+        XCTAssertTrue(clock.isRunning)
+        XCTAssertEqual(clock.elapsedMs(at: start.addingTimeInterval(2.5)), 2_500, accuracy: 0.001)
+    }
+
+    func testTimeWhilePausedDoesNotCount() {
+        // Two seconds played, fifteen away, one more played.
+        let paused = TypedClock.idle.resumed(at: start).paused(at: start.addingTimeInterval(2))
+        XCTAssertFalse(paused.isRunning)
+        XCTAssertEqual(paused.elapsedMs(at: start.addingTimeInterval(17)), 2_000, accuracy: 0.001)
+        let resumed = paused.resumed(at: start.addingTimeInterval(17))
+        XCTAssertEqual(resumed.elapsedMs(at: start.addingTimeInterval(18)), 3_000, accuracy: 0.001)
+    }
+
+    func testRepeatedResumesAndPausesChangeNothing() {
+        let running = TypedClock.idle.resumed(at: start)
+        XCTAssertEqual(running.resumed(at: start.addingTimeInterval(5)), running)
+        let paused = running.paused(at: start.addingTimeInterval(1))
+        XCTAssertEqual(paused.paused(at: start.addingTimeInterval(9)), paused)
     }
 }

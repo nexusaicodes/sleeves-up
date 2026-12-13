@@ -37,11 +37,36 @@ final class GateUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["welcomeSkip"].waitForExistence(timeout: 5))
         attach(app, "clip")
-        XCTAssertTrue(app.staticTexts["Let's begin"].waitForExistence(timeout: Self.tourLength))
+        // Skip goes with the tour; what follows is the naming step, or the app where an earlier test
+        // already named the seed habit.
+        XCTAssertTrue(app.buttons["welcomeSkip"].waitForNonExistence(timeout: Self.tourLength))
         nameTheSeedHabitIfAsked(app)
         allowNotificationsIfAsked()
         XCTAssertTrue(app.buttons.matching(identifier: "sessionAction").firstMatch.waitForExistence(timeout: 5))
     }
+
+    /// Sent home on the typed page and brought back after longer than the page takes, the tour picks up
+    /// where it was rather than finishing while away, then plays through.
+    @MainActor
+    func testTheWelcomeTourHoldsWhileTheAppIsAway() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-welcome_seen", "NO", "-widget_page_seen", "YES"]
+        app.launch()
+        XCTAssertTrue(app.buttons["welcomeSkip"].waitForExistence(timeout: 5))
+        // Past the clip and the slide, into the typed page's first line.
+        Thread.sleep(forTimeInterval: Self.intoTypedPage)
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: Self.awayLongerThanThePage)
+        app.activate()
+        // Still on the tour, which a clock counting time away would have finished.
+        XCTAssertTrue(app.buttons["welcomeSkip"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["welcomeSkip"].waitForNonExistence(timeout: Self.tourLength))
+    }
+
+    /// The clip's five seconds, the slide, and a second of the typed page.
+    private static let intoTypedPage: TimeInterval = 7
+    /// Longer than the whole typed page, so a clock counting time away would have finished the tour.
+    private static let awayLongerThanThePage: TimeInterval = 15
 
     /// Longer than the playing tour: the clip's five seconds, the slide, and the typed page's ten.
     private static let tourLength: TimeInterval = 30

@@ -29,15 +29,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import com.adevinta.spark.SparkTheme
 import com.checkin.app.ui.components.MESSAGE_PADDING
 import com.checkin.app.ui.components.Spacing
@@ -51,9 +54,9 @@ private val ELEMENT_GAP = Spacing.Xl
 private val TYPED_RISE_DISTANCE = Spacing.Xxl
 
 /**
- * The typed page's clock: [elapsedMs] since the page started playing, read through [timeline].
- * Every per-frame read happens in a draw or layer lambda, so a frame redraws the bar and the line
- * without recomposing the tour around them.
+ * The typed page's clock: [elapsedMs] the page has played, read through [timeline]. Per-frame reads
+ * happen in draw or layer lambdas, or behind a `derivedStateOf` that changes once a letter, so a frame
+ * redraws the bar and the line without recomposing the tour around them.
  */
 @Stable
 internal class TypingPlayback(lines: List<String>, locale: Locale) {
@@ -64,6 +67,9 @@ internal class TypingPlayback(lines: List<String>, locale: Locale) {
     val timeline = TypingTimeline(boundaries.map { it.size - 1 })
 
     var elapsedMs by mutableLongStateOf(0L)
+
+    /** Whether this play of the page has been reported done, so a later resume never reports it again. */
+    var finished = false
 
     val frame: TypingTimeline.Frame get() = timeline.frameAt(elapsedMs)
 
@@ -77,22 +83,32 @@ internal class TypingPlayback(lines: List<String>, locale: Locale) {
 }
 
 /**
- * Plays the typed page while [playing] — the page settled, animated, no screen reader — and calls
- * [onDone] once it has played through. Leaving the page resets it, so returning replays from the start.
+ * Plays the typed page while [playing] — the page settled, animated, no screen reader — and the app is
+ * resumed, and calls [onDone] once it has played through. While the app is away the page holds where it
+ * is and continues from there on return, so time spent away never counts towards the page; leaving the
+ * page resets it, so returning replays from the start.
  */
 @Composable
 internal fun rememberTypingPlayback(lines: List<String>, playing: Boolean, onDone: () -> Unit): TypingPlayback {
     val locale = LocalConfiguration.current.locales[0]
     val playback = remember(lines, locale) { TypingPlayback(lines, locale) }
     val latestOnDone by rememberUpdatedState(onDone)
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val resumed = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
 
-    LaunchedEffect(playback, playing) {
-        playback.elapsedMs = 0L
-        if (!playing) return@LaunchedEffect
+    LaunchedEffect(playback, playing, resumed) {
+        if (!playing) {
+            playback.elapsedMs = 0L
+            playback.finished = false
+            return@LaunchedEffect
+        }
+        if (!resumed || playback.finished) return@LaunchedEffect
+        val base = playback.elapsedMs
         val start = withFrameMillis { it }
         while (!playback.timeline.isDone(playback.elapsedMs)) {
-            withFrameMillis { playback.elapsedMs = it - start }
+            withFrameMillis { playback.elapsedMs = base + (it - start) }
         }
+        playback.finished = true
         latestOnDone()
     }
     return playback
@@ -100,10 +116,10 @@ internal fun rememberTypingPlayback(lines: List<String>, playing: Boolean, onDon
 
 /**
  * One line at a time, start-aligned and centred down the page, under the element that goes with it.
- * The line is laid out whole and its letters revealed by clipping to the typed range
- * ([TextLayoutResult.getPathForRange]), so the text never reflows as it grows, Arabic stays joined
- * while it types right to left, and the paragraph's height is fixed before a letter shows. The element
- * plays on the line's own clock and rises out with it.
+ * The line is laid out whole with its untyped letters drawn transparent ([TypedText]), so the text
+ * never reflows as it grows, Arabic stays joined while it types right to left, every glyph draws in
+ * full however far it reaches past its line box, and the paragraph's height is fixed before a letter
+ * shows. The element plays on the line's own clock and rises out with it.
  */
 @Composable
 internal fun TypedLinesContent(lines: List<String>, elements: List<TypedLineElement>, playback: TypingPlayback) {
@@ -117,7 +133,6 @@ internal fun TypedLinesContent(lines: List<String>, elements: List<TypedLineElem
         contentAlignment = Alignment.CenterStart,
     ) {
         key(line) {
-            var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
             val time = remember(playback, line) {
                 GlimpseTime(typingMs = playback.timeline.typingMs(line)) {
                     playback.timeline.lineElapsedAt(playback.elapsedMs)
@@ -134,26 +149,38 @@ internal fun TypedLinesContent(lines: List<String>, elements: List<TypedLineElem
                 verticalArrangement = Arrangement.spacedBy(ELEMENT_GAP),
             ) {
                 TypedLineGlimpse(elements[line], time)
-                BasicText(
+                TypedText(
                     text = lines[line],
-                    style = LocalAppTypography.current.displaySmall.copy(
-                        color = SparkTheme.colors.onBackground,
-                        textAlign = TextAlign.Start,
-                    ),
-                    onTextLayout = { layout = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .drawWithContent {
-                            val laidOut = layout ?: return@drawWithContent
-                            val frame = playback.frame
-                            if (frame.line != line) return@drawWithContent
-                            val end = playback.endOffset(line, frame.letters)
-                            clipPath(laidOut.getPathForRange(0, end)) { this@drawWithContent.drawContent() }
-                        },
+                    typedEnd = {
+                        val frame = playback.frame
+                        if (frame.line == line) playback.endOffset(line, frame.letters) else 0
+                    },
                 )
             }
         }
     }
+}
+
+/**
+ * [text] laid out whole, its first [typedEnd] chars in ink and the rest transparent. A colour span
+ * affects no metrics, so the layout and the joining of Arabic letters never change as the line types;
+ * only this text recomposes, once a letter, rather than once a frame.
+ */
+@Composable
+private fun TypedText(text: String, typedEnd: () -> Int) {
+    val end by remember { derivedStateOf(typedEnd) }
+    val ink = SparkTheme.colors.onBackground
+    val shown = remember(text, end, ink) {
+        buildAnnotatedString {
+            append(text)
+            addStyle(SpanStyle(color = ink), 0, end.coerceIn(0, text.length))
+        }
+    }
+    BasicText(
+        text = shown,
+        style = LocalAppTypography.current.displaySmall.copy(color = Color.Transparent, textAlign = TextAlign.Start),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /**
