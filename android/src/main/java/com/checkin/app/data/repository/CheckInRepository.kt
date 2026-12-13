@@ -189,8 +189,8 @@ class CheckInRepository(private val dao: CheckInSessionDao, private val timeSour
     suspend fun lastSessionDayBefore(habitId: Long, today: LocalDate): LocalDate? =
         parseDateKey(dao.getLastDateKeyBefore(habitId, today.format(dateFormatter)))
 
-    /** Days holding a completed session of [habitId]'s. Never displayed: it times a one-time page. */
-    suspend fun daysWithSession(habitId: Long): Int = dao.countDaysWithSession(habitId)
+    /** Whether the user has ever checked out, of any habit. Never displayed: it times a one-time page. */
+    suspend fun hasUserCheckOut(): Boolean = dao.hasUserCheckOut()
 
     /** Null rather than a throw on a malformed key, matching how the formatters treat one. */
     private fun parseDateKey(dateKey: String?): LocalDate? =

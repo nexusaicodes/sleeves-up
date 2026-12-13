@@ -60,8 +60,9 @@
 
     <!-- Every name holds the same interval, in the order given, so no habit's place in the cycle
          says anything. Slow and a fade rather than a slide: a ticker on the home screen draws the eye
-         even when the user is not thinking about the habit. measureAllChildren sizes it to the
-         tallest name, so a name that wraps to a second line does not move the others. -->
+         even when the user is not thinking about the habit. The old name fades out before the new
+         one fades in (widget_name_out, widget_name_in), so the two never overlap. measureAllChildren
+         sizes it to the tallest name, so a name that wraps to a second line does not move the others. -->
     <ViewFlipper
         android:id="@+id/widget_flipper"
         android:layout_width="0dp"
@@ -72,8 +73,8 @@
         android:autoStart="true"
         android:flipInterval="3500"
         android:importantForAccessibility="noHideDescendants"
-        android:inAnimation="@android:anim/fade_in"
-        android:outAnimation="@android:anim/fade_out"
+        android:inAnimation="@anim/widget_name_in"
+        android:outAnimation="@anim/widget_name_out"
         android:visibility="gone" />
 
 </LinearLayout>

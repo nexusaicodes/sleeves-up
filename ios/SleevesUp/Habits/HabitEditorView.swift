@@ -6,25 +6,42 @@ import SwiftUI
 /// refusal from the write is shown until the name is edited. `titled` draws it as the naming step's
 /// field, Android's `TitleNameField`: the name centred at headline size on the page over a rule, a
 /// hairline in `outline` at rest, an emphasis-width ink line while focused, vermilion in error.
+/// Its placeholder is "Name your habit" in `inkMuted`, and it is as wide as the name limit's worth of
+/// lowercase letters at that size plus its padding, so its size says a short name is expected; a
+/// wider name scrolls inside it. Otherwise it is the editor's row, its character count trailing, its
+/// placeholder the habit example on show.
 struct HabitNameField: View {
 
     @Binding var name: String
     @Binding var showProblem: Bool
     @Binding var refused: NameProblem?
+    var placeholder = ""
     var titled = false
     /// The shared rule, asked of the name as typed.
     let problemFor: (String) -> NameProblem?
 
     @FocusState private var focused: Bool
+    /// Read so the titled field's width follows a text size change.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var problem: NameProblem? { refused ?? problemFor(name) }
 
     private var shownProblem: NameProblem? { showProblem ? problem : nil }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        if titled {
+            content.frame(maxWidth: titledWidth).frame(maxWidth: .infinity)
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
             field
                 .textInputAutocapitalization(.sentences)
+                // A fixed name for VoiceOver: the placeholder cycles through the habit examples.
+                .accessibilityLabel(titled ? Text("Habit name") : Text("Name"))
                 .focused($focused)
                 .onChange(of: name) {
                     showProblem = true
@@ -34,7 +51,7 @@ struct HabitNameField: View {
                 Text(HabitText.problem(shownProblem))
                     .font(AppFont.bodySmall)
                     .foregroundStyle(Palette.vermilion)
-                    .padding(.horizontal, titled ? 16 : 0)
+                    .padding(.horizontal, titled ? Spacing.l : 0)
             }
         }
     }
@@ -42,21 +59,37 @@ struct HabitNameField: View {
     @ViewBuilder
     private var field: some View {
         if titled {
-            TextField("Habit name", text: $name, prompt: Text("Habit name").foregroundStyle(Palette.inkMuted))
+            TextField("Habit name", text: $name, prompt: Text("Name your habit").foregroundStyle(Palette.inkMuted))
                 .font(AppFont.headlineSmall)
                 .foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.center)
-                .padding(16)
+                .padding(Spacing.l)
                 .overlay(alignment: .bottom) {
                     Rectangle().fill(ruleColor).frame(height: focused || shownProblem != nil ? 2 : 1)
                 }
         } else {
-            // Inside a habit's editor, so the habit goes without saying.
-            TextField("Name", text: $name, prompt: Text("Name").foregroundStyle(Palette.inkMuted))
+            HStack(spacing: Spacing.s) {
+                TextField("Name", text: $name, prompt: Text(verbatim: placeholder).foregroundStyle(Palette.inkMuted))
+                // The shared rule's count, code points of the normalised name, so the count and a too-long
+                // refusal agree.
+                Text(verbatim: "\(HabitRules.shared.normalise(name: name).unicodeScalars.count)/\(HabitRules.shared.MAX_NAME_LENGTH)")
+                    .font(AppFont.bodySmall)
+                    .monospacedDigit()
+                    .foregroundStyle(shownProblem == nil ? Palette.inkMuted : Palette.vermilion)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
-    private var ruleColor: Color {
+    /// The name limit's worth of lowercase letters in the titled field's face, plus its padding.
+    private var titledWidth: CGFloat {
+        _ = dynamicTypeSize
+        let font = AppFont.uiFont(display: true, size: 24, weight: .regular, textStyle: .title1)
+        let sample = String(repeating: "n", count: Int(HabitRules.shared.MAX_NAME_LENGTH)) as NSString
+        return ceil(sample.size(withAttributes: [.font: font]).width) + Spacing.l * 2
+    }
+
+        private var ruleColor: Color {
         if shownProblem != nil { return Palette.vermilion }
         return focused ? Palette.ink : Palette.outline
     }
@@ -124,9 +157,17 @@ struct HabitEditorView: View {
         NavigationStack {
             Form {
                 Section {
-                    HabitNameField(name: $name, showProblem: $showProblem, refused: $refused, problemFor: problemFor)
-                        .onSubmit(save)
+                    CyclingHabitExample { example in
+                        HabitNameField(
+                            name: $name, showProblem: $showProblem, refused: $refused,
+                            placeholder: example.name, problemFor: problemFor
+                        )
+                    }
+                    .onSubmit(save)
                     if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
+                } header: {
+                    // A group's label: Body in ink-muted above the tiles, as Android's `RowGroup`.
+                    Text("Name").font(AppFont.bodyMedium).foregroundStyle(Palette.inkMuted).textCase(nil)
                 }
                 .rowOnPaper()
                 Section {
@@ -135,12 +176,15 @@ struct HabitEditorView: View {
                         minuteProblem: minuteProblem(reminderMinute)
                     )
                 } footer: {
-                    Text(ReminderText.ringsAgainNote(snoozeMinutes: snoozeMinutes))
-                        .font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
+                    // A taken time sits below the group on paper, where vermilion keeps 4.5:1.
+                    if let taken = minuteProblem(reminderMinute) {
+                        Text(verbatim: taken).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
+                    }
                 }
                 .rowOnPaper()
             }
-            .font(AppFont.bodyLarge)
+            .font(AppFont.bodyMedium)
+            .fitsSheetToContent()
             .screenBackground()
             .safeAreaInset(edge: .bottom) { actionRow }
             .navigationTitle(title)
@@ -157,23 +201,23 @@ struct HabitEditorView: View {
     /// in-place 48. A refused archive's reason sits as a caption directly above the row once Archive
     /// has been tapped.
     private var actionRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.s) {
             if archiveTapped, let refusal = archive?.refusal() {
                 Text(verbatim: refusal).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
             }
-            HStack(spacing: 8) {
+            HStack(spacing: Spacing.s) {
                 if let archive {
                     Button { archiveTap(archive) } label: { Label("Archive", systemImage: "archivebox") }
-                        .buttonStyle(AppButtonStyle(kind: .tertiary, height: 48, font: AppFont.labelLarge))
+                        .buttonStyle(.tertiary)
                 }
                 Spacer(minLength: 0)
                 Button(action: save) { Label("Save", systemImage: "checkmark") }
-                    .buttonStyle(AppButtonStyle(kind: .primary, height: 48, font: AppFont.labelLarge))
+                    .buttonStyle(AppButtonStyle(kind: .primary, height: Size.minTouchTarget))
                     .disabled(minuteProblem(reminderMinute) != nil)
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Spacing.gutter)
+        .padding(.vertical, Spacing.s)
         .background(Palette.paper.ignoresSafeArea(edges: .bottom))
     }
 
@@ -197,76 +241,8 @@ struct HabitEditorView: View {
             onSaved(reminderOn, reminderMinute, snoozeMinutes)
             dismiss()
         case .rejected(let problem): refused = problem
-        case .missing: failure = HabitText.missing
+        case .missing: failure = HabitText.saveFailed
         case nil: failure = HabitText.saveFailed
-        }
-    }
-}
-
-/// The first-run naming step: the seed habit is created unnamed, and this asks for its name, and the
-/// time its reminder comes around, before anything else is shown. A time another active habit holds
-/// is refused, as in the editor; the snooze length stays the default, set later in the editor.
-struct NameHabitView: View {
-
-    let habits: HabitStore
-    let habit: HabitRow
-    let settings: ReminderSettings
-
-    @State private var name = ""
-    @State private var reminderMinute = Int(NudgeSchedule.shared.DEFAULT_MINUTE)
-    @State private var showProblem = false
-    @State private var refused: NameProblem?
-    @State private var failure: String?
-
-    /// Another active habit already holding the chosen time, reminders-off ones included.
-    private var minuteProblem: String? {
-        ReminderText.taken(minute: reminderMinute, active: habits.active, excluding: habit.uuid, settings: settings)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Spacer()
-            Text("What are you showing up for?").font(AppFont.headlineSmall)
-            HabitNameField(name: $name, showProblem: $showProblem, refused: $refused, titled: true) { typed in
-                HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: KotlinLong(value: habit.id))
-            }
-            .onSubmit(save)
-            Text("Add more in the app when you want.").font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
-            ReminderFields(
-                on: .constant(true), minute: $reminderMinute, snoozeMinutes: .constant(0),
-                showsToggle: false, showsSnooze: false, minuteProblem: minuteProblem
-            )
-            Text("A reminder comes around then on days you haven't checked in yet, and rings again until you check in or skip the day.")
-                .font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
-            if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
-            Spacer()
-            Button(action: save) {
-                Text("Continue").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.primary)
-        }
-        .padding(24)
-        .readableWidth()
-        .background(Palette.paper.ignoresSafeArea())
-    }
-
-    private func save() {
-        showProblem = true
-        let typed = HabitRules.shared.nameProblem(
-            name: name, activeHabits: habits.active, forId: KotlinLong(value: habit.id)
-        )
-        guard refused == nil, typed == nil, minuteProblem == nil else { return }
-        do {
-            // The time is stored first: the rename ends the naming step, and the replan it causes
-            // must already read the chosen time.
-            settings.setMinute(reminderMinute, for: habit.uuid)
-            switch try habits.rename(habit.id, to: name) {
-            case .saved: failure = nil
-            case .rejected(let problem): refused = problem
-            case .missing: failure = HabitText.missing
-            }
-        } catch {
-            failure = HabitText.saveFailed
         }
     }
 }

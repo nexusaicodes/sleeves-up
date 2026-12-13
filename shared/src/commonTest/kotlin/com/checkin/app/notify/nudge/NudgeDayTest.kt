@@ -29,6 +29,7 @@ class NudgeDayTest {
         skippedToday: Boolean = false,
         refusedToday: Boolean = false,
         lastRingAtMs: Long? = null,
+        rings: List<Long> = listOfNotNull(lastRingAtMs),
         lastSnoozeAtMs: Long? = null,
         heldByOtherSession: Boolean = false,
         lastCheckOutTodayMs: Long? = null,
@@ -39,7 +40,7 @@ class NudgeDayTest {
         hasCheckedInToday = hasCheckedInToday,
         skippedToday = skippedToday,
         refusedToday = refusedToday,
-        lastRingAtMs = lastRingAtMs,
+        ringsTodayMs = rings,
         lastSnoozeAtMs = lastSnoozeAtMs,
         heldByOtherSession = heldByOtherSession,
         lastCheckOutTodayMs = lastCheckOutTodayMs,
@@ -86,6 +87,58 @@ class NudgeDayTest {
     }
 
     @Test
+    fun `an ignored ladder backs off 10 20 40 then hourly`() {
+        val rings = listOf(utcAt(8), utcAt(8, 10), utcAt(8, 30), utcAt(9, 10), utcAt(10, 10))
+        val expectedNext = listOf(utcAt(8, 10), utcAt(8, 30), utcAt(9, 10), utcAt(10, 10), utcAt(11, 10))
+        for (n in 1..rings.size) {
+            val soFar = rings.take(n)
+            val next = day(facts(soFar.last() + minute, rings = soFar))
+            assertEquals(NudgeDay.Ringing(expectedNext[n - 1]), next, "after $n")
+        }
+    }
+
+    @Test
+    fun `a snooze resets the back-off to the snooze length`() {
+        val rings = listOf(utcAt(8), utcAt(8, 10), utcAt(8, 30))
+        val snoozedAt = utcAt(8, 32)
+        assertEquals(
+            NudgeDay.Ringing(snoozedAt + snooze),
+            day(facts(utcAt(8, 33), rings = rings, lastSnoozeAtMs = snoozedAt)),
+        )
+    }
+
+    @Test
+    fun `a ring after a snooze counts the back-off from one`() {
+        val rings = listOf(utcAt(8), utcAt(8, 10), utcAt(8, 30), utcAt(8, 42), utcAt(8, 52))
+        val facts = facts(utcAt(8, 53), rings = rings, lastSnoozeAtMs = utcAt(8, 32))
+        assertEquals(2, facts.ringsSinceReset)
+        assertEquals(NudgeDay.Ringing(utcAt(8, 52) + 2 * snooze), day(facts))
+    }
+
+    @Test
+    fun `another habit's check-out resets the back-off`() {
+        val rings = listOf(utcAt(8), utcAt(8, 10), utcAt(8, 30), utcAt(9, 10))
+        val checkOut = utcAt(9, 40)
+        val facts = facts(utcAt(9, 41), rings = rings, lastCheckOutTodayMs = checkOut)
+        assertEquals(0, facts.ringsSinceReset)
+        assertEquals(NudgeDay.Ringing(checkOut + snooze), day(facts))
+    }
+
+    /** A swipe or Clear records no response, so the ladder reads it as a ring left alone. */
+    @Test
+    fun `a swiped ring does not reset the back-off`() {
+        val rings = listOf(utcAt(8), utcAt(8, 10), utcAt(8, 30))
+        assertEquals(NudgeDay.Ringing(utcAt(9, 10)), day(facts(utcAt(8, 35), rings = rings)))
+    }
+
+    /** Nothing records when the snooze length changed, so the new length takes the step the ladder had reached. */
+    @Test
+    fun `a snooze length changed mid-ladder keeps its step`() {
+        val rings = listOf(utcAt(8), utcAt(8, 10), utcAt(8, 30))
+        assertEquals(NudgeDay.Ringing(utcAt(9, 30)), day(facts(utcAt(8, 35), snoozeMinutes = 15, rings = rings)))
+    }
+
+    @Test
     fun `skip today silences the rest of the day`() {
         assertEquals(NudgeDay.Skipped, day(facts(utcAt(9), skippedToday = true, lastRingAtMs = utcAt(8))))
         assertEquals(NudgeDay.Skipped, day(facts(utcAt(6), skippedToday = true)))
@@ -95,6 +148,26 @@ class NudgeDayTest {
     @Test
     fun `tomorrow starts fresh after a skip`() {
         assertEquals(NudgeDay.BeforeBand(jun16 + 8 * hour), day(facts(jun16 + 6 * hour)))
+    }
+
+    /** A band opening at 23:59 lasts one minute, so its first ring is its last. */
+    @Test
+    fun `a ring at the day's last minute is its only ring`() {
+        val lastMinute = 23 * 60 + 59
+        assertEquals(NudgeDay.FirstDue, day(facts(utcAt(23, 59), reminderMinute = lastMinute)))
+        assertEquals(
+            NudgeDay.Over,
+            day(facts(utcAt(23, 59) + 30_000L, reminderMinute = lastMinute, lastRingAtMs = utcAt(23, 59))),
+        )
+    }
+
+    /** A first ring slipping past midnight finds the next band not yet open, so its own day never rings. */
+    @Test
+    fun `a first ring slipping past midnight meets the next day's band unopened`() {
+        assertEquals(
+            NudgeDay.BeforeBand(jun16 + 23 * hour + 59 * minute),
+            day(facts(jun16 + 30 * minute, reminderMinute = 23 * 60 + 59)),
+        )
     }
 
     @Test

@@ -67,7 +67,8 @@ must close it before drawing, never draw an open session from yesterday first.
 **Android rule.** One alarm wakes `NudgeDispatcher`, which asks the ladder rules (`NudgeDay`, through
 `NudgeEligibility`) at that moment: has this habit had a session today, was the day skipped, when
 did it last ring or get snoozed, is another habit's session today holding it, and which wording is
-today's. Each answer sets the next alarm, one snooze length on.
+today's. Each answer sets the next alarm, one gap on: the snooze length after a reset, doubling
+with each ring left alone up to an hour (`NudgeConfig.gapMs`).
 
 **iOS.** Local notifications are scheduled requests: "Once scheduled, a notification request remains
 active until its trigger condition is met, or you explicitly cancel it."
@@ -78,10 +79,12 @@ Nothing runs when one fires (see decision 2).
 runs":
 - Each time app code runs, plan each active habit's ladder with the same rules
   (`NudgePlan.planLadders`, shared): its first ring at its minute on each day the budget reaches,
-  then today's live ladders' re-rings one snooze length apart and, with what is left, tomorrow's,
+  then today's live ladders' re-rings, backed off as if each ring is left alone, and, with what is
+  left, tomorrow's,
   each with its wording picked then, so tomorrow keeps a ladder even if no code runs overnight.
-- A check-in, a Snooze, a Skip today, a Clear and a tap each run code (decision 7), which replans: a
-  check-in or a skip ends that habit's day in the plan, and a snooze or a tap moves its ladder.
+- A check-in, a Snooze, a Skip today and a tap each run code (decision 7), which replans: a
+  check-in or a skip ends that habit's day in the plan, and a snooze or a tap moves its ladder and
+  resets its back-off. A Clear runs no code, and needs none: the plan already assumes it.
 - The plan reports where it cut (`RingPlan.truncatedAtMs`), and the next background refresh is asked
   for five minutes before that, or in six hours when that is sooner, so a plan is redone before it
   runs dry whenever iOS grants the refresh.
@@ -94,9 +97,11 @@ requests, latest-firing first: 64 stayed pending, the 64 firing soonest, and the
 without an error. So the plan never relies on the ceiling: the shared `NudgePlan` holds 12 slots for
 a session's two-hourly reminders (`SessionSchedule.MAX_REMINDERS_PER_SESSION`) and fills the other
 52, half with first rings (at most 14 days ahead) and the rest with re-rings shared round-robin
-across the live ladders. One habit gets 14 days of first rings and 38 re-rings, about six hours of
-ten-minute rings; five habits get five days each (25 first rings) and 27 re-rings, about an hour
-each.
+across the live ladders. Since an ignored ladder backs off (10, 20, 40, then 60 minutes), one
+habit with a 10:00 reminder gets 14 days of first rings and both today's and tomorrow's whole
+ladders, 44 requests in all (from 05:50 on, both ladders always fit; an earlier minute is cut);
+five habits get five days each (25 first rings) and 27 re-rings, six or seven rings each today,
+reaching three hours or more past each first ring (`NudgePlanTest`).
 
 **What it costs.** An ignored ladder rings only as far as the plan reaches: until midnight or the
 plan's end, whichever comes first, unless code runs and extends it. Background refresh is a hint,
@@ -166,9 +171,10 @@ it is the wrong page.
 ## 7. Alarm-style reminders: actions, dismissal and re-rings
 
 **Android rule.** A habit reminder carries **Check In** (the same as a tap), **Snooze** and **Skip
-today**. A swipe, Clear all included, counts as a snooze through the notification's delete intent.
-A ring left alone rings again one snooze length later, until a check-in, Skip today or midnight, and
-each re-ring replaces the last in place under the same notification id.
+today**. A ring left alone, or swiped away (Clear all included; the reminder sets no delete intent),
+rings again after a gap that starts at the snooze length and doubles with each ring left alone, up
+to an hour, until a check-in, Skip today or midnight; a Snooze, a tap or a check-out resets the gap.
+Each re-ring replaces the last in place under the same notification id.
 
 **iOS.**
 - Actions launch the app in the background: "When the user selects an action, the system launches
@@ -200,8 +206,10 @@ each re-ring replaces the last in place under the same notification id.
 **Decision.**
 - The habit reminder's category carries Check In (foreground: it opens the gate, as a tap does),
   Snooze and Skip today (background; neither destructive nor authentication-required, since both
-  write only the reminder ledger), with `.customDismissAction`. An explicit Clear counts as a
-  snooze; a tap or Check In counts as a snooze too, so no re-ring lands over the gate.
+  write only the reminder ledger), and no `.customDismissAction`: a Clear is a ring left alone, as
+  a swipe is on Android (changed 2026-12-12, when the ladder began to back off; until then an
+  explicit Clear counted as a snooze). A tap or Check In counts as a snooze, so no re-ring lands
+  over the gate.
 - The delegate uses the async form and returns only after the response is recorded and the plan
   redone, since iOS may suspend a background launch once it returns. That launch runs everything a
   background refresh runs (decision 2), so it also closes a forgotten session.
@@ -213,14 +221,15 @@ each re-ring replaces the last in place under the same notification id.
 - No time-sensitive interruption level and no AlarmKit: the reminder stays an ordinary
   notification, as on Android.
 
-**What it costs.** A banner swiped away reports nothing, so the ladder treats it as a ring left
-alone, which rings again one snooze length after the ring rather than after the swipe. Until code
+**What it costs.** Nothing tells a dismissal from a ring not seen, so clearing a ring does not quiet
+the next one sooner; it backs off as an unanswered ring does. Until code
 runs, a habit's older rings stay in its thread in Notification Center, where Android keeps one
 notification per habit.
 
 ## Decided
 
-Decisions 1–5 on 2026-11-22, decision 6 on 2026-11-25, decision 7 on 2026-12-02.
+Decisions 1–5 on 2026-11-22, decision 6 on 2026-11-25, decision 7 on 2026-12-02 (its dismissal
+revised 2026-12-12).
 
 | # | Decision | Outcome |
 |---|---|---|
@@ -230,6 +239,6 @@ Decisions 1–5 on 2026-11-22, decision 6 on 2026-11-25, decision 7 on 2026-12-0
 | 4 | Running-session display | Live Activity, up to its 8-hour limit; session reminders cover the rest |
 | 5 | Widget | One name, or "Check In" with several habits; no cycling, no figures |
 | 6 | Gate with no passcode (2026-11-25) | Instructions for setting one, re-checked on return; Not now always |
-| 7 | Reminder actions and re-rings (2026-12-02) | Check In, Snooze, Skip today; explicit Clear and a tap snooze; one id per ring, stacked per habit and cleaned by code |
+| 7 | Reminder actions and re-rings (2026-12-02) | Check In, Snooze, Skip today; a tap snoozes, a Clear is a ring left alone (2026-12-12); one id per ring, stacked per habit and cleaned by code |
 
 The pending-notification limit in decision 3 was measured on 2026-11-28: 64 per app.

@@ -5,28 +5,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Joins the two files that between them decide when a ring can come.
- *
- * [NudgeSchedule]'s latest choosable time is documented as leaving a band wide enough for an
- * inexact alarm's slip plus one ring at the longest of [NudgeConfig.SNOOZE_MINUTES] — a claim about
- * a list that lives in the other file, with nothing holding the two together. Two copies of one fact
- * in two files is how a band comes to close before its ladder could ring twice, which on a device is
- * indistinguishable from a snooze that never came back.
+ * The snooze choices' own rules — the default is one of them, and none is too short for Android's alarm
+ * quotas — and the gap's back-off.
  */
 class NudgeConfigTest {
-
-    @Test
-    fun `the latest band holds a slipped first ring and one more at the longest snooze`() {
-        // Read from both files rather than restated here: a test carrying its own copy of the
-        // numbers would keep passing while the two it is comparing drifted apart.
-        val latestBandMs = (MINUTES_PER_DAY - NudgeSchedule.minuteRange.last) * MINUTE_MS
-        val needed = ALARM_SLIP_MS + NudgeConfig.SNOOZE_MINUTES.max() * MINUTE_MS
-        assertTrue(
-            latestBandMs >= needed,
-            "the latest band (${latestBandMs}ms) must outlast an alarm slip plus the longest snooze (${needed}ms), " +
-                "or the latest habit's ladder ends at midnight before it has rung twice",
-        )
-    }
 
     @Test
     fun `the default snooze is a choice`() {
@@ -49,12 +31,25 @@ class NudgeConfigTest {
         NudgeConfig.SNOOZE_MINUTES.forEach { assertEquals(it, NudgeConfig.snoozeMinutes(it)) }
     }
 
-    private companion object {
-        const val MINUTE_MS = 60L * 1_000L
-        const val HOUR_MS = 60L * MINUTE_MS
-        const val MINUTES_PER_DAY = 24 * 60
+    @Test
+    fun `the gap doubles from the snooze length and stops at an hour`() {
+        val minute = 60_000L
+        val expected = mapOf(
+            10 to listOf(10, 10, 20, 40, 60, 60),
+            15 to listOf(15, 15, 30, 60, 60, 60),
+            20 to listOf(20, 20, 40, 60, 60, 60),
+            30 to listOf(30, 30, 60, 60, 60, 60),
+            45 to listOf(45, 45, 60, 60, 60, 60),
+        )
+        assertEquals(NudgeConfig.SNOOZE_MINUTES, expected.keys.toList())
+        for ((snooze, gaps) in expected) {
+            val actual = (0..5).map { NudgeConfig.gapMs(snooze, it) / minute }
+            assertEquals(gaps.map { it.toLong() }, actual, "snooze $snooze")
+        }
+    }
 
-        /** How late `setAndAllowWhileIdle` may deliver, as `NudgeSchedule` states it. */
-        const val ALARM_SLIP_MS = HOUR_MS
+    @Test
+    fun `a long ignored ladder stays at the cap`() {
+        assertEquals(NudgeConfig.MAX_GAP_MINUTES * 60_000L, NudgeConfig.gapMs(10, 200))
     }
 }

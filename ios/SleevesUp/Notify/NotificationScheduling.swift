@@ -27,13 +27,16 @@ extension UNUserNotificationCenter: NotificationScheduling {
 /// `userInfo` key here is frozen: a delivered notification carries them across an update, and the
 /// response that comes back is routed by them (`NotificationResponseRoute.route`).
 enum NotificationKinds {
-    /// The session reminder, with its Check Out action.
+    /// The session reminder, with its Dismiss and Check Out actions.
     static let sessionReminder = "SESSION_REMINDER"
+    /// The session reminder's Dismiss: answered in the background, it takes the reminder away and
+    /// asks for nothing more.
+    static let dismissAction = "DISMISS"
     /// The session reminder's action, which opens the app on the presence gate for a check-out.
     static let checkOutAction = "CHECK_OUT"
     /// A habit's reminder: one ring of its day's ladder (iOS rule 7), whose tap or Check In opens
-    /// the presence gate for a check-in to that habit, and whose Snooze, Skip today and explicit
-    /// Clear are answered in the background.
+    /// the presence gate for a check-in to that habit, and whose Snooze and Skip today are
+    /// answered in the background.
     static let habitReminder = "HABIT_REMINDER"
     /// The habit reminder's `userInfo` key holding the habit's uuid.
     static let habitUuidKey = "habitUuid"
@@ -54,7 +57,10 @@ enum NotificationKinds {
 
     /// The categories `register` sets, each with its actions in the order they are shown.
     static func categories() -> Set<UNNotificationCategory> {
-        let checkOut = UNNotificationAction(identifier: checkOutAction, title: String(app: "Check Out"), options: [.foreground])
+        let sessionActions = [
+            UNNotificationAction(identifier: dismissAction, title: String(app: "Dismiss"), options: []),
+            UNNotificationAction(identifier: checkOutAction, title: String(app: "Check Out"), options: [.foreground]),
+        ]
         // Snooze and Skip today write only the reminder ledger, so neither asks for an unlock, and
         // neither is destructive: skipping a day is a choice the app does not grade.
         let habitActions = [
@@ -63,12 +69,10 @@ enum NotificationKinds {
             UNNotificationAction(identifier: skipTodayAction, title: String(app: "Skip today"), options: []),
         ]
         return [
-            UNNotificationCategory(identifier: sessionReminder, actions: [checkOut], intentIdentifiers: []),
-            // `customDismissAction` reports an explicit Clear, which counts as a snooze.
-            UNNotificationCategory(
-                identifier: habitReminder, actions: habitActions, intentIdentifiers: [],
-                options: [.customDismissAction]
-            ),
+            UNNotificationCategory(identifier: sessionReminder, actions: sessionActions, intentIdentifiers: []),
+            // No `customDismissAction`: a Clear runs no code, so the ladder reads it as a ring left
+            // alone and keeps backing off.
+            UNNotificationCategory(identifier: habitReminder, actions: habitActions, intentIdentifiers: []),
         ]
     }
 }

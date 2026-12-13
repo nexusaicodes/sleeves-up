@@ -70,15 +70,16 @@ internal fun SessionIntervalRow(session: CheckInSession) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .padding(vertical = Spacing.Xs)
             // One announcement per row: read as separate nodes it arrives as disconnected fragments.
             .clearAndSetSemantics { contentDescription = rowDescription },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.S),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = range,
-            // Tabular so the clock times stack into a column instead of shifting per digit width.
+            // Tabular so no digit's width shifts the range; rows stack into a column when their
+            // hours have the same number of digits (an unpadded hour moves a 10:xx row along).
             style = SparkTheme.typography.caption.tabularFigures(),
             color = color,
             maxLines = 1,
@@ -118,7 +119,7 @@ private fun OngoingPulse(color: Color) {
     val animated = animationsEnabled()
     val transition = rememberInfiniteTransition(label = "ongoing")
 
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Xs)) {
         repeat(PULSE_DOTS) { dot ->
             val alpha by transition.animateFloat(
                 initialValue = PULSE_MIN_ALPHA,

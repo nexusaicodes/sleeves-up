@@ -27,10 +27,15 @@ data class ReminderSlot(val habitUuid: String, val minute: Int)
  * A reminder time is a **minute of the day** (0–1439, local), so 10:15 is 615. Every function takes
  * the habit's chosen minute as a parameter rather than reading it, so this stays pure, like
  * [com.checkin.app.session.SessionSchedule]: `kotlinx-datetime` only, no clock, no `Context`, and the
- * zone threaded through explicitly. The stored value lives in the Android app's `ReminderSettings`,
- * which is also where it is clamped: the band functions take the minute as already valid. The
- * same-minute functions ([clashFor], [freeMinute], [clashMoves]) clamp what they compare themselves,
- * since their slots are other habits' stored minutes.
+ * zone threaded through explicitly. The stored value lives in each app's `ReminderSettings`, which
+ * clamps it on read and write — something only a value outside the day ever meets — so the band
+ * functions take the minute as already valid. The same-minute functions ([clashFor], [freeMinute],
+ * [clashMoves]) clamp what they compare themselves, since their slots are other habits' stored minutes.
+ *
+ * Any minute of the day may be chosen, and a band runs from it to midnight however short that leaves
+ * it: a late minute's ladder may ring only once, and on Android, where a first ring can land up to an
+ * hour after its trigger, a band shorter than that may close before it rings at all. The habit's own
+ * time comes first; a reminder that rings once, or not that day, is the accepted cost.
  */
 object NudgeSchedule {
 
@@ -40,20 +45,13 @@ object NudgeSchedule {
     /** A habit's reminder time before one has been chosen for it: 10:00. */
     const val DEFAULT_MINUTE = 10 * MINUTES_PER_HOUR
 
-    private const val EARLIEST_HOUR = 5
+    /** Every minute of the day, 00:00 to 23:59; any may be chosen. */
+    val minuteRange: IntRange = 0 until MINUTES_PER_HOUR * HOURS_PER_DAY
 
     /**
-     * How much of the day a band must keep before midnight: an hour of inexact slip on the first
-     * ring, since an allow-while-idle alarm may land up to an hour after its trigger, plus one more
-     * ring at the longest snooze length. A band narrower than the two together could close before the
-     * ladder has rung twice, and after midnight the question is about a day that has already ended.
+     * [minute] held to [minuteRange]. Only a hand-edited or corrupt stored value is ever outside it,
+     * and [bandOn] needs it inside, since a `LocalTime` refuses a negative minute or one past 23:59.
      */
-    private const val MIN_BAND_HOURS = 3
-    private const val LATEST_HOUR = HOURS_PER_DAY - MIN_BAND_HOURS
-
-    /** The minutes of the day a user may choose for a habit: 05:00 to 21:00, both included. */
-    val minuteRange: IntRange = EARLIEST_HOUR * MINUTES_PER_HOUR..LATEST_HOUR * MINUTES_PER_HOUR
-
     fun clampMinute(minute: Int): Int = minute.coerceIn(minuteRange)
 
     /**
@@ -90,8 +88,8 @@ object NudgeSchedule {
 
     /**
      * The instants a habit's band covers on [date]: from its minute up to midnight. The time before
-     * the minute is outside, which is what keeps a reminder out of the small hours without a separate
-     * quiet-hours mechanism.
+     * the minute is outside, and the chosen minute is the only quiet-hours control: a habit set at
+     * 02:00 rings from 02:00.
      *
      * One band running to midnight rather than a threshold asked at one moment, because the trigger
      * is inexact: a delivery that slips still lands inside it. Copy names the time only as "around"
@@ -99,7 +97,9 @@ object NudgeSchedule {
      *
      * It goes through the calendar (a `LocalDateTime` resolved in [zone]) rather than adding minutes
      * to an epoch, so a DST day still opens the band at its stated local time, and a day whose
-     * midnight is skipped ends at the first instant after it.
+     * midnight is skipped ends at the first instant after it. A minute a spring-forward skips opens
+     * the band one gap-length later (02:30 becomes 03:30), and a minute a fall-back repeats opens at
+     * its first occurrence, as both kotlinx-datetime and `java.time` resolve them.
      */
     fun bandOn(date: LocalDate, zone: TimeZone, reminderMinute: Int): LongRange =
         LocalDateTime(date, LocalTime(reminderMinute / MINUTES_PER_HOUR, reminderMinute % MINUTES_PER_HOUR))
@@ -124,8 +124,8 @@ object NudgeSchedule {
      * The nearest minute to [preferred] that none of [slots] other than [forUuid] holds. Candidates run
      * outward from the clamped minute in [FREE_STEP_MINUTES] steps — the minute itself, a step later,
      * a step earlier, two steps later, and so on, later first on a tie — keeping only those inside
-     * [minuteRange], so a clash at either end steps inward rather than wrapping to the other end of
-     * the day. If every step is held, the same outward search one minute at a time; then the minute
+     * the day ([minuteRange]), so a clash at 00:00 or 23:59 steps inward rather than wrapping across
+     * midnight. If every step is held, the same outward search one minute at a time; then the minute
      * itself, which only a range with every minute held could reach.
      */
     fun freeMinute(preferred: Int, slots: List<ReminderSlot>, forUuid: String? = null): Int =
@@ -163,7 +163,7 @@ object NudgeSchedule {
             ?: start
     }
 
-    /** [start], then [step] later, [step] earlier, twice that later and so on, inside [minuteRange] only. */
+    /** [start], then [step] later, [step] earlier, twice that later and so on, inside the day only. */
     private fun outward(start: Int, step: Int): Sequence<Int> = sequence {
         yield(start)
         var distance = step

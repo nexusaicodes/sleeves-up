@@ -90,12 +90,10 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
         askedNotifications = askedNotifications,
     )
 
-    val widgetPage = rememberWidgetPage(container, step, seenWelcome)
+    val widgetPage = rememberWidgetPage(container, step, completed)
     val endWelcome = { exit: FirstRun.Exit ->
         settings.markWelcomeSeen()
         seenWelcome = true
-        // The tour carries the widget page, so ending it either way has shown or passed it.
-        widgetPage.markSeen()
         if (!FirstRun.asksNotificationsAfter(exit)) {
             // Recorded as raised without raising it: the flag's job is to keep the launch-time
             // dialog from appearing twice, and a skip has decided it should not appear at all.
@@ -123,7 +121,6 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
             WelcomeScreen(
                 onFinished = { endWelcome(FirstRun.Exit.FINISHED) },
                 onSkipped = { endWelcome(FirstRun.Exit.SKIPPED) },
-                onAddWidget = widgetPage.onAddWidget,
             )
         }
 
@@ -170,7 +167,8 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
             )
         }
 
-        // Below the gate, which answers a tap the user just made, and never under the celebration.
+        // Below the gate, which answers a tap the user just made, and never under the celebration:
+        // the first check-out's celebration makes the page due, and the page follows once it closes.
         widgetPage.due && completed == null -> {
             BackHandler(onBack = widgetPage::markSeen)
             WidgetPageScreen(onAddWidget = widgetPage.onAddWidget, onDone = widgetPage::markSeen)

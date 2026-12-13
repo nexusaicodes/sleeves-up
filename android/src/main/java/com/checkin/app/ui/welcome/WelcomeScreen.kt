@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,8 +22,8 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material.icons.outlined.Face
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -33,11 +34,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Ghost
-import com.adevinta.spark.components.buttons.Tertiary
+import com.adevinta.spark.components.buttons.Primary
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
@@ -45,13 +45,12 @@ import com.checkin.app.ui.components.ConstrainedContent
 import com.checkin.app.ui.components.DOT_SIZE
 import com.checkin.app.ui.components.FullScreenAction
 import com.checkin.app.ui.components.FullScreenMessage
-import com.checkin.app.ui.components.HabitExampleIcon
 import com.checkin.app.ui.components.MESSAGE_BODY_TO_ACTION_GAP
 import com.checkin.app.ui.components.MESSAGE_PADDING
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.MessageIcon
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.animationsEnabled
-import com.checkin.app.ui.components.cyclingHabitExample
 import com.checkin.app.ui.theme.CheckInAppTheme
 import kotlinx.coroutines.launch
 
@@ -61,11 +60,10 @@ import kotlinx.coroutines.launch
  * its button, and naming the first habit, with its reminder time, is the step [onFinished] leads to.
  *
  * [onSkipped] retires the tour for good as finishing does, but does not release the notification
- * request — see [FirstRun.asksNotificationsAfter]. [onAddWidget] asks the launcher to place the
- * widget, null where it cannot, and the widget page says how to place one by hand instead.
+ * request — see [FirstRun.asksNotificationsAfter].
  */
 @Composable
-fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit, onAddWidget: (() -> Unit)?) {
+fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
     val pages = WelcomePages.all
     val pagerState = rememberPagerState(pageCount = { pages.size })
     val scope = rememberCoroutineScope()
@@ -124,12 +122,12 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit, onAddWidget: ((
             ) { page ->
                 // No horizontal padding above this: each page brings MESSAGE_PADDING of its own, so
                 // the shared message layout owns its insets exactly as it does behind the gate.
-                WelcomePageContent(pages[page], onAddWidget, inlineAdd = true)
+                WelcomePageContent(pages[page], inTour = true)
             }
 
             PageDots(pageCount = pages.size, current = pagerState.currentPage)
 
-            Spacer(modifier = Modifier.height(DOTS_TO_ACTION_GAP))
+            Spacer(modifier = Modifier.height(Spacing.Xl))
 
             FullScreenAction(
                 text = stringResource(if (onLastPage) R.string.welcome_start else R.string.welcome_next),
@@ -146,68 +144,62 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit, onAddWidget: ((
 }
 
 /**
- * The widget page on its own, once, for an install that ended the tour without seeing it — see
- * [FirstRun.widgetPageOwed]. Its own action row stands where the tour's Next button does. [onDone]
- * ends it whichever way it is left, an added widget included.
+ * The widget page, once, after the first check-out — see [FirstRun.widgetPageOwed]. Its two buttons
+ * sit 24 below the body at the in-content size, nothing pinned below: [onAddWidget] asks the launcher to
+ * place the widget, with Not now beneath it; where the launcher cannot ([onAddWidget] null), the page
+ * says how to place one by hand, over Done. [onDone] ends it whichever way it is left, an added widget
+ * included.
  */
 @Composable
 fun WidgetPageScreen(onAddWidget: (() -> Unit)?, onDone: () -> Unit) {
-    val canAdd = onAddWidget != null
-    val actionText = stringResource(if (canAdd) R.string.welcome_widget_add else R.string.widget_page_done)
     ConstrainedContent {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding(),
         ) {
-            Box(modifier = Modifier.weight(1f)) {
-                WelcomePageContent(WelcomePages.widget, onAddWidget, inlineAdd = false)
+            WelcomePageContent(WelcomePages.widget, inTour = false) {
+                Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
+                if (onAddWidget != null) {
+                    // The page's one Primary, at the in-content size: its main action, with nothing pinned below.
+                    Button.Primary(
+                        onClick = {
+                            onAddWidget()
+                            onDone()
+                        },
+                        text = stringResource(R.string.welcome_widget_add),
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.welcome_widget_manual),
+                        style = SparkTheme.typography.body2,
+                        color = SparkTheme.colors.onBackgroundVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Spacer(modifier = Modifier.height(Spacing.S))
+                val leave = if (onAddWidget != null) R.string.presence_gate_cancel else R.string.widget_page_done
+                Button.Ghost(onClick = onDone, text = stringResource(leave))
             }
-            if (canAdd) {
-                Button.Ghost(
-                    onClick = onDone,
-                    text = stringResource(R.string.presence_gate_cancel),
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
-                Spacer(modifier = Modifier.height(DOTS_TO_ACTION_GAP))
-            }
-            FullScreenAction(
-                text = actionText,
-                onClick = {
-                    onAddWidget?.invoke()
-                    onDone()
-                },
-            )
         }
     }
 }
 
 /**
- * Drawn through the shared full-screen message, so the tour and the gate cannot drift apart. A page
- * that [adds the widget][WelcomePage.addsWidget] carries the request as a button when [inlineAdd]
- * (the tour, whose own button is Next), and where the launcher cannot take the request, says how to
- * place one by hand.
+ * Drawn through the shared full-screen message, so the tour and the gate cannot drift apart. In the
+ * tour ([inTour]) every page anchors its icon at the same height, so the icon and title stay still as
+ * the pages swipe past, whatever each paragraph's length; the widget page shown alone is centred.
+ * [extra] goes below the body: the widget page's how-to where the launcher cannot place one.
  */
 @Composable
-private fun WelcomePageContent(page: WelcomePage, onAddWidget: (() -> Unit)?, inlineAdd: Boolean) {
+private fun WelcomePageContent(page: WelcomePage, inTour: Boolean, extra: @Composable ColumnScope.() -> Unit = {}) {
     FullScreenMessage(
         icon = { PageIcon(page.icon) },
         title = stringResource(page.titleRes),
         message = stringResource(page.bodyRes),
-    ) {
-        if (page.addsWidget) {
-            Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
-            when {
-                onAddWidget == null -> Text(
-                    text = stringResource(R.string.welcome_widget_manual),
-                    style = SparkTheme.typography.body2,
-                    color = SparkTheme.colors.onBackgroundVariant,
-                    textAlign = TextAlign.Center,
-                )
-                inlineAdd -> Button.Tertiary(onClick = onAddWidget, text = stringResource(R.string.welcome_widget_add))
-            }
-        }
-    }
+        anchorTop = inTour,
+        actions = extra,
+    )
 }
 
 /** An expression, so adding a [WelcomeIcon] fails to compile rather than falling through to a bell. */
@@ -216,10 +208,8 @@ private fun PageIcon(icon: WelcomeIcon) = when (icon) {
     WelcomeIcon.CHECK_IN_MARK -> MessageIcon(painterResource(R.drawable.ic_stat_check_in))
     // The camera disclosure's own icon, so the screen met at the first check-in reads as a
     // continuation of this one.
-    WelcomeIcon.FACE -> MessageIcon(SparkIcon.Vector(Icons.Default.Face))
-    WelcomeIcon.WIDGET -> MessageIcon(SparkIcon.Vector(Icons.Default.Widgets))
-    // The habits being cycled through, the same carousel the naming step that follows opens on.
-    WelcomeIcon.HABITS -> HabitExampleIcon(cyclingHabitExample())
+    WelcomeIcon.FACE -> MessageIcon(SparkIcon.Vector(Icons.Outlined.Face))
+    WelcomeIcon.WIDGET -> MessageIcon(SparkIcon.Vector(Icons.Outlined.Widgets))
 }
 
 /**
@@ -234,12 +224,11 @@ private fun PageDots(pageCount: Int, current: Int) {
         modifier = Modifier
             .fillMaxWidth()
             .clearAndSetSemantics { contentDescription = position },
-        horizontalArrangement = Arrangement.Center,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Xs, Alignment.CenterHorizontally),
     ) {
         repeat(pageCount) { page ->
             Box(
                 modifier = Modifier
-                    .padding(horizontal = DOT_GAP)
                     .size(DOT_SIZE)
                     .background(
                         // `outline`, the lightest line that still clears 3:1 on the page in both
@@ -261,9 +250,6 @@ private suspend fun PagerState.goTo(page: Int, animated: Boolean) {
     if (animated) animateScrollToPage(page) else scrollToPage(page)
 }
 
-private val DOT_GAP = 4.dp
-private val DOTS_TO_ACTION_GAP = 24.dp
-
 @Preview(showBackground = true)
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
@@ -272,7 +258,6 @@ private fun WelcomeScreenPreview() {
         WelcomeScreen(
             onFinished = {},
             onSkipped = {},
-            onAddWidget = {},
         )
     }
 }

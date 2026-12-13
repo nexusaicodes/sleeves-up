@@ -42,6 +42,7 @@ class NudgeEligibilityTest {
         skippedToday: Boolean = false,
         refusedToday: Boolean = false,
         lastRingAtMs: Long? = null,
+        rings: List<Long> = listOfNotNull(lastRingAtMs),
         lastSnoozeAtMs: Long? = null,
         heldByOtherSession: Boolean = false,
         lastCheckOutTodayMs: Long? = null,
@@ -52,7 +53,7 @@ class NudgeEligibilityTest {
         hasCheckedInToday = hasCheckedInToday,
         skippedToday = skippedToday,
         refusedToday = refusedToday,
-        lastRingAtMs = lastRingAtMs,
+        ringsTodayMs = rings,
         lastSnoozeAtMs = lastSnoozeAtMs,
         heldByOtherSession = heldByOtherSession,
         lastCheckOutTodayMs = lastCheckOutTodayMs,
@@ -94,6 +95,22 @@ class NudgeEligibilityTest {
         assertNull(NudgeEligibility.ringNow(ladder(at(chosen, 9), lastRingAtMs = rang), utc))
         assertEquals(NudgeDay.Ring.AGAIN, NudgeEligibility.ringNow(ladder(at(chosen, 10), lastRingAtMs = rang), utc))
         assertEquals(at(chosen, 10), NudgeEligibility.nextRingAt(ladder(at(chosen, 1), lastRingAtMs = rang), utc))
+    }
+
+    @Test
+    fun `an ignored ladder's next ring backs off and a snooze brings it back`() {
+        val rings = listOf(at(chosen), at(chosen, 10), at(chosen, 30))
+        assertEquals(at(chosen + 1, 10), NudgeEligibility.nextRingAt(ladder(at(chosen, 31), rings = rings), utc))
+        val snoozed = ladder(at(chosen, 33), rings = rings, lastSnoozeAtMs = at(chosen, 32))
+        assertEquals(at(chosen, 42), NudgeEligibility.nextRingAt(snoozed, utc))
+    }
+
+    @Test
+    fun `a backed-off ring past midnight arms tomorrow's band`() {
+        val rings = listOf(at(22, 10), at(22, 20), at(22, 40), at(23, 20))
+        val facts = ladder(at(23, 21), reminderMinute = 22 * 60 + 10, rings = rings)
+        assertNull(NudgeEligibility.ringNow(facts, utc))
+        assertEquals(at(22, 10, nextDay), NudgeEligibility.nextRingAt(facts, utc))
     }
 
     @Test
@@ -214,9 +231,8 @@ class NudgeEligibilityTest {
         TimeZone.of("Europe/London") to LocalDate(2026, 10, 25),
     )
 
-    /** The range ends, the chosen hour, and a time off the hour, since reminders are chosen to the minute. */
-    private val sweptMinutes =
-        listOf(NudgeSchedule.minuteRange.first, chosen * 60, chosen * 60 + 25, NudgeSchedule.minuteRange.last)
+    /** The day's first and last minute, the chosen hour, and a time off it (reminders are chosen to the minute). */
+    private val sweptMinutes = listOf(0, chosen * 60, chosen * 60 + 25, 23 * 60 + 59)
 
     /**
      * A day lived ring by ring: from the day's start, jump to [NudgeEligibility.nextRingAt], ask
@@ -225,8 +241,15 @@ class NudgeEligibilityTest {
      */
     private fun simulateDay(zone: TimeZone, date: LocalDate, reminderMinute: Int): List<Long> {
         val label = "$zone $date minute=$reminderMinute"
-        var facts = ladder(date.atStartOfDayIn(zone).toEpochMilliseconds(), reminderMinute = reminderMinute)
+        val start = date.atStartOfDayIn(zone).toEpochMilliseconds()
+        var facts = ladder(start, reminderMinute = reminderMinute)
         val rings = mutableListOf<Long>()
+        // A band opening at the day's first instant is due at the start itself, which nextRingAt,
+        // strictly after, cannot return: on a device the alarm armed the day before fires there.
+        if (NudgeEligibility.ringNow(facts, zone) == NudgeDay.Ring.FIRST) {
+            rings += start
+            facts = facts.copy(ringsTodayMs = listOf(start))
+        }
         repeat(MAX_RINGS_A_DAY) {
             val next = NudgeEligibility.nextRingAt(facts, zone)
             assertTrue(next > facts.nowMillis, "$label: the alarm did not move forward from ${facts.nowMillis}")
@@ -235,7 +258,7 @@ class NudgeEligibilityTest {
             val expected = if (rings.isEmpty()) NudgeDay.Ring.FIRST else NudgeDay.Ring.AGAIN
             assertEquals(expected, NudgeEligibility.ringNow(atNext, zone), "$label at $next")
             rings += next
-            facts = atNext.copy(lastRingAtMs = next)
+            facts = atNext.copy(ringsTodayMs = facts.ringsTodayMs + next)
         }
         error("$label: more than $MAX_RINGS_A_DAY rings in a day")
     }
@@ -247,7 +270,10 @@ class NudgeEligibilityTest {
             sweptMinutes.forEach { minute ->
                 val rings = simulateDay(zone, date, minute)
                 assertTrue(rings.isNotEmpty(), "$zone $date minute=$minute rang nothing")
-                rings.zipWithNext().forEach { (a, b) -> assertTrue(b - a >= snoozeMs, "$zone $date $a then $b") }
+                rings.zipWithNext().forEachIndexed { i, (a, b) ->
+                    val gap = NudgeConfig.gapMs(NudgeConfig.DEFAULT_SNOOZE_MINUTES, i + 1)
+                    assertEquals(gap, b - a, "$zone $date $a then $b")
+                }
             }
         }
     }
@@ -260,23 +286,23 @@ class NudgeEligibilityTest {
     private val pinnedDays = listOf(
         PinnedDay(
             1_781_568_000_000L,
-            listOf(1_781_499_600_000L, 1_781_510_400_000L, 1_781_511_900_000L, 1_781_557_200_000L),
+            listOf(1_781_481_600_000L, 1_781_510_400_000L, 1_781_511_900_000L, 1_781_567_940_000L),
         ),
         PinnedDay(
             1_788_667_200_000L,
-            listOf(1_788_598_800_000L, 1_788_609_600_000L, 1_788_611_100_000L, 1_788_656_400_000L),
+            listOf(1_788_580_800_000L, 1_788_609_600_000L, 1_788_611_100_000L, 1_788_667_140_000L),
         ),
         PinnedDay(
             1_775_361_600_000L,
-            listOf(1_775_289_600_000L, 1_775_300_400_000L, 1_775_301_900_000L, 1_775_347_200_000L),
+            listOf(1_775_271_600_000L, 1_775_300_400_000L, 1_775_301_900_000L, 1_775_357_940_000L),
         ),
         PinnedDay(
             1_774_825_200_000L,
-            listOf(1_774_756_800_000L, 1_774_767_600_000L, 1_774_769_100_000L, 1_774_814_400_000L),
+            listOf(1_774_742_400_000L, 1_774_767_600_000L, 1_774_769_100_000L, 1_774_825_140_000L),
         ),
         PinnedDay(
             1_792_972_800_000L,
-            listOf(1_792_904_400_000L, 1_792_915_200_000L, 1_792_916_700_000L, 1_792_962_000_000L),
+            listOf(1_792_882_800_000L, 1_792_915_200_000L, 1_792_916_700_000L, 1_792_972_740_000L),
         ),
     )
 
@@ -292,7 +318,7 @@ class NudgeEligibilityTest {
                 assertEquals(firstRing, rings.first(), label)
                 assertTrue(rings.last() < pinned.midnight, "$label: last ring ${rings.last()} after midnight")
                 assertTrue(
-                    rings.last() + snoozeMs >= pinned.midnight,
+                    rings.last() + NudgeConfig.gapMs(NudgeConfig.DEFAULT_SNOOZE_MINUTES, rings.size) >= pinned.midnight,
                     "$label: ladder stopped early at ${rings.last()}",
                 )
             }

@@ -33,7 +33,7 @@ written under the same two rules and the vocabulary table's Arabic column.
    `com.google.android.play:app-update` binds to the Play Store app over IPC and declares nothing;
    its merge adds only the non-exported `PlayCoreDialogWrapperActivity` and the
    `com.google.android.gms.version` meta-data. Play's docs say the check sends Google the device
-   metadata, app version and installed modules, so neither the listing nor the Privacy screen may
+   metadata, app version and installed modules, so neither the listing nor the privacy policy may
    claim nothing at all leaves the device about the app. **The record is in Android's own backup**
    (`data_extraction_rules.xml`): the app sends nothing, but the copy names that backup as the
    second way the record leaves the phone, beside the CSV, and never says it stays or never leaves.
@@ -119,7 +119,7 @@ HABITS
 • Nothing compares one habit with another. Each is its own record.
 
 REMINDERS
-• If you have not checked in to a habit, Sleeves Up reminds you around the time you picked for it, then about every 10 minutes (or the interval you choose for that habit) until you check in, skip the day, or the day ends.
+• If you have not checked in to a habit, Sleeves Up reminds you around the time you picked for it, then again after 10 minutes (or the interval you choose for that habit), less often each time it is left alone, until you check in, skip the day, or the day ends.
 • Check In, Snooze and Skip today sit on the reminder itself. Skipping is recorded nowhere; it only quiets that habit until tomorrow.
 • Each habit has its own reminder time; two habits cannot share one.
 • Turn one off with a long press on it; that opens its channel and switches it off in one tap, without touching the others.
@@ -148,7 +148,7 @@ it binds a *denial* as much as a boast. It is written for someone updating, who 
 screens already.
 
 ```
-Habit reminders now carry Check In, Snooze and Skip today. Snoozed, swiped away or left alone, a reminder rings again about every 10 minutes until you check in, skip the day or the day ends — choose 10 to 45 minutes for each habit. Skipping is recorded nowhere. Two habits can no longer share a reminder time; where two did, the newer one moved to the nearest free time. Your record carries over as it is.
+Habit reminders now carry Check In, Snooze and Skip today. A snoozed reminder rings again after 10 minutes — choose 10 to 45 minutes for each habit — and one swiped away or left alone waits longer each time, up to an hour, until you check in, skip the day or the day ends. Skipping is recorded nowhere. Two habits can no longer share a reminder time; where two did, the newer one moved to the nearest free time. Your record carries over as it is.
 ```
 
 ---
@@ -212,7 +212,7 @@ Sleeves Up متتبّع خاص لتسجيل الحضور يعمل على جها�
 • لا شيء يقارن عادة بأخرى. كل عادة سجلّ قائم بذاته.
 
 التذكيرات
-• إن لم تسجّل حضورك في عادة ما، يذكّرك Sleeves Up قرابة الوقت الذي اخترته لها، ثم كل 10 دقائق تقريبًا (أو المدة التي تختارها لتلك العادة) حتى تسجّل حضورك أو تتخطّى اليوم أو ينتهي اليوم.
+• إن لم تسجّل حضورك في عادة ما، يذكّرك Sleeves Up قرابة الوقت الذي اخترته لها، ثم مجددًا بعد 10 دقائق (أو المدة التي تختارها لتلك العادة)، وتقلّ وتيرته كلما تركته، حتى تسجّل حضورك أو تتخطّى اليوم أو ينتهي اليوم.
 • تسجيل الحضور والغفوة وتخطّي اليوم على التذكير نفسه. ولا يُسجَّل التخطّي في أي مكان، وإنما يُسكت تلك العادة حتى الغد.
 • لكل عادة وقت تذكيرها الخاص، ولا تشترك عادتان في وقت واحد.
 • لإيقاف تذكير، اضغط عليه مطوّلًا؛ يفتح ذلك قناته ويوقفها بنقرة واحدة، دون أن يمسّ غيرها.
@@ -226,7 +226,7 @@ Sleeves Up أداة للانضباط الذاتي، وليس بديلًا عن �
 ### What's new (500 max)
 
 ```
-صارت تذكيرات العادات تحمل تسجيل الحضور والغفوة وتخطّي اليوم. وإن أجّلته أو أزحته أو تركته، يرنّ التذكير مجددًا كل 10 دقائق تقريبًا حتى تسجّل حضورك أو تتخطّى اليوم أو ينتهي اليوم — اختر من 10 إلى 45 دقيقة لكل عادة. ولا يُسجَّل التخطّي في أي مكان. ولم يعد بإمكان عادتين أن تشتركا في وقت تذكير واحد، وحيث اشتركتا انتقلت الأحدث إلى أقرب وقت متاح. وسجلّك باقٍ كما هو.
+صارت تذكيرات العادات تحمل تسجيل الحضور والغفوة وتخطّي اليوم. ويرنّ التذكير المؤجَّل مجددًا بعد 10 دقائق — اختر من 10 إلى 45 دقيقة لكل عادة — أما الذي تزيحه أو تتركه فينتظر أطول في كل مرة، حتى ساعة، إلى أن تسجّل حضورك أو تتخطّى اليوم أو ينتهي اليوم. ولا يُسجَّل التخطّي في أي مكان. ولم يعد بإمكان عادتين أن تشتركا في وقت تذكير واحد، وحيث اشتركتا انتقلت الأحدث إلى أقرب وقت متاح. وسجلّك باقٍ كما هو.
 ```
 
 ### Screenshot captions
@@ -241,8 +241,7 @@ table, because `generate_screenshots.py` parses every table row of that shape as
 4. سجلّ لكل عادة. ولا شيء يقارن بينها.
 5. مؤقّت مباشر ما دمت حاضرًا. ولا يُطرح منه شيء.
 6. اعرف متى تبدأ فعلًا. لا توجد فترة هي الصحيحة.
-7. لا إذن بالإنترنت إطلاقًا. لا يستطيع الرفع، لأنه لا يستطيع الاتصال.
-8. صدّر كل شيء. تلك النسخة ملكك.
+7. صدّر كل شيء. تلك النسخة ملكك.
 
 ---
 
@@ -263,7 +262,7 @@ is what makes them easy to write back in.
 | streak · consecutive days · keep the chain going | سلسلة · أيام متتالية · لا تقطع السلسلة | A streak is a number the next day can take away. The calendar shows consecutive days visually and the app counts none of them. |
 | longest day · best day · personal best · your record | أطول يوم · أفضل يوم · أفضل أداء شخصي · رقمك القياسي | Nothing ranks one of the user's days against the others, and nothing is a baseline anything else is drawn against. |
 | roll up your sleeves · sleeves up! (as an instruction) · let's get to work | شمّر عن ساعديك · شمّر أكمامك! · هيا إلى العمل | The name describes a state, not an order. Nobody has ever rolled their sleeves up for nine hours, so the metaphor carries no measurement — which is exactly what lets it sit on an app where hours grade nothing. Said *at* the user on a cadence it becomes a mascot, and a mascot is the gamification register this app has none of. Gloss it once in the listing; never in a notification, a celebration or an empty state. |
-| alarm · wakes you · on the dot · exactly at | منبّه · في الموعد تمامًا · بالضبط | A reminder is a notification on an inexact schedule, not a system alarm: it rings around the time chosen and about every snooze length after, never on the dot. |
+| alarm · wakes you · on the dot · exactly at | منبّه · في الموعد تمامًا · بالضبط | A reminder is a notification on an inexact schedule, not a system alarm: it rings around the time chosen and again after the snooze length, less often while left alone, never on the dot. |
 | skipped days · days skipped · you skipped | أيام متخطّاة · تخطّيت | Skip today is reminder scheduler state, recorded nowhere else. No copy may count or show a skip, and History, Reports and the export never see one. |
 | shaded by how long · intensity · ringed against your best | مظلّل حسب المدة · الشدّة · حلقة تقيسك بأفضل أداء | The calendar is binary, and the app fills no arc at all — the Check-In gauge is the brand mark breathing, and it says only whether a session is open. |
 
@@ -293,11 +292,11 @@ shares only `CORNER_FRAC` with `generate_icons.py` — so regenerating the mark 
 it stale. That coupling was real while the graphic pasted the icon in, and it is gone; run both
 anyway, since they are cheap and the wordmark and the mark are the same brand decision.
 
-### The eight phone screenshots
+### The seven phone screenshots
 
 Play shows only the **first two or three** in search results and in the "you might also like" rails,
 and most people never scroll the strip. So 1–3 have to work as a standalone three-panel pitch and
-4–8 are for someone already swiping. All eight are captioned in the same position, type and band —
+4–7 are for someone already swiping. All seven are captioned in the same position, type and band —
 a raw screenshot asks a stranger to decode a UI they have never seen, so the caption sells and the
 screenshot corroborates.
 
@@ -309,8 +308,7 @@ screenshot corroborates.
 | 4 | `04-habits.png` | The Habits screen: three habits, each with its reminder time and nothing else | One record per habit. Nothing compares them. |
 | 5 | `05-running.png` | The timer notification in the shade, chronometer running | A live timer while you're in. Nothing gets subtracted. |
 | 6 | `06-start-times.png` | The morning / afternoon / evening split | See when you actually start. No bucket is the right one. |
-| 7 | `07-privacy.png` | The in-app privacy screen | No internet permission at all, so it cannot upload. |
-| 8 | `08-export.png` | The system share sheet mid-export | Export everything. That copy is yours. |
+| 7 | `08-export.png` | The system share sheet mid-export | Export everything. That copy is yours. |
 
 Slot 1 is the hero and earns it mechanically rather than by taste: every habit tracker on Play uses
 an intensity ramp, so a binary calendar reads as *different* before a word is read, and what it
@@ -320,12 +318,7 @@ feature. Slot 4 is the release's headline, placed first after the pitch: it show
 times only, because a figure beside each habit would rank them, and its caption says so. Slot 6's second sentence is load-bearing: without it a viewer assumes morning is the good
 column, because every other productivity app has taught them to.
 
-Slot 7 is shot against **the app's own screen** (`ui/about/PrivacyScreen.kt`), never Android's system
-permission page — that page is not this app's UI, it varies by OEM and version, and Play is
-inconsistent about accepting system chrome. The claim is verifiable from the APK, which is what
-makes it worth making; the screen states it and says where to check it.
-
-**What may not appear in any of the eight** — each of these described a mechanism the app no longer
+**What may not appear in any of the seven** — each of these described a mechanism the app no longer
 has, so a screenshot showing one is a screenshot of a build that does not exist:
 
 - any ring, arc or progress bar filling toward a personal best

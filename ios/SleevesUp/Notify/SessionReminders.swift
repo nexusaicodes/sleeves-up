@@ -29,7 +29,7 @@ final class SessionReminders {
         for (slot, fireAt) in zip(Self.identifiers, ahead) {
             let content = UNMutableNotificationContent()
             content.title = String(app: "Still checked in?")
-            content.body = String(app: "Your session is still running. It closes on its own at midnight.")
+            content.body = String(app: "If you've stepped off, you can check out now.")
             content.categoryIdentifier = NotificationKinds.sessionReminder
             if fireAt.int64Value == first {
                 content.sound = .default

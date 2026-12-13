@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -30,6 +31,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
+
+    /** Whether this launch's splash is gone; keys [CheckInAppTheme]'s rewrite of the system bars. */
+    private var splashRemoved by mutableStateOf(false)
 
     private val container by lazy { (application as CheckInApplication).container }
 
@@ -63,7 +67,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().apply {
             setKeepOnScreenCondition { PresenceCheckSignal.resolvingTaps.value > 0 }
-            fadeIntoApp(this@MainActivity)
+            fadeIntoApp(this@MainActivity, onRemoved = { splashRemoved = true })
         }
         super.onCreate(savedInstanceState)
         useLatinDigitsByDefault()
@@ -75,7 +79,7 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null && !intent.launchedFromHistory()) handlePresenceIntent(intent)
 
         setContent {
-            CheckInAppTheme {
+            CheckInAppTheme(splashRemoved = splashRemoved) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = SparkTheme.colors.background,

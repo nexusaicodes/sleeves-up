@@ -37,9 +37,10 @@ class NotificationFactory(private val context: Context) {
             .setSilent(spec.silent)
             // Always false, so the app decides when a notification leaves the tray. Whoever handles
             // a tap or an answer cancels it explicitly — `PostedNudges.retire` for a habit reminder's
-            // tap, `NudgeResponseReceiver` for its Snooze and Skip today, the service for the session
-            // reminder — which keeps that cancel in one place per notification instead of splitting
-            // it between the platform and the handler.
+            // tap, `NudgeResponseReceiver` for its Snooze and Skip today, `NotificationDismissReceiver`
+            // for a Dismiss, the service for the session reminder's check-out — which keeps that
+            // cancel in one place per notification instead of splitting it between the platform and
+            // the handler.
             .setAutoCancel(false)
 
         // An ongoing notification is a live status line, not a message: expanding it would only
@@ -62,14 +63,11 @@ class NotificationFactory(private val context: Context) {
                 is NotificationAction.Launch -> launchIntent(actionRequestCode(spec.id, index), action.launchExtra)
                 is NotificationAction.SameAsTap -> contentIntent(spec)
                 is NotificationAction.Respond -> responseIntent(action.response, spec)
+                is NotificationAction.Dismiss -> dismissIntent(actionRequestCode(spec.id, index), spec.id)
             }
             builder.addAction(action.iconRes, action.label, intent)
         }
 
-        // The very PendingIntent the Snooze action sends, so a swipe and Clear all are a snooze. Also
-        // sent when the timeout below removes the notification, at midnight — the day guard in
-        // `NudgeDispatcher.respond` drops that one.
-        spec.deleteResponse?.let { builder.setDeleteIntent(responseIntent(it, spec)) }
         spec.timeoutAfterMs?.takeIf { it > 0 }?.let(builder::setTimeoutAfter)
         spec.category?.let(builder::setCategory)
         // Never `setOnlyAlertOnce`: a habit reminder's re-ring replaces it in place under the same id
@@ -135,6 +133,23 @@ class NotificationFactory(private val context: Context) {
         )
     }
 
+    /**
+     * A broadcast to [NotificationDismissReceiver] taking notification [notificationId] down. Its code
+     * comes from the action band like a [NotificationAction.Launch]'s; a broadcast and an activity
+     * `PendingIntent` never match each other, so the two kinds cannot rewrite one another's target.
+     */
+    private fun dismissIntent(requestCode: Int, notificationId: Int): PendingIntent {
+        val intent = Intent(context, NotificationDismissReceiver::class.java)
+            .setAction(NotificationDismissReceiver.ACTION_DISMISS)
+            .putExtra(NotificationDismissReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+        return PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
     private fun responseRequestCode(response: NudgeResponse): Int = when (response) {
         NudgeResponse.SNOOZE -> NUDGE_SNOOZE_REQUEST_CODE
         NudgeResponse.SKIP -> NUDGE_SKIP_REQUEST_CODE
@@ -174,7 +189,7 @@ class NotificationFactory(private val context: Context) {
          */
         const val NUDGE_TAP_REQUEST_CODE = 30_000
 
-        /** Every habit's Snooze and its delete intent, told apart by intent identifier. */
+        /** Every habit's Snooze, told apart by intent identifier. */
         const val NUDGE_SNOOZE_REQUEST_CODE = 30_001
 
         /** Every habit's Skip today, told apart by intent identifier. */

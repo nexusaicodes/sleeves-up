@@ -1,22 +1,18 @@
 package com.checkin.app.ui.habits
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
@@ -34,37 +30,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Secondary
-import com.adevinta.spark.components.icons.Icon
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.components.textfields.TextField
 import com.adevinta.spark.components.textfields.TextFieldCharacterCounter
 import com.adevinta.spark.components.textfields.TextFieldState
 import com.adevinta.spark.icons.ClockArrow
-import com.adevinta.spark.icons.ClockOutline
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
 import com.checkin.app.data.HabitRules
 import com.checkin.app.data.NameProblem
 import com.checkin.app.data.local.Habit
-import com.checkin.app.ui.components.CROSSFADE_MS
-import com.checkin.app.ui.components.LocalRowInset
-import com.checkin.app.ui.components.MIN_TOUCH_TARGET
-import com.checkin.app.ui.components.ROW_VERTICAL_PADDING
 import com.checkin.app.ui.components.RowGroup
+import com.checkin.app.ui.components.SettingRow
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.LocalAppTypography
 
 /** What a form hands its save: the typed name and the chosen reminder settings, and where the result goes. */
@@ -181,20 +176,20 @@ fun rememberHabitForm(
 
 /** How [HabitFields] lays out the reminder settings beneath the name. */
 sealed interface HabitFieldsStyle {
-    /** Stands in for the name while the field is empty. */
-    val placeholder: String
-
     /**
      * The naming step's: the reminder time alone, as a brass button centred beneath the name, for a
-     * screen that is about nothing else.
+     * screen that is about nothing else. The name field's placeholder is a fixed "Name your habit":
+     * the page's icon cycles the examples, and a word rotating inside a field being typed into reads
+     * as input.
      */
-    data class Title(override val placeholder: String) : HabitFieldsStyle
+    data object Title : HabitFieldsStyle
 
     /**
-     * The editor sheet's: the name in Spark's labelled text field with its character count, then the
-     * reminder time and the snooze length as value rows in an untitled card, each opening its picker.
+     * The editor sheet's: the name in Spark's labelled text field with its character count and
+     * [placeholder] standing in for the name while it is empty, then the reminder time and the
+     * snooze length as value rows in an untitled card, each opening its picker.
      */
-    data class Sheet(override val placeholder: String) : HabitFieldsStyle
+    data class Sheet(val placeholder: String) : HabitFieldsStyle
 }
 
 /**
@@ -221,7 +216,7 @@ fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = M
     Column(
         modifier = modifier,
         horizontalAlignment = if (style is HabitFieldsStyle.Sheet) Alignment.Start else Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (style is HabitFieldsStyle.Sheet) 16.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (style is HabitFieldsStyle.Sheet) Spacing.L else Spacing.M),
     ) {
         val keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.Sentences,
@@ -232,7 +227,6 @@ fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = M
             is HabitFieldsStyle.Title -> TitleNameField(
                 name = form.name,
                 onNameChange = form::editName,
-                placeholder = style.placeholder,
                 problem = shownProblem,
                 keyboardOptions = keyboardOptions,
                 keyboardActions = keyboardActions,
@@ -304,7 +298,7 @@ private fun TimeButton(form: HabitForm, clashText: String?, onPick: () -> Unit) 
                 onClick(label = changeLabel, action = null)
                 if (clashText != null) error(clashText)
             },
-            icon = LeboncoinIcons.ClockOutline,
+            icon = ReminderIcon,
         )
         if (clashText != null) {
             Text(
@@ -312,95 +306,69 @@ private fun TimeButton(form: HabitForm, clashText: String?, onPick: () -> Unit) 
                 style = SparkTheme.typography.caption,
                 color = SparkTheme.colors.error,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = Spacing.Xs),
             )
         }
     }
 }
 
 /**
- * The editor sheet's reminder settings, as value rows like Settings' App language row: **Reminder**
- * over the time it is due, and **Rings again** over the snooze length. Each opens its picker in place,
- * so neither carries a trailing icon. [clashText] sits under the Reminder row in the error colour.
+ * The editor sheet's reminder settings, as [SettingRow]s like Settings' App language row: **Reminder**
+ * over the time it is due, and **Snooze length** over the snooze length. Each opens its picker in place.
+ * [clashText] sits below the group on the page, 16 in from its start, level with the rows' icons, in the error
+ * colour, which keeps its contrast on paper where a tile's fill would lower it; the Reminder row
+ * carries it as its error, so a screen reader hears it with the row it is about.
  */
 @Composable
 private fun ReminderRows(form: HabitForm, clashText: String?, onPickTime: () -> Unit, onPickSnooze: () -> Unit) {
-    RowGroup {
-        row {
-            Column {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        RowGroup {
+            row {
                 SettingRow(
-                    icon = LeboncoinIcons.ClockOutline,
+                    icon = ReminderIcon,
                     label = stringResource(R.string.habit_reminder_label),
                     value = reminderTimeSummary(form.minute),
                     onClickLabel = stringResource(R.string.reminder_time_change),
                     onClick = onPickTime,
+                    error = clashText,
                 )
-                if (clashText != null) {
-                    Text(
-                        text = clashText,
-                        style = SparkTheme.typography.caption,
-                        color = SparkTheme.colors.error,
-                        modifier = Modifier.padding(
-                            start = LocalRowInset.current,
-                            end = LocalRowInset.current,
-                            bottom = 8.dp,
-                        ),
-                    )
-                }
+            }
+            row {
+                SettingRow(
+                    icon = LeboncoinIcons.ClockArrow,
+                    label = stringResource(R.string.habit_snooze_label),
+                    value = snoozeLengthSummary(form.snoozeMinutes),
+                    onClickLabel = stringResource(R.string.snooze_length_change),
+                    onClick = onPickSnooze,
+                )
             }
         }
-        row {
-            SettingRow(
-                icon = LeboncoinIcons.ClockArrow,
-                label = stringResource(R.string.habit_snooze_label),
-                value = snoozeLengthSummary(form.snoozeMinutes),
-                onClickLabel = stringResource(R.string.snooze_length_change),
-                onClick = onPickSnooze,
+        if (clashText != null) {
+            Text(
+                text = clashText,
+                style = SparkTheme.typography.caption,
+                color = SparkTheme.colors.error,
+                modifier = Modifier
+                    .padding(start = Spacing.L, end = Spacing.L, top = Spacing.S)
+                    .clearAndSetSemantics { },
             )
         }
-    }
-}
-
-/**
- * One setting on one line, as the Clock app's alarm sheet draws them: its icon and label at the start, its
- * current value at the end in `onBackgroundVariant`, a tap opening its picker. [MIN_TOUCH_TARGET] tall
- * at a single line, growing with the font scale; the value wraps rather than pushing the label out.
- */
-@Composable
-private fun SettingRow(icon: SparkIcon, label: String, value: String, onClickLabel: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClickLabel = onClickLabel, onClick = onClick)
-            .heightIn(min = MIN_TOUCH_TARGET)
-            .padding(horizontal = LocalRowInset.current, vertical = ROW_VERTICAL_PADDING),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(sparkIcon = icon, contentDescription = null, tint = SparkTheme.colors.onSurface)
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(text = label, style = SparkTheme.typography.body2, modifier = Modifier.weight(1f))
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = value,
-            style = SparkTheme.typography.body2,
-            color = SparkTheme.colors.onBackgroundVariant,
-            textAlign = TextAlign.End,
-        )
     }
 }
 
 /**
  * The name drawn as a title being written: large, centred, borderless but for its underline, with
- * the placeholder standing in for the label. Spark's text field fixes its input to `body1` and
- * aligns it to the start, so this one is the app's own, on [BasicTextField] in Spark's colours: the
- * underline is `outline` at rest, `main` while focused and `error` with a [problem], which shows
- * beneath it.
+ * "Name your habit" in `onBackgroundVariant` until typed into. The field is as wide as
+ * [HabitRules.MAX_NAME_LENGTH] lowercase letters in its own style plus its padding, so its size says
+ * a short name is expected; a wider name scrolls inside it. Spark's text field fixes its input to
+ * `body1` and aligns it to the start, so this one is the app's own, on [BasicTextField] in Spark's
+ * colours: the underline is `outline` at rest, `main` while focused and `error` with a [problem],
+ * which shows beneath it.
  */
 @Composable
 private fun TitleNameField(
     name: String,
     onNameChange: (String) -> Unit,
-    placeholder: String,
     problem: String?,
     keyboardOptions: KeyboardOptions,
     keyboardActions: KeyboardActions,
@@ -418,7 +386,14 @@ private fun TitleNameField(
         else -> SparkTheme.colors.outline
     }
     val lineWidth = if (focused || problem != null) FOCUSED_LINE else REST_LINE
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val placeholder = stringResource(R.string.name_habit_placeholder)
+    val placeholderColor = SparkTheme.colors.onBackgroundVariant
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val fieldWidth = remember(titleStyle, density) {
+        with(density) { measurer.measure(WIDTH_SAMPLE, titleStyle).size.width.toDp() } + Spacing.L * 2
+    }
+    Column(modifier = Modifier.widthIn(max = fieldWidth).fillMaxWidth()) {
         BasicTextField(
             value = name,
             onValueChange = onNameChange,
@@ -428,7 +403,7 @@ private fun TitleNameField(
             keyboardActions = keyboardActions,
             interactionSource = interactionSource,
             cursorBrush = SolidColor(SparkTheme.colors.main),
-            // The placeholder changes as examples cycle, so the field is named by what it holds.
+            // Named by what it holds, since the field shows no label and its placeholder goes once typed into.
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics {
@@ -443,24 +418,16 @@ private fun TitleNameField(
                             val y = size.height - lineWidth.toPx() / 2
                             drawLine(lineColor, Offset(0f, y), Offset(size.width, y), lineWidth.toPx())
                         }
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                        .padding(horizontal = Spacing.L, vertical = Spacing.L),
                     contentAlignment = Alignment.Center,
                 ) {
-                    // Quiet text (ink-muted at full strength) and crossfading, so a cycling example
-                    // never reads as a name already typed.
                     if (name.isEmpty()) {
-                        Crossfade(
-                            targetState = placeholder,
-                            animationSpec = tween(CROSSFADE_MS),
-                            label = "placeholder",
-                        ) {
-                            Text(
-                                text = it,
-                                style = titleStyle,
-                                color = SparkTheme.colors.onBackgroundVariant,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+                        Text(
+                            text = placeholder,
+                            style = titleStyle.copy(color = placeholderColor),
+                            maxLines = 1,
+                            modifier = Modifier.clearAndSetSemantics { },
+                        )
                     }
                     input()
                 }
@@ -471,7 +438,7 @@ private fun TitleNameField(
                 text = problem,
                 style = SparkTheme.typography.caption,
                 color = SparkTheme.colors.error,
-                modifier = Modifier.padding(start = 16.dp, top = 4.dp, end = 16.dp),
+                modifier = Modifier.padding(start = Spacing.L, top = Spacing.Xs, end = Spacing.L),
             )
         }
     }
@@ -485,5 +452,14 @@ private fun problemText(problem: NameProblem): String = when (problem) {
     NameProblem.DUPLICATE -> stringResource(R.string.habit_name_duplicate)
 }
 
+/**
+ * The reminder time's mark, on the naming step's time button and the editor's Reminder row: an alarm
+ * clock, since the reminder rings like one. Spark has no alarm glyph, so it is Material's, Outlined.
+ */
+private val ReminderIcon = SparkIcon.Vector(Icons.Outlined.Alarm)
+
 private val REST_LINE = 1.dp
 private val FOCUSED_LINE = 2.dp
+
+/** What sizes the naming step's field: a full-length name of average lowercase letters. */
+private val WIDTH_SAMPLE = "n".repeat(HabitRules.MAX_NAME_LENGTH)

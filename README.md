@@ -26,8 +26,8 @@ grade: a day counts because you turned up for it, not because its hours cleared 
   and the switcher stays on its habit until you check out. Habits are archived rather than deleted
   and can be restored, records intact, from the Habits screen.
 - **Check-in reminders** — on by default, one per habit, around the time you choose, only on a day
-  that habit has no session, then about every 10 minutes (10–45, chosen per habit) until you check
-  in, skip the day or the day ends. Check In, Snooze and Skip today sit on the reminder; skipping is
+  that habit has no session, then again after 10 minutes (10–45, chosen per habit), less often each
+  time it is left alone (up to an hour apart), until you check in, skip the day or the day ends. Check In, Snooze and Skip today sit on the reminder; skipping is
   recorded nowhere but the reminder's own schedule. Two habits can't share a reminder time. Turn one
   off like any notification: long-press it, or find the habit's channel under **Habit Reminders** in
   Android's settings for the app.

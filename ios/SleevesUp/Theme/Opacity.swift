@@ -18,13 +18,16 @@ enum Opacity {
     static let chartFill = 0.16
     /// The viewfinder's cream brackets while the gate looks.
     static let lookingBrackets = 0.75
+    /// The toast's ink card over the content: paper text keeps over 9:1 on any page beneath.
+    static let snackbar = 0.92
 
     // Night paper over the camera preview, at one of three strengths.
 
     /// Behind text and controls over the preview: vermilion error text still clears 4.5:1 over a
     /// white wall.
     static let overlayPanel = 0.97
-    /// The whole preview once a pass shows, so a face still moving in it recedes.
+    /// The whole preview once a pass shows, so a face still moving in it recedes; and the status
+    /// scrim, the band behind the status bar throughout the check.
     static let overlayDim = 0.60
     /// The thin halo under each bracket stroke, which keeps the brackets visible over a white wall.
     static let overlayHalo = 0.35

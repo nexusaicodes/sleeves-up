@@ -14,7 +14,7 @@ struct SessionIntervalRow: View {
     @ScaledMetric(relativeTo: .caption) private var durationColumn: CGFloat = 60
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Spacing.s) {
             Text(SessionText.range(session))
                 .font(AppFont.bodySmall)
                 .lineLimit(1)
@@ -34,7 +34,7 @@ struct SessionIntervalRow: View {
         }
         .monospacedDigit()
         .foregroundStyle(Palette.ink)
-        .padding(.vertical, 4)
+        .padding(.vertical, Spacing.xs)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("sessionRow")
     }
@@ -52,7 +52,7 @@ private struct OngoingPulse: View {
 
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { context in
-            HStack(spacing: 4) {
+            HStack(spacing: Spacing.xs) {
                 ForEach(0..<Self.dots, id: \.self) { dot in
                     Circle()
                         .fill(Palette.ink)

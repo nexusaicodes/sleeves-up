@@ -13,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -29,10 +28,12 @@ import com.checkin.app.ui.components.ChartCard
 import com.checkin.app.ui.components.EmptyState
 import com.checkin.app.ui.components.LocalSnackbarHostState
 import com.checkin.app.ui.components.MonthStepper
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.screenContentPadding
 import com.checkin.app.ui.theme.LocalTimePatterns
 import com.checkin.app.util.TimeFormat
 import kotlinx.datetime.toJavaYearMonth
+import java.time.LocalDate
 
 /**
  * The Reports tab: every figure, chart and the CSV export read the one window that
@@ -73,7 +74,7 @@ fun ReportsScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = screenContentPadding(innerPadding),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.L),
     ) {
         // The selector renders in **every** state, the empty one included. It is the only way back
         // out of a month that holds nothing, and a screen whose sole control disappears exactly when
@@ -81,6 +82,7 @@ fun ReportsScreen(
         item {
             ScopeSelector(
                 scope = uiState.scope,
+                trackingStartDate = uiState.trackingStartDate,
                 hasNextMonth = uiState.hasNextMonth,
                 onPrevious = { viewModel.previousMonth() },
                 onNext = { viewModel.nextMonth() },
@@ -123,10 +125,15 @@ fun ReportsScreen(
  * before the record began is an empty state rather than a disabled arrow, because a disabled control
  * says "not allowed" where the honest answer is "nothing here". Stepping forward stops at the month in
  * progress ([ReportsUiState.hasNextMonth]): a month that has not begun is not a record to read.
+ *
+ * Under all time there is no month to step from, so the arrows are hidden and the label states the
+ * span instead: "Since" the record's first day, or "All time" while the record holds none. The row
+ * keeps its height, so the cards below do not move when the choice changes.
  */
 @Composable
 private fun ScopeSelector(
     scope: ReportScope,
+    trackingStartDate: LocalDate?,
     hasNextMonth: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
@@ -135,7 +142,7 @@ private fun ScopeSelector(
 ) {
     val allTime = scope is ReportScope.AllTime
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.S)) {
         SegmentedControl.Horizontal(
             selectedIndex = if (allTime) 1 else 0,
             modifier = Modifier.fillMaxWidth(),
@@ -143,14 +150,17 @@ private fun ScopeSelector(
             singleLine(text = stringResource(R.string.scope_month), selected = !allTime, onClick = onSelectMonth)
             singleLine(text = stringResource(R.string.scope_all_time), selected = allTime, onClick = onSelectAllTime)
         }
-        // The steppers hold their slot under all time rather than vanishing, so the row does not
-        // reflow around the choice every time it changes.
+        val start = trackingStartDate.takeIf { allTime }
         MonthStepper(
-            label = scopeLabel(scope),
-            previousEnabled = !allTime,
+            label = if (start != null) {
+                stringResource(R.string.scope_since, TimeFormat.dateWithYear(start, LocalTimePatterns.current))
+            } else {
+                scopeLabel(scope)
+            },
             nextEnabled = hasNextMonth,
             onPrevious = onPrevious,
             onNext = onNext,
+            arrowsHidden = allTime,
         )
     }
 }
@@ -182,8 +192,8 @@ private fun EmptyScope(scope: ReportScope) {
     EmptyState(
         icon = LeboncoinIcons.GraphOutline,
         title = stringResource(R.string.empty_scope_title),
-        // The month copy sends the user to the arrows; under all time those arrows are disabled, so
-        // it says what would actually fill the scope instead of naming a control that cannot move.
+        // The month copy sends the user to the arrows; under all time there are none, so it says
+        // what would actually fill the scope instead of naming a control that is not there.
         message = when (scope) {
             is ReportScope.Month ->
                 stringResource(R.string.empty_scope_message, scopeLabel(scope, inline = true))

@@ -36,6 +36,7 @@ import com.checkin.app.R
 import com.checkin.app.data.local.DailyAggregate
 import com.checkin.app.ui.components.DOT_SIZE_SMALL
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.CheckInAppTheme
 import com.checkin.app.ui.theme.LocalTimePatterns
 import com.checkin.app.ui.theme.RECORDED_DAY_ALPHA
@@ -143,10 +144,10 @@ fun CalendarGrid(
 private val SELECTION_RING = 2.dp
 
 /** The gap between neighbouring cells' drawn shapes, inside each cell's touch target. */
-private val CELL_INSET = 2.dp
+private val CELL_INSET = Spacing.Xxs
 
 /** Today's marker sits this far under the number, so its row fits a 48dp cell at large font scales. */
-private val TODAY_MARKER_GAP = 2.dp
+private val TODAY_MARKER_GAP = Spacing.Xxs
 
 @Composable
 private fun DayCell(

@@ -1,3 +1,6 @@
+// The file holds the design system's tokens, of which the Spacing scale is the one grouped in an object.
+@file:Suppress("MatchingDeclarationName")
+
 package com.checkin.app.ui.components
 
 import androidx.compose.foundation.layout.PaddingValues
@@ -6,6 +9,34 @@ import androidx.compose.ui.unit.dp
 // The spacing, size and motion tokens of `docs/design-system.md` that more than one screen reads.
 // A value that is not here or in that file is asked for before it is built. Every animation timed by
 // one of these also honours `animationsEnabled()`, drawing its end state when animations are off.
+
+/**
+ * The spacing scale of `docs/design-system.md`: every gap, padding and inset in `ui/` is one of these
+ * steps or a role token below, never a `dp` literal (`SpacingLiteralsTest`). A role constant that a
+ * screen names for its own arithmetic (a fit budget) is defined as a step, `= Spacing.L`.
+ */
+object Spacing {
+    /** The calendar's insets and the gap between a [RowGroup]'s tiles. */
+    val Xxs = 2.dp
+
+    /** Tight gaps: a label under a figure, between dots. */
+    val Xs = 4.dp
+
+    /** A screen's bottom inset; a caption's gap; an icon or dot beside its label. */
+    val S = 8.dp
+
+    /** A card's content gap; an icon beside a title; a row's leading icon beside its label. */
+    val M = 12.dp
+
+    /** A card's padding; the gap between a screen's sections; a screen's top inset. */
+    val L = 16.dp
+
+    /** Full-screen messages and empty states; a donut beside its legend. */
+    val Xl = 24.dp
+
+    /** A full-screen message's own padding. */
+    val Xxl = 32.dp
+}
 
 /** The start and end gutter of every scrolling screen, and nothing else. */
 val SCREEN_GUTTER = 20.dp
@@ -25,6 +56,9 @@ val ROW_VERTICAL_PADDING = 14.dp
 /** The bare icon heading a full-screen message, an empty state or a welcome page. */
 val HERO_ICON_SIZE = 56.dp
 
+/** The `hairline` stroke: the bar and line charts' baseline and the line chart's dashed average. */
+val HAIRLINE = 1.dp
+
 /** The pager's dots and the chart legend's swatches. */
 val DOT_SIZE = 8.dp
 
@@ -42,8 +76,8 @@ fun screenContentPadding(innerPadding: PaddingValues): PaddingValues = PaddingVa
     bottom = innerPadding.calculateBottomPadding() + SCREEN_BOTTOM_INSET,
 )
 
-private val SCREEN_TOP_INSET = 16.dp
-private val SCREEN_BOTTOM_INSET = 8.dp
+private val SCREEN_TOP_INSET = Spacing.L
+private val SCREEN_BOTTOM_INSET = Spacing.S
 
 /** `quick`: the navigation fade, linear. */
 const val QUICK_MS = 200
@@ -53,3 +87,9 @@ const val EXPAND_MS = 200
 
 /** `crossfade`: a placeholder's or an example's crossfade, FastOutSlowIn (Compose's `tween` default). */
 const val CROSSFADE_MS = 400
+
+/** `snackbarHold`: how long a snackbar stays, before the system's accessibility timeout lengthens it. */
+const val SNACKBAR_SHORT_MS = 4_000L
+
+/** `snackbarHold` with an action (the update's Restart), which needs time to be reached. */
+const val SNACKBAR_LONG_MS = 10_000L

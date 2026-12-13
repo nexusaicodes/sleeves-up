@@ -87,6 +87,17 @@
             </intent-filter>
         </receiver>
 
+        <!-- A notification's Dismiss button: takes that notification out of the tray and nothing
+             else. Not exported: only the app's own PendingIntents send it. -->
+        <receiver
+            android:name=".notify.NotificationDismissReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.checkin.app.NOTIFICATION_DISMISS" />
+            </intent-filter>
+        </receiver>
+
         <!-- Each habit's reminder: its first ring and every re-ring. Its own receiver rather than a
              third action on the session one: notify/nudge/ is structurally isolated from service/,
              and it only reads another habit's open session, for the hold, never writes one. Not
@@ -101,7 +112,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- A habit reminder's Snooze, Skip today and delete intent (a swipe or Clear all). Writes
+        <!-- A habit reminder's Snooze and Skip today; a swipe or Clear all sends nothing. Writes
              reminder scheduler state only, never the record, and never starts an activity. Not
              exported: only the app's own PendingIntents send these. The class path and both actions
              are frozen, since a posted reminder's PendingIntents name them across an update. -->

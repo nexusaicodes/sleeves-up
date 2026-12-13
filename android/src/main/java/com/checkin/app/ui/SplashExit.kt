@@ -6,14 +6,18 @@ import android.os.Looper
 import androidx.core.splashscreen.SplashScreen
 import com.checkin.app.util.animationScaleOn
 
-/** Lets the mark finish arriving, then shrinks and fades it into the app. */
-internal fun SplashScreen.fadeIntoApp(context: Context) {
+/**
+ * Lets the mark finish arriving, then shrinks and fades it into the app. [onRemoved] runs once the
+ * splash is gone, after its removal has rewritten the system bars' appearance.
+ */
+internal fun SplashScreen.fadeIntoApp(context: Context, onRemoved: () -> Unit) {
     setOnExitAnimationListener { provider ->
         // A splash drawn without its icon has no icon view, and androidx's getter throws on the
         // platform's null rather than returning it.
         val icon = runCatching { provider.iconView }.getOrNull()
         if (icon == null || !context.animationScaleOn()) {
             provider.remove()
+            onRemoved()
             return@setOnExitAnimationListener
         }
         // Wall-clock based; throws when the icon never animated.
@@ -25,6 +29,7 @@ internal fun SplashScreen.fadeIntoApp(context: Context) {
             if (!removed) {
                 removed = true
                 provider.remove()
+                onRemoved()
             }
         }
         // The icon view, not the splash view: the mark is a SurfaceView a parent's alpha doesn't reach.

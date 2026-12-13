@@ -26,13 +26,12 @@ final class SeenPrompts {
         widgetPageSeen = defaults.bool(forKey: Self.widgetPageSeenKey)
     }
 
-    /// Ends the tour. Either way out marks the widget page seen, since the tour holds it; only a
-    /// finished tour leaves the notification ask owed, as the shared `FirstRun.asksNotificationsAfter`
-    /// decides, and a skip marks it asked without asking.
+    /// Ends the tour. Only a finished tour leaves the notification ask owed, as the shared
+    /// `FirstRun.asksNotificationsAfter` decides, and a skip marks it asked without asking. The widget
+    /// page is not the tour's: it waits for the first check-out.
     func endWelcome(asksNotifications: Bool) {
         welcomeSeen = true
         defaults.set(true, forKey: Self.welcomeSeenKey)
-        markWidgetPageSeen()
         if !asksNotifications { markNotificationsAsked() }
     }
 

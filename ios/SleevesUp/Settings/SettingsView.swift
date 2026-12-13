@@ -3,8 +3,8 @@ import UIKit
 import UserNotifications
 
 /// The Settings tab: Habits, notifications and the app's language, Support, and About; it stores
-/// nothing of its own. The rows above About are led by their icons, as iOS settings rows are;
-/// About's are plain text. The Notifications row opens the app's notification settings in iOS
+/// nothing of its own. Every row is led by its icon, as iOS settings rows are; the version is
+/// reference text in About's footer, not a row. The Notifications row opens the app's notification settings in iOS
 /// Settings, or asks for notifications when they have never been asked for (iOS shows no switch
 /// until then), and reads Off while they are refused. The language row opens the app's page in iOS
 /// Settings, where iOS keeps the per-app language; iOS lists a language there only while the device
@@ -26,8 +26,11 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section {
-                    NavigationLink { HabitsView(habits: habits) } label: { SettingsLabel("Habits", icon: "checklist") }
-                        .disabled(habits.isLocked)
+                    if habits.isLocked {
+                        lockedHabitsRow
+                    } else {
+                        NavigationLink { HabitsView(habits: habits) } label: { SettingsLabel("Habits", icon: "checklist") }
+                    }
                     ExternalRow("Notifications", icon: "bell", value: notificationsOff ? "Off" : nil) {
                         Task { await openNotificationSettings() }
                     }
@@ -36,8 +39,6 @@ struct SettingsView: View {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
                     }
-                } footer: {
-                    if habits.isLocked { footnote(HabitText.switchLocked(habits.active.first { $0.id == habits.runningHabitId })) }
                 }
                 .rowOnPaper()
                 Section {
@@ -49,24 +50,24 @@ struct SettingsView: View {
                 }
                 .rowOnPaper()
                 Section {
-                    Text(String(app: "Version \(AppBuild.version) (build \(AppBuild.build))"))
-                    Button("Privacy policy") { openURL(Self.privacyPolicy) }
-                        .accessibilityHint("Opens outside the app")
-                    NavigationLink("Licences") { LicensesView() }
+                    ExternalRow("Privacy policy", icon: "doc") { openURL(Self.privacyPolicy) }
+                    NavigationLink { LicensesView() } label: { SettingsLabel("Licences", icon: "book") }
                 } header: {
                     SectionHeader("About")
                 } footer: {
-                    VStack(spacing: 2) {
+                    VStack(spacing: Spacing.xxs) {
                         Text(verbatim: "Sleeves Up").font(AppFont.bodyMediumEmphasis)
                         Text(verbatim: "Nexus AI Technology Labs").font(AppFont.bodySmall)
+                        Text(String(app: "Version \(AppBuild.version) (build \(AppBuild.build))"))
+                            .font(AppFont.bodySmall)
                     }
                     .foregroundStyle(Palette.inkMuted)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 24)
+                    .padding(.top, Spacing.xl)
                 }
                 .rowOnPaper()
             }
-            .font(AppFont.bodyLarge)
+            .font(AppFont.bodyMedium)
             .screenBackground()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -101,6 +102,24 @@ struct SettingsView: View {
     }
 
     /// A section's footer: small and muted under the card, whatever the list's row font.
+    /// The Habits row while a session runs, as Android's: dimmed, a lock where the disclosure
+    /// indicator sits, at its size, in ink-muted at `disabled`, and no reason on screen; VoiceOver
+    /// reads the reason as the row's value, in the switcher's words.
+    private var lockedHabitsRow: some View {
+        Button {} label: {
+            HStack {
+                SettingsLabel("Habits", icon: "checklist")
+                Spacer()
+                Image(systemName: "lock")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.inkMuted.opacity(Opacity.disabled))
+                    .accessibilityHidden(true)
+            }
+        }
+        .disabled(true)
+        .accessibilityValue(HabitText.switchLocked(habits.active.first { $0.id == habits.runningHabitId }))
+    }
+
     private func footnote(_ text: String) -> some View {
         Text(verbatim: text).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
     }

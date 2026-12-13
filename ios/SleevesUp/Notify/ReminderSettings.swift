@@ -4,9 +4,9 @@ import Shared
 
 /// Each habit's reminder minute, snooze length and, on iOS only, whether its reminders are on (iOS
 /// rule 1), keyed by the habit's uuid as Android's `reminder_prefs` are, so a rebuilt record never
-/// hands one habit's setting to another. The minute is clamped to `NudgeSchedule.minuteRange` on read
-/// and write, and a snooze length that is not one of `NudgeConfig.SNOOZE_MINUTES` reads as the
-/// default. No two active habits share a minute (`NudgeSchedule.clashFor`); a habit with its
+/// hands one habit's setting to another. The minute is clamped to the day on read and write
+/// (`NudgeSchedule.clampMinute`), which only a corrupt stored value meets, and a snooze length that
+/// is not one of `NudgeConfig.SNOOZE_MINUTES` reads as the default. No two active habits share a minute (`NudgeSchedule.clashFor`); a habit with its
 /// reminders off still holds its minute, so turning them back on never lands on another's.
 /// Observable through `revision`, so a change replans the reminders like any other input.
 @Observable
@@ -31,8 +31,8 @@ final class ReminderSettings {
         revision += 1
     }
 
-    /// The habit's snooze length in minutes: how long after a ring, a Snooze, a Clear or a tap it
-    /// rings again. Ten until one is chosen.
+    /// The habit's snooze length in minutes: how long after a Snooze, a tap or the day's first ring
+    /// it rings again; a ring left alone doubles the wait, up to an hour. Ten until one is chosen.
     func snoozeMinutes(_ habitUuid: String) -> Int {
         let stored = defaults.object(forKey: snoozeKey(habitUuid)) as? Int ?? 0
         return Int(NudgeConfig.shared.snoozeMinutes(stored: Int32(clamping: stored)))

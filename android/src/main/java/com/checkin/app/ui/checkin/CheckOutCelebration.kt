@@ -6,7 +6,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -24,6 +27,7 @@ import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.tokens.highlight
 import com.checkin.app.R
 import com.checkin.app.ui.components.BrandGrid
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.CheckInAppTheme
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
@@ -82,36 +86,45 @@ fun CheckOutCelebration(completed: CheckOutSignal.Completed, onDismiss: () -> Un
             },
         contentAlignment = Alignment.Center,
     ) {
+        // The full-screen message's rhythm: the mark, 24 to the heading (the habit's name over the
+        // title, 8 apart), 16 to the figure, and the day's line under the figure as its label.
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(32.dp),
+            modifier = Modifier.padding(Spacing.Xxl),
         ) {
             // The record gaining an entry rather than a congratulation appearing (see `BrandGrid`'s
             // settle). It plays once and rests, and nothing about it changes with the duration.
             BrandGrid(size = MARK_SIZE, settle = true)
-            // Which record gained the entry — a name, worded identically for every habit and never
-            // set beside another habit's figures.
-            completed.habitName?.let { name ->
+            Spacer(modifier = Modifier.height(Spacing.Xl))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.S),
+            ) {
+                // Which record gained the entry — a name, worded identically for every habit and never
+                // set beside another habit's figures.
+                completed.habitName?.let { name ->
+                    Text(
+                        text = name,
+                        style = SparkTheme.typography.body2.highlight,
+                        color = SparkTheme.colors.onBackgroundVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 Text(
-                    text = name,
-                    style = SparkTheme.typography.body2.highlight,
-                    color = SparkTheme.colors.onBackgroundVariant,
+                    text = titleText,
+                    style = LocalAppTypography.current.headlineSmall,
+                    color = SparkTheme.colors.onBackground,
                     textAlign = TextAlign.Center,
                 )
             }
-            Text(
-                text = titleText,
-                style = LocalAppTypography.current.headlineSmall,
-                color = SparkTheme.colors.onBackground,
-                textAlign = TextAlign.Center,
-            )
+            Spacer(modifier = Modifier.height(Spacing.L))
             Text(
                 text = sessionText,
                 style = LocalAppTypography.current.celebrationFigure.tabularFigures(),
                 color = SparkTheme.colors.main,
                 textAlign = TextAlign.Center,
             )
+            Spacer(modifier = Modifier.height(Spacing.Xs))
             Text(
                 text = dayText,
                 style = SparkTheme.typography.body2,
@@ -126,12 +139,16 @@ fun CheckOutCelebration(completed: CheckOutSignal.Completed, onDismiss: () -> Un
             color = SparkTheme.colors.onBackgroundVariant,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 48.dp),
+                .navigationBarsPadding()
+                .padding(bottom = DISMISS_HINT_BOTTOM_GAP),
         )
     }
 }
 
 private val MARK_SIZE = 72.dp
+
+/** The dismiss hint's distance above the navigation bar's inset: a target's height, clear of the gesture bar. */
+private val DISMISS_HINT_BOTTOM_GAP = 48.dp
 
 @Preview(showBackground = true)
 @Composable

@@ -33,7 +33,7 @@ class ReminderSettingsTest {
         assertEquals(NudgeSchedule.DEFAULT_MINUTE, earliest(mapOf("archived" to 5 * 60), active = emptySet()))
     }
 
-    /** A snooze length of 45 read as a time would pull the fallback alarm to 00:45, clamped to 05:00. */
+    /** A snooze length of 45 read as a time would pull the fallback alarm to 00:45. */
     @Test
     fun `snooze keys are never read as reminder minutes`() {
         val all = mapOf(

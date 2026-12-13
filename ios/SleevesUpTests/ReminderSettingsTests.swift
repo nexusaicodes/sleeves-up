@@ -27,10 +27,15 @@ final class ReminderSettingsTests: XCTestCase {
         XCTAssertEqual(settings.minute("b"), 10 * 60)
     }
 
-    func testTheMinuteIsHeldToTheAllowedRange() {
+    func testAnyMinuteOfTheDayIsKept() {
         settings.setMinute(3 * 60, for: "a")
-        XCTAssertEqual(settings.minute("a"), 5 * 60)
-        XCTAssertEqual(ReminderText.range, (5 * 60)...(21 * 60))
+        XCTAssertEqual(settings.minute("a"), 3 * 60)
+        settings.setMinute(23 * 60 + 59, for: "a")
+        XCTAssertEqual(settings.minute("a"), 23 * 60 + 59)
+        settings.setMinute(-5, for: "a")
+        XCTAssertEqual(settings.minute("a"), 0, "a corrupt value is held to the day")
+        settings.setMinute(1450, for: "a")
+        XCTAssertEqual(settings.minute("a"), 23 * 60 + 59, "a corrupt value is held to the day")
     }
 
     func testEveryWriteBumpsTheRevision() {
@@ -73,8 +78,8 @@ final class ReminderSettingsTests: XCTestCase {
         // "a" holds 10:00 by default, so the next free step is a quarter hour later.
         XCTAssertEqual(settings.freeMinute(among: ["a"]), 10 * 60 + 15)
         XCTAssertEqual(settings.freeMinute(among: ["a"], excluding: "a"), 10 * 60)
-        settings.setMinute(21 * 60, for: "b")
-        XCTAssertEqual(settings.freeMinute(near: 21 * 60, among: ["b"]), 20 * 60 + 45, "never past 21:00 or round to 05:00")
+        settings.setMinute(23 * 60 + 59, for: "b")
+        XCTAssertEqual(settings.freeMinute(near: 23 * 60 + 59, among: ["b"]), 23 * 60 + 44, "never past midnight")
     }
 
     func testResolveClashesKeepsTheOldest() {

@@ -14,10 +14,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.tokens.highlight
+import com.checkin.app.ui.theme.tabularFigures
 
 /**
  * A [SectionCard] holding a chart: the same card, with the wider gap under the heading that a plot
@@ -31,31 +32,37 @@ import com.adevinta.spark.tokens.highlight
  */
 @Composable
 fun ChartCard(title: String, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    SectionCard(title = title, subtitle = subtitle, contentSpacing = CHART_CONTENT_SPACING, content = content)
+    SectionCard(title = title, subtitle = subtitle, contentSpacing = Spacing.L, content = content)
 }
 
-private val CHART_CONTENT_SPACING = 16.dp
-
 /**
- * A swatch, a label and its count, beside a [com.checkin.app.ui.components.charts.DonutChart].
+ * A swatch, a label and its count, beside a [com.checkin.app.ui.components.charts.DonutChart]. The
+ * label is muted and the count ink, as in [StatsRow].
  *
- * **The label gives way, never the count**, as in [StatsRow]: the count is measured first and the
- * label wraps into what is left, so at a large font scale beside the ring a long label takes a second
- * line instead of squeezing the count out of the row.
+ * The row fills the legend's width and the label takes what the count leaves, so the counts of a
+ * legend's rows end at one edge in tabular figures and read as one column. **The label gives way,
+ * never the count**: the count is measured first and the label wraps into what is left, so at a large
+ * font scale beside the ring a long label takes a second line instead of squeezing the count out.
  */
 @Composable
 fun LegendRow(color: Color, label: String, count: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(modifier = Modifier.size(DOT_SIZE).background(color, SparkTheme.shapes.full))
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(Spacing.S))
         Text(
             text = label,
             style = SparkTheme.typography.body2,
             color = SparkTheme.colors.onBackgroundVariant,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f),
         )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(text = "$count", style = SparkTheme.typography.body2.highlight, maxLines = 1)
+        Spacer(modifier = Modifier.width(Spacing.S))
+        Text(
+            text = "$count",
+            style = SparkTheme.typography.body2.highlight.tabularFigures(),
+            color = SparkTheme.colors.onSurface,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+        )
     }
 }
 
@@ -70,7 +77,7 @@ fun AxisLabel(text: String) {
 }
 
 /**
- * One label-value line of the stats table.
+ * One label-value line of the stats table: the label muted, the value ink.
  *
  * **The label is the half that gives way, never the value.** Under a plain `SpaceBetween` the label
  * is measured first and wins the width, so at a 2x font scale a long label squeezes "2.2" into a
@@ -86,8 +93,8 @@ fun StatsRow(label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(vertical = Spacing.Xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.M),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -99,6 +106,7 @@ fun StatsRow(label: String, value: String) {
         Text(
             text = value,
             style = SparkTheme.typography.body2.highlight,
+            color = SparkTheme.colors.onSurface,
             maxLines = 1,
         )
     }

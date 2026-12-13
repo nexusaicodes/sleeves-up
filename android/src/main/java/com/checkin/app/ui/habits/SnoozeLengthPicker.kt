@@ -8,15 +8,16 @@ import com.checkin.app.notify.nudge.NudgeConfig
 import com.checkin.app.ui.components.ChoiceDialog
 
 /**
- * A habit's snooze length as the user reads it, beneath the editor sheet's Rings again label: "About
- * every 10 minutes". One function for every place it is shown, like [reminderTimeSummary] for the time.
+ * A habit's snooze length as the user reads it, beside the editor sheet's Snooze length label: the
+ * bare count, "10 minutes", as a clock app's setting reads. One function for every place it is shown,
+ * like [reminderTimeSummary] for the time.
  *
  * Worded through `<plurals>` rather than `util/TimeFormat`: a snooze length is a setting's discrete
  * choice read as a count, never a duration taken from the record, and the time patterns carry no
- * plurals. "About" is load-bearing, since the alarm is inexact.
+ * plurals.
  */
 @Composable
-fun snoozeLengthSummary(minutes: Int): String = stringResource(R.string.snooze_length_value, snoozeMinutesText(minutes))
+fun snoozeLengthSummary(minutes: Int): String = snoozeMinutesText(minutes)
 
 @Composable
 private fun snoozeMinutesText(minutes: Int): String = pluralStringResource(R.plurals.snooze_minutes, minutes, minutes)
