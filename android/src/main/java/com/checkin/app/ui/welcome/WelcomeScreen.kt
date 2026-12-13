@@ -129,8 +129,10 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
 
     // Owned here rather than by the caller, unlike the app's other full-screen surfaces: theirs map
     // to dismiss, which the caller owns, and this maps to page position, which only this knows.
-    // Disabled on the first page, so back there leaves the app rather than entering it.
-    BackHandler(enabled = pagerState.currentPage > 0) {
+    // Disabled on the first page, so back there leaves the app rather than entering it, and on the
+    // page after a clip that cannot play, which is then the first page that shows anything.
+    val backOntoFailedClip = video?.failed == true && pagerState.currentPage - 1 == videoIndex
+    BackHandler(enabled = pagerState.currentPage > 0 && !backOntoFailedClip) {
         scope.launch { pagerState.goTo(pagerState.currentPage - 1, animated) }
     }
 

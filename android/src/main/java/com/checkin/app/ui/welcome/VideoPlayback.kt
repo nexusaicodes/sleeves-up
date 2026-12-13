@@ -47,13 +47,18 @@ internal class VideoPlayback {
     internal var videoSize by mutableStateOf<Pair<Int, Int>?>(null)
 
     internal var surface by mutableStateOf<Surface?>(null)
+
+    /** True once the clip has proved it cannot be played; it stays so for the tour. */
+    var failed by mutableStateOf(false)
+        internal set
 }
 
 /**
  * The clip [videoRes] on the platform's own `MediaPlayer`: played while [playing] and the activity is
  * resumed, paused otherwise, and from the start again when it plays after finishing. [onEnded] runs
- * once each time it finishes, and also when it cannot be played at all, so the tour is never held on
- * a clip that will not start. Silent: the clip carries no sound and the player asks for no focus.
+ * once each time it finishes. A clip that cannot be played is [VideoPlayback.failed], and [onEnded]
+ * then runs each time it is asked to play, so the tour is never held on a clip that will not start.
+ * Silent: the clip carries no sound and the player asks for no focus.
  */
 @Composable
 internal fun rememberVideoPlayback(videoRes: Int, playing: Boolean, onEnded: () -> Unit): VideoPlayback {
@@ -81,7 +86,7 @@ internal fun rememberVideoPlayback(videoRes: Int, playing: Boolean, onEnded: () 
         }
         media.setOnErrorListener { _, _, _ ->
             player = null
-            ended()
+            playback.failed = true
             true
         }
         try {
@@ -90,13 +95,15 @@ internal fun rememberVideoPlayback(videoRes: Int, playing: Boolean, onEnded: () 
             }
             media.prepareAsync()
         } catch (_: IOException) {
-            ended()
+            playback.failed = true
         }
         onDispose {
             player = null
             media.release()
         }
     }
+
+    LaunchedEffect(playback.failed, playing) { if (playback.failed && playing) ended() }
 
     val ready = player
     val surface = playback.surface
