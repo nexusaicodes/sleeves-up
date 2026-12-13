@@ -181,7 +181,7 @@ jobs:
           java-version: '21'
           cache: gradle
 
-      # The Xcode the project is linked with locally (CLAUDE.md), inside Kotlin's tested range.
+      # The Xcode the project is linked with locally (docs/build-and-ci.md), inside Kotlin's tested range.
       - name: Select Xcode 26.3
         run: sudo xcode-select -s /Applications/Xcode_26.3.app
 
