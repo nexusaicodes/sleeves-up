@@ -36,6 +36,8 @@ filter com.checkin.app.notify.nudge.NudgeResponseReceiver action=com.checkin.app
 receiver com.checkin.app.widget.CheckInWidgetProvider exported=true
 filter com.checkin.app.widget.CheckInWidgetProvider action=android.appwidget.action.APPWIDGET_UPDATE
 meta-data android.appwidget.provider
+service com.checkin.app.widget.CheckInTileService exported=true permission=android.permission.BIND_QUICK_SETTINGS_TILE
+filter com.checkin.app.widget.CheckInTileService action=android.service.quicksettings.action.QS_TILE
 provider androidx.core.content.FileProvider exported=false authorities=com.nexusai.checkin.app.fileprovider grantUriPermissions=true
 meta-data android.support.FILE_PROVIDER_PATHS
 

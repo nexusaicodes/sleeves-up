@@ -18,7 +18,9 @@ jobs:
   # Which apps the change reaches: Android's job runs for android/ and shared/, iOS's for ios/ and
   # shared/, and neither for anything else (a workflow, the listings, a README). Gradle's own setup
   # builds both. CLAUDE.md and docs/*.md count as Android, since verifyDocMap reads them against the
-  # tree; android/schemas/ counts as iOS too, since the iOS record opens Room's tables. A push whose
+  # tree; android/schemas/ counts as iOS too, since the iOS record opens Room's tables, and so do
+  # android/src/main/res/raw/ and font/, which ios/project.yml bundles (the clip, the licence texts,
+  # the font cuts). A push whose
   # base is unknown (a new branch) runs both. A plain diff rather than a paths action: only GitHub's
   # and verified creators' actions may run. Path filters on the workflow itself would leave the
   # required check pending; a job skipped by its `if:` reports success instead.
@@ -39,7 +41,7 @@ jobs:
         run: |
           gradle_setup='gradle/|gradlew(\.bat)?$|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$'
           android="^(android/|shared/|config/|CLAUDE\.md$|docs/[^/]+\.md$|$gradle_setup)"
-          ios="^(ios/|shared/|android/schemas/|$gradle_setup)"
+          ios="^(ios/|shared/|android/schemas/|android/src/main/res/(raw|font)/|$gradle_setup)"
           if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             echo "android=true" >> "$GITHUB_OUTPUT"
             echo "ios=true" >> "$GITHUB_OUTPUT"
@@ -181,7 +183,7 @@ jobs:
           java-version: '21'
           cache: gradle
 
-      # The Xcode the project is linked with locally (CLAUDE.md), inside Kotlin's tested range.
+      # The Xcode the project is linked with locally (docs/build-and-ci.md), inside Kotlin's tested range.
       - name: Select Xcode 26.3
         run: sudo xcode-select -s /Applications/Xcode_26.3.app
 

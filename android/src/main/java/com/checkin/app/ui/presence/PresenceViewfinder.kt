@@ -153,7 +153,7 @@ private fun targetFor(face: FaceBox?, width: Float, height: Float): Rect {
  * The four corners of [frame], inset by half the stroke so it never clips: each an arc with a
  * straight run along both edges, sized from the shorter side so a tall frame keeps square corners.
  */
-private fun DrawScope.brackets(frame: Rect, color: Color, width: Float) {
+internal fun DrawScope.brackets(frame: Rect, color: Color, width: Float) {
     val box = frame.deflate(width / 2)
     val short = box.minDimension
     val radius = short * CORNER_FRAC
@@ -190,17 +190,17 @@ private fun DrawScope.brackets(frame: Rect, color: Color, width: Float) {
 }
 
 private val MARK_SIZE = 88.dp
-private val STROKE_WIDTH = 4.dp
+internal val STROKE_WIDTH = 4.dp
 private val HALO_WIDTH = 1.5.dp
 
 /** The `overlayHalo` opacity: night paper under each bracket stroke. */
 private const val OVERLAY_HALO_ALPHA = 0.35f
-private const val LOOKING_ALPHA = 0.75f
+internal const val LOOKING_ALPHA = 0.75f
 private const val CORNER_FRAC = 0.12f
 private const val BRACKET_FRAC = 0.24f
-private const val BREATH_SCALE = 0.96f
-private const val BREATH_MS = 1_400
-private const val RELEASED_SCALE = 1.12f
+internal const val BREATH_SCALE = 0.96f
+internal const val BREATH_MS = 1_400
+internal const val RELEASED_SCALE = 1.12f
 
 /**
  * The `overlayDim` opacity: night paper over the whole preview once the pass shows, so a face still
@@ -211,7 +211,7 @@ private const val FOLLOW_MS = 200
 private const val MARK_FRAC = 0.45f
 
 /** The brackets sit this fraction of the face's size outside it on every side. */
-private const val FACE_PADDING = 0.18f
+internal const val FACE_PADDING = 0.18f
 
 /** With no face, the frame is this much of the width, this tall for its width, capped at this much of
  * the height, and centred this far down the screen. */

@@ -12,6 +12,9 @@ struct AppButtonStyle: ButtonStyle {
     var kind: Kind = .primary
     var height: CGFloat = Self.fullScreenHeight
     var font: Font = AppFont.labelLarge
+    /// A label colour other than the kind's own: the welcome tour's Skip, crossing to the night
+    /// scheme's ink over the clip.
+    var tint: Color?
 
     /// The design system's full-screen button: the tour's, the naming step's.
     static let fullScreenHeight: CGFloat = 56
@@ -25,7 +28,7 @@ struct AppButtonStyle: ButtonStyle {
             .multilineTextAlignment(.center)
             .padding(.horizontal, Spacing.xl)
             .frame(minHeight: kind == .ghost ? Size.minTouchTarget : height)
-            .foregroundStyle(labelColor)
+            .foregroundStyle(tint ?? labelColor)
             .background(fill, in: Capsule())
             .overlay {
                 if kind == .tertiary { Capsule().strokeBorder(Palette.outline, lineWidth: 1) }

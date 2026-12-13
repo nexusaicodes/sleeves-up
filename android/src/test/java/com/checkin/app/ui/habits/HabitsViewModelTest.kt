@@ -14,6 +14,7 @@ import com.checkin.app.testing.FakeReminderSettings
 import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.MainDispatcherRule
 import com.checkin.app.testing.open
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -28,6 +29,7 @@ import org.junit.Test
 import java.time.LocalDate
 
 /** The habit screens' writes: what each stores, what it reports back, and when it reports it. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class HabitsViewModelTest {
 
     @get:Rule

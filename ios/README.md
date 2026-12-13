@@ -86,7 +86,7 @@ and the reasons for the defaults and file-timestamp reads.
   generated Info.plist). An answer to a reminder runs the same steps (`refresh(responding:)`).
   iOS Settings' link to the app's notification settings opens the Habits screen.
 - **`Common/`**: compiled into the app and the widget extension: `RecordLocation`,
-  `SessionActivityAttributes`, `WidgetFace`, `Palette` (mudda's colours, Android's `Color.kt`
+  `SessionActivityAttributes`, `WidgetFace`, `OpenDoorIntent`, `Palette` (mudda's colours, Android's `Color.kt`
   values, following the system appearance; the `night*` colours over the camera preview are read
   from each role's dark half) and `Brand.xcassets` (the template `Mark` image).
 - **`Theme/`**: the app's look, Android's on iOS's own behaviour: the system tab bar, navigation,
@@ -137,6 +137,11 @@ and the reasons for the defaults and file-timestamp reads.
   `ClosedBy.WIDGET`), the gate for the one habit, or `HabitPickerView` ("Check in to…", names
   only), whose pick is routed as that habit's reminder would be. The widget's kind,
   `CheckInWidget`, is frozen once one is placed.
+  From iOS 18 the extension also holds **the Control Center control** (`CheckInControl`, kind
+  `CheckInControl`, frozen once placed), which reads the same face and names the same door: its
+  button runs `OpenDoorIntent` (in `Common/`, so in both targets), which opens the app and hands
+  the app delegate the widget's tap through `DoorTaps`. The intent is not discoverable and the app
+  never offers the control. `WidgetRedraw` reloads it beside the widget.
 - **`CheckIn/`**: the check-out celebration (`CheckOutCelebration`), raised by every gated
   check-out and never by the midnight close: the mark settling once (Android's schedule, already settled under
   Reduce Motion), the habit, "You showed up", the session's length and the closed session's own day,
@@ -160,8 +165,17 @@ and the reasons for the defaults and file-timestamp reads.
   under all time, Start Times, Sessions per Day). `ReportCharts` draws the line, bar and ring
   charts from the shared `ChartGeometry`, as Android's are drawn. The last card exports the
   screen's window and opens the share sheet.
-- **`Welcome/`**: first run, ordered by the shared `FirstRun.step`: the two-page welcome tour
-  (Android's copy), then the naming step, then the notification ask over the app. `SeenPrompts` keeps
+- **`Welcome/`**: first run, ordered by the shared `FirstRun.step`: the two-page welcome tour,
+  then the naming step, then the notification ask over the app. The tour is Android's: a silent clip
+  (`IntroVideo`, Android's own `welcome_intro.mp4` referenced by `project.yml`, on `AVPlayer` in the
+  ambient audio category, so it stops no music) edge to edge under a night-paper scrim, then the
+  typed page (`TypedLines`), three lines typed out, held and risen out in turn on the shared
+  `TypingTimeline`, each under its glimpse (`WeekGlimpse`, `ReminderGlimpse`, `PresenceGlimpse`,
+  the last drawing the gate's own `Brackets`), under a segmented `TourProgressBar` and Skip; it ends
+  by itself and the naming step rises in. While the app is away the tour holds, the clip paused and
+  the typed page's `TypedClock` stopped, and continues where it was. The status bar is hidden over the clip, and with Reduce
+  Motion or VoiceOver the clip is left out and the lines stand still over Get started
+  (`WelcomeTour`, `WelcomeTourTests`). **The clip is a placeholder** and is replaced before release. `SeenPrompts` keeps
   Android's `welcome_seen`, `notifications_asked` and `widget_page_seen` (`habits_swipe_hint_seen`
   is retired and never reused). The widget page is
   not the tour's: it shows once, as a sheet, when `FirstRun.widgetPageOwed` says so (the user has
@@ -244,7 +258,7 @@ habit's reminder settings. `NudgeCatalogTests` reads Android's `NudgeCatalog.kt`
 action titles and the snooze lengths' plural included), and
 `RecordSchemaParityTests` reads the schema Android's Room exports (`android/schemas/`) and fails if
 the record's tables, columns, defaults or indexes drift from it. `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
-habit when they are owed. Six tests run every time: the welcome tour paging through to the app, Settings showing the licences, the gate offering device unlock with **Not now** writing nothing,
+habit when they are owed. Six tests run every time: the welcome tour playing through to the app, Settings showing the licences, the gate offering device unlock with **Not now** writing nothing,
 creating a habit (its snooze length, and a time the seed habit holds refused), switching to it
 from the switcher's sheet and archiving it from its editor, History stepping back a month and showing a
 tapped day, and Reports switching between Month and All time and opening the share sheet over an
@@ -331,8 +345,8 @@ binary. The second also runs it, which needs an iOS simulator runtime: install o
 `~/.konan`.
 
 The product decisions where iOS can't do what the Android app relies on are in
-[`../docs/ios-decisions.md`](../docs/ios-decisions.md), and stated as rules in CLAUDE.md's "iOS
-platform rules".
+[`../docs/ios-decisions.md`](../docs/ios-decisions.md), and stated as rules in
+[`../docs/gotchas-ios.md`](../docs/gotchas-ios.md).
 
 CI's required job runs on Linux and builds neither these targets nor the iOS app. An advisory macOS
 job runs the shared iOS tests and this app's unit tests when `shared/`, `ios/` or the Gradle setup

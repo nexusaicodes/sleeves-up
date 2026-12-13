@@ -1,50 +1,67 @@
 package com.checkin.app.ui.welcome
 
-import com.checkin.app.ui.welcome.WelcomePages
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The pages are the one part of this screen a JVM suite can reach — the pager, the dots and the
- * buttons are all Composables, and nothing here can compose one.
+ * The pages are the one part of this screen a JVM suite can reach — the pager, the bar and the
+ * buttons are all Composables, and nothing here can compose one. The typed page's timing is
+ * `TypingTimelineTest`'s, in `:shared`.
  */
 class WelcomePagesTest {
 
-    /** The count the dot row draws and the index the last page is found at. */
+    /** The count the bar's segments take and the index the last page is found at. */
     @Test
     fun `the tour is two pages`() {
         assertEquals(2, WelcomePages.all.size)
     }
 
-    /**
-     * A page duplicated while adding another reads as a pager that has stopped moving: the dots
-     * advance, the words don't.
-     */
+    /** The clip leads; the typed page is last, so the tour can end by itself as it finishes. */
     @Test
-    fun `no two pages carry the same copy`() {
-        val titles = WelcomePages.all.map { it.titleRes }
-        val bodies = WelcomePages.all.map { it.bodyRes }
-
-        assertEquals(titles.size, titles.toSet().size)
-        assertEquals(bodies.size, bodies.toSet().size)
+    fun `the tour is the clip then the typed page`() {
+        assertTrue(WelcomePages.all.first() is VideoPage)
+        assertTrue(WelcomePages.all.last() is TypedLines)
+        assertEquals(1, WelcomePages.all.count { it is TypedLines })
     }
 
-    /**
-     * The icon rides on the page so that reordering the tour moves the mark with the words. Picked
-     * by pager index instead, a reorder left the thesis page under a notifications bell and nothing
-     * failed — the coupling was real and beyond the reach of any test.
-     */
+    /** A playing tour shows every page. */
     @Test
-    fun `no two pages carry the same icon`() {
-        val icons = WelcomePages.all.map { it.icon }
+    fun `a playing tour is the whole tour`() {
+        assertEquals(WelcomePages.all, WelcomePages.tour(playing = true))
+    }
 
-        assertEquals(icons.size, icons.toSet().size)
+    /** A clip says nothing in words, so a still tour, for TalkBack or with animations off, is the typed lines alone. */
+    @Test
+    fun `a still tour leaves the clip out`() {
+        val still = WelcomePages.tour(playing = false)
+
+        assertTrue(still.none { it is VideoPage })
+        assertEquals(listOf(WelcomePages.all.last()), still)
+    }
+
+    /** A line duplicated while adding another reads as a page that has stopped moving: it types the same words twice. */
+    @Test
+    fun `no two typed lines are the same string`() {
+        val lines = WelcomePages.all.filterIsInstance<TypedLines>().single().lines.map { it.textRes }
+
+        assertEquals(3, lines.size)
+        assertEquals(lines.size, lines.toSet().size)
+    }
+
+    /** Each line has its own glimpse, in the order the lines argue: showing up, reminders, presence. */
+    @Test
+    fun `each typed line carries its own element in order`() {
+        val elements = WelcomePages.all.filterIsInstance<TypedLines>().single().lines.map { it.element }
+
+        assertEquals(listOf(TypedLineElement.WEEK, TypedLineElement.REMINDER, TypedLineElement.PRESENCE), elements)
     }
 
     /** The widget page stands alone after the first check-out, so the tour never carries it. */
     @Test
     fun `the tour does not carry the widget page`() {
-        assertEquals(false, WelcomePages.widget in WelcomePages.all)
-        assertEquals(false, WelcomePages.all.any { it.icon == WelcomeIcon.WIDGET })
+        assertFalse(WelcomePages.widget in WelcomePages.all)
+        assertFalse(WelcomePages.all.filterIsInstance<WelcomePage>().any { it.icon == WelcomeIcon.WIDGET })
     }
 }

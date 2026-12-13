@@ -156,6 +156,20 @@
                 android:resource="@xml/widget_check_in_info" />
         </receiver>
 
+        <!-- The Quick Settings tile: the widget's door in the shade. Exported only to the system, which
+             alone holds BIND_QUICK_SETTINGS_TILE; its tap is the widget's explicit intent to TapEntry.
+             The class path is frozen: a tile placed in the shade names it. Never offered in the app. -->
+        <service
+            android:name=".widget.CheckInTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_door_open"
+            android:label="@string/check_in"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

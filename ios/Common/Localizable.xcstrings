@@ -196,6 +196,39 @@
         }
       }
     },
+    "Showing up is what builds consistency" : {
+      "comment" : "A typed line of the welcome tour (Android welcome_line_consistency).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحضور هو ما يبني المواظبة"
+          }
+        }
+      }
+    },
+    "The presence check keeps you honest" : {
+      "comment" : "A typed line of the welcome tour (Android welcome_line_presence).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التحقّق من الحضور يُبقيك صادقًا"
+          }
+        }
+      }
+    },
+    "You pick habits, we nudge daily" : {
+      "comment" : "A typed line of the welcome tour (Android welcome_line_nudge).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنت تختار العادات، ونحن نذكّرك كل يوم"
+          }
+        }
+      }
+    },
     "You're checked in to %@. Check out of it first." : {
       "localizations" : {
         "ar" : {
@@ -985,16 +1018,6 @@
         }
       }
     },
-    "Check in with a glance at the camera, and check out the same way. Your time is logged, but showing up is what counts." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سجّل حضورك بنظرة إلى الكاميرا، وانصرافك بالطريقة نفسها. يُسجَّل وقتك، لكن الحضور هو ما يُحتسب."
-          }
-        }
-      }
-    },
     "Check in, even briefly, and today counts." : {
       "comment" : "Habit reminder body steady.b12 (Android nudge_steady_body_12).",
       "extractionState" : "manual",
@@ -1628,16 +1651,6 @@
         }
       }
     },
-    "Make it a habit" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اجعلها عادة"
-          }
-        }
-      }
-    },
     "Make it as small as you like. Starting is what counts." : {
       "comment" : "Habit reminder body returning.b8 (Android nudge_returning_body_8).",
       "extractionState" : "manual",
@@ -1736,16 +1749,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "عادة جديدة"
-          }
-        }
-      }
-    },
-    "Next" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "التالي"
           }
         }
       }
@@ -2224,16 +2227,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الحضور هو مهمة اليوم كلها."
-          }
-        }
-      }
-    },
-    "Showing up is what counts" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الحضور هو ما يُحتسب"
           }
         }
       }
@@ -2891,16 +2884,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "سجّل انصرافك للتبديل أو لإدارة العادات"
-          }
-        }
-      }
-    },
-    "“We are what we repeatedly do. Excellence, then, is not an act, but a habit.” — Will Durant, on Aristotle" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«نحن ما نفعله مرارًا وتكرارًا. فالتميّز إذن ليس فعلًا، بل عادة.» — ويل ديورانت، عن أرسطو"
           }
         }
       }

@@ -19,14 +19,16 @@ struct Viewfinder: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let releasedScale: CGFloat = 1.12
-    private static let breathScale: CGFloat = 0.96
+    static let releasedScale: CGFloat = 1.12
+    static let breathScale: CGFloat = 0.96
     /// One idle breath, each way.
-    private static let breath = 1.4
+    static let breath = 1.4
     /// How long the brackets take to follow a moving face.
     private static let follow = 0.2
     /// The brackets sit this fraction of the face's size outside it on every side.
-    private static let facePadding: CGFloat = 0.18
+    static let facePadding: CGFloat = 0.18
+    /// The bracket stroke, `docs/design-system.md`'s `bracket`.
+    static let strokeWidth: CGFloat = 4
 
     var body: some View {
         GeometryReader { proxy in
@@ -49,7 +51,7 @@ struct Viewfinder: View {
                         Palette.nightPaper.opacity(Opacity.overlayHalo),
                         style: StrokeStyle(lineWidth: 7, lineCap: .round)
                     )
-                    Brackets().stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    Brackets().stroke(color, style: StrokeStyle(lineWidth: Self.strokeWidth, lineCap: .round))
                 }
                 .animation(reduceMotion ? nil : .fastOutSlowIn(brass), value: stage)
                 // The phases stay fixed while the gate is open, so the cycle never has to restart;
@@ -89,11 +91,14 @@ struct Viewfinder: View {
     }
 }
 
-/// The four corners of the frame, inset by half the halo so it never clips: each an arc with a
-/// straight run along both edges, sized from the shorter side so a tall frame keeps square corners.
-private struct Brackets: Shape {
+/// The four corners of the frame, inset by `inset` so the stroke never clips (half the halo over the
+/// preview, half the stroke where there is none): each an arc with a straight run along both edges,
+/// sized from the shorter side so a tall frame keeps square corners.
+struct Brackets: Shape {
+    var inset: CGFloat = 4
+
     func path(in rect: CGRect) -> Path {
-        let box = rect.insetBy(dx: 4, dy: 4)
+        let box = rect.insetBy(dx: inset, dy: inset)
         let short = min(box.width, box.height)
         let radius = short * 0.12
         let run = short * 0.24

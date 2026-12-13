@@ -17,6 +17,7 @@ import com.checkin.app.testing.open
 import com.checkin.app.ui.presence.PresenceCheckSignal
 import com.checkin.app.ui.presence.PresenceCheckSignal.Reason
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -33,6 +34,7 @@ import kotlin.coroutines.EmptyCoroutineContext
  *
  * The signal is process-global, so every test clears it afterwards.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TapResolverTest {
 
     private val day = LocalDate.of(2026, 6, 15)

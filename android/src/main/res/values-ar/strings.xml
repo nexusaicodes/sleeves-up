@@ -140,10 +140,9 @@
     <string name="nudge_returning_body_12">تسجيل حضور قصير اليوم يومٌ كامل في السجلّ.</string>
 
     <!-- The first-run welcome tour -->
-    <string name="welcome_quote_title">اجعلها عادة</string>
-    <string name="welcome_quote_body">«نحن ما نفعله مرارًا وتكرارًا. فالتميّز إذن ليس فعلًا، بل عادة.» — ويل ديورانت، عن أرسطو</string>
-    <string name="welcome_showing_up_title">الحضور هو ما يُحتسب</string>
-    <string name="welcome_showing_up_body">سجّل حضورك بنظرة إلى الكاميرا، وانصرافك بالطريقة نفسها. يُسجَّل وقتك، لكن الحضور هو ما يُحتسب.</string>
+    <string name="welcome_line_consistency">الحضور هو ما يبني المواظبة</string>
+    <string name="welcome_line_nudge">أنت تختار العادات، ونحن نذكّرك كل يوم</string>
+    <string name="welcome_line_presence">التحقّق من الحضور يُبقيك صادقًا</string>
     <string name="welcome_widget_title">يمكن أن يكون تسجيل الحضور أو الانصراف أسهل</string>
     <string name="welcome_widget_body">أضف التطبيق المصغّر لتفعل ذلك مباشرةً من شاشتك الرئيسية.</string>
     <string name="welcome_widget_add">إضافة التطبيق المصغّر</string>

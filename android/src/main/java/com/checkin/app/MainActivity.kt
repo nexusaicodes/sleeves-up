@@ -126,21 +126,21 @@ class MainActivity : FragmentActivity() {
         if (intent?.component?.className != LaunchExtras.TAP_ENTRY) return
         // One-shot: consume the extra so nothing reading this intent again acts on the tap twice.
         when {
-            intent?.getBooleanExtra(LaunchExtras.CHECK_OUT_FROM_TIMER, false) == true -> {
+            intent.getBooleanExtra(LaunchExtras.CHECK_OUT_FROM_TIMER, false) -> {
                 intent.removeExtra(LaunchExtras.CHECK_OUT_FROM_TIMER)
                 requestPresenceCheck(Reason.CHECK_OUT_FROM_TIMER)
             }
-            intent?.getBooleanExtra(LaunchExtras.CHECK_OUT_FROM_REMINDER, false) == true -> {
+            intent.getBooleanExtra(LaunchExtras.CHECK_OUT_FROM_REMINDER, false) -> {
                 intent.removeExtra(LaunchExtras.CHECK_OUT_FROM_REMINDER)
                 requestPresenceCheck(Reason.CHECK_OUT_FROM_REMINDER)
             }
-            intent?.getBooleanExtra(LaunchExtras.NUDGE_TAP, false) == true -> {
+            intent.getBooleanExtra(LaunchExtras.NUDGE_TAP, false) -> {
                 intent.removeExtra(LaunchExtras.NUDGE_TAP)
                 val habitUuid = intent.getStringExtra(LaunchExtras.HABIT_UUID)
                 intent.removeExtra(LaunchExtras.HABIT_UUID)
                 habitUuid?.let(tapResolver::nudgeTapped)
             }
-            intent?.getBooleanExtra(LaunchExtras.WIDGET_TAP, false) == true -> {
+            intent.getBooleanExtra(LaunchExtras.WIDGET_TAP, false) -> {
                 intent.removeExtra(LaunchExtras.WIDGET_TAP)
                 tapResolver.widgetTapped()
             }

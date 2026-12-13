@@ -104,18 +104,19 @@ final class StoreScreenshotTests: XCTestCase {
         app.terminate()
     }
 
+    /// The playing tour at four moments, timed from Skip's appearance: the clip, then each typed line
+    /// held full under its settled element (the shared `TypingTimeline`'s timings, after the clip's
+    /// five seconds and the slide). The widget page is not the tour's.
     @MainActor
     private func captureTheTour(arabic: Bool) {
         let app = launch(arabic: arabic, tour: true)
-        let next = app.buttons["welcomeAction"]
-        guard next.waitForExistence(timeout: 5) else { return }
-        var page = 1
-        repeat {
-            sleep(1)
-            save(app, "1\(page)-welcome-\(page)")
-            page += 1
-            next.tap()
-        } while page <= 2  // the tour's pages; the widget page is not one of them
+        guard app.buttons["welcomeSkip"].waitForExistence(timeout: 5) else { return }
+        let start = Date()
+        for (at, name) in [(2.0, "11-welcome-clip"), (7.6, "12-welcome-week"),
+                           (11.0, "13-welcome-reminder"), (14.4, "14-welcome-presence")] {
+            Thread.sleep(forTimeInterval: max(0, at - Date().timeIntervalSince(start)))
+            save(app, name)
+        }
         app.terminate()
     }
 
