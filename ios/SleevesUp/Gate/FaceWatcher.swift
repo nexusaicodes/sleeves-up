@@ -55,8 +55,10 @@ final class FaceWatcher: NSObject, AVCaptureMetadataOutputObjectsDelegate, @unch
         return true
     }
 
+    /// Starts the session on its own queue. `self` crosses rather than the session, which is not
+    /// `Sendable`: the watcher vouches for it, since only that queue starts and stops it.
     func start() {
-        queue.async { [session] in session.startRunning() }
+        queue.async { self.session.startRunning() }
     }
 
     private func followRotation(of camera: AVCaptureDevice) {
@@ -75,7 +77,7 @@ final class FaceWatcher: NSObject, AVCaptureMetadataOutputObjectsDelegate, @unch
     }
 
     func stop() {
-        queue.async { [session] in session.stopRunning() }
+        queue.async { self.session.stopRunning() }
     }
 
     nonisolated func metadataOutput(

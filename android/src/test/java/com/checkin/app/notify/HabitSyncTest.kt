@@ -8,6 +8,7 @@ import com.checkin.app.testing.FakeHabitChannels
 import com.checkin.app.testing.FakeNudgeAlarms
 import com.checkin.app.testing.FakeReminderSettings
 import com.checkin.app.testing.FakeTimeSource
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -22,6 +23,7 @@ import java.time.LocalDate
  * The habits-table collector: what each emission reconciles, in order, and that a failed read is
  * retried after a wait rather than ending the sync.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class HabitSyncTest {
 
     private val time = FakeTimeSource(0L, LocalDate.of(2026, 6, 15))

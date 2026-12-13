@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -112,7 +113,7 @@ fun CheckInScreen(
     // Elapsed ticker is screen-driven, so it only runs while this screen is composed. The arithmetic
     // is `SessionClock`'s, shared with the notification so the two cannot disagree about the floor.
     val startTime = uiState.currentSessionStartTime
-    var elapsed by remember(startTime) { mutableStateOf(0L) }
+    var elapsed by remember(startTime) { mutableLongStateOf(0L) }
     LaunchedEffect(uiState.isRunning, startTime) {
         if (uiState.isRunning && startTime != null) {
             while (isActive) {
