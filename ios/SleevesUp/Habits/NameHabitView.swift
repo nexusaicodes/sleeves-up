@@ -22,28 +22,27 @@ struct NameHabitView: View {
     }
 
     /// Android's `NameHabitScreen` in the full-screen message's rhythm: the cycling habit example's
-    /// icon, 24 to the title, 16 to the line under it, 24 to the name field, whose placeholder is the
-    /// same example; then the time row centred as Android's time button, a taken time centred under
+    /// icon, 24 to the title, 16 to the line under it, 24 to the name field, "Name your habit" until
+    /// typed into; then the time row centred as Android's time button, a taken time centred under
     /// it, and the action 32 from the sides and 16 above the bottom inset.
     var body: some View {
         CyclingHabitExample { example in
             VStack(spacing: 0) {
                 Spacer()
                 HabitExampleIcon(example: example)
-                Text("What are you showing up for?")
+                Text("Let's begin")
                     .font(AppFont.headlineSmall)
                     .foregroundStyle(Palette.ink)
                     .multilineTextAlignment(.center)
                     .padding(.top, Spacing.xl)
-                Text("Add more in the app when you want.")
+                Text("Set up a habit that you want to build.")
                     .font(AppFont.bodyMedium)
                     .foregroundStyle(Palette.inkMuted)
                     .multilineTextAlignment(.center)
                     .padding(.top, Spacing.l)
                 VStack(alignment: .leading, spacing: Spacing.l) {
                     HabitNameField(
-                        name: $name, showProblem: $showProblem, refused: $refused,
-                        placeholder: example.name, titled: true
+                        name: $name, showProblem: $showProblem, refused: $refused, titled: true
                     ) { typed in
                         HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: KotlinLong(value: habit.id))
                     }
@@ -83,7 +82,7 @@ struct NameHabitView: View {
             switch try habits.rename(habit.id, to: name) {
             case .saved: failure = nil
             case .rejected(let problem): refused = problem
-            case .missing: failure = HabitText.missing
+            case .missing: failure = HabitText.saveFailed
             }
         } catch {
             failure = HabitText.saveFailed

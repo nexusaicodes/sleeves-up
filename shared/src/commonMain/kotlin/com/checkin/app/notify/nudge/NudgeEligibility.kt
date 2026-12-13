@@ -12,7 +12,7 @@ import kotlin.time.Instant
  *
  * This object together with [NudgeDay] is the whole decision surface of the nudge layer, and both are
  * pure: no clock, no database, no Android. A change to the ladder's timing or precedence (the order
- * of checks, the anchor a re-ring counts from, the snooze spacing) is a change in [NudgeDay.of]; what
+ * of checks, the anchor a re-ring counts from, the gap and its back-off) is a change in [NudgeDay.of]; what
  * rings now and what is armed across habits is a change here. Nowhere else decides, which is what
  * keeps the nudge layer from reaching into tracking logic.
  *
@@ -55,10 +55,11 @@ object NudgeEligibility {
      * When this habit's alarm should next fire; always after now.
      *
      * A band still ahead is its opening, and a ladder's next ring still ahead is that ring. A ring
-     * already due — the first or a later one — is armed one snooze length out: only an arm made off
-     * the back of something else lands on a due ring (a process start, a new time, a pass that threw),
-     * the commonest is the user opening the app, and ringing then would land over the screen they
-     * opened to check in from. It also bounds a pass that throws every time to one wake per interval.
+     * already due — the first or a later one — is armed one snooze length out, whatever step its
+     * ladder's back-off has reached: only an arm made off the back of something else lands on a due
+     * ring (a process start, a new time, a pass that threw), the commonest is the user opening the app,
+     * and ringing then would land over the screen they opened to check in from. It also bounds a pass
+     * that throws every time to one wake per interval.
      *
      * An instant that leaves today's band, and every state with nothing left today (done, skipped,
      * refused, held or over), arms tomorrow's band opening instead. Held arms nothing today on

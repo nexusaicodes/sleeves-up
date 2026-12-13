@@ -115,7 +115,7 @@ final class StoreScreenshotTests: XCTestCase {
             save(app, "1\(page)-welcome-\(page)")
             page += 1
             next.tap()
-        } while page <= 4
+        } while page <= 2  // the tour's pages; the widget page is not one of them
         app.terminate()
     }
 

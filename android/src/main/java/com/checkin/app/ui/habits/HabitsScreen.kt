@@ -142,7 +142,8 @@ internal fun HabitEventSnackbars(viewModel: HabitsViewModel, snackbarHostState: 
         viewModel.events.collect { event ->
             val unnamed = resources.getString(R.string.habit_unnamed)
             val message = when (event) {
-                is HabitsEvent.Archived -> resources.getString(R.string.habit_archived, event.name ?: unnamed)
+                is HabitsEvent.Archived -> event.name?.let { resources.getString(R.string.habit_archived, it) }
+                    ?: resources.getString(R.string.habit_archived_unnamed)
                 is HabitsEvent.ArchiveRefused -> when (event.result) {
                     ArchiveResult.RUNNING -> resources.getString(R.string.habit_archive_running, event.name ?: unnamed)
                     else -> resources.getString(R.string.habit_archive_last)
@@ -156,7 +157,6 @@ internal fun HabitEventSnackbars(viewModel: HabitsViewModel, snackbarHostState: 
                     event.name?.let { resources.getString(R.string.habit_restored_time_moved, it, time) }
                         ?: resources.getString(R.string.habit_restored_time_moved_unnamed, time)
                 }
-                HabitsEvent.SaveMissing -> resources.getString(R.string.habit_save_missing)
                 HabitsEvent.SaveFailed -> resources.getString(R.string.habit_save_failed)
             }
             snackbarHostState.showSnackbar(message)

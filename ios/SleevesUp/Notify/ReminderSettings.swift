@@ -31,8 +31,8 @@ final class ReminderSettings {
         revision += 1
     }
 
-    /// The habit's snooze length in minutes: how long after a ring, a Snooze, a Clear or a tap it
-    /// rings again. Ten until one is chosen.
+    /// The habit's snooze length in minutes: how long after a Snooze, a tap or the day's first ring
+    /// it rings again; a ring left alone doubles the wait, up to an hour. Ten until one is chosen.
     func snoozeMinutes(_ habitUuid: String) -> Int {
         let stored = defaults.object(forKey: snoozeKey(habitUuid)) as? Int ?? 0
         return Int(NudgeConfig.shared.snoozeMinutes(stored: Int32(clamping: stored)))

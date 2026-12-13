@@ -10,10 +10,12 @@ import XCTest
 final class GateUITests: XCTestCase {
 
     /// Launches the app on the Check-In screen with no session open, through the welcome tour and
-    /// the naming step when they are owed.
+    /// the naming step when they are owed. The widget page is marked seen for this launch, since it
+    /// follows any check-out once and would cover whichever test checks out first.
     @MainActor
     private func launchBetweenSessions() throws -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments = ["-widget_page_seen", "YES"]
         app.launch()
         finishTheTourIfShown(app)
         nameTheSeedHabitIfAsked(app)
@@ -25,20 +27,18 @@ final class GateUITests: XCTestCase {
         return app
     }
 
-    /// The tour's four pages, Skip on all but the last, and Get started handing over to the app.
+    /// The tour's two pages, Skip on all but the last, and Get started handing over to the app.
     @MainActor
     func testTheWelcomeTourPagesThroughToTheApp() throws {
         let app = XCUIApplication()
         // Read ahead of the stored value for this launch only, so the tour is owed.
-        app.launchArguments = ["-welcome_seen", "NO"]
+        app.launchArguments = ["-welcome_seen", "NO", "-widget_page_seen", "YES"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Make it a habit"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Skip"].exists)
         let next = app.buttons["welcomeAction"]
-        for title in ["Showing up is what counts", "On your home screen", "One habit at a time"] {
-            next.tap()
-            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 3), title)
-        }
+        next.tap()
+        XCTAssertTrue(app.staticTexts["Showing up is what counts"].waitForExistence(timeout: 3))
         XCTAssertEqual(next.label, "Get started")
         XCTAssertFalse(app.buttons["Skip"].exists)
         attach(app, "last page")
@@ -53,7 +53,7 @@ final class GateUITests: XCTestCase {
         let app = try launchBetweenSessions()
         action(app, "Check In").tap()
 
-        XCTAssertTrue(app.staticTexts["This camera can't check for a face. Use device unlock instead."]
+        XCTAssertTrue(app.staticTexts["This camera is unsupported. Use device unlock instead."]
             .waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Use device unlock"].exists)
         attach(app, "gate")
@@ -112,7 +112,7 @@ final class GateUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Give it a name"].waitForExistence(timeout: 3), "an empty save shows the problem")
         XCTAssertTrue(app.switches["Reminders"].exists, "the editor sets the habit's reminder")
         XCTAssertTrue(
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rings again'")).firstMatch.exists,
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Snooze length'")).firstMatch.exists,
             "the editor sets the habit's snooze length"
         )
         // The seed habit keeps the naming step's 10:00, so choosing it again is refused.
@@ -149,7 +149,7 @@ final class GateUITests: XCTestCase {
         XCTAssertTrue(archive.waitForExistence(timeout: 5))
         XCTAssertTrue(archive.isHittable, "Archive sits in the bottom row, beside Save")
         archive.tap()
-        XCTAssertTrue(app.staticTexts["\(name) archived. Its record is kept."].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Archived \(name)"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["archivedHabits"].exists, "the Archived row leads to the archived habits")
         attach(app, "archived")
 
@@ -289,7 +289,7 @@ final class GateUITests: XCTestCase {
 
     @MainActor
     private func nameTheSeedHabitIfAsked(_ app: XCUIApplication) {
-        guard app.staticTexts["What are you showing up for?"].waitForExistence(timeout: 3) else { return }
+        guard app.staticTexts["Let's begin"].waitForExistence(timeout: 3) else { return }
         let field = app.textFields["Habit name"]
         field.tap()
         field.typeText("Gym\n")

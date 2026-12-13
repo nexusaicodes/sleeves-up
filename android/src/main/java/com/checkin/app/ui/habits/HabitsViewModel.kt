@@ -77,10 +77,10 @@ sealed interface HabitsEvent {
     /** A habit came back with its reminder moved to [minute], since another active habit had its old one. */
     data class RestoredTimeMoved(val name: String?, val minute: Int) : HabitsEvent
 
-    /** The habit being saved no longer exists; nothing was written. */
-    data object SaveMissing : HabitsEvent
-
-    /** A write failed; whatever it had moved was put back. */
+    /**
+     * A write failed, or the habit it was for no longer exists; nothing was written, and whatever it
+     * had moved was put back.
+     */
     data object SaveFailed : HabitsEvent
 }
 
@@ -153,7 +153,7 @@ class HabitsViewModel(
      * [snoozeMinutes] as its reminder settings, then calls [onResult] with null — or with why it
      * stored nothing: [HabitSaveProblem.TimeTaken] when another active habit holds [minute], asked of
      * freshly read habits and times before any write, or [HabitSaveProblem.Name] when the repository
-     * refuses the name. A habit that no longer exists stores nothing, sends [HabitsEvent.SaveMissing]
+     * refuses the name. A habit that no longer exists stores nothing, sends [HabitsEvent.SaveFailed]
      * and calls [onResult] with null. A new habit is not selected: adding one leaves the current one
      * showing, and switching is the top bar's sheet.
      *
@@ -184,7 +184,7 @@ class HabitsViewModel(
                 is HabitEdit.Rejected -> return@launch onResult(HabitSaveProblem.Name(edit.problem))
                 // Nothing to rename and no problem with the name: the editor sheet closes and a snackbar says why.
                 HabitEdit.Missing -> {
-                    eventChannel.send(HabitsEvent.SaveMissing)
+                    eventChannel.send(HabitsEvent.SaveFailed)
                     return@launch onResult(null)
                 }
             }
@@ -228,7 +228,8 @@ class HabitsViewModel(
      * so ([HabitsEvent.RestoredTimeMoved]); moved after, `HabitSync`'s reconcile would keep the older
      * habit's minute, which is often the restored one's, and move the habit the user did not touch. A
      * refused or failed restore puts the old minute back, so an archived habit keeps the time it was
-     * put away with; a failed one says so ([HabitsEvent.SaveFailed]), as iOS does.
+     * put away with; a failed one, or one whose habit is gone, says so ([HabitsEvent.SaveFailed]), as
+     * iOS does.
      */
     @Suppress("TooGenericExceptionCaught")
     fun restore(habit: Habit) {
@@ -262,7 +263,10 @@ class HabitsViewModel(
                     moved?.let { reminderSettings.setReminderMinute(habit.uuid, stored) }
                     eventChannel.send(HabitsEvent.RestoreRefused(habit.name))
                 }
-                HabitEdit.Missing -> moved?.let { reminderSettings.setReminderMinute(habit.uuid, stored) }
+                HabitEdit.Missing -> {
+                    moved?.let { reminderSettings.setReminderMinute(habit.uuid, stored) }
+                    eventChannel.send(HabitsEvent.SaveFailed)
+                }
             }
         }
     }

@@ -58,7 +58,7 @@ struct ArchivedHabitsView: View {
                 notice = HabitText.restoreRefused(habit)
             case .missing:
                 undoMove()
-                notice = HabitText.missing
+                notice = HabitText.saveFailed
             }
         } catch {
             undoMove()

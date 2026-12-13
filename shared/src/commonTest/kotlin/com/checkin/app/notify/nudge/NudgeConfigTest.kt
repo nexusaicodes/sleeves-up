@@ -4,7 +4,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The snooze choices' own rules: the default is one of them, and none is too short for Android's alarm quotas. */
+/**
+ * The snooze choices' own rules — the default is one of them, and none is too short for Android's alarm
+ * quotas — and the gap's back-off.
+ */
 class NudgeConfigTest {
 
     @Test
@@ -26,5 +29,27 @@ class NudgeConfigTest {
             assertEquals(NudgeConfig.DEFAULT_SNOOZE_MINUTES, NudgeConfig.snoozeMinutes(stored), "stored $stored")
         }
         NudgeConfig.SNOOZE_MINUTES.forEach { assertEquals(it, NudgeConfig.snoozeMinutes(it)) }
+    }
+
+    @Test
+    fun `the gap doubles from the snooze length and stops at an hour`() {
+        val minute = 60_000L
+        val expected = mapOf(
+            10 to listOf(10, 10, 20, 40, 60, 60),
+            15 to listOf(15, 15, 30, 60, 60, 60),
+            20 to listOf(20, 20, 40, 60, 60, 60),
+            30 to listOf(30, 30, 60, 60, 60, 60),
+            45 to listOf(45, 45, 60, 60, 60, 60),
+        )
+        assertEquals(NudgeConfig.SNOOZE_MINUTES, expected.keys.toList())
+        for ((snooze, gaps) in expected) {
+            val actual = (0..5).map { NudgeConfig.gapMs(snooze, it) / minute }
+            assertEquals(gaps.map { it.toLong() }, actual, "snooze $snooze")
+        }
+    }
+
+    @Test
+    fun `a long ignored ladder stays at the cap`() {
+        assertEquals(NudgeConfig.MAX_GAP_MINUTES * 60_000L, NudgeConfig.gapMs(10, 200))
     }
 }

@@ -73,7 +73,7 @@ class HabitsViewModelTest {
     }
 
     @Test
-    fun `renaming a habit that is gone says so and reports nothing wrong with the name`() = runTest {
+    fun `renaming a habit that is gone reports a failed save and nothing wrong with the name`() = runTest {
         var called = false
         var result: HabitSaveProblem? = HabitSaveProblem.Name(NameProblem.BLANK)
         val viewModel = viewModel()
@@ -89,7 +89,7 @@ class HabitsViewModelTest {
 
         assertTrue(called)
         assertNull(result)
-        assertEquals(listOf<HabitsEvent>(HabitsEvent.SaveMissing), events)
+        assertEquals(listOf<HabitsEvent>(HabitsEvent.SaveFailed), events)
         assertEquals(0, rearms)
     }
 
@@ -347,6 +347,22 @@ class HabitsViewModelTest {
         assertEquals(listOf<HabitsEvent>(HabitsEvent.SaveFailed), events)
         assertTrue(habitDao.byId(gym.id)!!.archived)
         assertEquals(8 * 60, reminders.reminderMinute(gym.uuid))
+        assertEquals(0, rearms)
+    }
+
+    @Test
+    fun `restoring a habit that is gone reports a failed save`() = runTest {
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        habits.archive(gym.id)
+        val viewModel = viewModel()
+        val events = mutableListOf<HabitsEvent>()
+        // Unconfined, so each event lands as it is sent: advanceUntilIdle does not wait on background work.
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
+
+        viewModel.restore(habitDao.byId(gym.id)!!.copy(id = 999L))
+        advanceUntilIdle()
+
+        assertEquals(listOf<HabitsEvent>(HabitsEvent.SaveFailed), events)
         assertEquals(0, rearms)
     }
 

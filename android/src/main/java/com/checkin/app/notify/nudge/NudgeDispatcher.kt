@@ -140,15 +140,14 @@ class NudgeDispatcher(
     /**
      * Records [response] to [habitUuid]'s reminder, then clears the reminder and re-arms from the
      * ledger as it now stands. [day] is the `yyyy-MM-dd` of the ring answered, or null for a tap,
-     * which is always about today. An answer to an earlier day's ring records nothing, since applying
-     * it today would skip or move a ladder it was never about, but still clears that reminder, which
-     * is still showing after a zone or clock change: its buttons must not look dead. That cannot clear
-     * today's ring, since a re-ring replaces the entry with intents carrying today's day, and the
-     * timeout's delete intent arrives at midnight, before any band opens. A ring dated after today
-     * (posted before a westward zone change across midnight) is answered as today's: it rang before
-     * now, so the ledger, which reads rings by instant, already counts it in today's ladder, and
-     * dropping the answer would leave that ladder ringing after a Skip today. A habit no longer
-     * active records nothing.
+     * which is always about today. An answer to an earlier day's ring records nothing, since
+     * applying it today would skip or move a ladder it was never about, but still clears that
+     * reminder, which is still showing after a zone or clock change: its buttons must not look
+     * dead. That cannot clear today's ring, since a re-ring replaces the entry with intents
+     * carrying today's day. A ring dated after today (posted before a westward zone change across
+     * midnight) is answered as today's: it rang before now, so the ledger, which reads rings by
+     * instant, already counts it in today's ladder, and dropping the answer would leave that ladder
+     * ringing after a Skip today. A habit no longer active records nothing.
      *
      * The record comes first, so a failure to write leaves the reminder posted and the arm untouched
      * rather than clearing a ring whose answer was lost. Throws on a failed read or write; callers go
@@ -194,8 +193,9 @@ class NudgeDispatcher(
      * Posts [ring] for the habit in [state] — the first ring with a fresh wording in the voice its
      * record calls for, or a re-ring repeating the first ring's wording — records it, and reports
      * whether it reached the tray. A re-ring is posted under the same id, replacing the last and
-     * alerting again. Every ring carries Check In (the tap's own intent), Snooze and Skip today, a
-     * delete intent that snoozes, and a timeout at [day]'s midnight.
+     * alerting again. Every ring carries Check In (the tap's own intent), Snooze and Skip today, and a
+     * timeout at [day]'s midnight. A swipe or Clear all sends nothing, so the ladder reads it as a ring
+     * left alone and keeps backing off.
      */
     private suspend fun ring(state: HabitState, ring: NudgeDay.Ring, day: Day): Boolean {
         val habit = state.habit
@@ -239,8 +239,6 @@ class NudgeDispatcher(
                         NudgeResponse.SKIP,
                     ),
                 ),
-                // A swipe or Clear all is a snooze: dismissing a reminder is not settling its day.
-                deleteResponse = NudgeResponse.SNOOZE,
                 // Past midnight the reminder asks about a day that is over.
                 timeoutAfterMs = midnight - nowMillis,
                 responseDay = today.format(dateFormatter),
@@ -359,7 +357,7 @@ class NudgeDispatcher(
                     hasCheckedInToday = rows.any { it.habitId == habit.id },
                     skippedToday = latest(NudgeResponse.SKIP) != null,
                     refusedToday = own.any { !it.posted },
-                    lastRingAtMs = own.maxOfOrNull { it.atMillis },
+                    ringsTodayMs = own.map { it.atMillis }.sorted(),
                     lastSnoozeAtMs = latest(NudgeResponse.SNOOZE),
                     heldByOtherSession = open != null && open.habitId != habit.id,
                     lastCheckOutTodayMs = lastCheckOut,

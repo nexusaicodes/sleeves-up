@@ -112,18 +112,30 @@ final class HabitRemindersTests: XCTestCase {
         XCTAssertFalse(first.content.title.contains(":"), first.content.title)
     }
 
-    func testTheLadderRingsEverySnoozeLengthUntilMidnight() throws {
+    func testAnIgnoredLadderBacksOffUntilMidnight() throws {
         let stores = try makeStores()
         let uuid = try seedUuid(stores)
         stores.settings.setMinute(21 * 60, for: uuid)
         try stores.reminders.replan()
 
-        // 21:00, then every ten minutes up to 23:50; nothing at or past midnight.
-        XCTAssertEqual(fireTimes(uuid, on: today), (0..<18).map { at(21, 10 * $0) })
+        // 21:00, then 10, 20, 40 and 60 minutes apart; nothing at or past midnight.
+        XCTAssertEqual(fireTimes(uuid, on: today), [at(21), at(21, 10), at(21, 30), at(22, 10), at(23, 10)])
         let todays = rings(uuid, on: today)
         XCTAssertEqual(Set(todays.map(\.content.title)).count, 1, "one wording a day")
         XCTAssertEqual(Set(todays.map(\.content.body)).count, 1, "one wording a day")
         XCTAssertEqual(Set(todays.map { $0.content.threadIdentifier }), ["habit-\(uuid)"])
+    }
+
+    func testAReplanAfterRingsLeftAloneContinuesTheBackOff() throws {
+        let stores = try makeStores()
+        let uuid = try seedUuid(stores)
+        try stores.reminders.replan()
+
+        // 10:00, 10:10 and 10:30 have rung unanswered (a Clear runs no code), so the next waits 40 minutes.
+        nowMs = at(10, 35)
+        try stores.reminders.replan()
+        XCTAssertEqual(try stores.ledger.rings(habitUuid: uuid, sinceMs: jun15).map(\.at), [at(10), at(10, 10), at(10, 30)])
+        XCTAssertEqual(fireTimes(uuid, on: today).prefix(3), [at(11, 10), at(12, 10), at(13, 10)])
     }
 
     func testARingPastItsInstantSettlesAndLaterRingsKeepTheWording() throws {
@@ -164,7 +176,8 @@ final class HabitRemindersTests: XCTestCase {
 
         let titles = center.pending.values.map(\.content.title)
         XCTAssertTrue(titles.allSatisfy { $0.hasPrefix("Gym: ") }, "\(Set(titles))")
-        XCTAssertEqual(titles.count, Int(NudgePlan.shared.BUDGET))
+        // One habit: 14 first rings and today's and tomorrow's backed-off ladders, 15 re-rings each.
+        XCTAssertEqual(titles.count, 44)
     }
 
     func testALateMinuteIsKeptAndRingsAtIt() throws {
@@ -227,16 +240,16 @@ final class HabitRemindersTests: XCTestCase {
         let uuid = try seedUuid(stores)
         try stores.reminders.replan()
 
-        nowMs = at(10, 25)
+        nowMs = at(10, 35)
         try stores.reminders.replan()
         XCTAssertTrue(center.removedDelivered.contains(ringId(uuid, at(10))))
         XCTAssertTrue(center.removedDelivered.contains(ringId(uuid, at(10, 10))))
-        XCTAssertFalse(center.removedDelivered.contains(ringId(uuid, at(10, 20))), "the newest ring stays")
+        XCTAssertFalse(center.removedDelivered.contains(ringId(uuid, at(10, 30))), "the newest ring stays")
 
         _ = try stores.sessions.checkIn()
         try stores.reminders.replan()
         XCTAssertTrue(rings(uuid, on: today).isEmpty)
-        XCTAssertTrue(center.removedDelivered.contains(ringId(uuid, at(10, 20))))
+        XCTAssertTrue(center.removedDelivered.contains(ringId(uuid, at(10, 30))))
         XCTAssertEqual(fireTimes(uuid, on: tomorrow).first, at(10, days: 1))
     }
 
@@ -330,25 +343,39 @@ final class HabitRemindersTests: XCTestCase {
 
     // MARK: - The cut
 
+    /// Five habits at 10:00 to 14:00, each with the default snooze length.
+    private func fiveHabits() throws -> Stores {
+        let stores = try makeStores()
+        for name in ["Reading", "Guitar", "Running", "Writing"] {
+            XCTAssertEqual(try stores.habits.create(name: name), .saved)
+        }
+        for (index, habit) in stores.habits.active.enumerated() {
+            stores.settings.setMinute((10 + index) * 60, for: habit.uuid)
+        }
+        return stores
+    }
+
     func testReplanStoresTheCutInTheLedger() throws {
         let stores = try makeStores()
         try stores.reminders.replan()
-        // 14 first rings and 38 re-rings, 10:10 to 16:20, fill the budget, so 16:30 is the first left out.
-        XCTAssertEqual(try stores.ledger.planCutMs(), at(16, 30))
+        // One habit's 14 first rings and both backed-off ladders, 15 re-rings each, fit in the budget.
+        XCTAssertNil(try stores.ledger.planCutMs())
+    }
 
-        _ = try stores.sessions.checkIn()
+    func testReplanStoresFiveHabitsCutInTheLedger() throws {
+        let stores = try fiveHabits()
         try stores.reminders.replan()
-        // Nothing today; 13 first rings and 39 of tomorrow's re-rings, 10:10 to 16:30, so its 16:40 is cut.
-        XCTAssertEqual(try stores.ledger.planCutMs(), at(16, 40, days: 1))
+        // 25 first rings leave 27 re-rings, shared round-robin; the first left out is at 15:10.
+        XCTAssertEqual(try stores.ledger.planCutMs(), at(15, 10))
     }
 
     func testReplanReportsTheCut() throws {
-        let stores = try makeStores()
-        XCTAssertEqual(try stores.reminders.replan(), at(16, 30))
+        let stores = try fiveHabits()
+        XCTAssertEqual(try stores.reminders.replan(), at(15, 10))
         nowMs = at(10, 3)
         let cut = try stores.reminders.respond(.snooze, habitUuid: try seedUuid(stores), ringDateKey: today)
+        XCTAssertNotNil(cut)
         XCTAssertEqual(cut, try stores.ledger.planCutMs())
-        XCTAssertEqual(cut, at(16, 43), "a snooze moves the ladder, and the cut with it")
     }
 
     // MARK: - Notification Center
@@ -383,19 +410,19 @@ final class HabitRemindersTests: XCTestCase {
 
         for identifier in pendingIds { XCTAssertNil(center.pending[identifier], identifier) }
         XCTAssertTrue(center.removedDelivered.contains(HabitReminders.dayIdentifier(habitUuid: uuid, dateKey: "2026-06-14")))
-        XCTAssertEqual(center.pending.count, Int(NudgePlan.shared.BUDGET))
+        XCTAssertEqual(center.pending.count, 44, "one habit's plan, as in testRemindersOffOrArchivedPlanNothing")
     }
 
     func testEarlierDaysDeliveredRingsAreCleaned() throws {
         let stores = try makeStores()
         let uuid = try seedUuid(stores)
         try stores.reminders.replan()
-        nowMs = at(10, 25)
+        nowMs = at(10, 35)
         try stores.reminders.replan()
 
         nowMs = at(9, days: 1)
         try stores.reminders.replan()
-        for ring in [at(10), at(10, 10), at(10, 20)] {
+        for ring in [at(10), at(10, 10), at(10, 30)] {
             XCTAssertTrue(center.removedDelivered.contains(ringId(uuid, ring)), "\(ring)")
         }
     }

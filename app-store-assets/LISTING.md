@@ -83,7 +83,7 @@ HABITS
 • Nothing compares one habit with another. Each is its own record.
 
 REMINDERS
-• If you have not checked in to a habit, Sleeves Up reminds you around the time you picked for it, then about every 10 minutes (or the interval you choose for that habit) until you check in or skip the day.
+• If you have not checked in to a habit, Sleeves Up reminds you around the time you picked for it, then again after 10 minutes (or the interval you choose for that habit), less often each time it is left alone, until you check in or skip the day.
 • Check In, Snooze and Skip today sit on the reminder itself. Skipping is recorded nowhere; it only quiets that habit until tomorrow.
 • Each habit has its own reminder time; two habits cannot share one.
 • Each habit's reminder has its own switch in the habit's settings.
@@ -108,10 +108,11 @@ habit tracker,check in,check out,time log,focus,freelancer,solopreneur,routine,d
 App Store Connect asks for it from the first update on; 1.0 had none. The text below is the first
 update's, and is replaced wholesale at the next one. It follows the Play note's rules: written for
 someone updating, and bound by the vocabulary table as a denial as much as a boast. It says
-"cleared" where Play says "swiped away", since on iOS only an explicit Clear reports a dismissal.
+"cleared" where Play says "swiped away", the iOS word for dismissing a notification; on both, a
+dismissed reminder counts as one left alone.
 
 ```
-Habit reminders now carry Check In, Snooze and Skip today. Snoozed, cleared or left alone, a reminder rings again about every 10 minutes until you check in or skip the day — choose 10 to 45 minutes for each habit. Skipping is recorded nowhere. Two habits can no longer share a reminder time; where two did, the newer one moved to the nearest free time. Your record carries over as it is.
+Habit reminders now carry Check In, Snooze and Skip today. A snoozed reminder rings again after 10 minutes — choose 10 to 45 minutes for each habit — and one cleared or left alone waits longer each time, up to an hour, until you check in or skip the day. Skipping is recorded nowhere. Two habits can no longer share a reminder time; where two did, the newer one moved to the nearest free time. Your record carries over as it is.
 ```
 
 ---
@@ -177,7 +178,7 @@ Sleeves Up متتبّع خاص لتسجيل الحضور يعمل على جها�
 • لا شيء يقارن عادة بأخرى. كل عادة سجلّ قائم بذاته.
 
 التذكيرات
-• إن لم تسجّل حضورك في عادة ما، يذكّرك Sleeves Up قرابة الوقت الذي اخترته لها، ثم كل 10 دقائق تقريبًا (أو المدة التي تختارها لتلك العادة) حتى تسجّل حضورك أو تتخطّى اليوم.
+• إن لم تسجّل حضورك في عادة ما، يذكّرك Sleeves Up قرابة الوقت الذي اخترته لها، ثم مجددًا بعد 10 دقائق (أو المدة التي تختارها لتلك العادة)، وتقلّ وتيرته كلما تركته، حتى تسجّل حضورك أو تتخطّى اليوم.
 • تسجيل الحضور والغفوة وتخطّي اليوم على التذكير نفسه. ولا يُسجَّل التخطّي في أي مكان، وإنما يُسكت تلك العادة حتى الغد.
 • لكل عادة وقت تذكيرها الخاص، ولا تشترك عادتان في وقت واحد.
 • لتذكير كل عادة مفتاحه الخاص في إعدادات العادة.
@@ -200,7 +201,7 @@ Sleeves Up أداة للانضباط الذاتي، وليس بديلًا عن �
 The first update's note, as the English one (مسحته, cleared, where Play says أزحته).
 
 ```
-صارت تذكيرات العادات تحمل تسجيل الحضور والغفوة وتخطّي اليوم. وإن أجّلته أو مسحته أو تركته، يرنّ التذكير مجددًا كل 10 دقائق تقريبًا حتى تسجّل حضورك أو تتخطّى اليوم — اختر من 10 إلى 45 دقيقة لكل عادة. ولا يُسجَّل التخطّي في أي مكان. ولم يعد بإمكان عادتين أن تشتركا في وقت تذكير واحد، وحيث اشتركتا انتقلت الأحدث إلى أقرب وقت متاح. وسجلّك باقٍ كما هو.
+صارت تذكيرات العادات تحمل تسجيل الحضور والغفوة وتخطّي اليوم. ويرنّ التذكير المؤجَّل مجددًا بعد 10 دقائق — اختر من 10 إلى 45 دقيقة لكل عادة — أما الذي تمسحه أو تتركه فينتظر أطول في كل مرة، حتى ساعة، إلى أن تسجّل حضورك أو تتخطّى اليوم. ولا يُسجَّل التخطّي في أي مكان. ولم يعد بإمكان عادتين أن تشتركا في وقت تذكير واحد، وحيث اشتركتا انتقلت الأحدث إلى أقرب وقت متاح. وسجلّك باقٍ كما هو.
 ```
 
 ### Screenshot captions

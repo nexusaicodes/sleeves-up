@@ -1,9 +1,12 @@
 package com.checkin.app.session
 
+import com.checkin.app.R
 import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.data.local.CheckInSessionDao
 import com.checkin.app.data.local.ClosedBy
 import com.checkin.app.data.repository.CheckInRepository
+import com.checkin.app.notify.LaunchExtras
+import com.checkin.app.notify.NotificationAction
 import com.checkin.app.notify.NotificationIds
 import com.checkin.app.notify.StringResolver
 import com.checkin.app.session.SessionLifecycle
@@ -186,6 +189,19 @@ class SessionLifecycleTest {
         assertTrue(outcome is SessionLifecycle.Outcome.Reminded)
         assertEquals(NotificationIds.SESSION_REMINDER, notifier.shown.single().id)
         assertEquals(SessionSchedule.nextReminderAt(now), alarms.lastReminder)
+    }
+
+    /** Dismiss first, then Check Out, which opens the gate; neither is answered by the lifecycle. */
+    @Test
+    fun `the reminder offers dismiss then a gated check-out`() = runTest {
+        repository.open()
+
+        runner().onReminderFired()
+
+        val actions = notifier.shown.single().actions
+        assertEquals(NotificationAction.Dismiss("copy-${R.string.notification_action_dismiss}"), actions[0])
+        assertEquals(LaunchExtras.CHECK_OUT_FROM_REMINDER, (actions[1] as NotificationAction.Launch).launchExtra)
+        assertEquals(2, actions.size)
     }
 
     /** The first alerts; the rest accumulate on the shade rather than buzzing every two hours. */

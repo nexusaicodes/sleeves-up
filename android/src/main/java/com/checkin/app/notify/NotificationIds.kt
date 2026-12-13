@@ -25,7 +25,7 @@ import com.checkin.app.notify.nudge.Nudge
  * | 20_000, 20_001 | `session.SessionAlarms` | the session reminder and the day boundary |
  * | 20_010 | `notify.nudge.NudgeAlarms` | the nudge checkpoint |
  * | 30_000 | `NotificationFactory.NUDGE_TAP_REQUEST_CODE` | every habit's nudge tap target and its Check In action |
- * | 30_001 | `NotificationFactory.NUDGE_SNOOZE_REQUEST_CODE` | every habit's Snooze and delete intent, by identifier |
+ * | 30_001 | `NotificationFactory.NUDGE_SNOOZE_REQUEST_CODE` | every habit's Snooze, by identifier |
  * | 30_002 | `NotificationFactory.NUDGE_SKIP_REQUEST_CODE` | every habit's Skip today, by identifier |
  * | 40_000 | `widget.WidgetViews.TAP_REQUEST_CODE` | the home-screen widget's button, every face |
  *

@@ -4,27 +4,27 @@ import SwiftUI
 /// One page of the welcome tour, Android's `WelcomePages` copy in the app's language.
 struct WelcomePage: Identifiable {
     let id: Int
-    /// The page's icon, or nil for the brand mark or, with `cyclesExamples`, the habit examples.
+    /// The page's icon, or nil for the brand mark.
     let symbol: String?
     let title: String
     let body: String
-    /// The habits page: its icon cycles through the habit examples the naming step opens on.
-    var cyclesExamples = false
     /// Below the body, behind an Add widget button: how to place the widget, which iOS gives an app
     /// no way to do for the user.
     var widgetSteps: String?
 
+    /// The widget's page, shown alone once after the first check-out (`FirstRun.widgetPageOwed`),
+    /// never in the tour.
     static var widget: WelcomePage {
         WelcomePage(
             id: 2,
             symbol: "square.grid.2x2",
-            title: String(app: "On your home screen"),
-            body: String(app: "Add the widget to check in or out without opening the app first. The same presence check runs."),
+            title: String(app: "Checking in or out can be easier"),
+            body: String(app: "Add the widget to do it right from your home screen."),
             widgetSteps: String(app: "Touch and hold an empty part of your Home Screen, tap Edit, then Add Widget.")
         )
     }
 
-    /// The quote, the thesis, the widget, habits. The tour names nothing; the naming step follows.
+    /// The quote, then the thesis. The tour names nothing; the naming step follows.
     static var all: [WelcomePage] {
         [
             WelcomePage(
@@ -39,19 +39,11 @@ struct WelcomePage: Identifiable {
                 title: String(app: "Showing up is what counts"),
                 body: String(app: "Check in with a glance at the camera, and check out the same way. Your time is logged, but showing up is what counts.")
             ),
-            widget,
-            WelcomePage(
-                id: 3,
-                symbol: nil,
-                title: String(app: "One habit at a time"),
-                body: String(app: "Start with one habit you want to build, and add more later — each keeps its own record."),
-                cyclesExamples: true
-            ),
         ]
     }
 }
 
-/// The first-run welcome tour: four pages, Skip and Next, then Get started on the last. A finish
+/// The first-run welcome tour: two pages, Skip and Next, then Get started on the last. A finish
 /// and a skip differ only in the notification ask that follows (`FirstRun.asksNotificationsAfter`).
 struct WelcomeView: View {
 
@@ -97,6 +89,9 @@ struct WelcomeView: View {
 struct WelcomePageView: View {
     let page: WelcomePage
 
+    /// The widget page's Not now, under its Add widget; nil in the tour.
+    var onNotNow: (() -> Void)?
+
     @State private var showingSteps = false
     @AccessibilityFocusState private var addWidgetFocused: Bool
 
@@ -106,16 +101,14 @@ struct WelcomePageView: View {
 
     /// Android's `FullScreenMessage`: the hero icon drawn bare in ink, 24 from the icon to the title,
     /// 16 from the title to the body, 32 at the sides; it scrolls when the text outgrows the page.
-    /// The widget page's Add widget sits 24 below the body, as Android's tour button, and opens the
-    /// steps in a sheet; closing it returns VoiceOver's focus to the button.
+    /// The widget page's Add widget sits 24 below the body, as Android's, and opens the steps in a
+    /// sheet; closing it returns VoiceOver's focus to the button. Not now sits 8 below it.
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
                     Group {
-                        if page.cyclesExamples {
-                            CyclingHabitExample { HabitExampleIcon(example: $0) }
-                        } else if let symbol = page.symbol {
+                        if let symbol = page.symbol {
                             Image(systemName: symbol).resizable().scaledToFit().foregroundStyle(Palette.ink)
                         } else {
                             BrandMark(color: Palette.ink)
@@ -135,13 +128,19 @@ struct WelcomePageView: View {
                         .foregroundStyle(Palette.inkMuted)
                         .padding(.top, Spacing.l)
                     if let steps = page.widgetSteps {
+                        // The page's one primary, at the in-content size.
                         Button("Add widget") { showingSteps = true }
-                            .buttonStyle(.tertiary)
+                            .buttonStyle(AppButtonStyle(kind: .primary, height: Size.minTouchTarget))
                             .accessibilityFocused($addWidgetFocused)
                             .padding(.top, Spacing.xl)
                             .sheet(isPresented: $showingSteps, onDismiss: { addWidgetFocused = true }) {
                                 WidgetStepsSheet(steps: steps)
                             }
+                    }
+                    if let onNotNow {
+                        Button("Not now", action: onNotNow)
+                            .buttonStyle(.ghost)
+                            .padding(.top, Spacing.s)
                     }
                 }
                 .padding(.horizontal, Spacing.xxl)
@@ -180,19 +179,14 @@ private struct WidgetStepsSheet: View {
     }
 }
 
-/// The widget page alone, for an install that finished the tour before it held this page, once
-/// `FirstRun.widgetPageOwed` says so. Done, or swiping it away, marks it seen.
+/// The widget page, once, after the first check-out, when `FirstRun.widgetPageOwed` says so. Not
+/// now, or swiping it away, marks it seen.
 struct WidgetPageView: View {
 
     let onDone: () -> Void
 
     var body: some View {
-        VStack {
-            WelcomePageView(page: WelcomePage.widget)
-            Button(action: onDone) { Text("Done").frame(maxWidth: .infinity) }
-                .buttonStyle(.primary)
-                .fullScreenActionPadding()
-        }
+        WelcomePageView(page: WelcomePage.widget, onNotNow: onDone)
         .readableWidth()
         .background(Palette.paper.ignoresSafeArea())
     }

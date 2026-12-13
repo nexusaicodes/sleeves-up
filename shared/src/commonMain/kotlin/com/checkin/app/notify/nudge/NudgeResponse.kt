@@ -6,7 +6,7 @@ package com.checkin.app.notify.nudge
  * calendar never see it. The [key]s are persisted, so frozen once shipped.
  */
 enum class NudgeResponse(val key: String) {
-    /** What Snooze, a swipe or Clear all (Android), an explicit Clear (iOS), a tap, or Check In records. */
+    /** What Snooze, a tap or Check In records; a dismissal records nothing. */
     SNOOZE("snooze"),
 
     /** Skip today. */

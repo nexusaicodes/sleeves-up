@@ -22,7 +22,7 @@ import com.adevinta.spark.icons.SparkIcon
  * A value row: one setting on one line, as the Clock app's alarm sheet draws them — its [icon] and
  * [label] at the start, its current [value] at the end in `onBackgroundVariant`, a tap opening its
  * picker in place, so it carries no trailing icon and names its action through [onClickLabel]. The one
- * treatment for a setting with a value: the habit editor's Reminder and Rings again rows and Settings'
+ * treatment for a setting with a value: the habit editor's Reminder and Snooze length rows and Settings'
  * App language row.
  *
  * [MIN_TOUCH_TARGET] tall at a single line (a one-line icon row's padding, [rowVerticalPadding]),

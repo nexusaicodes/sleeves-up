@@ -8,13 +8,13 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تتحقق الكاميرا الأمامية من وجودك عند تسجيل الحضور أو الانصراف."
+            "value" : "تتحقق الكاميرا الأمامية من وجودك عند تسجيل الحضور أو تسجيل الانصراف."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The front camera checks you're here when you check in or out."
+            "value" : "The front camera checks you're here when you check in or check out."
           }
         }
       }

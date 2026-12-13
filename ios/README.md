@@ -10,9 +10,9 @@ shown habit's check-in and check-out, each through the presence gate, the open s
 its sessions today, and the close of a forgotten session at its own midnight; and History, the
 shown habit's month calendar and the sessions of a tapped day; and Reports, every figure and chart
 for one month or all time, exported as CSV through the share sheet; and the open session's "Still
-checked in?" reminders, whose Check Out action opens the gate; and each habit's reminder ladder,
-a first ring at its time and a ring again every snooze length until a check-in, Skip today or
-midnight, with Check In, Snooze and Skip today on the reminder, planned ahead, timed, snoozed and
+checked in?" reminders, whose Dismiss clears one and whose Check Out action opens the gate; and
+each habit's reminder ladder, a first ring at its time and then rings again from one snooze length
+on, less often while left alone, until a check-in, Skip today or midnight, with Check In, Snooze and Skip today on the reminder, planned ahead, timed, snoozed and
 switched per habit, and replanned by background refresh while the app is not opened; and the open session's Live Activity on the Lock Screen and in the Dynamic Island,
 whose Check Out opens the gate; and the home-screen widget, which opens the gate or the habit
 picker; and Settings, with the Habits link and About (version, what the app collects, the privacy
@@ -64,7 +64,9 @@ and the reasons for the defaults and file-timestamp reads.
   (`nudge-<uuid>-<fireAtMs>`, carrying its `dateKey`) in one thread per habit (`habit-<uuid>`), and
   every replan takes out of Notification Center every ring but the newest of each habit still
   ringing today (iOS rule 7). Another habit's session open today holds the re-rings, not the first
-  ring, and the ladder resumes one snooze length after the day's last check-out. `NudgeLedger`
+  ring, and the ladder resumes one snooze length after the day's last check-out. An ignored ladder
+  backs off as on Android (`NudgeConfig.gapMs`: the snooze length, doubling per ring left alone, up
+  to an hour), and the plan spaces its re-rings so. `NudgeLedger`
   (`nudges.sqlite`, apart from the record, as Android's `nudges.db`) is scheduler state, never the
   record: the plan and its cut (`plan_meta`, since migration v2), what was shown, for the wording
   rotation and the ladder's anchor, and each Snooze and Skip today (`responses`, v2, kept from the start of yesterday).
@@ -72,11 +74,11 @@ and the reasons for the defaults and file-timestamp reads.
   habit's minute, snooze length and on/off by uuid, with the same-minute rule: no two active
   habits, reminders-off ones included, share a minute, and every replan moves a later habit off an
   older one's minute (`resolveClashes`). The habit reminder's category carries Check In, Snooze and
-  Skip today and `.customDismissAction`; `NotificationResponseRoute.route` turns an answer into what to do,
+  Skip today and no `.customDismissAction`, so a Clear is a ring left alone; `NotificationResponseRoute.route` turns an answer into what to do,
   and the `AppDelegate`'s async delegate method returns only after it is recorded and replanned, as
   a background launch needs. A tap or Check In shows its habit and opens the gate, as the shared
-  `TapRouting.forHabit` decides, and counts as a snooze; Snooze and an explicit Clear move the
-  ladder one snooze length on; Skip today ends its day. An answer from a ring that carries no
+  `TapRouting.forHabit` decides, and counts as a snooze; Snooze moves the ladder one snooze length
+  on and resets its back-off; Skip today ends its day. An answer from a ring that carries no
   `dateKey` (one planned by 1.0) records nothing. `BackgroundRefresh` asks the system to run app
   code six hours on, or five minutes before the plan's cut when that is sooner (every caller of
   `schedule()` reads the cut from the ledger, so none puts back a later request), closing a
@@ -98,8 +100,8 @@ and the reasons for the defaults and file-timestamp reads.
   `Toast` and `.toast(_:)` the snackbar (the page's inverse at `Opacity.snackbar`, sliding down under the navigation bar), `MonthArrow` the month steppers' arrow (with
   `hiddenArrow` for Reports' all time), `EmptyState` the inline empty state (History's day slot,
   an empty Reports scope), `fitsSheetToContent()` a sheet opening at its content's height (the
-  switcher's and the editor's). `Habits/HabitExample` is the cycling habit example the tour's
-  habits page, the naming step and the editor's placeholder share. `Spacing` and `Size` name the design system's spacing
+  switcher's and the editor's). `Habits/HabitExample` is the cycling habit example the naming
+  step's icon and the editor's placeholder share. `Spacing` and `Size` name the design system's spacing
   steps, role values and shared sizes, and `screenPadding()` is a scrolling screen's content padding;
   `Corner`, `Opacity` and `Motion` hold its shapes, alphas and timings. A text-size change while the app runs re-paints the bars already on screen
   (`AppChrome.refreshLiveBars`), since UIKit's appearance proxies reach only new bars. The Check-In action is brass-fill to check in and ink to check out; nothing
@@ -158,14 +160,15 @@ and the reasons for the defaults and file-timestamp reads.
   under all time, Start Times, Sessions per Day). `ReportCharts` draws the line, bar and ring
   charts from the shared `ChartGeometry`, as Android's are drawn. The last card exports the
   screen's window and opens the share sheet.
-- **`Welcome/`**: first run, ordered by the shared `FirstRun.step`: the four-page welcome tour
-  (Android's copy; the widget page's Add widget opens the steps for placing it, since iOS gives an app no
-  way to add one), then the naming step, then the notification ask over the app. `SeenPrompts` keeps
+- **`Welcome/`**: first run, ordered by the shared `FirstRun.step`: the two-page welcome tour
+  (Android's copy), then the naming step, then the notification ask over the app. `SeenPrompts` keeps
   Android's `welcome_seen`, `notifications_asked` and `widget_page_seen` (`habits_swipe_hint_seen`
-  is retired and never reused). An install that finished
-  the tour before it held the widget page meets that page once, alone, when `FirstRun.widgetPageOwed`
-  says so (two days holding a session of the shown habit, no widget placed), decided as the app comes
-  to the front; a start that finds the widget placed ends the question.
+  is retired and never reused). The widget page is
+  not the tour's: it shows once, as a sheet, when `FirstRun.widgetPageOwed` says so (the user has
+  checked out of any habit, a day-boundary close aside, and no widget is placed), asked once a
+  check-out's celebration has gone and as the app comes to the front. Its Add widget opens the steps
+  for placing it, since iOS gives an app no way to add one; finding the widget placed ends the
+  question.
 - **`Settings/`**: the Settings tab. The Habits link is locked while a session runs (a lock, the reason read to VoiceOver). Support holds
   a feedback email the user reads before sending (`Feedback`; with no mail app the address is
   copied). About states the version and the developer, and links to the privacy policy and the

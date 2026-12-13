@@ -24,7 +24,7 @@ import java.time.ZoneId
  * compat quota whatever the target SDK (`AlarmManagerService`, `lowerQuota = !exact`), not the 72
  * an hour an exact one gets. That compat flag is not exempt from the standby buckets, which allow
  * fewer still unless charging (working 10, frequent 2, rare 1 an hour, restricted 1 a day). That is
- * why no snooze length is under ten minutes and why copy naming the interval says "about every". The
+ * why no snooze length is under ten minutes and why copy naming the interval never promises it. The
  * ladder spaces each ring from when the last one actually rang, so a late delivery never makes the
  * next ones burst.
  *

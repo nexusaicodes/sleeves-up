@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     /// Returns only once the response is acted on: iOS may suspend a background launch the moment
-    /// this returns, so a Snooze, Skip today or Clear is written and replanned first.
+    /// this returns, so a Snooze or Skip today is written and replanned first.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {

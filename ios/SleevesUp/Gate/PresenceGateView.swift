@@ -142,15 +142,15 @@ struct PresenceGateView: View {
         // With no passcode, the button beneath is the route to set one, so both fallback lines name it.
         if cameraUsable == false {
             return unlockAvailable
-                ? String(app: "This camera can't check for a face. Use device unlock instead.")
-                : String(app: "This camera can't check for a face. Set a passcode to use device unlock instead.")
+                ? String(app: "This camera is unsupported. Use device unlock instead.")
+                : String(app: "This camera is unsupported. Set a passcode to use device unlock instead.")
         }
         if searchTimedOut {
             return unlockAvailable
                 ? String(app: "Still looking. You can use device unlock instead.")
                 : String(app: "Still looking. Set a passcode to use device unlock instead.")
         }
-        return String(app: "Looking for a face…")
+        return String(app: "Looking for you…")
     }
 
     /// Night paper at `Opacity.overlayDim` behind the status bar, the status bar's height, so its

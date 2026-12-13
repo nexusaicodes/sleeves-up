@@ -6,8 +6,8 @@ import UserNotifications
 /// Each active habit's ladder of reminders (iOS rules 3 and 7), planned ahead by the shared
 /// `NudgePlan.planLadders` from the same `NudgeFacts` Android rings from, and redone whenever app code
 /// runs: on open, on return to the foreground, at midnight, after every check-in and check-out, after
-/// any change to the habits or their reminder settings, on a background refresh and on every Snooze,
-/// Skip today or Clear (`respond`).
+/// any change to the habits or their reminder settings, on a background refresh and on every Snooze
+/// or Skip today (`respond`). A Clear runs no code: the plan already treats every ring as left alone.
 ///
 /// A replan settles the rings whose instant has passed into the ledger as shown, then replaces every
 /// pending ring with the new plan. Each ring is its own request (`identifier(habitUuid:fireAtMs:)`),
@@ -117,7 +117,7 @@ final class HabitReminders {
                 hasCheckedInToday: habit.sessionToday,
                 skippedToday: skipped,
                 refusedToday: false,
-                lastRingAtMs: rings.last.map { KotlinLong(value: $0.at) },
+                ringsTodayMs: rings.map { KotlinLong(value: $0.at) },
                 lastSnoozeAtMs: try ledger.lastResponse(habitUuid: uuid, response: .snooze, sinceMs: startOfToday)
                     .map { KotlinLong(value: $0) },
                 heldByOtherSession: held,

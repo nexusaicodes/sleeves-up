@@ -23,6 +23,15 @@ sealed interface NotificationAction {
      */
     data class Respond(override val iconRes: Int, override val label: String, val response: NudgeResponse) :
         NotificationAction
+
+    /**
+     * Takes the notification out of the tray and does nothing else, through
+     * [NotificationDismissReceiver]: the session reminder's Dismiss. No icon, since the platform's
+     * notification templates draw an action as its label alone.
+     */
+    data class Dismiss(override val label: String) : NotificationAction {
+        override val iconRes: Int = 0
+    }
 }
 
 /** A notification to post. Presentation only — the decision to send lives in the caller's rules. */
@@ -60,15 +69,9 @@ data class NotificationSpec(
      */
     val chronometerBase: Long? = null,
     /**
-     * The answer a dismissal records: a swipe, Clear all, or [timeoutAfterMs] running out. A habit
-     * reminder's is [NudgeResponse.SNOOZE], sent through the same PendingIntent as its Snooze action;
-     * null sets no delete intent, so dismissing anything else is unrecorded.
-     */
-    val deleteResponse: NudgeResponse? = null,
-    /**
      * Millis from the post until the platform removes the notification; a habit reminder's runs to
-     * local midnight, after which it asks for a check-in on a day that is over. The removal sends the
-     * delete intent, which [responseDay] lets the receiver drop.
+     * local midnight, after which it asks for a check-in on a day that is over. No notification sets a
+     * delete intent, so a removal, by timeout or by hand, records nothing.
      */
     val timeoutAfterMs: Long? = null,
     /**

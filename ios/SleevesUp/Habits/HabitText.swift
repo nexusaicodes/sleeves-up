@@ -19,7 +19,10 @@ enum HabitText {
     /// How many habits a row holds, as the Archived row's caption.
     static func habitCount(_ count: Int) -> String { String(app: "\(count) habits") }
 
-    static func archived(_ habit: HabitRow) -> String { String(app: "\(name(habit)) archived. Its record is kept.") }
+    static func archived(_ habit: HabitRow) -> String {
+        guard let name = habit.name else { return String(app: "Archived habit") }
+        return String(app: "Archived \(name)")
+    }
 
     static func archiveRefused(_ result: ArchiveResult, _ habit: HabitRow) -> String? {
         switch result {
@@ -36,16 +39,15 @@ enum HabitText {
     static func restoredTimeMoved(_ habit: HabitRow, minute: Int) -> String {
         let time = ReminderText.clock(minute)
         if let name = habit.name {
-            return String(app: "\(name) restored. Its reminder is now around \(time), since another habit has its old time.")
+            return String(app: "Restored \(name), reminder now around \(time)")
         }
-        return String(app: "Habit restored. Its reminder is now around \(time), since another habit has its old time.")
+        return String(app: "Restored habit, reminder now around \(time)")
     }
-
-    static var missing: String { String(app: "That habit is no longer here, so nothing was saved") }
 
     static func switchLocked(_ running: HabitRow?) -> String {
-        String(app: "Check out of \(running.map(name) ?? String(app: "the running habit")) to switch or manage habits")
+        guard let running else { return String(app: "Check out to switch or manage habits") }
+        return String(app: "Check out of \(name(running)) to switch or manage habits")
     }
 
-    static var saveFailed: String { String(app: "That didn't save. Try again.") }
+    static var saveFailed: String { String(app: "Failed to save, please try again.") }
 }

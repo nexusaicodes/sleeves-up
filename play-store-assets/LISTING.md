@@ -119,7 +119,7 @@ HABITS
 • Nothing compares one habit with another. Each is its own record.
 
 REMINDERS
-• If you have not checked in to a habit, Sleeves Up reminds you around the time you picked for it, then about every 10 minutes (or the interval you choose for that habit) until you check in, skip the day, or the day ends.
+• If you have not checked in to a habit, Sleeves Up reminds you around the time you picked for it, then again after 10 minutes (or the interval you choose for that habit), less often each time it is left alone, until you check in, skip the day, or the day ends.
 • Check In, Snooze and Skip today sit on the reminder itself. Skipping is recorded nowhere; it only quiets that habit until tomorrow.
 • Each habit has its own reminder time; two habits cannot share one.
 • Turn one off with a long press on it; that opens its channel and switches it off in one tap, without touching the others.
@@ -148,7 +148,7 @@ it binds a *denial* as much as a boast. It is written for someone updating, who 
 screens already.
 
 ```
-Habit reminders now carry Check In, Snooze and Skip today. Snoozed, swiped away or left alone, a reminder rings again about every 10 minutes until you check in, skip the day or the day ends — choose 10 to 45 minutes for each habit. Skipping is recorded nowhere. Two habits can no longer share a reminder time; where two did, the newer one moved to the nearest free time. Your record carries over as it is.
+Habit reminders now carry Check In, Snooze and Skip today. A snoozed reminder rings again after 10 minutes — choose 10 to 45 minutes for each habit — and one swiped away or left alone waits longer each time, up to an hour, until you check in, skip the day or the day ends. Skipping is recorded nowhere. Two habits can no longer share a reminder time; where two did, the newer one moved to the nearest free time. Your record carries over as it is.
 ```
 
 ---
@@ -212,7 +212,7 @@ Sleeves Up متتبّع خاص لتسجيل الحضور يعمل على جها�
 • لا شيء يقارن عادة بأخرى. كل عادة سجلّ قائم بذاته.
 
 التذكيرات
-• إن لم تسجّل حضورك في عادة ما، يذكّرك Sleeves Up قرابة الوقت الذي اخترته لها، ثم كل 10 دقائق تقريبًا (أو المدة التي تختارها لتلك العادة) حتى تسجّل حضورك أو تتخطّى اليوم أو ينتهي اليوم.
+• إن لم تسجّل حضورك في عادة ما، يذكّرك Sleeves Up قرابة الوقت الذي اخترته لها، ثم مجددًا بعد 10 دقائق (أو المدة التي تختارها لتلك العادة)، وتقلّ وتيرته كلما تركته، حتى تسجّل حضورك أو تتخطّى اليوم أو ينتهي اليوم.
 • تسجيل الحضور والغفوة وتخطّي اليوم على التذكير نفسه. ولا يُسجَّل التخطّي في أي مكان، وإنما يُسكت تلك العادة حتى الغد.
 • لكل عادة وقت تذكيرها الخاص، ولا تشترك عادتان في وقت واحد.
 • لإيقاف تذكير، اضغط عليه مطوّلًا؛ يفتح ذلك قناته ويوقفها بنقرة واحدة، دون أن يمسّ غيرها.
@@ -226,7 +226,7 @@ Sleeves Up أداة للانضباط الذاتي، وليس بديلًا عن �
 ### What's new (500 max)
 
 ```
-صارت تذكيرات العادات تحمل تسجيل الحضور والغفوة وتخطّي اليوم. وإن أجّلته أو أزحته أو تركته، يرنّ التذكير مجددًا كل 10 دقائق تقريبًا حتى تسجّل حضورك أو تتخطّى اليوم أو ينتهي اليوم — اختر من 10 إلى 45 دقيقة لكل عادة. ولا يُسجَّل التخطّي في أي مكان. ولم يعد بإمكان عادتين أن تشتركا في وقت تذكير واحد، وحيث اشتركتا انتقلت الأحدث إلى أقرب وقت متاح. وسجلّك باقٍ كما هو.
+صارت تذكيرات العادات تحمل تسجيل الحضور والغفوة وتخطّي اليوم. ويرنّ التذكير المؤجَّل مجددًا بعد 10 دقائق — اختر من 10 إلى 45 دقيقة لكل عادة — أما الذي تزيحه أو تتركه فينتظر أطول في كل مرة، حتى ساعة، إلى أن تسجّل حضورك أو تتخطّى اليوم أو ينتهي اليوم. ولا يُسجَّل التخطّي في أي مكان. ولم يعد بإمكان عادتين أن تشتركا في وقت تذكير واحد، وحيث اشتركتا انتقلت الأحدث إلى أقرب وقت متاح. وسجلّك باقٍ كما هو.
 ```
 
 ### Screenshot captions
@@ -262,7 +262,7 @@ is what makes them easy to write back in.
 | streak · consecutive days · keep the chain going | سلسلة · أيام متتالية · لا تقطع السلسلة | A streak is a number the next day can take away. The calendar shows consecutive days visually and the app counts none of them. |
 | longest day · best day · personal best · your record | أطول يوم · أفضل يوم · أفضل أداء شخصي · رقمك القياسي | Nothing ranks one of the user's days against the others, and nothing is a baseline anything else is drawn against. |
 | roll up your sleeves · sleeves up! (as an instruction) · let's get to work | شمّر عن ساعديك · شمّر أكمامك! · هيا إلى العمل | The name describes a state, not an order. Nobody has ever rolled their sleeves up for nine hours, so the metaphor carries no measurement — which is exactly what lets it sit on an app where hours grade nothing. Said *at* the user on a cadence it becomes a mascot, and a mascot is the gamification register this app has none of. Gloss it once in the listing; never in a notification, a celebration or an empty state. |
-| alarm · wakes you · on the dot · exactly at | منبّه · في الموعد تمامًا · بالضبط | A reminder is a notification on an inexact schedule, not a system alarm: it rings around the time chosen and about every snooze length after, never on the dot. |
+| alarm · wakes you · on the dot · exactly at | منبّه · في الموعد تمامًا · بالضبط | A reminder is a notification on an inexact schedule, not a system alarm: it rings around the time chosen and again after the snooze length, less often while left alone, never on the dot. |
 | skipped days · days skipped · you skipped | أيام متخطّاة · تخطّيت | Skip today is reminder scheduler state, recorded nowhere else. No copy may count or show a skip, and History, Reports and the export never see one. |
 | shaded by how long · intensity · ringed against your best | مظلّل حسب المدة · الشدّة · حلقة تقيسك بأفضل أداء | The calendar is binary, and the app fills no arc at all — the Check-In gauge is the brand mark breathing, and it says only whether a session is open. |
 

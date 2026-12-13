@@ -55,18 +55,12 @@ object FirstRun {
     fun asksNotificationsAfter(exit: Exit): Boolean = exit == Exit.FINISHED
 
     /**
-     * Whether the widget page is owed to an install that has ended the tour but never seen the page,
-     * decided once per activity start so it never replaces a screen in use.
-     *
-     * The tour carries the page, and ending the tour either way marks it seen: a fresh install meets
-     * it there. Anyone else meets it once, after [WIDGET_PAGE_AFTER_DAYS] days holding a session —
-     * once the habit has started, when a shorter way in is worth something. With a widget already
-     * placed there is nothing to tell. [daysWithSession] counts the selected habit's days only, as
-     * every record read does, and is never shown.
+     * Whether the widget page is owed: once, after the first check-out the user makes on any habit,
+     * when a shorter way in is worth something because they have just used the long one. A session
+     * closed at the day boundary is no check-out of theirs and does not count. With a widget already
+     * placed there is nothing to tell. The tour does not carry the page, so a fresh install meets it
+     * only here, and the callers ask only once the first-run steps are done.
      */
-    fun widgetPageOwed(seenWelcome: Boolean, seenWidgetPage: Boolean, daysWithSession: Int, widgetPlaced: Boolean) =
-        seenWelcome && !seenWidgetPage && !widgetPlaced && daysWithSession >= WIDGET_PAGE_AFTER_DAYS
-
-    /** The second day with a session: one day is a try, two is the start of a habit. */
-    const val WIDGET_PAGE_AFTER_DAYS = 2
+    fun widgetPageOwed(seenWidgetPage: Boolean, checkedOut: Boolean, widgetPlaced: Boolean) =
+        !seenWidgetPage && !widgetPlaced && checkedOut
 }

@@ -27,7 +27,7 @@ struct ReminderFields: View {
             centredTime
         } else if on || minuteProblem != nil {
             DatePicker(selection: time, displayedComponents: .hourAndMinute) {
-                SettingsLabel("Around", icon: "clock")
+                SettingsLabel("Around", icon: "alarm")
             }
             .accessibilityHint(minuteProblem ?? "")
         }
@@ -38,23 +38,23 @@ struct ReminderFields: View {
                 Menu {
                     Picker(selection: $snoozeMinutes) {
                         ForEach(ReminderText.snoozeChoices, id: \.self) { minutes in
-                            Text(ReminderText.ringsAgainChoice(minutes)).tag(minutes)
+                            Text(ReminderText.snoozeChoice(minutes)).tag(minutes)
                         }
                     } label: {
                         EmptyView()
                     }
                 } label: {
                     HStack(spacing: Spacing.xs) {
-                        Text(ReminderText.ringsAgainChoice(snoozeMinutes))
+                        Text(ReminderText.snoozeChoice(snoozeMinutes))
                         Image(systemName: "chevron.up.chevron.down").imageScale(.small)
                     }
                     .font(AppFont.bodyMedium)
                     .foregroundStyle(Palette.inkMuted)
                 }
-                .accessibilityLabel(String(app: "Rings again"))
-                .accessibilityValue(ReminderText.ringsAgainChoice(snoozeMinutes))
+                .accessibilityLabel(String(app: "Snooze length"))
+                .accessibilityValue(ReminderText.snoozeChoice(snoozeMinutes))
             } label: {
-                SettingsLabel("Rings again", icon: "clock.arrow.circlepath")
+                SettingsLabel("Snooze length", icon: "clock.arrow.circlepath")
             }
         }
     }
@@ -114,9 +114,6 @@ enum ReminderText {
     /// A snooze length as a count of minutes ("10 minutes"): a setting's choice, not a duration from
     /// the record, so a plural rather than `SessionText`.
     static func snoozeChoice(_ minutes: Int) -> String { String(app: "\(minutes) minutes") }
-
-    /// A snooze length as the editor's Rings again value ("About every 10 minutes"), as Android's row.
-    static func ringsAgainChoice(_ minutes: Int) -> String { String(app: "About every \(snoozeChoice(minutes))") }
 
     /// Under the time when another habit in `active` other than `habitUuid` already holds `minute`
     /// (reminders-off habits included), naming the holder when it has a name; nil when it is free.
