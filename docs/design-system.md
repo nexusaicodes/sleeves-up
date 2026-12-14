@@ -331,6 +331,7 @@ Deliberate, and the only ones:
 | Status bar over the welcome clip | held light (`HoldLightStatusBarIcons`) | hidden while the clip shows | SwiftUI sets a root screen's status bar style only through its colour scheme, which would turn the page dark beneath the slide; a full-screen video hides the bar on iOS |
 | Back from the tour's typed page | system Back plays the clip again | none | iOS has no system Back, and the tour is never swiped |
 | The face in the typed page's presence glimpse | Material's Outlined Face | SF `face.smiling` | Each platform's own glyph |
+| Habit editor sheet's height | wraps its content (Spark's `BottomSheet`) | opens at full height (`.large`) | A system sheet fitted to its content re-snaps once measured and resizes again as the keyboard rises under it; iOS's own editors open full height |
 | Session clock outside the app | the chronometer in the timer notification | the system timer text ("0:35") in the Live Activity | The only text either system keeps ticking without the app |
 
 ## Contrast, every pair that carries text or must be seen

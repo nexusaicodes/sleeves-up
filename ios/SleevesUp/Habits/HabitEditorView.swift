@@ -214,7 +214,10 @@ struct HabitEditorView: View {
                 .rowOnPaper()
             }
             .font(AppFont.bodyMedium)
-            .fitsSheetToContent()
+            // Full height from the start, as the system's own editors open: a sheet fitted to its
+            // content re-snaps once it has been measured, and resizes again when the keyboard rises
+            // under it.
+            .presentationDetents([.large])
             .screenBackground()
             .safeAreaInset(edge: .bottom) { actionRow }
             .navigationTitle(title)
