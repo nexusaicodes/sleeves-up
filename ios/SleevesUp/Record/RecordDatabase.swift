@@ -138,8 +138,6 @@ struct SessionRow: Codable, Equatable, Sendable, FetchableRecord, MutablePersist
     var dateKey: String
     var closedBy: String?
     var habitId: Int64
-    /// The session's permanent identity, a lowercase v4 UUID minted at check-in and unique: what names
-    /// this session beyond this database, where `id` is only this install's row number.
     var uuid: String
 
     enum CodingKeys: String, CodingKey {
