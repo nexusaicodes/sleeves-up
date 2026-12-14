@@ -8,6 +8,7 @@ import com.checkin.app.data.local.Habit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import java.util.UUID
 
 /**
  * In-memory, reactive DAO so ViewModel flows emit on mutation. Scoped exactly as the real queries
@@ -27,8 +28,9 @@ class FakeCheckInSessionDao : CheckInSessionDao {
      * any aggregate, since every summary query filters `stopped_at IS NOT NULL`.
      */
     fun seedOpen(dateKey: String, startedAt: Long = 0L, habitId: Long = Habit.SEED_ID) {
+        val id = nextId++
         store.value = store.value +
-            CheckInSession(id = nextId++, startedAt = startedAt, dateKey = dateKey, habitId = habitId)
+            CheckInSession(id = id, startedAt = startedAt, dateKey = dateKey, habitId = habitId, uuid = seededUuid(id))
     }
 
     fun seedCompleted(
@@ -38,18 +40,22 @@ class FakeCheckInSessionDao : CheckInSessionDao {
         closedBy: ClosedBy = ClosedBy.IN_APP,
         habitId: Long = Habit.SEED_ID,
     ) {
+        val id = nextId++
         store.value = store.value + CheckInSession(
-            id = nextId++,
+            id = id,
             startedAt = startedAt,
             stoppedAt = startedAt + durationMs,
             duration = durationMs,
             dateKey = dateKey,
             closedBy = closedBy,
             habitId = habitId,
+            uuid = seededUuid(id),
         )
     }
 
+    /** As the unique index on `sessions.uuid`: a second row with a uuid already stored is refused. */
     override suspend fun insertSession(session: CheckInSession): Long {
+        check(store.value.none { it.uuid == session.uuid }) { "UNIQUE constraint failed: sessions.uuid" }
         val stored = session.copy(id = nextId++)
         store.value = store.value + stored
         return stored.id
@@ -122,4 +128,7 @@ class FakeCheckInSessionDao : CheckInSessionDao {
             )
         }
         .sortedBy { it.dateKey }
+
+    /** A seeded row's uuid: well formed, distinct per row, and never one `UUID.randomUUID` mints. */
+    private fun seededUuid(id: Long): String = UUID(0L, id).toString()
 }

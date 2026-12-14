@@ -67,7 +67,7 @@ UI (4 tabs + detail screens, Spark) → ViewModel (one UiState) → Repository �
         Presence gate: CameraX preview + Camera2 HAL face metadata → BiometricPrompt fallback
 ```
 
-- **`_app`** (Room, version 2): `sessions`, `habits` and `app_state`. **`nudges.db`** is a separate database holding only the reminder ledger, so it never puts the record at migration risk.
+- **`_app`** (Room, version 3): `sessions`, `habits` and `app_state`. **`nudges.db`** is a separate database holding only the reminder ledger, so it never puts the record at migration risk.
 - **The DB row is authoritative.** `CheckInService` only shows the timer notification, and every command reconciles against the row.
 - **`PresenceGate` is the single entry point** and the only `CAMERA` request. It has two callers: the root gate in `AppRoot`, for notification and widget taps, and the in-app gate in `AppNavScaffold`.
 
@@ -78,7 +78,7 @@ Packages are under `android/src/main/java/com/checkin/app/`. Files marked **shar
 - **root** — `CheckInApplication` (holds the container), `MainActivity` (`FragmentActivity` for BiometricPrompt; intents, root-gate outcomes).
 - **`time/`** — `TimeSource` (clock, zone, `dayTrigger`). Shared: `DayClock` (rollover timing).
 - **`data/`** — shared: `ConsistencyStats` (+ `countedThrough`), `MonthSteps`, `SessionRhythm`, `HabitRules`, `HabitWrites` (select/archive/restore rules), `HabitFacts`.
-- **`data/local/`** — `CheckInSession` + `CheckInSessionDao`, `AppDatabase` (`MIGRATION_1_2`, `seedIfEmpty`), `ClosedByConverter`, `Habit` + `HabitDao` (no delete), `AppState` + `AppStateDao`. Shared: `DailyAggregate`, `ClosedBy`.
+- **`data/local/`** — `CheckInSession` + `CheckInSessionDao`, `AppDatabase` (`MIGRATION_1_2`, `MIGRATION_2_3`, `seedIfEmpty`), `ClosedByConverter`, `Habit` + `HabitDao` (no delete), `AppState` + `AppStateDao`. Shared: `DailyAggregate`, `ClosedBy`.
 - **`data/repository/`** — `CheckInRepository` (`checkIn`, `checkOut`, `checkOutAt`), `HabitRepository`.
 - **`di/`** — `AppContainer`.
 - **`platform/`** — side-effect seams: `SeenPrompts`, `LanguageSettings`, `CsvExporter`, `AppUpdates`; `UpdatePrompt` (pure). Shared: `CsvFormat` (frozen columns).

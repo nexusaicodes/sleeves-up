@@ -16,7 +16,8 @@ import java.util.UUID
  * the Play install base was effectively zero, and that exemption is spent. [MIGRATION_1_2] carries
  * a v3.0 install's record into habits: it creates `habits` and `app_state`, adds `sessions.habit_id`
  * defaulting to [Habit.SEED_ID], and so files every session already recorded under the seed habit,
- * unnamed until the first-run naming step asks.
+ * unnamed until the first-run naming step asks. [MIGRATION_2_3] gives every session its permanent
+ * `uuid`: it adds the column, mints one for each existing row, then indexes it unique.
  *
  * Two things to know before writing the next one:
  *
@@ -51,7 +52,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun appStateDao(): AppStateDao
 
     companion object {
-        internal const val VERSION = 2
+        internal const val VERSION = 3
 
         /** v3.0's record into habits. See the class doc; the seed itself is [seedIfEmpty]'s. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -65,10 +66,34 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Every session's permanent `uuid` (see [CheckInSession.uuid]). The column arrives with its
+         * empty default, every row then gets its own UUID, and only then does the unique index go on:
+         * created first, it would refuse the second empty row.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `sessions` ADD COLUMN $SESSIONS_UUID_COLUMN")
+                val ids = db.query("SELECT `id` FROM `sessions`").use { cursor ->
+                    buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) }
+                }
+                ids.forEach { id ->
+                    db.execSQL(
+                        "UPDATE `sessions` SET `uuid` = ? WHERE `id` = ?",
+                        arrayOf<Any>(UUID.randomUUID().toString(), id),
+                    )
+                }
+                db.execSQL(CREATE_SESSIONS_UUID_INDEX)
+            }
+        }
+
         /** Every migration, oldest first; together they lead from version 1 to [VERSION]. */
-        internal val MIGRATIONS: List<Migration> get() = listOf(MIGRATION_1_2)
+        internal val MIGRATIONS: List<Migration> get() = listOf(MIGRATION_1_2, MIGRATION_2_3)
 
         internal const val SESSIONS_HABIT_ID_COLUMN = "`habit_id` INTEGER NOT NULL DEFAULT 1"
+        internal const val SESSIONS_UUID_COLUMN = "`uuid` TEXT NOT NULL DEFAULT ''"
+        internal const val CREATE_SESSIONS_UUID_INDEX =
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_sessions_uuid` ON `sessions` (`uuid`)"
 
         internal const val CREATE_HABITS = "CREATE TABLE IF NOT EXISTS `habits` (" +
             "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `uuid` TEXT NOT NULL, `name` TEXT, " +
