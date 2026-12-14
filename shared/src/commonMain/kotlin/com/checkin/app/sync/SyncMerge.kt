@@ -11,26 +11,20 @@ import kotlinx.datetime.TimeZone
  *
  * - **Sessions are joined by uuid.** A closed session beats the open one, since a close never
  *   reopens. Two closes of one session mean two devices closed it while apart; the winner is, in
- *   order: a gated check-out over [ClosedBy.DAY_BOUNDARY] over [HANDOVER]; then the close made on
+ *   order: a gated check-out over [ClosedBy.DAY_BOUNDARY] over [ClosedBy.HANDOVER]; then the close made on
  *   the device that checked in ([SyncSession.startedOn], which may close offline and so holds the
  *   veto); then the earlier stop. The losing device restamps its row ([LocalChange.RestampClose]).
  * - **Habits are joined by uuid**, the later edit winning whole ([SyncHabit.editedAt], then
  *   [SyncHabit.editedBy]).
  * - **Then at most one session stays open.** Two can meet only when a check-in was made with the
  *   server unreachable. Each earlier open session hands over to the next: it closes at the next one's
- *   start as [HANDOVER], or at its own midnight as [ClosedBy.DAY_BOUNDARY] if that came
+ *   start as [ClosedBy.HANDOVER], or at its own midnight as [ClosedBy.DAY_BOUNDARY] if that came
  *   first. Sessions already closed are kept as written, even where they overlap.
  *
  * What a merge does not settle: two merged habits may now share a name or a reminder minute.
  * Reminder minutes are separated by the platform's existing clash rule after applying a merge.
  */
 object SyncMerge {
-
-    /**
-     * The `closed_by` of a session closed because a later check-in began on another device while it
-     * was open. Not a [ClosedBy] value: no record holds a merge yet, so nothing stores or exports it.
-     */
-    const val HANDOVER = "handover"
 
     fun merge(local: SyncRecord, incoming: SyncRecord): SyncRecord {
         val sessions = (local.sessions + incoming.sessions)
@@ -96,7 +90,7 @@ object SyncMerge {
 
     /** A gated check-out, then the day boundary nobody chose, then a handover these rules derived. */
     private fun closeRank(closedBy: String?): Int = when (closedBy) {
-        HANDOVER -> 2
+        ClosedBy.HANDOVER.storedValue -> 2
         ClosedBy.DAY_BOUNDARY.storedValue -> 1
         else -> 0
     }
@@ -124,7 +118,7 @@ object SyncMerge {
         val byMidnight = boundary < next.startedAt
         return earlier.copy(
             stoppedAt = (if (byMidnight) boundary else next.startedAt).coerceAtLeast(earlier.startedAt),
-            closedBy = if (byMidnight) ClosedBy.DAY_BOUNDARY.storedValue else HANDOVER,
+            closedBy = if (byMidnight) ClosedBy.DAY_BOUNDARY.storedValue else ClosedBy.HANDOVER.storedValue,
             closedOn = null,
         )
     }

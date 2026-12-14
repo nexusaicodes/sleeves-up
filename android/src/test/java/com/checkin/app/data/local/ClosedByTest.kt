@@ -16,7 +16,7 @@ class ClosedByTest {
     @Test
     fun `the stored values are frozen`() {
         assertEquals(
-            listOf("in_app", "timer_notification", "reminder_notification", "day_boundary", "widget"),
+            listOf("in_app", "timer_notification", "reminder_notification", "day_boundary", "widget", "handover"),
             ClosedBy.entries.map { it.storedValue },
         )
     }

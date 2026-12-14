@@ -125,6 +125,7 @@ class FakeCheckInSessionDao : CheckInSessionDao {
                 timerNotificationCheckOuts = list.count { it.closedBy == ClosedBy.TIMER_NOTIFICATION },
                 reminderNotificationCheckOuts = list.count { it.closedBy == ClosedBy.REMINDER_NOTIFICATION },
                 widgetCheckOuts = list.count { it.closedBy == ClosedBy.WIDGET },
+                handoverCheckOuts = list.count { it.closedBy == ClosedBy.HANDOVER },
             )
         }
         .sortedBy { it.dateKey }

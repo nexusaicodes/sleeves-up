@@ -33,11 +33,14 @@ interface CheckInSessionDao {
 
     /**
      * Whether any habit holds a session the user checked out of, rather than one the day boundary
-     * closed. Unscoped and never displayed: it times the one-time widget page. The literal is
-     * `ClosedBy.DAY_BOUNDARY`'s frozen stored value, and `IS NOT` counts a closed row from before
-     * the column existed, whose value is null.
+     * or a handover closed. Unscoped and never displayed: it times the one-time widget page. The
+     * literals are `ClosedBy.DAY_BOUNDARY`'s and `ClosedBy.HANDOVER`'s frozen stored values, and
+     * `IS NOT` counts a closed row from before the column existed, whose value is null.
      */
-    @Query("SELECT EXISTS(SELECT 1 FROM sessions WHERE stopped_at IS NOT NULL AND closed_by IS NOT 'day_boundary')")
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM sessions WHERE stopped_at IS NOT NULL " +
+            "AND closed_by IS NOT 'day_boundary' AND closed_by IS NOT 'handover')",
+    )
     suspend fun hasUserCheckOut(): Boolean
 
     @Query("SELECT * FROM sessions WHERE stopped_at IS NULL LIMIT 1")
@@ -88,7 +91,8 @@ interface CheckInSessionDao {
                    AS timerNotificationCheckOuts,
                COALESCE(SUM(CASE WHEN closed_by = 'reminder_notification' THEN 1 ELSE 0 END), 0)
                    AS reminderNotificationCheckOuts,
-               COALESCE(SUM(CASE WHEN closed_by = 'widget' THEN 1 ELSE 0 END), 0) AS widgetCheckOuts
+               COALESCE(SUM(CASE WHEN closed_by = 'widget' THEN 1 ELSE 0 END), 0) AS widgetCheckOuts,
+               COALESCE(SUM(CASE WHEN closed_by = 'handover' THEN 1 ELSE 0 END), 0) AS handoverCheckOuts
         FROM sessions
         WHERE habit_id = :habitId
           AND date_key BETWEEN :startDate AND :endDate
@@ -112,7 +116,8 @@ interface CheckInSessionDao {
                    AS timerNotificationCheckOuts,
                COALESCE(SUM(CASE WHEN closed_by = 'reminder_notification' THEN 1 ELSE 0 END), 0)
                    AS reminderNotificationCheckOuts,
-               COALESCE(SUM(CASE WHEN closed_by = 'widget' THEN 1 ELSE 0 END), 0) AS widgetCheckOuts
+               COALESCE(SUM(CASE WHEN closed_by = 'widget' THEN 1 ELSE 0 END), 0) AS widgetCheckOuts,
+               COALESCE(SUM(CASE WHEN closed_by = 'handover' THEN 1 ELSE 0 END), 0) AS handoverCheckOuts
         FROM sessions
         WHERE habit_id = :habitId
           AND date_key BETWEEN :startDate AND :endDate

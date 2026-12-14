@@ -23,7 +23,7 @@ class SessionRhythmTest {
         LocalDateTime(LocalDate(2026, 6, 15), LocalTime(hour, minute)).toInstant(zone).toEpochMilliseconds()
 
     private fun day(key: String, sessions: Int) =
-        key to DailyAggregate(key, 3_600_000L, sessions, 0L, 0L, 0, sessions, 0, 0, 0)
+        key to DailyAggregate(key, 3_600_000L, sessions, 0L, 0L, 0, sessions, 0, 0, 0, 0)
 
     // --- Start buckets ---
 

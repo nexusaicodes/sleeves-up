@@ -8,7 +8,9 @@ enum DailyAggregates {
 
     static func fetch(_ db: Database, habitId: Int64, from startKey: String, through endKey: String) throws
         -> [DailyAggregate] {
-        let endings = [ClosedBy.dayBoundary, .inApp, .timerNotification, .reminderNotification, .widget]
+        let endings = [
+            ClosedBy.dayBoundary, .inApp, .timerNotification, .reminderNotification, .widget, .handover,
+        ]
             .map(\.storedValue)
         let rows = try Row.fetchAll(
             db,
@@ -22,7 +24,8 @@ enum DailyAggregates {
                        COALESCE(SUM(CASE WHEN closed_by = ? THEN 1 ELSE 0 END), 0) AS in_app,
                        COALESCE(SUM(CASE WHEN closed_by = ? THEN 1 ELSE 0 END), 0) AS timer,
                        COALESCE(SUM(CASE WHEN closed_by = ? THEN 1 ELSE 0 END), 0) AS reminder,
-                       COALESCE(SUM(CASE WHEN closed_by = ? THEN 1 ELSE 0 END), 0) AS widget
+                       COALESCE(SUM(CASE WHEN closed_by = ? THEN 1 ELSE 0 END), 0) AS widget,
+                       COALESCE(SUM(CASE WHEN closed_by = ? THEN 1 ELSE 0 END), 0) AS handover
                 FROM sessions
                 WHERE habit_id = ?
                   AND date_key BETWEEN ? AND ?
@@ -43,7 +46,8 @@ enum DailyAggregates {
                 inAppCheckOuts: row["in_app"],
                 timerNotificationCheckOuts: row["timer"],
                 reminderNotificationCheckOuts: row["reminder"],
-                widgetCheckOuts: row["widget"]
+                widgetCheckOuts: row["widget"],
+                handoverCheckOuts: row["handover"]
             )
         }
     }
