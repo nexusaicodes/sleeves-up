@@ -80,7 +80,7 @@ Packages are under `android/src/main/java/com/checkin/app/`. Files marked **shar
 - **`data/`** — shared: `ConsistencyStats` (+ `countedThrough`), `MonthSteps`, `SessionRhythm`, `HabitRules`, `HabitWrites` (select/archive/restore rules), `HabitFacts`.
 - **`data/local/`** — `CheckInSession` + `CheckInSessionDao`, `AppDatabase` (`MIGRATION_1_2`, `MIGRATION_2_3`, `seedIfEmpty`), `ClosedByConverter`, `Habit` + `HabitDao` (no delete), `AppState` + `AppStateDao`. Shared: `DailyAggregate`, `ClosedBy`.
 - **`data/repository/`** — `CheckInRepository` (`checkIn`, `checkOut`, `checkOutAt`), `HabitRepository`.
-- **`sync/`** — paid sync's pure rules, not wired into either app yet. Shared: `SyncRecord` (the record between devices, by uuid), `SyncMerge` (order-free join, handover of a second open session, the local writes a merge needs), `SyncCodec` (versioned JSON).
+- **`sync/`** — paid sync's pure rules, not wired into either app yet. Shared: `SyncRecord` (the record between devices, by uuid), `SyncMerge` (order-free join, handover of a second open session, the local writes a merge needs), `SyncCodec` (versioned JSON), `SessionLease` (the server's hold on the one open session, check-in and check-out routes), `SyncSetup` (the resumable setup flow).
 - **`di/`** — `AppContainer`.
 - **`platform/`** — side-effect seams: `SeenPrompts`, `LanguageSettings`, `CsvExporter`, `AppUpdates`; `UpdatePrompt` (pure). Shared: `CsvFormat` (frozen columns).
 - **`widget/`** — `CheckInWidgetProvider` (path frozen), `WidgetFace` (pure), `WidgetViews`, `WidgetSync`, `HomeWidgets`; `CheckInTileService` (the Quick Settings tile, the widget's door in the shade, never offered in the app; path frozen).

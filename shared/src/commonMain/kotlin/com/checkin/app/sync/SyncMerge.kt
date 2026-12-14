@@ -130,7 +130,7 @@ object SyncMerge {
     }
 
     /** A zone id no device should have written falls back to UTC rather than stopping the merge. */
-    private fun zoneOf(id: String): TimeZone = try {
+    internal fun zoneOf(id: String): TimeZone = try {
         TimeZone.of(id)
     } catch (_: IllegalTimeZoneException) {
         TimeZone.UTC
