@@ -248,7 +248,7 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 
 | Token | Value | Easing | Use |
 |---|---|---|---|
-| `quick` | 200ms | Linear | The navigation fade |
+| `quick` | 200ms | Linear | The navigation fade; a habit name's problem fading in and out with the colours it brings (the rule, the count) |
 | `follow` | 200ms | FastOutSlowIn | The viewfinder following a face |
 | `expand` | 200ms | FastOutSlowIn | A list or section opening and closing: the Check-In screen's sessions; the snackbar sliding down and back up |
 | `crossfade` | 400ms | FastOutSlowIn | The cycling habit example's crossfades; the widget's cycling names, as two halves: the old name out over the first 200 (`widget_name_out`), the new one in over the second (`widget_name_in`), so two names never overlap |

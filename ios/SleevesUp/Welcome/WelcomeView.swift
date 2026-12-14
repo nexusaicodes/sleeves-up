@@ -72,6 +72,11 @@ struct WelcomeView: View {
     /// and moving on by itself would cut a listener off.
     private var playing: Bool { !(reduceMotion || voiceOver) }
 
+    /// Whether the typed page's clock runs: landed and the app active. Read in the body, where the
+    /// scene phase is current; a closure set at the first render holds the phase from then, which on
+    /// a device is still inactive.
+    private var typedRuns: Bool { typedLanded && scenePhase == .active }
+
     var body: some View {
         Group {
             if playing {
@@ -154,13 +159,12 @@ struct WelcomeView: View {
             typedFinished = true
             onExit(.finished)
         }
+        .onChange(of: typedRuns) { _, runs in
+            typedClock = runs ? typedClock.resumed(at: Date()) : typedClock.paused(at: Date())
+        }
         .onChange(of: scenePhase) { _, phase in
-            let active = phase == .active
-            if typedLanded {
-                typedClock = active ? typedClock.resumed(at: Date()) : typedClock.paused(at: Date())
-            } else if slide == 0 {
-                if active { video?.play() } else { video?.pause() }
-            }
+            guard !typedLanded, slide == 0 else { return }
+            if phase == .active { video?.play() } else { video?.pause() }
         }
     }
 
@@ -172,14 +176,13 @@ struct WelcomeView: View {
         playback.play()
     }
 
-    /// Slides the typed page in, then starts it once it has landed.
+    /// Slides the typed page in and marks it landed, which starts its clock (`typedRuns`).
     private func toTypedPage() {
         guard slide == 0 else { return }
         withAnimation(.default) {
             slide = 1
         } completion: {
             typedLanded = true
-            if scenePhase == .active { typedClock = typedClock.resumed(at: Date()) }
         }
     }
 
