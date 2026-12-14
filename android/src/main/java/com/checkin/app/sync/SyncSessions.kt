@@ -131,13 +131,7 @@ class SyncSessions(
 
     private suspend fun askLease(token: String, lease: SessionLease, replacing: String?): LeaseAnswer {
         val result = withTimeoutOrNull(SERVER_WAIT_MS) { api.acquireLease(token, lease, replacing) }
-        val reply = (result as? ApiResult.Ok)?.value ?: return LeaseAnswer.Unreachable
-        val held = reply.held
-        return when {
-            reply.granted -> LeaseAnswer.Free
-            held != null -> LeaseAnswer.Held(held.toLease())
-            else -> LeaseAnswer.Unreachable
-        }
+        return SessionLeases.answerOf((result as? ApiResult.Ok)?.value)
     }
 
     private suspend fun isClosedHere(sessionUuid: String): Boolean =

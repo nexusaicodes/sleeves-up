@@ -57,8 +57,8 @@ class SyncRunner(
         onApplied(local.apply(SyncMerge.changesFor(mine, merged)))
         store.saveSynced(serverKnown, pulled.cursor)
 
-        val outgoing = changedSince(serverKnown, merged)
-        if (outgoing.sessions.isEmpty() && outgoing.habits.isEmpty()) return@withLock Outcome.Synced
+        val outgoing = SyncRows.changedSince(serverKnown, merged)
+        if (SyncRows.isEmpty(outgoing)) return@withLock Outcome.Synced
         val sealed = RecordCipher.seal(key, SyncCodec.encode(outgoing).toByteArray())
         when (val pushed = api.push(token, sealed)) {
             is ApiResult.Ok -> {
@@ -163,15 +163,5 @@ class SyncRunner(
     private companion object {
         /** Pages pulled in one round at most. */
         const val MAX_PAGES = 50
-
-        /** The rows of [merged] the server does not already hold as [serverKnown] does. */
-        fun changedSince(serverKnown: SyncRecord, merged: SyncRecord): SyncRecord {
-            val knownSessions = serverKnown.sessions.toSet()
-            val knownHabits = serverKnown.habits.toSet()
-            return SyncRecord(
-                sessions = merged.sessions.filter { it !in knownSessions },
-                habits = merged.habits.filter { it !in knownHabits },
-            )
-        }
     }
 }

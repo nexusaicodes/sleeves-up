@@ -1,0 +1,186 @@
+import Shared
+import XCTest
+@testable import SleevesUp
+
+/// Two devices on one account, through one fake server: what each ends up holding, as Android's
+/// `SyncDevicesTest` asks of the same rules.
+@MainActor
+final class SyncDevicesTests: XCTestCase {
+
+    // 2026-06-15 09:00 UTC, and an hour.
+    private let nine: Int64 = 1_781_514_000_000
+    private let hour: Int64 = 3_600_000
+    private var server: FakeSyncServer!
+    private var key: Data!
+
+    override func setUp() async throws {
+        server = FakeSyncServer()
+        key = RecordCipher.newKey()
+    }
+
+    private func device(_ name: String, at nowMs: Int64, zone: String = "UTC") throws -> SyncDevice {
+        let device = try SyncDevice(name, server: server, nowMs: nowMs, zone: TimeZone(identifier: zone)!)
+        try device.turnOn(key: key)
+        return device
+    }
+
+    func testASessionClosedOnOneDeviceArrivesOnTheOtherStillTheFirstDevices() async throws {
+        let a = try device("a", at: nine)
+        let b = try device("b", at: nine + hour)
+        let s = try a.checkIn()
+        try a.sessions.checkOut(closedBy: .inApp, at: nine + hour)
+
+        let round = await a.runner.sync()
+        XCTAssertEqual(round, .synced)
+        let round2 = await b.runner.sync()
+        XCTAssertEqual(round2, .synced)
+
+        let arrived = try XCTUnwrap(b.session(s.uuid))
+        XCTAssertEqual(arrived.startedAt, nine)
+        XCTAssertEqual(arrived.duration, hour)
+        XCTAssertEqual(arrived.closedBy, ClosedBy.inApp.storedValue)
+        XCTAssertEqual(try b.store.synced().sessions.first { $0.uuid == s.uuid }?.startedOn, a.deviceId)
+    }
+
+    func testTheServerHoldsOnlyCiphertext() async throws {
+        let a = try device("a", at: nine)
+        try a.renameHabit("Morning run")
+        await a.runner.sync()
+
+        let stored = server.batches.map { String(decoding: $0, as: UTF8.self) }.joined()
+        XCTAssertFalse(stored.contains("Morning run"))
+        XCTAssertFalse(stored.contains(try a.habitUuid()))
+    }
+
+    func testAnOpenSessionArrivesOpenInItsOwnZone() async throws {
+        let a = try device("a", at: nine, zone: "Asia/Kolkata")
+        let b = try device("b", at: nine + hour)
+        let s = try a.checkIn()
+        await a.runner.sync()
+
+        await b.runner.sync()
+
+        let arrived = try XCTUnwrap(b.session(s.uuid))
+        XCTAssertNil(arrived.stoppedAt)
+        XCTAssertEqual(arrived.id.flatMap(b.zones.zone(of:)), TimeZone(identifier: "Asia/Kolkata"))
+        XCTAssertEqual(b.sessions.openSession?.uuid, s.uuid, "the screen shows it running")
+        XCTAssertTrue(b.applied.last?.opened == true)
+    }
+
+    func testTwoCheckInsMadeApartHandTheEarlierOverToTheLaterOnBothDevices() async throws {
+        let a = try device("a", at: nine)
+        let b = try device("b", at: nine + hour)
+        // Each checks in while the server was out of reach of both: A at nine, B an hour later.
+        let first = try a.checkIn()
+        let second = try b.checkIn()
+
+        await a.runner.sync()
+        await b.runner.sync()
+        await a.runner.sync()
+
+        for device in [a, b] {
+            let handedOver = try XCTUnwrap(device.session(first.uuid))
+            XCTAssertEqual(handedOver.closedBy, ClosedBy.handover.storedValue)
+            XCTAssertEqual(handedOver.stoppedAt, second.startedAt)
+            XCTAssertNil(device.session(second.uuid)?.stoppedAt)
+        }
+        XCTAssertTrue(a.applied.contains { $0.closed && $0.opened })
+    }
+
+    func testTheDeviceThatCheckedInKeepsItsCloseOverOneMadeElsewhere() async throws {
+        let a = try device("a", at: nine)
+        let b = try device("b", at: nine)
+        let s = try a.checkIn()
+        await a.runner.sync()
+        await b.runner.sync()
+        // B closes through the server; A, offline, closes later on its own.
+        try b.sessions.closeSynced(uuid: s.uuid, at: nine + hour, closedBy: .inApp)
+        await b.runner.sync()
+        try a.sessions.checkOut(closedBy: .widget, at: nine + 2 * hour)
+
+        await a.runner.sync()
+        await b.runner.sync()
+
+        for device in [a, b] {
+            let kept = try XCTUnwrap(device.session(s.uuid))
+            XCTAssertEqual(kept.closedBy, ClosedBy.widget.storedValue)
+            XCTAssertEqual(kept.stoppedAt, nine + 2 * hour)
+            XCTAssertEqual(kept.duration, 2 * hour)
+        }
+    }
+
+    func testAHabitsNameAndReminderTimeFollowTheLatestEdit() async throws {
+        let a = try device("a", at: nine)
+        let b = try device("b", at: nine + hour)
+        await a.runner.sync()
+        await b.runner.sync()
+        // A's habit, arrived on B, edited there.
+        let habit = try a.habitUuid()
+        try b.renameHabit("Piano", uuid: habit)
+        b.settings.setMinute(7 * 60, for: habit)
+        await b.runner.sync()
+
+        await a.runner.sync()
+
+        XCTAssertEqual(try a.habitName(habit), "Piano")
+        XCTAssertEqual(a.settings.minute(habit), 7 * 60)
+        XCTAssertTrue(a.applied.last?.habitsChanged == true)
+    }
+
+    func testSyncingAgainChangesNothingAndPushesNothing() async throws {
+        let a = try device("a", at: nine)
+        _ = try a.checkIn()
+        await a.runner.sync()
+        let pushed = server.batches.count
+        let appliedBefore = a.applied.count
+
+        await a.runner.sync()
+
+        XCTAssertEqual(server.batches.count, pushed)
+        XCTAssertEqual(a.applied.count, appliedBefore, "nothing written, so nothing to follow up")
+    }
+
+    func testAKeyThatOpensNoneOfTheRecordIsRefused() async throws {
+        let a = try device("a", at: nine)
+        await a.runner.sync()
+        let b = try SyncDevice("b", server: server, nowMs: nine)
+        try b.turnOn(key: RecordCipher.newKey())
+
+        let round = await b.runner.sync()
+        XCTAssertEqual(round, .wrongKey)
+        let opens = await b.runner.keyOpensRecord(RecordCipher.newKey())
+        XCTAssertEqual(opens, false)
+        let opens2 = await b.runner.keyOpensRecord(key)
+        XCTAssertEqual(opens2, true)
+    }
+
+    func testARecordOverManyPagesIsPulledWhole() async throws {
+        server.pageSize = 1
+        let a = try device("a", at: nine)
+        let b = try device("b", at: nine)
+        for index in 0..<3 {
+            _ = try a.checkIn()
+            try a.sessions.checkOut(closedBy: .inApp, at: nine + Int64(index) + 1)
+            await a.runner.sync()
+        }
+
+        await b.runner.sync()
+
+        XCTAssertEqual(try b.sessions.allSessions().count, 3)
+    }
+
+    func testSyncIsOffUntilSetupFinishesAndAnUnreachableServerChangesNothingHere() async throws {
+        let a = try SyncDevice("a", server: server, nowMs: nine)
+        a.store.setToken(FakeSyncServer.token)
+        a.store.setRecordKey(key)
+        let round = await a.runner.sync()
+        XCTAssertEqual(round, .off)
+
+        try a.turnOn(key: key)
+        server.reachable = false
+        _ = try a.checkIn()
+        let round2 = await a.runner.sync()
+        XCTAssertEqual(round2, .unreachable)
+        XCTAssertTrue(server.batches.isEmpty)
+    }
+}

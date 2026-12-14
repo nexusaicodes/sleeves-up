@@ -1,10 +1,10 @@
 # Sync server contract
 
-What the apps expect of the paid-sync server. The server is private and lives elsewhere; this page is the app side of the contract, and the request and reply bodies are `SyncWire` in `:shared` (`shared/src/commonMain/kotlin/com/checkin/app/sync/SyncWire.kt`). The Android client is `HttpSyncApi`; tests use `FakeSyncServer`, which behaves as described here.
+What the apps expect of the paid-sync server. The server is private and lives elsewhere; this page is the app side of the contract, and the request and reply bodies are `SyncWire` in `:shared` (`shared/src/commonMain/kotlin/com/checkin/app/sync/SyncWire.kt`). The clients are Android's `HttpSyncApi` and iOS's `HTTPSyncAPI`; each app's tests use a `FakeSyncServer` that behaves as described here.
 
 ## What the server can see
 
-- **The account:** an email, an opaque `accountId`, the entitlement, and the device ids that have signed in.
+- **The account:** an email, an `accountId` (a lowercase UUID, which Apple's `appAccountToken` requires), the entitlement, and the device ids that have signed in.
 - **The record, as ciphertext only.** Each batch is `SyncCodec`'s JSON sealed with AES-256-GCM (`RecordCipher`) under the account's record key. That key is generated on the user's first device and never leaves the user's devices: it is shown once as a recovery key, and typed on each other device. The server stores the batches as bytes and returns them in order. It cannot read, merge or validate them.
 - **The lease**, in the clear: a session uuid, the holder device id, and the instant it expires. This is the one piece of the record the server reads, and it is what enforces one open session across devices.
 
@@ -35,7 +35,7 @@ The error codes the client acts on:
 |---|---|---|---|
 | `POST /v1/code` | `{email}` | 2xx, any body | Emails a 6-digit code. Rate-limit per email and per IP. |
 | `POST /v1/sign-in` | `{email, code, deviceId}` | `{token, accountId, entitled, accountHasRecord}` | Creates the account on first use. `accountHasRecord` is true once any batch is stored. |
-| `POST /v1/purchase` | `{store: "play"\|"app_store", productId, proof}` | `{entitled}` | `proof` is Play's purchase token or the App Store's signed transaction. Verify it with the store (Play Developer API, App Store Server API) and check that it is tied to this account: Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `accountId`. Acknowledging on the server is allowed; the Android client acknowledges too. |
+| `POST /v1/purchase` | `{store: "play"\|"app_store", productId, proof}` | `{entitled}` | `proof` is Play's purchase token or the App Store's signed transaction. Verify it with the store (Play Developer API, App Store Server API) and check that it is tied to this account: Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `accountId`. Acknowledging on the server is allowed; the Android client acknowledges too, and the iOS client finishes the transaction once the server has it. |
 | `GET /v1/entitlement` | — | `{entitled}` | Used by "Restore purchase". |
 | `GET /v1/batches?after=N` | — | `{batches: [{seq, sealed}], more}` | Batches with `seq > N`, oldest first. `sealed` is base64. `seq` is strictly increasing per account. `more` is set when the page stopped short of the end. Needs the entitlement. |
 | `POST /v1/batches` | `{sealed}` | `{seq}` | Appends one batch. Needs the entitlement. Bound the body size. |

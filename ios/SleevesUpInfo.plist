@@ -21,6 +21,8 @@
 		</dict>
 	</array>
 	<!-- Android's three typefaces, from android/src/main/res/font (project.yml), in the `font` folder. -->
+	<key>SyncBaseURL</key>
+	<string>$(SYNC_BASE_URL)</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>font/manrope_bold.ttf</string>

@@ -19,6 +19,8 @@ struct SleevesUpApp: App {
     @State private var prompts = SeenPrompts()
     @State private var showWidgetPage = false
     @State private var openFailed = false
+    /// Paid sync; nil in a build that names no server.
+    @State private var sync: AppSync?
 
     init() {
         AppChrome.install()
@@ -41,7 +43,8 @@ struct SleevesUpApp: App {
                             TabView(selection: $tab) {
                                 CheckInView(
                                     store: store, habits: habits, taps: delegate.taps,
-                                    onCelebrationEnded: { Task { await offerWidgetPage(store, habits) } }
+                                    onCelebrationEnded: { Task { await offerWidgetPage(store, habits) } },
+                                    sync: sync?.sessions ?? NoSync()
                                 )
                                     .environment(reminderSettings)
                                     .tabItem { tabLabel("Check In", "clock") }
@@ -54,7 +57,7 @@ struct SleevesUpApp: App {
                                     .environment(reminderSettings)
                                     .tabItem { tabLabel("Reports", "chart.bar") }
                                     .tag(Tab.reports)
-                                SettingsView(habits: habits)
+                                SettingsView(habits: habits, sync: sync)
                                     .environment(reminderSettings)
                                     .tabItem { tabLabel("Settings", "gearshape") }
                                     .tag(Tab.settings)
@@ -116,6 +119,7 @@ struct SleevesUpApp: App {
             if phase == .active { delegate.taps.expireIfStale(nowMs: Clock.nowMs(Date())) }
             if phase == .active, let store, let habits, let history, let reports {
                 try? refresh(store, habits, history, reports)
+                sync?.sessions.syncSoon()
                 Task { await offerWidgetPage(store, habits) }
             }
             if phase == .background { BackgroundRefresh.schedule() }
@@ -172,6 +176,9 @@ struct SleevesUpApp: App {
                 HabitReminders(record: database, ledger: $0, settings: reminderSettings)
             }
             try refresh(openedStore, openedHabits, openedHistory, openedReports)
+            sync = AppSync.open(database: database, sessions: openedStore, settings: reminderSettings) {
+                try? refresh(openedStore, openedHabits, openedHistory, openedReports)
+            }
             habits = openedHabits
             store = openedStore
             history = openedHistory

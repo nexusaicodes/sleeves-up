@@ -55,41 +55,35 @@ class LocalRecord(
     }
 
     private fun sessionOf(row: CheckInSession, habitUuid: String, known: SyncSession?, deviceId: String): SyncSession {
-        val closedBy = row.closedBy?.storedValue
-        val closeIsKnown = known != null && known.stoppedAt == row.stoppedAt && known.closedBy == closedBy
-        val sessionZone = known?.zone
-            ?: (if (row.stoppedAt == null) zones.zoneOf(row.id) else null)?.id
-            ?: zone().id
-        return SyncSession(
+        val fresh = SyncSession(
             uuid = row.uuid,
             habitUuid = habitUuid,
             startedAt = row.startedAt,
             dateKey = row.dateKey,
-            zone = sessionZone,
-            startedOn = known?.startedOn ?: deviceId,
+            zone = ((if (row.stoppedAt == null) zones.zoneOf(row.id) else null) ?: zone()).id,
+            startedOn = deviceId,
             stoppedAt = row.stoppedAt,
-            closedBy = closedBy,
-            closedOn = when {
-                row.stoppedAt == null -> null
-                closeIsKnown -> known.closedOn
-                else -> deviceId
-            },
+            closedBy = row.closedBy?.storedValue,
+            closedOn = row.stoppedAt?.let { deviceId },
         )
+        return SyncRows.session(fresh, known)
     }
 
-    private fun habitOf(habit: Habit, known: SyncHabit?, deviceId: String): SyncHabit {
-        val current = SyncHabit(
+    private fun habitOf(habit: Habit, known: SyncHabit?, deviceId: String): SyncHabit = SyncRows.habit(
+        SyncHabit(
             uuid = habit.uuid,
             name = habit.name,
             archived = habit.archived,
             createdAt = habit.createdAt,
             reminderMinute = reminders.reminderMinute(habit.uuid),
             snoozeMinutes = reminders.snoozeMinutes(habit.uuid),
-            editedAt = known?.editedAt ?: 0L,
-            editedBy = known?.editedBy ?: deviceId,
-        )
-        return if (known == current) known else current.copy(editedAt = nowMs(), editedBy = deviceId)
-    }
+            editedAt = 0L,
+            editedBy = deviceId,
+        ),
+        known,
+        deviceId,
+        nowMs(),
+    )
 
     /**
      * Writes [changes]: habits first, so a session's habit is here before it is; then closes, so

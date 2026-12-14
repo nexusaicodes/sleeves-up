@@ -9,10 +9,12 @@ import UserNotifications
 /// until then), and reads Off while they are refused. The language row opens the app's page in iOS
 /// Settings, where iOS keeps the per-app language; iOS lists a language there only while the device
 /// has more than one preferred language, so the row shows only then. No rating row (no App Store
-/// listing).
+/// listing). The Sync row shows only in a build that names a sync server.
 struct SettingsView: View {
 
     let habits: HabitStore
+    /// Paid sync, in a build that names a server; nil hides its row.
+    var sync: AppSync?
 
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
@@ -41,6 +43,16 @@ struct SettingsView: View {
                     }
                 }
                 .rowOnPaper()
+                if let sync {
+                    Section {
+                        NavigationLink { SyncView(model: sync.model) } label: {
+                            SettingsLabel("Sync across devices", icon: "arrow.triangle.2.circlepath")
+                        }
+                    } header: {
+                        SectionHeader("Sync")
+                    }
+                    .rowOnPaper()
+                }
                 Section {
                     ExternalRow("Send feedback", icon: "envelope", action: sendFeedback)
                 } header: {

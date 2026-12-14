@@ -10,6 +10,7 @@ import com.checkin.app.CheckInApplication
 import com.checkin.app.sync.ApiErrors
 import com.checkin.app.sync.ApiResult
 import com.checkin.app.sync.RecordCipher
+import com.checkin.app.sync.RecoveryKey
 import com.checkin.app.sync.SetupEvent
 import com.checkin.app.sync.SetupProgress
 import com.checkin.app.sync.SetupStep
@@ -130,7 +131,7 @@ class SyncViewModel(
     }
 
     fun submitKey(typed: String) = launchStep {
-        val key = RecordCipher.keyOfRecovery(typed) ?: run {
+        val key = RecoveryKey.keyOf(typed) ?: run {
             _uiState.update { it.copy(problem = Problem.BAD_KEY) }
             return@launchStep
         }
@@ -199,7 +200,7 @@ class SyncViewModel(
             SetupStep.PURCHASE -> _uiState.update { it.copy(price = purchases.price()) }
             SetupStep.CREATE_KEY -> {
                 val key = newKey ?: RecordCipher.newKey().also { newKey = it }
-                _uiState.update { it.copy(recoveryKey = RecordCipher.recoveryKeyOf(key)) }
+                _uiState.update { it.copy(recoveryKey = RecoveryKey.of(key)) }
             }
             SetupStep.MERGE_PREVIEW -> _uiState.update { it.copy(preview = runner.preview()) }
             else -> _uiState.update { it.copy(recoveryKey = null, preview = null) }

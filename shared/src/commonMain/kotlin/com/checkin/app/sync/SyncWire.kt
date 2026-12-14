@@ -1,5 +1,6 @@
 package com.checkin.app.sync
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -13,8 +14,7 @@ import kotlinx.serialization.serializer
  */
 object SyncWire {
 
-    @PublishedApi
-    internal val json = Json {
+    private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
@@ -26,8 +26,8 @@ object SyncWire {
     data class SignInRequest(val email: String, val code: String, val deviceId: String)
 
     /**
-     * [accountId] is opaque and stable for the account, and is what a store purchase is tied to
-     * (Play's `obfuscatedAccountId`, App Store's `appAccountToken`).
+     * [accountId] is a lowercase UUID, stable for the account, and is what a store purchase is tied
+     * to (Play's `obfuscatedAccountId`, App Store's `appAccountToken`, which must be a UUID).
      */
     @Serializable
     data class SignInReply(
@@ -83,11 +83,17 @@ object SyncWire {
     data class ErrorReply(val error: String)
 
     /** [value] as a request body. */
-    inline fun <reified T> encode(value: T): String = json.encodeToString(serializer<T>(), value)
+    inline fun <reified T> encode(value: T): String = encodeWith(serializer<T>(), value)
 
     /** A reply body as [T], or null when it is not that shape, which the caller treats as a server fault. */
-    inline fun <reified T> decode(body: String): T? = try {
-        json.decodeFromString(serializer<T>(), body)
+    inline fun <reified T> decode(body: String): T? = decodeWith(serializer<T>(), body)
+
+    /** [encode] for a caller that cannot inline, such as Swift: [serializer] is the type's `serializer()`. */
+    fun <T> encodeWith(serializer: KSerializer<T>, value: T): String = json.encodeToString(serializer, value)
+
+    /** [decode] for a caller that cannot inline, such as Swift: [serializer] is the type's `serializer()`. */
+    fun <T> decodeWith(serializer: KSerializer<T>, body: String): T? = try {
+        json.decodeFromString(serializer, body)
     } catch (_: SerializationException) {
         null
     } catch (_: IllegalArgumentException) {

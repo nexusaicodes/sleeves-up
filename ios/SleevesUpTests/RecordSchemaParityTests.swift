@@ -6,8 +6,8 @@ import XCTest
 /// The iOS record against the schema Android's Room exported for its current version: the same
 /// tables, columns, types, nullability, defaults, primary keys and indexes, so the SQL both apps
 /// write describes one record. `habits.channel_id`, a notification channel iOS has no counterpart
-/// for, is the one column Android has alone. Read from the repository through this file's path, so
-/// it runs on a simulator only.
+/// for, is the one column Android has alone. Sync's own `sync.sqlite` is held to Android's `sync.db`
+/// the same way. Read from the repository through this file's path, so it runs on a simulator only.
 final class RecordSchemaParityTests: XCTestCase {
 
     private static let androidOnlyColumns: Set<String> = ["habits.channel_id"]
@@ -29,8 +29,22 @@ final class RecordSchemaParityTests: XCTestCase {
     }
 
     func testTheRecordMatchesAndroidsExportedSchema() throws {
-        let android = try Self.androidSchema()
-        let database = try RecordDatabase.openInMemory(nowMs: 0)
+        try assertMatches(
+            try RecordDatabase.openInMemory(nowMs: 0), android: "com.checkin.app.data.local.AppDatabase",
+            androidOnly: Self.androidOnlyColumns
+        )
+    }
+
+    /// `sync.sqlite` holds Android's `sync.db` tables column for column, so both apps keep the
+    /// server's copy of the record alike.
+    func testTheSyncStoreMatchesAndroidsExportedSchema() throws {
+        let database = try DatabaseQueue()
+        try SyncStore.migrator.migrate(database)
+        try assertMatches(database, android: "com.checkin.app.sync.SyncDatabase", androidOnly: [])
+    }
+
+    private func assertMatches(_ database: DatabaseQueue, android name: String, androidOnly: Set<String>) throws {
+        let android = try Self.androidSchema(name)
         try database.read { db in
             for (table, expected) in android.columns {
                 let actual = try Row.fetchAll(db, sql: "PRAGMA table_info(\(table))").map { row in
@@ -39,7 +53,7 @@ final class RecordSchemaParityTests: XCTestCase {
                         defaultValue: row["dflt_value"], primaryKey: row["pk"] != 0
                     )
                 }
-                let shared = expected.filter { !Self.androidOnlyColumns.contains("\(table).\($0.name)") }
+                let shared = expected.filter { !androidOnly.contains("\(table).\($0.name)") }
                 XCTAssertEqual(actual.sorted { $0.name < $1.name }, shared.sorted { $0.name < $1.name }, table)
             }
             for (table, expected) in android.indexes {
@@ -56,9 +70,9 @@ final class RecordSchemaParityTests: XCTestCase {
     }
 
     /// The columns and indexes of each table in Android's exported schema, at its highest version.
-    private static func androidSchema() throws -> (columns: [String: [Column]], indexes: [String: [Index]]) {
+    private static func androidSchema(_ name: String) throws -> (columns: [String: [Column]], indexes: [String: [Index]]) {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("../android/schemas/com.checkin.app.data.local.AppDatabase").standardized
+            .appendingPathComponent("../android/schemas/\(name)").standardized
         let versions = try FileManager.default.contentsOfDirectory(atPath: folder.path)
             .compactMap { Int($0.replacingOccurrences(of: ".json", with: "")) }
         let latest = try XCTUnwrap(versions.max())
