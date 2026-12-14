@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,7 +31,9 @@ import com.adevinta.spark.components.icons.IconSize
 import com.adevinta.spark.components.scaffold.Scaffold
 import com.adevinta.spark.components.snackbars.SnackbarHostState
 import com.adevinta.spark.components.text.Text
+import com.checkin.app.CheckInApplication
 import com.checkin.app.R
+import com.checkin.app.sync.SyncSessions
 import com.checkin.app.ui.checkin.CheckInViewModel
 import com.checkin.app.ui.components.AppIconButton
 import com.checkin.app.ui.components.AppIcons
@@ -96,6 +99,22 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
     val selectedTab = when (currentScreen) {
         is Screen.Detail -> currentScreen.parent
         is Screen.Tab -> currentScreen
+    }
+
+    // A check-in or check-out sync refused because of another device says why, wherever it was tapped.
+    val context = LocalContext.current
+    val container = remember(context) { (context.applicationContext as CheckInApplication).container }
+    val openElsewhere = stringResource(R.string.sync_notice_open_elsewhere)
+    val checkOutElsewhere = stringResource(R.string.sync_notice_check_out_elsewhere)
+    LaunchedEffect(container) {
+        if (!container.syncAvailable) return@LaunchedEffect
+        container.syncSessions.notices.collect { notice ->
+            val message = when (notice) {
+                SyncSessions.Notice.OPEN_ELSEWHERE -> openElsewhere
+                SyncSessions.Notice.CHECK_OUT_ON_OTHER_DEVICE -> checkOutElsewhere
+            }
+            snackbarHostState.showSnackbar(message)
+        }
     }
 
     // Whether the switcher's sheet is up. A session starting under it closes it, and it stays closed

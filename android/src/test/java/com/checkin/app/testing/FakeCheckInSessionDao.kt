@@ -70,8 +70,24 @@ class FakeCheckInSessionDao : CheckInSessionDao {
 
     override suspend fun getActiveSession(): CheckInSession? = store.value.firstOrNull { it.stoppedAt == null }
 
-    override suspend fun hasUserCheckOut(): Boolean =
-        store.value.any { it.stoppedAt != null && it.closedBy != ClosedBy.DAY_BOUNDARY }
+    override suspend fun allSessions(): List<CheckInSession> = store.value.sortedWith(
+        compareBy({
+            it.startedAt
+        }, { it.id }),
+    )
+
+    override suspend fun byUuid(uuid: String): CheckInSession? = store.value.firstOrNull { it.uuid == uuid }
+
+    override suspend fun restampClose(id: Long, stoppedAt: Long, duration: Long, closedBy: ClosedBy): Int {
+        val closed = store.value.firstOrNull { it.id == id && it.stoppedAt != null } ?: return 0
+        val restamped = closed.copy(stoppedAt = stoppedAt, duration = duration, closedBy = closedBy)
+        store.value = store.value.map { if (it.id == id) restamped else it }
+        return 1
+    }
+
+    override suspend fun hasUserCheckOut(): Boolean = store.value.any {
+        it.stoppedAt != null && it.closedBy != ClosedBy.DAY_BOUNDARY && it.closedBy != ClosedBy.HANDOVER
+    }
 
     override fun getActiveSessionFlow(): Flow<CheckInSession?> =
         store.map { list -> list.firstOrNull { it.stoppedAt == null } }

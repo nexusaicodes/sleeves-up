@@ -34,6 +34,7 @@ sealed class Screen(val route: String, val titleRes: Int) {
     data object Licenses : Detail("licenses", R.string.nav_licenses, Settings)
     data object Habits : Detail("habits", R.string.nav_habits, Settings)
     data object HabitsArchived : Detail("habits_archived", R.string.habits_archived_section, Settings)
+    data object Sync : Detail("sync", R.string.nav_sync, Settings)
 }
 
 /**
@@ -50,6 +51,7 @@ internal val allScreens: List<Screen> = listOf(
     Screen.Settings,
     Screen.Habits,
     Screen.HabitsArchived,
+    Screen.Sync,
     Screen.Licenses,
 )
 

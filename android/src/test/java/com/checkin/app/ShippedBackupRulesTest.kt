@@ -44,18 +44,20 @@ class ShippedBackupRulesTest {
         assertTrue("sharedpref:session_zone_prefs.xml" !in cloudExcluded)
     }
 
+    private val syncDb = setOf("database:sync.db", "database:sync.db-wal", "database:sync.db-shm")
+
     @Test
-    fun `prompt flags and the live session mirror stay off a cloud backup`() {
+    fun `prompt flags, the live session mirror and sync's own database stay off a cloud backup`() {
         assertEquals(
-            setOf("sharedpref:prompt_prefs.xml", "sharedpref:checkin_timer_prefs.xml"),
+            setOf("sharedpref:prompt_prefs.xml", "sharedpref:checkin_timer_prefs.xml") + syncDb,
             cloudExcluded,
         )
     }
 
     @Test
-    fun `device transfer carries everything`() {
+    fun `device transfer carries everything but sync's own database`() {
         val transfer = extraction.single("device-transfer")
-        assertEquals(emptySet<String>(), excludes(transfer))
+        assertEquals(syncDb, excludes(transfer))
         assertEquals(0, transfer.getElementsByTagName("include").length)
     }
 

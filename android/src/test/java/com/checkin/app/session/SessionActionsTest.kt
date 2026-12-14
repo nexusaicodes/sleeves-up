@@ -31,7 +31,23 @@ import java.time.LocalDate
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionActionsTest {
 
-    private class Rig(scope: CoroutineScope, onCheckedOut: suspend (CheckInSession) -> Unit = {}) {
+    /** A sync that refuses everything, as one would with another device's session open and no server. */
+    private object Refusing : SessionSync {
+        override suspend fun beforeCheckIn(): String? = null
+
+        override fun afterCheckIn(uuid: String, opened: Boolean) = Unit
+
+        override suspend fun beforeCheckOut(session: CheckInSession, closedBy: ClosedBy) =
+            SessionSync.CheckOutPermit.Refused
+
+        override fun afterCheckOut(closed: CheckInSession) = Unit
+    }
+
+    private class Rig(
+        scope: CoroutineScope,
+        onCheckedOut: suspend (CheckInSession) -> Unit = {},
+        sync: SessionSync = SessionSync.Off,
+    ) {
         val time = FakeTimeSource(1_000L, LocalDate.of(2026, 6, 15))
         val dao = FakeCheckInSessionDao()
         val repo = CheckInRepository(dao, time)
@@ -60,6 +76,7 @@ class SessionActionsTest {
                 celebrated += it
                 onCheckedOut(it)
             },
+            sync = sync,
         )
     }
 
@@ -78,6 +95,27 @@ class SessionActionsTest {
             assertEquals(1, rig.alarms.dayBoundaries.size)
             assertEquals(listOf(Habit.SEED_ID), rig.nudges.retired)
             assertEquals(1, rig.rearms)
+        }
+
+    @Test
+    fun `a check-in sync refuses writes nothing and starts nothing`() = runTest(UnconfinedTestDispatcher()) {
+        val rig = Rig(backgroundScope, sync = Refusing)
+
+        assertEquals(CheckInResult.OpenElsewhere, rig.actions.open(Habit.SEED_ID))
+        assertTrue(rig.dao.sessions.isEmpty())
+        assertEquals(0, rig.service.started.size)
+        assertEquals(0, rig.rearms)
+    }
+
+    @Test
+    fun `a check-out sync refuses leaves the session open and celebrates nothing`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val rig = Rig(backgroundScope, sync = Refusing)
+            rig.dao.seedOpen("2026-06-15")
+
+            assertEquals(null, rig.actions.close(ClosedBy.IN_APP))
+            assertEquals(null, rig.dao.sessions.single().stoppedAt)
+            assertTrue(rig.celebrated.isEmpty())
         }
 
     /** Re-arming an open session would reset its reminder count; nothing new was opened. */

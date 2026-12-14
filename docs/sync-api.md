@@ -1,0 +1,62 @@
+# Sync server contract
+
+What the apps expect of the paid-sync server. The server is private and lives elsewhere; this page is the app side of the contract, and the request and reply bodies are `SyncWire` in `:shared` (`shared/src/commonMain/kotlin/com/checkin/app/sync/SyncWire.kt`). The Android client is `HttpSyncApi`; tests use `FakeSyncServer`, which behaves as described here.
+
+## What the server can see
+
+- **The account:** an email, an opaque `accountId`, the entitlement, and the device ids that have signed in.
+- **The record, as ciphertext only.** Each batch is `SyncCodec`'s JSON sealed with AES-256-GCM (`RecordCipher`) under the account's record key. That key is generated on the user's first device and never leaves the user's devices: it is shown once as a recovery key, and typed on each other device. The server stores the batches as bytes and returns them in order. It cannot read, merge or validate them.
+- **The lease**, in the clear: a session uuid, the holder device id, and the instant it expires. This is the one piece of the record the server reads, and it is what enforces one open session across devices.
+
+## Base URL
+
+Set at build time: `-PSYNC_BASE_URL=https://…` becomes `BuildConfig.SYNC_BASE_URL`. When it is empty, the Sync row is hidden and the app makes no call at all. All paths below are relative to it. Bodies are JSON. Every call after sign-in sends `Authorization: Bearer <token>`.
+
+## Status codes
+
+- **2xx:** success, with the body below.
+- **4xx:** a refusal, with body `{"error": "<code>"}`.
+- **5xx, or any network failure:** the client treats it as unreachable and tries again later.
+- A 2xx body the client cannot parse is also treated as unreachable.
+
+The error codes the client acts on:
+
+| Code | Meaning |
+|---|---|
+| `bad_code` | wrong 6-digit code |
+| `code_expired` | the code is too old; the user asks for a new one |
+| `signed_out` | the token is no longer valid (any call); the client forgets the account and the user signs in again |
+| `not_entitled` | the call needs the purchase |
+| `purchase_invalid` | the store did not confirm the purchase |
+
+## Endpoints
+
+| Method and path | Request | Reply | Notes |
+|---|---|---|---|
+| `POST /v1/code` | `{email}` | 2xx, any body | Emails a 6-digit code. Rate-limit per email and per IP. |
+| `POST /v1/sign-in` | `{email, code, deviceId}` | `{token, accountId, entitled, accountHasRecord}` | Creates the account on first use. `accountHasRecord` is true once any batch is stored. |
+| `POST /v1/purchase` | `{store: "play"\|"app_store", productId, proof}` | `{entitled}` | `proof` is Play's purchase token or the App Store's signed transaction. Verify it with the store (Play Developer API, App Store Server API) and check that it is tied to this account: Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `accountId`. Acknowledging on the server is allowed; the Android client acknowledges too. |
+| `GET /v1/entitlement` | — | `{entitled}` | Used by "Restore purchase". |
+| `GET /v1/batches?after=N` | — | `{batches: [{seq, sealed}], more}` | Batches with `seq > N`, oldest first. `sealed` is base64. `seq` is strictly increasing per account. `more` is set when the page stopped short of the end. Needs the entitlement. |
+| `POST /v1/batches` | `{sealed}` | `{seq}` | Appends one batch. Needs the entitlement. Bound the body size. |
+| `POST /v1/lease` | `{lease: {sessionUuid, holder, expiresAt}, replacing}` | `{granted, held}` | See [Leases](#leases). |
+| `DELETE /v1/lease/{sessionUuid}` | — | 2xx | Releases the lease if it names that session; anything else is a no-op. |
+| `POST /v1/sign-out` | — | 2xx | Revokes the token. |
+
+## Leases
+
+The lease is how the server keeps one session open across all of an account's devices (`SessionLease`, `SessionLeases` in `:shared`).
+
+- **Expiry.** The client sets `expiresAt` to the session's own midnight, in the zone where it was checked in. The lease is live while `now < expiresAt`.
+- **When to grant.** Grant the request, replacing whatever lease is held, if any of these is true:
+  - no lease is held;
+  - the held lease has expired;
+  - the held lease's `holder` is the requesting device;
+  - the held lease's `sessionUuid` equals the request's `replacing`. The client sends `replacing` only for a session its own record shows closed, which happens when a release was lost.
+- **When to refuse.** Otherwise answer `{granted: false, held: <the live lease>}`. The client then refuses the check-in and tells the user to check out on the other device.
+- **No answer is not a refusal.** A check-in with the server unreachable goes ahead. If two devices both check in that way, the merge closes the earlier session at the later one's start (`ClosedBy.HANDOVER`).
+- **Check-out.** Only the device that checked in may check out while the server is unreachable. Any other device first pushes its close as a batch, then releases the lease.
+
+## Compaction
+
+Batches only grow. A later change may let a client push a full record that replaces everything before it, so a new device pulls one batch instead of the whole history. It needs a new endpoint and a new client, and the batch format does not change.

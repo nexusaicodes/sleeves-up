@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.List
 import com.adevinta.spark.icons.LockOutline
+import com.adevinta.spark.icons.Refresh
 import com.checkin.app.CheckInApplication
 import com.checkin.app.R
 import com.checkin.app.ui.about.AboutCard
@@ -44,6 +45,7 @@ fun SettingsScreen(
     runningHabitName: String?,
     onOpenHabits: () -> Unit,
     onOpenLicenses: () -> Unit,
+    onOpenSync: () -> Unit,
 ) {
     // Screen-scoped, not item-scoped: the About card that posts these messages is a lazy item, and a
     // scope remembered inside it is cancelled the moment the card scrolls away.
@@ -52,6 +54,9 @@ fun SettingsScreen(
     val context = LocalContext.current
     val languageSettings = remember(context) {
         (context.applicationContext as CheckInApplication).container.languageSettings
+    }
+    val syncAvailable = remember(context) {
+        (context.applicationContext as CheckInApplication).container.syncAvailable
     }
     val showMessage: (String) -> Unit = { message ->
         scope.launch { snackbarHostState.showSnackbar(message) }
@@ -77,6 +82,21 @@ fun SettingsScreen(
                         stateDescription = runningHabitName?.let { stringResource(R.string.habit_switch_locked, it) },
                         onClick = onOpenHabits,
                     )
+                }
+            }
+        }
+        if (syncAvailable) {
+            item {
+                RowGroup(label = stringResource(R.string.sync_section)) {
+                    row {
+                        ActionRow(
+                            label = stringResource(R.string.sync_row),
+                            icon = AppIcons.ChevronEnd,
+                            contentDescription = null,
+                            leadingIcon = LeboncoinIcons.Refresh,
+                            onClick = onOpenSync,
+                        )
+                    }
                 }
             }
         }

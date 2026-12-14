@@ -7,10 +7,11 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * **Every query that reads a record is scoped to one habit, except the open-session ones,
- * [getSessionsOnDay] and [hasUserCheckOut].** There is one open session across all habits — the
- * switcher locks while it runs — and that rule is a single query only while [getActiveSession] stays
- * unscoped. [getSessionsOnDay] schedules habit reminders and [hasUserCheckOut] times the widget page;
- * neither is displayed. Everything else takes a
+ * [getSessionsOnDay], [hasUserCheckOut] and sync's [allSessions] and [byUuid].** There is one open
+ * session across all habits — the switcher locks while it runs — and that rule is a single query only
+ * while [getActiveSession] stays unscoped. [getSessionsOnDay] schedules habit reminders,
+ * [hasUserCheckOut] times the widget page, and sync sends the whole record between the user's own
+ * devices; none is displayed. Everything else takes a
  * `habitId`, because a habit's record is read alone: nothing in the app compares or pools two of them.
  */
 @Dao
@@ -30,6 +31,24 @@ interface CheckInSessionDao {
 
     @Query("SELECT * FROM sessions WHERE stopped_at IS NULL LIMIT 1")
     suspend fun getActiveSession(): CheckInSession?
+
+    /** Every session of every habit, oldest first: the record sync sends. */
+    @Query("SELECT * FROM sessions ORDER BY started_at ASC, id ASC")
+    suspend fun allSessions(): List<CheckInSession>
+
+    @Query("SELECT * FROM sessions WHERE uuid = :uuid LIMIT 1")
+    suspend fun byUuid(uuid: String): CheckInSession?
+
+    /**
+     * Moves a closed session's close to the one a synced record settled on; returns the rows
+     * changed, 0 when [id] is open or absent. The one write to a closed row: two devices closed the
+     * session apart, and every device keeps the close that won.
+     */
+    @Query(
+        "UPDATE sessions SET stopped_at = :stoppedAt, duration = :duration, closed_by = :closedBy " +
+            "WHERE id = :id AND stopped_at IS NOT NULL",
+    )
+    suspend fun restampClose(id: Long, stoppedAt: Long, duration: Long, closedBy: ClosedBy): Int
 
     /**
      * Whether any habit holds a session the user checked out of, rather than one the day boundary

@@ -2,7 +2,10 @@ package com.checkin.app.di
 
 import android.content.Context
 import android.os.Build
+import com.checkin.app.BuildConfig
 import com.checkin.app.data.local.AppDatabase
+import com.checkin.app.data.local.CheckInSession
+import com.checkin.app.data.local.ClosedBy
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitRepository
 import com.checkin.app.notify.AndroidHabitChannels
@@ -40,7 +43,19 @@ import com.checkin.app.session.AndroidSessionZones
 import com.checkin.app.session.SessionActions
 import com.checkin.app.session.SessionAlarms
 import com.checkin.app.session.SessionLifecycle
+import com.checkin.app.session.SessionSync
 import com.checkin.app.session.SessionWatchdog
+import com.checkin.app.session.SessionZones
+import com.checkin.app.sync.HttpSyncApi
+import com.checkin.app.sync.KeystoreSecretBox
+import com.checkin.app.sync.LocalRecord
+import com.checkin.app.sync.PlayPurchases
+import com.checkin.app.sync.SyncApi
+import com.checkin.app.sync.SyncDatabase
+import com.checkin.app.sync.SyncPurchases
+import com.checkin.app.sync.SyncRunner
+import com.checkin.app.sync.SyncSessions
+import com.checkin.app.sync.SyncStore
 import com.checkin.app.time.SystemTimeSource
 import com.checkin.app.time.TimeSource
 import com.checkin.app.ui.checkin.raiseCheckOutCelebration
@@ -54,6 +69,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 
 /**
  * Minimal manual DI: the single place that builds the repositories, the side-effect seams
@@ -122,6 +138,15 @@ interface AppContainer {
 
     // The gated check-in and check-out, shared by the Check-In screen and the root gate.
     val sessionActions: SessionActions
+
+    // Paid sync. Off unless this build names a server (BuildConfig.SYNC_BASE_URL); until the user
+    // finishes setup, nothing here reaches the network.
+    val syncAvailable: Boolean
+    val syncApi: SyncApi
+    val syncStore: SyncStore
+    val syncRunner: SyncRunner
+    val syncSessions: SyncSessions
+    val syncPurchases: SyncPurchases
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -234,7 +259,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             notifier = notifier,
             strings = AndroidStringResolver(appContext),
             alarms = sessionAlarms,
-            zones = AndroidSessionZones(appContext),
+            zones = sessionZones,
             timeSource = timeSource,
         )
     }
@@ -250,8 +275,53 @@ class DefaultAppContainer(context: Context) : AppContainer {
             onCheckedOut = { closed ->
                 raiseCheckOutCelebration(checkInRepository, habitRepository, closed, timeSource.nowMillis())
             },
+            sync = if (syncAvailable) syncSessions else SessionSync.Off,
         )
     }
+
+    private val sessionZones: SessionZones by lazy { AndroidSessionZones(appContext) }
+
+    override val syncAvailable: Boolean = BuildConfig.SYNC_BASE_URL.isNotBlank()
+
+    override val syncApi: SyncApi by lazy { HttpSyncApi(BuildConfig.SYNC_BASE_URL) }
+
+    override val syncStore: SyncStore by lazy {
+        SyncStore(SyncDatabase.getDatabase(appContext).syncDao(), KeystoreSecretBox())
+    }
+
+    override val syncRunner: SyncRunner by lazy {
+        val db = AppDatabase.getDatabase(appContext)
+        val local = LocalRecord(
+            sessions = checkInRepository,
+            habits = db.habitDao(),
+            reminders = reminderSettings,
+            zones = sessionZones,
+            writes = object : LocalRecord.SessionWrites {
+                override suspend fun adopt(session: CheckInSession, zone: ZoneId) =
+                    sessionLifecycle.adoptSynced(session, zone)
+
+                override suspend fun close(uuid: String, atMillis: Long, closedBy: ClosedBy) =
+                    sessionLifecycle.closeSynced(uuid, atMillis, closedBy)
+            },
+            zone = timeSource::zone,
+            nowMs = timeSource::nowMillis,
+        )
+        SyncRunner(syncApi, syncStore, local) { applied -> afterSyncApplied(applied, db) }
+    }
+
+    /** What a merge written here sets moving: the timer and alarms, then reminders. */
+    private suspend fun afterSyncApplied(applied: LocalRecord.Applied, db: AppDatabase) {
+        if (applied.closed) serviceController.stop()
+        if (applied.opened) sessionWatchdog.reviveIfNeeded()
+        if (applied.habitsChanged) reminderSettings.resolveClashes(db.habitDao().activeHabits().map { it.uuid })
+        if (applied.opened || applied.closed || applied.habitsChanged) nudges.launchRearm()
+    }
+
+    override val syncSessions: SyncSessions by lazy {
+        SyncSessions(syncApi, syncStore, syncRunner, checkInRepository, timeSource, applicationScope)
+    }
+
+    override val syncPurchases: SyncPurchases by lazy { PlayPurchases(appContext) }
 
     override val sessionWatchdog: SessionWatchdog by lazy {
         SessionWatchdog(checkInRepository, serviceController, sessionLifecycle, timeSource)

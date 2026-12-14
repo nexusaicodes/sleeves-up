@@ -35,8 +35,13 @@ sealed interface CheckInResult {
 
     /** Another habit holds the one open session; nothing was written. */
     data class OtherHabitOpen(val session: CheckInSession) : CheckInResult
+
+    /** Sync found a session open on another device; nothing was written. */
+    data object OpenElsewhere : CheckInResult
 }
 
+// The one gateway to `sessions`: every read and every write of the record goes through here.
+@Suppress("TooManyFunctions")
 class CheckInRepository(private val dao: CheckInSessionDao, private val timeSource: TimeSource = SystemTimeSource) {
 
     private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE // "yyyy-MM-dd"
@@ -62,20 +67,47 @@ class CheckInRepository(private val dao: CheckInSessionDao, private val timeSour
      * a refusal silently produce a session with no day-boundary close. `SessionActions.open` does
      * both; a new writer goes through it rather than calling this directly.
      */
-    suspend fun checkIn(habitId: Long): CheckInResult = checkInLock.withLock {
-        val open = dao.getActiveSession()
-        when (SessionRules.conflictFor(open?.habitId, habitId)) {
-            OpenConflict.SAME_HABIT -> return@withLock CheckInResult.AlreadyOpen(checkNotNull(open))
-            OpenConflict.OTHER_HABIT -> return@withLock CheckInResult.OtherHabitOpen(checkNotNull(open))
-            OpenConflict.NONE -> Unit
+    suspend fun checkIn(habitId: Long, uuid: String = UUID.randomUUID().toString()): CheckInResult =
+        checkInLock.withLock {
+            val open = dao.getActiveSession()
+            when (SessionRules.conflictFor(open?.habitId, habitId)) {
+                OpenConflict.SAME_HABIT -> return@withLock CheckInResult.AlreadyOpen(checkNotNull(open))
+                OpenConflict.OTHER_HABIT -> return@withLock CheckInResult.OtherHabitOpen(checkNotNull(open))
+                OpenConflict.NONE -> Unit
+            }
+            val session = CheckInSession(
+                startedAt = timeSource.nowMillis(),
+                dateKey = timeSource.today().format(dateFormatter),
+                habitId = habitId,
+                uuid = uuid,
+            )
+            CheckInResult.Opened(session.copy(id = dao.insertSession(session)))
         }
-        val session = CheckInSession(
-            startedAt = timeSource.nowMillis(),
-            dateKey = timeSource.today().format(dateFormatter),
-            habitId = habitId,
-            uuid = UUID.randomUUID().toString(),
-        )
-        CheckInResult.Opened(session.copy(id = dao.insertSession(session)))
+
+    /** Every session of every habit, for sync. */
+    suspend fun allSessions(): List<CheckInSession> = dao.allSessions()
+
+    /**
+     * Writes a session another device recorded, as a synced record holds it. Refused (null) when its
+     * uuid is already here, or when it is open and a session is already open here: the one-open
+     * rule holds for synced rows too, under [checkInLock]. The caller arms an open one, as with
+     * [checkIn] (`SessionLifecycle.adoptSynced`).
+     */
+    suspend fun insertSynced(session: CheckInSession): CheckInSession? = checkInLock.withLock {
+        if (dao.byUuid(session.uuid) != null) return@withLock null
+        if (session.stoppedAt == null && dao.getActiveSession() != null) return@withLock null
+        session.copy(id = dao.insertSession(session))
+    }
+
+    /** Closes the session [uuid] at [atMillis] as a synced record says; null when it is absent or closed. */
+    suspend fun closeSynced(uuid: String, atMillis: Long, closedBy: ClosedBy): CheckInSession? =
+        dao.byUuid(uuid)?.let { close(it, atMillis, closedBy) }
+
+    /** Moves the closed session [uuid]'s close to [atMillis] and [closedBy]; false when it is absent or open. */
+    suspend fun restampClose(uuid: String, atMillis: Long, closedBy: ClosedBy): Boolean {
+        val session = dao.byUuid(uuid) ?: return false
+        val duration = SessionRules.durationMs(session.startedAt, atMillis)
+        return dao.restampClose(session.id, atMillis, duration, closedBy) > 0
     }
 
     /**
