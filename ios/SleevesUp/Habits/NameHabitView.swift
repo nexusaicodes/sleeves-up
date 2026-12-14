@@ -12,7 +12,7 @@ struct NameHabitView: View {
 
     @State private var name = ""
     @State private var reminderMinute = Int(NudgeSchedule.shared.DEFAULT_MINUTE)
-    @State private var showProblem = false
+    @State private var saveAttempted = false
     @State private var refused: NameProblem?
     @State private var failure: String?
     /// The entrance, 0 to 1: the step rises `Spacing.xxl` into place as it fades in over `crossfade`,
@@ -47,7 +47,7 @@ struct NameHabitView: View {
                     .padding(.top, Spacing.l)
                 VStack(alignment: .leading, spacing: Spacing.l) {
                     HabitNameField(
-                        name: $name, showProblem: $showProblem, refused: $refused, titled: true
+                        name: $name, saveAttempted: $saveAttempted, refused: $refused, titled: true
                     ) { typed in
                         HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: KotlinLong(value: habit.id))
                     }
@@ -81,7 +81,7 @@ struct NameHabitView: View {
     }
 
     private func save() {
-        showProblem = true
+        saveAttempted = true
         let typed = HabitRules.shared.nameProblem(
             name: name, activeHabits: habits.active, forId: KotlinLong(value: habit.id)
         )

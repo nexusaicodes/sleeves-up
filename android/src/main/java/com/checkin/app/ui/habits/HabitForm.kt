@@ -1,12 +1,19 @@
 package com.checkin.app.ui.habits
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.paddingFromBaseline
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -30,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -48,18 +56,20 @@ import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Secondary
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.components.textfields.TextField
-import com.adevinta.spark.components.textfields.TextFieldCharacterCounter
 import com.adevinta.spark.components.textfields.TextFieldState
 import com.adevinta.spark.icons.ClockArrow
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.SparkIcon
+import com.adevinta.spark.tokens.dim1
 import com.checkin.app.R
 import com.checkin.app.data.HabitRules
 import com.checkin.app.data.NameProblem
 import com.checkin.app.data.local.Habit
+import com.checkin.app.ui.components.QUICK_MS
 import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.SettingRow
 import com.checkin.app.ui.components.Spacing
+import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.theme.LocalAppTypography
 
 /** What a form hands its save: the typed name and the chosen reminder settings, and where the result goes. */
@@ -74,7 +84,8 @@ internal class HabitFormActions(
 
 /**
  * The state behind [HabitFields]: the typed name, the chosen minute and snooze length, whether a
- * problem is shown yet, a refusal from the write, and whether a save is outstanding. Built by
+ * save has been attempted since the last edit, a refusal from the write, and whether a save is
+ * outstanding. Built by
  * [rememberHabitForm], so the editor sheet and the naming step share one save rule rather than two copies
  * of it — including the refusal of a minute another active habit holds.
  */
@@ -83,7 +94,7 @@ class HabitForm internal constructor(
     private val nameState: MutableState<String>,
     private val minuteState: MutableIntState,
     private val snoozeState: MutableIntState,
-    private val showProblemState: MutableState<Boolean>,
+    private val saveAttemptedState: MutableState<Boolean>,
     private val refusedState: MutableState<NameProblem?>,
     private val actions: State<HabitFormActions>,
 ) {
@@ -108,11 +119,14 @@ class HabitForm internal constructor(
             snoozeState.intValue = value
         }
 
-    /** False until a save is attempted or the name is edited, so an empty field opens without an error. */
-    val showProblem: Boolean get() = showProblemState.value
-
     /** A refusal from the write, shown until the name is edited, else the rule asked of the name as typed. */
     val problem: NameProblem? get() = refusedState.value ?: actions.value.nameProblem(nameState.value)
+
+    /**
+     * The [problem] the field shows (`HabitRules.shownNameProblem`): a blank name only from an attempt
+     * to save until the next edit, a name too long or taken as it is typed.
+     */
+    val shownProblem: NameProblem? get() = HabitRules.shownNameProblem(problem, saveAttemptedState.value)
 
     /**
      * The active habit already holding [minute] — the write's refusal until the minute changes, else
@@ -127,7 +141,7 @@ class HabitForm internal constructor(
     fun editName(value: String) {
         nameState.value = value
         refusedState.value = null
-        showProblemState.value = true
+        saveAttemptedState.value = false
     }
 
     /**
@@ -137,7 +151,7 @@ class HabitForm internal constructor(
      * or the habit holding the minute, shown until the minute changes.
      */
     fun save() {
-        showProblemState.value = true
+        saveAttemptedState.value = true
         if (problem != null || clash != null || savingState.value) return
         savingState.value = true
         actions.value.onSave(nameState.value, minuteState.intValue, snoozeState.intValue) { result ->
@@ -168,10 +182,10 @@ fun rememberHabitForm(
     val name = rememberSaveable { mutableStateOf(initialName) }
     val minute = rememberSaveable { mutableIntStateOf(initialMinute) }
     val snooze = rememberSaveable { mutableIntStateOf(initialSnoozeMinutes) }
-    val showProblem = rememberSaveable { mutableStateOf(false) }
+    val saveAttempted = rememberSaveable { mutableStateOf(false) }
     val refused = rememberSaveable { mutableStateOf<NameProblem?>(null) }
     val actions = rememberUpdatedState(HabitFormActions(nameProblem, timeClash, onSave))
-    return remember { HabitForm(name, minute, snooze, showProblem, refused, actions) }
+    return remember { HabitForm(name, minute, snooze, saveAttempted, refused, actions) }
 }
 
 /** How [HabitFields] lays out the reminder settings beneath the name. */
@@ -200,9 +214,10 @@ sealed interface HabitFieldsStyle {
  * only: the naming step keeps its fit budget, and a new install's habit rings at the default interval
  * until it is edited.
  *
- * The form's problem is shown only once [HabitForm.showProblem] is set — after an attempt to save, or
- * an edit — so a field opened empty does not greet the user with an error for something they have not
- * done yet. A taken time is shown at once, under the time it is about, naming the habit holding it. The
+ * The name's problem is [HabitForm.shownProblem]: a blank name is flagged only on an attempt to save,
+ * so a field opened or emptied does not greet the user with an error for something they have not
+ * done yet, while a name too long or taken shows as it is typed. A taken time is shown at once, under
+ * the time it is about, naming the habit holding it. The
  * keyboard's Done saves.
  */
 @Composable
@@ -211,7 +226,7 @@ fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = M
     var pickingSnooze by rememberSaveable { mutableStateOf(false) }
     // The name is not capped at the input: one past the limit shows NameProblem.TOO_LONG as it is
     // typed, the same rule the repository applies, rather than being cut short without a word.
-    val shownProblem = form.problem?.takeIf { form.showProblem }?.let { problemText(it) }
+    val shownProblem = form.shownProblem?.let { problemText(it) }
     val clashText = form.clash?.let { reminderTimeTaken(it) }
     Column(
         modifier = modifier,
@@ -231,22 +246,22 @@ fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = M
                 keyboardOptions = keyboardOptions,
                 keyboardActions = keyboardActions,
             )
-            // A labelled field with its count, so the name reads as something to edit.
-            is HabitFieldsStyle.Sheet -> TextField(
-                value = form.name,
-                onValueChange = form::editName,
-                modifier = Modifier.fillMaxWidth(),
-                label = stringResource(R.string.habit_name_label),
-                placeholder = style.placeholder,
-                counter = TextFieldCharacterCounter(
-                    count = form.name.codePointCount(0, form.name.length),
-                    maxCharacter = HabitRules.MAX_NAME_LENGTH,
-                ),
-                state = if (shownProblem != null) TextFieldState.Error else null,
-                stateMessage = shownProblem,
-                keyboardOptions = keyboardOptions,
-                keyboardActions = keyboardActions,
-            )
+            // A labelled field with its count, so the name reads as something to edit. Spark is given
+            // the state alone, for its outline: with a message or a counter it adds a line of its own,
+            // whose status icon is taller than its text, so the field would grow as a problem came.
+            is HabitFieldsStyle.Sheet -> Column(modifier = Modifier.fillMaxWidth()) {
+                TextField(
+                    value = form.name,
+                    onValueChange = form::editName,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(R.string.habit_name_label),
+                    placeholder = style.placeholder,
+                    state = if (shownProblem != null) TextFieldState.Error else null,
+                    keyboardOptions = keyboardOptions,
+                    keyboardActions = keyboardActions,
+                )
+                SheetSupportingLine(problem = shownProblem, count = form.name.codePointCount(0, form.name.length))
+            }
         }
         when (style) {
             is HabitFieldsStyle.Title -> TimeButton(form, clashText, onPick = { picking = true })
@@ -363,7 +378,7 @@ private fun ReminderRows(form: HabitForm, clashText: String?, onPickTime: () -> 
  * a short name is expected; a wider name scrolls inside it. Spark's text field fixes its input to
  * `body1` and aligns it to the start, so this one is the app's own, on [BasicTextField] in Spark's
  * colours: the underline is `outline` at rest, `main` while focused and `error` with a [problem],
- * which shows beneath it.
+ * which shows beneath it in a line whose space is held while there is none.
  */
 @Composable
 private fun TitleNameField(
@@ -380,11 +395,15 @@ private fun TitleNameField(
         textAlign = TextAlign.Center,
         color = SparkTheme.colors.onSurface,
     )
-    val lineColor = when {
-        problem != null -> SparkTheme.colors.error
-        focused -> SparkTheme.colors.main
-        else -> SparkTheme.colors.outline
-    }
+    val lineColor by animateColorAsState(
+        targetValue = when {
+            problem != null -> SparkTheme.colors.error
+            focused -> SparkTheme.colors.main
+            else -> SparkTheme.colors.outline
+        },
+        animationSpec = problemFade(),
+        label = "Name rule colour",
+    )
     val lineWidth = if (focused || problem != null) FOCUSED_LINE else REST_LINE
     val placeholder = stringResource(R.string.name_habit_placeholder)
     val placeholderColor = SparkTheme.colors.onBackgroundVariant
@@ -433,16 +452,75 @@ private fun TitleNameField(
                 }
             },
         )
-        if (problem != null) {
-            Text(
-                text = problem,
-                style = SparkTheme.typography.caption,
-                color = SparkTheme.colors.error,
-                modifier = Modifier.padding(start = Spacing.L, top = Spacing.Xs, end = Spacing.L),
-            )
-        }
+        ProblemText(
+            problem = problem,
+            modifier = Modifier.padding(start = Spacing.L, top = Spacing.Xs, end = Spacing.L),
+        )
     }
 }
+
+/**
+ * The sheet field's line beneath, in the place and type of Spark's own supporting line: [problem]
+ * fading in and out at the start, the count at the end turning to the error colour with it. The count
+ * is silent to TalkBack, as on iOS; a name too long is read out as its problem.
+ */
+@Composable
+private fun SheetSupportingLine(problem: String?, count: Int) {
+    val countColor by animateColorAsState(
+        targetValue = if (problem != null) SparkTheme.colors.error else SparkTheme.colors.onSurface.dim1,
+        animationSpec = problemFade(),
+        label = "Name count colour",
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            // Spark's supporting line: at least 16 tall, its first baseline 16 below the field.
+            .heightIn(min = Spacing.L)
+            .paddingFromBaseline(top = Spacing.L),
+    ) {
+        ProblemText(problem = problem, modifier = Modifier.weight(1f))
+        Text(
+            text = "$count/${HabitRules.MAX_NAME_LENGTH}",
+            style = SparkTheme.typography.caption,
+            color = countColor,
+            modifier = Modifier
+                .padding(start = Spacing.S)
+                .clearAndSetSemantics { },
+        )
+    }
+}
+
+/**
+ * A name field's problem in the error colour, fading in and out over `QUICK_MS` (at once with
+ * animations off). Its line is laid out with or without a problem, holding the last one while it fades
+ * out, so nothing beneath the field moves as a problem comes and goes.
+ */
+@Composable
+private fun ProblemText(problem: String?, modifier: Modifier = Modifier) {
+    val held = remember { HeldText() }
+    if (problem != null) held.text = problem
+    val alpha by animateFloatAsState(
+        targetValue = if (problem != null) 1f else 0f,
+        animationSpec = problemFade(),
+        label = "Name problem fade",
+    )
+    Text(
+        text = held.text,
+        style = SparkTheme.typography.caption,
+        color = SparkTheme.colors.error,
+        modifier = modifier
+            .graphicsLayer { this.alpha = alpha }
+            .then(if (problem == null) Modifier.clearAndSetSemantics { } else Modifier),
+    )
+}
+
+/** The last problem shown, kept so a fading line still reads it; not state, since it never drives a draw of its own. */
+private class HeldText(var text: String = "")
+
+/** The problem's fade: `QUICK_MS`, linear, as the navigation fade; instant with animations off. */
+@Composable
+private fun <T> problemFade() =
+    tween<T>(durationMillis = if (animationsEnabled()) QUICK_MS else 0, easing = LinearEasing)
 
 @Composable
 private fun problemText(problem: NameProblem): String = when (problem) {
@@ -459,6 +537,7 @@ private fun problemText(problem: NameProblem): String = when (problem) {
 private val ReminderIcon = SparkIcon.Vector(Icons.Outlined.Alarm)
 
 private val REST_LINE = 1.dp
+
 private val FOCUSED_LINE = 2.dp
 
 /** What sizes the naming step's field: a full-length name of average lowercase letters. */

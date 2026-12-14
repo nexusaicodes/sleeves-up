@@ -1,9 +1,10 @@
 import Shared
 import SwiftUI
 
-/// The name field both the editor and the naming step use, with the rule's problem shown only once
-/// the name has been edited or a save attempted, so an empty field opens without an error. A
-/// refusal from the write is shown until the name is edited. `titled` draws it as the naming step's
+/// The name field both the editor and the naming step use. Its problem is
+/// `HabitRules.shownNameProblem`'s: a blank name only from an attempt to save until the next edit, so
+/// a field opened or emptied shows no error, and a name too long or taken as it is typed. A refusal
+/// from the write is shown until the name is edited. `titled` draws it as the naming step's
 /// field, Android's `TitleNameField`: the name centred at headline size on the page over a rule, a
 /// hairline in `outline` at rest, an emphasis-width ink line while focused, vermilion in error.
 /// Its placeholder is "Name your habit" in `inkMuted`, and it is as wide as the name limit's worth of
@@ -13,7 +14,8 @@ import SwiftUI
 struct HabitNameField: View {
 
     @Binding var name: String
-    @Binding var showProblem: Bool
+    /// Set by the caller's save; cleared by an edit.
+    @Binding var saveAttempted: Bool
     @Binding var refused: NameProblem?
     var placeholder = ""
     var titled = false
@@ -21,12 +23,17 @@ struct HabitNameField: View {
     let problemFor: (String) -> NameProblem?
 
     @FocusState private var focused: Bool
+    /// The last problem shown, kept so the line still reads it while it fades out.
+    @State private var heldProblem: NameProblem?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Read so the titled field's width follows a text size change.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var problem: NameProblem? { refused ?? problemFor(name) }
 
-    private var shownProblem: NameProblem? { showProblem ? problem : nil }
+    private var shownProblem: NameProblem? {
+        HabitRules.shared.shownNameProblem(problem: problem, saveAttempted: saveAttempted)
+    }
 
     var body: some View {
         if titled {
@@ -44,17 +51,38 @@ struct HabitNameField: View {
                 .accessibilityLabel(titled ? Text("Habit name") : Text("Name"))
                 .focused($focused)
                 .onChange(of: name) {
-                    showProblem = true
+                    saveAttempted = false
                     refused = nil
                 }
-            if let shownProblem {
-                Text(HabitText.problem(shownProblem))
+            if titled {
+                // Laid out with or without a problem, so the line's space is held and nothing
+                // beneath the field moves as a problem comes and goes.
+                Text(heldProblem.map(HabitText.problem) ?? " ")
                     .font(AppFont.bodySmall)
                     .foregroundStyle(Palette.vermilion)
-                    .padding(.horizontal, titled ? Spacing.l : 0)
+                    .padding(.horizontal, Spacing.l)
+                    .opacity(shownProblem == nil ? 0 : 1)
+                    .animation(problemFade, value: shownProblem)
+                    .accessibilityHidden(shownProblem == nil)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let shownProblem {
+                        Text(HabitText.problem(shownProblem))
+                            .font(AppFont.bodySmall)
+                            .foregroundStyle(Palette.vermilion)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(problemFade, value: shownProblem)
             }
         }
+        .onChange(of: shownProblem, initial: true) { _, now in
+            if let now { heldProblem = now }
+        }
     }
+
+    /// How a problem and the colours it brings come and go: over `quick`, at once under Reduce Motion.
+    private var problemFade: Animation? { reduceMotion ? nil : .quick }
 
     @ViewBuilder
     private var field: some View {
@@ -66,6 +94,7 @@ struct HabitNameField: View {
                 .padding(Spacing.l)
                 .overlay(alignment: .bottom) {
                     Rectangle().fill(ruleColor).frame(height: focused || shownProblem != nil ? 2 : 1)
+                        .animation(problemFade, value: shownProblem)
                 }
         } else {
             HStack(spacing: Spacing.s) {
@@ -76,6 +105,7 @@ struct HabitNameField: View {
                     .font(AppFont.bodySmall)
                     .monospacedDigit()
                     .foregroundStyle(shownProblem == nil ? Palette.inkMuted : Palette.vermilion)
+                    .animation(problemFade, value: shownProblem)
                     .accessibilityHidden(true)
             }
         }
@@ -120,7 +150,7 @@ struct HabitEditorView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
-    @State private var showProblem = false
+    @State private var saveAttempted = false
     @State private var refused: NameProblem?
     @State private var failure: String?
     @State private var reminderOn: Bool
@@ -159,7 +189,7 @@ struct HabitEditorView: View {
                 Section {
                     CyclingHabitExample { example in
                         HabitNameField(
-                            name: $name, showProblem: $showProblem, refused: $refused,
+                            name: $name, saveAttempted: $saveAttempted, refused: $refused,
                             placeholder: example.name, problemFor: problemFor
                         )
                     }
@@ -184,7 +214,10 @@ struct HabitEditorView: View {
                 .rowOnPaper()
             }
             .font(AppFont.bodyMedium)
-            .fitsSheetToContent()
+            // Full height from the start, as the system's own editors open: a sheet fitted to its
+            // content re-snaps once it has been measured, and resizes again when the keyboard rises
+            // under it.
+            .presentationDetents([.large])
             .screenBackground()
             .safeAreaInset(edge: .bottom) { actionRow }
             .navigationTitle(title)
@@ -234,7 +267,7 @@ struct HabitEditorView: View {
     }
 
     private func save() {
-        showProblem = true
+        saveAttempted = true
         guard refused == nil, problemFor(name) == nil, minuteProblem(reminderMinute) == nil else { return }
         switch onSave(name) {
         case .saved:

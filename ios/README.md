@@ -100,7 +100,7 @@ and the reasons for the defaults and file-timestamp reads.
   `Toast` and `.toast(_:)` the snackbar (the page's inverse at `Opacity.snackbar`, sliding down under the navigation bar), `MonthArrow` the month steppers' arrow (with
   `hiddenArrow` for Reports' all time), `EmptyState` the inline empty state (History's day slot,
   an empty Reports scope), `fitsSheetToContent()` a sheet opening at its content's height (the
-  switcher's and the editor's). `Habits/HabitExample` is the cycling habit example the naming
+  switcher's; the editor opens at full height, so the keyboard never resizes it). `Habits/HabitExample` is the cycling habit example the naming
   step's icon and the editor's placeholder share. `Spacing` and `Size` name the design system's spacing
   steps, role values and shared sizes, and `screenPadding()` is a scrolling screen's content padding;
   `Corner`, `Opacity` and `Motion` hold its shapes, alphas and timings. A text-size change while the app runs re-paints the bars already on screen
@@ -173,7 +173,7 @@ and the reasons for the defaults and file-timestamp reads.
   `TypingTimeline`, each under its glimpse (`WeekGlimpse`, `ReminderGlimpse`, `PresenceGlimpse`,
   the last drawing the gate's own `Brackets`), under a segmented `TourProgressBar` and Skip; it ends
   by itself and the naming step rises in. While the app is away the tour holds, the clip paused and
-  the typed page's `TypedClock` stopped, and continues where it was. The status bar is hidden over the clip, and with Reduce
+  the typed page's `TypedClock` stopped, and continues where it was. The clock runs while the page has landed and the scene is active, read in the view's body: a closure set at the first render would hold the scene phase from then, which on a device is still inactive. The status bar is hidden over the clip, and with Reduce
   Motion or VoiceOver the clip is left out and the lines stand still over Get started
   (`WelcomeTour`, `WelcomeTourTests`). **The clip is a placeholder** and is replaced before release. `SeenPrompts` keeps
   Android's `welcome_seen`, `notifications_asked` and `widget_page_seen` (`habits_swipe_hint_seen`

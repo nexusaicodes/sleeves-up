@@ -41,6 +41,14 @@ object HabitRules {
     }
 
     /**
+     * The [problem] a name field shows: a blank name only once a save has been attempted, since an
+     * emptied field is no mistake until the user tries to keep it; a name too long or already taken
+     * as soon as it is typed.
+     */
+    fun shownNameProblem(problem: NameProblem?, saveAttempted: Boolean): NameProblem? =
+        problem?.takeIf { it != NameProblem.BLANK || saveAttempted }
+
+    /**
      * The habit every screen shows: the one with the open session if there is one, otherwise the
      * stored selection, otherwise the first active habit.
      *

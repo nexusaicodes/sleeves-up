@@ -10,6 +10,9 @@ extension Animation {
     /// The design system's `expand`: a list or section opening and closing, 200ms, FastOutSlowIn.
     static var expand: Animation { .fastOutSlowIn(0.2) }
 
+    /// The design system's `quick`: 200ms, linear, as the navigation fade.
+    static var quick: Animation { .linear(duration: MotionCurve.quickMs / 1000) }
+
     /// The design system's `crossfade`: 400ms, FastOutSlowIn.
     static var crossfade: Animation { .fastOutSlowIn(0.4) }
 }
