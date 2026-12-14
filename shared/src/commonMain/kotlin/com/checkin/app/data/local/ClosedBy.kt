@@ -12,8 +12,10 @@ package com.checkin.app.data.local
  * against the export, and the string is also what a migration back-fills against. Rename the
  * constant if you must; never the value.
  *
- * The five are the app's five ways a session can end, and each has exactly one writer — see
- * the Android app's `CheckInRepository.checkOutAt`, which takes this with no default.
+ * The five are the app's five ways a session can end, and on a device each has exactly one writer —
+ * see the Android app's `CheckInRepository.checkOutAt`, which takes this with no default. A merged
+ * record can also carry [DAY_BOUNDARY] on a session another device left open past its midnight
+ * (`SyncMerge`): the close that device's own alarm would have made.
  */
 enum class ClosedBy(val storedValue: String) {
     /** The Check-In screen's own button. */

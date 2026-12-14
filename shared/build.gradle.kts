@@ -7,6 +7,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // module needs no Android plugin: nothing in it touches an Android API.
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 kotlin {
@@ -29,6 +30,8 @@ kotlin {
         commonMain.dependencies {
             // api, not implementation: ReportScope and MonthSteps take and return its types.
             api("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")
+            // The sync record's encoding, read and written only by this module (SyncCodec).
+            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

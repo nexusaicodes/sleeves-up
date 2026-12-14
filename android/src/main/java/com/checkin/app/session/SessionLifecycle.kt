@@ -232,7 +232,7 @@ class SessionLifecycle(
             nowMs = timeSource.nowMillis(),
         )
 
-        // The only writer of ClosedBy.DAY_BOUNDARY.
+        // The only writer of ClosedBy.DAY_BOUNDARY on this device; a merged record can carry one too.
         repository.checkOutAt(active.id, closeAt, ClosedBy.DAY_BOUNDARY)
             ?: return@withLock Outcome.AlreadyClosed
         alarms.cancelAll()
