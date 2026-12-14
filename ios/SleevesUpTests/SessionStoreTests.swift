@@ -1,3 +1,4 @@
+import GRDB
 import XCTest
 @testable import SleevesUp
 
@@ -43,6 +44,67 @@ final class SessionStoreTests: XCTestCase {
         // 17:30 UTC, but the 15th in Kolkata, where it was checked in.
         XCTAssertEqual(store.openSession?.dateKey, "2026-06-15")
         XCTAssertEqual(store.openSession?.habitId, RecordDatabase.seedHabitId)
+    }
+
+    private let v4 = try! NSRegularExpression(
+        pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    )
+
+    private func isV4(_ uuid: String) -> Bool {
+        v4.firstMatch(in: uuid, range: NSRange(uuid.startIndex..., in: uuid)) != nil
+    }
+
+    /// The uuid is the session's identity beyond this database: minted once, distinct, never rewritten.
+    func testEachCheckInMintsItsOwnLowercaseUuidAndCheckOutKeepsIt() throws {
+        nowMs = utcJun15At0900
+        let database = try RecordDatabase.openInMemory(nowMs: 0)
+        let store = SessionStore(
+            database: database,
+            zones: SessionZones(defaults: defaults),
+            now: { [unowned self] in Clock.date(ms: self.nowMs) },
+            zone: { [unowned self] in self.zone }
+        )
+
+        XCTAssertEqual(try store.checkIn(), .opened)
+        let first = try XCTUnwrap(store.openSession?.uuid)
+        nowMs += hour
+        XCTAssertNotNil(try store.checkOut())
+        XCTAssertEqual(try store.checkIn(), .opened)
+        let second = try XCTUnwrap(store.openSession?.uuid)
+
+        let stored = try database.read { try String.fetchAll($0, sql: "SELECT uuid FROM sessions ORDER BY id") }
+        XCTAssertEqual(stored, [first, second])
+        XCTAssertTrue(isV4(first), first)
+        XCTAssertTrue(isV4(second), second)
+        XCTAssertNotEqual(first, second)
+    }
+
+    /// A record from before v3 keeps every session, each given its own uuid, and the index then refuses
+    /// a second row with one already stored.
+    func testTheV3MigrationGivesEveryRecordedSessionItsOwnUuid() throws {
+        let database = try DatabaseQueue()
+        try RecordDatabase.migrator().migrate(database, upTo: "v2")
+        try database.write { db in
+            for start in [utcJun15At0900, utcJun15At0900 + hour, utcJun15At0900 + 2 * hour] {
+                try db.execute(
+                    sql: "INSERT INTO sessions (started_at, stopped_at, duration, date_key) VALUES (?, ?, 1000, '2026-06-15')",
+                    arguments: [start, start + 1000]
+                )
+            }
+        }
+
+        try RecordDatabase.migrator().migrate(database)
+
+        let uuids = try database.read { try String.fetchAll($0, sql: "SELECT uuid FROM sessions") }
+        XCTAssertEqual(uuids.count, 3)
+        XCTAssertEqual(Set(uuids).count, 3)
+        uuids.forEach { XCTAssertTrue(isV4($0), $0) }
+        XCTAssertThrowsError(try database.write { db in
+            try db.execute(
+                sql: "INSERT INTO sessions (started_at, date_key, uuid) VALUES (0, '2026-06-16', ?)",
+                arguments: [uuids[0]]
+            )
+        })
     }
 
     /// The row is written once the write returns; a re-read failing after it (the widget holding

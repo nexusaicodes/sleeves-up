@@ -118,7 +118,8 @@ final class SessionStore {
                     duration: nil,
                     dateKey: Clock.dateKey(nowDate, in: currentZone),
                     closedBy: nil,
-                    habitId: habitId
+                    habitId: habitId,
+                    uuid: UUID().uuidString.lowercased()
                 )
                 try row.insert(db)
                 if let id = row.id { zones.record(sessionId: id, zone: currentZone) }

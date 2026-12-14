@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -71,6 +72,23 @@ class CheckInRepositoryTest {
 
         assertEquals(2, dao.sessions.size)
         assertEquals(first.id + 1, second.id)
+    }
+
+    /** The uuid is the session's identity beyond this database: minted once, distinct, never rewritten. */
+    @Test
+    fun `each check-in mints its own lowercase v4 uuid and check-out keeps it`() = runBlocking {
+        val dao = FakeCheckInSessionDao()
+        val repo = CheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
+        val v4 = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+
+        val first = repo.open()
+        val closed = repo.checkOutAt(first.id, 2000L, ClosedBy.IN_APP)!!
+        val second = repo.open()
+
+        assertTrue(first.uuid, v4.matches(first.uuid))
+        assertTrue(second.uuid, v4.matches(second.uuid))
+        assertNotEquals(first.uuid, second.uuid)
+        assertEquals(first.uuid, closed.uuid)
     }
 
     @Test

@@ -50,13 +50,16 @@ class AppDatabaseSchemaTest {
             AppDatabase.CREATE_HABITS_UUID_INDEX,
             AppDatabase.CREATE_APP_STATE,
             AppDatabase.CREATE_SESSIONS_HABIT_INDEX,
+            AppDatabase.CREATE_SESSIONS_UUID_INDEX,
         ).forEach { sql -> assertTrue("not in the exported schema: $sql", sql in exported) }
     }
 
     @Test
-    fun `the column a migration adds is the one Room generates`() {
+    fun `every column a migration adds is the one Room generates`() {
         val sessions = exported.single { it.startsWith("CREATE TABLE IF NOT EXISTS `sessions`") }
-        val column = Regex(""", ${Regex.escape(AppDatabase.SESSIONS_HABIT_ID_COLUMN)}[,)]""")
-        assertTrue("not a column of the exported sessions table", column.containsMatchIn(sessions))
+        listOf(AppDatabase.SESSIONS_HABIT_ID_COLUMN, AppDatabase.SESSIONS_UUID_COLUMN).forEach { added ->
+            val column = Regex(""", ${Regex.escape(added)}[,)]""")
+            assertTrue("not a column of the exported sessions table: $added", column.containsMatchIn(sessions))
+        }
     }
 }

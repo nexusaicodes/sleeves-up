@@ -19,6 +19,7 @@ import kotlinx.datetime.toJavaLocalDate
 import kotlinx.datetime.toKotlinLocalDate
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 /**
  * What [CheckInRepository.checkIn] did. Sealed rather than "the open row", because there is one open
@@ -72,6 +73,7 @@ class CheckInRepository(private val dao: CheckInSessionDao, private val timeSour
             startedAt = timeSource.nowMillis(),
             dateKey = timeSource.today().format(dateFormatter),
             habitId = habitId,
+            uuid = UUID.randomUUID().toString(),
         )
         CheckInResult.Opened(session.copy(id = dao.insertSession(session)))
     }
