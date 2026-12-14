@@ -24,7 +24,8 @@ class SyncMergeTest {
         closedBy: ClosedBy? = null,
         zone: String = "UTC",
         dateKey: String = "2026-06-15",
-    ) = SyncSession(uuid, "habit", startedAt, dateKey, zone, stoppedAt, closedBy?.storedValue)
+        closedOn: String? = closedBy?.let { "device-b" },
+    ) = SyncSession(uuid, "habit", startedAt, dateKey, zone, "device-a", stoppedAt, closedBy?.storedValue, closedOn)
 
     private fun habit(name: String, editedAt: Long, editedBy: String = "device-a") =
         SyncHabit("habit", name, false, 0L, 540, 10, editedAt, editedBy)
@@ -77,6 +78,30 @@ class SyncMergeTest {
     }
 
     @Test
+    fun `the device that checked in holds the veto over a check-out elsewhere`() {
+        val elsewhere = session("s1", stoppedAt = utcJun15At0900 + hour, closedBy = ClosedBy.WIDGET)
+        val atOrigin =
+            session("s1", stoppedAt = utcJun15At0900 + 2 * hour, closedBy = ClosedBy.IN_APP, closedOn = "device-a")
+
+        assertEquals(
+            atOrigin,
+            SyncMerge.merge(SyncRecord(listOf(elsewhere)), SyncRecord(listOf(atOrigin))).session("s1"),
+        )
+    }
+
+    @Test
+    fun `a check-out someone made beats the day boundary even from the device that checked in`() {
+        val boundary =
+            session("s1", stoppedAt = utcJun16Midnight, closedBy = ClosedBy.DAY_BOUNDARY, closedOn = "device-a")
+        val checkedOut = session("s1", stoppedAt = utcJun16Midnight - hour, closedBy = ClosedBy.IN_APP)
+
+        assertEquals(
+            checkedOut,
+            SyncMerge.merge(SyncRecord(listOf(boundary)), SyncRecord(listOf(checkedOut))).session("s1"),
+        )
+    }
+
+    @Test
     fun `the later habit edit wins whole and the device id breaks a tie`() {
         val older = habit("Gym", editedAt = 1L)
         val newer = habit("Run", editedAt = 2L)
@@ -99,7 +124,10 @@ class SyncMergeTest {
 
         val merged = SyncMerge.merge(SyncRecord(listOf(earlier)), SyncRecord(listOf(later)))
 
-        assertEquals(earlier.copy(stoppedAt = later.startedAt, closedBy = "handover"), merged.session("s1"))
+        assertEquals(
+            earlier.copy(stoppedAt = later.startedAt, closedBy = "handover", closedOn = null),
+            merged.session("s1"),
+        )
         assertEquals(later, merged.session("s2"))
     }
 
@@ -165,7 +193,7 @@ class SyncMergeTest {
         assertEquals(
             listOf(
                 LocalChange.PutHabit(habit("Run", 2L)),
-                LocalChange.CloseSession("s1", utcJun15At0900 + hour, "handover"),
+                LocalChange.CloseSession("s1", utcJun15At0900 + hour, "handover", null),
                 LocalChange.InsertSession(session("s2", startedAt = utcJun15At0900 + hour)),
             ),
             changes,
@@ -179,7 +207,7 @@ class SyncMergeTest {
 
         val changes = SyncMerge.changesFor(local, SyncMerge.merge(local, incoming))
 
-        assertEquals(listOf(LocalChange.RestampClose("s1", utcJun15At0900 + hour, "widget")), changes)
+        assertEquals(listOf(LocalChange.RestampClose("s1", utcJun15At0900 + hour, "widget", "device-b")), changes)
     }
 
     @Test

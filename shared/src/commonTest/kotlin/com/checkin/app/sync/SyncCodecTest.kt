@@ -8,8 +8,8 @@ class SyncCodecTest {
 
     private val record = SyncRecord(
         sessions = listOf(
-            SyncSession("s1", "h1", 1_000L, "2026-06-15", "Asia/Kolkata"),
-            SyncSession("s2", "h1", 2_000L, "2026-06-15", "UTC", 3_000L, "in_app"),
+            SyncSession("s1", "h1", 1_000L, "2026-06-15", "Asia/Kolkata", "device-a"),
+            SyncSession("s2", "h1", 2_000L, "2026-06-15", "UTC", "device-a", 3_000L, "in_app", "device-b"),
         ),
         habits = listOf(SyncHabit("h1", null, false, 500L, 540, 10, 600L, "device-a")),
     )

@@ -28,8 +28,15 @@ data class SyncSession(
     val dateKey: String,
     /** The IANA id of the zone the session was checked in under, which fixes its midnight on every device. */
     val zone: String,
+    /**
+     * The id of the device that checked in. That device may close the session offline and its
+     * close outranks any other device's; every other device closes it only through the server.
+     */
+    val startedOn: String,
     val stoppedAt: Long? = null,
     val closedBy: String? = null,
+    /** The id of the device that closed it, or null for a close [SyncMerge] derived (the same on every device). */
+    val closedOn: String? = null,
 ) {
     val isOpen: Boolean get() = stoppedAt == null
 }

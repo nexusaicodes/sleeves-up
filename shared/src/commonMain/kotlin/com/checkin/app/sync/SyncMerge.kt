@@ -10,8 +10,10 @@ import kotlinx.datetime.TimeZone
  * reaches the same record, whatever order the facts arrived in and however often one arrives twice.
  *
  * - **Sessions are joined by uuid.** A closed session beats the open one, since a close never
- *   reopens. Between two closes of one session, a check-out someone made beats a [HANDOVER]
- *   these rules derived, and between two of a kind the earlier stop wins.
+ *   reopens. Two closes of one session mean two devices closed it while apart; the winner is, in
+ *   order: a gated check-out over [ClosedBy.DAY_BOUNDARY] over [HANDOVER]; then the close made on
+ *   the device that checked in ([SyncSession.startedOn], which may close offline and so holds the
+ *   veto); then the earlier stop. The losing device restamps its row ([LocalChange.RestampClose]).
  * - **Habits are joined by uuid**, the later edit winning whole ([SyncHabit.editedAt], then
  *   [SyncHabit.editedBy]).
  * - **Then at most one session stays open.** Two can meet only when a check-in was made with the
@@ -60,8 +62,8 @@ object SyncMerge {
             when {
                 held == null -> LocalChange.InsertSession(session)
                 held == session || stop == null || by == null -> null
-                held.isOpen -> LocalChange.CloseSession(session.uuid, stop, by)
-                else -> LocalChange.RestampClose(session.uuid, stop, by)
+                held.isOpen -> LocalChange.CloseSession(session.uuid, stop, by, session.closedOn)
+                else -> LocalChange.RestampClose(session.uuid, stop, by, session.closedOn)
             }
         }
         val habitChanges = merged.habits
@@ -80,14 +82,24 @@ object SyncMerge {
 
     /** Earliest first is preferred; every field takes part, so no two different copies tie. */
     private val sessionPreference = compareBy<SyncSession>(
-        { it.closedBy == HANDOVER },
+        { closeRank(it.closedBy) },
+        { it.closedOn != it.startedOn },
         { it.stoppedAt },
         { it.closedBy },
         { it.startedAt },
         { it.habitUuid },
         { it.dateKey },
         { it.zone },
+        { it.startedOn },
+        { it.closedOn },
     )
+
+    /** A gated check-out, then the day boundary nobody chose, then a handover these rules derived. */
+    private fun closeRank(closedBy: String?): Int = when (closedBy) {
+        HANDOVER -> 2
+        ClosedBy.DAY_BOUNDARY.storedValue -> 1
+        else -> 0
+    }
 
     /** Latest last; every field takes part, so no two different copies tie. */
     private val habitRecency = compareBy<SyncHabit>(
@@ -113,6 +125,7 @@ object SyncMerge {
         return earlier.copy(
             stoppedAt = (if (byMidnight) boundary else next.startedAt).coerceAtLeast(earlier.startedAt),
             closedBy = if (byMidnight) ClosedBy.DAY_BOUNDARY.storedValue else HANDOVER,
+            closedOn = null,
         )
     }
 
@@ -128,13 +141,15 @@ object SyncMerge {
         data class InsertSession(val session: SyncSession) : LocalChange
 
         /** This device's open session, closed elsewhere or handed over. */
-        data class CloseSession(val uuid: String, val stoppedAt: Long, val closedBy: String) : LocalChange
+        data class CloseSession(val uuid: String, val stoppedAt: Long, val closedBy: String, val closedOn: String?) :
+            LocalChange
 
         /**
          * A session this device closed one way that the merge closed another: both devices closed it
          * while apart. The only change to a closed row.
          */
-        data class RestampClose(val uuid: String, val stoppedAt: Long, val closedBy: String) : LocalChange
+        data class RestampClose(val uuid: String, val stoppedAt: Long, val closedBy: String, val closedOn: String?) :
+            LocalChange
 
         /** A habit this device lacks or holds an older edit of. */
         data class PutHabit(val habit: SyncHabit) : LocalChange
