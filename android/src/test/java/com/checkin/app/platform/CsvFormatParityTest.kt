@@ -29,7 +29,7 @@ class CsvFormatParityTest {
     fun restoreLocale() = Locale.setDefault(defaultLocale)
 
     private fun row(durationMs: Long, firstCheckIn: Long, lastCheckOut: Long, zone: ZoneId): List<String> {
-        val summary = DailyAggregate("2026-06-15", durationMs, 1, firstCheckIn, lastCheckOut, 0, 1, 0, 0, 0)
+        val summary = DailyAggregate("2026-06-15", durationMs, 1, firstCheckIn, lastCheckOut, 0, 1, 0, 0, 0, 0)
         return csvRow("2026-06-15", summary, zone.toKotlinTimeZone()).trimEnd('\n').split(",")
     }
 

@@ -168,9 +168,36 @@ class SessionLifecycle(
     /**
      * Closes the open session and cancels both alarms in one locked step, so a check-in landing in
      * between keeps its alarms. Cancels nothing if nothing was closed. Returns the closed row.
+     * Stamped now, or at [atMillis] when the sync server already holds this close at that instant.
      */
-    suspend fun close(closedBy: ClosedBy): CheckInSession? = lock.withLock {
-        repository.checkOut(closedBy)?.also {
+    suspend fun close(closedBy: ClosedBy, atMillis: Long? = null): CheckInSession? = lock.withLock {
+        val closed = if (atMillis == null) {
+            repository.checkOut(closedBy)
+        } else {
+            repository.getActiveSession()?.let { repository.checkOutAt(it.id, atMillis, closedBy) }
+        }
+        closed?.also {
+            alarms.cancelAll()
+            zones.clear()
+        }
+    }
+
+    /**
+     * Writes a session a synced record holds and this device does not. An open one gets [zone], the
+     * zone it was checked in under on its own device, so its midnight here is that device's; the
+     * caller then starts its timer and alarms ([SessionWatchdog.reviveIfNeeded]). Null when refused
+     * (`CheckInRepository.insertSynced`).
+     */
+    suspend fun adoptSynced(session: CheckInSession, zone: ZoneId): CheckInSession? = lock.withLock {
+        repository.insertSynced(session)?.also { if (it.stoppedAt == null) zones.record(it.id, zone) }
+    }
+
+    /**
+     * Closes the session [uuid] as a synced record says, cancelling both alarms with the write as
+     * [close] does. Returns the closed row; null when it was absent or already closed.
+     */
+    suspend fun closeSynced(uuid: String, atMillis: Long, closedBy: ClosedBy): CheckInSession? = lock.withLock {
+        repository.closeSynced(uuid, atMillis, closedBy)?.also {
             alarms.cancelAll()
             zones.clear()
         }

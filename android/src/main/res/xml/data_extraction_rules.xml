@@ -8,7 +8,7 @@
   (`session_zone_prefs`, keyed by its row id). The record, its habits and everything keyed on them
   restore together, so nothing arrives naming a habit or session that is not there.
 
-  The app itself sends nothing: it holds no network permission. The backup is Android's, to the
+  The app itself sends nothing to a backup; its one network use is paid sync, to its own server. The backup is Android's, to the
   user's own Google account, only when they have backup on, and end-to-end encrypted with the screen
   lock where one is set. `android:restoreAnyVersion` is left at its default (false), so a backup from
   a newer version code is never restored onto an older build, and a restored `_app` is never newer
@@ -40,12 +40,24 @@
           more; the naming step is read from the habits table, so restored habits skip it.
         -->
         <exclude domain="sharedpref" path="prompt_prefs.xml" />
+        <!--
+          `sync.db` (paid sync) names this install: its device id is what lets the other devices tell
+          its check-ins from theirs, and its sealed secrets open only under this install's Keystore
+          key. Copied anywhere it would make two installs one device, so it never travels; a
+          restored or transferred install signs in again and the server's copy fills it back in.
+        -->
+        <exclude domain="database" path="sync.db" />
+        <exclude domain="database" path="sync.db-wal" />
+        <exclude domain="database" path="sync.db-shm" />
     </cloud-backup>
     <device-transfer>
         <!--
-          Included by default, and correctly so: a direct device-to-device transfer moves the files
-          and the permission grants together, so both the record and the prompts already answered
-          land beside what they describe.
+          Everything else is included by default, and correctly so: a direct device-to-device
+          transfer moves the files and the permission grants together, so both the record and the
+          prompts already answered land beside what they describe. `sync.db` stays behind, as above.
         -->
+        <exclude domain="database" path="sync.db" />
+        <exclude domain="database" path="sync.db-wal" />
+        <exclude domain="database" path="sync.db-shm" />
     </device-transfer>
 </data-extraction-rules>

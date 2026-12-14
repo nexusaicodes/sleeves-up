@@ -61,7 +61,7 @@ class SyncMergeTest {
 
     @Test
     fun `a check-out someone made beats a handover even when the handover is earlier`() {
-        val handedOver = session("s1", stoppedAt = utcJun15At0900 + hour).copy(closedBy = SyncMerge.HANDOVER)
+        val handedOver = session("s1", stoppedAt = utcJun15At0900 + hour).copy(closedBy = ClosedBy.HANDOVER.storedValue)
         val checkedOut = session("s1", stoppedAt = utcJun15At0900 + 2 * hour, closedBy = ClosedBy.IN_APP)
 
         val merged = SyncMerge.merge(SyncRecord(listOf(handedOver)), SyncRecord(listOf(checkedOut)))

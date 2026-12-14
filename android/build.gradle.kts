@@ -36,6 +36,11 @@ android {
         versionCode = (project.findProperty("VERSION_CODE") as String? ?: "1").toInt()
         versionName = project.findProperty("VERSION_NAME") as String? ?: "1.0"
 
+        // The sync server, set per build with -PSYNC_BASE_URL=https://… (or in a git-ignored
+        // gradle.properties). Empty leaves sync off: Settings offers no Sync row and nothing calls out.
+        val syncBaseUrl = project.findProperty("SYNC_BASE_URL") as String? ?: ""
+        buildConfigField("String", "SYNC_BASE_URL", "\"$syncBaseUrl\"")
+
         // AGP template residue: there is no androidTest source set, so nothing runs this. Kept
         // as the declaration a future instrumentation set would need, and harmless until then —
         // adding one also means adding the androidx.test dependency that puts this class on a
@@ -196,6 +201,9 @@ dependencies {
     // listed in OpenSourceLibraries. Not the -ktx artifact, whose old fragment/coroutines floors and
     // Flow wrapper this needs none of.
     implementation("com.google.android.play:app-update:2.1.0")
+    // Play Billing: the one-time sync purchase. Proprietary terms, listed in OpenSourceLibraries;
+    // declares com.android.vending.BILLING, allowed in merged-manifest-allowlist.txt.
+    implementation("com.android.billingclient:billing:9.2.1")
 
     // Floors for libraries that arrive only transitively, at the versions the Spark design system
     // (com.adevinta.spark 4.2.1) resolves them to, so adopting it adds artifacts without moving any

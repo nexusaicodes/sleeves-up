@@ -5,4 +5,7 @@
          two cannot describe different policies. -->
     <exclude domain="sharedpref" path="checkin_timer_prefs.xml" />
     <exclude domain="sharedpref" path="prompt_prefs.xml" />
+    <exclude domain="database" path="sync.db" />
+    <exclude domain="database" path="sync.db-wal" />
+    <exclude domain="database" path="sync.db-shm" />
 </full-backup-content>

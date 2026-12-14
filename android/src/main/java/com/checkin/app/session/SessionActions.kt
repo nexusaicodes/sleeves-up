@@ -23,6 +23,8 @@ import kotlinx.coroutines.launch
  * other habit's re-rings, and a check-out releases them, so the alarm is moved off a wake it no
  * longer needs and onto the one it now does.
  */
+// Each parameter is its own seam, stood up separately by the tests.
+@Suppress("LongParameterList")
 class SessionActions(
     private val repository: CheckInRepository,
     private val serviceController: ServiceController,
@@ -33,6 +35,8 @@ class SessionActions(
     private val scope: CoroutineScope,
     /** Called with the row a person closed, for the celebration. */
     private val onCheckedOut: suspend (CheckInSession) -> Unit,
+    /** Asked before each write while sync is on; [SessionSync.Off] answers yes at once. */
+    private val sync: SessionSync = SessionSync.Off,
 ) {
 
     /** Starts a session for [habitId] in the background; see [open]. */
@@ -53,7 +57,7 @@ class SessionActions(
      * is left alone: re-arming would reset its reminder count.
      */
     suspend fun open(habitId: Long): CheckInResult {
-        val result = repository.checkIn(habitId)
+        val result = write(habitId)
         if (result !is CheckInResult.Opened) return result
         val session = result.session
         serviceController.startTimer(session.id, session.startedAt)
@@ -67,10 +71,24 @@ class SessionActions(
         return result
     }
 
+    /** The check-in's write, asking sync first unless a session is already open here (then refused below). */
+    private suspend fun write(habitId: Long): CheckInResult {
+        if (repository.getActiveSession() != null) return repository.checkIn(habitId)
+        val uuid = sync.beforeCheckIn() ?: return CheckInResult.OpenElsewhere
+        return repository.checkIn(habitId, uuid).also { sync.afterCheckIn(uuid, opened = it is CheckInResult.Opened) }
+    }
+
     /** Closes the open session and returns it; null when nothing was open or another closer won. */
     suspend fun close(closedBy: ClosedBy): CheckInSession? {
+        val open = repository.getActiveSession() ?: return null
+        val atMillis = when (val permit = sync.beforeCheckOut(open, closedBy)) {
+            SessionSync.CheckOutPermit.Now -> null
+            is SessionSync.CheckOutPermit.At -> permit.atMillis
+            SessionSync.CheckOutPermit.Refused -> return null
+        }
         // The runner cancels the alarms with the write; `stop()` is a no-op on a dead service.
-        val closed = lifecycle.close(closedBy) ?: return null
+        val closed = lifecycle.close(closedBy, atMillis) ?: return null
+        sync.afterCheckOut(closed)
         serviceController.stop()
         // Releases the hold this session put on other habits' re-rings. Before the celebration, which
         // can throw, so a failed celebration cannot leave the hold in place.

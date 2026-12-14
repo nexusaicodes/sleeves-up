@@ -39,6 +39,12 @@ class FakeHabitDao(seedName: String? = "Seed") : HabitDao {
         store.value = store.value.map { if (it.id == id) it.copy(name = name) else it }
     }
 
+    override suspend fun allHabits(): List<Habit> = store.value.sortedBy { it.id }
+
+    override suspend fun putSynced(id: Long, name: String?, archived: Boolean) {
+        store.value = store.value.map { if (it.id == id) it.copy(name = name, archived = archived) else it }
+    }
+
     override suspend fun setArchived(id: Long, archived: Boolean) {
         check(!failArchiveWrites) { "write failed" }
         store.value = store.value.map { if (it.id == id) it.copy(archived = archived) else it }
