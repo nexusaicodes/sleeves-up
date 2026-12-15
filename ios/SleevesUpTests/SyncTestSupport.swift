@@ -15,6 +15,8 @@ final class FakeSyncServer: SyncAPI, @unchecked Sendable {
     /// Refuses every call as `signed_out`, as a revoked token is.
     var revoked = false
     var leaseRequests = 0
+    /// A push is stored but its answer never arrives, as with a reply lost to a timeout.
+    var pushAnswersLost = false
     var entitled = true
     var batches: [Data] = []
     var lease: SessionLease?
@@ -62,7 +64,11 @@ final class FakeSyncServer: SyncAPI, @unchecked Sendable {
     }
 
     func push(token: String, sealed: Data) async -> APIResult<Int64> {
-        answer {
+        if pushAnswersLost, reachable {
+            batches.append(sealed)
+            return .unreachable
+        }
+        return answer {
             batches.append(sealed)
             return Int64(batches.count)
         }

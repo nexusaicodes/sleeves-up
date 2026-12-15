@@ -186,4 +186,15 @@ class SyncSessionsTest {
         val uuid = rig.sessions.beforeCheckIn()
         assertEquals(uuid, rig.store.leasedSession())
     }
+
+    @Test
+    fun `a close that reached the server unanswered is not refused`() = runTest(UnconfinedTestDispatcher()) {
+        val rig = Rig(this, server, nine)
+        val theirs = SyncSession("theirs", "habit", nine - 10, "2026-06-15", "UTC", startedOn = "a")
+        rig.syncDao.putSessions(listOf(SyncedSession.of(theirs)))
+        val open = CheckInSession(startedAt = nine - 10, dateKey = "2026-06-15", habitId = 1, uuid = "theirs")
+        server.pushAnswersLost = true
+
+        assertEquals(CheckOutPermit.At(nine), rig.sessions.beforeCheckOut(open, ClosedBy.IN_APP))
+    }
 }

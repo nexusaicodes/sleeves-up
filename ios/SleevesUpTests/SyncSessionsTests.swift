@@ -124,6 +124,20 @@ final class SyncSessionsTests: XCTestCase {
         XCTAssertFalse(try device.store.isOn())
     }
 
+    func testACloseThatReachedTheServerUnansweredIsNotRefused() async throws {
+        let (device, sync) = try rig()
+        let open = try device.checkIn()
+        let theirs = SyncSession(
+            uuid: open.uuid, habitUuid: try device.habitUuid(), startedAt: open.startedAt, dateKey: open.dateKey,
+            zone: "UTC", startedOn: "a", stoppedAt: nil, closedBy: nil, closedOn: nil
+        )
+        try device.store.saveSynced(SyncRecord(sessions: [theirs], habits: []), cursor: 0)
+        server.pushAnswersLost = true
+
+        let permit = await sync.beforeCheckOut(open, closedBy: .inApp)
+        XCTAssertEqual(permit, .at(nine))
+    }
+
     func testAGrantedCheckInIsRememberedAsLeased() async throws {
         let (device, sync) = try rig()
         let uuid = await sync.beforeCheckIn()

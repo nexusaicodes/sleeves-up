@@ -401,4 +401,39 @@ class SyncDevicesTest {
         assertEquals(SyncRunner.Outcome.Unreachable, b.runner.join())
         assertEquals(listOf("b-seed"), b.habitDao.habits.map { it.uuid })
     }
+
+    @Test
+    fun `a long history pushes in batches the server takes and arrives whole`() = runTest {
+        val a = Device("a", nine)
+        val b = Device("b", nine)
+        repeat(1_500) { i ->
+            val s = a.checkIn()
+            a.repo.checkOutAt(s.id, nine + i + 1, ClosedBy.IN_APP)
+        }
+        a.turnOn()
+        b.turnOn()
+        assertEquals(SyncRunner.Outcome.Synced, a.runner.sync())
+        assertTrue(server.batches.size > 1)
+        // Sealing adds a 12-byte nonce and a 16-byte tag.
+        assertTrue(server.batches.all { it.size <= SyncCodec.MAX_BATCH_BYTES + 28 })
+
+        b.runner.sync()
+        assertEquals(1_500, b.sessionDao.sessions.size)
+    }
+
+    @Test
+    fun `turning sync off releases this device's lease and signs out`() = runTest {
+        val a = Device("a", nine)
+        a.turnOn()
+        val s = a.checkIn()
+        a.runner.sync()
+        assertEquals(s.uuid, server.lease?.sessionUuid)
+
+        a.runner.turnOff()
+
+        assertNull(server.lease)
+        assertFalse(a.store.isOn())
+        assertNull(a.store.token())
+        assertEquals(s.uuid, a.sessionDao.sessions.single().uuid)
+    }
 }

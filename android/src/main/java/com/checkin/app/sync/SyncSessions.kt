@@ -95,9 +95,12 @@ class SyncSessions(
         if (known == null || known.startedOn == deviceId) return CheckOutPermit.Now
         val atMillis = timeSource.nowMillis()
         val closed = known.copy(stoppedAt = atMillis, closedBy = closedBy.storedValue, closedOn = deviceId)
-        val pushed = withTimeoutOrNull(SERVER_WAIT_MS) { runner.pushNow(SyncRecord(sessions = listOf(closed))) } == true
+        val answered = withTimeoutOrNull(SERVER_WAIT_MS) { runner.pushNow(SyncRecord(sessions = listOf(closed))) }
         // The server revoked this device's token: sync is off, and the record here is all there is.
-        if (!pushed && !store.isOn()) return CheckOutPermit.Now
+        if (answered != true && !store.isOn()) return CheckOutPermit.Now
+        // A push with no answer may have landed all the same, and the next round would then close the
+        // session after the user was told it could not be. Ask once before refusing.
+        val pushed = answered == true || withTimeoutOrNull(SERVER_WAIT_MS) { runner.serverHolds(closed) } == true
         return when (SessionLeases.checkOutRoute(known, deviceId, serverReachable = pushed)) {
             CheckOutRoute.LOCAL -> CheckOutPermit.Now
             CheckOutRoute.THROUGH_SERVER -> CheckOutPermit.At(atMillis)

@@ -309,4 +309,35 @@ final class SyncDevicesTests: XCTestCase {
         XCTAssertEqual(joined, .unreachable)
         XCTAssertEqual(try b.habitUuids(), [seed])
     }
+
+    func testALongHistoryPushesInBatchesTheServerTakesAndArrivesWhole() async throws {
+        let a = try device("a", at: nine)
+        for index in 0..<1_500 {
+            _ = try a.checkIn()
+            try a.sessions.checkOut(closedBy: .inApp, at: nine + Int64(index) + 1)
+        }
+        let round = await a.runner.sync()
+        XCTAssertEqual(round, .synced)
+        XCTAssertGreaterThan(server.batches.count, 1)
+        // Sealing adds a 12-byte nonce and a 16-byte tag.
+        XCTAssertTrue(server.batches.allSatisfy { $0.count <= Int(SyncCodec.shared.MAX_BATCH_BYTES) + 28 })
+
+        let b = try device("b", at: nine)
+        await b.runner.sync()
+        XCTAssertEqual(try b.sessions.allSessions().count, 1_500)
+    }
+
+    func testTurningSyncOffReleasesThisDevicesLeaseAndSignsOut() async throws {
+        let a = try device("a", at: nine)
+        let s = try a.checkIn()
+        await a.runner.sync()
+        XCTAssertEqual(server.lease?.sessionUuid, s.uuid)
+
+        await a.runner.turnOff()
+
+        XCTAssertNil(server.lease)
+        XCTAssertFalse(try a.store.isOn())
+        XCTAssertNil(a.store.token)
+        XCTAssertEqual(try a.sessions.allSessions().map(\.uuid), [s.uuid])
+    }
 }

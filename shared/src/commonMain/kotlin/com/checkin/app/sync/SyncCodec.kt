@@ -26,7 +26,53 @@ object SyncCodec {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * The most UTF-8 bytes one batch's [encode] may hold. Sealed (`RecordCipher`, 28 bytes more) and
+     * base64'd (a third more) inside the push's JSON, it stays under the 256 KiB request body the
+     * server accepts (`docs/sync-api.md`).
+     */
+    const val MAX_BATCH_BYTES = 160 * 1024
+
     fun encode(record: SyncRecord): String = json.encodeToString(Envelope.serializer(), Envelope(FORMAT, record))
+
+    /**
+     * [record] split into batches whose [encode] stays within [MAX_BATCH_BYTES]: a device's first
+     * push is its whole history. Habits come first, so a device reading the batches in order meets
+     * each session's habit before the session. A merge is order-free, so any split reads the same.
+     */
+    fun batches(record: SyncRecord): List<SyncRecord> {
+        val batches = mutableListOf<SyncRecord>()
+        val habits = mutableListOf<SyncHabit>()
+        val sessions = mutableListOf<SyncSession>()
+        val emptySize = sizeOf(encode(SyncRecord()))
+        var size = emptySize
+
+        fun closeBatch() {
+            if (habits.isEmpty() && sessions.isEmpty()) return
+            batches += SyncRecord(sessions.toList(), habits.toList())
+            habits.clear()
+            sessions.clear()
+            size = emptySize
+        }
+
+        fun makeRoom(rowSize: Int) {
+            if (size + rowSize > MAX_BATCH_BYTES) closeBatch()
+            size += rowSize
+        }
+        record.habits.forEach {
+            makeRoom(sizeOf(json.encodeToString(SyncHabit.serializer(), it)))
+            habits += it
+        }
+        record.sessions.forEach {
+            makeRoom(sizeOf(json.encodeToString(SyncSession.serializer(), it)))
+            sessions += it
+        }
+        closeBatch()
+        return batches
+    }
+
+    /** A row's bytes, with the comma that separates it from the next. */
+    private fun sizeOf(text: String): Int = text.encodeToByteArray().size + 1
 
     fun decode(text: String): Decoded = try {
         val format = json.parseToJsonElement(text).jsonObject["format"]?.jsonPrimitive?.intOrNull

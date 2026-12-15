@@ -32,8 +32,6 @@ final class SyncModel {
     @ObservationIgnored private let store: SyncStore
     @ObservationIgnored private let runner: SyncRunner
     @ObservationIgnored private let purchases: SyncPurchases
-    /// Held until the user confirms it is saved; the record key is written only then.
-    @ObservationIgnored private var newKey: Data?
 
     init(api: SyncAPI, store: SyncStore, runner: SyncRunner, purchases: SyncPurchases) {
         self.api = api
@@ -107,13 +105,13 @@ final class SyncModel {
 
     func confirmKeySaved() async {
         await step {
-            guard let key = self.newKey else { return }
+            guard let key = self.store.pendingRecordKey else { return }
             // Another device may have set up the account since sign-in, with a key of its own; two
             // keys would split the record. Its key is then the one to type.
             switch await self.runner.accountHasRecord() {
             case false?: break
             case true?:
-                self.newKey = nil
+                self.store.clearPendingRecordKey()
                 try await self.move(SetupEventRecordFound.shared)
                 return
             case nil:
@@ -121,7 +119,7 @@ final class SyncModel {
                 return
             }
             self.store.setRecordKey(key)
-            self.newKey = nil
+            self.store.clearPendingRecordKey()
             try await self.move(SetupEventKeySaved.shared)
             await self.runner.sync()
         }
@@ -168,17 +166,17 @@ final class SyncModel {
         }
     }
 
-    /// Leaves the flow, or turns sync off: signs out and forgets the account here. The record stays.
+    /// Leaves the flow, or turns sync off: releases this device's lease and signs out
+    /// (`SyncRunner.turnOff`), forgetting the account here. The record stays.
     func turnOff() async {
         await step {
-            if let token = self.store.token { _ = await self.api.signOut(token: token) }
+            await self.runner.turnOff()
             try self.signOutHere()
         }
     }
 
     private func signOutHere() throws {
         try store.signOut()
-        newKey = nil
         progress = SetupProgress(step: .email, email: nil, accountHasRecord: false)
         price = nil
         recoveryKey = nil
@@ -218,8 +216,9 @@ final class SyncModel {
         case .purchase:
             price = await purchases.price()
         case .createKey:
-            let key = newKey ?? RecordCipher.newKey()
-            newKey = key
+            // Kept in the Keychain until confirmed, so coming back to this step shows the same key.
+            let key = store.pendingRecordKey ?? RecordCipher.newKey()
+            store.setPendingRecordKey(key)
             recoveryKey = RecordCipher.recoveryKey(of: key)
         case .mergePreview:
             preview = await runner.preview()

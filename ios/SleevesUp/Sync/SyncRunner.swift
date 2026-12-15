@@ -113,11 +113,13 @@ final class SyncRunner {
             if applied.anything { onApplied(applied) }
             try store.saveSynced(serverKnown, cursor: pulled.cursor)
 
+            // In batches no larger than the server takes, each saved as the server's copy once it
+            // lands, so a round cut short resumes after the last one.
             let outgoing = SyncRows.shared.changedSince(serverKnown: serverKnown, merged: merged)
-            if !SyncRows.shared.isEmpty(record: outgoing) {
-                let sealed = try RecordCipher.seal(Data(SyncCodec.shared.encode(record: outgoing).utf8), key: key)
+            for batch in SyncCodec.shared.batches(record: outgoing) {
+                let sealed = try RecordCipher.seal(Data(SyncCodec.shared.encode(record: batch).utf8), key: key)
                 switch await api.push(token: token, sealed: sealed) {
-                case .ok: try store.saveSynced(outgoing, cursor: pulled.cursor)
+                case .ok: try store.saveSynced(batch, cursor: pulled.cursor)
                 case .unreachable: return .unreachable
                 case let .refused(error): return Self.refusal(error)
                 }
@@ -149,6 +151,39 @@ final class SyncRunner {
     private func signedOutOn(_ outcome: Outcome) -> Outcome {
         if outcome == .signedOut { try? store.signOut() }
         return outcome
+    }
+
+    /// Whether the server already holds `close`, for a `pushNow` whose answer never came: the push
+    /// may have landed all the same. False when it does not, or cannot be asked.
+    func serverHolds(_ close: SyncSession) async -> Bool {
+        guard (try? store.isOn()) == true, let token = store.token, let key = store.recordKey,
+              let cursor = try? store.cursor(),
+              case let .done(record, _) = await pull(token: token, key: key, from: cursor)
+        else { return false }
+        return record.sessions.contains(close)
+    }
+
+    /// Turns sync off here, as Android's `SyncRunner.turnOff`: after any round in flight, a last
+    /// round pushes any close still owed, the lease this device holds is released, so the account's
+    /// other devices may check in, then the device signs out and forgets the account. The record
+    /// here stays. Every step is best effort; the sign-out happens regardless.
+    func turnOff() async {
+        let previous = tail
+        let next = Task { () -> Outcome in
+            _ = await previous?.value
+            let token = store.token
+            if let token, (try? store.isOn()) == true {
+                _ = await round()
+                if let leased = try? store.leasedSession() {
+                    _ = await api.releaseLease(token: token, sessionUuid: leased)
+                }
+            }
+            if let token { _ = await api.signOut(token: token) }
+            try? store.signOut()
+            return .off
+        }
+        tail = next
+        _ = await next.value
     }
 
     /// Whether the account holds a record yet, asked again before a first device keeps a new key:

@@ -29,6 +29,9 @@ final class SyncStore {
     private enum Secret {
         static let token = "token"
         static let recordKey = "record_key"
+        /// The record key shown on the create-key step until the user confirms it saved: leaving
+        /// the screen or the app ending must show the same key again, never a new one.
+        static let pendingRecordKey = "pending_record_key"
     }
 
     init(database: DatabaseQueue, secrets: SyncSecrets) throws {
@@ -37,6 +40,7 @@ final class SyncStore {
         if try meta(Meta.deviceId) == nil {
             secrets.remove(Secret.token)
             secrets.remove(Secret.recordKey)
+        secrets.remove(Secret.pendingRecordKey)
             try putMeta(Meta.deviceId, UUID().uuidString.lowercased())
         }
     }
@@ -98,6 +102,13 @@ final class SyncStore {
     var recordKey: Data? { secrets.get(Secret.recordKey) }
 
     func setRecordKey(_ key: Data) { secrets.set(key, for: Secret.recordKey) }
+
+    /// The new record key the setup flow shows until the user confirms it saved.
+    var pendingRecordKey: Data? { secrets.get(Secret.pendingRecordKey) }
+
+    func setPendingRecordKey(_ key: Data) { secrets.set(key, for: Secret.pendingRecordKey) }
+
+    func clearPendingRecordKey() { secrets.remove(Secret.pendingRecordKey) }
 
     /// Whether sync is on: setup finished, signed in, with the record key.
     func isOn() throws -> Bool {

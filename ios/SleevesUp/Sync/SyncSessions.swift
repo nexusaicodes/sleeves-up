@@ -74,9 +74,13 @@ final class SyncSessions: SessionSync {
             zone: known.zone(), startedOn: known.startedOn, stoppedAt: KotlinLong(value: atMs),
             closedBy: closedBy.storedValue, closedOn: deviceId
         )
-        let pushed = await bounded { await self.runner.pushNow(SyncRecord(sessions: [closed], habits: [])) } ?? false
+        let answered = await bounded { await self.runner.pushNow(SyncRecord(sessions: [closed], habits: [])) } ?? false
         // The server revoked this device's token: sync is off, and the record here is all there is.
-        if !pushed, (try? store.isOn()) != true { return .now }
+        if !answered, (try? store.isOn()) != true { return .now }
+        // A push with no answer may have landed all the same, and the next round would then close the
+        // session after the user was told it could not be. Ask once before refusing.
+        var pushed = answered
+        if !pushed { pushed = await bounded { await self.runner.serverHolds(closed) } ?? false }
         switch SessionLeases.shared.checkOutRoute(session: known, deviceId: deviceId, serverReachable: pushed) {
         case .local: return .now
         case .throughServer: return .at(atMs)

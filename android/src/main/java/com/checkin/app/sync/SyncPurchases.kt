@@ -17,6 +17,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.atomic.AtomicBoolean
@@ -184,6 +185,11 @@ class PurchaseSettler(
 ) {
     private val listening = AtomicBoolean(false)
 
+    private val _settled = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Each purchase settled here, for a setup flow waiting on the purchase step. */
+    val settled: SharedFlow<Unit> = _settled
+
     /** In the background: settles any purchase not yet acknowledged, and from now on each that completes. */
     fun settleSoon() {
         if (listening.compareAndSet(false, true)) {
@@ -204,6 +210,7 @@ class PurchaseSettler(
         val verified = api.verifyPurchase(token, SyncPurchases.PRODUCT_ID, purchaseToken)
         if ((verified as? ApiResult.Ok)?.value != true) return false
         purchases.acknowledge(purchaseToken)
+        _settled.tryEmit(Unit)
         return true
     }
 

@@ -46,6 +46,13 @@ class SyncStore(private val dao: SyncDao, private val box: SecretBox) {
 
     suspend fun setRecordKey(key: ByteArray) = dao.putMeta(SyncMeta(SyncMeta.RECORD_KEY, box.seal(key)))
 
+    /** The new record key the setup flow shows until the user confirms it saved ([SyncMeta.PENDING_RECORD_KEY]). */
+    suspend fun pendingRecordKey(): ByteArray? = dao.meta(SyncMeta.PENDING_RECORD_KEY)?.let(box::open)
+
+    suspend fun setPendingRecordKey(key: ByteArray) = dao.putMeta(SyncMeta(SyncMeta.PENDING_RECORD_KEY, box.seal(key)))
+
+    suspend fun clearPendingRecordKey() = dao.deleteMeta(SyncMeta.PENDING_RECORD_KEY)
+
     suspend fun cursor(): Long = dao.meta(SyncMeta.CURSOR)?.toLongOrNull() ?: 0L
 
     /** The record as the server last held it for this device. */

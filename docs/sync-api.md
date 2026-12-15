@@ -39,7 +39,7 @@ The error codes the client acts on:
 | `POST /v1/purchase` | `{store: "play"\|"app_store", productId, proof}` | `{entitled}` | `proof` is Play's purchase token or the App Store's signed transaction. Verify it with the store (Play Developer API, App Store Server API) and check that it is tied to this account: Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `accountId`. Acknowledging on the server is allowed; the Android client acknowledges too, and the iOS client finishes the transaction once the server has it. |
 | `GET /v1/entitlement` | — | `{entitled}` | Used by "Restore purchase". |
 | `GET /v1/batches?after=N` | — | `{batches: [{seq, sealed}], more}` | Batches with `seq > N`, oldest first. `sealed` is base64. `seq` is strictly increasing per account. `more` is set when the page stopped short of the end. Needs the entitlement. |
-| `POST /v1/batches` | `{sealed}` | `{seq}` | Appends one batch. Needs the entitlement. Bound the body size. |
+| `POST /v1/batches` | `{sealed}` | `{seq}` | Appends one batch. Needs the entitlement. Accept a body up to 256 KiB: a client splits a larger push (a device's first is its whole history) into batches whose plaintext stays within `SyncCodec.MAX_BATCH_BYTES` (160 KiB), which sealed and base64'd fits. |
 | `POST /v1/lease` | `{lease: {sessionUuid, holder, expiresAt}, replacing}` | `{granted, held}` | See [Leases](#leases). |
 | `DELETE /v1/lease/{sessionUuid}` | — | 2xx | Releases the lease if it names that session; anything else is a no-op. |
 | `PUT /v1/push-token` | `{platform: "apns", token}` | 2xx | Stores where to ping this device (the signed-in device id): its APNs device token, as hex. Replaces the device's earlier one. |
@@ -57,7 +57,8 @@ The lease is how the server keeps one session open across all of an account's de
   - the held lease's `sessionUuid` equals the request's `replacing`. The client sends `replacing` only for a session its own record shows closed, which happens when a release was lost.
 - **When to refuse.** Otherwise answer `{granted: false, held: <the live lease>}`. The client then refuses the check-in and tells the user to check out on the other device.
 - **No answer is not a refusal.** A check-in with the server unreachable goes ahead, and the device's first round that reaches the server then asks the lease for that session. If two devices both check in that way, the merge closes the earlier session at the later one's start (`ClosedBy.HANDOVER`).
-- **Check-out.** Only the device that checked in may check out while the server is unreachable. Any other device first pushes its close as a batch, then releases the lease.
+- **Check-out.** Only the device that checked in may check out while the server is unreachable. Any other device first pushes its close as a batch, then releases the lease. A push whose answer is lost may have landed, so before refusing, that device pulls once to see whether the server holds its close.
+- **Turning sync off.** The device runs a last round, releases the lease it holds, then calls `POST /v1/sign-out`. A token revoked server-side gets no such chance, so its lease ends only at its expiry.
 
 ## Pings
 

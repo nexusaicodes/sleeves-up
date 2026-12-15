@@ -70,8 +70,14 @@ class SyncViewModel(
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
-    /** Held until the user confirms it is saved; the record key is written only then. */
-    private var newKey: ByteArray? = null
+    init {
+        // A slow payment settled in the background while the flow waits on the purchase step.
+        viewModelScope.launch {
+            settler.settled.collect {
+                launchStep { if (_uiState.value.progress.step == SetupStep.PURCHASE) move(SetupEvent.Entitled) }
+            }
+        }
+    }
 
     fun onResumed() = launchStep {
         val progress = store.progress()
@@ -125,13 +131,13 @@ class SyncViewModel(
     }
 
     fun confirmKeySaved() = launchStep {
-        val key = newKey ?: return@launchStep
+        val key = store.pendingRecordKey() ?: return@launchStep
         // Another device may have set up the account since sign-in, with a key of its own; two keys
         // would split the record. Its key is then the one to type.
         when (runner.accountHasRecord()) {
             false -> Unit
             true -> {
-                newKey = null
+                store.clearPendingRecordKey()
                 move(SetupEvent.RecordFound)
                 return@launchStep
             }
@@ -141,7 +147,7 @@ class SyncViewModel(
             }
         }
         store.setRecordKey(key)
-        newKey = null
+        store.clearPendingRecordKey()
         move(SetupEvent.KeySaved)
         runner.sync()
     }
@@ -185,16 +191,27 @@ class SyncViewModel(
         }
     }
 
-    /** Leaves the flow, or turns sync off: signs out and forgets the account here. The record stays. */
+    /**
+     * Leaves the flow, or turns sync off: releases this device's lease and signs out
+     * ([SyncRunner.turnOff]), forgetting the account here. The record stays.
+     */
     fun turnOff() = launchStep {
-        store.token()?.let { api.signOut(it) }
-        signOutHere()
+        try {
+            runner.turnOff()
+        } finally {
+            // The runner signs out even when its last round fails; the screen starts over either way.
+            signOutHere()
+        }
     }
 
     private suspend fun signOutHere() {
         store.signOut()
-        newKey = null
         _uiState.update { UiState(loaded = true) }
+    }
+
+    private suspend fun isEntitled(): Boolean {
+        val token = store.token() ?: return false
+        return (api.entitlement(token) as? ApiResult.Ok)?.value == true
     }
 
     private suspend fun verify(purchaseToken: String) {
@@ -222,11 +239,12 @@ class SyncViewModel(
         when (step) {
             SetupStep.PURCHASE -> {
                 _uiState.update { it.copy(price = purchases.price()) }
-                // A purchase paid earlier and never verified, as a slow payment's: no need to buy again.
-                if (settler.settleUnacknowledged()) move(SetupEvent.Entitled)
+                // A purchase paid earlier and settled since, here or in the background: no need to buy again.
+                if (settler.settleUnacknowledged() || isEntitled()) move(SetupEvent.Entitled)
             }
             SetupStep.CREATE_KEY -> {
-                val key = newKey ?: RecordCipher.newKey().also { newKey = it }
+                // Kept sealed until confirmed, so coming back to this step shows the same key.
+                val key = store.pendingRecordKey() ?: RecordCipher.newKey().also { store.setPendingRecordKey(it) }
                 _uiState.update { it.copy(recoveryKey = RecoveryKey.of(key)) }
             }
             SetupStep.MERGE_PREVIEW -> _uiState.update { it.copy(preview = runner.preview()) }

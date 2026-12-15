@@ -73,18 +73,20 @@ class SyncRunner(
         return pushed
     }
 
-    /** Pushes [outgoing] as one batch, if it holds anything, and saves it as the server's copy. */
+    /**
+     * Pushes [outgoing] in batches no larger than the server takes ([SyncCodec.batches]), saving each
+     * as the server's copy once it lands, so a round cut short resumes after the last one.
+     */
     private suspend fun push(token: String, key: ByteArray, outgoing: SyncRecord, cursor: Long): Outcome {
-        if (SyncRows.isEmpty(outgoing)) return Outcome.Synced
-        val sealed = RecordCipher.seal(key, SyncCodec.encode(outgoing).toByteArray())
-        return when (val pushed = api.push(token, sealed)) {
-            is ApiResult.Ok -> {
-                store.saveSynced(outgoing, cursor)
-                Outcome.Synced
+        for (batch in SyncCodec.batches(outgoing)) {
+            val sealed = RecordCipher.seal(key, SyncCodec.encode(batch).toByteArray())
+            when (val pushed = api.push(token, sealed)) {
+                is ApiResult.Ok -> store.saveSynced(batch, cursor)
+                ApiResult.Unreachable -> return Outcome.Unreachable
+                is ApiResult.Refused -> return refusal(pushed.error)
             }
-            ApiResult.Unreachable -> Outcome.Unreachable
-            is ApiResult.Refused -> refusal(pushed.error)
         }
+        return Outcome.Synced
     }
 
     /**
@@ -136,6 +138,39 @@ class SyncRunner(
                 // After any round in flight, so none saves its copy into a store just signed out.
                 lock.withLock { signedOutOn(refusal(pushed.error)) }
                 false
+            }
+        }
+    }
+
+    /**
+     * Whether the server already holds [close], for a [pushNow] whose answer never came: the push
+     * may have landed all the same. False when it does not, or cannot be asked.
+     */
+    suspend fun serverHolds(close: SyncSession): Boolean {
+        if (!store.isOn()) return false
+        val token = store.token() ?: return false
+        val key = store.recordKey() ?: return false
+        val pulled = pullFrom(token, key, store.cursor()) as? Pulled.Done ?: return false
+        return close in pulled.record.sessions
+    }
+
+    /**
+     * Turns sync off here: a last round pushes any close still owed, the lease this device holds is
+     * released, so the account's other devices may check in, then the device signs out and forgets
+     * the account. The record here stays. Every step is best effort; the sign-out happens regardless.
+     */
+    suspend fun turnOff(): Unit = lock.withLock {
+        val token = store.token()
+        try {
+            val key = store.recordKey()
+            if (token != null && key != null && store.isOn()) {
+                round(token, key, store.deviceId())
+                store.leasedSession()?.let { api.releaseLease(token, it) }
+            }
+        } finally {
+            withContext(NonCancellable) {
+                token?.let { api.signOut(it) }
+                store.signOut()
             }
         }
     }

@@ -15,6 +15,9 @@ import java.util.Base64
 class FakeSyncServer(var entitled: Boolean = true, var accountHasRecord: Boolean = false) : SyncApi {
     var reachable = true
     var revoked = false
+
+    /** A push is stored but its answer never arrives, as with a reply lost to a timeout. */
+    var pushAnswersLost = false
     var leaseRequests = 0
     val batches = mutableListOf<ByteArray>()
     var lease: SessionLease? = null
@@ -48,9 +51,15 @@ class FakeSyncServer(var entitled: Boolean = true, var accountHasRecord: Boolean
         )
     }
 
-    override suspend fun push(token: String, sealed: ByteArray) = answer {
-        batches += sealed
-        batches.size.toLong()
+    override suspend fun push(token: String, sealed: ByteArray): ApiResult<Long> {
+        if (pushAnswersLost && reachable) {
+            batches += sealed
+            return ApiResult.Unreachable
+        }
+        return answer {
+            batches += sealed
+            batches.size.toLong()
+        }
     }
 
     override suspend fun acquireLease(token: String, lease: SessionLease, replacing: String?) = answer {
