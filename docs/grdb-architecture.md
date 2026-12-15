@@ -125,7 +125,7 @@ erDiagram
 
 - A `synced_*` row is the server's last copy of one uuid. A record row with no copy here is owed a push.
 - `sync_meta` keys: `device_id`, `cursor`, `setup_step`, `setup_email`, `setup_account_has_record`, `account_id`, `leased_session`. Unlike Android, the secrets are not rows: `token`, `record_key` and `pending_record_key` are Keychain items (`SyncSecrets`), this device only.
-- Signing out empties `sync.sqlite` but for `device_id`, and removes the token and record key. A `sync.sqlite` with no `device_id` (a fresh install: the Keychain outlives a deletion) removes all three secrets.
+- Signing out empties `sync.sqlite` but for `device_id`, and removes all three secrets. A `sync.sqlite` with no `device_id` (a fresh install: the Keychain outlives a deletion) removes all three secrets.
 
 ## All three databases
 

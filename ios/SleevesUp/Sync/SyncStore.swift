@@ -5,7 +5,8 @@ import Shared
 
 /// Everything sync keeps on this device, as Android's `SyncStore` over `sync.db`: the device id, the
 /// server's last copy of the record, the pull cursor and the setup flow's progress, in
-/// `sync.sqlite`, and the two secrets (the sign-in token and the record key) in `SyncSecrets`.
+/// `sync.sqlite`, and the three secrets (the sign-in token, the record key and the record key awaiting
+/// confirmation) in `SyncSecrets`.
 ///
 /// `sync.sqlite` has Android's tables and columns, and sits in the app's own container, not the app
 /// group: the widget never reads it. It is excluded from backup, since its device id names one
@@ -40,7 +41,7 @@ final class SyncStore {
         if try meta(Meta.deviceId) == nil {
             secrets.remove(Secret.token)
             secrets.remove(Secret.recordKey)
-        secrets.remove(Secret.pendingRecordKey)
+            secrets.remove(Secret.pendingRecordKey)
             try putMeta(Meta.deviceId, UUID().uuidString.lowercased())
         }
     }
@@ -70,7 +71,7 @@ final class SyncStore {
         return try SyncStore(database: database, secrets: secrets)
     }
 
-    /// Android's `SyncDatabase` version 1, table for table (`SyncSchemaParityTests`).
+    /// Android's `SyncDatabase` version 1, table for table (`RecordSchemaParityTests`).
     nonisolated static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("v1") { db in
@@ -203,6 +204,7 @@ final class SyncStore {
     func signOut() throws {
         secrets.remove(Secret.token)
         secrets.remove(Secret.recordKey)
+        secrets.remove(Secret.pendingRecordKey)
         try database.write { db in
             try db.execute(sql: "DELETE FROM synced_sessions")
             try db.execute(sql: "DELETE FROM synced_habits")
