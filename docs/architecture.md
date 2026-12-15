@@ -13,7 +13,7 @@ UI (4 tabs + detail screens, Spark) → ViewModel (one UiState) → Repository �
 ```
 
 - **Pure core** (no Android, unit-tested): `CameraReadings`/`PresenceCheckRules`, `ConsistencyStats`, `SessionRhythm`, `TimeSource`/`DayClock`, `HabitRules`/`HabitWrites`, `SessionSchedule`/`SessionClock`, `NudgeDay`/`NudgeEligibility`/`NudgeSchedule`/`NudgeVoice`/`NudgePlan`, `TapRouting`, `WidgetFace`, `FirstRun`, `TypingTimeline`, `CalendarMonth`, `ReportScope`/`ReportFigures`, `ChartGeometry`, `CsvFormat`, `TimeFormat`.
-The three Room databases, table by table, are drawn in [`room-architecture.md`](room-architecture.md).
+The three Room databases, table by table, are drawn in [`room-architecture.md`](room-architecture.md), and iOS's three GRDB databases in [`grdb-architecture.md`](grdb-architecture.md).
 
 - **Room `_app`, version 3**:
   - `CheckInSession` (`sessions`): `id`, `started_at`, `stopped_at` (null while open), `duration` (null until check-out), `date_key` (`yyyy-MM-dd` of check-in), `closed_by` (`ClosedBy`'s frozen string), `habit_id` (default 1, indexed, **no foreign key** — habits are never deleted), `uuid` (unique lowercase v4 minted at check-in, the session's permanent identity beyond this install; `id` is only the local row number).

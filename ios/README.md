@@ -28,7 +28,7 @@ the email address and the purchase; the widget's collects nothing.
 
 - **`Record/`**: the record, a [GRDB](https://github.com/groue/GRDB.swift) SQLite database with the
   Android app's `sessions` and `app_state` tables and `habits` columns (less Android's `channel_id`),
-  and the same SQL. It lives in the app group `group.com.nexusai.sleevesup`'s container
+  and the same SQL (all three databases, table by table: `docs/grdb-architecture.md`). It lives in the app group `group.com.nexusai.sleevesup`'s container
   (`RecordLocation`), where the widget extension can read it; a record an earlier build kept in the
   app's own Application Support is moved there, with its journal, before its first open, and a
   record already in the group is never replaced. `SessionStore` makes every write through the shared `SessionRules`, so a session

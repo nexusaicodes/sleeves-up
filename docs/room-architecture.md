@@ -1,6 +1,6 @@
 # Room databases (Android)
 
-Three Room databases, each in its own file. No table has a foreign-key constraint; the links below are by id or uuid, and the dashed ones cross a database. Each database is drawn on its own, where a one-column box stands in for an `_app` table it names, then all three together. Schemas: `android/schemas/`.
+Three Room databases, each in its own file. No table has a foreign-key constraint; the links below are by id or uuid, and the dashed ones cross a database. Each database is drawn on its own, where a one-column box stands in for an `_app` table it names, then all three together. Schemas: `android/schemas/`. iOS's side is [`grdb-architecture.md`](grdb-architecture.md).
 
 | File | Class | Version | Holds | Travels in backup / transfer |
 |---|---|---|---|---|
