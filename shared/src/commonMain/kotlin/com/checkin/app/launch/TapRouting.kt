@@ -32,8 +32,9 @@ sealed interface TapOutcome {
 object TapRouting {
 
     /**
-     * A tap about one habit: a nudge for it, or a row picked in the picker. [habit] is null when no
-     * habit carries the tapped uuid — a restored database can orphan one — which asks for nothing.
+     * A tap about one habit: a habit reminder's tap, or a row picked in the picker. [habit] is null
+     * when no habit carries the tapped uuid — a restored database can orphan one — which asks for
+     * nothing.
      */
     fun forHabit(habit: HabitFacts?, runningHabitId: Long?): TapOutcome = when {
         habit == null || habit.archived -> TapOutcome.NoAction

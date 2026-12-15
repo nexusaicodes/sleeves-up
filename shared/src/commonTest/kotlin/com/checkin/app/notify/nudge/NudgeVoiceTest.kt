@@ -109,4 +109,44 @@ class NudgeVoiceTest {
         }.toSet()
         assertEquals(titles.size * pool.size, pairs.size)
     }
+
+    // --- word: one wording a day ---
+
+    private val titles = (1..4).map { V("p.t$it") }
+
+    /** Today's keys were the least due to repeat, yet every ring of the day says the same thing. */
+    @Test
+    fun `a day already rung keeps its wording`() {
+        val todays = RingWording("p.t3", "p.b5")
+        val history = mapOf("p.t3" to 900L, "p.b5" to 900L)
+        val (title, body) = NudgeVoice.word("a3f1c2", today, titles, pool, history, todays)
+        assertEquals(V("p.t3") to V("p.b5"), title to body)
+    }
+
+    /** A pool edited since the first ring, or another voice's keys, cannot be repeated; the day picks afresh. */
+    @Test
+    fun `todays wording missing from the pools falls back to a fresh pick`() {
+        val fresh = NudgeVoice.word("a3f1c2", today, titles, pool, emptyMap(), todays = null)
+        assertEquals(
+            fresh,
+            NudgeVoice.word("a3f1c2", today, titles, pool, emptyMap(), RingWording("gone.t1", "gone.b1")),
+        )
+        assertEquals(fresh, NudgeVoice.word("a3f1c2", today, titles, pool, emptyMap(), RingWording("p.t1", "gone.b1")))
+        assertEquals(fresh, NudgeVoice.word("a3f1c2", today, titles, pool, emptyMap(), RingWording("gone.t1", "p.b1")))
+    }
+
+    /**
+     * A fresh day is the title and body pick Android has always made, tie-broken by [NudgeVoice.seedFor]
+     * and [NudgeVoice.bodySeed]: the known habit's seed (-45 500 266 069, the JVM figure) takes the
+     * fourth title and, through its body seed, the third body.
+     */
+    @Test
+    fun `a fresh day picks as pick and bodySeed do`() {
+        val seed = NudgeVoice.seedFor("a3f1c2", today)
+        val expected = NudgeVoice.pick(titles, emptyMap(), seed) to
+            NudgeVoice.pick(pool, emptyMap(), NudgeVoice.bodySeed(seed, titles.size))
+        val word = NudgeVoice.word("a3f1c2", today, titles, pool, emptyMap(), todays = null)
+        assertEquals(expected, word)
+        assertEquals(V("p.t4") to V("p.b3"), word)
+    }
 }

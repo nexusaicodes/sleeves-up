@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,15 +23,15 @@ import com.adevinta.spark.icons.LockOutline
 import com.adevinta.spark.icons.SparkIcon
 import com.adevinta.spark.tokens.dim1
 import com.checkin.app.R
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.habits.HabitsUiState
 import com.checkin.app.ui.theme.LocalAppTypography
 
 /**
  * The habit switcher in the top bar: the habit every tab is showing, in the title's own type so the
- * bar reads as one line, and a swap mark saying a tap leads to the others. A tap opens the Habits
- * screen, which is where switching happens — one list for choosing, adding and editing, rather than
- * a menu restating half of it. It names the selected habit and nothing else, since a figure beside
- * it would invite comparing.
+ * bar reads as one line, and a swap mark saying a tap leads to the others. A tap calls [onOpen], which
+ * raises the [HabitSwitcherSheet]: the habits to switch to, and a way on to managing them. It names
+ * the selected habit and nothing else, since a figure beside it would invite comparing.
  *
  * **Locked while a session runs**, on every tab. There is one open session across all habits, so
  * the app is about the running habit until it is checked out of; the swap mark becomes a lock, the
@@ -61,17 +61,19 @@ internal fun HabitSwitcher(state: HabitsUiState, onOpen: () -> Unit, onLocked: (
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            // Room for a tab title beside it; a name past this ellipsizes.
             modifier = Modifier
-                .widthIn(max = 160.dp)
+                .widthIn(max = SWITCHER_NAME_MAX)
                 .align(Alignment.CenterVertically),
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(Spacing.S))
         Icon(
-            sparkIcon = if (locked) LeboncoinIcons.LockOutline else SparkIcon.Vector(Icons.Default.SwapHoriz),
+            sparkIcon = if (locked) LeboncoinIcons.LockOutline else SparkIcon.Vector(Icons.Outlined.SwapHoriz),
             contentDescription = null,
             tint = contentColor,
             modifier = Modifier.align(Alignment.CenterVertically),
         )
     }
 }
+
+/** The switcher's name at its widest, leaving room for a tab title beside it; a longer name ellipsizes. */
+private val SWITCHER_NAME_MAX = 160.dp

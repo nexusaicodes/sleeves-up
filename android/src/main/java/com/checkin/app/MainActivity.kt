@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -31,6 +32,9 @@ import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
 
+    /** Whether this launch's splash is gone; keys [CheckInAppTheme]'s rewrite of the system bars. */
+    private var splashRemoved by mutableStateOf(false)
+
     private val container by lazy { (application as CheckInApplication).container }
 
     /** Decides every tap from outside the app; the toasts it needs are this activity's. */
@@ -38,7 +42,7 @@ class MainActivity : FragmentActivity() {
         TapResolver(
             habits = container.habitRepository,
             sessions = container.checkInRepository,
-            postedNudges = container.postedNudges,
+            responses = container.nudgeResponses,
             timeSource = container.timeSource,
             scope = container.applicationScope,
             notices = object : TapNotices {
@@ -63,7 +67,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().apply {
             setKeepOnScreenCondition { PresenceCheckSignal.resolvingTaps.value > 0 }
-            fadeIntoApp(this@MainActivity)
+            fadeIntoApp(this@MainActivity, onRemoved = { splashRemoved = true })
         }
         super.onCreate(savedInstanceState)
         useLatinDigitsByDefault()
@@ -75,7 +79,7 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null && !intent.launchedFromHistory()) handlePresenceIntent(intent)
 
         setContent {
-            CheckInAppTheme {
+            CheckInAppTheme(splashRemoved = splashRemoved) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = SparkTheme.colors.background,
@@ -122,21 +126,21 @@ class MainActivity : FragmentActivity() {
         if (intent?.component?.className != LaunchExtras.TAP_ENTRY) return
         // One-shot: consume the extra so nothing reading this intent again acts on the tap twice.
         when {
-            intent?.getBooleanExtra(LaunchExtras.CHECK_OUT_FROM_TIMER, false) == true -> {
+            intent.getBooleanExtra(LaunchExtras.CHECK_OUT_FROM_TIMER, false) -> {
                 intent.removeExtra(LaunchExtras.CHECK_OUT_FROM_TIMER)
                 requestPresenceCheck(Reason.CHECK_OUT_FROM_TIMER)
             }
-            intent?.getBooleanExtra(LaunchExtras.CHECK_OUT_FROM_REMINDER, false) == true -> {
+            intent.getBooleanExtra(LaunchExtras.CHECK_OUT_FROM_REMINDER, false) -> {
                 intent.removeExtra(LaunchExtras.CHECK_OUT_FROM_REMINDER)
                 requestPresenceCheck(Reason.CHECK_OUT_FROM_REMINDER)
             }
-            intent?.getBooleanExtra(LaunchExtras.NUDGE_TAP, false) == true -> {
+            intent.getBooleanExtra(LaunchExtras.NUDGE_TAP, false) -> {
                 intent.removeExtra(LaunchExtras.NUDGE_TAP)
                 val habitUuid = intent.getStringExtra(LaunchExtras.HABIT_UUID)
                 intent.removeExtra(LaunchExtras.HABIT_UUID)
-                tapResolver.nudgeTapped(habitUuid)
+                habitUuid?.let(tapResolver::nudgeTapped)
             }
-            intent?.getBooleanExtra(LaunchExtras.WIDGET_TAP, false) == true -> {
+            intent.getBooleanExtra(LaunchExtras.WIDGET_TAP, false) -> {
                 intent.removeExtra(LaunchExtras.WIDGET_TAP)
                 tapResolver.widgetTapped()
             }

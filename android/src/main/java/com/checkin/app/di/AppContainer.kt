@@ -17,6 +17,7 @@ import com.checkin.app.notify.nudge.AndroidNudgeAlarms
 import com.checkin.app.notify.nudge.GuardedNudges
 import com.checkin.app.notify.nudge.NudgeAlarms
 import com.checkin.app.notify.nudge.NudgeDispatcher
+import com.checkin.app.notify.nudge.NudgeResponses
 import com.checkin.app.notify.nudge.PostedNudges
 import com.checkin.app.notify.nudge.ReminderSettings
 import com.checkin.app.notify.nudge.SharedPrefsReminderSettings
@@ -81,8 +82,8 @@ interface AppContainer {
     val habitChannels: HabitChannels
 
     // Nudge layer. Isolated from everything above: its own database, and no writes to the sessions
-    // table. The ledger holds only what the frequency rules read — see NudgeSendLog for why nothing
-    // write-only may be added back to it.
+    // table. The ledger holds only what the ladder derivation reads, rings and responses — see
+    // NudgeSendLog for why nothing write-only may be added back to it.
     val nudgeSendLog: NudgeSendLog
     val nudgeDispatcher: NudgeDispatcher
     val postedNudges: PostedNudges
@@ -90,6 +91,9 @@ interface AppContainer {
 
     // The fire-and-forget entry points to the dispatcher, guarded; see GuardedNudges.
     val nudges: GuardedNudges
+
+    // A habit reminder's tap, which counts as a snooze; the guarded facade, so a tap never throws.
+    val nudgeResponses: NudgeResponses
 
     /** Follows the habits table for channels, the reminder fallback and the nudge alarm; see [HabitSync]. */
     val habitSync: HabitSync
@@ -200,10 +204,14 @@ class DefaultAppContainer(context: Context) : AppContainer {
     // decides the instant: it is the fallback arm when the dispatcher cannot be built.
     override val nudgeAlarms: NudgeAlarms = AndroidNudgeAlarms(appContext)
 
+    override val nudgeResponses: NudgeResponses get() = nudges
+
     override val nudges: GuardedNudges by lazy {
         GuardedNudges(
             runOnce = { nudgeDispatcher.runOnce() },
             rearm = { nudgeDispatcher.rearm() },
+            recordResponse = { uuid, response, day -> nudgeDispatcher.respond(uuid, response, day) },
+            retireNow = { nudgeDispatcher.retire(it) },
             alarms = nudgeAlarms,
             reminderSettings = reminderSettings,
             timeSource = timeSource,
@@ -237,6 +245,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             serviceController = serviceController,
             lifecycle = sessionLifecycle,
             postedNudges = postedNudges,
+            rearmHabitReminders = nudges::launchRearm,
             scope = applicationScope,
             onCheckedOut = { closed ->
                 raiseCheckOutCelebration(checkInRepository, habitRepository, closed, timeSource.nowMillis())

@@ -88,4 +88,19 @@ class HabitRulesTest {
     fun `a duplicate ignores case beyond ASCII`() {
         assertEquals(NameProblem.DUPLICATE, HabitRules.nameProblem("écrire", listOf(habit(1, "ÉCRIRE"))))
     }
+
+    @Test
+    fun `a blank name is shown only once a save is attempted`() {
+        assertNull(HabitRules.shownNameProblem(NameProblem.BLANK, saveAttempted = false))
+        assertEquals(NameProblem.BLANK, HabitRules.shownNameProblem(NameProblem.BLANK, saveAttempted = true))
+    }
+
+    @Test
+    fun `a long or taken name is shown as it is typed`() {
+        for (problem in listOf(NameProblem.TOO_LONG, NameProblem.DUPLICATE)) {
+            assertEquals(problem, HabitRules.shownNameProblem(problem, saveAttempted = false))
+            assertEquals(problem, HabitRules.shownNameProblem(problem, saveAttempted = true))
+        }
+        assertNull(HabitRules.shownNameProblem(null, saveAttempted = true))
+    }
 }

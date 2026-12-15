@@ -39,21 +39,24 @@ struct SleevesUpApp: App {
                             NameHabitView(habits: habits, habit: unnamed, settings: reminderSettings)
                         } else {
                             TabView(selection: $tab) {
-                                CheckInView(store: store, habits: habits, taps: delegate.taps)
+                                CheckInView(
+                                    store: store, habits: habits, taps: delegate.taps,
+                                    onCelebrationEnded: { Task { await offerWidgetPage(store, habits) } }
+                                )
                                     .environment(reminderSettings)
-                                    .tabItem { Label("Check In", systemImage: "checkmark.circle") }
+                                    .tabItem { tabLabel("Check In", "clock") }
                                     .tag(Tab.checkIn)
                                 HistoryView(history: history, habits: habits)
                                     .environment(reminderSettings)
-                                    .tabItem { Label("History", systemImage: "calendar") }
+                                    .tabItem { tabLabel("History", "calendar") }
                                     .tag(Tab.history)
                                 ReportsView(reports: reports, habits: habits)
                                     .environment(reminderSettings)
-                                    .tabItem { Label("Reports", systemImage: "chart.bar") }
+                                    .tabItem { tabLabel("Reports", "chart.bar") }
                                     .tag(Tab.reports)
                                 SettingsView(habits: habits)
                                     .environment(reminderSettings)
-                                    .tabItem { Label("Settings", systemImage: "gearshape") }
+                                    .tabItem { tabLabel("Settings", "gearshape") }
                                     .tag(Tab.settings)
                             }
                             .environment(prompts)
@@ -90,7 +93,7 @@ struct SleevesUpApp: App {
                         }
                     }
                 } else if openFailed {
-                    Text("Sleeves Up couldn't open its record.").padding()
+                    Text("Sleeves Up couldn't open its record.").padding(Spacing.l)
                 }
             }
             .font(AppFont.bodyMedium)
@@ -133,9 +136,10 @@ struct SleevesUpApp: App {
         )
     }
 
-    /// Shows the widget page alone when the shared `FirstRun.widgetPageOwed` says so, decided as the
-    /// app comes to the front and never mid-use, and never over a tap's gate or picker. A start that
-    /// finds the widget placed marks the page seen, ending the question.
+    /// Shows the widget page when the shared `FirstRun.widgetPageOwed` says so: once a check-out's
+    /// celebration has gone, so the first check-out is followed by it, and as the app comes to the
+    /// front, for a first check-out whose celebration was never seen out; never over a tap's gate or
+    /// picker. Finding the widget placed marks the page seen, ending the question.
     private func offerWidgetPage(_ store: SessionStore, _ habits: HabitStore) async {
         guard prompts.welcomeSeen, !prompts.widgetPageSeen, !showWidgetPage,
               firstRunStep(habits) == .none, delegate.taps.pending == nil
@@ -149,10 +153,9 @@ struct SleevesUpApp: App {
             prompts.markWidgetPageSeen()
             return
         }
-        guard let days = try? store.daysWithSession() else { return }
+        guard let checkedOut = try? store.hasUserCheckOut() else { return }
         showWidgetPage = FirstRun.shared.widgetPageOwed(
-            seenWelcome: prompts.welcomeSeen, seenWidgetPage: prompts.widgetPageSeen,
-            daysWithSession: Int32(days), widgetPlaced: false
+            seenWidgetPage: prompts.widgetPageSeen, checkedOut: checkedOut, widgetPlaced: false
         )
     }
 
@@ -202,8 +205,10 @@ struct SleevesUpApp: App {
     }
 
     /// A failed replan leaves the previous plan scheduled, which is still the best answer it has.
+    /// The next background refresh is asked for at the cut the replan stored.
     private func replanReminders() {
-        try? habitReminders?.replan()
+        _ = try? habitReminders?.replan()
+        BackgroundRefresh.schedule()
     }
 
     /// What the widget's face reads, so any change to it redraws the widget.
@@ -265,5 +270,11 @@ struct SleevesUpApp: App {
                 try? refresh(store, habits, history, reports)
             }
         }
+    }
+
+    /// A tab's item in the outlined glyph Android's tabs draw: the tab bar swaps in a symbol's
+    /// `.fill` variant unless told not to.
+    private func tabLabel(_ title: LocalizedStringKey, _ symbol: String) -> some View {
+        Label(title, systemImage: symbol).environment(\.symbolVariants, .none)
     }
 }

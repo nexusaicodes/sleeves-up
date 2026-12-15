@@ -18,7 +18,6 @@
     <string name="nav_reports">التقارير</string>
     <string name="nav_settings">الإعدادات</string>
     <string name="nav_licenses">التراخيص</string>
-    <string name="nav_privacy">الخصوصية</string>
 
     <!-- Shared by every dialog's dismiss button. -->
     <string name="action_cancel">إلغاء</string>
@@ -46,14 +45,14 @@
     <!-- Presence check. No image is captured: nothing here may say photo, capture or selfie. -->
     <string name="presence_dismiss">إغلاق</string>
     <string name="presence_face_detected">أنت هنا!</string>
-    <string name="presence_looking">جارٍ البحث عن وجه…</string>
+    <string name="presence_looking">جارٍ البحث عنك…</string>
     <string name="presence_looking_slow">ما زلنا نبحث. يمكنك استخدام قفل الجهاز بدلًا من ذلك.</string>
-    <string name="presence_unsupported">لا تستطيع هذه الكاميرا التحقق من وجود وجه. استخدم قفل الجهاز بدلًا من ذلك.</string>
-    <string name="presence_unsupported_no_unlock">لا تستطيع هذه الكاميرا التحقق من وجود وجه. اضبط قفلًا للشاشة لتتمكن من استخدام قفل الجهاز بدلًا من ذلك.</string>
+    <string name="presence_looking_slow_no_unlock">ما زلنا نبحث. اضبط قفلًا للشاشة لتتمكن من استخدام قفل الجهاز بدلًا من ذلك.</string>
+    <string name="presence_unsupported">هذه الكاميرا غير مدعومة. استخدم قفل الجهاز بدلًا من ذلك.</string>
+    <string name="presence_unsupported_no_unlock">هذه الكاميرا غير مدعومة. اضبط قفلًا للشاشة لتتمكن من استخدام قفل الجهاز بدلًا من ذلك.</string>
     <string name="presence_set_up_screen_lock">إعداد قفل الشاشة</string>
 
     <!-- Biometric fallback -->
-    <string name="biometric_title">تحقّق من هويتك</string>
     <string name="biometric_subtitle">استخدم قفل جهازك للتحقق من حضورك</string>
     <string name="biometric_use_device_unlock">استخدام قفل الجهاز</string>
     <string name="biometric_unavailable">قفل الجهاز غير متاح</string>
@@ -62,17 +61,21 @@
     <string name="reminder_channel_name">تذكيرات الجلسة</string>
     <string name="reminder_channel_description">يذكّرك بأن جلسة ما زالت جارية</string>
     <string name="reminder_title">هل ما زلت مسجّل الحضور؟</string>
-    <string name="reminder_text">جلستك ما زالت جارية، وستُغلق تلقائيًا عند منتصف الليل.</string>
+    <string name="reminder_text">إن كنت قد ابتعدت، يمكنك تسجيل الانصراف الآن.</string>
 
     <!-- Check-in reminders, one channel per habit. Channel names are the words a user hunting for
          the switch would look for. -->
     <string name="habit_channel_group_name">تذكيرات العادات</string>
     <string name="habit_channel_name">تذكيرات %1$s</string>
-    <string name="habit_channel_description">يذكّرك بتسجيل الحضور في %1$s في الأيام التي لم تسجّل فيها بعد. مرة واحدة في اليوم على الأكثر.</string>
+    <string name="habit_channel_description">يذكّرك بتسجيل الحضور في %1$s في الأيام التي لم تسجّل فيها بعد، ويواصل تذكيرك حتى تسجّل حضورك أو تتخطّى اليوم.</string>
     <string name="nudge_channel_name">تذكيرات تسجيل الحضور</string>
-    <string name="nudge_channel_description">يذكّرك بتسجيل الحضور في الأيام التي لم تسجّل فيها بعد. مرة واحدة في اليوم على الأكثر.</string>
+    <string name="nudge_channel_description">يذكّرك بتسجيل الحضور في الأيام التي لم تسجّل فيها بعد، ويواصل تذكيرك حتى تسجّل حضورك أو تتخطّى اليوم.</string>
 
-    <!-- Three voices, rotated; the voice is never revealed, never warms or grows urgent, and never names the hour. -->
+    <!-- A habit reminder's background actions, beside Check In (check_in). -->
+    <string name="nudge_action_snooze">غفوة</string>
+    <string name="nudge_action_skip_today">تخطّي اليوم</string>
+
+    <!-- Three voices, rotated; the voice is never revealed, never warms or grows urgent, and never names the hour. A re-ring repeats the day's first line unchanged. -->
     <string name="nudge_not_started_title_1">%1$s: حين تكون مستعدًا</string>
     <string name="nudge_not_started_title_unnamed_1">حين تكون مستعدًا</string>
     <string name="nudge_not_started_title_2">%1$s: الجلسة الأولى هي الخطوة كلها</string>
@@ -137,14 +140,11 @@
     <string name="nudge_returning_body_12">تسجيل حضور قصير اليوم يومٌ كامل في السجلّ.</string>
 
     <!-- The first-run welcome tour -->
-    <string name="welcome_quote_title">اجعلها عادة</string>
-    <string name="welcome_quote_body">«نحن ما نفعله مرارًا وتكرارًا. فالتميّز إذن ليس فعلًا، بل عادة.» — ويل ديورانت، عن أرسطو</string>
-    <string name="welcome_showing_up_title">الحضور هو ما يُحتسب</string>
-    <string name="welcome_showing_up_body">سجّل حضورك بنظرة إلى الكاميرا، وانصرافك بالطريقة نفسها. يُسجَّل وقتك، لكن الحضور هو ما يُحتسب.</string>
-    <string name="welcome_habits_title">عادة واحدة في كل مرة</string>
-    <string name="welcome_habits_body">ابدأ بعادة واحدة تريد بناءها، وأضف المزيد لاحقًا — لكل عادة سجلّها الخاص.</string>
-    <string name="welcome_widget_title">على شاشتك الرئيسية</string>
-    <string name="welcome_widget_body">أضف التطبيق المصغّر لتسجيل الحضور أو الانصراف دون فتح التطبيق أولًا. ويجري التحقق من الحضور نفسه.</string>
+    <string name="welcome_line_consistency">الحضور هو ما يبني المواظبة</string>
+    <string name="welcome_line_nudge">أنت تختار العادات، ونحن نذكّرك كل يوم</string>
+    <string name="welcome_line_presence">التحقّق من الحضور يُبقيك صادقًا</string>
+    <string name="welcome_widget_title">يمكن أن يكون تسجيل الحضور أو الانصراف أسهل</string>
+    <string name="welcome_widget_body">أضف التطبيق المصغّر لتفعل ذلك مباشرةً من شاشتك الرئيسية.</string>
     <string name="welcome_widget_add">إضافة التطبيق المصغّر</string>
     <string name="welcome_widget_manual">المس مكانًا فارغًا في الشاشة الرئيسية مع الاستمرار، ثم اختر «التطبيقات المصغّرة».</string>
     <string name="widget_page_done">تم</string>
@@ -178,13 +178,13 @@
     <string name="scope_month">الشهر</string>
     <string name="scope_all_time">كل الأوقات</string>
     <string name="scope_all_time_inline">كل الأوقات</string>
+    <string name="scope_since">منذ %1$s</string>
     <string name="empty_scope_title">لا شيء مسجّل هنا</string>
     <string name="empty_scope_message">لا يوم مكتمل في %1$s. استخدم الأسهم للانتقال إلى شهر آخر.</string>
     <string name="empty_scope_message_all_time">لم تسجّل انصرافك من أي يوم بعد. سجّل انصرافك من جلسة وسيظهر هنا.</string>
     <string name="scope_stats_title">الأرقام</string>
     <string name="stat_showed_up">أيام الحضور</string>
     <string name="stat_missed">أيام دون حضور</string>
-    <string name="stat_tracking_since">التتبّع منذ</string>
     <string name="stat_tracked_days">الأيام المتتبَّعة</string>
     <string name="stat_total_hours">إجمالي الساعات</string>
     <string name="stat_total_sessions">إجمالي الجلسات</string>
@@ -233,43 +233,68 @@
     <string name="export_nothing">لا أيام مكتملة للتصدير بعد</string>
     <string name="export_failed">تعذّر التصدير: %1$s</string>
 
-    <!-- A habit's reminder hour. "Around" (قرابة) is load-bearing: the alarm is inexact. -->
+    <!-- A habit's reminder minute; no two active habits share one. "Around" (قرابة) is load-bearing: the alarm is inexact. -->
     <string name="reminder_time_value">قرابة %1$s</string>
     <string name="reminder_time_change">تغيير وقت التذكير</string>
     <string name="reminder_time_dialog_title">وقت التذكير</string>
     <string name="reminder_time_confirm">تعيين</string>
-    <string name="reminder_time_range">بين %1$s و%2$s</string>
+    <string name="reminder_time_taken">هذا الوقت مختار بالفعل لعادة %1$s</string>
+    <string name="reminder_time_taken_unnamed">هذا الوقت مختار بالفعل لعادة أخرى</string>
+
+    <!-- A habit's snooze length; a ring left alone waits twice as long each time, up to an hour. "About" (تقريبًا) in the help is load-bearing: the alarm is inexact. 10 takes few; 15, 20, 30 and 45 take many. -->
+    <string name="snooze_length_change">تغيير مدة الغفوة</string>
+    <string name="snooze_length_dialog_title">مدة الغفوة</string>
+    <string name="snooze_length_help">المدة قبل أن يرنّ التذكير المؤجَّل مجددًا</string>
+    <plurals name="snooze_minutes">
+        <item quantity="zero">%d دقيقة</item>
+        <item quantity="one">دقيقة واحدة</item>
+        <item quantity="two">دقيقتان</item>
+        <item quantity="few">%d دقائق</item>
+        <item quantity="many">%d دقيقة</item>
+        <item quantity="other">%d دقيقة</item>
+    </plurals>
 
     <!-- Habits. Nothing here compares, ranks or totals two habits. -->
     <string name="nav_habits">العادات</string>
     <string name="habits_section">العادات</string>
     <string name="habits_manage">إدارة العادات</string>
-    <string name="habits_manage_locked">سجّل انصرافك من %1$s أولًا</string>
     <string name="habits_archived_section">المؤرشفة</string>
     <string name="habits_archived_note">تحتفظ العادات المؤرشفة بسجلّاتها ولا ترسل أي تذكيرات.</string>
+    <plurals name="habits_archived_count">
+        <item quantity="zero">%d عادة</item>
+        <item quantity="one">عادة واحدة</item>
+        <item quantity="two">عادتان</item>
+        <item quantity="few">%d عادات</item>
+        <item quantity="many">%d عادة</item>
+        <item quantity="other">%d عادة</item>
+    </plurals>
     <string name="habit_new">عادة جديدة</string>
-    <string name="habit_edit">تعديل</string>
-    <string name="habit_more_actions">خيارات إضافية لـ%1$s</string>
+    <string name="habit_editor_new_title">عادة جديدة</string>
+    <string name="habit_editor_edit_title">تعديل العادة</string>
+    <string name="habit_edit">تعديل العادة</string>
     <string name="habit_select">عرض هذه العادة</string>
     <string name="habit_selected">معروضة</string>
     <string name="habit_archive">أرشفة</string>
     <string name="habit_restore">استعادة</string>
     <string name="habit_unnamed">عادة بلا اسم</string>
-    <string name="habit_archived">أُرشفت %1$s، وسجلّها محفوظ.</string>
+    <string name="habit_archived">أُرشفت %1$s</string>
+    <string name="habit_archived_unnamed">أُرشفت العادة</string>
     <string name="habit_archive_running">سجّل انصرافك من %1$s قبل أرشفتها</string>
     <string name="habit_archive_last">أبقِ عادة واحدة على الأقل</string>
     <string name="habit_restore_duplicate">توجد عادة أخرى باسم %1$s</string>
-    <string name="habit_save_missing">لم تعد هذه العادة موجودة، فلم يُحفظ شيء</string>
+    <string name="habit_restored_time_moved">استُعيدت %1$s، وتذكيرها الآن قرابة %2$s</string>
+    <string name="habit_restored_time_moved_unnamed">استُعيدت العادة، وتذكيرها الآن قرابة %1$s</string>
+    <string name="habit_save_failed">تعذّر الحفظ، يُرجى المحاولة مرة أخرى.</string>
     <string name="habit_switcher_cd">العادة: %1$s. تبديل العادة</string>
     <string name="habit_switch_locked">سجّل انصرافك من %1$s للتبديل أو لإدارة العادات</string>
     <string name="update_downloaded">إصدار جديد جاهز للتثبيت</string>
     <string name="update_restart">إعادة التشغيل</string>
-    <string name="habit_running_check_out_first">%1$s جارية. سجّل انصرافك منها أولًا.</string>
-    <string name="habit_running_check_out_first_unnamed">هناك جلسة جارية. سجّل انصرافك منها أولًا.</string>
+    <string name="habit_running_check_out_first">أنت مسجّل الحضور في %1$s. سجّل انصرافك منها أولًا.</string>
+    <string name="habit_running_check_out_first_unnamed">أنت مسجّل الحضور في عادة أخرى. سجّل انصرافك منها أولًا.</string>
     <string name="tap_not_resolved">تعذّر فتح ذلك. حاول مرة أخرى.</string>
-    <string name="habit_editor_new_title">عادة جديدة</string>
-    <string name="habit_editor_edit_title">تعديل العادة</string>
     <string name="habit_name_label">الاسم</string>
+    <string name="habit_reminder_label">التذكير</string>
+    <string name="habit_snooze_label">مدة الغفوة</string>
     <string name="habit_name_blank">أعطها اسمًا</string>
     <plurals name="habit_name_too_long">
         <item quantity="zero">اجعله في حدود %d حرف</item>
@@ -281,11 +306,12 @@
     </plurals>
     <string name="habit_name_duplicate">لديك عادة بهذا الاسم بالفعل</string>
     <string name="habit_save">حفظ</string>
-    <string name="name_habit_title">ما الذي تحضر من أجله؟</string>
-    <string name="name_habit_body">أضف المزيد من داخل التطبيق متى شئت.</string>
+    <string name="name_habit_title">لنبدأ</string>
+    <string name="name_habit_body">أعدّ عادة تريد بناءها.</string>
+    <string name="name_habit_placeholder">سمِّ عادتك</string>
     <string name="name_habit_continue">متابعة</string>
     <string name="habit_picker_title">تسجيل الحضور في…</string>
-    <string name="widget_description">سجّل حضورك من الشاشة الرئيسية</string>
+    <string name="widget_description">سجّل حضورك أو انصرافك من الشاشة الرئيسية</string>
     <string name="habit_example_running">الجري</string>
     <string name="habit_example_reading">القراءة</string>
     <string name="habit_example_meditation">التأمل</string>
@@ -296,6 +322,7 @@
     <!-- Language -->
     <string name="language_section">اللغة</string>
     <string name="language_app">لغة التطبيق</string>
+    <string name="language_dialog_title">لغة التطبيق</string>
     <string name="language_system_default">لغة النظام</string>
     <!-- The row's action, spoken by TalkBack: a tap opens the picker in place. -->
     <string name="language_change">تغيير اللغة</string>
@@ -304,7 +331,6 @@
     <string name="about_section">حول التطبيق</string>
     <string name="about_version">الإصدار %1$s (البنية %2$d)</string>
     <string name="about_developer">Nexus AI Technology Labs</string>
-    <string name="about_privacy_on_device">ما الذي يجمعه هذا التطبيق</string>
     <string name="about_privacy_policy">سياسة الخصوصية</string>
     <string name="about_feedback">إرسال ملاحظات</string>
     <string name="about_rate">التقييم على Google Play</string>
@@ -313,19 +339,6 @@
     <string name="about_no_email_app">لم يُعثر على تطبيق بريد. نُسخ العنوان: %1$s</string>
     <string name="about_no_browser">لم يُعثر على متصفح. نُسخ الرابط إلى الحافظة.</string>
     <string name="about_no_handler">لا يوجد على هذا الجهاز ما يمكنه فتح ذلك.</string>
-
-    <!-- Privacy. Every line is a claim about a mechanism, not a promise about conduct. -->
-    <string name="privacy_cannot_title">ما لا يفعله هذا التطبيق</string>
-    <string name="privacy_no_internet_title">لا إذن بالوصول إلى الإنترنت</string>
-    <string name="privacy_no_internet_body">لا يملك أي إذن بالوصول إلى الشبكة، فلا يمكنه رفع أي شيء.</string>
-    <string name="privacy_no_account_title">لا حساب، ولا خادم</string>
-    <string name="privacy_no_account_body">لا يوجد ما تسجّل الدخول إليه. جلساتك محفوظة في قاعدة بيانات على هذا الهاتف. وإن كان النسخ الاحتياطي في Android مفعّلًا، فإنه يحتفظ أيضًا بنسخة منها في حسابك على Google، مشفّرة تشفيرًا تامًّا بين الطرفين متى كان لهاتفك قفل شاشة.</string>
-    <string name="privacy_no_photo_title">لا تُلتقط أي صورة</string>
-    <string name="privacy_no_photo_body">تُبلغ الكاميرا بموضع الوجه في الإطار على هيئة حدود فقط، ولا يقرأ التطبيق سوى تلك الحدود.</string>
-    <string name="privacy_no_analytics_title">لا تحليلات، ولا إعلانات</string>
-    <string name="privacy_no_analytics_body">لا شيء هنا يقيس طريقة استخدامك للتطبيق. السؤال الوحيد الموجَّه إلى جهة أخرى هو سؤال Google Play عن وجود إصدار أحدث.</string>
-    <string name="privacy_check_title">كيف تتحقق</string>
-    <string name="privacy_check_body">لست مضطرًا إلى أخذ هذا على الثقة. يعرض Android كل إذن يصرّح به التطبيق ضمن «معلومات التطبيق»، ويعرضها Google Play في صفحة المتجر. ليس لهذا التطبيق أي إذن شبكة ليُعرض.</string>
 
     <!-- Licences. Library names, copyrights and licence names stay as written. -->
     <string name="licenses_note_androidx">Core وCompose وMaterial 3 وLifecycle وNavigation وRoom وWorkManager وBiometric والمكتبات التي تعتمد عليها.</string>
@@ -351,13 +364,14 @@
     <string name="notification_channel_name">مؤقّت الحضور</string>
     <string name="notification_channel_description">يعرض مؤقّت الحضور الجاري</string>
     <string name="notification_title">تم تسجيل الحضور</string>
-    <string name="notification_title_habit">تم تسجيل الحضور: %1$s</string>
+    <string name="notification_title_habit">%1$s: تم تسجيل الحضور</string>
     <string name="notification_running">نحتسب وقت جلستك</string>
     <string name="notification_action_stop">تسجيل الانصراف</string>
+    <string name="notification_action_dismiss">إغلاق</string>
 
     <!-- Camera prominent disclosure. Face detection, never recognition. -->
     <string name="camera_disclosure_title">التحقق من الحضور</string>
-    <string name="camera_disclosure_message">تتحقق الكاميرا الأمامية من وجودك عند تسجيل الحضور أو الانصراف.</string>
+    <string name="camera_disclosure_message">تتحقق الكاميرا الأمامية من وجودك عند تسجيل الحضور أو تسجيل الانصراف.</string>
     <string name="camera_disclosure_button">متابعة</string>
 
     <!-- Recovery screen, shown only after the camera permission is refused -->
@@ -370,6 +384,7 @@
     <string name="time_hours_minutes">%1$d س %2$d د</string>
     <string name="time_minutes_seconds">%1$d د %2$d ث</string>
     <string name="time_clock_pattern">h:mm a</string>
+    <string name="time_clock_pattern_24h">HH:mm</string>
     <string name="date_with_year_pattern">d MMMM yyyy</string>
     <string name="date_with_weekday_pattern">EEEE، d MMMM</string>
     <string name="date_axis_day_pattern">d MMM</string>

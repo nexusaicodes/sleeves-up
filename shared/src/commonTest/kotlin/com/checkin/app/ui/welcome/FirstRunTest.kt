@@ -118,71 +118,14 @@ class FirstRunTest {
     }
 
     @Test
-    fun `the widget page waits for the second day with a session`() {
-        assertFalse(
-            FirstRun.widgetPageOwed(
-                seenWelcome = true,
-                seenWidgetPage = false,
-                daysWithSession = 0,
-                widgetPlaced = false,
-            ),
-        )
-        assertFalse(
-            FirstRun.widgetPageOwed(
-                seenWelcome = true,
-                seenWidgetPage = false,
-                daysWithSession = 1,
-                widgetPlaced = false,
-            ),
-        )
-        assertTrue(
-            FirstRun.widgetPageOwed(
-                seenWelcome = true,
-                seenWidgetPage = false,
-                daysWithSession = 2,
-                widgetPlaced = false,
-            ),
-        )
-        assertTrue(
-            FirstRun.widgetPageOwed(
-                seenWelcome = true,
-                seenWidgetPage = false,
-                daysWithSession = 40,
-                widgetPlaced = false,
-            ),
-        )
-    }
-
-    /** The tour carries the page, so an install still owing the tour meets it there, not alone. */
-    @Test
-    fun `the widget page is never owed ahead of the tour`() {
-        assertFalse(
-            FirstRun.widgetPageOwed(
-                seenWelcome = false,
-                seenWidgetPage = false,
-                daysWithSession = 5,
-                widgetPlaced = false,
-            ),
-        )
+    fun `the widget page waits for the first check-out`() {
+        assertFalse(FirstRun.widgetPageOwed(seenWidgetPage = false, checkedOut = false, widgetPlaced = false))
+        assertTrue(FirstRun.widgetPageOwed(seenWidgetPage = false, checkedOut = true, widgetPlaced = false))
     }
 
     @Test
     fun `the widget page is shown once and not to whoever has a widget placed`() {
-        assertFalse(
-            FirstRun.widgetPageOwed(
-                seenWelcome = true,
-                seenWidgetPage = true,
-                daysWithSession = 5,
-                widgetPlaced = false,
-            ),
-        )
-        assertFalse(
-            FirstRun.widgetPageOwed(
-                seenWelcome = true,
-                seenWidgetPage = false,
-                daysWithSession = 5,
-                widgetPlaced = true,
-            ),
-        )
+        assertFalse(FirstRun.widgetPageOwed(seenWidgetPage = true, checkedOut = true, widgetPlaced = false))
+        assertFalse(FirstRun.widgetPageOwed(seenWidgetPage = false, checkedOut = true, widgetPlaced = true))
     }
 }

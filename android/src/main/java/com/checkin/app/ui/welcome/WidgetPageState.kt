@@ -9,7 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -17,12 +16,11 @@ import com.checkin.app.di.AppContainer
 import com.checkin.app.platform.SeenPrompts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
  * Whether the widget page is owed, and what it can offer. Built by [rememberWidgetPage]; the root
- * ranks it, and the tour marks it seen when it ends, since the tour carries the page.
+ * ranks it below the check-out celebration, so it follows the first check-out's celebration.
  */
 @Stable
 class WidgetPageState internal constructor(
@@ -50,13 +48,15 @@ class WidgetPageState internal constructor(
 
 /**
  * The widget page's state for an install whose first run is [step]. Whether it is owed is decided at
- * each activity start, never mid-use: a check-out that brings the second day would otherwise swap the
- * page in over the screen the user is on. See [FirstRun.widgetPageOwed] for the rule.
+ * each activity start and again whenever [celebration] changes: a check-out raises the celebration
+ * after its row is written, so the first one makes the page due while the celebration is up, and the
+ * page follows it rather than appearing over the screen the user is on. See [FirstRun.widgetPageOwed]
+ * for the rule.
  *
  * Every question to the widget service is a binder call, so each is asked off the main thread.
  */
 @Composable
-fun rememberWidgetPage(container: AppContainer, step: FirstRun.Step, seenWelcome: Boolean): WidgetPageState {
+fun rememberWidgetPage(container: AppContainer, step: FirstRun.Step, celebration: Any?): WidgetPageState {
     val settings = container.prompts
     val widgets = container.homeWidgets
     val seen = rememberSaveable { mutableStateOf(settings.hasSeenWidgetPage()) }
@@ -72,14 +72,18 @@ fun rememberWidgetPage(container: AppContainer, step: FirstRun.Step, seenWelcome
             null
         }
     }
-    val currentSeenWelcome by rememberUpdatedState(seenWelcome)
     var starts by remember { mutableIntStateOf(0) }
     LifecycleStartEffect(Unit) {
         starts++
         onStopOrDispose { }
     }
-    LaunchedEffect(starts, step) {
-        if (step != FirstRun.Step.NONE || seen.value) return@LaunchedEffect
+    LaunchedEffect(starts, step, celebration) {
+        // First run is over at NONE, and also under a celebration at ASK_NOTIFICATIONS: the root's
+        // step reads that ask as owed for the rest of the launch that made it, and a check-out can
+        // only follow the ask, so the first session's first check-out still makes the page due.
+        val firstRunOver = step == FirstRun.Step.NONE ||
+            (step == FirstRun.Step.ASK_NOTIFICATIONS && celebration != null)
+        if (!firstRunOver || seen.value) return@LaunchedEffect
         val placed = withContext(Dispatchers.IO) { runCatching { widgets.placed() }.getOrNull() }
         // Unknown counts as placed for this start: a page about a widget the user may already have
         // is the worse miss.
@@ -91,15 +95,15 @@ fun rememberWidgetPage(container: AppContainer, step: FirstRun.Step, seenWelcome
             }
             return@LaunchedEffect
         }
-        val days = try {
-            container.checkInRepository.daysWithSession(container.habitRepository.selectedHabitIdFlow().first())
+        val checkedOut = try {
+            container.checkInRepository.hasUserCheckOut()
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-            // Not owed this start; the next one asks again.
-            0
+            // Not owed this time; the next start or check-out asks again.
+            false
         }
-        due.value = FirstRun.widgetPageOwed(currentSeenWelcome, seen.value, days, widgetPlaced = false)
+        due.value = FirstRun.widgetPageOwed(seen.value, checkedOut, widgetPlaced = false)
     }
     return remember(onAddWidget) { WidgetPageState(settings, seen, due, canPin, onAddWidget) }
 }

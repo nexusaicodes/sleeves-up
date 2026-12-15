@@ -155,22 +155,96 @@
         }
       }
     },
-    "%@ archived. Its record is kept." : {
+    "%@ already has this time" : {
+      "comment" : "Under a reminder time another active habit holds (Android reminder_time_taken); %@ is that habit's name.",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أُرشفت %1$@، وسجلّها محفوظ."
+            "value" : "هذا الوقت مختار بالفعل لعادة %1$@"
           }
         }
       }
     },
-    "%@ is running. Check out of it first." : {
+    "Archived %@" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ جارية. سجّل انصرافك منها أولًا."
+            "value" : "أُرشفت %1$@"
+          }
+        }
+      }
+    },
+    "Archived habit" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُرشفت العادة"
+          }
+        }
+      }
+    },
+    "Dismiss" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إغلاق"
+          }
+        }
+      }
+    },
+    "Showing up is what builds consistency" : {
+      "comment" : "A typed line of the welcome tour (Android welcome_line_consistency).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحضور هو ما يبني المواظبة"
+          }
+        }
+      }
+    },
+    "The presence check keeps you honest" : {
+      "comment" : "A typed line of the welcome tour (Android welcome_line_presence).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التحقّق من الحضور يُبقيك صادقًا"
+          }
+        }
+      }
+    },
+    "You pick habits, we nudge daily" : {
+      "comment" : "A typed line of the welcome tour (Android welcome_line_nudge).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنت تختار العادات، ونحن نذكّرك كل يوم"
+          }
+        }
+      }
+    },
+    "You're checked in to %@. Check out of it first." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنت مسجّل الحضور في %1$@. سجّل انصرافك منها أولًا."
+          }
+        }
+      }
+    },
+    "Restored %@, reminder now around %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استُعيدت %1$@، وتذكيرها الآن قرابة %2$@"
           }
         }
       }
@@ -225,12 +299,12 @@
         }
       }
     },
-    "%@. Once a day at most, on days you haven't checked in yet." : {
+    "%@: checked in" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. مرة واحدة في اليوم على الأكثر، في الأيام التي لم تسجّل فيها حضورك بعد."
+            "value" : "%1$@: تم تسجيل الحضور"
           }
         }
       }
@@ -363,6 +437,135 @@
         }
       }
     },
+    "%lld habits" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld habit"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld habits"
+                }
+              }
+            }
+          }
+        },
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld عادة"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "عادة واحدة"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "عادتان"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld عادات"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld عادة"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld عادة"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld minutes" : {
+      "comment" : "A snooze length, a setting's choice read as a count (Android plurals/snooze_minutes): 10 takes Arabic few; 15, 20, 30 and 45 take many.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minutes"
+                }
+              }
+            }
+          }
+        },
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld دقيقة"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "دقيقة واحدة"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "دقيقتان"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld دقائق"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld دقيقة"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld دقيقة"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld sessions" : {
       "localizations" : {
         "en" : {
@@ -480,12 +683,12 @@
         }
       }
     },
-    "A habit is running. Check out of it first." : {
+    "You're checked in to another habit. Check out of it first." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "هناك عادة جارية. سجّل انصرافك منها أولًا."
+            "value" : "أنت مسجّل الحضور في عادة أخرى. سجّل انصرافك منها أولًا."
           }
         }
       }
@@ -498,16 +701,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "جلسة سريعة الآن يومٌ حضرتَ فيه كاملًا."
-          }
-        }
-      }
-    },
-    "A reminder comes around then on days you haven't checked in yet." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يصلك تذكير قرابة ذلك الوقت في الأيام التي لم تسجّل فيها حضورك بعد."
           }
         }
       }
@@ -558,22 +751,44 @@
         }
       }
     },
-    "Add more in the app when you want." : {
+    "Set up a habit that you want to build." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أضف المزيد من داخل التطبيق متى شئت."
+            "value" : "أعدّ عادة تريد بناءها."
           }
         }
       }
     },
-    "Add the widget to check in or out without opening the app first. The same presence check runs." : {
+    "Add the widget to do it right from your home screen." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أضف التطبيق المصغّر لتسجيل الحضور أو الانصراف دون فتح التطبيق أولًا. ويجري التحقق من الحضور نفسه."
+            "value" : "أضف التطبيق المصغّر لتفعل ذلك مباشرةً من شاشتك الرئيسية."
+          }
+        }
+      }
+    },
+    "Add Widget" : {
+      "comment" : "The title of the sheet the widget page's Add widget opens, naming iOS's own Add Widget control.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة أداة"
+          }
+        }
+      }
+    },
+    "Add widget" : {
+      "comment" : "The widget page's button, opening the steps for placing the widget.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة أداة"
           }
         }
       }
@@ -604,6 +819,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "كل الأوقات"
+          }
+        }
+      }
+    },
+    "Another habit already has this time" : {
+      "comment" : "Under a reminder time an unnamed active habit holds (Android reminder_time_taken_unnamed).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الوقت مختار بالفعل لعادة أخرى"
           }
         }
       }
@@ -690,22 +916,22 @@
         }
       }
     },
-    "Between %@ and %@" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "بين %1$@ و%2$@"
-          }
-        }
-      }
-    },
     "Body and label sizes." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "أحجام النصوص والتسميات."
+          }
+        }
+      }
+    },
+    "Checked in" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تسجيل الحضور"
           }
         }
       }
@@ -762,12 +988,12 @@
         }
       }
     },
-    "Check in from your home screen" : {
+    "Check in or check out from your home screen" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "سجّل حضورك من الشاشة الرئيسية"
+            "value" : "سجّل حضورك أو انصرافك من الشاشة الرئيسية"
           }
         }
       }
@@ -788,16 +1014,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تسجيل الحضور في…"
-          }
-        }
-      }
-    },
-    "Check in with a glance at the camera, and check out the same way. Your time is logged, but showing up is what counts." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سجّل حضورك بنظرة إلى الكاميرا، وانصرافك بالطريقة نفسها. يُسجَّل وقتك، لكن الحضور هو ما يُحتسب."
           }
         }
       }
@@ -840,26 +1056,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "سجّل انصرافك من %1$@ للتبديل أو لإدارة العادات"
-          }
-        }
-      }
-    },
-    "Checked In" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تم تسجيل الحضور"
-          }
-        }
-      }
-    },
-    "Checked In: %@" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تم تسجيل الحضور: %1$@"
           }
         }
       }
@@ -1008,6 +1204,18 @@
         }
       }
     },
+    "Drawing" : {
+      "comment" : "A habit example on the naming step and in the editor (Android habit_example_drawing).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرسم"
+          }
+        }
+      }
+    },
     "Easy does it. One short session is enough." : {
       "comment" : "Habit reminder body returning.b10 (Android nudge_returning_body_10).",
       "extractionState" : "manual",
@@ -1020,17 +1228,17 @@
         }
       }
     },
-    "Edit" : {
+    "Edit Habit" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تعديل"
+            "value" : "تعديل العادة"
           }
         }
       }
     },
-    "Edit Habit" : {
+    "Edit habit" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -1142,6 +1350,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أعطها اسمًا"
+          }
+        }
+      }
+    },
+    "Guitar" : {
+      "comment" : "A habit example on the naming step and in the editor (Android habit_example_guitar).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الغيتار"
+          }
+        }
+      }
+    },
+    "Gym" : {
+      "comment" : "A habit example on the naming step and in the editor (Android habit_example_gym).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النادي الرياضي"
+          }
+        }
+      }
+    },
+    "Restored habit, reminder now around %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استُعيدت العادة، وتذكيرها الآن قرابة %1$@"
           }
         }
       }
@@ -1342,12 +1584,24 @@
         }
       }
     },
-    "Looking for a face…" : {
+    "Looking for you…" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "جارٍ البحث عن وجه…"
+            "value" : "جارٍ البحث عنك…"
+          }
+        }
+      }
+    },
+    "Meditation" : {
+      "comment" : "A habit example on the naming step and in the editor (Android habit_example_meditation).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التأمل"
           }
         }
       }
@@ -1397,16 +1651,6 @@
         }
       }
     },
-    "Make it a habit" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اجعلها عادة"
-          }
-        }
-      }
-    },
     "Make it as small as you like. Starting is what counts." : {
       "comment" : "Habit reminder body returning.b8 (Android nudge_returning_body_8).",
       "extractionState" : "manual",
@@ -1415,6 +1659,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "اجعلها صغيرة كما تشاء، فالبدء هو ما يُحتسب."
+          }
+        }
+      }
+    },
+    "Manage habits" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إدارة العادات"
           }
         }
       }
@@ -1449,12 +1703,32 @@
         }
       }
     },
+    "Habit name" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسم العادة"
+          }
+        }
+      }
+    },
     "Name" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "الاسم"
+          }
+        }
+      }
+    },
+    "Name your habit" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سمِّ عادتك"
           }
         }
       }
@@ -1475,16 +1749,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "عادة جديدة"
-          }
-        }
-      }
-    },
-    "Next" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "التالي"
           }
         }
       }
@@ -1659,22 +1923,12 @@
         }
       }
     },
-    "On your home screen" : {
+    "Checking in or out can be easier" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "على شاشتك الرئيسية"
-          }
-        }
-      }
-    },
-    "One habit at a time" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عادة واحدة في كل مرة"
+            "value" : "يمكن أن يكون تسجيل الحضور أو الانصراف أسهل"
           }
         }
       }
@@ -1765,6 +2019,18 @@
         }
       }
     },
+    "Reading" : {
+      "comment" : "A habit example on the naming step and in the editor (Android habit_example_reading).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "القراءة"
+          }
+        }
+      }
+    },
     "Ready when you are" : {
       "comment" : "Habit reminder title not_started.t1 (Android nudge_not_started_title_unnamed_1); %1$s is the habit's name.",
       "extractionState" : "manual",
@@ -1817,6 +2083,18 @@
         }
       }
     },
+    "Running" : {
+      "comment" : "A habit example on the naming step and in the editor (Android habit_example_running).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الجري"
+          }
+        }
+      }
+    },
     "Save" : {
       "localizations" : {
         "ar" : {
@@ -1847,7 +2125,7 @@
         }
       }
     },
-    "Sessions Per Day" : {
+    "Sessions per Day" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -1909,16 +2187,6 @@
         }
       }
     },
-    "Show this habit" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عرض هذه العادة"
-          }
-        }
-      }
-    },
     "Show today's sessions" : {
       "localizations" : {
         "ar" : {
@@ -1951,16 +2219,6 @@
         }
       }
     },
-    "Showing" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "معروضة"
-          }
-        }
-      }
-    },
     "Showing up is the whole job today." : {
       "comment" : "Habit reminder body steady.b10 (Android nudge_steady_body_10).",
       "extractionState" : "manual",
@@ -1973,12 +2231,12 @@
         }
       }
     },
-    "Showing up is what counts" : {
+    "Since %@" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الحضور هو ما يُحتسب"
+            "value" : "منذ %1$@"
           }
         }
       }
@@ -1989,6 +2247,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تخطٍّ"
+          }
+        }
+      }
+    },
+    "Skip today" : {
+      "comment" : "A habit reminder's action (Android nudge_action_skip_today): no more rings for the habit today.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تخطّي اليوم"
           }
         }
       }
@@ -2009,6 +2278,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "بُني Sleeves Up على هذه المشاريع، مجمّعةً حسب المشروع الأصلي لا حسب الحزمة."
+          }
+        }
+      }
+    },
+    "Snooze" : {
+      "comment" : "A habit reminder's action (Android nudge_action_snooze): it rings again one snooze length later.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غفوة"
+          }
+        }
+      }
+    },
+    "Snooze length" : {
+      "comment" : "The habit editor's snooze length row (Android habit_snooze_label).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مدة الغفوة"
           }
         }
       }
@@ -2069,22 +2360,22 @@
         }
       }
     },
-    "Start with one habit you want to build, and add more later — each keeps its own record." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ابدأ بعادة واحدة تريد بناءها، وأضف المزيد لاحقًا — لكل عادة سجلّها الخاص."
-          }
-        }
-      }
-    },
     "Still checked in?" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "هل ما زلت مسجّل الحضور؟"
+          }
+        }
+      }
+    },
+    "Still looking. Set a passcode to use device unlock instead." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما زلنا نبحث. عيّن رمز دخول لتتمكن من استخدام قفل الجهاز بدلًا من ذلك."
           }
         }
       }
@@ -2163,22 +2454,12 @@
         }
       }
     },
-    "That didn't save. Try again." : {
+    "Failed to save, please try again." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تعذّر الحفظ. حاول مرة أخرى."
-          }
-        }
-      }
-    },
-    "That habit is no longer here, so nothing was saved" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لم تعد هذه العادة موجودة، فلم يُحفظ شيء"
+            "value" : "تعذّر الحفظ، يُرجى المحاولة مرة أخرى."
           }
         }
       }
@@ -2283,12 +2564,22 @@
         }
       }
     },
-    "This camera can't check for a face. Use device unlock instead." : {
+    "This camera is unsupported. Set a passcode to use device unlock instead." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا تستطيع هذه الكاميرا التحقق من وجود وجه. استخدم قفل الجهاز بدلًا من ذلك."
+            "value" : "هذه الكاميرا غير مدعومة. عيّن رمز دخول لتتمكن من استخدام قفل الجهاز بدلًا من ذلك."
+          }
+        }
+      }
+    },
+    "This camera is unsupported. Use device unlock instead." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذه الكاميرا غير مدعومة. استخدم قفل الجهاز بدلًا من ذلك."
           }
         }
       }
@@ -2417,16 +2708,6 @@
         }
       }
     },
-    "Tracking since" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "التتبّع منذ"
-          }
-        }
-      }
-    },
     "Unnamed habit" : {
       "localizations" : {
         "ar" : {
@@ -2447,16 +2728,6 @@
         }
       }
     },
-    "Use your device unlock to verify your presence" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "استخدم قفل جهازك للتحقق من حضورك"
-          }
-        }
-      }
-    },
     "Version %@ (build %@)" : {
       "localizations" : {
         "ar" : {
@@ -2467,12 +2738,12 @@
         }
       }
     },
-    "What are you showing up for?" : {
+    "Let's begin" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ما الذي تحضر من أجله؟"
+            "value" : "لنبدأ"
           }
         }
       }
@@ -2555,12 +2826,12 @@
         }
       }
     },
-    "Your session is still running. It closes on its own at midnight." : {
+    "If you've stepped off, you can check out now." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "جلستك ما زالت جارية، وستُغلق تلقائيًا عند منتصف الليل."
+            "value" : "إن كنت قد ابتعدت، يمكنك تسجيل الانصراف الآن."
           }
         }
       }
@@ -2607,22 +2878,12 @@
         }
       }
     },
-    "the running habit" : {
+    "Check out to switch or manage habits" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "العادة الجارية"
-          }
-        }
-      }
-    },
-    "“We are what we repeatedly do. Excellence, then, is not an act, but a habit.” — Will Durant, on Aristotle" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«نحن ما نفعله مرارًا وتكرارًا. فالتميّز إذن ليس فعلًا، بل عادة.» — ويل ديورانت، عن أرسطو"
+            "value" : "سجّل انصرافك للتبديل أو لإدارة العادات"
           }
         }
       }

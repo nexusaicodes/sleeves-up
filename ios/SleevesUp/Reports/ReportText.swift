@@ -42,6 +42,9 @@ enum ReportText {
 
     static func dateWithYear(_ date: Kotlinx_datetimeLocalDate) -> String { format(date, String(app: "d MMM yyyy")) }
 
+    /// All time's span as the month stepper's label, from the record's first day ("Since 30 Nov 2026").
+    static func since(_ date: Kotlinx_datetimeLocalDate) -> String { String(app: "Since \(dateWithYear(date))") }
+
     static func axisDay(_ date: Kotlinx_datetimeLocalDate) -> String { format(date, String(app: "d MMM")) }
 
     /// A month on the axis, with its year once the series spans two: a bare "Aug" lies once the

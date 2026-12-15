@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * move it, so the old file is *deleted* — [deleteRetiredFile], called once per process — rather than
  * left on disk where nothing would ever open it again, the same retirement the old work name and the
  * old channel ids get. What that costs is the current day's sends on the one upgrade where it
- * happens: at worst a duplicate nudge that day.
+ * happens: at worst today's ladder restarts.
  *
  * Version 3 adds [NudgeSend.posted] and [NudgeSend.habitUuid] in **one step from v3.0's schema**
  * ([MIGRATION_1_3]), through a real migration rather than the destructive backstop, so the day's
@@ -26,13 +26,26 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  *
  * Version 4 adds the wording a post carried ([NudgeSend.titleKey], [NudgeSend.bodyKey]) through
  * [MIGRATION_3_4]; a version 1 file reaches it through both migrations in turn.
+ *
+ * Version 5 adds `nudge_responses` ([NudgeResponseRecord]: Snooze, Skip today, a swipe or a tap)
+ * through [MIGRATION_4_5], whose statements are constants so `NudgeSendDatabaseSchemaTest` can hold
+ * them to the schema Room exports.
  */
-@Database(entities = [NudgeSend::class], version = 4)
+@Database(entities = [NudgeSend::class, NudgeResponseRecord::class], version = NudgeSendDatabase.VERSION)
 abstract class NudgeSendDatabase : RoomDatabase() {
     abstract fun nudgeSendDao(): NudgeSendDao
 
     companion object {
         private const val DB_NAME = "nudges.db"
+
+        internal const val VERSION = 5
+
+        internal const val CREATE_RESPONSES =
+            "CREATE TABLE IF NOT EXISTS `nudge_responses` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`habit_uuid` TEXT NOT NULL, `response` TEXT NOT NULL, `at` INTEGER NOT NULL)"
+
+        internal const val CREATE_RESPONSES_AT_INDEX =
+            "CREATE INDEX IF NOT EXISTS `index_nudge_responses_at` ON `nudge_responses` (`at`)"
 
         /**
          * Every row from version 1 was a post that succeeded, hence `posted`'s default; and every one
@@ -56,6 +69,17 @@ abstract class NudgeSendDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `nudge_sends` ADD COLUMN `body_key` TEXT")
             }
         }
+
+        /** No earlier build recorded a response, so the table starts empty. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(CREATE_RESPONSES)
+                db.execSQL(CREATE_RESPONSES_AT_INDEX)
+            }
+        }
+
+        /** Every migration, in order. There is no version 2 (see the class KDoc), so the chain is 1→3→4→5. */
+        internal val MIGRATIONS: List<Migration> get() = listOf(MIGRATION_1_3, MIGRATION_3_4, MIGRATION_4_5)
 
         /**
          * The pre-rename filename. Deleted rather than migrated, for the reason in the class doc.
@@ -84,9 +108,9 @@ abstract class NudgeSendDatabase : RoomDatabase() {
          */
         fun getDatabase(context: Context): NudgeSendDatabase = cached ?: synchronized(this) {
             cached ?: Room.databaseBuilder(context.applicationContext, NudgeSendDatabase::class.java, DB_NAME)
+                .apply { MIGRATIONS.forEach { addMigrations(it) } }
                 // Backstop only, and safe here in a way it would never be for `_app`: no session
-                // record is at risk, and the most a wipe costs is one duplicate nudge that day.
-                .addMigrations(MIGRATION_1_3, MIGRATION_3_4)
+                // record is at risk, and a wipe restarts today's ladder and forgets a skip.
                 .fallbackToDestructiveMigration(dropAllTables = false)
                 .build()
                 .also { cached = it }

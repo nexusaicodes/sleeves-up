@@ -1,9 +1,9 @@
-# iOS: six product decisions
+# iOS: seven product decisions
 
-Six rules in CLAUDE.md rest on Android behaviour that iOS doesn't have. Each one needed a decision
+Seven of CLAUDE.md's rules rest on Android behaviour that iOS doesn't have. Each one needed a decision
 before the iOS app's code was written, because each one changes what the app promises. **The first
-five were signed off by the owner on 2026-11-22 and the sixth on 2026-11-25, each as proposed below.** CLAUDE.md's "iOS platform rules"
-entry states them as rules; this file keeps the reasoning and the sources.
+five were signed off by the owner on 2026-11-22, the sixth on 2026-11-25 and the seventh on 2026-12-02, each as proposed below.** [`gotchas-ios.md`](gotchas-ios.md)
+states them as rules; this file keeps the reasoning and the sources.
 
 Every iOS claim below cites Apple's documentation, quoted from the JSON form of
 developer.apple.com's documentation pages. Where Apple's docs don't state something, this file says
@@ -30,7 +30,7 @@ app-wide switch stays the master: when it is off, nothing posts whatever the app
 **Decision.** On iOS only, each habit gets a reminder on/off in its editor on the Habits screen,
 beside its reminder time. The system Settings screen links to it through the in-app
 notification-settings button. The app-wide system switch still governs everything. Android keeps
-channels and no in-app switch. The divergence is written into CLAUDE.md as a platform rule, not left
+channels and no in-app switch. The divergence is written into `gotchas-ios.md` as a platform rule, not left
 implicit.
 
 **What it costs.** The two apps differ in where the switch lives. That's the platform's difference,
@@ -64,8 +64,11 @@ must close it before drawing, never draw an open session from yesterday first.
 
 ## 3. Reminders that decide when they fire
 
-**Android rule.** One alarm wakes `NudgeDispatcher`, which asks `NudgeEligibility` at that moment:
-has this habit had a session today, has the 90-minute gap cleared, which wording is next.
+**Android rule.** One alarm wakes `NudgeDispatcher`, which asks the ladder rules (`NudgeDay`, through
+`NudgeEligibility`) at that moment: has this habit had a session today, was the day skipped, when
+did it last ring or get snoozed, is another habit's session today holding it, and which wording is
+today's. Each answer sets the next alarm, one gap on: the snooze length after a reset, doubling
+with each ring left alone up to an hour (`NudgeConfig.gapMs`).
 
 **iOS.** Local notifications are scheduled requests: "Once scheduled, a notification request remains
 active until its trigger condition is met, or you explicitly cancel it."
@@ -74,9 +77,17 @@ Nothing runs when one fires (see decision 2).
 
 **Decision.** Turn the decision from "at fire time" into "at schedule time, revised whenever code
 runs":
-- Each time app code runs, schedule each active habit's reminders for the next few days with the
-  same rules (`NudgeEligibility`, once shared), and pick each one's wording then.
-- A check-in cancels that habit's pending reminder for today. This is the iOS form of `PostedNudges.retire`.
+- Each time app code runs, plan each active habit's ladder with the same rules
+  (`NudgePlan.planLadders`, shared): its first ring at its minute on each day the budget reaches,
+  then today's live ladders' re-rings, backed off as if each ring is left alone, and, with what is
+  left, tomorrow's,
+  each with its wording picked then, so tomorrow keeps a ladder even if no code runs overnight.
+- A check-in, a Snooze, a Skip today and a tap each run code (decision 7), which replans: a
+  check-in or a skip ends that habit's day in the plan, and a snooze or a tap moves its ladder and
+  resets its back-off. A Clear runs no code, and needs none: the plan already assumes it.
+- The plan reports where it cut (`RingPlan.truncatedAtMs`), and the next background refresh is asked
+  for five minutes before that, or in six hours when that is sooner, so a plan is redone before it
+  runs dry whenever iOS grants the refresh.
 - Reminders for a day the user never opens the app on still fire. They are true whenever the user
   hasn't checked in, which is the only case they're meant for.
 
@@ -84,13 +95,19 @@ runs":
 iPhone 15 running iOS 27.2.1 (2026-11-28), a throwaway app scheduled 200 calendar-triggered
 requests, latest-firing first: 64 stayed pending, the 64 firing soonest, and the rest were dropped
 without an error. So the plan never relies on the ceiling: the shared `NudgePlan` holds 12 slots for
-a session's two-hourly reminders (`SessionSchedule.MAX_REMINDERS_PER_SESSION`) and plans as many
-days of habit reminders as fit in the other 52, at most 14.
+a session's two-hourly reminders (`SessionSchedule.MAX_REMINDERS_PER_SESSION`) and fills the other
+52, half with first rings (at most 14 days ahead) and the rest with re-rings shared round-robin
+across the live ladders. Since an ignored ladder backs off (10, 20, 40, then 60 minutes), one
+habit with a 10:00 reminder gets 14 days of first rings and both today's and tomorrow's whole
+ladders, 44 requests in all (from 05:50 on, both ladders always fit; an earlier minute is cut);
+five habits get five days each (25 first rings) and 27 re-rings, six or seven rings each today,
+reaching three hours or more past each first ring (`NudgePlanTest`).
 
-**What it costs.** The 90-minute gap and the one-per-day rule are applied to a plan, not to what
-actually happened. A user who checks in from the widget without opening the app may still get that
-day's reminder, unless the widget's check-in route also runs code to cancel it. It should: a
-check-in always passes through the app, since the presence gate lives there.
+**What it costs.** An ignored ladder rings only as far as the plan reaches: until midnight or the
+plan's end, whichever comes first, unless code runs and extends it. Background refresh is a hint,
+so a user who never opens the app may see a long ladder stop early. This is accepted as the
+platform's limit. The Hold and a check-in are applied to a plan too, which is exact here, since
+every check-in and check-out passes through the app and replans.
 
 ## 4. Showing that a session is running
 
@@ -151,17 +168,77 @@ it is the wrong page.
 
 **What it costs.** One more step for the user than Android's direct link.
 
+## 7. Alarm-style reminders: actions, dismissal and re-rings
+
+**Android rule.** A habit reminder carries **Check In** (the same as a tap), **Snooze** and **Skip
+today**. A ring left alone, or swiped away (Clear all included; the reminder sets no delete intent),
+rings again after a gap that starts at the snooze length and doubles with each ring left alone, up
+to an hour, until a check-in, Skip today or midnight; a Snooze, a tap or a check-out resets the gap.
+Each re-ring replaces the last in place under the same notification id.
+
+**iOS.**
+- Actions launch the app in the background: "When the user selects an action, the system launches
+  your app in the background and notifies the shared `UNUserNotificationCenter` object, which
+  notifies its delegate", and "Always call the completion handler after you finish handling the
+  action."
+  ([Declaring your actionable notification types](https://developer.apple.com/documentation/usernotifications/declaring-your-actionable-notification-types))
+  An action with the foreground option is different: "the system brings the app to the foreground,
+  asking the user to unlock the device as needed."
+  ([UNNotificationActionOptions.foreground](https://developer.apple.com/documentation/usernotifications/unnotificationactionoptions/foreground))
+- A dismissal is reported only on request, and only an explicit one: "The system delivers this
+  action only if your app configured the notification's category object with the
+  `customDismissAction` option. To trigger this action, the user must explicitly dismiss the
+  notification interface."
+  ([UNNotificationDismissActionIdentifier](https://developer.apple.com/documentation/usernotifications/unnotificationdismissactionidentifier))
+- Pending requests are unique by identifier: "If you use the same identifier when scheduling a new
+  notification, the system removes the previously scheduled notification with that identifier and
+  replaces it with the new one."
+  ([UNNotificationRequest.identifier](https://developer.apple.com/documentation/usernotifications/unnotificationrequest/identifier))
+  So a ladder planned ahead under one identifier would keep only its last ring.
+- A delivered notification leaves Notification Center when code removes it: "Use this method to
+  selectively remove notifications that you no longer want displayed in Notification Center."
+  ([removeDeliveredNotifications(withIdentifiers:)](https://developer.apple.com/documentation/usernotifications/unusernotificationcenter/removedeliverednotifications(withidentifiers:)))
+  Apple's docs don't say that delivering one request replaces a delivered one with another
+  identifier, so the app doesn't rely on it. A thread groups them: "The identifier that groups
+  related notifications."
+  ([threadIdentifier](https://developer.apple.com/documentation/usernotifications/unnotificationcontent/threadidentifier))
+
+**Decision.**
+- The habit reminder's category carries Check In (foreground: it opens the gate, as a tap does),
+  Snooze and Skip today (background; neither destructive nor authentication-required, since both
+  write only the reminder ledger), and no `.customDismissAction`: a Clear is a ring left alone, as
+  a swipe is on Android (changed 2026-12-12, when the ladder began to back off; until then an
+  explicit Clear counted as a snooze). A tap or Check In counts as a snooze, so no re-ring lands
+  over the gate.
+- The delegate uses the async form and returns only after the response is recorded and the plan
+  redone, since iOS may suspend a background launch once it returns. That launch runs everything a
+  background refresh runs (decision 2), so it also closes a forgotten session.
+- Every ring has its own request identifier (`nudge-<uuid>-<fireAtMs>`) and carries its day
+  (`dateKey`). A response from a ring with no day (one planned by 1.0) records nothing; its tap
+  still opens the gate.
+- A habit's rings stack in one thread (`habit-<uuid>`), and every replan removes every delivered
+  ring except the newest of each habit still ringing today.
+- No time-sensitive interruption level and no AlarmKit: the reminder stays an ordinary
+  notification, as on Android.
+
+**What it costs.** Nothing tells a dismissal from a ring not seen, so clearing a ring does not quiet
+the next one sooner; it backs off as an unanswered ring does. Until code
+runs, a habit's older rings stay in its thread in Notification Center, where Android keeps one
+notification per habit.
+
 ## Decided
 
-Decisions 1–5 on 2026-11-22, decision 6 on 2026-11-25.
+Decisions 1–5 on 2026-11-22, decision 6 on 2026-11-25, decision 7 on 2026-12-02 (its dismissal
+revised 2026-12-12).
 
 | # | Decision | Outcome |
 |---|---|---|
 | 1 | Reminder opt-out per habit | iOS-only in-app switch, linked from system Settings; app-wide switch stays master |
 | 2 | Forgotten session at midnight | Close on next code run, stamped at its own midnight; same record as Android |
-| 3 | Reminder timing | Schedule ahead, revise on every code run, cancel on check-in; 64 pending, measured |
+| 3 | Reminder timing | Plan each ladder ahead within 52 of the measured 64 pending, replan on every code run, refresh before the cut |
 | 4 | Running-session display | Live Activity, up to its 8-hour limit; session reminders cover the rest |
 | 5 | Widget | One name, or "Check In" with several habits; no cycling, no figures |
 | 6 | Gate with no passcode (2026-11-25) | Instructions for setting one, re-checked on return; Not now always |
+| 7 | Reminder actions and re-rings (2026-12-02) | Check In, Snooze, Skip today; a tap snoozes, a Clear is a ring left alone (2026-12-12); one id per ring, stacked per habit and cleaned by code |
 
 The pending-notification limit in decision 3 was measured on 2026-11-28: 64 per app.

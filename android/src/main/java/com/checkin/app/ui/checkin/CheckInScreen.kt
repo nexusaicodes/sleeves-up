@@ -1,8 +1,20 @@
 package com.checkin.app.ui.checkin
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,25 +28,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -50,20 +61,26 @@ import com.adevinta.spark.components.surface.Surface
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.ChevronHorizontalDown
 import com.adevinta.spark.icons.ChevronHorizontalUp
-import com.adevinta.spark.icons.Export
-import com.adevinta.spark.icons.Import
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.tokens.highlight
 import com.checkin.app.R
 import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.session.SessionClock
+import com.checkin.app.ui.components.EXPAND_MS
 import com.checkin.app.ui.components.EmptyState
+import com.checkin.app.ui.components.LocalRowInset
+import com.checkin.app.ui.components.MIN_TOUCH_TARGET
+import com.checkin.app.ui.components.RowGroup
+import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SessionIntervalRow
+import com.checkin.app.ui.components.Spacing
+import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
 import com.checkin.app.ui.theme.SparkColorScope
 import com.checkin.app.ui.theme.startActionColors
 import com.checkin.app.ui.theme.stopActionColors
+import com.checkin.app.util.MILLIS_PER_SECOND
 import com.checkin.app.util.TimeFormat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -96,12 +113,12 @@ fun CheckInScreen(
     // Elapsed ticker is screen-driven, so it only runs while this screen is composed. The arithmetic
     // is `SessionClock`'s, shared with the notification so the two cannot disagree about the floor.
     val startTime = uiState.currentSessionStartTime
-    var elapsed by remember(startTime) { mutableStateOf(0L) }
+    var elapsed by remember(startTime) { mutableLongStateOf(0L) }
     LaunchedEffect(uiState.isRunning, startTime) {
         if (uiState.isRunning && startTime != null) {
             while (isActive) {
                 elapsed = SessionClock.elapsedMs(System.currentTimeMillis(), startTime)
-                delay(1000)
+                delay(MILLIS_PER_SECOND)
             }
         } else {
             elapsed = 0L
@@ -136,7 +153,8 @@ fun CheckInScreen(
         // primary action are paid for. A Column measures non-weighted children in declaration order,
         // so an unbounded list declared above the button would take the button's space and coerce it
         // to zero height — the action would silently vanish rather than the list being capped.
-        val chrome = innerPadding.calculateTopPadding() + innerPadding.calculateBottomPadding() + ACTION_BOTTOM_GAP
+        val chrome = innerPadding.calculateTopPadding() + TOP_GAP +
+            innerPadding.calculateBottomPadding() + ACTION_BOTTOM_GAP
         // The text rows in that estimate grow with the user's font scale while the button does not,
         // so the allowance has to shrink by the same amount or the guarantee only holds at 1.0.
         val textGrowth = TEXT_CONTENT_HEIGHT * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
@@ -153,9 +171,9 @@ fun CheckInScreen(
                 .fillMaxSize()
                 .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(
-                    start = 20.dp,
-                    end = 20.dp,
-                    top = innerPadding.calculateTopPadding(),
+                    start = SCREEN_GUTTER,
+                    end = SCREEN_GUTTER,
+                    top = innerPadding.calculateTopPadding() + TOP_GAP,
                     bottom = innerPadding.calculateBottomPadding() + ACTION_BOTTOM_GAP,
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -168,7 +186,7 @@ fun CheckInScreen(
 
             // Splits the free space ~0.6 : 1 above and below the gauge, which drops it roughly 15%
             // of the viewport from the top and leaves the action sitting in the thumb arc.
-            if (scrolls) Spacer(Modifier.height(8.dp)) else Spacer(Modifier.weight(0.6f))
+            if (scrolls) Spacer(Modifier.height(Spacing.S)) else Spacer(Modifier.weight(0.6f))
 
             when {
                 // Whether this is a first run is a DB read away, so the slot is held at the gauge's
@@ -193,7 +211,7 @@ fun CheckInScreen(
                 )
             }
 
-            if (scrolls) Spacer(Modifier.height(12.dp)) else Spacer(Modifier.weight(1f))
+            if (scrolls) Spacer(Modifier.height(Spacing.M)) else Spacer(Modifier.weight(1f))
 
             // Sessions sit above the button so expanding them grows upward into the spacers. The
             // primary action stays pinned to the bottom and never moves under the user's thumb.
@@ -203,11 +221,11 @@ fun CheckInScreen(
                     total = sessionsTotal,
                     expanded = sessionsExpanded,
                     onToggle = { sessionsExpanded = !sessionsExpanded },
-                    // The outer Column already scrolls in that branch; a lazy list nested inside it
+                    // The outer Column already scrolls in that branch; a scroller nested inside it
                     // would be measured with unbounded height and crash.
                     listMaxHeight = listMax.takeUnless { scrolls },
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Spacing.M))
             }
 
             CheckInOutButton(
@@ -223,11 +241,17 @@ fun CheckInScreen(
 private val COMPACT_HEIGHT_THRESHOLD = 560.dp
 
 /**
+ * Drops the date row below the top bar by a screen's top inset, so the first line sits where every
+ * other tab's does. Counted into the fit budget's chrome as well as applied, like [ACTION_BOTTOM_GAP].
+ */
+private val TOP_GAP = Spacing.L
+
+/**
  * Lifts the primary action clear of the navigation bar, above the system inset. Counted into the fit
  * budget as well as applied as padding, or an expanded session list reclaims exactly this much and
  * the gap closes again on the one layout that needs it most.
  */
-private val ACTION_BOTTOM_GAP = 16.dp
+private val ACTION_BOTTOM_GAP = Spacing.L
 
 /**
  * The primary action's height, and a term of [FIXED_CONTENT_HEIGHT] below rather than a loose
@@ -248,9 +272,6 @@ private val ACTION_HEIGHT = 64.dp
  */
 private val FIXED_CONTENT_HEIGHT = 236.dp
 
-/** The pill's floor: a tighter look must never shrink the tap target below what a thumb needs. */
-private val MIN_TOUCH_TARGET = 48.dp
-
 /**
  * The part of that which is text, and so scales with the user's font-size setting — the date row,
  * the pill's label, and the gauge's readout, which is the largest type on the screen and so the
@@ -259,10 +280,20 @@ private val MIN_TOUCH_TARGET = 48.dp
  * action off the bottom.
  */
 private val TEXT_CONTENT_HEIGHT = 116.dp
-private val SESSION_LIST_MAX = 180.dp
 
-/** Below this an expanded list shows barely a row, so the whole screen scrolls instead. */
+/**
+ * The most an expanded list may claim, its [Spacing.S] gap below the pill included. Each session is a
+ * tile of one caption line (16dp) with [LEDGER_ROW_PADDING] and the row's own [Spacing.Xs] above and
+ * below, 40dp, the tiles [Spacing.Xxs] apart: four rows show whole (176dp with the fifth's gap) and about
+ * half of a fifth, so a longer day's cut reads as more to scroll rather than as a stray rule.
+ */
+private val SESSION_LIST_MAX = 200.dp
+
+/** Below this an expanded list shows two rows at most, so the whole screen scrolls instead. */
 private val SESSION_LIST_MIN = 96.dp
+
+/** A ledger tile's vertical padding around its row, which keeps a caption line off the tile's corners. */
+private val LEDGER_ROW_PADDING = Spacing.S
 
 // The mark's three sizes, the gap and the readout's height are the remaining terms in this budget
 // and live in SessionTimer.kt, beside the composable they size.
@@ -274,13 +305,16 @@ private fun CheckInOutButton(isRunning: Boolean, habitName: String?, onCheckIn: 
 
     // Start/stop, read at a glance and without the label: brass to check in, ink to check out. The
     // colour animates across the switch so the change reads as one control changing state rather
-    // than two buttons swapping places.
+    // than two buttons swapping places, and snaps when animations are off.
+    val colorSpec: AnimationSpec<Color> = if (animationsEnabled()) spring() else snap()
     val containerColor by animateColorAsState(
         targetValue = if (isRunning) stop.container else start.container,
+        animationSpec = colorSpec,
         label = "checkButtonContainer",
     )
     val contentColor by animateColorAsState(
         targetValue = if (isRunning) stop.content else start.content,
+        animationSpec = colorSpec,
         label = "checkButtonContent",
     )
 
@@ -298,13 +332,13 @@ private fun CheckInOutButton(isRunning: Boolean, habitName: String?, onCheckIn: 
             // In the content rather than Spark's icon slot, which draws 16dp: this is the screen's
             // one action, and its mark is sized to the 64dp button.
             Icon(
-                if (isRunning) LeboncoinIcons.Export else LeboncoinIcons.Import,
+                if (isRunning) DoorIcons.CheckOut else DoorIcons.CheckIn,
                 contentDescription = null, // decorative — the button's text label conveys the action
                 modifier = Modifier
                     .size(28.dp)
                     .align(Alignment.CenterVertically),
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(Spacing.M))
             // Names the habit, because the switcher is the only other place that says which record
             // this button writes to. One line, ellipsized: the button's height is a term in this
             // screen's fit budget, so a long name gives way rather than growing it. Bare only for a
@@ -312,7 +346,7 @@ private fun CheckInOutButton(isRunning: Boolean, habitName: String?, onCheckIn: 
             // screen.
             //
             // Measured unbounded and centred: ButtonSize.Large pads 18dp above and below, leaving
-            // 28dp, which titleMedium's 24dp line outgrows from a font scale of about 1.17. Drawn
+            // 28dp, which actionLabel's 24dp line outgrows from a font scale of about 1.17. Drawn
             // past that padding, the line has the whole 64dp before the button's shape clips it.
             Text(
                 text = when {
@@ -324,8 +358,7 @@ private fun CheckInOutButton(isRunning: Boolean, habitName: String?, onCheckIn: 
                 modifier = Modifier
                     .align(Alignment.CenterVertically)
                     .wrapContentHeight(unbounded = true),
-                style = LocalAppTypography.current.titleMedium,
-                fontWeight = FontWeight.Bold,
+                style = LocalAppTypography.current.actionLabel,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -337,8 +370,9 @@ private fun CheckInOutButton(isRunning: Boolean, habitName: String?, onCheckIn: 
  * Collapsed by default so the screen holds one viewport; expanding reveals the day's intervals in a
  * bounded, internally-scrolling list rather than growing the page.
  *
- * A non-null [listMaxHeight] bounds the expanded list and lets it scroll inside itself. Null means
- * the caller's layout scrolls as a whole, so the list renders in full and must not be lazy.
+ * A non-null [listMaxHeight] bounds the expanded list, gap included, and lets it scroll inside
+ * itself. Null means the caller's layout scrolls as a whole, so the list renders in full: a scroller
+ * nested in it would be measured with unbounded height and crash.
  */
 @Composable
 private fun TodaySessions(
@@ -361,12 +395,12 @@ private fun TodaySessions(
             color = SparkTheme.colors.backgroundVariant,
             contentColor = SparkTheme.colors.onBackgroundVariant,
             // Height goes on the Surface and the tighter padding inside it, so the pill can look
-            // compact without its touch target dropping below the 48dp minimum.
+            // compact without its touch target dropping below the minimum.
             modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(horizontal = Spacing.L, vertical = Spacing.S),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.S),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -390,23 +424,39 @@ private fun TodaySessions(
             }
         }
 
-        AnimatedVisibility(visible = expanded) {
-            if (listMaxHeight != null) {
-                // Bounded and internally scrolling, so a long day can't push the layout past the
-                // viewport no matter how many intervals it holds.
-                LazyColumn(
-                    modifier = Modifier.heightIn(max = listMaxHeight),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    items(sessions, key = { session -> session.id }) { session ->
-                        SessionIntervalRow(session)
+        val animated = animationsEnabled()
+        AnimatedVisibility(
+            visible = expanded,
+            modifier = Modifier.fillMaxWidth(),
+            enter = if (animated) fadeIn(expand()) + expandVertically(expand()) else EnterTransition.None,
+            exit = if (animated) fadeOut(expand()) + shrinkVertically(expand()) else ExitTransition.None,
+        ) {
+            // One untitled group of tiles, so the opened list reads as the pill's content. Bounded, it
+            // scrolls inside itself below its gap, so a long day can't push the layout past the
+            // viewport; unbounded, the screen is the scroller and the group renders in full.
+            val bounded = listMaxHeight?.let { max ->
+                Modifier
+                    .heightIn(max = max)
+                    .padding(top = Spacing.S)
+                    .verticalScroll(rememberScrollState())
+            } ?: Modifier.padding(top = Spacing.S)
+            RowGroup(modifier = bounded) {
+                sessions.forEach { session ->
+                    row {
+                        Box(
+                            modifier = Modifier.padding(
+                                horizontal = LocalRowInset.current,
+                                vertical = LEDGER_ROW_PADDING,
+                            ),
+                        ) {
+                            SessionIntervalRow(session)
+                        }
                     }
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    sessions.forEach { session -> SessionIntervalRow(session) }
                 }
             }
         }
     }
 }
+
+/** The `expand` motion, for each property the session list's open and close animates. */
+private fun <T> expand(): FiniteAnimationSpec<T> = tween(EXPAND_MS)

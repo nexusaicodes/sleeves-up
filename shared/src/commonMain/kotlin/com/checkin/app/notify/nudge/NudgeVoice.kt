@@ -9,6 +9,9 @@ interface NudgeVariant {
     val key: String
 }
 
+/** The ledger keys of the title and body a habit's rings carry on one day. */
+data class RingWording(val titleKey: String, val bodyKey: String)
+
 /**
  * Which tone a habit's reminder takes, and which wording within it — pure, so both are pinned by
  * `NudgeVoiceTest`.
@@ -36,9 +39,10 @@ object NudgeVoice {
     const val RETURNING_AFTER_DAYS = 3L
 
     /**
-     * How far back [pick] is told what was shown, and so how long the ledger keeps a send. A nudge
-     * posts only on a day without a session, at most once, so this spans several turns of the
-     * largest pool even for a habit reminded every day.
+     * How far back [pick] is told what was shown, and so how long the ledger keeps a send. A habit's
+     * reminder takes one wording a day, however many times it rings, and only on a day without a
+     * session, so the pool turns at most once a day and this spans several turns of the largest pool
+     * even for a habit reminded every day.
      */
     const val HISTORY_MS = 60L * 24L * MILLIS_PER_HOUR
 
@@ -64,6 +68,30 @@ object NudgeVoice {
         val oldest = pool.minOf { lastShownAt[it.key] ?: Long.MIN_VALUE }
         val candidates = pool.filter { (lastShownAt[it.key] ?: Long.MIN_VALUE) == oldest }
         return candidates[seed.mod(candidates.size.toLong()).toInt()]
+    }
+
+    /**
+     * The title and body for [habitUuid]'s rings on [day]. [todays] — the keys today's first ring
+     * carried — is kept while both keys are still in [titles] and [bodies], so every ring of a day
+     * says the same thing. Otherwise it is a fresh pick: the least recently shown title and body per
+     * [history], ties broken by [seedFor] and [bodySeed].
+     */
+    @Suppress("LongParameterList") // One argument per input the pick reads; a holder type would only rename them.
+    fun <T : NudgeVariant, B : NudgeVariant> word(
+        habitUuid: String,
+        day: LocalDate,
+        titles: List<T>,
+        bodies: List<B>,
+        history: Map<String, Long>,
+        todays: RingWording?,
+    ): Pair<T, B> {
+        if (todays != null) {
+            val title = titles.firstOrNull { it.key == todays.titleKey }
+            val body = bodies.firstOrNull { it.key == todays.bodyKey }
+            if (title != null && body != null) return title to body
+        }
+        val seed = seedFor(habitUuid, day)
+        return pick(titles, history, seed) to pick(bodies, history, bodySeed(seed, titles.size))
     }
 
     /** The tie-break for [habitUuid]'s nudge on [today]: stable within the day, different across days. */

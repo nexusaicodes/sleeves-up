@@ -23,9 +23,9 @@ import kotlinx.coroutines.launch
  * The repair is [SessionWatchdog.reviveIfNeeded], the same call the other two callers make; this
  * receiver deliberately arms nothing itself. That call re-arms from the instants the alarms were
  * *already* set for rather than deriving fresh ones, so a reboot does not reset the reminder count
- * and alert at full volume in the small hours over a session left running on purpose. The nudge
- * checkpoint, which both events also cancel, is re-armed by `CheckInApplication.onCreate`, which
- * runs in the process this broadcast starts.
+ * and alert at full volume in the small hours over a session left running on purpose. The
+ * habit-reminder alarm, which both events also cancel, is re-armed by `HabitSync`'s first emission,
+ * started from `CheckInApplication.onCreate` in the process this broadcast starts.
  */
 class SessionRestoreReceiver : BroadcastReceiver() {
 

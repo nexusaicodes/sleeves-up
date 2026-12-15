@@ -43,22 +43,30 @@ object LaunchExtras {
     // already-posted notification's PendingIntent across an update.
 
     /**
-     * Set by a nudge tap. Opens a session for [HABIT_UUID]'s habit once the gate passes. Its value is
-     * frozen: an already-posted nudge carries it across an update.
+     * Set by a habit reminder's tap and its Check In action, which share one PendingIntent. Opens a
+     * session for [HABIT_UUID]'s habit once the gate passes, and counts as a snooze. Its value is
+     * frozen: an already-posted reminder carries it across an update.
      */
     const val NUDGE_TAP = "check_in"
 
     /**
-     * Which habit a nudge tap is about, by uuid. **Absent on a nudge posted before habits existed** —
-     * an update can land with one still in the tray — and absent means the seed habit, which is the
-     * record that nudge was about.
+     * Which habit a reminder tap is about, by uuid. Always present beside [NUDGE_TAP]; a tap without
+     * it does nothing, since an update empties the tray of any reminder an older build posted.
      */
     const val HABIT_UUID = "habit_uuid"
 
     /**
-     * Set by the home-screen widget's button, and the only thing it carries: what the tap opens — the
-     * open session's check-out, the gate for the one habit, or the picker — is decided from the rows
-     * at the tap, never from what the widget was showing.
+     * Set by the home-screen widget's button and the Quick Settings tile, and the only thing either
+     * carries: what the tap opens — the open session's check-out, the gate for the one habit, or the
+     * picker — is decided from the rows at the tap, never from what the surface was showing. Both are
+     * the same door, so a check-out through either is recorded as
+     * [ClosedBy.WIDGET][com.checkin.app.data.local.ClosedBy.WIDGET].
      */
     const val WIDGET_TAP = "widget_tap"
+
+    /** [tapIntent] carrying [WIDGET_TAP]: what the widget's button and the tile start. */
+    fun widgetTapIntent(context: Context): Intent = tapIntent(context).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        putExtra(WIDGET_TAP, true)
+    }
 }

@@ -1,7 +1,38 @@
 package com.checkin.app.notify
 
-/** A button on a notification. Tapping it opens the Activity with [launchExtra] set. */
-data class NotificationAction(val iconRes: Int, val label: String, val launchExtra: String)
+import com.checkin.app.notify.nudge.NudgeResponse
+
+/** A button on a notification, by what pressing it does. */
+sealed interface NotificationAction {
+    val iconRes: Int
+    val label: String
+
+    /** Opens the Activity with [launchExtra] set; the timer's and the session reminder's Check Out. */
+    data class Launch(override val iconRes: Int, override val label: String, val launchExtra: String) :
+        NotificationAction
+
+    /**
+     * Fires the notification's own tap intent, so pressing it is a tap in every respect: a habit
+     * reminder's Check In, which opens the gate for its habit and counts as a snooze, as a tap does.
+     */
+    data class SameAsTap(override val iconRes: Int, override val label: String) : NotificationAction
+
+    /**
+     * Answers a habit reminder in the background, opening nothing: Snooze or Skip today. Needs
+     * [NotificationSpec.launchHabitUuid] and [NotificationSpec.responseDay], which say what it answers.
+     */
+    data class Respond(override val iconRes: Int, override val label: String, val response: NudgeResponse) :
+        NotificationAction
+
+    /**
+     * Takes the notification out of the tray and does nothing else, through
+     * [NotificationDismissReceiver]: the session reminder's Dismiss. No icon, since the platform's
+     * notification templates draw an action as its label alone.
+     */
+    data class Dismiss(override val label: String) : NotificationAction {
+        override val iconRes: Int = 0
+    }
+}
 
 /** A notification to post. Presentation only — the decision to send lives in the caller's rules. */
 data class NotificationSpec(
@@ -37,4 +68,17 @@ data class NotificationSpec(
      * [com.checkin.app.service.CheckInService.timerSpec]).
      */
     val chronometerBase: Long? = null,
+    /**
+     * Millis from the post until the platform removes the notification; a habit reminder's runs to
+     * local midnight, after which it asks for a check-in on a day that is over. No notification sets a
+     * delete intent, so a removal, by timeout or by hand, records nothing.
+     */
+    val timeoutAfterMs: Long? = null,
+    /**
+     * The `yyyy-MM-dd` a habit reminder rang on, carried by its responses and part of their intents'
+     * identity, so an answer to an earlier day's ring is told apart and not recorded.
+     */
+    val responseDay: String? = null,
+    /** A `NotificationCompat.CATEGORY_*`, which Do Not Disturb's exceptions read; null sets none. */
+    val category: String? = null,
 )

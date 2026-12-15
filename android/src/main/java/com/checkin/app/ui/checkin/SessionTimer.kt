@@ -13,7 +13,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -21,9 +20,11 @@ import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.ui.components.BrandGridPulse
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.CheckInAppTheme
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
+import com.checkin.app.ui.theme.TRACK_ALPHA
 import com.checkin.app.ui.theme.tabularFigures
 import com.checkin.app.util.MILLIS_PER_HOUR
 import com.checkin.app.util.MILLIS_PER_MINUTE
@@ -45,7 +46,7 @@ internal val MARK_MAX = 200.dp
  * Both are terms of `CheckInScreen`'s budget — see [COMPACT_MARK] — and the second is the one that
  * grows with the font scale, so it is charged there as text rather than as fixed chrome.
  */
-internal val MARK_TO_READOUT_GAP = 12.dp
+internal val MARK_TO_READOUT_GAP = Spacing.M
 internal val READOUT_HEIGHT = 56.dp
 
 /**
@@ -99,25 +100,21 @@ internal fun SessionTimer(elapsedMs: Long, running: Boolean, markSize: Dp = MARK
             // the screen scrolls anyway and the smaller style simply buys room; and a font scale at
             // which the larger one no longer fits a narrow phone on one line.
             style = if (markSize < MARK_MIN || LocalDensity.current.fontScale >= READOUT_SHRINK_SCALE) {
-                LocalAppTypography.current.headlineMedium
+                LocalAppTypography.current.readoutCompact
             } else {
-                LocalAppTypography.current.displayMedium
+                LocalAppTypography.current.readout
             }.tabularFigures(),
-            fontWeight = FontWeight.Bold,
             maxLines = 1,
         )
     }
 }
-
-/** Faint enough that a still grid reads as at rest, dark enough that the mark is still the mark. */
-private const val TRACK_ALPHA = 0.15f
 
 @Preview(showBackground = true)
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun SessionTimerRunningPreview() {
     CheckInAppTheme {
-        Box(modifier = Modifier.padding(16.dp)) {
+        Box(modifier = Modifier.padding(Spacing.L)) {
             SessionTimer(elapsedMs = 5 * MILLIS_PER_HOUR + 45 * MILLIS_PER_MINUTE, running = true)
         }
     }
@@ -129,7 +126,7 @@ private fun SessionTimerRunningPreview() {
 @Composable
 private fun SessionTimerAtRestPreview() {
     CheckInAppTheme {
-        Box(modifier = Modifier.padding(16.dp)) {
+        Box(modifier = Modifier.padding(Spacing.L)) {
             SessionTimer(elapsedMs = 0L, running = false)
         }
     }

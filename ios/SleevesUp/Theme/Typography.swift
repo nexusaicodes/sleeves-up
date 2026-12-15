@@ -15,18 +15,18 @@ enum AppFont {
     static let headlineMedium = display(28, .regular, relativeTo: .title)
     static let headlineSmall = display(24, .regular, relativeTo: .title)
     static let titleLarge = display(22, .regular, relativeTo: .title2)
-    static let titleMedium = display(16, .medium, relativeTo: .headline)
+    /// Any 16-point title: a card's or a section's, an empty state's, the gate card's.
+    static let titleMedium = display(16, .semibold, relativeTo: .headline)
+    /// The month steppers' heading (History, Reports).
+    static let monthTitle = display(22, .bold, relativeTo: .title2)
 
-    /// The gauge's readout and the celebration's figure: display and headline sizes in bold, as
-    /// Android's `SessionTimer` sets them.
+    /// The gauge's readout: display and headline sizes in bold, as Android's `SessionTimer` sets them.
     static let readout = display(45, .bold, relativeTo: .largeTitle)
     static let readoutCompact = display(28, .bold, relativeTo: .title)
+    /// The check-out celebration's figure.
+    static let celebrationFigure = display(36, .bold, relativeTo: .largeTitle)
     /// The Check-In action's label.
     static let actionLabel = display(16, .bold, relativeTo: .headline)
-    /// A screen's own heading (the welcome tour, the naming step, the celebration).
-    static let heading = display(28, .semibold, relativeTo: .title)
-    /// A card's or a month's title.
-    static let cardTitle = display(16, .semibold, relativeTo: .headline)
 
     static let bodyLarge = text(16, .regular, relativeTo: .body)
     static let bodyMedium = text(14, .regular, relativeTo: .subheadline)
@@ -37,6 +37,7 @@ enum AppFont {
     /// Body text at Spark's highlight weight, the app's emphasis in running text.
     static let bodyLargeEmphasis = text(16, .medium, relativeTo: .body)
     static let bodyMediumEmphasis = text(14, .medium, relativeTo: .subheadline)
+    static let bodySmallEmphasis = text(12, .medium, relativeTo: .caption)
     /// The calendar's today number: in this palette today and other days share ink, so weight is
     /// half of what marks it.
     static let bodyMediumBold = text(14, .bold, relativeTo: .subheadline)

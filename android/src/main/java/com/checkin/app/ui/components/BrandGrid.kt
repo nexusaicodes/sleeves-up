@@ -202,7 +202,7 @@ private fun settleDurationMs(): Int = SETTLED.toInt()
 @Composable
 private fun BrandGridPreview() {
     CheckInAppTheme {
-        Box(modifier = Modifier.padding(24.dp)) {
+        Box(modifier = Modifier.padding(Spacing.Xl)) {
             BrandGrid(size = 72.dp)
         }
     }

@@ -87,16 +87,42 @@
             </intent-filter>
         </receiver>
 
-        <!-- The daily check-in nudge. Its own receiver rather than a third action on the session one:
-             notify/nudge/ is structurally isolated from service/, and this alarm has no
-             session to reason about. Not exported — the alarm is the app's own PendingIntent, so
-             nothing outside the app has cause to deliver this action. -->
+        <!-- A notification's Dismiss button: takes that notification out of the tray and nothing
+             else. Not exported: only the app's own PendingIntents send it. -->
+        <receiver
+            android:name=".notify.NotificationDismissReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.checkin.app.NOTIFICATION_DISMISS" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Each habit's reminder: its first ring and every re-ring. Its own receiver rather than a
+             third action on the session one: notify/nudge/ is structurally isolated from service/,
+             and it only reads another habit's open session, for the hold, never writes one. Not
+             exported — the alarm is the app's own PendingIntent, so nothing outside the app has
+             cause to deliver this action. -->
         <receiver
             android:name=".notify.nudge.NudgeAlarmReceiver"
             android:enabled="true"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.checkin.app.NUDGE_CHECKPOINT_DUE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- A habit reminder's Snooze and Skip today; a swipe or Clear all sends nothing. Writes
+             reminder scheduler state only, never the record, and never starts an activity. Not
+             exported: only the app's own PendingIntents send these. The class path and both actions
+             are frozen, since a posted reminder's PendingIntents name them across an update. -->
+        <receiver
+            android:name=".notify.nudge.NudgeResponseReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.checkin.app.NUDGE_SNOOZE" />
+                <action android:name="com.checkin.app.NUDGE_SKIP_TODAY" />
             </intent-filter>
         </receiver>
 
@@ -129,6 +155,20 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_check_in_info" />
         </receiver>
+
+        <!-- The Quick Settings tile: the widget's door in the shade. Exported only to the system, which
+             alone holds BIND_QUICK_SETTINGS_TILE; its tap is the widget's explicit intent to TapEntry.
+             The class path is frozen: a tile placed in the shade names it. Never offered in the app. -->
+        <service
+            android:name=".widget.CheckInTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_door_open"
+            android:label="@string/check_in"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

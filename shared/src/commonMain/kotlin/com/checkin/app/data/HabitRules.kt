@@ -11,12 +11,11 @@ enum class NameProblem { BLANK, TOO_LONG, DUPLICATE }
 object HabitRules {
 
     /**
-     * Long enough for any name a person gives a habit, short enough that "Check in to …" stays a
-     * button label and "… Reminders" stays a channel name rather than wrapping into a paragraph.
-     * Counted in code points of the normalised name, so an emoji is one character and the spaces
-     * [normalise] strips count for nothing.
+     * Short enough that the top bar's habit switcher, sharing its row with the tab's title, shows most
+     * names whole, and "Check in to …" stays a one-line button label. Counted in code points of the
+     * normalised name, so an emoji is one character and the spaces [normalise] strips count for nothing.
      */
-    const val MAX_NAME_LENGTH = 25
+    const val MAX_NAME_LENGTH = 16
 
     /**
      * The stored form of a name: trimmed, and with runs of ASCII whitespace collapsed to one space.
@@ -40,6 +39,14 @@ object HabitRules {
             else -> null
         }
     }
+
+    /**
+     * The [problem] a name field shows: a blank name only once a save has been attempted, since an
+     * emptied field is no mistake until the user tries to keep it; a name too long or already taken
+     * as soon as it is typed.
+     */
+    fun shownNameProblem(problem: NameProblem?, saveAttempted: Boolean): NameProblem? =
+        problem?.takeIf { it != NameProblem.BLANK || saveAttempted }
 
     /**
      * The habit every screen shows: the one with the open session if there is one, otherwise the

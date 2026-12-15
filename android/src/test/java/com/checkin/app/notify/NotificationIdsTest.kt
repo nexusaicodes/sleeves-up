@@ -35,7 +35,7 @@ class NotificationIdsTest {
         NotificationIds.habitNudge(1L, NotificationIds.HABIT_NUDGE_SLOTS)
     }
 
-    /** Every id an earlier build posted a nudge under stays retired, so a stale one still clears. */
+    /** Every id an earlier build posted a nudge under stays reserved, so nothing new is ever posted under one. */
     @Test
     fun `v3_0's nudge ids stay retired`() {
         assertEquals(listOf(10, 11, 12), NotificationIds.RETIRED_NUDGES)

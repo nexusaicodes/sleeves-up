@@ -18,12 +18,18 @@ import kotlinx.coroutines.launch
  * and its alarms, and **never throws** (that scope has no handler); what a failure leaves half-done,
  * `SessionWatchdog` repairs at the next start. The un-gated day-boundary close lives in
  * [SessionLifecycle.onDayBoundaryFired].
+ *
+ * Both writes end by re-arming habit reminders: a check-in ends that habit's ladder and holds every
+ * other habit's re-rings, and a check-out releases them, so the alarm is moved off a wake it no
+ * longer needs and onto the one it now does.
  */
 class SessionActions(
     private val repository: CheckInRepository,
     private val serviceController: ServiceController,
     private val lifecycle: SessionLifecycle,
     private val postedNudges: PostedNudges,
+    /** Re-arms the habit-reminder alarm in the background; never throws. */
+    private val rearmHabitReminders: () -> Unit,
     private val scope: CoroutineScope,
     /** Called with the row a person closed, for the celebration. */
     private val onCheckedOut: suspend (CheckInSession) -> Unit,
@@ -54,8 +60,10 @@ class SessionActions(
         // Armed here, not in the service: `startTimer` can be refused, and an unarmed session has no
         // day-boundary close.
         lifecycle.arm(session.startedAt)
-        // A nudge asking for a check-in is stale however the check-in was made.
+        // A habit reminder asking for a check-in is stale however the check-in was made; the re-arm
+        // ends its ladder and holds every other habit's re-rings.
         postedNudges.retire(habitId)
+        rearmHabitReminders()
         return result
     }
 
@@ -64,6 +72,9 @@ class SessionActions(
         // The runner cancels the alarms with the write; `stop()` is a no-op on a dead service.
         val closed = lifecycle.close(closedBy) ?: return null
         serviceController.stop()
+        // Releases the hold this session put on other habits' re-rings. Before the celebration, which
+        // can throw, so a failed celebration cannot leave the hold in place.
+        rearmHabitReminders()
         onCheckedOut(closed)
         return closed
     }

@@ -8,8 +8,8 @@ package com.checkin.app.notify
  * `POST_NOTIFICATIONS` and still have notifications off for the whole app, or have this one channel
  * set to "None", or the group a habit's channel sits in turned off. Two callers act on the answer:
  * the session reminder marks its alert spent on the strength of it, so a wrong `true` leaves the
- * first reminder the user can actually read arriving silently mid-ladder, and the nudge dispatcher
- * spaces every other habit's reminder off it.
+ * first reminder the user can actually read arriving silently mid-ladder, and for the nudge
+ * dispatcher a refusal ends that habit's ladder for the day.
  *
  * Pure, and separate from [AndroidNotifier], because that class is Android-only and so untestable on
  * this project's JVM-only suite — which would leave the decision every caller trusts as the one part

@@ -35,7 +35,7 @@ data class Habit(
     @ColumnInfo(name = "name")
     override val name: String?,
 
-    /** Hidden from the switcher, sends no nudges, restorable from the Habits screen. */
+    /** Hidden from the switcher, sends no nudges, restorable from the Archived screen. */
     @ColumnInfo(name = "archived", defaultValue = "0")
     override val archived: Boolean = false,
 

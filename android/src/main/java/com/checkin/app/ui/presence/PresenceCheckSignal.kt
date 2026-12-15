@@ -36,8 +36,9 @@ object PresenceCheckSignal {
         CHECK_OUT_FROM_WIDGET(ClosedBy.WIDGET),
 
         /**
-         * Nudge or widget tap: success starts a session for [Request.habitId]. Raised without a habit
-         * by [choose], it is first the picker — see [Request.choosingHabit].
+         * Habit-reminder tap (or its Check In) or widget tap: success starts a session for
+         * [Request.habitId]. Raised without a habit by [choose], it is first the picker — see
+         * [Request.choosingHabit].
          */
         CHECK_IN,
     }

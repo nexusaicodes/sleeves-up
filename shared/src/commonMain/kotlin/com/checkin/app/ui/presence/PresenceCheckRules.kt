@@ -72,14 +72,20 @@ object PresenceCheckRules {
      */
     const val MIN_LOOKING_MS = 600L
 
-    /** The viewfinder closing onto the face once a pass is shown, before the mark lands in it. */
+    /** The viewfinder turning brass once a pass is shown, before it starts to fade. */
+    const val BRASS_MS = 100L
+
+    /**
+     * The preview dimming once a pass is shown, before the mark lands. The viewfinder fades over the
+     * same length, starting [BRASS_MS] in, so it is gone early in the mark's settle.
+     */
     const val LOCK_MS = 250L
 
     /** The landed mark and "You're here!" staying up before the gate hands back. */
     const val HOLD_MS = 300L
 
     /**
-     * The whole confirmation, from the viewfinder locking to the gate handing back: the lock, the
+     * The whole confirmation, from the viewfinder letting go to the gate handing back: the release, the
      * brand mark's settle and the hold. About 1.2 seconds, the same on both apps.
      */
     val CONFIRMATION_MS: Long = LOCK_MS + BrandGridMotion.SETTLED_MS.toLong() + HOLD_MS

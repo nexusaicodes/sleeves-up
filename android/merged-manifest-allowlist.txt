@@ -27,11 +27,17 @@ receiver com.checkin.app.session.SessionAlarmReceiver exported=false
 filter com.checkin.app.session.SessionAlarmReceiver action=com.checkin.app.SESSION_DAY_BOUNDARY,com.checkin.app.SESSION_REMINDER_DUE
 receiver com.checkin.app.session.SessionRestoreReceiver exported=true
 filter com.checkin.app.session.SessionRestoreReceiver action=android.intent.action.BOOT_COMPLETED,android.intent.action.MY_PACKAGE_REPLACED
+receiver com.checkin.app.notify.NotificationDismissReceiver exported=false
+filter com.checkin.app.notify.NotificationDismissReceiver action=com.checkin.app.NOTIFICATION_DISMISS
 receiver com.checkin.app.notify.nudge.NudgeAlarmReceiver exported=false
 filter com.checkin.app.notify.nudge.NudgeAlarmReceiver action=com.checkin.app.NUDGE_CHECKPOINT_DUE
+receiver com.checkin.app.notify.nudge.NudgeResponseReceiver exported=false
+filter com.checkin.app.notify.nudge.NudgeResponseReceiver action=com.checkin.app.NUDGE_SKIP_TODAY,com.checkin.app.NUDGE_SNOOZE
 receiver com.checkin.app.widget.CheckInWidgetProvider exported=true
 filter com.checkin.app.widget.CheckInWidgetProvider action=android.appwidget.action.APPWIDGET_UPDATE
 meta-data android.appwidget.provider
+service com.checkin.app.widget.CheckInTileService exported=true permission=android.permission.BIND_QUICK_SETTINGS_TILE
+filter com.checkin.app.widget.CheckInTileService action=android.service.quicksettings.action.QS_TILE
 provider androidx.core.content.FileProvider exported=false authorities=com.nexusai.checkin.app.fileprovider grantUriPermissions=true
 meta-data android.support.FILE_PROVIDER_PATHS
 

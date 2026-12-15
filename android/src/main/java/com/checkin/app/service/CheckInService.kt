@@ -304,7 +304,7 @@ class CheckInService : Service() {
         body = getString(R.string.notification_running),
         actions = listOf(
             // "Check Out" opens the app so the presence gate runs — check-out stays gated, never silent.
-            NotificationAction(
+            NotificationAction.Launch(
                 iconRes = R.drawable.ic_stat_check_out,
                 label = getString(R.string.notification_action_stop),
                 launchExtra = LaunchExtras.CHECK_OUT_FROM_TIMER,

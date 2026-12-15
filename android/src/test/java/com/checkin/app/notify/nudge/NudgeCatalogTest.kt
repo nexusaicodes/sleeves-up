@@ -1,7 +1,5 @@
 package com.checkin.app.notify.nudge
 
-import com.checkin.app.notify.NotificationIds
-import com.checkin.app.notify.notificationIdFor
 import com.checkin.app.notify.nudge.Nudge
 import com.checkin.app.notify.nudge.NudgeCatalog
 import com.checkin.app.notify.nudge.NudgeVoice.Voice
@@ -54,23 +52,11 @@ class NudgeCatalogTest {
         assertEquals(slots.size, slots.toSet().size)
     }
 
-    /** A retired id reused would let a new nudge replace a stale one in an updated install's tray. */
+    /** A ledger key resolves by the nudge's name; any other key is not a ring. */
     @Test
-    fun `no nudge posts under a retired id`() {
-        val ids = (1L..100L).flatMap { habit -> Nudge.entries.map { it.notificationIdFor(habit) } }
-        assertTrue(ids.none { it in NotificationIds.RETIRED_NUDGES })
-    }
-
-    /**
-     * A ledger key resolves whether this build wrote it or v3.0 did. Every one of v3.0's three keys
-     * stands for today's one nudge, since each was the single record's "not checked in" reminder.
-     */
-    @Test
-    fun `stored keys resolve, legacy ones included`() {
+    fun `stored keys resolve by name and an unknown key reads as nothing`() {
         Nudge.entries.forEach { assertEquals(it, Nudge.fromStoredKey(it.name)) }
-        listOf("NOT_CHECKED_IN_MORNING", "NOT_CHECKED_IN_AFTERNOON", "NOT_CHECKED_IN_EVENING").forEach {
-            assertEquals(it, Nudge.NOT_CHECKED_IN, Nudge.fromStoredKey(it))
-        }
+        assertNull(Nudge.fromStoredKey("NOT_CHECKED_IN_MORNING"))
         assertNull(Nudge.fromStoredKey("SOMETHING_ELSE"))
     }
 

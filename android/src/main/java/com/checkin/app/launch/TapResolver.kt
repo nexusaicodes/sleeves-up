@@ -1,9 +1,8 @@
 package com.checkin.app.launch
 
-import com.checkin.app.data.local.Habit
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitRepository
-import com.checkin.app.notify.nudge.PostedNudges
+import com.checkin.app.notify.nudge.NudgeResponses
 import com.checkin.app.time.TimeSource
 import com.checkin.app.ui.presence.PresenceCheckSignal
 import com.checkin.app.ui.presence.PresenceCheckSignal.Reason
@@ -29,9 +28,9 @@ interface TapNotices {
  * [TapRouting] against the rows as they are now — never by what the tapped surface showed, which can
  * be hours stale.
  *
- * The order inside each is the point: the rows are read before a nudge is retired, so a failed read
- * leaves the nudge to tap again, and a habit is selected before its gate is raised, so the screen
- * behind the gate is the habit the tap was about.
+ * The order inside each is the point: the rows are read before a reminder is snoozed and retired, so
+ * a failed read leaves the reminder posted to tap again and its ladder untouched, and a habit is
+ * selected before its gate is raised, so the screen behind the gate is the habit the tap was about.
  *
  * Runs on the application [scope], which has no exception handler, so nothing here throws: a failure
  * raises nothing, writes nothing and reports [TapNotices.notResolved]. [PresenceCheckSignal.resolvingTaps]
@@ -41,7 +40,7 @@ interface TapNotices {
 class TapResolver(
     private val habits: HabitRepository,
     private val sessions: CheckInRepository,
-    private val postedNudges: PostedNudges,
+    private val responses: NudgeResponses,
     private val timeSource: TimeSource,
     private val scope: CoroutineScope,
     private val notices: TapNotices,
@@ -50,15 +49,16 @@ class TapResolver(
 ) {
 
     /**
-     * A nudge was tapped, about one habit. The nudge is retired on the tap rather than after the gate
-     * resolves: it has served its purpose the moment it is tapped, whether or not the check-in that
-     * follows completes, and nothing the app posts is autoCancel. A nudge posted before habits existed
-     * carries no [habitUuid] and is about the seed habit.
+     * A habit reminder was tapped, or its Check In pressed, which is the same intent. The tap counts
+     * as a snooze, recorded and retired at the tap, after both reads, rather than after the gate
+     * resolves: the reminder has served its purpose the moment it is tapped, nothing the app posts is
+     * autoCancel, and if the gate is abandoned the next ring comes one snooze length after the tap
+     * rather than over the gate. A uuid no habit carries does nothing and records nothing.
      */
-    fun nudgeTapped(habitUuid: String?) = resolve {
-        val habit = if (habitUuid == null) habits.byId(Habit.SEED_ID) else habits.byUuid(habitUuid)
+    fun nudgeTapped(habitUuid: String) = resolve {
+        val habit = habits.byUuid(habitUuid)
         val runningHabitId = sessions.getActiveSession()?.habitId
-        habit?.let { postedNudges.retire(it.id) }
+        habit?.let { responses.tapped(it) }
         TapRouting.forHabit(habit, runningHabitId)
     }
 

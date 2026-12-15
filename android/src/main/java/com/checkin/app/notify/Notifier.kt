@@ -22,9 +22,9 @@ import androidx.core.content.ContextCompat
  *   even possible ([NotificationDelivery], pure). Its ids and request codes are in
  *   [NotificationIds], and [LaunchExtras] is what rides a notification's tap intent — it lives here
  *   rather than in `nudge/` because the session reminder uses the same machinery a nudge does.
- * - **`notify/nudge/`** — deciding *whether and when* to send a nudge, sending it, and the
- *   ledger of what was already sent today. The whole decision surface is one pure function over a
- *   plain value object; the rest is copy, scheduling and the alarm that wakes it.
+ * - **`notify/nudge/`** — deciding *whether and when* a habit's reminder rings, ringing it, and the
+ *   ledger of its rings and the user's responses. The whole decision surface is one pure derivation
+ *   over a plain value object; the rest is copy, scheduling and the alarm that wakes it.
  *
  * `notify/` is the shared base but not a leaf — [Nudge] imports [NotificationIds] back out of here —
  * so do not read the layering as a one-way arrow. The invariant that actually holds is the outer

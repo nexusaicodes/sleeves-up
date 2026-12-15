@@ -64,7 +64,7 @@ Then copy each run's captures into the raws by slot:
 | Slot | Raw | From |
 |---|---|---|
 | 1 | `01-calendar.png` | `none/portrait-03-history-month.png` |
-| 2 | `02-face-check.png` | `none/portrait-12-welcome-2.png` |
+| 2 | `02-face-check.png` | `none/portrait-14-welcome-presence.png` |
 | 3 | `03-summary.png` | `none/portrait-05-reports-month.png` |
 | 4 | `04-habits.png` | `none/portrait-09-habits.png` |
 | 5 | `05-running.png` | `open/portrait-01-checkin.png` |

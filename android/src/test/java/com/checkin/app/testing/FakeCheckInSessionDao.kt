@@ -64,8 +64,8 @@ class FakeCheckInSessionDao : CheckInSessionDao {
 
     override suspend fun getActiveSession(): CheckInSession? = store.value.firstOrNull { it.stoppedAt == null }
 
-    override suspend fun countDaysWithSession(habitId: Long): Int =
-        store.value.filter { it.habitId == habitId && it.stoppedAt != null }.map { it.dateKey }.distinct().size
+    override suspend fun hasUserCheckOut(): Boolean =
+        store.value.any { it.stoppedAt != null && it.closedBy != ClosedBy.DAY_BOUNDARY }
 
     override fun getActiveSessionFlow(): Flow<CheckInSession?> =
         store.map { list -> list.firstOrNull { it.stoppedAt == null } }
@@ -73,8 +73,8 @@ class FakeCheckInSessionDao : CheckInSessionDao {
     override suspend fun getSessionById(sessionId: Long): CheckInSession? =
         store.value.firstOrNull { it.id == sessionId }
 
-    override suspend fun getSessionsByDate(habitId: Long, dateKey: String): List<CheckInSession> =
-        store.value.filter { it.habitId == habitId && it.dateKey == dateKey }
+    override suspend fun getSessionsOnDay(dateKey: String): List<CheckInSession> =
+        store.value.filter { it.dateKey == dateKey }.sortedBy { it.startedAt }
 
     override fun getSessionsByDateFlow(habitId: Long, dateKey: String): Flow<List<CheckInSession>> =
         store.map { list -> list.filter { it.habitId == habitId && it.dateKey == dateKey } }

@@ -33,7 +33,7 @@ enum AppChrome {
 
         // The welcome tour's page dots.
         UIPageControl.appearance().currentPageIndicatorTintColor = Palette.UI.ink
-        UIPageControl.appearance().pageIndicatorTintColor = Palette.UI.ink.withAlphaComponent(0.25)
+        UIPageControl.appearance().pageIndicatorTintColor = Palette.UI.outline
 
         UISegmentedControl.appearance().selectedSegmentTintColor = Palette.UI.ink
         UISegmentedControl.appearance().backgroundColor = Palette.UI.paper200
@@ -75,7 +75,7 @@ enum AppChrome {
 
     @MainActor
     private static func appearances() -> Appearances {
-        let hairline = Palette.UI.ink.withAlphaComponent(0.2)
+        let hairline = Palette.UI.outline.withAlphaComponent(Opacity.divider)
 
         let nav = UINavigationBarAppearance()
         nav.configureWithOpaqueBackground()
@@ -83,7 +83,8 @@ enum AppChrome {
         nav.shadowColor = hairline
         nav.titleTextAttributes = [
             .foregroundColor: Palette.UI.ink,
-            .font: AppFont.uiFont(display: true, size: 17, weight: .semibold, textStyle: .headline),
+            // Top-bar title: Outfit 22 Regular, `titleLarge`, as Android's bar and the switcher.
+            .font: AppFont.uiFont(display: true, size: 22, weight: .regular, textStyle: .title2),
         ]
         nav.largeTitleTextAttributes = [
             .foregroundColor: Palette.UI.ink,
@@ -91,7 +92,8 @@ enum AppChrome {
         ]
         let button = UIBarButtonItemAppearance()
         button.normal.titleTextAttributes = [
-            .font: AppFont.uiFont(display: false, size: 17, weight: .medium, textStyle: .body),
+            // Label, 14 Medium: every button's label but the Check-In action's.
+            .font: AppFont.uiFont(display: false, size: 14, weight: .medium, textStyle: .callout),
         ]
         nav.buttonAppearance = button
         nav.backButtonAppearance = button
@@ -119,10 +121,12 @@ enum AppChrome {
 }
 
 extension View {
-    /// A screen on the app's paper: a `List` or `Form` drops its grouped grey for it, and its rows sit
-    /// on the raised paper (`rowOnPaper()`).
+    /// A screen on the app's paper: a `List` or `Form` drops its grouped grey for it, its rows sit on
+    /// the raised paper (`rowOnPaper()`), and they stand 2 apart, each a distinct tile, as Android's
+    /// `RowGroup`.
     func screenBackground() -> some View {
         scrollContentBackground(.hidden)
+            .listRowSpacing(Spacing.xxs)
             .background(Palette.paper.ignoresSafeArea())
     }
 
@@ -140,7 +144,7 @@ struct SectionHeader: View {
     init(_ title: LocalizedStringKey) { self.title = title }
 
     var body: some View {
-        Text(title).font(AppFont.cardTitle).foregroundStyle(Palette.inkMuted).textCase(nil)
+        Text(title).font(AppFont.titleMedium).foregroundStyle(Palette.inkMuted).textCase(nil)
     }
 }
 
@@ -162,7 +166,7 @@ struct SettingsLabel: View {
         } icon: {
             Image(systemName: icon)
         }
-        .foregroundStyle(Palette.ink.opacity(isEnabled ? 1 : 0.38))
+        .foregroundStyle(Palette.ink.opacity(isEnabled ? 1 : Opacity.disabled))
     }
 }
 
@@ -197,10 +201,35 @@ struct ExternalRow: View {
     }
 }
 
-/// Corner radii, one per kind of shape: a raised surface holding content (cards, session rows,
-/// toasts, the gate's panel), a small action tile, and a calendar day cell.
+/// A row's trailing chevron where the row is a button rather than a `NavigationLink` (it opens a
+/// sheet, or pushes once a sheet has closed), drawn as the system draws a `NavigationLink`'s
+/// disclosure indicator, so these rows match Settings'. `chevron.forward` mirrors under right to left.
+struct DisclosureChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.forward")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color(uiColor: .tertiaryLabel))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Corner radii, Spark's shape scale: a raised surface holding content (cards, toasts, the gate's
+/// panel, a group of tiles' outer corners), a calendar day cell, and a chart bar's top corners and a
+/// group's inner ones.
 enum Corner {
     static let surface: CGFloat = 16
-    static let tile: CGFloat = 12
     static let cell: CGFloat = 8
+    static let chartBar: CGFloat = 4
+    static let tileInner: CGFloat = 4
+
+    /// One tile of a group drawn outside a `List`, Android's `RowGroup`: the group's outer corners
+    /// `surface`, its inner ones `tileInner`, so the tiles 2 apart read as one group.
+    static func tile(first: Bool, last: Bool) -> UnevenRoundedRectangle {
+        UnevenRoundedRectangle(cornerRadii: RectangleCornerRadii(
+            topLeading: first ? surface : tileInner,
+            bottomLeading: last ? surface : tileInner,
+            bottomTrailing: last ? surface : tileInner,
+            topTrailing: first ? surface : tileInner
+        ))
+    }
 }
