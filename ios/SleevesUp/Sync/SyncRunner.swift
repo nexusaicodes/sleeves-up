@@ -34,16 +34,22 @@ final class SyncRunner {
     private let local: LocalRecord
     /// The side effects of what `LocalRecord.apply` wrote: re-reading the screens, reminders, widget.
     private let onApplied: (LocalRecord.Applied) -> Void
+    private let onRound: (Outcome) -> Void
     private var tail: Task<Outcome, Never>?
 
     /// Pages pulled in one round at most; the next round continues from the cursor.
     private static let maxPages = 50
 
-    init(api: SyncAPI, store: SyncStore, local: LocalRecord, onApplied: @escaping (LocalRecord.Applied) -> Void) {
+    /// `onApplied` hears of each merge that wrote here; `onRound` of each round's outcome.
+    init(
+        api: SyncAPI, store: SyncStore, local: LocalRecord,
+        onApplied: @escaping (LocalRecord.Applied) -> Void, onRound: @escaping (Outcome) -> Void = { _ in }
+    ) {
         self.api = api
         self.store = store
         self.local = local
         self.onApplied = onApplied
+        self.onRound = onRound
     }
 
     @discardableResult
@@ -51,7 +57,9 @@ final class SyncRunner {
         let previous = tail
         let next = Task { () -> Outcome in
             _ = await previous?.value
-            return await round()
+            let outcome = await round()
+            onRound(outcome)
+            return outcome
         }
         tail = next
         return await next.value
@@ -65,7 +73,9 @@ final class SyncRunner {
         let next = Task { () -> Outcome in
             _ = await previous?.value
             await adoptSeed()
-            return await round()
+            let outcome = await round()
+            onRound(outcome)
+            return outcome
         }
         tail = next
         return await next.value

@@ -89,6 +89,9 @@ targets:
       SystemCapabilities:
         com.apple.ApplicationGroups.iOS:
           enabled: 1
+        # Sync's ping (`PushPings`): a background push with no content.
+        com.apple.Push.iOS:
+          enabled: 1
     dependencies:
       - package: GRDB
       - target: SleevesUpWidgets

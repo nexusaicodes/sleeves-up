@@ -81,6 +81,12 @@ final class FakeSyncServer: SyncAPI, @unchecked Sendable {
     }
 
     func signOut(token: String) async -> APIResult<Void> { answer {} }
+
+    var pushTokens: [String] = []
+
+    func registerPushToken(token: String, pushToken: String) async -> APIResult<Void> {
+        answer { pushTokens.append(pushToken) }
+    }
 }
 
 /// The token and record key in memory, for tests.

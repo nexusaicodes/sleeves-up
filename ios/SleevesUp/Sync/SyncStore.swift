@@ -41,6 +41,7 @@ final class SyncStore {
     }
 
     static func onDisk() throws -> SyncStore {
+        if let shared { return shared }
         var url = try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
         )
@@ -50,8 +51,13 @@ final class SyncStore {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try url.setResourceValues(values)
-        return try SyncStore(database: database, secrets: KeychainSecrets())
+        let store = try SyncStore(database: database, secrets: KeychainSecrets())
+        shared = store
+        return store
     }
+
+    /// The one store on `sync.sqlite` in this process, shared by the app's sync and a ping's.
+    private static var shared: SyncStore?
 
     static func inMemory(secrets: SyncSecrets) throws -> SyncStore {
         let database = try DatabaseQueue()

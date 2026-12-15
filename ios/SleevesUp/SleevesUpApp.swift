@@ -179,6 +179,7 @@ struct SleevesUpApp: App {
             sync = AppSync.open(database: database, sessions: openedStore, settings: reminderSettings) {
                 try? refresh(openedStore, openedHabits, openedHistory, openedReports)
             }
+            PushPings.live = sync
             habits = openedHabits
             store = openedStore
             history = openedHistory
