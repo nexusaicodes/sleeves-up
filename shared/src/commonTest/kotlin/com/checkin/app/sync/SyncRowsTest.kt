@@ -87,4 +87,18 @@ class SyncRowsTest {
         )
         assertEquals(SessionLeases.LeaseAnswer.Unreachable, SessionLeases.answerOf(null))
     }
+
+    @Test
+    fun `the saved copy is known over the pulled one`() {
+        val habit = SyncHabit("h1", "Gym", false, 1L, 600, 10, editedAt = 5L, editedBy = here)
+        val renamed = habit.copy(name = "Piano", editedAt = 9L, editedBy = there)
+        val newcomer = habit.copy(uuid = "h2", name = "Run")
+        val known = SyncRows.known(
+            synced = SyncRecord(habits = listOf(habit)),
+            pulled = SyncRecord(habits = listOf(renamed, newcomer)),
+        )
+        assertEquals(listOf(habit, newcomer), known.habits)
+        // Read against it, the older copy here is no edit, so the rename wins the merge.
+        assertSame(habit, SyncRows.habit(habit, known.habits.first(), here, nowMs = 99L))
+    }
 }

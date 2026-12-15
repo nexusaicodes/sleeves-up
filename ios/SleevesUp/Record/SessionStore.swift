@@ -118,13 +118,14 @@ final class SessionStore {
     /// nothing written).
     func checkOut(closedBy: ClosedBy, asking sync: SessionSync) async throws -> SessionRow? {
         guard let open = try openRow() else { return nil }
-        let at: Int64?
+        let closed: SessionRow?
         switch await sync.beforeCheckOut(open, closedBy: closedBy) {
-        case .now: at = nil
-        case let .at(instant): at = instant
+        case .now: closed = try checkOut(closedBy: closedBy)
+        // The session the server holds this close for, by uuid: a round during the push may have
+        // closed it and adopted another, which this close must not touch.
+        case let .at(instant): closed = try closeSynced(uuid: open.uuid, at: instant, closedBy: closedBy)
         case .refused: return nil
         }
-        let closed = try checkOut(closedBy: closedBy, at: at)
         if let closed { sync.afterCheckOut(closed) }
         return closed
     }
@@ -217,7 +218,8 @@ final class SessionStore {
         return adopted
     }
 
-    /// Closes the open session `uuid` as another device closed it.
+    /// Closes the open session `uuid` at `stopMs`: as another device closed it, or as a check-out the
+    /// sync server already holds. Nil when it is absent or already closed.
     @discardableResult
     func closeSynced(uuid: String, at stopMs: Int64, closedBy: ClosedBy) throws -> SessionRow? {
         guard let open = try database.read({ db in

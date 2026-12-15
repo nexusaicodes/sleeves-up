@@ -33,6 +33,21 @@ object SyncRows {
         return current.copy(editedAt = nowMs, editedBy = deviceId)
     }
 
+    /**
+     * The `known` copy of each row for reading a device's record: [synced], the server's copy as
+     * this device last saved it, else [pulled], for a row this device has not saved yet. Never the
+     * pulled copy over the saved one: a habit edited elsewhere would then differ from this device's
+     * older copy, which would read as an edit made here, now, and undo it.
+     */
+    fun known(synced: SyncRecord, pulled: SyncRecord): SyncRecord {
+        val savedSessions = synced.sessions.map { it.uuid }.toSet()
+        val savedHabits = synced.habits.map { it.uuid }.toSet()
+        return SyncRecord(
+            sessions = synced.sessions + pulled.sessions.filter { it.uuid !in savedSessions },
+            habits = synced.habits + pulled.habits.filter { it.uuid !in savedHabits },
+        )
+    }
+
     /** The rows of [merged] the server does not already hold as [serverKnown] does: the next push. */
     fun changedSince(serverKnown: SyncRecord, merged: SyncRecord): SyncRecord {
         val knownSessions = serverKnown.sessions.toSet()

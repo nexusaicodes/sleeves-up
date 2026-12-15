@@ -19,7 +19,7 @@ final class SyncRunner {
         case signedOut
         /// Another device wrote a record format this build cannot read.
         case updateNeeded
-        /// The record key opens none of the account's batches.
+        /// The record key does not open every one of the account's batches.
         case wrongKey
     }
 
@@ -57,7 +57,7 @@ final class SyncRunner {
         let previous = tail
         let next = Task { () -> Outcome in
             _ = await previous?.value
-            let outcome = await round()
+            let outcome = signedOutOn(await round())
             onRound(outcome)
             return outcome
         }
@@ -65,31 +65,35 @@ final class SyncRunner {
         return await next.value
     }
 
-    /// The setup flow's first round on a device joining an account: the unused seed habit takes an
-    /// account habit's identity first (`SyncJoin`), then a round as `sync`.
-    @discardableResult
+    /// The setup flow's last step on a device joining an account, as Android's `SyncRunner.join`:
+    /// the unused seed habit takes an account habit's identity (`SyncJoin`). `.synced` once that is
+    /// settled, adopted or not needed; the setup flow finishes only then, so no round can push the
+    /// seed habit as a habit of its own first. Runs no round of its own.
     func join() async -> Outcome {
         let previous = tail
         let next = Task { () -> Outcome in
             _ = await previous?.value
-            await adoptSeed()
-            let outcome = await round()
-            onRound(outcome)
-            return outcome
+            return await adoptSeed()
         }
         tail = next
         return await next.value
     }
 
-    /// A pull that fails here fails again in the round after, which reports it.
-    private func adoptSeed() async {
-        guard let token = store.token, let key = store.recordKey,
-              case let .done(record, _) = await pull(token: token, key: key, from: 0),
-              let deviceId = try? store.deviceId(),
-              let target = try? local.seedTarget(deviceId: deviceId, account: record),
-              (try? local.adoptSeed(target)) != nil
-        else { return }
-        onApplied(LocalRecord.Applied(habitsChanged: true))
+    private func adoptSeed() async -> Outcome {
+        guard let token = store.token, let key = store.recordKey else { return .off }
+        switch await pull(token: token, key: key, from: 0) {
+        case let .stopped(outcome): return outcome
+        case let .done(record, _):
+            do {
+                guard let target = try local.seedTarget(deviceId: store.deviceId(), account: record)
+                else { return .synced }
+                try local.adoptSeed(target)
+                onApplied(LocalRecord.Applied(habitsChanged: true))
+                return .synced
+            } catch {
+                return .unreachable
+            }
+        }
     }
 
     private func round() async -> Outcome {
@@ -101,27 +105,57 @@ final class SyncRunner {
             case let .done(record, cursor): pulled = (record, cursor)
             case let .stopped(outcome): return outcome
             }
-            let serverKnown = SyncMerge.shared.merge(local: try store.synced(), incoming: pulled.record)
-            let mine = try local.read(deviceId: deviceId, known: serverKnown)
+            let synced = try store.synced()
+            let serverKnown = SyncMerge.shared.merge(local: synced, incoming: pulled.record)
+            let mine = try local.read(deviceId: deviceId, known: SyncRows.shared.known(synced: synced, pulled: pulled.record))
             let merged = SyncMerge.shared.merge(local: mine, incoming: serverKnown)
             let applied = try local.apply(SyncMerge.shared.changesFor(local: mine, merged: merged))
             if applied.anything { onApplied(applied) }
             try store.saveSynced(serverKnown, cursor: pulled.cursor)
 
             let outgoing = SyncRows.shared.changedSince(serverKnown: serverKnown, merged: merged)
-            if SyncRows.shared.isEmpty(record: outgoing) { return .synced }
-            let sealed = try RecordCipher.seal(Data(SyncCodec.shared.encode(record: outgoing).utf8), key: key)
-            switch await api.push(token: token, sealed: sealed) {
-            case .ok:
-                try store.saveSynced(outgoing, cursor: pulled.cursor)
-                return .synced
-            case .unreachable: return .unreachable
-            case let .refused(error): return Self.refusal(error)
+            if !SyncRows.shared.isEmpty(record: outgoing) {
+                let sealed = try RecordCipher.seal(Data(SyncCodec.shared.encode(record: outgoing).utf8), key: key)
+                switch await api.push(token: token, sealed: sealed) {
+                case .ok: try store.saveSynced(outgoing, cursor: pulled.cursor)
+                case .unreachable: return .unreachable
+                case let .refused(error): return Self.refusal(error)
+                }
             }
+            await claimLease(token: token, deviceId: deviceId, merged: merged)
+            return .synced
         } catch {
             // A database or Keychain failure of sync's own: tried again next round.
             return .unreachable
         }
+    }
+
+    /// Takes the lease for a session this device checked in and holds no lease for: one checked in
+    /// while the server was unreachable. Without it another device's check-in would be granted, and
+    /// the merge would cut this session short. A refusal leaves it to the merge, as offline.
+    private func claimLease(token: String, deviceId: String, merged: SyncRecord) async {
+        guard let open = merged.sessions.first(where: { $0.isOpen && $0.startedOn == deviceId }),
+              (try? store.leasedSession()) != open.uuid
+        else { return }
+        let rule = SessionLeases.shared.leaseFor(session: open)
+        // Built afresh from plain values, so it may be sent to the API off the main actor.
+        let lease = SessionLease(sessionUuid: rule.sessionUuid, holder: rule.holder, expiresAt: rule.expiresAt)
+        let reply = await api.acquireLease(token: token, lease: lease, replacing: nil)
+        if reply.value?.granted == true { try? store.setLeasedSession(open.uuid) }
+    }
+
+    /// A revoked token forgets the account here, whichever round met it (`docs/sync-api.md`): sync
+    /// is then off, and a check-out no longer waits on a server that will refuse it.
+    private func signedOutOn(_ outcome: Outcome) -> Outcome {
+        if outcome == .signedOut { try? store.signOut() }
+        return outcome
+    }
+
+    /// Whether the account holds a record yet, asked again before a first device keeps a new key:
+    /// another device may have set up meanwhile. Nil when the server could not be asked.
+    func accountHasRecord() async -> Bool? {
+        guard let token = store.token, let page = await api.pull(token: token, after: 0).value else { return nil }
+        return !page.batches.isEmpty
     }
 
     /// Pushes `record` alone, now, for a close that must reach the server before it is written here
@@ -130,7 +164,20 @@ final class SyncRunner {
         guard (try? store.isOn()) == true, let token = store.token, let key = store.recordKey,
               let sealed = try? RecordCipher.seal(Data(SyncCodec.shared.encode(record: record).utf8), key: key)
         else { return false }
-        return await api.push(token: token, sealed: sealed).value != nil
+        switch await api.push(token: token, sealed: sealed) {
+        case .ok: return true
+        case .unreachable: return false
+        case let .refused(error):
+            // After any round in flight, so none saves its copy into a store just signed out.
+            let previous = tail
+            let signOut = Task { () -> Outcome in
+                _ = await previous?.value
+                return signedOutOn(Self.refusal(error))
+            }
+            tail = signOut
+            _ = await signOut.value
+            return false
+        }
     }
 
     /// For the setup flow's merge preview: what joining the account would add here. Nil when it cannot tell.
@@ -149,7 +196,7 @@ final class SyncRunner {
         )
     }
 
-    /// Whether `key` opens the account's record: true when it opens a batch, or there is none to
+    /// Whether `key` opens the account's record: true when it opens every batch, or there is none to
     /// open; nil when the server could not be asked.
     func keyOpensRecord(_ key: Data) async -> Bool? {
         guard let token = store.token else { return nil }
@@ -195,7 +242,9 @@ final class SyncRunner {
                 // An unreadable batch is skipped rather than blocking every later one.
             }
         }
-        return batches > 0 && opened == 0 ? .stopped(.wrongKey) : .done(record, cursor)
+        // A batch the key does not open was sealed under another key: two devices each made one.
+        // Skipping it would split the record for good with nothing said, so the round stops.
+        return opened < batches ? .stopped(.wrongKey) : .done(record, cursor)
     }
 
     private static func refusal(_ error: String) -> Outcome {

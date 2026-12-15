@@ -168,15 +168,10 @@ class SessionLifecycle(
     /**
      * Closes the open session and cancels both alarms in one locked step, so a check-in landing in
      * between keeps its alarms. Cancels nothing if nothing was closed. Returns the closed row.
-     * Stamped now, or at [atMillis] when the sync server already holds this close at that instant.
+     * A close the sync server already holds goes through [closeSynced] instead.
      */
-    suspend fun close(closedBy: ClosedBy, atMillis: Long? = null): CheckInSession? = lock.withLock {
-        val closed = if (atMillis == null) {
-            repository.checkOut(closedBy)
-        } else {
-            repository.getActiveSession()?.let { repository.checkOutAt(it.id, atMillis, closedBy) }
-        }
-        closed?.also {
+    suspend fun close(closedBy: ClosedBy): CheckInSession? = lock.withLock {
+        repository.checkOut(closedBy)?.also {
             alarms.cancelAll()
             zones.clear()
         }
@@ -193,8 +188,9 @@ class SessionLifecycle(
     }
 
     /**
-     * Closes the session [uuid] as a synced record says, cancelling both alarms with the write as
-     * [close] does. Returns the closed row; null when it was absent or already closed.
+     * Closes the session [uuid] at [atMillis], cancelling both alarms with the write as [close] does:
+     * as a synced record says, or as a check-out the sync server already holds. Returns the closed
+     * row; null when it was absent or already closed.
      */
     suspend fun closeSynced(uuid: String, atMillis: Long, closedBy: ClosedBy): CheckInSession? = lock.withLock {
         repository.closeSynced(uuid, atMillis, closedBy)?.also {

@@ -10,10 +10,12 @@ import java.util.Base64
 /**
  * One account's sync server, shared by every device in a test: it keeps sealed batches it cannot
  * read, the account's lease and its entitlement, as `docs/sync-api.md` describes. [reachable] false
- * answers every call as an unreachable server would.
+ * answers every call as an unreachable server would; [revoked] refuses every call as `signed_out`.
  */
 class FakeSyncServer(var entitled: Boolean = true, var accountHasRecord: Boolean = false) : SyncApi {
     var reachable = true
+    var revoked = false
+    var leaseRequests = 0
     val batches = mutableListOf<ByteArray>()
     var lease: SessionLease? = null
     var now = 0L
@@ -52,6 +54,7 @@ class FakeSyncServer(var entitled: Boolean = true, var accountHasRecord: Boolean
     }
 
     override suspend fun acquireLease(token: String, lease: SessionLease, replacing: String?) = answer {
+        leaseRequests++
         val held = this.lease
         if (grants(held, lease, replacing)) {
             this.lease = lease
@@ -71,8 +74,11 @@ class FakeSyncServer(var entitled: Boolean = true, var accountHasRecord: Boolean
 
     override suspend fun signOut(token: String) = answer { }
 
-    private inline fun <T> answer(value: () -> T): ApiResult<T> =
-        if (reachable) ApiResult.Ok(value()) else ApiResult.Unreachable
+    private inline fun <T> answer(value: () -> T): ApiResult<T> = when {
+        !reachable -> ApiResult.Unreachable
+        revoked -> ApiResult.Refused(ApiErrors.SIGNED_OUT)
+        else -> ApiResult.Ok(value())
+    }
 
     companion object {
         const val CODE = "123456"

@@ -104,7 +104,9 @@ final class HabitReminders {
         )
 
         let day = try readDay(todayKey: todayKey)
-        settings.resolveClashes(activeInCreationOrder: day.habits.map(\.row.uuid))
+        // Creation time, then uuid: an order every synced device shares, so each moves the same habit.
+        let inSharedOrder = day.habits.map(\.row).sorted { ($0.createdAt, $0.uuid) < ($1.createdAt, $1.uuid) }
+        settings.resolveClashes(activeInCreationOrder: inSharedOrder.map(\.uuid))
 
         let reminded = day.habits.filter { settings.isOn($0.row.uuid) }
         var ringing = Set<String>()

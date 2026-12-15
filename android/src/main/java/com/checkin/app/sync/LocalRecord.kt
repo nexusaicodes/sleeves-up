@@ -15,9 +15,9 @@ import java.time.ZoneId
 /**
  * This device's record as a [SyncRecord], and the writes that make it match a merged one.
  *
- * Reading needs what `_app` does not hold, from [known]: the server's last copy of each row
- * (`sync.db`), else the copy just pulled. A session neither holds was checked in here. A close that
- * differs from the known copy's was made here, and so was a habit edit.
+ * Reading needs what `_app` does not hold, from `known`: the server's last copy of each row
+ * (`sync.db`), else the copy just pulled ([SyncRows.known]). A session neither holds was checked
+ * in here. A close that differs from the known copy's was made here, and so was a habit edit.
  */
 class LocalRecord(
     private val sessions: CheckInRepository,
@@ -129,7 +129,24 @@ class LocalRecord(
             val row = insert(it.session)
             if (row != null && row.stoppedAt == null) opened = true
         }
+        if (keepArchiveRules()) habitsChanged = true
         return Applied(opened, closed, habitsChanged)
+    }
+
+    /**
+     * `HabitWrites.archiveRefusal`'s rules, which a merge does not know: two devices apart may each
+     * archive a habit the other still needed. The habit with the open session is restored, and when
+     * no habit is left active, the newest is ([Habit.inSharedOrder], so every device picks the same
+     * one). The restore reads as an edit made here and syncs as one. True when it restored a habit.
+     */
+    private suspend fun keepArchiveRules(): Boolean {
+        val all = habits.allHabits()
+        val running = sessions.getActiveSession()?.habitId
+        val restore = all.firstOrNull { it.id == running && it.archived }
+            ?: Habit.inSharedOrder(all).lastOrNull()?.takeIf { all.none { habit -> !habit.archived } }
+            ?: return false
+        habits.putSynced(restore.id, restore.name, archived = false)
+        return true
     }
 
     private suspend fun putHabit(habit: SyncHabit) {

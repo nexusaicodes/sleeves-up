@@ -6,6 +6,7 @@ import com.checkin.app.BuildConfig
 import com.checkin.app.data.local.AppDatabase
 import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.data.local.ClosedBy
+import com.checkin.app.data.local.Habit
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitRepository
 import com.checkin.app.notify.AndroidHabitChannels
@@ -50,6 +51,7 @@ import com.checkin.app.sync.HttpSyncApi
 import com.checkin.app.sync.KeystoreSecretBox
 import com.checkin.app.sync.LocalRecord
 import com.checkin.app.sync.PlayPurchases
+import com.checkin.app.sync.PurchaseSettler
 import com.checkin.app.sync.SyncApi
 import com.checkin.app.sync.SyncDatabase
 import com.checkin.app.sync.SyncPurchases
@@ -152,6 +154,9 @@ interface AppContainer {
     val syncRunner: SyncRunner
     val syncSessions: SyncSessions
     val syncPurchases: SyncPurchases
+
+    /** Verifies and acknowledges a paid purchase nobody waited on, before Play refunds it. */
+    val purchaseSettler: PurchaseSettler
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -324,7 +329,9 @@ class DefaultAppContainer(context: Context) : AppContainer {
     private suspend fun afterSyncApplied(applied: LocalRecord.Applied, db: AppDatabase) {
         if (applied.closed) serviceController.stop()
         if (applied.opened) sessionWatchdog.reviveIfNeeded()
-        if (applied.habitsChanged) reminderSettings.resolveClashes(db.habitDao().activeHabits().map { it.uuid })
+        if (applied.habitsChanged) {
+            reminderSettings.resolveClashes(Habit.inSharedOrder(db.habitDao().activeHabits()).map { it.uuid })
+        }
         if (applied.opened || applied.closed || applied.habitsChanged) nudges.launchRearm()
     }
 
@@ -333,6 +340,10 @@ class DefaultAppContainer(context: Context) : AppContainer {
     }
 
     override val syncPurchases: SyncPurchases by lazy { PlayPurchases(appContext) }
+
+    override val purchaseSettler: PurchaseSettler by lazy {
+        PurchaseSettler(syncApi, syncStore, syncPurchases, applicationScope)
+    }
 
     override val sessionWatchdog: SessionWatchdog by lazy {
         SessionWatchdog(checkInRepository, serviceController, sessionLifecycle, timeSource)

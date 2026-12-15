@@ -23,6 +23,7 @@ final class SyncStore {
         static let setupEmail = "setup_email"
         static let setupAccountHasRecord = "setup_account_has_record"
         static let accountId = "account_id"
+        static let leasedSession = "leased_session"
     }
 
     private enum Secret {
@@ -107,6 +108,11 @@ final class SyncStore {
     func accountId() throws -> String? { try meta(Meta.accountId) }
 
     func setAccountId(_ id: String) throws { try putMeta(Meta.accountId, id) }
+
+    /// The session this device last took the server's lease for; a round claims it for any other it opened.
+    func leasedSession() throws -> String? { try meta(Meta.leasedSession) }
+
+    func setLeasedSession(_ uuid: String) throws { try putMeta(Meta.leasedSession, uuid) }
 
     func cursor() throws -> Int64 { try meta(Meta.cursor).flatMap { Int64($0) } ?? 0 }
 

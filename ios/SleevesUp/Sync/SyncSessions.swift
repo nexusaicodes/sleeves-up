@@ -48,12 +48,15 @@ final class SyncSessions: SessionSync {
         if let held = answer as? SessionLeasesLeaseAnswerHeld, isClosedHere(held.lease.sessionUuid) {
             answer = await askLease(token: token, lease: lease, replacing: held.lease.sessionUuid)
         }
+        // Without a grant (the server unreachable) the next round that reaches it claims the lease.
+        if answer is SessionLeasesLeaseAnswerFree { try? store.setLeasedSession(uuid) }
         let route = SessionLeases.shared.checkInRoute(answer: answer, deviceId: deviceId, nowMs: nowMs)
         return route is SessionLeasesCheckInRouteOpenElsewhere ? nil : uuid
     }
 
     func afterCheckIn(uuid: String, opened: Bool) {
         Task {
+            guard (try? store.isOn()) == true else { return }
             if !opened, let token = store.token { _ = await api.releaseLease(token: token, sessionUuid: uuid) }
             await runner.sync()
         }
@@ -72,6 +75,8 @@ final class SyncSessions: SessionSync {
             closedBy: closedBy.storedValue, closedOn: deviceId
         )
         let pushed = await bounded { await self.runner.pushNow(SyncRecord(sessions: [closed], habits: [])) } ?? false
+        // The server revoked this device's token: sync is off, and the record here is all there is.
+        if !pushed, (try? store.isOn()) != true { return .now }
         switch SessionLeases.shared.checkOutRoute(session: known, deviceId: deviceId, serverReachable: pushed) {
         case .local: return .now
         case .throughServer: return .at(atMs)
@@ -81,6 +86,7 @@ final class SyncSessions: SessionSync {
 
     func afterCheckOut(_ closed: SessionRow) {
         Task {
+            guard (try? store.isOn()) == true else { return }
             if let token = store.token { _ = await api.releaseLease(token: token, sessionUuid: closed.uuid) }
             await runner.sync()
         }

@@ -140,6 +140,7 @@ final class SyncDevicesTests: XCTestCase {
         let preview = await b.runner.preview()
         XCTAssertEqual(preview, SyncRunner.Preview(newSessions: 1, newHabits: 0))
         let joined = await b.runner.join()
+        await b.runner.sync()
 
         XCTAssertEqual(joined, .synced)
         XCTAssertEqual(try b.habitUuids(), [habit])
@@ -157,8 +158,10 @@ final class SyncDevicesTests: XCTestCase {
         _ = try b.checkIn()
         try b.sessions.checkOut(closedBy: .inApp, at: nine + 2 * hour)
 
-        await b.runner.join()
+        let joined = await b.runner.join()
+        await b.runner.sync()
 
+        XCTAssertEqual(joined, .synced)
         XCTAssertEqual(Set(try b.habitUuids()), [try a.habitUuid(), try b.habitUuid()])
     }
 
@@ -217,5 +220,93 @@ final class SyncDevicesTests: XCTestCase {
         let round2 = await a.runner.sync()
         XCTAssertEqual(round2, .unreachable)
         XCTAssertTrue(server.batches.isEmpty)
+    }
+
+    func testAnEditMadeElsewhereSurvivesTheNextDeviceToSync() async throws {
+        let a = try device("a", at: nine)
+        let b = try device("b", at: nine + hour)
+        await a.runner.sync()
+        await b.runner.sync()
+        await a.runner.sync()
+        let habit = try a.habitUuid()
+
+        b.nowMs = nine + 2 * hour
+        try b.renameHabit("Piano", uuid: habit)
+        await b.runner.sync()
+        // Later than the rename: a stale copy read as an edit now would win the merge.
+        a.nowMs = nine + 3 * hour
+        await a.runner.sync()
+        await b.runner.sync()
+
+        XCTAssertEqual(try a.habitName(habit), "Piano")
+        XCTAssertEqual(try b.habitName(habit), "Piano")
+    }
+
+    func testABatchSealedUnderAnotherKeyStopsTheRound() async throws {
+        let a = try device("a", at: nine)
+        _ = try a.checkIn()
+        await a.runner.sync()
+        // A second device that set up at the same time, with a key of its own.
+        server.batches.append(try RecordCipher.seal(Data("{}".utf8), key: RecordCipher.newKey()))
+
+        let b = try device("b", at: nine)
+        let round = await b.runner.sync()
+        XCTAssertEqual(round, .wrongKey)
+        XCTAssertTrue(try b.sessions.allSessions().isEmpty)
+    }
+
+    func testTwoDevicesArchivingDifferentHabitsApartLeaveOneActive() async throws {
+        let a = try device("a", at: nine)
+        let b = try device("b", at: nine + hour)
+        await a.runner.sync()
+        await b.runner.sync()
+        await a.runner.sync()
+        XCTAssertEqual(try a.habitUuids().count, 2)
+
+        try a.archiveHabit(try b.habitUuid())
+        try b.archiveHabit(try a.habitUuid())
+        await a.runner.sync()
+        await b.runner.sync()
+        await a.runner.sync()
+
+        XCTAssertEqual(try a.activeHabitUuids().count, 1)
+        XCTAssertEqual(try a.activeHabitUuids(), try b.activeHabitUuids())
+    }
+
+    func testASessionCheckedInOfflineTakesTheLeaseOnceTheServerAnswers() async throws {
+        let a = try device("a", at: nine)
+        server.reachable = false
+        let s = try a.checkIn()
+        let offline = await a.runner.sync()
+        XCTAssertEqual(offline, .unreachable)
+
+        server.reachable = true
+        await a.runner.sync()
+        XCTAssertEqual(server.lease?.sessionUuid, s.uuid)
+        XCTAssertEqual(server.lease?.holder, a.deviceId)
+
+        let asked = server.leaseRequests
+        await a.runner.sync()
+        XCTAssertEqual(server.leaseRequests, asked)
+    }
+
+    func testARevokedTokenTurnsSyncOffHere() async throws {
+        let a = try device("a", at: nine)
+        server.revoked = true
+        let round = await a.runner.sync()
+        XCTAssertEqual(round, .signedOut)
+        XCTAssertFalse(try a.store.isOn())
+    }
+
+    func testAJoinTheServerCannotAnswerAdoptsNothing() async throws {
+        let a = try device("a", at: nine)
+        await a.runner.sync()
+        let b = try device("b", at: nine + hour)
+        let seed = try b.habitUuid()
+        server.reachable = false
+
+        let joined = await b.runner.join()
+        XCTAssertEqual(joined, .unreachable)
+        XCTAssertEqual(try b.habitUuids(), [seed])
     }
 }

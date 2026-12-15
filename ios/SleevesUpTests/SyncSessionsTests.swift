@@ -74,12 +74,12 @@ final class SyncSessionsTests: XCTestCase {
 
     func testACheckInThatDidNotOpenGivesItsLeaseBack() async throws {
         let (device, sync) = try rig()
-        _ = try device.checkIn()
+        let open = try device.checkIn()
         let asked = await sync.beforeCheckIn()
         let uuid = try XCTUnwrap(asked)
         sync.afterCheckIn(uuid: uuid, opened: false)
-        try await waitUntil { self.server.released == [uuid] }
-        XCTAssertNil(server.lease)
+        // The round after it claims the lease for the session open here, checked in with none.
+        try await waitUntil { self.server.released == [uuid] && self.server.lease?.sessionUuid == open.uuid }
     }
 
     func testThisDevicesOwnSessionClosesHereOnlineOrNot() async throws {
@@ -107,6 +107,27 @@ final class SyncSessionsTests: XCTestCase {
         let closed = try await device.sessions.checkOut(closedBy: .inApp, asking: sync)
         XCTAssertNil(closed)
         XCTAssertNotNil(device.sessions.openSession, "a refused check-out writes nothing")
+    }
+
+    func testARevokedTokenSignsOutHereAndLetsAnotherDevicesSessionClose() async throws {
+        let (device, sync) = try rig()
+        let open = try device.checkIn()
+        let theirs = SyncSession(
+            uuid: open.uuid, habitUuid: try device.habitUuid(), startedAt: open.startedAt, dateKey: open.dateKey,
+            zone: "UTC", startedOn: "a", stoppedAt: nil, closedBy: nil, closedOn: nil
+        )
+        try device.store.saveSynced(SyncRecord(sessions: [theirs], habits: []), cursor: 0)
+        server.revoked = true
+
+        let closed = try await device.sessions.checkOut(closedBy: .inApp, asking: sync)
+        XCTAssertEqual(closed?.uuid, open.uuid)
+        XCTAssertFalse(try device.store.isOn())
+    }
+
+    func testAGrantedCheckInIsRememberedAsLeased() async throws {
+        let (device, sync) = try rig()
+        let uuid = await sync.beforeCheckIn()
+        XCTAssertEqual(try device.store.leasedSession(), uuid)
     }
 
     /// Polls the main actor until `condition` holds, for work `afterCheckIn` starts in a task.

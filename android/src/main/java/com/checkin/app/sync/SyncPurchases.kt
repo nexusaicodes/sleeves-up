@@ -12,8 +12,14 @@ import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 
 /** The one-time sync purchase, as the setup flow needs it. [PlayPurchases] is the store's. */
@@ -27,13 +33,22 @@ interface SyncPurchases {
     /** The token of a purchase this store account already holds, for a purchase never verified. */
     suspend fun owned(): String?
 
+    /** The token of a paid purchase the store has not been told is delivered, or null. */
+    suspend fun unacknowledged(): String?
+
+    /**
+     * Purchases paid with nobody waiting on [buy]: a [Bought.Pending] one, completing later. Each is
+     * a purchase token.
+     */
+    val completed: Flow<String>
+
     /** Tells the store the purchase is delivered; unacknowledged, Play refunds it after three days. */
     suspend fun acknowledge(purchaseToken: String)
 
     sealed interface Bought {
         data class Purchased(val purchaseToken: String) : Bought
 
-        /** Paid by a slow method; the purchase arrives later, through [owned]. */
+        /** Paid by a slow method; the purchase arrives later, through [completed]. */
         data object Pending : Bought
 
         data object Cancelled : Bought
@@ -55,8 +70,15 @@ class PlayPurchases(context: Context) : SyncPurchases {
 
     private var inFlight: CompletableDeferred<SyncPurchases.Bought>? = null
 
+    private val _completed = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    override val completed: Flow<String> = _completed
+
     private val client: BillingClient = BillingClient.newBuilder(context.applicationContext)
-        .setListener { result, purchases -> inFlight?.complete(boughtOf(result, purchases)) }
+        .setListener { result, purchases ->
+            val bought = boughtOf(result, purchases)
+            val heard = inFlight?.complete(bought) == true
+            if (!heard && bought is SyncPurchases.Bought.Purchased) _completed.tryEmit(bought.purchaseToken)
+        }
         .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
         .enableAutoServiceReconnection()
         .build()
@@ -79,15 +101,20 @@ class PlayPurchases(context: Context) : SyncPurchases {
         return waiting.await()
     }
 
-    override suspend fun owned(): String? {
+    override suspend fun owned(): String? = paid()?.purchaseToken
+
+    override suspend fun unacknowledged(): String? = paid()?.takeIf { !it.isAcknowledged }?.purchaseToken
+
+    private suspend fun paid(): Purchase? {
         if (!connected()) return null
         val params = QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build()
         return suspendCancellableCoroutine { continuation ->
             client.queryPurchasesAsync(params) { _, purchases ->
-                val token = purchases.firstOrNull {
-                    it.purchaseState == Purchase.PurchaseState.PURCHASED && SyncPurchases.PRODUCT_ID in it.products
-                }?.purchaseToken
-                continuation.resume(token)
+                continuation.resume(
+                    purchases.firstOrNull {
+                        it.purchaseState == Purchase.PurchaseState.PURCHASED && SyncPurchases.PRODUCT_ID in it.products
+                    },
+                )
             }
         }
     }
@@ -140,5 +167,53 @@ class PlayPurchases(context: Context) : SyncPurchases {
             purchase.purchaseState == Purchase.PurchaseState.PENDING -> SyncPurchases.Bought.Pending
             else -> SyncPurchases.Bought.Purchased(purchase.purchaseToken)
         }
+    }
+}
+
+/**
+ * Sees a paid purchase through to the server and the store with nobody waiting on the purchase
+ * sheet: one paid by a slow method, or one whose verification did not reach the server. Play refunds
+ * a purchase not acknowledged within three days, so every return to the foreground tries again.
+ * Signed out, it does nothing: no store or server call.
+ */
+class PurchaseSettler(
+    private val api: SyncApi,
+    private val store: SyncStore,
+    private val purchases: SyncPurchases,
+    private val scope: CoroutineScope,
+) {
+    private val listening = AtomicBoolean(false)
+
+    /** In the background: settles any purchase not yet acknowledged, and from now on each that completes. */
+    fun settleSoon() {
+        if (listening.compareAndSet(false, true)) {
+            scope.launch { purchases.completed.collect { quietly { settle(it) } } }
+        }
+        scope.launch { quietly { settleUnacknowledged() } }
+    }
+
+    /** True when a purchase not yet acknowledged was verified and acknowledged now. */
+    suspend fun settleUnacknowledged(): Boolean {
+        if (store.token() == null) return false
+        return purchases.unacknowledged()?.let { settle(it) } ?: false
+    }
+
+    /** True once the server holds [purchaseToken] for this account and the store has been told. */
+    suspend fun settle(purchaseToken: String): Boolean {
+        val token = store.token() ?: return false
+        val verified = api.verifyPurchase(token, SyncPurchases.PRODUCT_ID, purchaseToken)
+        if ((verified as? ApiResult.Ok)?.value != true) return false
+        purchases.acknowledge(purchaseToken)
+        return true
+    }
+
+    // A Keystore or billing failure: the next return to the foreground tries again.
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private suspend fun quietly(block: suspend () -> Unit) = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        Unit
     }
 }

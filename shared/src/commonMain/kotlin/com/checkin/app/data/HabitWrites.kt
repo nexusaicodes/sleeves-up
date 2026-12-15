@@ -40,7 +40,11 @@ object HabitWrites {
     fun selectionAfterArchive(habitId: Long, selectedId: Long?, activeHabits: List<HabitFacts>): Long? =
         if (selectedId == habitId) activeHabits.firstOrNull { it.id != habitId }?.id else null
 
-    /** Why [habit] cannot be restored, or null when it can: its name taken by an active habit since. */
-    fun restoreProblem(habit: HabitFacts, activeHabits: List<HabitFacts>): NameProblem? =
-        habit.name?.let { HabitRules.nameProblem(it, activeHabits, forId = habit.id) }
+    /**
+     * Why [habit] cannot be restored, or null when it can: its name taken by an active habit since.
+     * Only a clash refuses it; the name it already holds is never too long to keep.
+     */
+    fun restoreProblem(habit: HabitFacts, activeHabits: List<HabitFacts>): NameProblem? = habit.name
+        ?.let { HabitRules.nameProblem(it, activeHabits, forId = habit.id) }
+        ?.takeIf { it == NameProblem.DUPLICATE }
 }

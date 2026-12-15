@@ -153,4 +153,37 @@ class SyncSessionsTest {
         server.reachable = false
         assertEquals(CheckOutPermit.Refused, rig.sessions.beforeCheckOut(open, ClosedBy.IN_APP))
     }
+
+    @Test
+    fun `until setup finishes a check-in takes no lease`() = runTest(UnconfinedTestDispatcher()) {
+        val rig = Rig(this, server, nine, on = false)
+        rig.store.setToken(FakeSyncServer.TOKEN)
+        rig.store.setRecordKey(RecordCipher.newKey())
+        rig.store.saveProgress(SetupProgress(SetupStep.MERGE_PREVIEW))
+
+        assertNotNull(rig.sessions.beforeCheckIn())
+        assertNull(server.lease)
+        assertEquals(0, server.leaseRequests)
+    }
+
+    @Test
+    fun `a revoked token signs out here and lets another device's session close here`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val rig = Rig(this, server, nine)
+            val theirs = SyncSession("theirs", "habit", nine - 10, "2026-06-15", "UTC", startedOn = "a")
+            rig.syncDao.putSessions(listOf(SyncedSession.of(theirs)))
+            val open = CheckInSession(startedAt = nine - 10, dateKey = "2026-06-15", habitId = 1, uuid = "theirs")
+            server.revoked = true
+
+            assertEquals(CheckOutPermit.Now, rig.sessions.beforeCheckOut(open, ClosedBy.IN_APP))
+            assertEquals(false, rig.store.isOn())
+            assertNull(rig.store.token())
+        }
+
+    @Test
+    fun `a granted check-in is remembered as leased`() = runTest(UnconfinedTestDispatcher()) {
+        val rig = Rig(this, server, nine)
+        val uuid = rig.sessions.beforeCheckIn()
+        assertEquals(uuid, rig.store.leasedSession())
+    }
 }

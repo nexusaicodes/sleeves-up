@@ -109,6 +109,9 @@ data class SyncMeta(@PrimaryKey val key: String, val value: String) {
         const val ACCOUNT_ID = "account_id"
         const val TOKEN = "token"
         const val RECORD_KEY = "record_key"
+
+        /** The uuid of the session this device last held the server's lease for. */
+        const val LEASED_SESSION = "leased_session"
     }
 }
 
@@ -162,6 +165,7 @@ interface SyncDao {
             SyncMeta.ACCOUNT_ID,
             SyncMeta.TOKEN,
             SyncMeta.RECORD_KEY,
+            SyncMeta.LEASED_SESSION,
         ).forEach { deleteMeta(it) }
     }
 }

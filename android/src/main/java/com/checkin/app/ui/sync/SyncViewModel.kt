@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.checkin.app.CheckInApplication
 import com.checkin.app.sync.ApiErrors
 import com.checkin.app.sync.ApiResult
+import com.checkin.app.sync.PurchaseSettler
 import com.checkin.app.sync.RecordCipher
 import com.checkin.app.sync.RecoveryKey
 import com.checkin.app.sync.SetupEvent
@@ -36,6 +37,7 @@ class SyncViewModel(
     private val store: SyncStore,
     private val runner: SyncRunner,
     private val purchases: SyncPurchases,
+    private val settler: PurchaseSettler,
 ) : ViewModel() {
 
     /** A step's call failed; the screen says which way. */
@@ -124,6 +126,20 @@ class SyncViewModel(
 
     fun confirmKeySaved() = launchStep {
         val key = newKey ?: return@launchStep
+        // Another device may have set up the account since sign-in, with a key of its own; two keys
+        // would split the record. Its key is then the one to type.
+        when (runner.accountHasRecord()) {
+            false -> Unit
+            true -> {
+                newKey = null
+                move(SetupEvent.RecordFound)
+                return@launchStep
+            }
+            null -> {
+                _uiState.update { it.copy(problem = Problem.UNREACHABLE) }
+                return@launchStep
+            }
+        }
         store.setRecordKey(key)
         newKey = null
         move(SetupEvent.KeySaved)
@@ -145,20 +161,27 @@ class SyncViewModel(
         }
     }
 
+    /** Joins the account: the seed habit is settled first ([SyncRunner.join]), and only then is sync on. */
     fun confirmMerge() = launchStep {
-        move(SetupEvent.MergeConfirmed)
-        when (runner.join()) {
-            SyncRunner.Outcome.UpdateNeeded -> _uiState.update { it.copy(problem = Problem.UPDATE_NEEDED) }
-            else -> Unit
+        when (val joined = runner.join()) {
+            SyncRunner.Outcome.Synced -> {
+                move(SetupEvent.MergeConfirmed)
+                show(runner.sync())
+            }
+            else -> show(joined)
         }
     }
 
-    fun syncNow() = launchStep {
-        when (runner.sync()) {
+    fun syncNow() = launchStep { show(runner.sync()) }
+
+    private suspend fun show(outcome: SyncRunner.Outcome) {
+        when (outcome) {
             SyncRunner.Outcome.Unreachable -> _uiState.update { it.copy(problem = Problem.UNREACHABLE) }
             SyncRunner.Outcome.UpdateNeeded -> _uiState.update { it.copy(problem = Problem.UPDATE_NEEDED) }
+            SyncRunner.Outcome.WrongKey -> _uiState.update { it.copy(problem = Problem.WRONG_KEY) }
+            // The runner has already forgotten the account; the screen starts over.
             SyncRunner.Outcome.SignedOut -> signOutHere()
-            else -> Unit
+            SyncRunner.Outcome.Synced, SyncRunner.Outcome.Off -> Unit
         }
     }
 
@@ -197,7 +220,11 @@ class SyncViewModel(
     /** Loads what a step shows on arrival. */
     private suspend fun enter(step: SetupStep) {
         when (step) {
-            SetupStep.PURCHASE -> _uiState.update { it.copy(price = purchases.price()) }
+            SetupStep.PURCHASE -> {
+                _uiState.update { it.copy(price = purchases.price()) }
+                // A purchase paid earlier and never verified, as a slow payment's: no need to buy again.
+                if (settler.settleUnacknowledged()) move(SetupEvent.Entitled)
+            }
             SetupStep.CREATE_KEY -> {
                 val key = newKey ?: RecordCipher.newKey().also { newKey = it }
                 _uiState.update { it.copy(recoveryKey = RecoveryKey.of(key)) }
@@ -241,7 +268,13 @@ class SyncViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as CheckInApplication).container
-                SyncViewModel(container.syncApi, container.syncStore, container.syncRunner, container.syncPurchases)
+                SyncViewModel(
+                    container.syncApi,
+                    container.syncStore,
+                    container.syncRunner,
+                    container.syncPurchases,
+                    container.purchaseSettler,
+                )
             }
         }
     }

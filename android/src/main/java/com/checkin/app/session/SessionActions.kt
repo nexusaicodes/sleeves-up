@@ -81,13 +81,14 @@ class SessionActions(
     /** Closes the open session and returns it; null when nothing was open or another closer won. */
     suspend fun close(closedBy: ClosedBy): CheckInSession? {
         val open = repository.getActiveSession() ?: return null
-        val atMillis = when (val permit = sync.beforeCheckOut(open, closedBy)) {
-            SessionSync.CheckOutPermit.Now -> null
-            is SessionSync.CheckOutPermit.At -> permit.atMillis
-            SessionSync.CheckOutPermit.Refused -> return null
-        }
         // The runner cancels the alarms with the write; `stop()` is a no-op on a dead service.
-        val closed = lifecycle.close(closedBy, atMillis) ?: return null
+        val closed = when (val permit = sync.beforeCheckOut(open, closedBy)) {
+            SessionSync.CheckOutPermit.Now -> lifecycle.close(closedBy)
+            // The session the server holds this close for, by uuid: a round during the push may
+            // have closed it and adopted another, which this close must not touch.
+            is SessionSync.CheckOutPermit.At -> lifecycle.closeSynced(open.uuid, permit.atMillis, closedBy)
+            SessionSync.CheckOutPermit.Refused -> null
+        } ?: return null
         sync.afterCheckOut(closed)
         serviceController.stop()
         // Releases the hold this session put on other habits' re-rings. Before the celebration, which

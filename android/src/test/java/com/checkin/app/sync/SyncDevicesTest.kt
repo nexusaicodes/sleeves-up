@@ -216,6 +216,7 @@ class SyncDevicesTest {
 
         assertEquals(SyncRunner.Preview(newSessions = 1, newHabits = 0), b.runner.preview())
         assertEquals(SyncRunner.Outcome.Synced, b.runner.join())
+        b.runner.sync()
 
         val habit = b.habitDao.habits.single()
         assertEquals("a-seed" to "Gym", habit.uuid to habit.name)
@@ -236,7 +237,8 @@ class SyncDevicesTest {
         b.repo.checkOut(ClosedBy.IN_APP)
         b.turnOn()
 
-        b.runner.join()
+        assertEquals(SyncRunner.Outcome.Synced, b.runner.join())
+        b.runner.sync()
 
         assertEquals(setOf("a-seed", "b-seed"), b.habitDao.habits.map { it.uuid }.toSet())
     }
@@ -298,5 +300,105 @@ class SyncDevicesTest {
         a.checkIn()
         assertEquals(SyncRunner.Outcome.Unreachable, a.runner.sync())
         assertTrue(server.batches.isEmpty())
+    }
+
+    @Test
+    fun `an edit made elsewhere survives the next device to sync`() = runTest {
+        val a = Device("a", nine)
+        val b = Device("b", nine + hour)
+        a.turnOn()
+        b.turnOn()
+        a.runner.sync()
+        b.runner.sync()
+        a.runner.sync()
+
+        b.time.now = nine + 2 * hour
+        b.habitDao.putSynced(Habit.SEED_ID, "Piano", archived = false)
+        b.runner.sync()
+        // Later than the rename: a stale copy read as an edit now would win the merge.
+        a.time.now = nine + 3 * hour
+        a.runner.sync()
+        b.runner.sync()
+
+        assertEquals("Piano", a.habitDao.habits.single().name)
+        assertEquals("Piano", b.habitDao.habits.single().name)
+    }
+
+    @Test
+    fun `a batch sealed under another key stops the round`() = runTest {
+        val a = Device("a", nine)
+        val b = Device("b", nine)
+        a.turnOn()
+        a.checkIn()
+        assertEquals(SyncRunner.Outcome.Synced, a.runner.sync())
+        // A second device that set up at the same time, with a key of its own.
+        server.batches += RecordCipher.seal(RecordCipher.newKey(), "{}".toByteArray())
+
+        b.turnOn()
+        assertEquals(SyncRunner.Outcome.WrongKey, b.runner.sync())
+        assertTrue(b.sessionDao.sessions.isEmpty())
+    }
+
+    @Test
+    fun `two devices archiving different habits apart leave one active`() = runTest {
+        val a = Device("a", nine)
+        val b = Device("b", nine + hour)
+        val second = Habit(uuid = "second", name = "Piano", archived = false, createdAt = nine, channelId = "c")
+        a.habitDao.insert(second)
+        a.turnOn()
+        b.turnOn()
+        a.runner.sync()
+        b.runner.sync()
+        assertEquals(2, b.habitDao.habits.size)
+
+        a.habitDao.putSynced(a.habitDao.habits.single { it.uuid == "second" }.id, "Piano", archived = true)
+        b.habitDao.putSynced(Habit.SEED_ID, "Seed", archived = true)
+        a.runner.sync()
+        b.runner.sync()
+        a.runner.sync()
+
+        for (device in listOf(a, b)) {
+            assertEquals(listOf("second"), device.habitDao.habits.filterNot { it.archived }.map { it.uuid })
+        }
+    }
+
+    @Test
+    fun `a session checked in offline takes the lease once the server answers`() = runTest {
+        val a = Device("a", nine)
+        a.turnOn()
+        server.reachable = false
+        val s = a.checkIn()
+        assertEquals(SyncRunner.Outcome.Unreachable, a.runner.sync())
+
+        server.reachable = true
+        a.runner.sync()
+        assertEquals(s.uuid, server.lease?.sessionUuid)
+        assertEquals("a", server.lease?.holder)
+
+        val asked = server.leaseRequests
+        a.runner.sync()
+        assertEquals(asked, server.leaseRequests)
+    }
+
+    @Test
+    fun `a revoked token turns sync off here`() = runTest {
+        val a = Device("a", nine)
+        a.turnOn()
+        server.revoked = true
+        assertEquals(SyncRunner.Outcome.SignedOut, a.runner.sync())
+        assertFalse(a.store.isOn())
+    }
+
+    @Test
+    fun `a join the server cannot answer adopts nothing`() = runTest {
+        val a = Device("a", nine, seedUuid = "a-seed")
+        val b = Device("b", nine + hour, seedUuid = "b-seed")
+        a.turnOn()
+        a.runner.sync()
+        b.turnOn()
+        server.reachable = false
+
+        assertEquals(SyncRunner.Outcome.Unreachable, b.runner.join())
+        assertEquals(listOf("b-seed"), b.habitDao.habits.map { it.uuid })
     }
 }

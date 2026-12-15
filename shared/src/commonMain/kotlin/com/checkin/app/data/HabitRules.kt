@@ -28,12 +28,17 @@ object HabitRules {
      * habit). Unique among [activeHabits] ignoring case, because "Gym" and "gym" in one switcher are
      * the same habit to anyone reading it; archived habits do not count, since they are not in the
      * switcher — restoring one into a clash is refused at the restore instead.
+     *
+     * [MAX_NAME_LENGTH] binds a name being typed, never the one habit [forId] already holds: a name
+     * stored under a longer limit, or synced from another device, still lets the habit's other
+     * settings save.
      */
     fun nameProblem(name: String, activeHabits: List<HabitFacts>, forId: Long? = null): NameProblem? {
         val normalised = normalise(name)
+        val kept = forId != null && activeHabits.any { it.id == forId && it.name == normalised }
         return when {
             normalised.isEmpty() -> NameProblem.BLANK
-            codePointCount(normalised) > MAX_NAME_LENGTH -> NameProblem.TOO_LONG
+            !kept && codePointCount(normalised) > MAX_NAME_LENGTH -> NameProblem.TOO_LONG
             activeHabits.any { it.id != forId && it.name.equals(normalised, ignoreCase = true) } ->
                 NameProblem.DUPLICATE
             else -> null

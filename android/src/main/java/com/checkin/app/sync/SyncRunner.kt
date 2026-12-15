@@ -1,7 +1,9 @@
 package com.checkin.app.sync
 
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.Base64
 
 /**
@@ -35,7 +37,7 @@ class SyncRunner(
         /** Another device wrote a record format this build cannot read. */
         data object UpdateNeeded : Outcome
 
-        /** The record key opens none of the account's batches. */
+        /** The record key does not open every one of the account's batches. */
         data object WrongKey : Outcome
     }
 
@@ -46,23 +48,38 @@ class SyncRunner(
         if (!store.isOn()) return@withLock Outcome.Off
         val token = store.token() ?: return@withLock Outcome.Off
         val key = store.recordKey() ?: return@withLock Outcome.Off
-        val deviceId = store.deviceId()
+        signedOutOn(round(token, key, store.deviceId()))
+    }
+
+    private suspend fun round(token: String, key: ByteArray, deviceId: String): Outcome {
         val pulled = when (val result = pullFrom(token, key, store.cursor())) {
             is Pulled.Done -> result
-            is Pulled.Stopped -> return@withLock result.outcome
+            is Pulled.Stopped -> return result.outcome
         }
-        val serverKnown = SyncMerge.merge(store.synced(), pulled.record)
-        val mine = local.read(deviceId, serverKnown)
+        val synced = store.synced()
+        val serverKnown = SyncMerge.merge(synced, pulled.record)
+        val mine = local.read(deviceId, SyncRows.known(synced, pulled.record))
         val merged = SyncMerge.merge(mine, serverKnown)
-        onApplied(local.apply(SyncMerge.changesFor(mine, merged)))
-        store.saveSynced(serverKnown, pulled.cursor)
+        // The writes, their side effects and the saved copy go together or not at all: a caller's
+        // timeout landing between them would leave an adopted session with no timer or alarms, and
+        // the next round, finding nothing to write, would never report it again.
+        withContext(NonCancellable) {
+            onApplied(local.apply(SyncMerge.changesFor(mine, merged)))
+            store.saveSynced(serverKnown, pulled.cursor)
+        }
 
-        val outgoing = SyncRows.changedSince(serverKnown, merged)
-        if (SyncRows.isEmpty(outgoing)) return@withLock Outcome.Synced
+        val pushed = push(token, key, SyncRows.changedSince(serverKnown, merged), pulled.cursor)
+        if (pushed == Outcome.Synced) claimLease(token, deviceId, merged)
+        return pushed
+    }
+
+    /** Pushes [outgoing] as one batch, if it holds anything, and saves it as the server's copy. */
+    private suspend fun push(token: String, key: ByteArray, outgoing: SyncRecord, cursor: Long): Outcome {
+        if (SyncRows.isEmpty(outgoing)) return Outcome.Synced
         val sealed = RecordCipher.seal(key, SyncCodec.encode(outgoing).toByteArray())
-        when (val pushed = api.push(token, sealed)) {
+        return when (val pushed = api.push(token, sealed)) {
             is ApiResult.Ok -> {
-                store.saveSynced(outgoing, pulled.cursor)
+                store.saveSynced(outgoing, cursor)
                 Outcome.Synced
             }
             ApiResult.Unreachable -> Outcome.Unreachable
@@ -71,20 +88,36 @@ class SyncRunner(
     }
 
     /**
-     * The setup flow's first round on a device joining an account: the unused seed habit takes an
-     * account habit's identity first ([SyncJoin]), then a round as [sync].
+     * Takes the lease for a session this device checked in and holds no lease for: one checked in
+     * while the server was unreachable. Without it another device's check-in would be granted, and
+     * the merge would cut this session short. A refusal leaves it to the merge, as offline.
      */
-    suspend fun join(): Outcome {
-        lock.withLock {
-            val token = store.token() ?: return@withLock
-            val key = store.recordKey() ?: return@withLock
-            // A pull that fails here fails again in the round below, which reports it.
-            val account = pullFrom(token, key, 0L) as? Pulled.Done ?: return@withLock
-            val target = local.seedTarget(store.deviceId(), account.record) ?: return@withLock
+    private suspend fun claimLease(token: String, deviceId: String, merged: SyncRecord) {
+        val open = merged.sessions.firstOrNull { it.isOpen && it.startedOn == deviceId } ?: return
+        if (store.leasedSession() == open.uuid) return
+        val reply = api.acquireLease(token, SessionLeases.leaseFor(open), replacing = null)
+        if ((reply as? ApiResult.Ok)?.value?.granted == true) store.setLeasedSession(open.uuid)
+    }
+
+    /**
+     * The setup flow's last step on a device joining an account: the unused seed habit takes an
+     * account habit's identity ([SyncJoin]). [Outcome.Synced] once that is settled, adopted or not
+     * needed; the setup flow finishes only then, so no round can push the seed habit as a habit of
+     * its own first. Runs no round of its own.
+     */
+    suspend fun join(): Outcome = lock.withLock {
+        val token = store.token() ?: return@withLock Outcome.Off
+        val key = store.recordKey() ?: return@withLock Outcome.Off
+        val account = when (val pulled = pullFrom(token, key, 0L)) {
+            is Pulled.Done -> pulled
+            is Pulled.Stopped -> return@withLock pulled.outcome
+        }
+        val target = local.seedTarget(store.deviceId(), account.record) ?: return@withLock Outcome.Synced
+        withContext(NonCancellable) {
             local.adoptSeed(target)
             onApplied(LocalRecord.Applied(opened = false, closed = false, habitsChanged = true))
         }
-        return sync()
+        Outcome.Synced
     }
 
     /**
@@ -96,7 +129,34 @@ class SyncRunner(
         val token = store.token() ?: return false
         val key = store.recordKey() ?: return false
         val sealed = RecordCipher.seal(key, SyncCodec.encode(record).toByteArray())
-        return api.push(token, sealed) is ApiResult.Ok
+        return when (val pushed = api.push(token, sealed)) {
+            is ApiResult.Ok -> true
+            ApiResult.Unreachable -> false
+            is ApiResult.Refused -> {
+                // After any round in flight, so none saves its copy into a store just signed out.
+                lock.withLock { signedOutOn(refusal(pushed.error)) }
+                false
+            }
+        }
+    }
+
+    /**
+     * Whether the account holds a record yet, asked again before a first device keeps a new key:
+     * another device may have set up meanwhile. Null when the server could not be asked.
+     */
+    suspend fun accountHasRecord(): Boolean? {
+        val token = store.token() ?: return null
+        val page = api.pull(token, 0L) as? ApiResult.Ok ?: return null
+        return page.value.batches.isNotEmpty()
+    }
+
+    /**
+     * A revoked token forgets the account here, whichever round met it (`docs/sync-api.md`): sync
+     * is then off, and a check-out no longer waits on a server that will refuse it.
+     */
+    private suspend fun signedOutOn(outcome: Outcome): Outcome {
+        if (outcome == Outcome.SignedOut) store.signOut()
+        return outcome
     }
 
     /** For the setup flow's merge preview: what joining the account would add here. Null when it cannot tell. */
@@ -115,7 +175,7 @@ class SyncRunner(
         )
     }
 
-    /** Whether [key] opens the account's record: true when it opens a batch, or there is none to open. */
+    /** Whether [key] opens the account's record: true when it opens every batch, or there is none to open. */
     suspend fun keyOpensRecord(key: ByteArray): Boolean? {
         val token = store.token() ?: return null
         return when (val result = pullFrom(token, key, 0L)) {
@@ -160,8 +220,10 @@ class SyncRunner(
                 }
             }
         }
+        // A batch the key does not open was sealed under another key: two devices each made one.
+        // Skipping it would split the record for good with nothing said, so the round stops.
         // A round that hit MAX_PAGES keeps what it pulled; the next round continues from the cursor.
-        return if (batches > 0 && opened == 0) Pulled.Stopped(Outcome.WrongKey) else Pulled.Done(record, cursor)
+        return if (opened < batches) Pulled.Stopped(Outcome.WrongKey) else Pulled.Done(record, cursor)
     }
 
     /** The batch opened and decoded, or null when [key] does not open it. */

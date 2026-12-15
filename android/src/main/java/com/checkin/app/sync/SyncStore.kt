@@ -56,6 +56,11 @@ class SyncStore(private val dao: SyncDao, private val box: SecretBox) {
 
     suspend fun saveSynced(record: SyncRecord, cursor: Long) = dao.saveSynced(record, cursor)
 
+    /** The session this device last took the server's lease for; a round claims it for any other it opened. */
+    suspend fun leasedSession(): String? = dao.meta(SyncMeta.LEASED_SESSION)
+
+    suspend fun setLeasedSession(uuid: String) = dao.putMeta(SyncMeta(SyncMeta.LEASED_SESSION, uuid))
+
     suspend fun progress(): SetupProgress = SetupProgress(
         step = SetupStep.fromStored(dao.meta(SyncMeta.SETUP_STEP)),
         email = dao.meta(SyncMeta.SETUP_EMAIL),

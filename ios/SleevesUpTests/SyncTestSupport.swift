@@ -12,6 +12,9 @@ final class FakeSyncServer: SyncAPI, @unchecked Sendable {
     static let token = "token"
 
     var reachable = true
+    /// Refuses every call as `signed_out`, as a revoked token is.
+    var revoked = false
+    var leaseRequests = 0
     var entitled = true
     var batches: [Data] = []
     var lease: SessionLease?
@@ -20,7 +23,9 @@ final class FakeSyncServer: SyncAPI, @unchecked Sendable {
     var released: [String] = []
 
     private func answer<T>(_ value: () -> T) -> APIResult<T> {
-        reachable ? .ok(value()) : .unreachable
+        if !reachable { return .unreachable }
+        if revoked { return .refused(APIErrors.signedOut) }
+        return .ok(value())
     }
 
     func sendCode(email: String) async -> APIResult<Void> { answer {} }
@@ -65,6 +70,7 @@ final class FakeSyncServer: SyncAPI, @unchecked Sendable {
 
     func acquireLease(token: String, lease asked: SessionLease, replacing: String?) async -> APIResult<SyncWire.LeaseReply> {
         answer {
+            leaseRequests += 1
             if let held = lease, held.isLive(nowMs: nowMs), held.holder != asked.holder, held.sessionUuid != replacing {
                 return SyncWire.LeaseReply(granted: false, held: SyncWire.LeaseCompanion.shared.of(lease: held))
             }
@@ -166,6 +172,15 @@ final class SyncDevice {
         try database.write { db in
             try db.execute(sql: "UPDATE habits SET name = ? WHERE uuid = ?", arguments: [name, uuid])
         }
+    }
+
+    func archiveHabit(_ uuid: String) throws {
+        try database.write { db in try db.execute(sql: "UPDATE habits SET archived = 1 WHERE uuid = ?", arguments: [uuid]) }
+    }
+
+    /// The active habits' uuids.
+    func activeHabitUuids() throws -> [String] {
+        try database.read { db in try String.fetchAll(db, sql: "SELECT uuid FROM habits WHERE archived = 0 ORDER BY id") }
     }
 
     /// Every habit's uuid, in id order.

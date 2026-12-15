@@ -108,6 +108,18 @@ final class SyncModel {
     func confirmKeySaved() async {
         await step {
             guard let key = self.newKey else { return }
+            // Another device may have set up the account since sign-in, with a key of its own; two
+            // keys would split the record. Its key is then the one to type.
+            switch await self.runner.accountHasRecord() {
+            case false?: break
+            case true?:
+                self.newKey = nil
+                try await self.move(SetupEventRecordFound.shared)
+                return
+            case nil:
+                self.problem = .unreachable
+                return
+            }
             self.store.setRecordKey(key)
             self.newKey = nil
             try await self.move(SetupEventKeySaved.shared)
@@ -131,21 +143,28 @@ final class SyncModel {
         }
     }
 
+    /// Joins the account: the seed habit is settled first (`SyncRunner.join`), and only then is sync on.
     func confirmMerge() async {
         await step {
+            let joined = await self.runner.join()
+            guard joined == .synced else { return try self.show(joined) }
             try await self.move(SetupEventMergeConfirmed.shared)
-            if await self.runner.join() == .updateNeeded { self.problem = .updateNeeded }
+            try self.show(await self.runner.sync())
         }
     }
 
     func syncNow() async {
-        await step {
-            switch await self.runner.sync() {
-            case .unreachable: self.problem = .unreachable
-            case .updateNeeded: self.problem = .updateNeeded
-            case .signedOut: try self.signOutHere()
-            default: break
-            }
+        await step { try self.show(await self.runner.sync()) }
+    }
+
+    private func show(_ outcome: SyncRunner.Outcome) throws {
+        switch outcome {
+        case .unreachable: problem = .unreachable
+        case .updateNeeded: problem = .updateNeeded
+        case .wrongKey: problem = .wrongKey
+        // The runner has already forgotten the account; the screen starts over.
+        case .signedOut: try signOutHere()
+        case .synced, .off: break
         }
     }
 

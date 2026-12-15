@@ -84,4 +84,14 @@ class HabitWritesTest {
         assertNull(HabitWrites.restoreProblem(TestHabit(4, "Swim", archived = true), listOf(gym, reading)))
         assertNull(HabitWrites.restoreProblem(TestHabit(4, null, archived = true), listOf(gym, reading)))
     }
+
+    @Test
+    fun `a habit is restored under a name longer than today's limit`() {
+        val long = TestHabit(4, "A".repeat(HabitRules.MAX_NAME_LENGTH + 4), archived = true)
+        assertNull(HabitWrites.restoreProblem(long, listOf(gym)))
+        assertEquals(
+            NameProblem.DUPLICATE,
+            HabitWrites.restoreProblem(TestHabit(5, "gym", archived = true), listOf(gym)),
+        )
+    }
 }

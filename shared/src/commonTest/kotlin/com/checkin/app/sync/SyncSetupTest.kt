@@ -63,4 +63,13 @@ class SyncSetupTest {
         assertEquals(SetupStep.EMAIL, SetupStep.fromStored("gone"))
         assertEquals(SetupStep.EMAIL, SetupStep.fromStored(null))
     }
+
+    @Test
+    fun `a record found before the new key is kept moves to typing the account's key`() {
+        val creating = run(code, SetupEvent.SignedIn(true, false))
+        assertEquals(SetupStep.CREATE_KEY, creating.step)
+        val found = SyncSetup.next(creating, SetupEvent.RecordFound)
+        assertEquals(SetupProgress(SetupStep.ENTER_KEY, creating.email, accountHasRecord = true), found)
+        assertEquals(SetupStep.MERGE_PREVIEW, SyncSetup.next(found, SetupEvent.KeySaved).step)
+    }
 }

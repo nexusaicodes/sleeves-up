@@ -53,6 +53,12 @@ sealed interface SetupEvent {
 
     data object KeySaved : SetupEvent
 
+    /**
+     * On [SetupStep.CREATE_KEY]: the account gained a record since sign-in, from a device that set
+     * up meanwhile with a key of its own. That key is the one to type instead.
+     */
+    data object RecordFound : SetupEvent
+
     data object MergeConfirmed : SetupEvent
 
     /** Leave the flow: it starts over at the email, and the device signs out. */
@@ -81,10 +87,16 @@ object SyncSetup {
         SetupStep.PURCHASE -> progress.takeIf {
             event == SetupEvent.Entitled
         }?.copy(step = keyStep(progress.accountHasRecord))
-        SetupStep.CREATE_KEY -> progress.takeIf { event == SetupEvent.KeySaved }?.copy(step = SetupStep.DONE)
+        SetupStep.CREATE_KEY -> fromCreateKey(progress, event)
         SetupStep.ENTER_KEY -> progress.takeIf { event == SetupEvent.KeySaved }?.copy(step = SetupStep.MERGE_PREVIEW)
         SetupStep.MERGE_PREVIEW -> progress.takeIf { event == SetupEvent.MergeConfirmed }?.copy(step = SetupStep.DONE)
         SetupStep.DONE -> null
+    }
+
+    private fun fromCreateKey(progress: SetupProgress, event: SetupEvent): SetupProgress? = when (event) {
+        SetupEvent.KeySaved -> progress.copy(step = SetupStep.DONE)
+        SetupEvent.RecordFound -> progress.copy(step = SetupStep.ENTER_KEY, accountHasRecord = true)
+        else -> null
     }
 
     private fun keyStep(accountHasRecord: Boolean) = if (accountHasRecord) SetupStep.ENTER_KEY else SetupStep.CREATE_KEY

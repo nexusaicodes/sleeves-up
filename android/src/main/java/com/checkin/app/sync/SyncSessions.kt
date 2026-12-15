@@ -47,8 +47,10 @@ class SyncSessions(
     }
 
     private suspend fun leaseFor(uuid: String): String? {
+        // Until setup finishes, sync makes no call and holds no lease: this device's sessions are
+        // not in the account's record, so no other device could see what refused it.
+        if (!store.isOn()) return uuid
         val token = store.token() ?: return uuid
-        if (store.recordKey() == null) return uuid
         val deviceId = store.deviceId()
         val now = timeSource.nowMillis()
         val expiresAt = SessionRules.dayBoundaryFor(
@@ -62,6 +64,8 @@ class SyncSessions(
         if (answer is LeaseAnswer.Held && isClosedHere(answer.lease.sessionUuid)) {
             answer = askLease(token, lease, replacing = answer.lease.sessionUuid)
         }
+        // Without a grant (the server unreachable) the next round that reaches it claims the lease.
+        if (answer == LeaseAnswer.Free) store.setLeasedSession(uuid)
         return when (SessionLeases.checkInRoute(answer, deviceId, now)) {
             CheckInRoute.Online, CheckInRoute.Offline -> uuid
             is CheckInRoute.OpenElsewhere -> {
@@ -73,6 +77,7 @@ class SyncSessions(
 
     override fun afterCheckIn(uuid: String, opened: Boolean) {
         launchQuietly {
+            if (!store.isOn()) return@launchQuietly
             if (!opened) store.token()?.let { api.releaseLease(it, uuid) }
             runner.sync()
         }
@@ -91,6 +96,8 @@ class SyncSessions(
         val atMillis = timeSource.nowMillis()
         val closed = known.copy(stoppedAt = atMillis, closedBy = closedBy.storedValue, closedOn = deviceId)
         val pushed = withTimeoutOrNull(SERVER_WAIT_MS) { runner.pushNow(SyncRecord(sessions = listOf(closed))) } == true
+        // The server revoked this device's token: sync is off, and the record here is all there is.
+        if (!pushed && !store.isOn()) return CheckOutPermit.Now
         return when (SessionLeases.checkOutRoute(known, deviceId, serverReachable = pushed)) {
             CheckOutRoute.LOCAL -> CheckOutPermit.Now
             CheckOutRoute.THROUGH_SERVER -> CheckOutPermit.At(atMillis)
@@ -103,6 +110,7 @@ class SyncSessions(
 
     override fun afterCheckOut(closed: CheckInSession) {
         launchQuietly {
+            if (!store.isOn()) return@launchQuietly
             val token = store.token() ?: return@launchQuietly
             api.releaseLease(token, closed.uuid)
             runner.sync()

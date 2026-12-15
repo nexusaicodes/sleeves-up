@@ -1,7 +1,9 @@
 package com.checkin.app.sync
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -57,46 +59,70 @@ class HttpSyncApi(private val baseUrl: String) : SyncApi {
 
     override suspend fun signOut(token: String) = call("POST", "/v1/sign-out", token = token) { }
 
+    /**
+     * One request. The blocking exchange runs on [Dispatchers.IO]; a caller that stops waiting (a
+     * `withTimeoutOrNull`) cancels it, and the cancel disconnects the connection, which ends a
+     * blocked connect or read at once rather than after its own timeout.
+     */
     private suspend fun <T> call(
         method: String,
         path: String,
         token: String? = null,
         body: String? = null,
         read: (String) -> T?,
-    ): ApiResult<T> = withContext(Dispatchers.IO) {
-        try {
-            val connection = URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection
-            try {
-                connection.requestMethod = method
-                connection.connectTimeout = TIMEOUT_MS
-                connection.readTimeout = TIMEOUT_MS
-                connection.setRequestProperty("Accept", "application/json")
-                token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
-                if (body != null) {
-                    connection.doOutput = true
-                    connection.setRequestProperty("Content-Type", "application/json")
-                    connection.outputStream.use { it.write(body.toByteArray()) }
-                }
-                val status = connection.responseCode
-                val stream = if (status < HTTP_BAD_REQUEST) connection.inputStream else connection.errorStream
-                val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                when {
-                    status in HTTP_OK_RANGE -> read(text)?.let { ApiResult.Ok(it) } ?: ApiResult.Unreachable
-                    status in HTTP_CLIENT_ERROR_RANGE ->
-                        ApiResult.Refused(SyncWire.decode<SyncWire.ErrorReply>(text)?.error ?: "http_$status")
-                    else -> ApiResult.Unreachable
-                }
-            } finally {
-                connection.disconnect()
-            }
+    ): ApiResult<T> = coroutineScope {
+        val connection = try {
+            URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection
         } catch (_: IOException) {
-            ApiResult.Unreachable
+            return@coroutineScope ApiResult.Unreachable
         }
+        val exchange = async(Dispatchers.IO) { exchange(connection, method, token, body, read) }
+        try {
+            exchange.await()
+        } catch (e: CancellationException) {
+            connection.disconnect()
+            throw e
+        }
+    }
+
+    private fun <T> exchange(
+        connection: HttpURLConnection,
+        method: String,
+        token: String?,
+        body: String?,
+        read: (String) -> T?,
+    ): ApiResult<T> = try {
+        connection.requestMethod = method
+        connection.connectTimeout = CONNECT_TIMEOUT_MS
+        connection.readTimeout = READ_TIMEOUT_MS
+        connection.setRequestProperty("Accept", "application/json")
+        token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+        if (body != null) {
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.outputStream.use { it.write(body.toByteArray()) }
+        }
+        val status = connection.responseCode
+        val stream = if (status < HTTP_BAD_REQUEST) connection.inputStream else connection.errorStream
+        val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        when {
+            status in HTTP_OK_RANGE -> read(text)?.let { ApiResult.Ok(it) } ?: ApiResult.Unreachable
+            status in HTTP_CLIENT_ERROR_RANGE ->
+                ApiResult.Refused(SyncWire.decode<SyncWire.ErrorReply>(text)?.error ?: "http_$status")
+            else -> ApiResult.Unreachable
+        }
+    } catch (_: IOException) {
+        ApiResult.Unreachable
+    } finally {
+        connection.disconnect()
     }
 
     private companion object {
         const val STORE = "play"
-        const val TIMEOUT_MS = 10_000
+
+        /** No longer than the 5-second wait a check-in or a reminder pass gives the server. */
+        const val CONNECT_TIMEOUT_MS = 5_000
+        const val READ_TIMEOUT_MS = 10_000
         const val HTTP_BAD_REQUEST = 400
         val HTTP_OK_RANGE = 200..299
         val HTTP_CLIENT_ERROR_RANGE = 400..499

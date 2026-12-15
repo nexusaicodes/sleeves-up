@@ -5,7 +5,7 @@ What the apps expect of the paid-sync server. The server is private and lives el
 ## What the server can see
 
 - **The account:** an email, an `accountId` (a lowercase UUID, which Apple's `appAccountToken` requires), the entitlement, and the device ids that have signed in.
-- **The record, as ciphertext only.** Each batch is `SyncCodec`'s JSON sealed with AES-256-GCM (`RecordCipher`) under the account's record key. That key is generated on the user's first device and never leaves the user's devices: it is shown once as a recovery key, and typed on each other device. The server stores the batches as bytes and returns them in order. It cannot read, merge or validate them.
+- **The record, as ciphertext only.** Each batch is `SyncCodec`'s JSON sealed with AES-256-GCM (`RecordCipher`) under the account's record key. That key is generated on the user's first device and never leaves the user's devices: it is shown once as a recovery key, and typed on each other device. A device keeps a new key only after asking again that the account holds no batch, and a batch its key does not open stops its rounds (`WrongKey`), so two devices setting up at once never split the record unseen. The server stores the batches as bytes and returns them in order. It cannot read, merge or validate them.
 - **An iPhone's push token**, in the clear: where Apple delivers the ping (see [Pings](#pings)). Android registers none.
 - **The lease**, in the clear: a session uuid, the holder device id, and the instant it expires. This is the one piece of the record the server reads, and it is what enforces one open session across devices.
 
@@ -56,7 +56,7 @@ The lease is how the server keeps one session open across all of an account's de
   - the held lease's `holder` is the requesting device;
   - the held lease's `sessionUuid` equals the request's `replacing`. The client sends `replacing` only for a session its own record shows closed, which happens when a release was lost.
 - **When to refuse.** Otherwise answer `{granted: false, held: <the live lease>}`. The client then refuses the check-in and tells the user to check out on the other device.
-- **No answer is not a refusal.** A check-in with the server unreachable goes ahead. If two devices both check in that way, the merge closes the earlier session at the later one's start (`ClosedBy.HANDOVER`).
+- **No answer is not a refusal.** A check-in with the server unreachable goes ahead, and the device's first round that reaches the server then asks the lease for that session. If two devices both check in that way, the merge closes the earlier session at the later one's start (`ClosedBy.HANDOVER`).
 - **Check-out.** Only the device that checked in may check out while the server is unreachable. Any other device first pushes its close as a batch, then releases the lease.
 
 ## Pings
