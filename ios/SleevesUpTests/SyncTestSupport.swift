@@ -1,0 +1,178 @@
+import Foundation
+import GRDB
+import Shared
+@testable import SleevesUp
+
+/// One account's sync server, shared by every device in a test, as Android's `FakeSyncServer`: it
+/// keeps sealed batches it cannot read, the account's lease and its entitlement, as
+/// `docs/sync-api.md` describes. `reachable` false answers every call as an unreachable server would.
+/// Tests run on the main actor, one call at a time.
+final class FakeSyncServer: SyncAPI, @unchecked Sendable {
+    static let code = "123456"
+    static let token = "token"
+
+    var reachable = true
+    var entitled = true
+    var batches: [Data] = []
+    var lease: SessionLease?
+    var nowMs: Int64 = 0
+    var pageSize = Int.max
+    var released: [String] = []
+
+    private func answer<T>(_ value: () -> T) -> APIResult<T> {
+        reachable ? .ok(value()) : .unreachable
+    }
+
+    func sendCode(email: String) async -> APIResult<Void> { answer {} }
+
+    func signIn(email: String, code: String, deviceId: String) async -> APIResult<SyncWire.SignInReply> {
+        guard reachable else { return .unreachable }
+        guard code == Self.code else { return .refused(APIErrors.badCode) }
+        return .ok(SyncWire.SignInReply(
+            token: Self.token, accountId: "6f1c1f3e-0000-4000-8000-000000000001", entitled: entitled,
+            accountHasRecord: !batches.isEmpty
+        ))
+    }
+
+    func verifyPurchase(token: String, productId: String, proof: String) async -> APIResult<Bool> {
+        answer {
+            entitled = true
+            return true
+        }
+    }
+
+    func entitlement(token: String) async -> APIResult<Bool> { answer { entitled } }
+
+    func pull(token: String, after: Int64) async -> APIResult<SyncWire.BatchesReply> {
+        answer {
+            let start = Int(after)
+            let page = Array(batches.dropFirst(start).prefix(pageSize))
+            return SyncWire.BatchesReply(
+                batches: page.enumerated().map { index, bytes in
+                    SyncWire.Batch(seq: Int64(start + index + 1), sealed: bytes.base64EncodedString())
+                },
+                more: start + page.count < batches.count
+            )
+        }
+    }
+
+    func push(token: String, sealed: Data) async -> APIResult<Int64> {
+        answer {
+            batches.append(sealed)
+            return Int64(batches.count)
+        }
+    }
+
+    func acquireLease(token: String, lease asked: SessionLease, replacing: String?) async -> APIResult<SyncWire.LeaseReply> {
+        answer {
+            if let held = lease, held.isLive(nowMs: nowMs), held.holder != asked.holder, held.sessionUuid != replacing {
+                return SyncWire.LeaseReply(granted: false, held: SyncWire.LeaseCompanion.shared.of(lease: held))
+            }
+            lease = asked
+            return SyncWire.LeaseReply(granted: true, held: nil)
+        }
+    }
+
+    func releaseLease(token: String, sessionUuid: String) async -> APIResult<Void> {
+        answer {
+            released.append(sessionUuid)
+            if lease?.sessionUuid == sessionUuid { lease = nil }
+        }
+    }
+
+    func signOut(token: String) async -> APIResult<Void> { answer {} }
+}
+
+/// The token and record key in memory, for tests.
+final class MemorySecrets: SyncSecrets {
+    private var values: [String: Data] = [:]
+    func get(_ name: String) -> Data? { values[name] }
+    func set(_ value: Data, for name: String) { values[name] = value }
+    func remove(_ name: String) { values[name] = nil }
+}
+
+/// One device on the account: its own record, sync store and settings, at its own clock and zone.
+@MainActor
+final class SyncDevice {
+    let database: DatabaseQueue
+    let sessions: SessionStore
+    let zones: SessionZones
+    let settings: ReminderSettings
+    let store: SyncStore
+    let runner: SyncRunner
+    var nowMs: Int64
+    var zone: TimeZone
+    private(set) var applied: [LocalRecord.Applied] = []
+
+    init(_ name: String, server: SyncAPI, nowMs: Int64, zone: TimeZone = TimeZone(identifier: "UTC")!) throws {
+        self.nowMs = nowMs
+        self.zone = zone
+        let defaults = UserDefaults(suiteName: "SyncDevice-\(name)")!
+        defaults.removePersistentDomain(forName: "SyncDevice-\(name)")
+        database = try RecordDatabase.openInMemory(nowMs: 0)
+        zones = SessionZones(defaults: defaults)
+        settings = ReminderSettings(defaults: defaults)
+        store = try SyncStore.inMemory(secrets: MemorySecrets())
+        var clock: (() -> Date)!
+        var place: (() -> TimeZone)!
+        sessions = SessionStore(database: database, zones: zones, now: { clock() }, zone: { place() })
+        var record: ((LocalRecord.Applied) -> Void)!
+        runner = SyncRunner(
+            api: server, store: store,
+            local: LocalRecord(
+                database: database, sessions: sessions, settings: settings, zones: zones,
+                zone: { place() }, now: { clock() }
+            ),
+            onApplied: { record($0) }
+        )
+        clock = { [unowned self] in Clock.date(ms: self.nowMs) }
+        place = { [unowned self] in self.zone }
+        record = { [unowned self] in self.applied.append($0) }
+    }
+
+    var deviceId: String { (try? store.deviceId()) ?? "" }
+
+    func turnOn(key: Data) throws {
+        store.setToken(FakeSyncServer.token)
+        store.setRecordKey(key)
+        try store.saveProgress(SetupProgress(step: .done, email: "a@b.c", accountHasRecord: false))
+    }
+
+    /// Checks in to the seed habit and returns the open row.
+    func checkIn() throws -> SessionRow {
+        _ = try sessions.checkIn()
+        return try openRow()
+    }
+
+    func session(_ uuid: String) -> SessionRow? {
+        try? sessions.allSessions().first { $0.uuid == uuid }
+    }
+
+    /// The name of the habit `uuid`, or of this install's seed habit.
+    func habitName(_ uuid: String? = nil) throws -> String? {
+        let uuid = try uuid ?? habitUuid()
+        return try database.read { db in try String.fetchOne(db, sql: "SELECT name FROM habits WHERE uuid = ?", arguments: [uuid]) }
+    }
+
+    /// Renames the habit `uuid`, or this install's seed habit.
+    func renameHabit(_ name: String, uuid: String? = nil) throws {
+        let uuid = try uuid ?? habitUuid()
+        try database.write { db in
+            try db.execute(sql: "UPDATE habits SET name = ? WHERE uuid = ?", arguments: [name, uuid])
+        }
+    }
+
+    /// This install's seed habit: each install seeds its own, under its own uuid.
+    func habitUuid() throws -> String {
+        try database.read { db in
+            try String.fetchOne(db, sql: "SELECT uuid FROM habits WHERE id = ?", arguments: [RecordDatabase.seedHabitId]) ?? ""
+        }
+    }
+
+    private func openRow() throws -> SessionRow {
+        guard let open = try sessions.allSessions().first(where: { $0.stoppedAt == nil }) else {
+            throw DatabaseError(message: "nothing open")
+        }
+        return open
+    }
+}

@@ -1470,12 +1470,12 @@
         }
       }
     },
-    "Its core, which kotlinx-datetime depends on." : {
+    "Its core, which kotlinx-datetime depends on, and its JSON: the messages to the sync server and the record as sync sends it." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "نواتها، التي تعتمد عليها kotlinx-datetime."
+            "value" : "نواتها، التي تعتمد عليها kotlinx-datetime، وصيغة JSON فيها: الرسائل إلى خادم المزامنة والسجل كما ترسله المزامنة."
           }
         }
       }
@@ -2884,6 +2884,400 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "سجّل انصرافك للتبديل أو لإدارة العادات"
+          }
+        }
+      }
+    },
+    "Another device uses a newer version. Update the app to keep syncing." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يستخدم جهاز آخر إصدارًا أحدث. حدّث التطبيق لمواصلة المزامنة."
+          }
+        }
+      }
+    },
+    "Buy" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اشترِ"
+          }
+        }
+      }
+    },
+    "Buy for %@" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اشترِ مقابل %1$@"
+          }
+        }
+      }
+    },
+    "Can't reach sync. Check out on the device you checked in on, or try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر الوصول إلى المزامنة. سجّل الانصراف على الجهاز الذي سجّلت الحضور عليه، أو حاول مجددًا."
+          }
+        }
+      }
+    },
+    "Can't reach sync. Check your connection and try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر الوصول إلى المزامنة. تحقّق من اتصالك وحاول مجددًا."
+          }
+        }
+      }
+    },
+    "Code" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرمز"
+          }
+        }
+      }
+    },
+    "Email" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البريد الإلكتروني"
+          }
+        }
+      }
+    },
+    "Enter Your Recovery Key" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل مفتاح الاسترداد"
+          }
+        }
+      }
+    },
+    "Enter the 6-digit code sent to %@." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل الرمز المكوّن من 6 أرقام المرسل إلى %1$@."
+          }
+        }
+      }
+    },
+    "I've saved it" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظته"
+          }
+        }
+      }
+    },
+    "Merge" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ادمج"
+          }
+        }
+      }
+    },
+    "Merge Records" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دمج السجلات"
+          }
+        }
+      }
+    },
+    "No purchase found for this account." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُعثر على عملية شراء لهذا الحساب."
+          }
+        }
+      }
+    },
+    "One purchase, yours for good. It covers every device you sign in on with this email." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شراء واحد يبقى لك دائمًا، ويشمل كل جهاز تسجّل الدخول فيه بهذا البريد."
+          }
+        }
+      }
+    },
+    "Recovery key" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مفتاح الاسترداد"
+          }
+        }
+      }
+    },
+    "Restore purchase" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استعد عملية الشراء"
+          }
+        }
+      }
+    },
+    "Save this key somewhere safe. You need it to turn on sync on another device, and without it nobody can open your synced record, not even us." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احفظ هذا المفتاح في مكان آمن. تحتاجه لتشغيل المزامنة على جهاز آخر، ومن دونه لا يستطيع أحد فتح سجلك المتزامن، ولا نحن."
+          }
+        }
+      }
+    },
+    "Send code" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أرسل الرمز"
+          }
+        }
+      }
+    },
+    "Sign in" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل الدخول"
+          }
+        }
+      }
+    },
+    "Sign in with your email to keep your record and your check-ins in step on every device you use. Your record is encrypted on this device before it leaves, and only your devices can read it." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل الدخول ببريدك الإلكتروني ليبقى سجلك وتسجيلات حضورك متطابقة على كل أجهزتك. يُشفَّر سجلك على هذا الجهاز قبل أن يغادره، ولا تقرؤه إلا أجهزتك."
+          }
+        }
+      }
+    },
+    "Signed in as %@." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسجّل الدخول باسم %1$@."
+          }
+        }
+      }
+    },
+    "Sync" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزامنة"
+          }
+        }
+      }
+    },
+    "Sync Is On" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزامنة مفعّلة"
+          }
+        }
+      }
+    },
+    "Sync across devices" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزامنة بين الأجهزة"
+          }
+        }
+      }
+    },
+    "Sync now" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "زامن الآن"
+          }
+        }
+      }
+    },
+    "Sync your record" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "زامن سجلك"
+          }
+        }
+      }
+    },
+    "That code has expired. Send a new one." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهت صلاحية هذا الرمز. أرسل رمزًا جديدًا."
+          }
+        }
+      }
+    },
+    "That code isn't right." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الرمز غير صحيح."
+          }
+        }
+      }
+    },
+    "That isn't a recovery key. It has 52 letters and digits." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا ليس مفتاح استرداد. يتكوّن من 52 حرفًا ورقمًا."
+          }
+        }
+      }
+    },
+    "That key doesn't open this account's record." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا المفتاح لا يفتح سجل هذا الحساب."
+          }
+        }
+      }
+    },
+    "The purchase didn't go through." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تكتمل عملية الشراء."
+          }
+        }
+      }
+    },
+    "Turn off sync" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أوقف المزامنة"
+          }
+        }
+      }
+    },
+    "Type the recovery key you saved when you first turned on sync." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب مفتاح الاسترداد الذي حفظته عند تشغيل المزامنة أول مرة."
+          }
+        }
+      }
+    },
+    "Unlock Sync" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح المزامنة"
+          }
+        }
+      }
+    },
+    "Use another email" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدم بريدًا آخر"
+          }
+        }
+      }
+    },
+    "You're checked in on another device. Check out there first." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنت مسجّل الحضور على جهاز آخر. سجّل الانصراف هناك أولًا."
+          }
+        }
+      }
+    },
+    "Your Recovery Key" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مفتاح الاسترداد"
+          }
+        }
+      }
+    },
+    "Your account adds %@ and %@ to this device. Nothing here is removed." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يضيف حسابك %1$@ و%2$@ إلى هذا الجهاز. لا يُحذف شيء هنا."
+          }
+        }
+      }
+    },
+    "Your payment is pending. Sync unlocks once it goes through." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الدفع قيد المعالجة. تُفتح المزامنة عند اكتماله."
           }
         }
       }

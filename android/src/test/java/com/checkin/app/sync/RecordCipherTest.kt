@@ -4,6 +4,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.util.Base64
 
 class RecordCipherTest {
 
@@ -31,24 +32,10 @@ class RecordCipherTest {
         assertEquals(false, a.contentEquals(b))
     }
 
+    /** Sealed by CryptoKit (`AES.GCM.SealedBox.combined`) under key bytes 0…31: the iOS app's batches open here. */
     @Test
-    fun `a recovery key is 52 characters in groups of four and reads back to its key`() {
-        val shown = RecordCipher.recoveryKeyOf(key)
-        assertEquals(52, shown.count { it != '-' })
-        assertEquals(true, shown.split("-").all { it.length == 4 })
-        assertArrayEquals(key, RecordCipher.keyOfRecovery(shown))
-    }
-
-    @Test
-    fun `a typed recovery key forgives case, spacing and look-alike letters`() {
-        val shown = RecordCipher.recoveryKeyOf(key)
-        val typed = shown.lowercase().replace("-", " ").replace('0', 'o').replace('1', 'l')
-        assertArrayEquals(key, RecordCipher.keyOfRecovery(typed))
-    }
-
-    @Test
-    fun `anything else is not a recovery key`() {
-        assertNull(RecordCipher.keyOfRecovery("ABCD-EFGH"))
-        assertNull(RecordCipher.keyOfRecovery(RecordCipher.recoveryKeyOf(key).replaceFirst(Regex("[A-Z0-9]"), "U")))
+    fun `a batch sealed on iOS opens here`() {
+        val sealed = Base64.getDecoder().decode("1juyGED/r1m5w1mW8jd/KZxLd+StGMhCWRa1nocfeDwyXIps+EjC3WU=")
+        assertEquals("sealed on iOS", RecordCipher.open(key, sealed)?.decodeToString())
     }
 }

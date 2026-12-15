@@ -44,6 +44,17 @@ object SessionLeases {
         data object Unreachable : LeaseAnswer
     }
 
+    /** The server's [reply] to a lease request; null when it gave none. */
+    fun answerOf(reply: SyncWire.LeaseReply?): LeaseAnswer {
+        val held = reply?.held
+        return when {
+            reply == null -> LeaseAnswer.Unreachable
+            reply.granted -> LeaseAnswer.Free
+            held != null -> LeaseAnswer.Held(held.toLease())
+            else -> LeaseAnswer.Unreachable
+        }
+    }
+
     sealed interface CheckInRoute {
         /** Check in and take the lease. */
         data object Online : CheckInRoute

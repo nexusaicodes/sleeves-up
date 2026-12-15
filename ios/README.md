@@ -15,14 +15,16 @@ each habit's reminder ladder, a first ring at its time and then rings again from
 on, less often while left alone, until a check-in, Skip today or midnight, with Check In, Snooze and Skip today on the reminder, planned ahead, timed, snoozed and
 switched per habit, and replanned by background refresh while the app is not opened; and the open session's Live Activity on the Lock Screen and in the Dynamic Island,
 whose Check Out opens the gate; and the home-screen widget, which opens the gate or the habit
-picker; and Settings, with the Habits link and About (version, what the app collects, the privacy
+picker; and paid sync, in a build that names a server (`SYNC_BASE_URL`): its setup flow and the
+lease and check-out route around every gated write, as on Android; and Settings, with the Habits link, the Sync row and About (version, what the app collects, the privacy
 policy, feedback by email and the licences). Every tab re-reads at midnight while the app is open.
 It runs on iPhone in portrait and on iPad in every orientation, where each screen is held to a
 readable width (`readableWidth`, Android's 600) and History puts the day's sessions in a second
 pane when the window is wider than tall; the gate's preview turns with the device. A store whose
 read fails says so on its tab (`readFailed`) and is read again on the next switch or return.
-Both bundles carry a privacy manifest (`PrivacyInfo.xcprivacy`): no tracking, no collected data,
-and the reasons for the defaults and file-timestamp reads.
+Both bundles carry a privacy manifest (`PrivacyInfo.xcprivacy`): no tracking, and the reasons for
+the defaults and file-timestamp reads. The app's declares the two things sync sends in the clear,
+the email address and the purchase; the widget's collects nothing.
 
 - **`Record/`**: the record, a [GRDB](https://github.com/groue/GRDB.swift) SQLite database with the
   Android app's `sessions` and `app_state` tables and `habits` columns (less Android's `channel_id`),
@@ -193,6 +195,18 @@ and the reasons for the defaults and file-timestamp reads.
   The Language row opens the app's page in iOS Settings, where iOS keeps the per-app
   language; iOS lists one there only while the device has more than one preferred language, so the
   row shows only then. No rating row until a listing exists.
+- **`Sync/`**: paid sync, Android's `sync/` on iOS (`docs/sync-api.md` is the server contract).
+  `SyncStore` keeps `sync.sqlite`, Android's `sync.db` table for table (the server's last copy of the
+  record, the device id, the cursor and the setup progress), in the app's own container and off
+  backup, and the token and record key in the Keychain, this device only; a fresh `sync.sqlite`
+  clears them, since the Keychain outlives a deletion. `RecordCipher` seals with CryptoKit in the
+  form Android does, `LocalRecord` reads and writes the record through the shared `SyncRows`,
+  `SyncRunner` runs one round at a time, `SyncSessions` asks the server's lease before a check-in
+  and routes a check-out (`SessionStore.checkIn(asking:)`, `checkOut(closedBy:asking:)`, which
+  `CheckInView` calls), `HTTPSyncAPI` sends the shared `SyncWire` bodies over `URLSession`, and
+  `StorePurchases` sells `sync_lifetime` with StoreKit 2, tied to the account by
+  `appAccountToken`. `SyncModel` runs the shared setup flow for `SyncView`; `AppSync` builds it all
+  only when the build names a server.
 - **`Habits/`**: `habitSwitcher`, the top bar every tab carries, whose sheet lists the active
   habits by name with the shown one checked (a tap shows it and stays on the tab), titled Habits
   with a gear on to Manage habits; the Habits screen, management only (a row opens its editor, New habit adds one,
@@ -257,7 +271,12 @@ habit's reminder settings. `NudgeCatalogTests` reads Android's `NudgeCatalog.kt`
 `strings.xml` from the repository and fails if the iOS copy drifts from them (the reminder's
 action titles and the snooze lengths' plural included), and
 `RecordSchemaParityTests` reads the schema Android's Room exports (`android/schemas/`) and fails if
-the record's tables, columns, defaults or indexes drift from it. `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
+the record's tables, columns, defaults or indexes drift from it, and `sync.sqlite`'s from Android's
+`sync.db`. `SyncDevicesTests` runs two devices on one fake server (a close arriving, ciphertext only
+on the server, an open session arriving in its own zone, handover, the checking-in device's close
+kept, habit edits, a second round changing nothing, a wrong key, paged pulls, sync off until setup
+finishes), `SyncSessionsTests` the lease and the check-out routes, and `RecordCipherTests` opens a
+batch Android sealed. `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
 habit when they are owed. Six tests run every time: the welcome tour playing through to the app, Settings showing the licences, the gate offering device unlock with **Not now** writing nothing,
 creating a habit (its snooze length, and a time the seed habit holds refused), switching to it
 from the switcher's sheet and archiving it from its editor, History stepping back a month and showing a
