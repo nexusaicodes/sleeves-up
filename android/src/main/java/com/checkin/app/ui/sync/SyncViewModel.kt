@@ -147,7 +147,7 @@ class SyncViewModel(
 
     fun confirmMerge() = launchStep {
         move(SetupEvent.MergeConfirmed)
-        when (runner.sync()) {
+        when (runner.join()) {
             SyncRunner.Outcome.UpdateNeeded -> _uiState.update { it.copy(problem = Problem.UPDATE_NEEDED) }
             else -> Unit
         }

@@ -57,6 +57,31 @@ final class SyncRunner {
         return await next.value
     }
 
+    /// The setup flow's first round on a device joining an account: the unused seed habit takes an
+    /// account habit's identity first (`SyncJoin`), then a round as `sync`.
+    @discardableResult
+    func join() async -> Outcome {
+        let previous = tail
+        let next = Task { () -> Outcome in
+            _ = await previous?.value
+            await adoptSeed()
+            return await round()
+        }
+        tail = next
+        return await next.value
+    }
+
+    /// A pull that fails here fails again in the round after, which reports it.
+    private func adoptSeed() async {
+        guard let token = store.token, let key = store.recordKey,
+              case let .done(record, _) = await pull(token: token, key: key, from: 0),
+              let deviceId = try? store.deviceId(),
+              let target = try? local.seedTarget(deviceId: deviceId, account: record),
+              (try? local.adoptSeed(target)) != nil
+        else { return }
+        onApplied(LocalRecord.Applied(habitsChanged: true))
+    }
+
     private func round() async -> Outcome {
         do {
             guard try store.isOn(), let token = store.token, let key = store.recordKey else { return .off }
@@ -105,7 +130,9 @@ final class SyncRunner {
               let mine = try? local.read(deviceId: store.deviceId(), known: record)
         else { return nil }
         let sessionUuids = Set(mine.sessions.map(\.uuid))
-        let habitUuids = Set(mine.habits.map(\.uuid))
+        // The account habit the seed habit becomes is not new here.
+        let joined = try? local.seedTarget(deviceId: store.deviceId(), account: record)
+        let habitUuids = Set(mine.habits.map(\.uuid) + [joined?.uuid].compactMap { $0 })
         return Preview(
             newSessions: record.sessions.filter { !sessionUuids.contains($0.uuid) }.count,
             newHabits: record.habits.filter { !habitUuids.contains($0.uuid) }.count

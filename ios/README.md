@@ -274,7 +274,7 @@ action titles and the snooze lengths' plural included), and
 the record's tables, columns, defaults or indexes drift from it, and `sync.sqlite`'s from Android's
 `sync.db`. `SyncDevicesTests` runs two devices on one fake server (a close arriving, ciphertext only
 on the server, an open session arriving in its own zone, handover, the checking-in device's close
-kept, habit edits, a second round changing nothing, a wrong key, paged pulls, sync off until setup
+kept, habit edits, a second round changing nothing, a joining device's unused seed habit becoming the account's, a wrong key, paged pulls, sync off until setup
 finishes), `SyncSessionsTests` the lease and the check-out routes, and `RecordCipherTests` opens a
 batch Android sealed. `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
 habit when they are owed. Six tests run every time: the welcome tour playing through to the app, Settings showing the licences, the gate offering device unlock with **Not now** writing nothing,

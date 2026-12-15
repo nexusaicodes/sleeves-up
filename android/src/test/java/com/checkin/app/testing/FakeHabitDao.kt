@@ -11,12 +11,12 @@ import kotlinx.coroutines.flow.map
  * `AppDatabase.seedIfEmpty` gives a fresh install and an upgraded one alike. Named by default, since
  * most tests are about a habit past the naming step; pass a null [seedName] for one still owed it.
  */
-class FakeHabitDao(seedName: String? = "Seed") : HabitDao {
+class FakeHabitDao(seedName: String? = "Seed", seedUuid: String = SEED_UUID) : HabitDao {
     private val store = MutableStateFlow(
         listOf(
             Habit(
                 id = Habit.SEED_ID,
-                uuid = SEED_UUID,
+                uuid = seedUuid,
                 name = seedName,
                 createdAt = 0L,
                 channelId = Habit.SEED_CHANNEL_ID,
@@ -43,6 +43,12 @@ class FakeHabitDao(seedName: String? = "Seed") : HabitDao {
 
     override suspend fun putSynced(id: Long, name: String?, archived: Boolean) {
         store.value = store.value.map { if (it.id == id) it.copy(name = name, archived = archived) else it }
+    }
+
+    override suspend fun adoptIdentity(id: Long, uuid: String, name: String?, archived: Boolean, createdAt: Long) {
+        store.value = store.value.map {
+            if (it.id == id) it.copy(uuid = uuid, name = name, archived = archived, createdAt = createdAt) else it
+        }
     }
 
     override suspend fun setArchived(id: Long, archived: Boolean) {

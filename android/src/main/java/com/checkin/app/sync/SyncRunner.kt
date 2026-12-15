@@ -71,6 +71,23 @@ class SyncRunner(
     }
 
     /**
+     * The setup flow's first round on a device joining an account: the unused seed habit takes an
+     * account habit's identity first ([SyncJoin]), then a round as [sync].
+     */
+    suspend fun join(): Outcome {
+        lock.withLock {
+            val token = store.token() ?: return@withLock
+            val key = store.recordKey() ?: return@withLock
+            // A pull that fails here fails again in the round below, which reports it.
+            val account = pullFrom(token, key, 0L) as? Pulled.Done ?: return@withLock
+            val target = local.seedTarget(store.deviceId(), account.record) ?: return@withLock
+            local.adoptSeed(target)
+            onApplied(LocalRecord.Applied(opened = false, closed = false, habitsChanged = true))
+        }
+        return sync()
+    }
+
+    /**
      * Pushes [record] alone, now, for a close that must reach the server before it is written here
      * (`SessionLeases.CheckOutRoute.THROUGH_SERVER`). True once the server holds it.
      */
@@ -89,7 +106,9 @@ class SyncRunner(
         val pulled = pullFrom(token, key, 0L) as? Pulled.Done ?: return null
         val mine = local.read(store.deviceId(), pulled.record)
         val sessionUuids = mine.sessions.map { it.uuid }.toSet()
-        val habitUuids = mine.habits.map { it.uuid }.toSet()
+        // The account habit the seed habit becomes is not new here.
+        val joined = local.seedTarget(store.deviceId(), pulled.record)
+        val habitUuids = mine.habits.map { it.uuid }.toSet() + listOfNotNull(joined?.uuid)
         return Preview(
             newSessions = pulled.record.sessions.count { it.uuid !in sessionUuids },
             newHabits = pulled.record.habits.count { it.uuid !in habitUuids },

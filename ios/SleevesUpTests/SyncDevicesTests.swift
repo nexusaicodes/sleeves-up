@@ -127,6 +127,41 @@ final class SyncDevicesTests: XCTestCase {
         XCTAssertTrue(a.applied.last?.habitsChanged == true)
     }
 
+    func testAJoiningDevicesUnusedSeedHabitBecomesTheAccountsHabit() async throws {
+        let a = try device("a", at: nine)
+        let habit = try a.habitUuid()
+        try a.renameHabit("Gym")
+        a.settings.setMinute(7 * 60, for: habit)
+        _ = try a.checkIn()
+        try a.sessions.checkOut(closedBy: .inApp, at: nine + hour)
+        await a.runner.sync()
+        let b = try device("b", at: nine + hour)
+
+        let preview = await b.runner.preview()
+        XCTAssertEqual(preview, SyncRunner.Preview(newSessions: 1, newHabits: 0))
+        let joined = await b.runner.join()
+
+        XCTAssertEqual(joined, .synced)
+        XCTAssertEqual(try b.habitUuids(), [habit])
+        XCTAssertEqual(try b.habitName(), "Gym")
+        XCTAssertEqual(b.settings.minute(habit), 7 * 60)
+        XCTAssertEqual(try b.sessions.allSessions().map(\.habitId), [RecordDatabase.seedHabitId])
+        await a.runner.sync()
+        XCTAssertEqual(try a.habitUuids(), [habit])
+    }
+
+    func testAJoiningDevicesSeedHabitWithASessionJoinsAsAHabitOfItsOwn() async throws {
+        let a = try device("a", at: nine)
+        await a.runner.sync()
+        let b = try device("b", at: nine + hour)
+        _ = try b.checkIn()
+        try b.sessions.checkOut(closedBy: .inApp, at: nine + 2 * hour)
+
+        await b.runner.join()
+
+        XCTAssertEqual(Set(try b.habitUuids()), [try a.habitUuid(), try b.habitUuid()])
+    }
+
     func testSyncingAgainChangesNothingAndPushesNothing() async throws {
         let a = try device("a", at: nine)
         _ = try a.checkIn()
