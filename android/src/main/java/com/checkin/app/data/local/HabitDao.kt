@@ -34,6 +34,10 @@ interface HabitDao {
     @Query("UPDATE habits SET name = :name, archived = :archived WHERE id = :id")
     suspend fun putSynced(id: Long, name: String?, archived: Boolean)
 
+    /** Gives a habit another's identity: the seed habit taking an account's habit on joining (`SyncJoin`). */
+    @Query("UPDATE habits SET uuid = :uuid, name = :name, archived = :archived, created_at = :createdAt WHERE id = :id")
+    suspend fun adoptIdentity(id: Long, uuid: String, name: String?, archived: Boolean, createdAt: Long)
+
     /** Oldest first, which is the order the switcher and the Habits screen list them in. */
     @Query("SELECT * FROM habits WHERE archived = 0 ORDER BY id ASC")
     suspend fun activeHabits(): List<Habit>

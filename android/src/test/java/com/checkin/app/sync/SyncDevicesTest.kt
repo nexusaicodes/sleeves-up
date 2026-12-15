@@ -2,6 +2,7 @@ package com.checkin.app.sync
 
 import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.data.local.ClosedBy
+import com.checkin.app.data.local.Habit
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.CheckInResult
 import com.checkin.app.notify.StringResolver
@@ -35,10 +36,15 @@ class SyncDevicesTest {
     private val nine = 1_781_514_000_000L
     private val hour = 3_600_000L
 
-    private inner class Device(val id: String, now: Long, zone: ZoneId = ZoneId.of("UTC")) {
+    private inner class Device(
+        val id: String,
+        now: Long,
+        zone: ZoneId = ZoneId.of("UTC"),
+        seedUuid: String = FakeHabitDao.SEED_UUID,
+    ) {
         val time = FakeTimeSource(now, LocalDate.of(2026, 6, 15), zone)
         val sessionDao = FakeCheckInSessionDao()
-        val habitDao = FakeHabitDao()
+        val habitDao = FakeHabitDao(seedUuid = seedUuid)
         val repo = CheckInRepository(sessionDao, time)
         val zones = FakeSessionZones()
         val alarms = FakeSessionAlarms()
@@ -194,6 +200,45 @@ class SyncDevicesTest {
         assertEquals("Piano", a.habitDao.habits.first().name)
         assertEquals(7 * 60, a.reminders.reminderMinute(habit.uuid))
         assertTrue(a.applied.last().habitsChanged)
+    }
+
+    @Test
+    fun `a joining device's unused seed habit becomes the account's habit`() = runTest {
+        val a = Device("a", nine, seedUuid = "a-seed")
+        val b = Device("b", nine + hour, seedUuid = "b-seed")
+        a.turnOn()
+        a.habitDao.putSynced(Habit.SEED_ID, "Gym", archived = false)
+        a.reminders.setReminderMinute("a-seed", 7 * 60)
+        a.checkIn()
+        a.repo.checkOut(ClosedBy.IN_APP)
+        a.runner.sync()
+        b.turnOn()
+
+        assertEquals(SyncRunner.Preview(newSessions = 1, newHabits = 0), b.runner.preview())
+        assertEquals(SyncRunner.Outcome.Synced, b.runner.join())
+
+        val habit = b.habitDao.habits.single()
+        assertEquals("a-seed" to "Gym", habit.uuid to habit.name)
+        assertEquals(Habit.SEED_ID, habit.id)
+        assertEquals(7 * 60, b.reminders.reminderMinute("a-seed"))
+        assertEquals(Habit.SEED_ID, b.sessionDao.sessions.single().habitId)
+        a.runner.sync()
+        assertEquals(listOf("a-seed"), a.habitDao.habits.map { it.uuid })
+    }
+
+    @Test
+    fun `a joining device's seed habit with a session joins as a habit of its own`() = runTest {
+        val a = Device("a", nine, seedUuid = "a-seed")
+        val b = Device("b", nine + hour, seedUuid = "b-seed")
+        a.turnOn()
+        a.runner.sync()
+        b.checkIn()
+        b.repo.checkOut(ClosedBy.IN_APP)
+        b.turnOn()
+
+        b.runner.join()
+
+        assertEquals(setOf("a-seed", "b-seed"), b.habitDao.habits.map { it.uuid }.toSet())
     }
 
     @Test

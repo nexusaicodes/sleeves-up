@@ -162,6 +162,11 @@ final class SyncDevice {
         }
     }
 
+    /// Every habit's uuid, in id order.
+    func habitUuids() throws -> [String] {
+        try database.read { db in try String.fetchAll(db, sql: "SELECT uuid FROM habits ORDER BY id") }
+    }
+
     /// This install's seed habit: each install seeds its own, under its own uuid.
     func habitUuid() throws -> String {
         try database.read { db in

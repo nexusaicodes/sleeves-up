@@ -54,6 +54,26 @@ struct LocalRecord {
         return SyncRecord(sessions: records, habits: syncHabits)
     }
 
+    /// On joining `account`: the account habit the seed habit becomes (`SyncJoin`), or nil.
+    func seedTarget(deviceId: String, account: SyncRecord) throws -> SyncHabit? {
+        guard let seed = try database.read({ db in
+            try String.fetchOne(db, sql: "SELECT uuid FROM habits WHERE id = ?", arguments: [RecordDatabase.seedHabitId])
+        }) else { return nil }
+        return SyncJoin.shared.seedTarget(seedUuid: seed, local: try read(deviceId: deviceId, known: account), account: account)
+    }
+
+    /// The seed habit takes `target`'s identity: uuid, name, reminder time and snooze length.
+    func adoptSeed(_ target: SyncHabit) throws {
+        try database.write { db in
+            try db.execute(
+                sql: "UPDATE habits SET uuid = ?, name = ?, archived = ?, created_at = ? WHERE id = ?",
+                arguments: [target.uuid, target.name, target.archived, target.createdAt, RecordDatabase.seedHabitId]
+            )
+        }
+        settings.setMinute(Int(target.reminderMinute), for: target.uuid)
+        settings.setSnoozeMinutes(Int(target.snoozeMinutes), for: target.uuid)
+    }
+
     /// Writes `changes`: habits first, so a session's habit is here before it is; then closes, so the
     /// session open here is closed before another device's open one arrives. A change naming an
     /// ending this build does not know is skipped; such an ending comes with a newer

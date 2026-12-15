@@ -13,6 +13,8 @@ UI (4 tabs + detail screens, Spark) → ViewModel (one UiState) → Repository �
 ```
 
 - **Pure core** (no Android, unit-tested): `CameraReadings`/`PresenceCheckRules`, `ConsistencyStats`, `SessionRhythm`, `TimeSource`/`DayClock`, `HabitRules`/`HabitWrites`, `SessionSchedule`/`SessionClock`, `NudgeDay`/`NudgeEligibility`/`NudgeSchedule`/`NudgeVoice`/`NudgePlan`, `TapRouting`, `WidgetFace`, `FirstRun`, `TypingTimeline`, `CalendarMonth`, `ReportScope`/`ReportFigures`, `ChartGeometry`, `CsvFormat`, `TimeFormat`.
+The three Room databases, table by table, are drawn in [`room-architecture.md`](room-architecture.md).
+
 - **Room `_app`, version 3**:
   - `CheckInSession` (`sessions`): `id`, `started_at`, `stopped_at` (null while open), `duration` (null until check-out), `date_key` (`yyyy-MM-dd` of check-in), `closed_by` (`ClosedBy`'s frozen string), `habit_id` (default 1, indexed, **no foreign key** — habits are never deleted), `uuid` (unique lowercase v4 minted at check-in, the session's permanent identity beyond this install; `id` is only the local row number).
   - `Habit` (`habits`): `id`, `uuid` (unique, the permanent identity), `name` (null = owed a name), `archived`, `created_at`, `channel_id`.
@@ -28,7 +30,7 @@ UI (4 tabs + detail screens, Spark) → ViewModel (one UiState) → Repository �
 
 CLAUDE.md's Key Source Paths is the list `verifyDocMap` checks. This is the same map with each file's fuller description.
 
-Under `android/src/main/java/com/checkin/app/`, except forty-three files that live under `shared/src/commonMain/kotlin/com/checkin/app/` in the same packages: `ChartGeometry`, `BrandGridMotion`, `PresenceCheckRules`, `FaceBox`, `FaceDetectSupport`, `ReportScope`, `ReportFigures`, `ReportsSeries`, `MonthSteps`, `ConsistencyStats`, `SessionRhythm`, `DailyAggregate`, `ClosedBy`, `TimeUnits`, `DurationParts`, `FirstRun`, `SessionClock`, `SessionSchedule`, `SessionRules`, `DayClock`, `HabitRules`, `HabitWrites`, `HabitFacts`, `TapRouting`, `CsvFormat`, `CalendarMonth`, `TypingTimeline`, and in `notify/nudge/` `Nudge`, `NudgeConfig`, `NudgeDay`, `NudgeResponse`, `NudgeSchedule`, `NudgeEligibility`, `NudgeVoice` and `NudgePlan`, and in `sync/` `SyncRecord`, `SyncMerge`, `SyncCodec`, `SyncWire`, `SyncRows`, `RecoveryKey`, `SessionLease` and `SyncSetup`.
+Under `android/src/main/java/com/checkin/app/`, except forty-four files that live under `shared/src/commonMain/kotlin/com/checkin/app/` in the same packages: `ChartGeometry`, `BrandGridMotion`, `PresenceCheckRules`, `FaceBox`, `FaceDetectSupport`, `ReportScope`, `ReportFigures`, `ReportsSeries`, `MonthSteps`, `ConsistencyStats`, `SessionRhythm`, `DailyAggregate`, `ClosedBy`, `TimeUnits`, `DurationParts`, `FirstRun`, `SessionClock`, `SessionSchedule`, `SessionRules`, `DayClock`, `HabitRules`, `HabitWrites`, `HabitFacts`, `TapRouting`, `CsvFormat`, `CalendarMonth`, `TypingTimeline`, and in `notify/nudge/` `Nudge`, `NudgeConfig`, `NudgeDay`, `NudgeResponse`, `NudgeSchedule`, `NudgeEligibility`, `NudgeVoice` and `NudgePlan`, and in `sync/` `SyncRecord`, `SyncMerge`, `SyncCodec`, `SyncWire`, `SyncRows`, `SyncJoin`, `RecoveryKey`, `SessionLease` and `SyncSetup`.
 
 - **root** — `CheckInApplication` (holds the container), `MainActivity` (`FragmentActivity`; intents, root-gate outcomes, `onStart` expiry).
 - **`time/`** — `TimeSource` (clock, zone, `dayTrigger`), `DayClock` (pure rollover timing, from epoch millis and a kotlinx `TimeZone`).

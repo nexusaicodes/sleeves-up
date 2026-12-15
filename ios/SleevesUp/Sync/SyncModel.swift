@@ -134,7 +134,7 @@ final class SyncModel {
     func confirmMerge() async {
         await step {
             try await self.move(SetupEventMergeConfirmed.shared)
-            if await self.runner.sync() == .updateNeeded { self.problem = .updateNeeded }
+            if await self.runner.join() == .updateNeeded { self.problem = .updateNeeded }
         }
     }
 

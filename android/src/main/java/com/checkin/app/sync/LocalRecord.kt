@@ -85,6 +85,19 @@ class LocalRecord(
         nowMs(),
     )
 
+    /** On joining [account]: the account habit the seed habit becomes ([SyncJoin]), or null. */
+    suspend fun seedTarget(deviceId: String, account: SyncRecord): SyncHabit? {
+        val seed = habits.byId(Habit.SEED_ID) ?: return null
+        return SyncJoin.seedTarget(seed.uuid, read(deviceId, account), account)
+    }
+
+    /** The seed habit takes [target]'s identity: uuid, name, reminder time and snooze length. */
+    suspend fun adoptSeed(target: SyncHabit) {
+        habits.adoptIdentity(Habit.SEED_ID, target.uuid, target.name, target.archived, target.createdAt)
+        reminders.setReminderMinute(target.uuid, target.reminderMinute)
+        reminders.setSnoozeMinutes(target.uuid, target.snoozeMinutes)
+    }
+
     /**
      * Writes [changes]: habits first, so a session's habit is here before it is; then closes, so
      * the session open here is closed before another device's open one arrives. A change naming an
