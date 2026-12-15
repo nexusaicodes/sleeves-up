@@ -206,7 +206,10 @@ the email address and the purchase; the widget's collects nothing.
   `CheckInView` calls), `HTTPSyncAPI` sends the shared `SyncWire` bodies over `URLSession`, and
   `StorePurchases` sells `sync_lifetime` with StoreKit 2, tied to the account by
   `appAccountToken`. `SyncModel` runs the shared setup flow for `SyncView`; `AppSync` builds it all
-  only when the build names a server.
+  only when the build names a server. `PushPings` answers the server's ping, a background push
+  with no content, with one round; it asks for a device token only after a round that synced, so a
+  device without sync never registers, and a ping that launches the app in the background syncs
+  through an `AppSync` of its own, replanning as `BackgroundRefresh` does.
 - **`Habits/`**: `habitSwitcher`, the top bar every tab carries, whose sheet lists the active
   habits by name with the shown one checked (a tap shows it and stays on the tab), titled Habits
   with a gear on to Manage habits; the Habits screen, management only (a row opens its editor, New habit adds one,
@@ -275,7 +278,7 @@ the record's tables, columns, defaults or indexes drift from it, and `sync.sqlit
 `sync.db`. `SyncDevicesTests` runs two devices on one fake server (a close arriving, ciphertext only
 on the server, an open session arriving in its own zone, handover, the checking-in device's close
 kept, habit edits, a second round changing nothing, a joining device's unused seed habit becoming the account's, a wrong key, paged pulls, sync off until setup
-finishes), `SyncSessionsTests` the lease and the check-out routes, and `RecordCipherTests` opens a
+finishes), `PushPingsTests` a ping's round and the token handed over once, `SyncSessionsTests` the lease and the check-out routes, and `RecordCipherTests` opens a
 batch Android sealed. `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
 habit when they are owed. Six tests run every time: the welcome tour playing through to the app, Settings showing the licences, the gate offering device unlock with **Not now** writing nothing,
 creating a habit (its snooze length, and a time the seed habit holds refused), switching to it

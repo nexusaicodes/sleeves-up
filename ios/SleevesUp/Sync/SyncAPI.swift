@@ -18,6 +18,8 @@ protocol SyncAPI: Sendable {
     func acquireLease(token: String, lease: SessionLease, replacing: String?) async -> APIResult<SyncWire.LeaseReply>
     func releaseLease(token: String, sessionUuid: String) async -> APIResult<Void>
     func signOut(token: String) async -> APIResult<Void>
+    /// Where the server pings this device to sync now: its APNs device token, as hex.
+    func registerPushToken(token: String, pushToken: String) async -> APIResult<Void>
 }
 
 enum APIResult<Value> {
@@ -113,6 +115,14 @@ struct HTTPSyncAPI: SyncAPI {
 
     func signOut(token: String) async -> APIResult<Void> {
         await call("POST", "/v1/sign-out", token: token) { _ in () }
+    }
+
+    func registerPushToken(token: String, pushToken: String) async -> APIResult<Void> {
+        let body = encode(
+            SyncWire.PushTokenRequest(platform: "apns", token: pushToken),
+            SyncWire.PushTokenRequest.companion.serializer()
+        )
+        return await call("PUT", "/v1/push-token", token: token, body: body) { _ in () }
     }
 
     private func call<T>(

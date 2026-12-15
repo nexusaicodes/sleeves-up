@@ -6,6 +6,7 @@ import GRDB
 /// Sync row, and the app makes no network call. Sync itself stays off until setup finishes.
 @MainActor
 final class AppSync {
+    let api: SyncAPI
     let store: SyncStore
     let runner: SyncRunner
     let sessions: SyncSessions
@@ -27,7 +28,10 @@ final class AppSync {
             database: database, sessions: sessions, settings: settings, zones: SessionZones(),
             zone: { .current }, now: Date.init
         )
-        let runner = SyncRunner(api: api, store: store, local: local) { _ in onApplied() }
+        let runner = SyncRunner(
+            api: api, store: store, local: local, onApplied: { _ in onApplied() }, onRound: PushPings.roundEnded
+        )
+        self.api = api
         self.store = store
         self.runner = runner
         self.sessions = SyncSessions(api: api, store: store, runner: runner, sessions: sessions)

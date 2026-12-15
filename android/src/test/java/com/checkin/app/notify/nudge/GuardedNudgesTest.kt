@@ -150,6 +150,38 @@ class GuardedNudgesTest {
             assertEquals(1, rearms)
         }
 
+    private fun withCatchUp(order: MutableList<String>, catchUp: suspend () -> Unit, scope: CoroutineScope) =
+        GuardedNudges(
+            runOnce = { order += "pass" },
+            rearm = {},
+            recordResponse = { _, _, _ -> },
+            retireNow = {},
+            alarms = FakeNudgeAlarms(),
+            reminderSettings = settings,
+            timeSource = time,
+            scope = scope,
+            firstRunPending = { false },
+            catchUp = catchUp,
+        )
+
+    @Test
+    fun `a pass catches up before it decides`() = runTest(UnconfinedTestDispatcher()) {
+        val order = mutableListOf<String>()
+
+        withCatchUp(order, { order += "catch up" }, backgroundScope).runPass()
+
+        assertEquals(listOf("catch up", "pass"), order)
+    }
+
+    @Test
+    fun `a catch-up that throws still lets the pass run`() = runTest(UnconfinedTestDispatcher()) {
+        val order = mutableListOf<String>()
+
+        withCatchUp(order, { error("unreachable") }, backgroundScope).runPass()
+
+        assertEquals(listOf("pass"), order)
+    }
+
     /**
      * The deferred recorder is named apart from the member that calls it; were they one name, the
      * member would call itself until the stack ran out, which `guarded` does not catch.

@@ -79,6 +79,10 @@ object SyncWire {
     data class LeaseReply(val granted: Boolean, val held: Lease? = null)
 
     /** The body of every refusal: one of the `docs/sync-api.md` error codes. */
+    /** `PUT /v1/push-token`: where the server pings this device to sync now; `platform` is "apns". */
+    @Serializable
+    data class PushTokenRequest(val platform: String, val token: String)
+
     @Serializable
     data class ErrorReply(val error: String)
 

@@ -6,6 +6,7 @@ What the apps expect of the paid-sync server. The server is private and lives el
 
 - **The account:** an email, an `accountId` (a lowercase UUID, which Apple's `appAccountToken` requires), the entitlement, and the device ids that have signed in.
 - **The record, as ciphertext only.** Each batch is `SyncCodec`'s JSON sealed with AES-256-GCM (`RecordCipher`) under the account's record key. That key is generated on the user's first device and never leaves the user's devices: it is shown once as a recovery key, and typed on each other device. The server stores the batches as bytes and returns them in order. It cannot read, merge or validate them.
+- **An iPhone's push token**, in the clear: where Apple delivers the ping (see [Pings](#pings)). Android registers none.
 - **The lease**, in the clear: a session uuid, the holder device id, and the instant it expires. This is the one piece of the record the server reads, and it is what enforces one open session across devices.
 
 ## Base URL
@@ -41,7 +42,8 @@ The error codes the client acts on:
 | `POST /v1/batches` | `{sealed}` | `{seq}` | Appends one batch. Needs the entitlement. Bound the body size. |
 | `POST /v1/lease` | `{lease: {sessionUuid, holder, expiresAt}, replacing}` | `{granted, held}` | See [Leases](#leases). |
 | `DELETE /v1/lease/{sessionUuid}` | — | 2xx | Releases the lease if it names that session; anything else is a no-op. |
-| `POST /v1/sign-out` | — | 2xx | Revokes the token. |
+| `PUT /v1/push-token` | `{platform: "apns", token}` | 2xx | Stores where to ping this device (the signed-in device id): its APNs device token, as hex. Replaces the device's earlier one. |
+| `POST /v1/sign-out` | — | 2xx | Revokes the token, and drops the device's push token. |
 
 ## Leases
 
@@ -56,6 +58,15 @@ The lease is how the server keeps one session open across all of an account's de
 - **When to refuse.** Otherwise answer `{granted: false, held: <the live lease>}`. The client then refuses the check-in and tells the user to check out on the other device.
 - **No answer is not a refusal.** A check-in with the server unreachable goes ahead. If two devices both check in that way, the merge closes the earlier session at the later one's start (`ClosedBy.HANDOVER`).
 - **Check-out.** Only the device that checked in may check out while the server is unreachable. Any other device first pushes its close as a batch, then releases the lease.
+
+## Pings
+
+After a `POST /v1/batches`, the server pings every other device of the account that has a push token, so a change made on one device reaches the others' planned reminders and widget before they are opened. The ping carries nothing: the device pulls as on any round.
+
+- **APNs, from the server, with no SDK in the app.** An HTTP/2 request to Apple with the account's APNs auth key: `apns-push-type: background`, `apns-priority: 5`, `apns-topic: com.nexusai.sleevesup`, body `{"aps":{"content-available":1}}`. Use the same `apns-collapse-id` per account, so pings Apple has not yet delivered collapse into one.
+- **The environment.** Send to production; on `BadDeviceToken`, send once to the sandbox (a development build's token). A token both refuse, or one Apple answers `410 Unregistered`, is dropped.
+- **Best effort.** iOS rations background pushes and may hold or drop one; the device still syncs when opened. Nothing depends on a ping arriving.
+- **Android gets no ping.** It catches up with a sync of its own before each habit reminder decides whether to ring, and on its hourly reminder pass (`GuardedNudges`).
 
 ## Compaction
 

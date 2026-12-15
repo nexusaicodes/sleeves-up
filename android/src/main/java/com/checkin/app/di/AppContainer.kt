@@ -59,6 +59,7 @@ import com.checkin.app.sync.SyncStore
 import com.checkin.app.time.SystemTimeSource
 import com.checkin.app.time.TimeSource
 import com.checkin.app.ui.checkin.raiseCheckOutCelebration
+import com.checkin.app.util.MILLIS_PER_SECOND
 import com.checkin.app.widget.AndroidHomeWidgets
 import com.checkin.app.widget.HomeWidgets
 import com.checkin.app.widget.WidgetFace
@@ -69,7 +70,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.ZoneId
+
+/** How long a reminder pass waits on sync before it rings from what is here. */
+private const val SYNC_BEFORE_PASS_MS = 5 * MILLIS_PER_SECOND
 
 /**
  * Minimal manual DI: the single place that builds the repositories, the side-effect seams
@@ -243,6 +248,12 @@ class DefaultAppContainer(context: Context) : AppContainer {
             scope = applicationScope,
             // Held only while a post would be refused for a permission never asked; below API 33, never.
             firstRunPending = { !prompts.hasAskedNotifications() && !appContext.holdsNotificationPermission() },
+            // Another device's check-in, pulled before the pass decides; Off until setup finishes.
+            catchUp = if (syncAvailable) {
+                { withTimeoutOrNull(SYNC_BEFORE_PASS_MS) { syncRunner.sync() } }
+            } else {
+                {}
+            },
         )
     }
 

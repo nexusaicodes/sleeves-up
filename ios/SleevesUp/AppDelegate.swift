@@ -19,6 +19,22 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
+    /// Where the server pings this device to sync (`PushPings`).
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        Task { @MainActor in await PushPings.received(deviceToken: deviceToken) }
+    }
+
+    /// No token, no pings: the device syncs when opened, as without them.
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {}
+
+    /// The server's ping, a background push with no content: one sync round before returning, since
+    /// iOS may suspend the app the moment this does.
+    func application(
+        _ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]
+    ) async -> UIBackgroundFetchResult {
+        await PushPings.ping()
+    }
+
     /// Returns only once the response is acted on: iOS may suspend a background launch the moment
     /// this returns, so a Snooze or Skip today is written and replanned first.
     nonisolated func userNotificationCenter(
