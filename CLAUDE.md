@@ -108,16 +108,16 @@ Packages are under `android/src/main/java/com/checkin/app/`. Files marked **shar
 - **`ui/theme/`** — `Color`, `Theme` (`CheckInAppTheme`, the only `SparkTheme`), `Type`.
 - **`util/`** — `TimeFormat` (every user-facing date, clock and duration), `LatinDigits`, `DisplayLocale`, `AppLanguage`, `AnimationScale`, `RetryBackoff`. Shared: `TimeUnits`, `DurationParts`.
 
-## Gotchas
+## Rules pages
 
-Each page explains its rules. Read it before changing that area.
+A rule about one type lives in that type's KDoc, beside the code. What no single type can hold is on four pages; read the page before changing its area.
 
-- [`docs/gotchas-product.md`](docs/gotchas-product.md) — no daily target, hours without direction, no habit comparison, the binary calendar, hand-rolled charts, Reports' one window, flat History, the CSV format.
-- [`docs/gotchas-first-run-gate.md`](docs/gotchas-first-run-gate.md) — first run's one path, the two notification asks, the camera HAL and no image, the never-dead-end gate, the `fragment` floor, navigation, the one open session, habit identity (uuid).
-- [`docs/gotchas-sessions.md`](docs/gotchas-sessions.md) — preferences and databases, the derived tracking start, `countedThrough`, check-out as one write, the two session alarms, `SessionWatchdog`, the service's scope. There is **no debug UI and no `BuildConfig.DEBUG` branch**.
-- [`docs/gotchas-notifications.md`](docs/gotchas-notifications.md) — the isolated nudge layer, ladders, snooze and skip, the widget as a door, alarms over the worker, bands, frozen persisted names, refused posts, channels as the only opt-out, gated check-out from a notification.
-- [`docs/gotchas-ui-brand-distribution.md`](docs/gotchas-ui-brand-distribution.md) — the Check-In gauge and fit budget, the celebration, the mark's geometry, English and Arabic with Latin digits, Spark and its banned packages, **no network calls**, the licence list.
-- [`docs/gotchas-ios.md`](docs/gotchas-ios.md) — seven Android rules that take a different form on iOS, and bind its code. The reasoning is in `docs/ios-decisions.md`.
+- [`docs/product-rules.md`](docs/product-rules.md) — the policy no file owns, with its reasons: no daily target, hours without direction, no habit comparison, the binary calendar, flat History, the gauge, no red, no image, the never-dead-end gate, no pause, the widget as a door, no debug branch.
+- [`docs/invariants.md`](docs/invariants.md) — rules kept in several places at once: one open session, habit identity (uuid), the reminder ladder, scheduler state, unique reminder minutes, channels as the only opt-out, gated notification check-out, frozen persisted names, the emptied tray.
+- [`docs/first-run.md`](docs/first-run.md) — first run's one path, the update offer's turn, the widget page.
+- [`docs/ios-rules.md`](docs/ios-rules.md) — eight Android rules that take a different form on iOS, and bind its code. The reasoning is in `docs/ios-decisions.md`.
+
+Languages and Spark are in [`docs/conventions.md`](docs/conventions.md), the network line in [`docs/sync-api.md`](docs/sync-api.md), and the licence and font gates in [`docs/build-and-ci.md`](docs/build-and-ci.md).
 
 ## Conventions
 

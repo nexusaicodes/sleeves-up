@@ -368,7 +368,7 @@ binary. The second also runs it, which needs an iOS simulator runtime: install o
 
 The product decisions where iOS can't do what the Android app relies on are in
 [`../docs/ios-decisions.md`](../docs/ios-decisions.md), and stated as rules in
-[`../docs/gotchas-ios.md`](../docs/gotchas-ios.md).
+[`../docs/ios-rules.md`](../docs/ios-rules.md).
 
 CI's required job runs on Linux and builds neither these targets nor the iOS app. An advisory macOS
 job runs the shared iOS tests and this app's unit tests when `shared/`, `ios/` or the Gradle setup

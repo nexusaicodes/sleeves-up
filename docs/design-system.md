@@ -266,7 +266,7 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 
 ## Components
 
-Spark's components on Android, the system's on iOS, both drawn in these tokens. The rules that guard them (banned Spark packages, one `SparkTheme`, `SparkColorScope`, mirroring, the M3 time picker exception) are in `docs/gotchas-ui-brand-distribution.md` and the Spark entry of `docs/conventions.md`. In short: buttons are Spark's rebranded `Button.*` (`Primary` once per screen, `Secondary`, `Tertiary`, `Ghost`); cards are `Card.Flat`; dividers are `SectionDivider`; icon buttons go through `AppIconButton`; icons are `LeboncoinIcons` (directional ones from `AppIcons`), and where Spark has no glyph the Material vector in its **Outlined** style, the line weight nearest Spark's own.
+Spark's components on Android, the system's on iOS, both drawn in these tokens. The rules that guard them (banned Spark packages, one `SparkTheme`, `SparkColorScope`, mirroring, the M3 time picker exception) are in the Spark section of `docs/conventions.md`. In short: buttons are Spark's rebranded `Button.*` (`Primary` once per screen, `Secondary`, `Tertiary`, `Ghost`); cards are `Card.Flat`; dividers are `SectionDivider`; icon buttons go through `AppIconButton`; icons are `LeboncoinIcons` (directional ones from `AppIcons`), and where Spark has no glyph the Material vector in its **Outlined** style, the line weight nearest Spark's own.
 
 Shared surfaces (Android; iOS's form follows each row where it differs):
 
