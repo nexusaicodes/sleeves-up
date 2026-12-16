@@ -91,20 +91,19 @@
 
     <!-- Check-in reminders, one channel per habit, in one group. Each habit's channel is the only
          opt-out there is for that habit's reminder — there is no in-app switch — so the name has to
-         be the words a user hunting for one would look for, and the description has to say what
-         turning it off actually stops. "Nudge" is internal vocabulary and stays out of all of them.
-         A channel's name and description are updatable after creation; its id and importance are
-         not. "Session Reminders" sits near these, so the descriptions carry the difference: muting
-         the wrong one costs the prompt that catches a forgotten open session. The description says
-         what turning a channel off stops — the first reminder and every ring after it, until a
-         check-in, Skip today or midnight — and states no cadence or count, because the snooze
-         length is per habit and delivery is inexact. nudge_channel_* name the seed habit's channel
-         until the habit has a name of its own. -->
+         be the words a user hunting for one would look for. "Nudge" is internal vocabulary and stays
+         out of all of them. A channel's name and description are updatable after creation; its id
+         and importance are not. "Session Reminders" sits near these, so the descriptions carry the
+         difference: muting the wrong one costs the prompt that catches a forgotten open session.
+         The description stays one short line, since few read it: it says the channel holds the
+         habit's reminders to check in on days without one, and states no cadence or count, because
+         the snooze length is per habit and delivery is inexact. nudge_channel_* name the seed
+         habit's channel until the habit has a name of its own. -->
     <string name="habit_channel_group_name">Habit Reminders</string>
     <string name="habit_channel_name">%1$s Reminders</string>
-    <string name="habit_channel_description">Reminds you to check in to %1$s on days you haven\'t yet, and keeps reminding you until you check in or skip the day.</string>
+    <string name="habit_channel_description">Smart reminders for you to check in to %1$s on days you haven\'t yet.</string>
     <string name="nudge_channel_name">Check-In Reminders</string>
-    <string name="nudge_channel_description">Reminds you to check in on days you haven\'t yet, and keeps reminding you until you check in or skip the day.</string>
+    <string name="nudge_channel_description">Smart reminders for you to check in on days you haven\'t yet.</string>
 
     <!-- A habit reminder's background actions, beside Check In (check_in). Snooze rings again one
          snooze length later. Labels name no length and never say "again". -->
@@ -115,78 +114,81 @@
 
     <!-- A habit's reminder, in three voices (not started, steady, returning) of four titles and
          twelve bodies each, chosen by NudgeVoice and rotated least recently shown first. The voice
-         only picks the pool: no line may say how long it has been, name a missed day, count
-         anything or read as noticing a lapse, so every line reads naturally to anyone. A lapse
-         lowers the ask and never raises the energy. Titles name the habit, because a reminder that
-         does not say which habit it is about is one a user with two cannot act on; each unnamed
-         twin is for a habit still owed a name. Copy never warms or grows urgent, and never names
-         the time: delivery is best-effort, so a stated time is a punctuality promise the app cannot
-         keep. One title and one body are chosen at the day's first ring, and every re-ring
+         only picks the pool: no line may say how long it has been, name a missed day or count
+         anything. A returning line may say nothing is owed (no backlog, no baggage), which reads as
+         reassurance to anyone, never as a tally. A lapse lowers the ask and never raises the energy.
+         "Sincere" asks only that a session be real, never long or good: any length counts. Titles
+         name the habit, because a reminder that does not say which habit it is about is one a user
+         with two cannot act on; each unnamed twin is for a habit still owed a name. Copy never
+         names a clock time: delivery is best-effort, so a stated time is a punctuality promise the
+         app cannot keep. A line may say that any time today still works, later included, as an
+         open door rather than a deadline. One title and one body are chosen at the day's first
+         ring, and every re-ring
          (snoozed, swiped or left alone) repeats them unchanged, replacing the notification in place,
          so no line may warm, grow urgent, count rings or say "again". NudgeCatalog holds the names
          under frozen ledger keys, so append and never renumber; NudgeCopyRulesTest pins the
          vocabulary. -->
     <string name="nudge_not_started_title_1">%1$s: ready when you are</string>
     <string name="nudge_not_started_title_unnamed_1">Ready when you are</string>
-    <string name="nudge_not_started_title_2">%1$s: the first session is the whole step</string>
-    <string name="nudge_not_started_title_unnamed_2">The first session is the whole step</string>
-    <string name="nudge_not_started_title_3">%1$s: start with a short one</string>
-    <string name="nudge_not_started_title_unnamed_3">Start with a short one</string>
-    <string name="nudge_not_started_title_4">%1$s: today could be the first day</string>
-    <string name="nudge_not_started_title_unnamed_4">Today could be the first day</string>
-    <string name="nudge_not_started_body_1">Check in for a few minutes. That\'s all a first day needs.</string>
-    <string name="nudge_not_started_body_2">Nothing left to set up. One check-in starts the record.</string>
-    <string name="nudge_not_started_body_3">A short session counts exactly as much as a long one. Start with whichever fits.</string>
-    <string name="nudge_not_started_body_4">The hardest session is the first. Make it a small one.</string>
+    <string name="nudge_not_started_title_2">%1$s: time to begin this journey</string>
+    <string name="nudge_not_started_title_unnamed_2">Time to begin this journey</string>
+    <string name="nudge_not_started_title_3">%1$s: let\'s start, nobody\'s judging</string>
+    <string name="nudge_not_started_title_unnamed_3">Let\'s start, nobody\'s judging</string>
+    <string name="nudge_not_started_title_4">%1$s: today could still be yours</string>
+    <string name="nudge_not_started_title_unnamed_4">Today could still be yours</string>
+    <string name="nudge_not_started_body_1">Check in now, even for a few minutes. It counts.</string>
+    <string name="nudge_not_started_body_2">You\'re all set up. Check in to begin.</string>
+    <string name="nudge_not_started_body_3">A short session counts exactly as much as a long one. Showing up is what matters.</string>
+    <string name="nudge_not_started_body_4">The hardest session is the first. Show up however you can, it\'ll count.</string>
     <string name="nudge_not_started_body_5">Nothing to prepare. Check in, and you\'ve begun.</string>
     <string name="nudge_not_started_body_6">Ten minutes is a real start.</string>
     <string name="nudge_not_started_body_7">You don\'t need a plan for today, just a start.</string>
-    <string name="nudge_not_started_body_8">Pick the smallest version of this you can do, and do that.</string>
-    <string name="nudge_not_started_body_9">Every record begins with one day. This one is open.</string>
-    <string name="nudge_not_started_body_10">Start before it feels ready. Showing up is what counts.</string>
-    <string name="nudge_not_started_body_11">One session today gives the calendar its first mark.</string>
-    <string name="nudge_not_started_body_12">However long it turns out to be, today can count.</string>
+    <string name="nudge_not_started_body_8">Pick the smallest version of it that you can do, and try that.</string>
+    <string name="nudge_not_started_body_9">Every record begins with one day. Today could be that day.</string>
+    <string name="nudge_not_started_body_10">Start even if you don\'t feel ready. Showing up is what counts.</string>
+    <string name="nudge_not_started_body_11">One session today gives this journey its first mark.</string>
+    <string name="nudge_not_started_body_12">However long it turns out to be, you showing up will count.</string>
 
-    <string name="nudge_not_checked_in_title">%1$s: make a start</string>
-    <string name="nudge_not_checked_in_unnamed_title">Make a start</string>
-    <string name="nudge_steady_title_2">%1$s: worth showing up for</string>
-    <string name="nudge_steady_title_unnamed_2">Worth showing up for</string>
-    <string name="nudge_steady_title_3">%1$s: time to show up</string>
-    <string name="nudge_steady_title_unnamed_3">Time to show up</string>
-    <string name="nudge_steady_title_4">%1$s: a good moment to start</string>
-    <string name="nudge_steady_title_unnamed_4">A good moment to start</string>
-    <string name="nudge_not_checked_in_body">Whenever you start, it counts — a short day is still a day shown up for.</string>
-    <string name="nudge_steady_body_2">Any length counts. Start where you are.</string>
+    <string name="nudge_not_checked_in_title">%1$s: make a dent today</string>
+    <string name="nudge_not_checked_in_unnamed_title">Make a dent today</string>
+    <string name="nudge_steady_title_2">%1$s: keep showing up</string>
+    <string name="nudge_steady_title_unnamed_2">Keep showing up</string>
+    <string name="nudge_steady_title_3">%1$s: time to roll your sleeves up</string>
+    <string name="nudge_steady_title_unnamed_3">Time to roll your sleeves up</string>
+    <string name="nudge_steady_title_4">%1$s: it\'s a good moment to start</string>
+    <string name="nudge_steady_title_unnamed_4">It\'s a good moment to start</string>
+    <string name="nudge_not_checked_in_body">Whenever you start, it counts. A short day is still a day shown up for.</string>
+    <string name="nudge_steady_body_2">Any length counts. Start however you can.</string>
     <string name="nudge_steady_body_3">Today doesn\'t need to be big. It just needs a start.</string>
     <string name="nudge_steady_body_4">Show up for a few minutes and see where it goes.</string>
     <string name="nudge_steady_body_5">A quick session now is a whole day shown up for.</string>
     <string name="nudge_steady_body_6">You know the drill: check in, then begin.</string>
     <string name="nudge_steady_body_7">The day still has room for a session.</string>
-    <string name="nudge_steady_body_8">Short and done counts as much as long and done.</string>
-    <string name="nudge_steady_body_9">Start small. You can always keep going.</string>
-    <string name="nudge_steady_body_10">Showing up is the whole job today.</string>
-    <string name="nudge_steady_body_11">No need to feel ready. Starting is enough.</string>
-    <string name="nudge_steady_body_12">Check in, even briefly, and today counts.</string>
+    <string name="nudge_steady_body_8">A short session or a long one, done counts as done.</string>
+    <string name="nudge_steady_body_9">Start small. That\'s how you\'ll keep going.</string>
+    <string name="nudge_steady_body_10">Showing up is the whole job, today, tomorrow, every day.</string>
+    <string name="nudge_steady_body_11">It\'s fine if you don\'t feel ready. Starting is enough.</string>
+    <string name="nudge_steady_body_12">Check in, even briefly or late, and today counts.</string>
 
-    <string name="nudge_returning_title_1">%1$s: today starts fresh</string>
-    <string name="nudge_returning_title_unnamed_1">Today starts fresh</string>
-    <string name="nudge_returning_title_2">%1$s: one session makes the day</string>
-    <string name="nudge_returning_title_unnamed_2">One session makes the day</string>
+    <string name="nudge_returning_title_1">%1$s: today starts afresh</string>
+    <string name="nudge_returning_title_unnamed_1">Today starts afresh</string>
+    <string name="nudge_returning_title_2">%1$s: one session marks the day</string>
+    <string name="nudge_returning_title_unnamed_2">One session marks the day</string>
     <string name="nudge_returning_title_3">%1$s: a small start counts</string>
     <string name="nudge_returning_title_unnamed_3">A small start counts</string>
     <string name="nudge_returning_title_4">%1$s: today can count</string>
     <string name="nudge_returning_title_unnamed_4">Today can count</string>
-    <string name="nudge_returning_body_1">Every day starts fresh. A short session today counts in full.</string>
+    <string name="nudge_returning_body_1">Every day starts fresh. Any session today counts just the same.</string>
     <string name="nudge_returning_body_2">Ten minutes counts as much as any day ever did.</string>
-    <string name="nudge_returning_body_3">Nothing is owed. Just today, at whatever length suits it.</string>
-    <string name="nudge_returning_body_4">The smallest session still counts. Start with that.</string>
-    <string name="nudge_returning_body_5">Today is its own day. Check in for a few minutes.</string>
-    <string name="nudge_returning_body_6">No ground to make up — the record only asks about today.</string>
+    <string name="nudge_returning_body_3">Don\'t carry past baggage, just show up today, however long you can.</string>
+    <string name="nudge_returning_body_4">The smallest sincere session still counts. Start with that.</string>
+    <string name="nudge_returning_body_5">Today is its own day. Check in for a fresh take.</string>
+    <string name="nudge_returning_body_6">No backlog to cover. The record only asks about today.</string>
     <string name="nudge_returning_body_7">Five minutes is a whole day shown up for.</string>
-    <string name="nudge_returning_body_8">Make it as small as you like. Starting is what counts.</string>
+    <string name="nudge_returning_body_8">Make it as small as you like. Showing up is what counts.</string>
     <string name="nudge_returning_body_9">Today can count, whatever shape it takes.</string>
-    <string name="nudge_returning_body_10">Easy does it. One short session is enough.</string>
-    <string name="nudge_returning_body_11">There\'s no perfect moment. Now works.</string>
+    <string name="nudge_returning_body_10">Easy does it. One short and sincere session is enough.</string>
+    <string name="nudge_returning_body_11">There\'s no perfect moment. Now works, so does any time today. It\'ll count.</string>
     <string name="nudge_returning_body_12">A short check-in today is a full day in the record.</string>
 
     <!--
