@@ -3,7 +3,7 @@
 How a habit's reminder picks its title and body: once a day, at its first ring, repeated unchanged by every re-ring. Every name below is a `<string name>` in
 `android/src/main/res/values/strings.xml`, with an Arabic twin of the same name in `values-ar/`. The
 code is `notify/nudge/NudgeVoice.kt` (voice and pick), `NudgeCatalog.kt` (the pools) and
-`NudgeDispatcher.ring` (the wiring). The voice and the pick are shared (`NudgeVoice` in `:shared`), so the iPhone app chooses the same way; how it differs is in §6. **Keep this file in step with `NudgeCatalog`**: nothing checks
+`NudgeDispatcher.ring` (the wiring). The voice and the pick are shared (`NudgeVoice` in `:shared`), so the iPhone app chooses the same way; how it differs is in §7. **Keep this file in step with `NudgeCatalog`**: nothing checks
 that they agree.
 
 ## 1. The whole path, one pass
@@ -27,7 +27,7 @@ flowchart TD
     E -- yes --> G[[first ring: choose the wording]]
     FR -- yes --> HD{Another habit's session<br/>open and dated today?}
     HD -- yes --> X3([Held: no re-ring until its check-out])
-    HD -- no --> DUE{One snooze length since the last<br/>ring, snooze or check-out?}
+    HD -- no --> DUE{The gap since the last ring, snooze<br/>or check-out? snooze length, doubling<br/>while left alone, up to an hour}
     DUE -- no --> X4([Alarm armed for that instant,<br/>or tomorrow past midnight])
     DUE -- yes --> AG[[re-ring: reuse the day's keys]]
     AG --> Q
@@ -217,13 +217,14 @@ Reading the example:
 | Session today, open or closed | No reminder, no voice |
 | Archived habit | Never read, so nothing is sent |
 | Two habits due together | Each has its own voice and rotation, and both ring in the same pass |
-| Ring left unanswered, snoozed or tapped | The next ring comes one snooze length later with the same title and body |
+| Ring snoozed or tapped | The next ring comes one snooze length later, with the same title and body |
+| Ring left alone (or swiped) | The gap doubles from the snooze length each time, up to an hour (`NudgeConfig.gapMs`); same title and body |
 | Skip today | No more rings that day; tomorrow's first ring picks afresh |
 | App language Arabic | Same names, from `values-ar/strings.xml` |
 | Ledger wiped (destructive fallback) | History is empty, so the pools start again from the seed; nothing else is affected |
 | v4.0 install updated to this build | Old rows have no keys and count as never shown |
 
-## 6. On iOS
+## 7. On iOS
 
 The rules above hold on the iPhone unchanged: the same `NudgeVoice` (voice, `HISTORY_MS`, the seed), the same frozen keys and the same 4 + 12 pools per voice. Three things differ, all from iOS planning reminders ahead instead of ringing them as they come (`docs/ios-rules.md`, rules 3 and 7):
 
