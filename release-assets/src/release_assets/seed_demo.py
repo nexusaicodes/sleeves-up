@@ -1,6 +1,6 @@
 """Seed a representative Sleeves Up history into a pulled `_app` database.
 
-Demo data for Play Store screenshots. Shapes it to show what the app actually does:
+Demo data for both stores' screenshots. Shapes it to show what the app actually does:
 a handful of missed days so the split is not a flat 100%, sessions starting across
 the morning, afternoon and evening so the start-time split has all three slices,
 days of one, two and three blocks so the sessions-per-day split has all three, and
@@ -11,7 +11,7 @@ Day *lengths* are still varied, but nothing renders them any more — the calend
 one mark per day shown up, whether it held 45 minutes or nine hours. They vary here
 only so the hours charts are not a flat line.
 
-Usage: python3 seed.py <path-to-record> [en-GB|ar] [YYYY-MM-DD [HH:MM|none]]  (a database the app has
+Usage: uv run --project release-assets seed-demo <path-to-record> [en-GB|ar] [YYYY-MM-DD [HH:MM|none]]  (a database the app has
 opened once, so the habits table and its seed row exist: Android's pulled `_app`, or the iOS
 simulator's `record.sqlite`). The date moves TODAY, and the time is when today's open session
 started, or `none` for no open session (the Habits screen locks while one runs); the iOS simulator
@@ -243,7 +243,8 @@ def other_habits(conn, names, has_channel: bool, has_uuid: bool) -> int:
     return count
 
 
-if __name__ == "__main__":
+def run():
+    global TODAY, START, OPEN_AT
     if len(sys.argv) > 3:
         TODAY = date.fromisoformat(sys.argv[3])
         START = (TODAY.replace(day=1) - timedelta(days=1)).replace(day=1)

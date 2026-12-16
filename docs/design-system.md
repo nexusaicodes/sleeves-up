@@ -106,7 +106,7 @@ Surfaces and lines:
 
 | Surface | Light | Dark | Source |
 |---|---|---|---|
-| Launcher icon | paper mark on an ink tile | same | `generate_icons.py` (`PAPER`, `INK`) |
+| Launcher icon | paper mark on an ink tile | same | `release-assets` `icons.py` (`PAPER`, `INK`) |
 | Splash (Android) / launch screen (iOS) | paper background, ink mark | night paper, cream mark | `brand_window_background`, `splash_mark` (`values*/colors.xml`); `LaunchBackground` colour set and `LaunchMark` |
 | Home-screen widget | paper background, ink label and running mark; the mark at rest is ink at `widgetRest` (0.40) | night paper, cream | `values*/colors.xml` (`widget_*`); `CheckInWidget.swift` |
 | Live Activity / Dynamic Island | paper tint, ink text; Check Out pill in `stopAction` | `nightInk` on the island | `SessionLiveActivity.swift` |

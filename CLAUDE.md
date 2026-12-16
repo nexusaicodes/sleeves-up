@@ -135,4 +135,4 @@ Detail and reasoning for each are in [`docs/conventions.md`](docs/conventions.md
 - **Reminder naming.** A *session reminder* is the open session's "Still checked in?"; a *habit reminder* is a habit's daily ladder (`notify/nudge/`).
 - **String casing** follows the header of `strings.xml`. **A count the user reads goes through `<plurals>`.**
 - **Spark** over Material 3 in mudda's palette. `CheckInAppTheme` builds the only `SparkTheme`. Use Spark's buttons, cards and `LeboncoinIcons`, and route icon buttons through `AppIconButton`.
-- **The brand mark is generated** by `play-store-assets/generate_icons.py`, never hand-edited.
+- **The brand mark is generated** by `release-assets/src/release_assets/icons.py` (`uv run --project release-assets icons`), never hand-edited. Store copy, screenshots and the feature graphic are in `release-assets/`.

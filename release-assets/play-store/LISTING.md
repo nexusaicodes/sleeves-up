@@ -11,3 +11,4 @@
 - **Contact email:** saksham@nexusai.world
 - **Website:** https://nexusai.world
 - **Privacy policy:** https://nexusai.world/sleeves-up/privacy
+- **Feature graphic:** `../brand/feature-graphic/<locale>.png` (required to publish; tagline in `../brand/listing/`)

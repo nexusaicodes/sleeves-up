@@ -1,4 +1,7 @@
-"""Renders play-store-assets/feature-graphic/<locale>.png (1024x500), the tagline read from listing/.
+"""Renders release-assets/brand/feature-graphic/<locale>.png (1024x500), the tagline from brand/listing/.
+
+Google Play requires it to publish; the App Store has no such field, so it is a brand asset, not a
+store one.
 
 Three elements and no more: the wordmark, the tagline, and a fragment of the binary
 calendar. Deliberately **no device frame** -- at 1024x500 a phone shrinks to a thumbnail and
@@ -14,43 +17,34 @@ an unbroken grid says "this app is for people who never miss", which is the oppo
 pitch. The gaps are the honest part.
 
 Type is the app's own: Outfit for the wordmark, Manrope for the tagline, loaded from
-android/src/main/res/font. That is the same split Type.kt makes on screen -- Outfit on display
+android/src/main/res/font (brand.font). That is the same split Type.kt makes on screen -- Outfit on display
 sizes, Manrope on reading sizes -- and the files are committed, so this script needs no font
 fallback chain and renders identically on any machine.
 
 The Arabic graphic is the same composition mirrored, as an RTL reader scans it: the words on the
 right and the calendar running off the left edge. The wordmark stays in Latin script and in Outfit,
-as `app_name` does in the app; the tagline is the locale listing's "Feature graphic" field, set in IBM Plex
-Sans Arabic with raqm's right-to-left shaping, so that one needs a Pillow with raqm (see README.md).
+as `app_name` does in the app; the tagline is the brand listing's "Tagline", set in IBM Plex
+Sans Arabic with raqm's right-to-left shaping, so that one needs a Pillow with raqm (see release-assets/README.md).
 
-Run from the repo root:  python3 play-store-assets/generate_feature_graphic.py [en-GB|ar]
+    uv run --project release-assets feature-graphic [en-GB|ar]
 """
 
-import os
 import sys
 
 from PIL import Image, ImageDraw, ImageFont, features
 
-sys.path.insert(0, "play-store-assets")
-from generate_icons import CORNER_FRAC  # noqa: E402  -- one source for the cell's shape
-import listing  # noqa: E402
+from . import listing
+from .brand import BOT, MUTED, PAPER, TOP, font
+from .icons import CORNER_FRAC
+from .paths import BRAND, rel
 
 W, H = 1024, 500
-FONT_DIR = "android/src/main/res/font"
-
-# The app's palette (ui/theme/Color.kt): the field runs from ink, the launcher tile's colour, down
-# to the dark theme's paper, so the filled cells (paper) and the empty ones (a whisper of it) read
-# as two states against a field well below both in value.
-TOP = (27, 42, 74)       # ink #1B2A4A
-BOT = (14, 24, 48)       # dark paper #0E1830
-PAPER = (241, 230, 206)  # paper #F1E6CE: the cells and the wordmark
-MUTED = (167, 176, 194)  # dark inkMuted #A7B0C2: the tagline
+OUT = BRAND / "feature-graphic"
 
 WORDMARK = "Sleeves Up"
 
 # Per locale: the tagline's face and size, layout, direction, and whether the composition is mirrored.
 # Plex Arabic runs smaller on the em than Manrope, hence the larger size.
-OUT = "play-store-assets/feature-graphic"
 LOCALES = {
     "en-GB": ("manrope_medium", 29, ImageFont.Layout.BASIC, None, False),
     "ar": ("plex_arabic_medium", 34, ImageFont.Layout.RAQM, "rtl", True),
@@ -83,11 +77,6 @@ EMPTY = frozenset({
 })
 
 
-def font(name, size, layout=ImageFont.Layout.BASIC):
-    # Basic layout unless asked: Latin needs no shaping, and the committed output is basic's.
-    return ImageFont.truetype(f"{FONT_DIR}/{name}.ttf", size, layout_engine=layout)
-
-
 def gradient():
     """Diagonal gradient, built small and scaled: a per-pixel Python loop over half a
     million pixels costs seconds and buys nothing a bilinear upscale does not."""
@@ -102,9 +91,9 @@ def gradient():
 
 def main(locale):
     tag_face, tag_size, tag_layout, direction, mirrored = LOCALES[locale]
-    tagline = listing.text(locale, "Feature graphic")
-    os.makedirs(OUT, exist_ok=True)
-    out = f"{OUT}/{locale}.png"
+    tagline = listing.text(locale, "Tagline", "brand")
+    OUT.mkdir(parents=True, exist_ok=True)
+    out = OUT / f"{locale}.png"
     img = gradient()
     draw = ImageDraw.Draw(img, "RGBA")
 
@@ -151,13 +140,13 @@ def main(locale):
     assert last_x0 < W < last_x0 + CELL, f"last column {last_x0}..{last_x0 + CELL} does not straddle {W}"
 
     img.save(out, "PNG")
-    print(f"wrote {out} {img.size}  text edge {right} of {GRID_X}, "
+    print(f"wrote {rel(out)} {img.size}  text edge {right} of {GRID_X}, "
           f"last column {last_x0}..{last_x0 + CELL} across {W}")
 
 
-if __name__ == "__main__":
+def run():
     chosen = sys.argv[1:] or list(LOCALES)
     for name in chosen:
         if LOCALES[name][2] == ImageFont.Layout.RAQM and not features.check("raqm"):
-            raise SystemExit(f"the {name} graphic needs Pillow with raqm, which this one lacks; see README.md.")
+            raise SystemExit(f"the {name} graphic needs Pillow with raqm; see release-assets/README.md.")
         main(name)

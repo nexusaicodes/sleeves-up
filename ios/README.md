@@ -239,7 +239,7 @@ extracts. Reports' line and bar charts mirror under Arabic; the donut and the ma
 
 The app icon (default, dark and tinted), the launch screen (`LaunchBackground` behind
 `LaunchMark`, named by `UILaunchScreen` in `SleevesUpInfo.plist`) and the template `Mark` are
-written by `play-store-assets/generate_icons.py`, the mark's one source of geometry; regenerate
+written by `release-assets/src/release_assets/icons.py`, the mark's one source of geometry; regenerate
 rather than edit them.
 
 ## Building and running the app
@@ -301,7 +301,7 @@ while sleep 2; do xcrun simctl spawn booted notifyutil -p com.apple.BiometricKit
 `StoreScreenshotTests` walks every screen over a seeded record and saves a PNG of each, for the App
 Store listing and for checking a layout on a device class nobody has to hand (the iPad, in both
 orientations). It skips itself unless its `TEST_RUNNER_STORE_SCREENSHOTS_*` variables are set;
-`app-store-assets/README.md` has the run.
+`release-assets/app-store/README.md` has the run.
 
 The UI tests run against the app's own record on the simulator, so they skip themselves if an
 earlier run left a session open. If the simulator refuses to launch
