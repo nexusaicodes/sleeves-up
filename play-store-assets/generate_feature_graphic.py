@@ -1,4 +1,4 @@
-"""Regenerates play-store-assets/feature-graphic.png (1024x500).
+"""Renders play-store-assets/feature-graphic/<locale>.png (1024x500), the tagline read from listing/.
 
 Three elements and no more: the wordmark, the tagline, and a fragment of the binary
 calendar. Deliberately **no device frame** -- at 1024x500 a phone shrinks to a thumbnail and
@@ -20,18 +20,20 @@ fallback chain and renders identically on any machine.
 
 The Arabic graphic is the same composition mirrored, as an RTL reader scans it: the words on the
 right and the calendar running off the left edge. The wordmark stays in Latin script and in Outfit,
-as `app_name` does in the app; the tagline is the Arabic listing's first caption, set in IBM Plex
+as `app_name` does in the app; the tagline is the locale listing's "Feature graphic" field, set in IBM Plex
 Sans Arabic with raqm's right-to-left shaping, so that one needs a Pillow with raqm (see README.md).
 
 Run from the repo root:  python3 play-store-assets/generate_feature_graphic.py [en-GB|ar]
 """
 
+import os
 import sys
 
 from PIL import Image, ImageDraw, ImageFont, features
 
 sys.path.insert(0, "play-store-assets")
 from generate_icons import CORNER_FRAC  # noqa: E402  -- one source for the cell's shape
+import listing  # noqa: E402
 
 W, H = 1024, 500
 FONT_DIR = "android/src/main/res/font"
@@ -46,14 +48,12 @@ MUTED = (167, 176, 194)  # dark inkMuted #A7B0C2: the tagline
 
 WORDMARK = "Sleeves Up"
 
-# Per locale: output, tagline, its face and size, layout, direction, and whether the composition is
-# mirrored. The Arabic tagline is the Arabic listing's first screenshot caption, as the English one
-# is the English listing's; Plex Arabic runs smaller on the em than Manrope, hence the larger size.
+# Per locale: the tagline's face and size, layout, direction, and whether the composition is mirrored.
+# Plex Arabic runs smaller on the em than Manrope, hence the larger size.
+OUT = "play-store-assets/feature-graphic"
 LOCALES = {
-    "en-GB": ("play-store-assets/feature-graphic.png", "A day counts because you showed up.",
-              "manrope_medium", 29, ImageFont.Layout.BASIC, None, False),
-    "ar": ("play-store-assets/feature-graphic-ar.png", "يُحتسب اليوم لأنك حضرت.",
-           "plex_arabic_medium", 34, ImageFont.Layout.RAQM, "rtl", True),
+    "en-GB": ("manrope_medium", 29, ImageFont.Layout.BASIC, None, False),
+    "ar": ("plex_arabic_medium", 34, ImageFont.Layout.RAQM, "rtl", True),
 }
 
 # --- the calendar fragment -------------------------------------------------------------
@@ -101,7 +101,10 @@ def gradient():
 
 
 def main(locale):
-    out, tagline, tag_face, tag_size, tag_layout, direction, mirrored = LOCALES[locale]
+    tag_face, tag_size, tag_layout, direction, mirrored = LOCALES[locale]
+    tagline = listing.text(locale, "Feature graphic")
+    os.makedirs(OUT, exist_ok=True)
+    out = f"{OUT}/{locale}.png"
     img = gradient()
     draw = ImageDraw.Draw(img, "RGBA")
 
@@ -155,6 +158,6 @@ def main(locale):
 if __name__ == "__main__":
     chosen = sys.argv[1:] or list(LOCALES)
     for name in chosen:
-        if LOCALES[name][4] == ImageFont.Layout.RAQM and not features.check("raqm"):
+        if LOCALES[name][2] == ImageFont.Layout.RAQM and not features.check("raqm"):
             raise SystemExit(f"the {name} graphic needs Pillow with raqm, which this one lacks; see README.md.")
         main(name)

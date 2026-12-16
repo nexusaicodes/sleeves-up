@@ -17,7 +17,9 @@ simulator's `record.sqlite`). The date moves TODAY, and the time is when today's
 started, or `none` for no open session (the Habits screen locks while one runs); the iOS simulator
 keeps the Mac's clock, so its record is built around the capture day.
 """
+import hashlib
 import random
+import uuid
 import sqlite3
 import sys
 from datetime import date, datetime, timedelta, timezone
@@ -54,6 +56,12 @@ CHANNEL_PREFIX = "nudge_h_"
 # follow the month's length.
 SEED = 20260006
 MISSED = 7
+
+
+def session_uuid(habit_id: int, started: int) -> str:
+    """A v4-shaped uuid fixed by the session's habit and start, so a re-run writes the same rows;
+    `sessions.uuid` is unique, so the record refuses a second empty one."""
+    return str(uuid.UUID(bytes=hashlib.md5(f"{habit_id}:{started}".encode()).digest(), version=4))
 
 
 def millis(d: date, hour: int, minute: int) -> int:
@@ -164,17 +172,20 @@ def main(db_path: str, locale: str) -> None:
 
     conn = sqlite3.connect(db_path)
     conn.execute("DELETE FROM sessions")
-    conn.executemany(
-        # `closed_by` is omitted, so it stores NULL: nothing on screen reads it and only the CSV export does, so the
-        # screenshots are unaffected either way.
-        "INSERT INTO sessions (started_at, stopped_at, duration, date_key) VALUES (?, ?, ?, ?)",
-        rows,
-    )
+    has_uuid = has_column(conn, "sessions", "uuid")
+    # `closed_by` is omitted, so it stores NULL: only the CSV export reads it.
+    if has_uuid:
+        conn.executemany(
+            "INSERT INTO sessions (started_at, stopped_at, duration, date_key, uuid) VALUES (?, ?, ?, ?, ?)",
+            [(*r, session_uuid(1, r[0])) for r in rows],
+        )
+    else:
+        conn.executemany("INSERT INTO sessions (started_at, stopped_at, duration, date_key) VALUES (?, ?, ?, ?)", rows)
     # Every session lands in the seed habit (`habit_id` defaults to 1), which the app holds unnamed
     # until the first-run naming step asks — and a screenshot run that opens on that step shows none
     # of the above. Named here so the app opens straight onto the record.
     conn.execute("UPDATE habits SET name = ? WHERE id = 1", (demo_habit,))
-    other_rows = other_habits(conn, other_names, has_channel=has_column(conn, "habits", "channel_id"))
+    other_rows = other_habits(conn, other_names, has_channel=has_column(conn, "habits", "channel_id"), has_uuid=has_uuid)
     conn.commit()
     conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     days = len({r[3] for r in rows})
@@ -189,7 +200,7 @@ def has_column(conn, table: str, column: str) -> bool:
     return any(row[1] == column for row in conn.execute(f"PRAGMA table_info({table})"))
 
 
-def other_habits(conn, names, has_channel: bool) -> int:
+def other_habits(conn, names, has_channel: bool, has_uuid: bool) -> int:
     """The extra habits and their closed sessions, from a Random of their own: drawing from the
     module's generator would shift the sequence the searched seed above depends on."""
     rng = random.Random(20261020)
@@ -214,11 +225,19 @@ def other_habits(conn, names, has_channel: bool) -> int:
                 start = rng.randint(start_lo, start_hi)
                 started = millis(d, 0, 0) + start * 60_000
                 stopped = started + rng.randint(len_lo, len_hi) * 60_000
-                conn.execute(
-                    "INSERT INTO sessions (started_at, stopped_at, duration, date_key, habit_id) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    (started, stopped, stopped - started, d.isoformat(), cur.lastrowid),
-                )
+                row = (started, stopped, stopped - started, d.isoformat(), cur.lastrowid)
+                if has_uuid:
+                    conn.execute(
+                        "INSERT INTO sessions (started_at, stopped_at, duration, date_key, habit_id, uuid) "
+                        "VALUES (?, ?, ?, ?, ?, ?)",
+                        (*row, session_uuid(cur.lastrowid, started)),
+                    )
+                else:
+                    conn.execute(
+                        "INSERT INTO sessions (started_at, stopped_at, duration, date_key, habit_id) "
+                        "VALUES (?, ?, ?, ?, ?)",
+                        row,
+                    )
                 count += 1
             d += timedelta(days=1)
     return count

@@ -4,10 +4,6 @@ A personal tracker for Android and iPhone, built around **showing up**. It recor
 **check-in / check-out** intervals and shows the record building up. There is no target and no
 grade: a day counts because you turned up for it, not because its hours cleared a bar.
 
-| | | | |
-| --- | --- | --- | --- |
-| ![Calendar](play-store-assets/screenshots/en-GB/raw/01-calendar.png) | ![Face check](play-store-assets/screenshots/en-GB/raw/02-face-check.png) | ![Session running](play-store-assets/screenshots/en-GB/raw/05-running.png) | ![Reports](play-store-assets/screenshots/en-GB/raw/03-summary.png) |
-
 ## What it does
 
 - **Check in / check out**, each gated by an on-device face check with **device unlock** as the
