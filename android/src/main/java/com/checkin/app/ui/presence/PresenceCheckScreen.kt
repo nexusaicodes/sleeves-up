@@ -101,6 +101,11 @@ private const val TAG = "PresenceCheckScreen"
  * Device unlock needs a screen lock to exist, and on a device with none the fallback is a route to
  * the settings screen that creates one rather than a button that isn't there: every check-in and
  * check-out comes through here, so this screen must never be left with no control but Dismiss.
+ *
+ * `usingDeviceUnlock` closes the race that passing on the first face opens: the camera keeps
+ * streaming behind the `BiometricPrompt`, and a face found mid-prompt would otherwise pass under
+ * the dialog. It is saveable because the prompt outlives an activity recreation, which is safe only
+ * because [rememberDeviceUnlock] rebuilds the prompt for each activity with a live callback.
  */
 // Binding the camera fails as whatever the vendor implementation throws — an unavailable front
 // camera, a lifecycle race, a device-specific fault. There is one recovery for all of them: log it
