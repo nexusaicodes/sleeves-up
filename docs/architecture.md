@@ -1,6 +1,6 @@
 # Architecture
 
-The detail behind CLAUDE.md's Architecture section: the layers, the two databases, the service and the presence gate.
+The detail behind CLAUDE.md's Architecture section: the layers, the three databases, the service and the presence gate.
 
 **MVVM: Jetpack Compose drawn with Spark (`com.adevinta.spark`) + Room + a foreground service + CameraX/Camera2 face detection + BiometricPrompt.** Manual DI: `CheckInApplication` holds an `AppContainer` that builds the repositories, `platform/` seams, notification and nudge machinery, session lifecycle, `TimeSource` and an app-wide `CoroutineScope`. Each `ViewModel` is constructor-injected via a `viewModelFactory`, exposes **one** `UiState` `StateFlow` built over Room `Flow`s, and is JVM-tested with fakes.
 

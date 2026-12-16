@@ -3,7 +3,7 @@
 How a habit's reminder picks its title and body: once a day, at its first ring, repeated unchanged by every re-ring. Every name below is a `<string name>` in
 `android/src/main/res/values/strings.xml`, with an Arabic twin of the same name in `values-ar/`. The
 code is `notify/nudge/NudgeVoice.kt` (voice and pick), `NudgeCatalog.kt` (the pools) and
-`NudgeDispatcher.ring` (the wiring). **Keep this file in step with `NudgeCatalog`**: nothing checks
+`NudgeDispatcher.ring` (the wiring). The voice and the pick are shared (`NudgeVoice` in `:shared`), so the iPhone app chooses the same way; how it differs is in §6. **Keep this file in step with `NudgeCatalog`**: nothing checks
 that they agree.
 
 ## 1. The whole path, one pass
@@ -222,3 +222,14 @@ Reading the example:
 | App language Arabic | Same names, from `values-ar/strings.xml` |
 | Ledger wiped (destructive fallback) | History is empty, so the pools start again from the seed; nothing else is affected |
 | v4.0 install updated to this build | Old rows have no keys and count as never shown |
+
+## 6. On iOS
+
+The rules above hold on the iPhone unchanged: the same `NudgeVoice` (voice, `HISTORY_MS`, the seed), the same frozen keys and the same 4 + 12 pools per voice. Three things differ, all from iOS planning reminders ahead instead of ringing them as they come (`docs/ios-rules.md`, rules 3 and 7):
+
+- **Wording is picked when the ladder is planned, not at the first ring.** `HabitReminders` replans whenever app code runs (open, foreground, midnight, every check-in, check-out, Snooze and Skip today, a settings change, a background refresh) and hands `NudgePlan.planLadders` the last session day and the ledger's shown keys. Every ring of a habit's day carries one wording: today's rung wording if the ladder is already ringing, otherwise a fresh `NudgeVoice.word` pick.
+- **Future days are planned as if no session comes first**, the only case in which their rings stay true; a session replans. So a later day's voice turns `RETURNING` as its empty days add up, and a planned wording counts as shown when its first ring fires (a replan settles fired rings into the ledger).
+- **No ring is recorded as refused.** `HabitReminders` passes `refusedToday: false`, and a replan settles every ring whose instant has passed into the ledger as shown, so a ring iOS did not display (notifications turned off) still spends its wording. Section 4's refused-row rule is Android's alone.
+
+The copy lives in `ios/SleevesUp/Notify/NudgeCatalog.swift` (keys to English lines) and `ios/Common/Localizable.xcstrings` (each English line as its key, with Android's `values-ar` Arabic). Unlike this page, the copy is checked: `NudgeCatalogTests` reads `NudgeCatalog.kt` and both `strings.xml` files and fails on any key or line that drifts.
+
