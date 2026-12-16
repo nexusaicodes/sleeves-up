@@ -2,28 +2,26 @@
 
 ## Reporting a vulnerability
 
-Please report security problems privately, through GitHub's
+Report security problems privately, through GitHub's
 [private vulnerability reporting](https://github.com/nexusaicodes/sleeves-up/security/advisories/new),
-not as a public issue. A report reaches the maintainer alone, and the fix can be discussed and
-prepared before anything is public.
-
-Include what you found, the app version (Settings → About) and Android version, and the steps
-that reproduce it.
+never as a public issue. Include the app version (Settings → About), the platform and OS version,
+and steps that reproduce it.
 
 ## Supported versions
 
-Only the version currently on Google Play receives fixes. A fix ships as a new Play release.
+Only the versions currently on Google Play and the App Store receive fixes, shipped as new releases.
 
 ## Scope
 
-Sleeves Up has no backend and holds no `INTERNET` permission: the record stays on the device and
-travels only in Android's own backup. Reports that matter most are ones that break that, or that
-let another app or person:
+The free app makes no network call. Paid sync is the one network use: the record leaves the
+device only sealed with AES-256-GCM under a key the server never sees, over HTTPS, to a private
+sync server ([`docs/sync-api.md`](docs/sync-api.md)). Reports that matter most let someone:
 
-- check in or out without passing the presence check (camera face detection or device unlock);
-- read or change the session record, through an exported component, the `FileProvider`, an
-  intent, a notification action or the home-screen widget;
-- make the app reach the network.
+- check in or out without passing the presence check (face detection or device unlock);
+- read or change the record through an exported component, intent, notification action, widget,
+  tile or control;
+- read the record from the server or in transit, or open another account's data;
+- make the free app, or sync before the user finishes setting it up, reach the network.
 
-Out of scope: problems that need a rooted or already-compromised device, and the behaviour of
-Android, Google Play or the device's camera itself.
+Out of scope: rooted, jailbroken or already-compromised devices, and the behaviour of Android, iOS,
+the stores or the camera hardware.

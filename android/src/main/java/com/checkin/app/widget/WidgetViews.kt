@@ -11,6 +11,10 @@ import com.checkin.app.notify.LaunchExtras
  * Builds the widget's views for a [WidgetFace]. Everything the launcher can draw on its own — the
  * colours for light and dark, the fade between names — is in the layout, resolved by the launcher in
  * its own configuration; only the words and which views show are set here.
+ *
+ * No Glance, and no dependency at all: a `ViewFlipper` is a supported `RemoteViews` class and
+ * Glance has none, so the widget is plain `RemoteViews`, which keeps the licence list and the
+ * merged manifest untouched.
  */
 object WidgetViews {
 

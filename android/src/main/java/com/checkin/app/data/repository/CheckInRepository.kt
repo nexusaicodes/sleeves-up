@@ -132,6 +132,8 @@ class CheckInRepository(private val dao: CheckInSessionDao, private val timeSour
      *
      * **Only an open row is closed**; null otherwise. `CheckInSessionDao.closeIfOpen` holds the
      * guard, so the late day boundary and a Check Out tap cannot restamp each other's close.
+     *
+     * The row keeps its check-in `date_key` even when it ends the next day (`CheckInRepositoryTest`).
      */
     suspend fun checkOutAt(sessionId: Long, atMillis: Long, closedBy: ClosedBy): CheckInSession? =
         dao.getSessionById(sessionId)?.let { close(it, atMillis, closedBy) }
@@ -204,6 +206,8 @@ class CheckInRepository(private val dao: CheckInSessionDao, private val timeSour
      * without the rows it indexes reads every day since as a day the user did not show up for, on
      * the one screen they check their consistency in. Read off the sessions it describes, that
      * disagreement is unrepresentable.
+     *
+     * Open sessions count: a first check-in still running is already the day tracking began.
      *
      * `distinctUntilChanged` is load-bearing, not tidiness. Room re-runs the query on any write to
      * `sessions` and emits whether or not the value moved, and both History and Reports

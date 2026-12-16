@@ -75,7 +75,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.ZoneId
 
-/** How long a reminder pass waits on sync before it rings from what is here. */
+/**
+ * How long a reminder pass waits on sync before it rings from what is here.
+ *
+ * An allow-while-idle alarm's broadcast gets ten seconds of exemption from Doze's network block
+ * (`AlarmManagerService`'s allow-while-idle allowlist, read in the API 31-36 sources), which is
+ * what lets the sync reach the server from idle; this cap keeps it inside that window.
+ */
 private const val SYNC_BEFORE_PASS_MS = 5 * MILLIS_PER_SECOND
 
 /**

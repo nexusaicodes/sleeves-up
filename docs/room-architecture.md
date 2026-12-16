@@ -18,7 +18,7 @@ erDiagram
         TEXT name "null: unnamed seed"
         INTEGER archived
         INTEGER created_at
-        TEXT channel_id "habit_ + uuid"
+        TEXT channel_id "nudge_h_ + uuid"
     }
     sessions {
         INTEGER id PK
@@ -126,7 +126,7 @@ erDiagram
         TEXT name "null: unnamed seed"
         INTEGER archived
         INTEGER created_at
-        TEXT channel_id "habit_ + uuid"
+        TEXT channel_id "nudge_h_ + uuid"
     }
     sessions {
         INTEGER id PK

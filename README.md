@@ -1,12 +1,8 @@
 # Sleeves Up
 
-A personal Android tracker built around **showing up**. It records time through presence-checked
+A personal tracker for Android and iPhone, built around **showing up**. It records time through presence-checked
 **check-in / check-out** intervals and shows the record building up. There is no target and no
 grade: a day counts because you turned up for it, not because its hours cleared a bar.
-
-| | | | |
-| --- | --- | --- | --- |
-| ![Calendar](play-store-assets/screenshots/en-GB/raw/01-calendar.png) | ![Face check](play-store-assets/screenshots/en-GB/raw/02-face-check.png) | ![Session running](play-store-assets/screenshots/en-GB/raw/05-running.png) | ![Reports](play-store-assets/screenshots/en-GB/raw/03-summary.png) |
 
 ## What it does
 
@@ -45,12 +41,12 @@ grade: a day counts because you turned up for it, not because its hours cleared 
 | **Check In** | Live timer and the check-in/out button, with today's sessions a tap away |
 | **History** | Monthly calendar marking every day you showed up; tap a day for its sessions |
 | **Reports** | A month or all time: the numbers, days split, daily hours, hours by month, start times, sessions per day, and CSV export of that span |
-| **Settings** | Manage habits (names, reminder times, snooze lengths, archive, restore), app language, and About: privacy, feedback, licences |
+| **Settings** | Manage habits (names, reminder times, snooze lengths, archive, restore), Sync (in a build that names a server), app language, and About: privacy, feedback, licences |
 
 ## Requirements
 
 - Android Studio (ships the JetBrains JDK 21 the Gradle daemon needs)
-- A device or emulator on **Android 12+** (min SDK 31; compile/target SDK 36)
+- A device or emulator on **Android 12+** (min SDK 31, compile SDK 37, target SDK 36)
 - **Notifications** permission, asked after the first-run tour; **Camera**, asked at the first check-in
 
 ## Build & run
@@ -68,7 +64,7 @@ export JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ```
 
 The Android app is in `android/` (Gradle project `:app`). `shared/` is a Kotlin Multiplatform
-module holding pure Kotlin that a future iOS app can use, and `ios/` is where that app will go; see
+module holding the pure Kotlin both apps use, and `ios/` is the SwiftUI iPhone app; see
 [`ios/README.md`](ios/README.md).
 
 ## Checks
@@ -99,7 +95,7 @@ The hook only runs when Kotlin is staged, and always refuses to commit a keystor
 
 Kotlin · Jetpack Compose (Spark over Material 3, a fixed ink-and-brass theme, light + dark) · Room via KSP · a
 `specialUse` foreground service for the live timer notification · CameraX + Camera2 HAL face
-detection · BiometricPrompt fallback · WorkManager. MVVM, one reactive `UiState` per screen, manual
+detection · BiometricPrompt fallback · WorkManager · Play Billing and the platform's `HttpURLConnection` for paid sync. MVVM, one reactive `UiState` per screen, manual
 DI (`AppContainer`). See [`CLAUDE.md`](CLAUDE.md) for architecture, conventions and non-obvious
 behaviour.
 

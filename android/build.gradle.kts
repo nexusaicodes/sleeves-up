@@ -190,6 +190,8 @@ dependencies {
     // every runtime permission request: the POST_NOTIFICATIONS ask after the welcome tour, and the
     // camera request inside PresenceGate. Nothing else in the graph pulls fragment forward, and
     // biometric 1.1.0 is still the newest stable, so the floor has to be stated here.
+    // A removed dependency can lower a version another relied on, as this one shows: diff
+    // `:app:dependencies --configuration releaseRuntimeClasspath` after any removal.
     implementation("androidx.fragment:fragment:1.8.2")
 
     // Hourly backstop pass: the session-service revive, the nudge re-arm and the send-ledger

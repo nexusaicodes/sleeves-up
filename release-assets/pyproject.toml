@@ -1,0 +1,22 @@
+[project]
+name = "release-assets"
+version = "1.0.0"
+description = "Sleeves Up release assets: store copy, screenshots, the brand mark and feature graphic"
+requires-python = ">=3.13,<3.14"
+# Pinned: rendered output is compared pixel for pixel, and 11.3 is the version that has a Python
+# 3.13 wheel loading raqm (Arabic shaping) from Homebrew's FriBiDi.
+dependencies = ["pillow==11.3.0"]
+
+[project.scripts]
+listing-check = "release_assets.listing:main"
+icons = "release_assets.icons:main"
+feature-graphic = "release_assets.feature_graphic:run"
+screenshots = "release_assets.screenshots:run"
+seed-demo = "release_assets.seed_demo:run"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/release_assets"]

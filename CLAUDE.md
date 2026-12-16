@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Sleeves Up**: a native Android and iOS check-in/check-out tracker built around **showing up**, not hours cleared. It records presence-gated intervals, shows what each day held, and counts the days shown up for. The name is a string only (`app_name` and the copy that spells it out). Package, `applicationId`, Gradle build, types and file names all say CheckIn. Its metaphor is glossed once, in the Play listing, never in the app (`play-store-assets/LISTING.md`'s vocabulary table).
+**Sleeves Up**: a native Android and iOS check-in/check-out tracker built around **showing up**, not hours cleared. It records presence-gated intervals, shows what each day held, and counts the days shown up for. The name is a string only (`app_name` and the copy that spells it out). Package, `applicationId`, Gradle build, types and file names all say CheckIn. Its metaphor is glossed once, in the Play listing, never in the app (the words it must never use are in `docs/product-rules.md`).
 
 **Rules:**
 - Net time = sum of completed intervals per day (open intervals excluded). Nothing is ever subtracted from an interval.
@@ -50,9 +50,10 @@ Single test class: `./gradlew :app:testDebugUnitTest --tests "com.checkin.app.da
 
 - **IMPORTANT — every change ships through a version branch.** `main` holds only released code. The next release collects on a version branch (`v5.0`) cut from `main`. Each feature or fix is its own branch off it, and **every PR targets the version branch, never `main`**. If none is open, propose a version and **confirm before creating it**.
 - **Versioning.** `VERSION_CODE` in `gradle.properties` and `CURRENT_PROJECT_VERSION` in `ios/project.yml` are the build day as `YYYYMMDD` (`YYYYMMDDNN` for a same-day rebuild), strictly increasing per store. Tags are `vX.Y` (Android) and `ios/vA.B`, on `main` (the release merge; iOS may tag a later `main` commit). Never move or reuse a pushed tag. A tag marks a cut, not an upload; ask Play what is live.
-- **Static analysis**: ktlint plus detekt (`staticAnalysis`), with **no baseline**. Answer a finding with a fix, or with a site-level `@Suppress` that carries the reason. `ktlintFormat` is the arbiter of style.
+- **Static analysis**: ktlint plus detekt (`staticAnalysis`), with **no baseline**. Answer a finding with a fix, or with a site-level `@Suppress` that carries the reason. `ktlintFormat` is the arbiter of style. A guard that reconciles two sets (docs vs tree, licences vs classpath) fails in **both** directions, or says in its own text which one it leaves uncovered; plant the defect and watch it fail before trusting it.
 - **Pre-commit hook** (`git config core.hooksPath githooks`): runs `staticAnalysis` when a `.kt`/`.kts` file is staged, and refuses keystores and `local.properties`.
-- **`verifyDocMap`** fails when a main-source `.kt` file is not named in **this file** (a `docs/` page does not count), when a backticked `….kt` path here or in `docs/` resolves to nothing, or when a source comment names a `Type.member` that no longer exists. A new file gets a line in Key Source Paths.
+- **`verifyDocMap`** fails when a main-source `.kt` file is not named in **this file** (a `docs/` page does not count), when a backticked `….kt` path here or in `docs/` resolves to nothing, or when a source comment names a `Type.member` that no longer exists. A new file gets a line in Key Source Paths. It checks names, never values: grep the source for any version, count or SDK level a doc states.
+- **Platform API semantics come from the primary source.** Before building a rule on an API's value range, nullability or guarantee, read the platform's own source or javadoc (AOSP, since `developer.android.com` reference pages fetch empty), or probe the device with a local, never-committed log; recalled semantics have been wrong twice.
 - **CI** runs only what a change touches. The required check is **`Static analysis, tests, build & lint`** (Linux). Renaming that job blocks every merge. The macOS iOS job is advisory, so run the iOS tests, and always the UI tests, on a Mac before merging a shared or iOS change. Rulesets, signing and action pinning: [`docs/build-and-ci.md`](docs/build-and-ci.md).
 
 ## Architecture
@@ -107,16 +108,16 @@ Packages are under `android/src/main/java/com/checkin/app/`. Files marked **shar
 - **`ui/theme/`** — `Color`, `Theme` (`CheckInAppTheme`, the only `SparkTheme`), `Type`.
 - **`util/`** — `TimeFormat` (every user-facing date, clock and duration), `LatinDigits`, `DisplayLocale`, `AppLanguage`, `AnimationScale`, `RetryBackoff`. Shared: `TimeUnits`, `DurationParts`.
 
-## Gotchas
+## Rules pages
 
-Each page explains its rules. Read it before changing that area.
+A rule about one type lives in that type's KDoc, beside the code. What no single type can hold is on four pages; read the page before changing its area.
 
-- [`docs/gotchas-product.md`](docs/gotchas-product.md) — no daily target, hours without direction, no habit comparison, the binary calendar, hand-rolled charts, Reports' one window, flat History, the CSV format.
-- [`docs/gotchas-first-run-gate.md`](docs/gotchas-first-run-gate.md) — first run's one path, the two notification asks, the camera HAL and no image, the never-dead-end gate, the `fragment` floor, navigation, the one open session, habit identity (uuid).
-- [`docs/gotchas-sessions.md`](docs/gotchas-sessions.md) — preferences and databases, the derived tracking start, `countedThrough`, check-out as one write, the two session alarms, `SessionWatchdog`, the service's scope. There is **no debug UI and no `BuildConfig.DEBUG` branch**.
-- [`docs/gotchas-notifications.md`](docs/gotchas-notifications.md) — the isolated nudge layer, ladders, snooze and skip, the widget as a door, alarms over the worker, bands, frozen persisted names, refused posts, channels as the only opt-out, gated check-out from a notification.
-- [`docs/gotchas-ui-brand-distribution.md`](docs/gotchas-ui-brand-distribution.md) — the Check-In gauge and fit budget, the celebration, the mark's geometry, English and Arabic with Latin digits, Spark and its banned packages, **no network calls**, the licence list.
-- [`docs/gotchas-ios.md`](docs/gotchas-ios.md) — seven Android rules that take a different form on iOS, and bind its code. The reasoning is in `docs/ios-decisions.md`.
+- [`docs/product-rules.md`](docs/product-rules.md) — the policy no file owns, with its reasons: no daily target, hours without direction, no habit comparison, the binary calendar, flat History, the gauge, no red, no image, the never-dead-end gate, no pause, the widget as a door, no debug branch.
+- [`docs/invariants.md`](docs/invariants.md) — rules kept in several places at once: one open session, habit identity (uuid), the reminder ladder, scheduler state, unique reminder minutes, channels as the only opt-out, gated notification check-out, frozen persisted names, the emptied tray.
+- [`docs/first-run.md`](docs/first-run.md) — first run's one path, the update offer's turn, the widget page.
+- [`docs/ios-rules.md`](docs/ios-rules.md) — eight Android rules that take a different form on iOS, and bind its code. The reasoning is in `docs/ios-decisions.md`.
+
+Languages and Spark are in [`docs/conventions.md`](docs/conventions.md), the network line in [`docs/sync-api.md`](docs/sync-api.md), and the licence and font gates in [`docs/build-and-ci.md`](docs/build-and-ci.md).
 
 ## Conventions
 
@@ -134,4 +135,4 @@ Detail and reasoning for each are in [`docs/conventions.md`](docs/conventions.md
 - **Reminder naming.** A *session reminder* is the open session's "Still checked in?"; a *habit reminder* is a habit's daily ladder (`notify/nudge/`).
 - **String casing** follows the header of `strings.xml`. **A count the user reads goes through `<plurals>`.**
 - **Spark** over Material 3 in mudda's palette. `CheckInAppTheme` builds the only `SparkTheme`. Use Spark's buttons, cards and `LeboncoinIcons`, and route icon buttons through `AppIconButton`.
-- **The brand mark is generated** by `play-store-assets/generate_icons.py`, never hand-edited.
+- **The brand mark is generated** by `release-assets/src/release_assets/icons.py` (`uv run --project release-assets icons`), never hand-edited. Store copy, screenshots and the feature graphic are in `release-assets/`.

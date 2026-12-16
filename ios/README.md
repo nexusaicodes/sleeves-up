@@ -239,7 +239,7 @@ extracts. Reports' line and bar charts mirror under Arabic; the donut and the ma
 
 The app icon (default, dark and tinted), the launch screen (`LaunchBackground` behind
 `LaunchMark`, named by `UILaunchScreen` in `SleevesUpInfo.plist`) and the template `Mark` are
-written by `play-store-assets/generate_icons.py`, the mark's one source of geometry; regenerate
+written by `release-assets/src/release_assets/icons.py`, the mark's one source of geometry; regenerate
 rather than edit them.
 
 ## Building and running the app
@@ -301,7 +301,7 @@ while sleep 2; do xcrun simctl spawn booted notifyutil -p com.apple.BiometricKit
 `StoreScreenshotTests` walks every screen over a seeded record and saves a PNG of each, for the App
 Store listing and for checking a layout on a device class nobody has to hand (the iPad, in both
 orientations). It skips itself unless its `TEST_RUNNER_STORE_SCREENSHOTS_*` variables are set;
-`app-store-assets/README.md` has the run.
+`release-assets/app-store/README.md` has the run.
 
 The UI tests run against the app's own record on the simulator, so they skip themselves if an
 earlier run left a session open. If the simulator refuses to launch
@@ -368,7 +368,7 @@ binary. The second also runs it, which needs an iOS simulator runtime: install o
 
 The product decisions where iOS can't do what the Android app relies on are in
 [`../docs/ios-decisions.md`](../docs/ios-decisions.md), and stated as rules in
-[`../docs/gotchas-ios.md`](../docs/gotchas-ios.md).
+[`../docs/ios-rules.md`](../docs/ios-rules.md).
 
 CI's required job runs on Linux and builds neither these targets nor the iOS app. An advisory macOS
 job runs the shared iOS tests and this app's unit tests when `shared/`, `ios/` or the Gradle setup

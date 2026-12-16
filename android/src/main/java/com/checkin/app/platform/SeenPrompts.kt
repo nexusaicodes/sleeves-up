@@ -21,6 +21,14 @@ import androidx.core.content.edit
  * `prompt_prefs.xml` by name, so a key inherits that; a separate namespace needs the same exclusion
  * in two files, and missing either restores onto a device asserting a prompt was raised where it
  * never was. A key added later defaults false and so is shown to everyone once, by design.
+ *
+ * A restored `notifications_asked` would be the costliest mistake: a cloud restore carries no
+ * permission grants, so it would suppress the launch ask and leave every notification silently
+ * dead. A restored install therefore sees the welcome tour again; the naming step reads the
+ * habits table and is skipped.
+ *
+ * **Never reuse `engagement_prefs`, `master_enabled` or `nudge_enabled_<NUDGE_NAME>`**: old
+ * installs still hold stale opt-outs under them that nothing reads.
  */
 interface SeenPrompts {
     /** Whether the camera prominent-disclosure screen has already been shown and accepted. */

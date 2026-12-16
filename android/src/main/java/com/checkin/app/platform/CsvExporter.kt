@@ -28,6 +28,9 @@ sealed interface ExportResult {
  * alone and carries no habit column — the column order is append-only, and a column that only ever
  * held one value would say nothing — so [habitName] goes in the filename instead (see
  * [exportFileName]).
+ *
+ * Every day of the window is a row: a day with no session is gap-filled with zeros rather than left
+ * out, so the file and the screen describe the same days.
  */
 interface CsvExporter {
     suspend fun export(

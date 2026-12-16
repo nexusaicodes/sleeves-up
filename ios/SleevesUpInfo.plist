@@ -38,7 +38,7 @@
 		<string>font/plex_arabic_regular.ttf</string>
 		<string>font/plex_arabic_semibold.ttf</string>
 	</array>
-	<!-- The mark on paper, both from generate_icons.py, following the system appearance. -->
+	<!-- The mark on paper, both from release-assets' icons.py, following the system appearance. -->
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

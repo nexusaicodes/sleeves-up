@@ -11,6 +11,10 @@ import kotlinx.coroutines.flow.asStateFlow
  * [MainActivity][com.checkin.app.MainActivity] flips this to the matching [Reason] on the resulting
  * intent, and the root composable shows the auth gate regardless of the active tab — or, for a
  * check-in whose habit is still the user's to choose, the habit picker ahead of it.
+ *
+ * **Expiry is checked on start, never on stop** (`MainActivity.onStart`), because leaving for
+ * system settings and back is the gate's legitimate path. Without it a nudge abandoned at 09:00
+ * reopens that evening and writes a check-in on the wrong day onto a row nothing can edit.
  */
 object PresenceCheckSignal {
     /**

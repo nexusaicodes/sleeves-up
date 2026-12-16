@@ -86,12 +86,13 @@ lint-results*.xml
 # macOS
 .DS_Store
 
-# Python bytecode from the play-store-assets generators
+# release-assets (a uv project): its venv and bytecode, and every graphic it renders or takes as a
+# capture. Nothing rendered is committed; .gitkeep holds the screenshot folders.
 __pycache__/
 *.pyc
-
-# Every screen of the last screenshot run, for review; only the listing files ship.
-play-store-assets/screenshots/all/
+release-assets/.venv/
+release-assets/brand/feature-graphic/
+release-assets/*/screenshots/**/*.png
 
 # Kotlin 2.x compiler session and error logs
 .kotlin/
