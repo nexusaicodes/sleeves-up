@@ -5,7 +5,7 @@ seeded record are the Play set's (`../play-store-assets/`); this folder adds wha
 
 | File | Spec | Use |
 |---|---|---|
-| `LISTING.md` | — | App Store Connect's text in English (U.K.) and Arabic, the screenshot captions, and the settings to enter |
+| `LISTING.md` | — | App Store Connect's text in English (U.K.) and Arabic, the screenshot captions, and the settings to enter. Regenerated for paid sync before v5.0 ships |
 | `screenshots/<locale>/raw/<device>/` | — | Simulator captures, uncaptioned; input to `generate_screenshots.py` |
 | `generate_screenshots.py` | — | Composites each `raw/<device>/` into `<device>/`, captions parsed from `LISTING.md` |
 | `screenshots/<locale>/iphone/` | 1320×2868 PNG ×8 | iPhone 6.9" screenshots (generated) |

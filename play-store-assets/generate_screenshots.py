@@ -40,6 +40,8 @@ from generate_feature_graphic import BOT, PAPER, TOP, font  # noqa: E402 -- one 
 W, H = 1080, 1920
 SHOTS = "play-store-assets/screenshots"
 LISTING = "play-store-assets/LISTING.md"
+if not os.path.exists(LISTING):
+    raise SystemExit(f"{LISTING} is regenerated for paid sync before v5.0 ships; captions come from it.")
 
 MARGIN = 88
 CAPTION_TOP = 104

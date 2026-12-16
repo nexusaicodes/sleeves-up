@@ -27,6 +27,9 @@ data class VoiceCopy(val titles: List<TitleVariant>, val bodies: List<BodyVarian
  * Keys are recorded in the send ledger and read back to rotate, so they are frozen once shipped:
  * append a variant with a new key, never renumber or reuse one. A retired variant's key is simply
  * dropped; history naming it is ignored.
+ *
+ * `docs/nudge-voices.md` draws every pool, key and resource by hand: change it with any pool, key
+ * or voice change.
  */
 object NudgeCatalog {
 

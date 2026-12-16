@@ -26,6 +26,8 @@ from generate_screenshots import STYLES, balance, rounded, wrap  # noqa: E402
 
 SHOTS = "app-store-assets/screenshots"
 LISTING = "app-store-assets/LISTING.md"
+if not os.path.exists(LISTING):
+    raise SystemExit(f"{LISTING} is regenerated for paid sync before v5.0 ships; captions come from it.")
 EXPECTED = 8
 
 ROW = re.compile(r"^\|\s*(\d)\s*\|\s*`([^`]+)`\s*\|[^|]*\|\s*([^|]+?)\s*\|\s*$")

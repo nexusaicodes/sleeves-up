@@ -9,7 +9,7 @@ Graphics for the Google Play listing of **Sleeves Up**.
 | `generate_feature_graphic.py` | — | Renders `feature-graphic.png` and `feature-graphic-ar.png` |
 | `feature-graphic.png` | 1024×500 PNG | Feature graphic, en-GB (generated) |
 | `feature-graphic-ar.png` | 1024×500 PNG | Feature graphic, ar (generated) |
-| `LISTING.md` | — | Store listing copy, the rules governing it, and the vocabulary it must never use |
+| `LISTING.md` | — | Store listing copy and the rules governing it. Regenerated for paid sync before v5.0 ships; the banned vocabulary is in `docs/product-rules.md` |
 | `screenshots/<locale>/raw/` | — | Device captures, uncaptioned; input to `generate_screenshots.py`. One folder per listing language: `en-GB`, `ar` |
 | `generate_screenshots.py` | — | Composites each `raw/` into its `phone/`, captions parsed from `LISTING.md` |
 | `screenshots/<locale>/phone/` | 1080×1920 PNG ×8 | Phone screenshots (generated) |
