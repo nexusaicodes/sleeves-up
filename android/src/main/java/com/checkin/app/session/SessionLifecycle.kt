@@ -138,7 +138,10 @@ class SessionLifecycle(
      * that noticed, and re-anchoring on every call would push the reminder permanently out of reach
      * of a user who opens the app more often than the interval.
      *
-     * Safe to call on every app open, which is what its callers do (see [SessionWatchdog]).
+     * Safe to call on every app open, which is what its callers do (see [SessionWatchdog]). It
+     * re-arms the instants already stored (`AlarmManager` cannot be asked what is set), leaves the
+     * reminder count alone, re-derives the reminder only once its instant has passed, re-arms the
+     * boundary even when it is past, and drops both alarms when no session is open.
      */
     suspend fun ensureArmed(nowMs: Long): Boolean = lock.withLock {
         val active = repository.getActiveSession() ?: run {
@@ -236,6 +239,8 @@ class SessionLifecycle(
      * zone at check-in — the zone the session's own `date_key` names. A session that crossed a zone
      * change in between would otherwise be stamped hours into the future travelling west, or hours
      * short travelling east, and stamping short silently deletes worked hours.
+     *
+     * The cost of a close the calendar fixes: a session started at 23:50 closes ten minutes later.
      */
     suspend fun onDayBoundaryFired(): Outcome = lock.withLock {
         val active = repository.getActiveSession() ?: return@withLock stale()

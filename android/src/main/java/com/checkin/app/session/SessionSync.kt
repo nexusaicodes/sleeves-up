@@ -7,6 +7,16 @@ import java.util.UUID
 /**
  * What [SessionActions] asks the sync layer around each gated check-in and check-out. With sync
  * off ([Off]) every answer is yes, at once, and nothing reaches the network.
+ *
+ * With sync on (setup finished), neither asks for long:
+ * - **Check-in** takes the server's lease on the one open session, expiring at the session's own
+ *   midnight. Another device's live lease refuses it (`CheckInResult.OpenElsewhere`); an
+ *   unreachable server never does, and the next round that reaches it takes the lease instead.
+ * - **Check-out** from the device that checked in closes at once, online or not. Any other device
+ *   pushes its close first and then writes it at that instant, by uuid
+ *   (`SessionLifecycle.closeSynced`), or is refused while the server is out of reach; a push
+ *   whose answer never came is checked with one pull before refusing.
+ * - **The day boundary** is not a check-out and asks nothing.
  */
 interface SessionSync {
 
