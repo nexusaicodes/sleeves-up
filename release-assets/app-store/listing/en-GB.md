@@ -82,7 +82,7 @@ habit tracker,check in,check out,time log,focus,freelancer,solopreneur,routine,d
 ## What's new
 
 ```
-Sync, a one-time purchase: your record on every device you sign in to, iPhone or Android, end-to-end encrypted with a key only your devices hold. Habit reminders now carry Check In, Snooze and Skip today. A snoozed reminder rings again after 10 minutes — choose 10 to 45 minutes for each habit — and one cleared or left alone waits longer each time, up to an hour, until you check in or skip the day. Skipping is recorded nowhere. Two habits can no longer share a reminder time; where two did, the newer one moved to the nearest free time. Your record carries over as it is.
+Sync, a one-time purchase: your record on every device you sign in to, iPhone or Android, end-to-end encrypted with a key only your devices hold. Habit reminders now carry Check In, Snooze and Skip today. A snoozed reminder rings again after 10 minutes — choose 10 to 45 minutes for each habit — and one cleared or left alone waits longer each time, up to an hour, until you check in or skip the day. Skipping is recorded nowhere. Two habits can no longer share a reminder time; where two did, the newer one moved to the nearest free time. Habits now switch from a sheet, and you add and edit them in sheets of their own. Reminders speak in new words, and the whole app has a cleaner look. Your record carries over as it is.
 ```
 
 ## Screenshots
