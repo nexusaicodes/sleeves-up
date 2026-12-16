@@ -16,6 +16,9 @@ import com.checkin.app.R
  * changed value here is ignored on any install that already has the channel. Revising it for
  * everyone means a new id, which resets the settings above. The app has an install base, so both are
  * frozen in practice: append a new id, never edit one.
+ *
+ * Deleting a channel **tombstones** it, so a reused id inherits the old settings. Retired ids are
+ * appended to the retired lists, never replaced and never reused.
  */
 object NotificationChannels {
 

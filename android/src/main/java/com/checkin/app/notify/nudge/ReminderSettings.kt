@@ -37,6 +37,9 @@ import kotlinx.coroutines.flow.callbackFlow
  * [resolveClashes], run by `HabitSync` on every habits-table emission, repairs whatever slips past
  * them (habits from before the rule, a cloud restore, two editors saving at once). Nothing downstream
  * relies on it: two habits on one minute would simply ring together.
+ *
+ * `reminder_hour_<uuid>` (whole hours, an earlier build's key) must never be reused: installs that
+ * ran that build still hold it.
  */
 interface ReminderSettings {
     /** [habitUuid]'s reminder time as a minute of the day, 00:00 to 23:59. */

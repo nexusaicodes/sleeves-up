@@ -14,6 +14,9 @@ package com.checkin.app.notify
  * Pure, and separate from [AndroidNotifier], because that class is Android-only and so untestable on
  * this project's JVM-only suite — which would leave the decision every caller trusts as the one part
  * of the path nothing exercises.
+ *
+ * Nothing surfaces the blocked state. If it ever must, do it where the user is (the Check-In screen
+ * knows a session is running), not as a Settings card.
  */
 object NotificationDelivery {
 

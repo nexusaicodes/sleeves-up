@@ -22,6 +22,12 @@ import kotlinx.coroutines.launch
  * Both writes end by re-arming habit reminders: a check-in ends that habit's ladder and holds every
  * other habit's re-rings, and a check-out releases them, so the alarm is moved off a wake it no
  * longer needs and onto the one it now does.
+ *
+ * A check-in's re-arm also clears the reminder of every habit checked into today, since a pass that
+ * read the day before the row was written can post its ring after the retire. The check-out's
+ * re-arm runs before the celebration, so a celebration that throws cannot keep the hold; an
+ * unneeded wake would spend a standby-quota slot a real ring may need. Neither re-arm runs inside
+ * `SessionLifecycle`'s lock.
  */
 // Each parameter is its own seam, stood up separately by the tests.
 @Suppress("LongParameterList")
