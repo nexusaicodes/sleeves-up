@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Sleeves Up**: a native Android and iOS check-in/check-out tracker built around **showing up**, not hours cleared. It records presence-gated intervals, shows what each day held, and counts the days shown up for. The name is a string only (`app_name` and the copy that spells it out). Package, `applicationId`, Gradle build, types and file names all say CheckIn. Its metaphor is glossed once, in the Play listing, never in the app (the words it must never use are in `docs/product-rules.md`).
+**Sleeves Up**: a native Android and iOS check-in/check-out tracker built around **showing up**, not hours cleared. It records presence-gated intervals, shows what each day held, and counts the days shown up for. The name is a string only (`app_name` and the copy that spells it out). Package, `applicationId`, Gradle build, types and file names all say CheckIn. Its metaphor is glossed once, in the Play listing, and used in the app only by one habit reminder title (the words it must never use are in `docs/product-rules.md`).
 
 **Rules:**
 - Net time = sum of completed intervals per day (open intervals excluded). Nothing is ever subtracted from an interval.
