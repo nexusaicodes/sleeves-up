@@ -1,89 +1,92 @@
-# App Store assets
+# app-store-assets
 
-The screenshots and copy for **Sleeves Up** on the App Store. The brand, the captions' rules and the
-seeded record are the Play set's (`../play-store-assets/`); this folder adds what Apple asks for.
+Working notes for Claude. Run everything from the repo root. Brand, caption style, seed and copy
+rules are the Play set's: read `play-store-assets/README.md` first.
 
-| File | Spec | Use |
-|---|---|---|
-| `LISTING.md` | — | App Store Connect's text in English (U.K.) and Arabic, the screenshot captions, and the settings to enter. Regenerated for paid sync before v5.0 ships |
-| `screenshots/<locale>/raw/<device>/` | — | Simulator captures, uncaptioned; input to `generate_screenshots.py` |
-| `generate_screenshots.py` | — | Composites each `raw/<device>/` into `<device>/`, captions parsed from `LISTING.md` |
-| `screenshots/<locale>/iphone/` | 1320×2868 PNG ×8 | iPhone 6.9" screenshots (generated) |
-| `screenshots/<locale>/ipad/` | 2064×2752 PNG ×8 | iPad 13" screenshots (generated) |
+## Layout
 
-The app icon is the asset catalog's (`ios/SleevesUp/Assets.xcassets/AppIcon`); App Store Connect takes
-it from the build.
+```
+LISTING.md                 index: locales, App Store Connect settings, App Review notes
+listing/<locale>.md        the copy, one "## <field>" per ASC field (en-GB, ar)
+generate_screenshots.py    raw captures → captioned panels (untracked)
+screenshots/<locale>/raw/{iphone,ipad}/   captures in   (.gitkeep only)
+screenshots/<locale>/{iphone,ipad}/       panels out    (.gitkeep only)
+```
+
+PNGs are gitignored. The app icon is `ios/SleevesUp/Assets.xcassets/AppIcon` (from
+`generate_icons.py`); ASC takes it from the build. `play-store-assets/listing.py` reads and checks
+this listing too (limits: name 30, subtitle 30, promotional 170, description 4000 with en-GB near it,
+keywords 100, what's new 4000).
+
+```bash
+python3 play-store-assets/listing.py                              # both stores
+$PY app-store-assets/generate_screenshots.py [en-GB|ar]           # $PY: Pillow + raqm, see Play README
+```
+
+## Copy notes
+
+- One "Screenshots" list serves iPhone and iPad; file names live in `generate_screenshots.py` `NAMES`.
+- iOS words: "cleared" for a dismissed notification (Arabic مسحته); Face ID, Touch ID, passcode;
+  Live Activity; Home Screen widget. Keywords: comma-separated, no spaces, nothing already in name
+  or subtitle.
+- Promotional text changes without a submission; everything else ships with a version.
+- Claims: without sync the app opens no connection (`URLSession` only in `ios/SleevesUp/Sync/`;
+  re-check `grep -rln "URLSession\|NWConnection" ios/SleevesUp ios/Common ios/SleevesUpWidgets`).
+  No frame reaches the app (`AVCaptureMetadataOutput` face bounds). The record rides the iPhone's
+  own backup.
+- App Privacy answers must match `ios/SleevesUp/PrivacyInfo.xcprivacy` (email, purchase history;
+  linked, app functionality, no tracking). The privacy policy must cover sync before submission.
+- **Open:** App Review needs a way into Sync. Sign-in is an emailed code, so the server needs a
+  review account the notes can name; until then the notes' last-but-one paragraph is a promise.
+
+## Screenshot slots
+
+iPhone 6.9" 1320×2868 (iPhone 17 Pro Max sim) and iPad 13" 2064×2752 (iPad Pro 13-inch (M5) sim),
+8 each, same slots. No Sync slot: `StoreScreenshotTests` has no Sync screen (needs a build naming
+a server); add one there before adding a slot here.
+
+| Raw | From the test run (`none` or `open` state) |
+|---|---|
+| `01-calendar` | `none/portrait-03-history-month.png` |
+| `02-face-check` | `none/portrait-14-welcome-presence.png` (sim has no camera) |
+| `03-summary` | `none/portrait-05-reports-month.png` |
+| `04-habits` | `none/portrait-09-habits.png` |
+| `05-running` | `open/portrait-01-checkin.png` |
+| `06-start-times` | `none/portrait-06-reports-more.png` |
+| `07-day` | `none/portrait-04-history-day.png` (a day with 2+ sessions) |
+| `08-export` | `none/portrait-15-export.png` |
 
 ## Capturing
 
-`StoreScreenshotTests` (in `ios/SleevesUpUITests/`) walks the app over a seeded record and writes one
-PNG per screen. Shoot on the **iPhone 17 Pro Max** and **iPad Pro 13-inch (M5)** simulators, whose
-screens are the two sizes above, so nothing is resized before compositing.
-
-The simulator keeps the Mac's clock and cannot be set, so the record is seeded around **today**:
-`seed_demo_data.py` takes today's date and the open session's start, and searches a seed for which the
-summary month (last month) opens on a session and misses seven days. Every run of a set must fall on
-the same day, and the caption under slot 3 must state that month's figures (`23 days out of 30` for a
-30-day month, `24 days out of 31` for a 31-day one). The Play set is shot on the same date (its
-emulator's clock can be set), so both stores show one record.
-
-Per device, language (`en-GB`, `ar`) and state (`open`: a session running, for slot 5; `none`: no
-session, so the Habits screen is unlocked):
+`StoreScreenshotTests` (`ios/SleevesUpUITests/`) walks a seeded record and writes one PNG per screen.
+The simulator keeps the Mac's clock, so seed around today and shoot the Play set the same day.
+Caption 3 states last month's figures (23 of 30; 24 of 31 for a 31-day month): edit both listings if
+the month differs. Per device, language and state (`none`: Habits unlocked; `open`: slot 5):
 
 ```bash
-DEV=<simulator id>; LANG_=en-GB; STATE=none; OUT=/tmp/shots/iphone-$LANG_-$STATE
-# The whole simulator in the set's language, so the share sheet and status bar match; Latin digits.
+DEV=<sim id>; LANG_=en-GB; STATE=none; OUT=/tmp/shots/iphone-$LANG_-$STATE
 xcrun simctl boot $DEV
 xcrun simctl spawn $DEV defaults write 'Apple Global Domain' AppleLanguages -array en-GB   # or ar
 xcrun simctl spawn $DEV defaults write 'Apple Global Domain' AppleLocale en_GB            # or ar_AE@numbers=latn
 xcrun simctl shutdown $DEV && xcrun simctl boot $DEV
-# Install a build-for-testing build, open it once so the record exists, then seed it.
 xcrun simctl install $DEV <DerivedData>/Build/Products/Debug-iphonesimulator/SleevesUp.app
 xcrun simctl launch $DEV com.nexusai.sleevesup -welcome_seen YES; sleep 4
 xcrun simctl terminate $DEV com.nexusai.sleevesup
 G=$(xcrun simctl get_app_container $DEV com.nexusai.sleevesup group.com.nexusai.sleevesup)
 DB="$G/Library/Application Support/record.sqlite"
-python3 play-store-assets/seed_demo_data.py "$DB" $LANG_ $(date +%Y-%m-%d) none   # or HH:MM: 53 minutes ago
-# The Play set's reminder times (Writing 09:00, Gym 18:00, Guitar 20:00), by habit uuid, in id order.
+python3 play-store-assets/seed_demo_data.py "$DB" $LANG_ $(date +%Y-%m-%d) none   # or HH:MM, 53 min ago
 for pair in $(sqlite3 -list -noheader "$DB" "select uuid from habits order by id" | paste -d, - <(printf '540\n1080\n1200\n')); do
   xcrun simctl spawn $DEV defaults write com.nexusai.sleevesup reminder_minute_${pair%,*} -int ${pair#*,}
 done
 xcrun simctl status_bar $DEV override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
-cd ios && TEST_RUNNER_STORE_SCREENSHOTS_DIR=$OUT TEST_RUNNER_STORE_SCREENSHOTS_DAY=<a yyyy-MM-dd in last month> \
+cd ios && TEST_RUNNER_STORE_SCREENSHOTS_DIR=$OUT TEST_RUNNER_STORE_SCREENSHOTS_DAY=<yyyy-MM-dd last month> \
   TEST_RUNNER_STORE_SCREENSHOTS_LANGUAGE=$LANG_ TEST_RUNNER_STORE_SCREENSHOTS_ORIENTATIONS=portrait \
   xcodebuild -project SleevesUp.xcodeproj -scheme SleevesUp -destination "id=$DEV" \
   -only-testing:SleevesUpUITests/StoreScreenshotTests test-without-building
 ```
 
-Pick a `DAY` the seed forces two sessions on (one of `evening_days()`, a Wednesday or Friday), so
-slot 7 shows a day with more than one session. A run after midnight seeds the open session no
-earlier than 00:01, and today's closed sessions are left out when they would follow it.
-
-Then copy each run's captures into the raws by slot:
-
-| Slot | Raw | From |
-|---|---|---|
-| 1 | `01-calendar.png` | `none/portrait-03-history-month.png` |
-| 2 | `02-face-check.png` | `none/portrait-14-welcome-presence.png` |
-| 3 | `03-summary.png` | `none/portrait-05-reports-month.png` |
-| 4 | `04-habits.png` | `none/portrait-09-habits.png` |
-| 5 | `05-running.png` | `open/portrait-01-checkin.png` |
-| 6 | `06-start-times.png` | `none/portrait-06-reports-more.png` |
-| 7 | `07-day.png` | `none/portrait-04-history-day.png` |
-| 8 | `08-export.png` | `none/portrait-15-export.png` |
-
-and composite, under the Pillow with raqm (`../play-store-assets/README.md`):
-
-```bash
-/tmp/assets-venv/bin/python app-store-assets/generate_screenshots.py   # both languages, or name one
-```
-
-Set each simulator back to `en-GB` afterwards, and clear the status bar with
-`xcrun simctl status_bar $DEV clear`.
-
-## Checking a layout on iPad
-
-The same test, with `TEST_RUNNER_STORE_SCREENSHOTS_ORIENTATIONS=portrait,landscape` on the iPad
-simulator, shoots every screen both ways up, including the gate and the welcome tour. Landscape
-captures are stored in the device's native orientation, so rotate them to review. The camera preview's
-own rotation still needs a real iPad: the simulator has no camera.
+- `DAY`: one the seed gives two sessions (`evening_days()`, a Wednesday or Friday) for slot 7.
+- Copy captures into `screenshots/<locale>/raw/<device>/` by the table, then generate.
+- After: set the sim back to `en-GB`, `xcrun simctl status_bar $DEV clear`.
+- iPad layout check: `TEST_RUNNER_STORE_SCREENSHOTS_ORIENTATIONS=portrait,landscape` shoots both
+  ways (landscape stored in native orientation; rotate to review). Camera rotation needs a real iPad.

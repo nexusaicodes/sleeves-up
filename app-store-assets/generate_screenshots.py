@@ -5,8 +5,9 @@ Writes app-store-assets/screenshots/<locale>/<device>/<NN-name>.png
 for each listing locale (en-GB, ar) and device class (iphone at 1320x2868, ipad at 2064x2752), the
 two sizes App Store Connect requires; it scales them to the smaller devices itself.
 
-The captions are parsed out of LISTING.md's screenshot table and its Arabic list, as the Play set's
-are, and the band, type and field are the Play set's (`play-store-assets/generate_screenshots.py`,
+The file names and their order are here; the captions are the locale's "Screenshots" list in
+app-store-assets/listing/ (read by play-store-assets/listing.py), the same eight on both devices. The
+band, type and field are the Play set's (`play-store-assets/generate_screenshots.py`,
 whose wrapping and framing this reuses), so a listing on either store reads as the same brand. Each
 capture is the device's own aspect, so it goes in whole; the canvas, not a crop, makes the size.
 
@@ -15,7 +16,6 @@ Run from the repo root, under the Pillow with raqm the Play set uses (play-store
 """
 
 import os
-import re
 import sys
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, features
@@ -23,16 +23,11 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, features
 sys.path.insert(0, "play-store-assets")
 from generate_feature_graphic import BOT, PAPER, TOP, font  # noqa: E402 -- one field for the brand
 from generate_screenshots import STYLES, balance, rounded, wrap  # noqa: E402
+import listing  # noqa: E402
 
 SHOTS = "app-store-assets/screenshots"
-LISTING = "app-store-assets/LISTING.md"
-if not os.path.exists(LISTING):
-    raise SystemExit(f"{LISTING} is regenerated for paid sync before v5.0 ships; captions come from it.")
-EXPECTED = 8
-
-ROW = re.compile(r"^\|\s*(\d)\s*\|\s*`([^`]+)`\s*\|[^|]*\|\s*([^|]+?)\s*\|\s*$")
-AR_HEADING = "### Screenshot captions"
-AR_ITEM = re.compile(r"^(\d)\. (.+)$")
+NAMES = ("01-calendar", "02-face-check", "03-summary", "04-habits", "05-running", "06-start-times",
+         "07-day", "08-export")
 
 # Per device: canvas, side margin, caption top, size and leading, the capture's box, its corner.
 DEVICES = {
@@ -42,17 +37,11 @@ DEVICES = {
 
 
 def captions(locale):
-    """(filename, caption) for each slot in order: the English table's names, and the locale's captions."""
-    rows = [m.groups()[1:] for m in map(ROW.match, open(LISTING, encoding="utf-8").read().splitlines()) if m]
-    if len(rows) != EXPECTED:
-        raise SystemExit(f"parsed {len(rows)} caption rows from {LISTING}, expected {EXPECTED}.")
-    if locale == "en-GB":
-        return rows
-    lines = open(LISTING, encoding="utf-8").read().split(AR_HEADING, 1)[1].splitlines()
-    items = [m.group(2) for m in map(AR_ITEM.match, lines) if m][:EXPECTED]
-    if len(items) != EXPECTED:
-        raise SystemExit(f"parsed {len(items)} Arabic captions under '{AR_HEADING}', expected {EXPECTED}.")
-    return [(name, caption) for (name, _), caption in zip(rows, items)]
+    """(file name, caption) for each slot, in order."""
+    texts = listing.items(locale, "Screenshots", store="app-store")
+    if len(texts) != len(NAMES):
+        raise SystemExit(f"listing/{locale}.md has {len(texts)} screenshots, the generator names {len(NAMES)}")
+    return [(f"{name}.png", caption) for name, caption in zip(NAMES, texts)]
 
 
 def gradient(w, h):

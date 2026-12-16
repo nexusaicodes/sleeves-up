@@ -90,9 +90,10 @@ lint-results*.xml
 __pycache__/
 *.pyc
 
-# Play graphics are generated or captured, never committed; .gitkeep holds the screenshot folders.
+# Store graphics are generated or captured, never committed; .gitkeep holds the screenshot folders.
 play-store-assets/feature-graphic/
 play-store-assets/screenshots/**/*.png
+app-store-assets/screenshots/**/*.png
 
 # Kotlin 2.x compiler session and error logs
 .kotlin/

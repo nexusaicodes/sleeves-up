@@ -7,7 +7,7 @@ Working notes for Claude. Run everything from the repo root.
 ```
 LISTING.md                 index: locales, store settings
 listing/<locale>.md        the copy, one "## <field>" per Console field (en-GB, ar)
-listing.py                 reads listing/; run it to check Play's limits
+listing.py                 reads both stores' listing/; run it to check their limits
 generate_icons.py          the brand mark: drawables, splash, iOS icons, Play icon
 generate_feature_graphic.py  → feature-graphic/<locale>.png      (untracked)
 generate_screenshots.py    raw captures → captioned panels         (untracked)
@@ -23,7 +23,7 @@ imports `STYLES`, `wrap`, `balance`, `rounded` from `generate_screenshots.py` an
 ## Commands
 
 ```bash
-python3 play-store-assets/listing.py                         # limits + locale parity; exit 1 on fail
+python3 play-store-assets/listing.py                         # both stores: limits + locale parity
 python3 play-store-assets/generate_icons.py                  # then paste printed pathData (below)
 $PY play-store-assets/generate_feature_graphic.py [en-GB|ar]
 $PY play-store-assets/generate_screenshots.py [en-GB|ar] [phone|tablet]
