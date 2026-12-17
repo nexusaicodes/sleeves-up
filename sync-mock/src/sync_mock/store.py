@@ -1,8 +1,9 @@
-"""The mock's whole state, in memory: accounts, their sealed batches, the lease and sign-ins.
+"""The mock's state: what both stores answer, the lease grant rule, and the in-memory store.
 
 Batches are stored as the base64 text the client sent and are never decoded: like the real server,
-the mock cannot read the record. Every read and write runs under one lock, since the HTTP server
-answers each request on its own thread.
+the mock cannot read the record. `MemoryStore` backs the local server (tests, curl on the Mac);
+`dynamo.DynamoStore` backs the deployed one. Both answer through the same methods, so `routes`
+never knows which it holds.
 """
 
 from __future__ import annotations
@@ -12,27 +13,30 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, field
+from typing import Protocol
 
 
 def now_ms() -> int:
     return time.time_ns() // 1_000_000
 
 
-@dataclass
-class Account:
+@dataclass(frozen=True)
+class SignIn:
+    token: str
+    account_id: str
     email: str
-    account_id: str = field(default_factory=lambda: str(uuid.uuid4()))
-    batches: list[str] = field(default_factory=list)
-    lease: dict | None = None
-    tokens: dict[str, str] = field(default_factory=dict)  # token -> device id
-    push_tokens: dict[str, str] = field(default_factory=dict)  # device id -> APNs token (hex)
+    has_record: bool
 
 
 @dataclass(frozen=True)
 class Caller:
-    account: Account
+    """Who holds a token. `expires` is the account's expiry in epoch seconds, 0 for never."""
+
+    account_id: str
+    email: str
     device_id: str
     token: str
+    expires: int = 0
 
 
 @dataclass(frozen=True)
@@ -41,67 +45,110 @@ class LeaseAnswer:
     held: dict | None
 
 
-class Store:
+def lease_grants(held: dict | None, lease: dict, replacing: str | None, now: int) -> bool:
+    """docs/sync-api.md's grant rule: none held, expired, the asker's own, or the one it replaces."""
+    return (
+        held is None
+        or now >= held["expiresAt"]
+        or held["holder"] == lease["holder"]
+        or (replacing is not None and held["sessionUuid"] == replacing)
+    )
+
+
+class Store(Protocol):
+    def sign_in(self, email: str, device_id: str) -> SignIn:
+        """A token for [device_id], creating the account on first use."""
+
+    def caller(self, token: str | None) -> Caller | None:
+        """Who holds [token], or None when it is unknown, signed out or expired."""
+
+    def pull(self, caller: Caller, after: int) -> tuple[list[dict], bool]:
+        """Batches with seq > [after], oldest first, at most a page; and whether more follow."""
+
+    def push(self, caller: Caller, sealed: str) -> tuple[int, list[str]]:
+        """Appends a batch; returns its seq and the other devices a real server would ping."""
+
+    def acquire_lease(self, caller: Caller, lease: dict, replacing: str | None) -> LeaseAnswer: ...
+
+    def release_lease(self, caller: Caller, session_uuid: str) -> bool:
+        """Clears the lease if it names [session_uuid]; True when it cleared."""
+
+    def set_push_token(self, caller: Caller, token: str) -> None: ...
+
+    def sign_out(self, caller: Caller) -> None:
+        """Revokes the token and drops the device's push token."""
+
+
+@dataclass
+class _Account:
+    email: str
+    account_id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    batches: list[str] = field(default_factory=list)
+    lease: dict | None = None
+    tokens: dict[str, str] = field(default_factory=dict)  # token -> device id
+    push_tokens: dict[str, str] = field(default_factory=dict)  # device id -> APNs token (hex)
+
+
+class MemoryStore:
+    """Every read and write runs under one lock, since the HTTP server answers each request on its
+    own thread. Nothing expires; a restart forgets everything."""
+
     def __init__(self, page_size: int = 50, clock=now_ms) -> None:
         self.page_size = page_size
         self.clock = clock
         self.lock = threading.Lock()
-        self.accounts: dict[str, Account] = {}  # lowercased email -> account
-        self.signed_in: dict[str, str] = {}  # token -> lowercased email
+        self.accounts: dict[str, _Account] = {}  # lowercased email -> account
+        self.by_id: dict[str, _Account] = {}
+        self.signed_in: dict[str, str] = {}  # token -> account id
 
-    def sign_in(self, email: str, device_id: str) -> tuple[str, Account, bool]:
-        """A token for [device_id], creating the account on first use; also whether it holds a record."""
+    def sign_in(self, email: str, device_id: str) -> SignIn:
         key = email.strip().lower()
         with self.lock:
-            account = self.accounts.setdefault(key, Account(email=key))
+            account = self.accounts.get(key)
+            if account is None:
+                account = self.accounts[key] = _Account(email=key)
+                self.by_id[account.account_id] = account
             token = secrets.token_urlsafe(32)
             account.tokens[token] = device_id
-            self.signed_in[token] = key
-            return token, account, bool(account.batches)
+            self.signed_in[token] = account.account_id
+            return SignIn(token, account.account_id, account.email, bool(account.batches))
 
     def caller(self, token: str | None) -> Caller | None:
-        """Who holds [token], or None when no sign-in issued it (the server restarted, or it signed out)."""
         if not token:
             return None
         with self.lock:
-            key = self.signed_in.get(token)
-            if key is None:
+            account_id = self.signed_in.get(token)
+            if account_id is None:
                 return None
-            account = self.accounts[key]
-            return Caller(account, account.tokens[token], token)
+            account = self.by_id[account_id]
+            return Caller(account_id, account.email, account.tokens[token], token)
 
-    def pull(self, account: Account, after: int) -> tuple[list[dict], bool]:
-        """Batches with seq > [after], oldest first, at most a page; and whether the page stopped short."""
+    def pull(self, caller: Caller, after: int) -> tuple[list[dict], bool]:
         start = max(after, 0)
         with self.lock:
-            page = account.batches[start : start + self.page_size]
-            more = start + len(page) < len(account.batches)
+            batches = self.by_id[caller.account_id].batches
+            page = batches[start : start + self.page_size]
+            more = start + len(page) < len(batches)
             return [{"seq": start + i + 1, "sealed": s} for i, s in enumerate(page)], more
 
     def push(self, caller: Caller, sealed: str) -> tuple[int, list[str]]:
-        """Appends a batch; returns its seq and the other devices a real server would ping."""
         with self.lock:
-            caller.account.batches.append(sealed)
-            others = [d for d in caller.account.push_tokens if d != caller.device_id]
-            return len(caller.account.batches), others
+            account = self.by_id[caller.account_id]
+            account.batches.append(sealed)
+            others = [d for d in account.push_tokens if d != caller.device_id]
+            return len(account.batches), others
 
-    def acquire_lease(self, account: Account, lease: dict, replacing: str | None) -> LeaseAnswer:
-        """docs/sync-api.md's grant rule: none held, expired, the asker's own, or the one it replaces."""
+    def acquire_lease(self, caller: Caller, lease: dict, replacing: str | None) -> LeaseAnswer:
         with self.lock:
-            held = account.lease
-            if (
-                held is None
-                or self.clock() >= held["expiresAt"]
-                or held["holder"] == lease["holder"]
-                or (replacing is not None and held["sessionUuid"] == replacing)
-            ):
+            account = self.by_id[caller.account_id]
+            if lease_grants(account.lease, lease, replacing, self.clock()):
                 account.lease = lease
                 return LeaseAnswer(granted=True, held=None)
-            return LeaseAnswer(granted=False, held=dict(held))
+            return LeaseAnswer(granted=False, held=dict(account.lease))
 
-    def release_lease(self, account: Account, session_uuid: str) -> bool:
-        """Clears the lease if it names [session_uuid]; anything else is a no-op. True when it cleared."""
+    def release_lease(self, caller: Caller, session_uuid: str) -> bool:
         with self.lock:
+            account = self.by_id[caller.account_id]
             if account.lease is not None and account.lease["sessionUuid"] == session_uuid:
                 account.lease = None
                 return True
@@ -109,11 +156,11 @@ class Store:
 
     def set_push_token(self, caller: Caller, token: str) -> None:
         with self.lock:
-            caller.account.push_tokens[caller.device_id] = token
+            self.by_id[caller.account_id].push_tokens[caller.device_id] = token
 
     def sign_out(self, caller: Caller) -> None:
-        """Revokes the token and drops the device's push token."""
         with self.lock:
-            caller.account.tokens.pop(caller.token, None)
+            account = self.by_id[caller.account_id]
+            account.tokens.pop(caller.token, None)
             self.signed_in.pop(caller.token, None)
-            caller.account.push_tokens.pop(caller.device_id, None)
+            account.push_tokens.pop(caller.device_id, None)

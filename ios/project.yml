@@ -84,11 +84,6 @@ targets:
         SYNC_BASE_URL: ""
         # The Gradle build writes outside the target's declared outputs, which Xcode's script sandbox refuses.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
-      configs:
-        Debug:
-          # Debug builds only, for sync-mock/ on the local network (sync-mock/README.md): the prompt
-          # iOS shows before the app reaches a LAN address. English only, since Debug never ships.
-          INFOPLIST_KEY_NSLocalNetworkUsageDescription: Debug builds reach a sync test server on this network.
     attributes:
       # Lets automatic signing add the app group to the App ID and its profile.
       SystemCapabilities:
@@ -115,21 +110,6 @@ targets:
           [ -d "$JBR" ] || JBR="$JAVA_HOME"
           cd "$SRCROOT/.."
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode -Dorg.gradle.java.installations.paths="$JBR"
-    postBuildScripts:
-      - name: Allow plain HTTP to the LAN sync mock (Debug only)
-        basedOnDependencyAnalysis: false
-        inputFiles:
-          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
-        script: |
-          set -e
-          # sync-mock/ serves plain HTTP at a LAN IP, which ATS refuses from iOS 17 unless
-          # NSAllowsLocalNetworking is set. A dictionary key cannot be a build setting, so Debug builds
-          # get it in their built Info.plist here, before signing; Release builds never do.
-          [ "$CONFIGURATION" = "Debug" ] || exit 0
-          PLIST="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
-          /usr/libexec/PlistBuddy -c "Delete :NSAppTransportSecurity" "$PLIST" 2>/dev/null || true
-          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" \
-            -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$PLIST"
   SleevesUpWidgets:
     type: app-extension
     platform: iOS
