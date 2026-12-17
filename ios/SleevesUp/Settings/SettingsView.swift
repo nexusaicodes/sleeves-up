@@ -28,12 +28,17 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section {
+                    if let sync {
+                        NavigationLink { SyncView(model: sync.model) } label: {
+                            SettingsLabel("Sync across devices", icon: "laptopcomputer.and.iphone")
+                        }
+                    }
                     if habits.isLocked {
                         lockedHabitsRow
                     } else {
-                        NavigationLink { HabitsView(habits: habits) } label: { SettingsLabel("Habits", icon: "checklist") }
+                        NavigationLink { HabitsView(habits: habits) } label: { SettingsLabel("Manage habits", icon: "checklist") }
                     }
-                    ExternalRow("Notifications", icon: "bell", value: notificationsOff ? "Off" : nil) {
+                    ExternalRow("Manage notifications", icon: "bell", value: notificationsOff ? "Off" : nil) {
                         Task { await openNotificationSettings() }
                     }
                     if languageChoosable {
@@ -43,16 +48,6 @@ struct SettingsView: View {
                     }
                 }
                 .rowOnPaper()
-                if let sync {
-                    Section {
-                        NavigationLink { SyncView(model: sync.model) } label: {
-                            SettingsLabel("Sync across devices", icon: "arrow.triangle.2.circlepath")
-                        }
-                    } header: {
-                        SectionHeader("Sync")
-                    }
-                    .rowOnPaper()
-                }
                 Section {
                     ExternalRow("Send feedback", icon: "envelope", action: sendFeedback)
                 } header: {
@@ -120,7 +115,7 @@ struct SettingsView: View {
     private var lockedHabitsRow: some View {
         Button {} label: {
             HStack {
-                SettingsLabel("Habits", icon: "checklist")
+                SettingsLabel("Manage habits", icon: "checklist")
                 Spacer()
                 Image(systemName: "lock")
                     .font(.footnote.weight(.semibold))

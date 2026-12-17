@@ -34,6 +34,8 @@ enum Size {
     static let icon: CGFloat = 24
     /// A hero icon: the welcome tour's, an empty state's.
     static let heroIcon: CGFloat = 56
+    /// A dot: the pager's and the chart legend's.
+    static let dot: CGFloat = 8
 }
 
 extension View {

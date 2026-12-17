@@ -1903,16 +1903,6 @@
         }
       }
     },
-    "Notifications" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الإشعارات"
-          }
-        }
-      }
-    },
     "Off" : {
       "localizations" : {
         "ar" : {
@@ -3080,16 +3070,6 @@
         }
       }
     },
-    "Sign in with your email to keep your record and your check-ins in step on every device you use. Your record is encrypted on this device before it leaves, and only your devices can read it." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سجّل الدخول ببريدك الإلكتروني ليبقى سجلك وتسجيلات حضورك متطابقة على كل أجهزتك. يُشفَّر سجلك على هذا الجهاز قبل أن يغادره، ولا تقرؤه إلا أجهزتك."
-          }
-        }
-      }
-    },
     "Signed in as %@." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
@@ -3137,16 +3117,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "زامن الآن"
-          }
-        }
-      }
-    },
-    "Sync your record" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "زامن سجلك"
           }
         }
       }
@@ -3278,6 +3248,157 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الدفع قيد المعالجة. تُفتح المزامنة عند اكتماله."
+          }
+        }
+      }
+    },
+    "Manage notifications" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إدارة الإشعارات"
+          }
+        }
+      }
+    },
+    "One record on every device" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجلّ واحد على كل أجهزتك"
+          }
+        }
+      }
+    },
+    "Create an account with your email, and your habits and sessions follow you to every device you sign in on." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنشئ حسابًا ببريدك الإلكتروني، فتنتقل عاداتك وجلساتك معك إلى كل جهاز تسجّل الدخول فيه."
+          }
+        }
+      }
+    },
+    "Private and secure" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خاص وآمن"
+          }
+        }
+      }
+    },
+    "Your record is encrypted on this device before it leaves. Only your devices hold the key, so nobody else can read it, not even us." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُشفَّر سجلك على هذا الجهاز قبل أن يغادره. مفتاحه على أجهزتك وحدها، فلا يقرؤه أحد غيرك، ولا حتى نحن."
+          }
+        }
+      }
+    },
+    "One purchase, yours for good" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شراء واحد يبقى لك دائمًا"
+          }
+        }
+      }
+    },
+    "Sync costs %@ once, with no subscription." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تكلفة المزامنة %1$@ مرة واحدة، بلا اشتراك."
+          }
+        }
+      }
+    },
+    "Sync is a one-time purchase, with no subscription." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزامنة شراء لمرة واحدة، بلا اشتراك."
+          }
+        }
+      }
+    },
+    "It covers every device you sign in on with this email." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ويشمل كل جهاز تسجّل الدخول فيه بهذا البريد."
+          }
+        }
+      }
+    },
+    "Next" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التالي"
+          }
+        }
+      }
+    },
+    "Page %lld of %lld" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصفحة %1$lld من %2$lld"
+          }
+        }
+      }
+    },
+    "Enter your email" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل بريدك الإلكتروني"
+          }
+        }
+      }
+    },
+    "We'll send you a 6-digit code to sign in. A new email starts a new account." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سنرسل إليك رمزًا من 6 أرقام لتسجيل الدخول. والبريد الجديد يبدأ حسابًا جديدًا."
+          }
+        }
+      }
+    },
+    "Check your email" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحقّق من بريدك الإلكتروني"
           }
         }
       }

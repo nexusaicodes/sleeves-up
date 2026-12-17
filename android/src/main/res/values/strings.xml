@@ -554,7 +554,6 @@
     <string name="language_code">en</string>
     <!-- Sync: the paid tier. Offered only when the build names a sync server. -->
     <string name="nav_sync">Sync</string>
-    <string name="sync_section">Sync</string>
     <string name="sync_row">Sync across devices</string>
     <string name="sync_email_title">Sync your record</string>
     <string name="sync_email_body">Sign in with your email to keep your record and your check-ins in step on every device you use. Your record is encrypted on this device before it leaves, and only your devices can read it.</string>

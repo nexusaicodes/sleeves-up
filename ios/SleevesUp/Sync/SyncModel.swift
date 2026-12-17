@@ -213,7 +213,10 @@ final class SyncModel {
     /// Loads what a step shows on arrival.
     private func enter(_ step: SetupStep) async {
         switch step {
-        case .purchase:
+        case .email, .purchase:
+            // The email step's introduction states the price too.
+            recoveryKey = nil
+            preview = nil
             price = await purchases.price()
         case .createKey:
             // Kept in the Keychain until confirmed, so coming back to this step shows the same key.

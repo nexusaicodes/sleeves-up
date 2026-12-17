@@ -3,15 +3,137 @@ import SwiftUI
 
 /// The Sync screen, pushed from Settings: each step of the shared setup flow in turn (email, code,
 /// purchase, recovery key, merge preview), then sync's controls once it is on. Its state is
-/// `SyncModel`'s, as Android's `SyncScreen` reads `SyncViewModel`'s.
+/// `SyncModel`'s, as Android's `SyncScreen` reads `SyncViewModel`'s. On the email step it opens on
+/// `SyncIntroView` each time; the email and code steps are full-screen pages in the naming step's
+/// rhythm, and the steps after them a list.
 struct SyncView: View {
     let model: SyncModel
 
     @State private var email = ""
     @State private var code = ""
     @State private var typedKey = ""
+    /// The introduction has been read through, for as long as this screen is open.
+    @State private var introDone = false
+    @FocusState private var fieldFocused: Bool
 
     var body: some View {
+        Group {
+            if !model.loaded {
+                Color.clear
+            } else if model.progress.step == .email && !introDone {
+                SyncIntroView(price: model.price) { introDone = true }
+            } else if onSignIn {
+                signIn
+            } else {
+                steps
+            }
+        }
+        .screenBackground()
+        .navigationTitle(Text(String(app: "Sync")))
+        .navigationBarTitleDisplayMode(.inline)
+        .disabled(model.busy)
+        .task { await model.onAppear() }
+    }
+
+    /// The email or code step is on screen, past the introduction.
+    private var onSignIn: Bool {
+        model.loaded && ((model.progress.step == .email && introDone) || model.progress.step == .code)
+    }
+
+    private var onCode: Bool { model.progress.step == .code }
+
+    /// The email or code step, as Android's `NameHabitScreen` lays out a full-screen step: the title,
+    /// 16 to the line under it, 24 to the field, the problem under the field with its line's space held,
+    /// 32 from the sides; the primary pinned 16 above the bottom inset. The field takes focus on arrival.
+    private var signIn: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                Text(onCode ? String(app: "Check your email") : String(app: "Enter your email"))
+                    .font(AppFont.headlineSmall)
+                    .foregroundStyle(Palette.ink)
+                    .multilineTextAlignment(.center)
+                Text(
+                    onCode
+                        ? String(app: "Enter the 6-digit code sent to \(model.progress.email ?? "").")
+                        : String(app: "We'll send you a 6-digit code to sign in. A new email starts a new account.")
+                )
+                .font(AppFont.bodyMedium)
+                .foregroundStyle(Palette.inkMuted)
+                .multilineTextAlignment(.center)
+                .padding(.top, Spacing.l)
+                Group {
+                    if onCode {
+                        lineField(String(app: "Code"), text: $code)
+                            .textContentType(.oneTimeCode)
+                            .keyboardType(.numberPad)
+                    } else {
+                        lineField(String(app: "Email"), text: $email)
+                            .textContentType(.emailAddress)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
+                }
+                .padding(.top, Spacing.xl)
+                Text(model.problem.map(Self.text) ?? " ")
+                    .font(AppFont.bodySmall)
+                    .foregroundStyle(Palette.vermilion)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, Spacing.xs)
+                    .accessibilityHidden(model.problem == nil)
+                if onCode {
+                    action("Use another email", style: .tertiary) {
+                        code = ""
+                        await model.changeEmail()
+                    }
+                    .padding(.top, Spacing.s)
+                }
+            }
+            .padding(.horizontal, Spacing.xxl)
+            .padding(.top, Spacing.xxl)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom) {
+            Group {
+                if onCode {
+                    Button { Task { await model.submitCode(code) } } label: {
+                        Text(String(app: "Sign in")).frame(maxWidth: .infinity)
+                    }
+                    .disabled(code.count != 6)
+                } else {
+                    Button { Task { await model.submitEmail(email) } } label: {
+                        Text(String(app: "Send code")).frame(maxWidth: .infinity)
+                    }
+                    .disabled(!email.contains("@"))
+                }
+            }
+            .buttonStyle(.primary)
+            .fullScreenActionPadding()
+        }
+        .readableWidth()
+        .onAppear { fieldFocused = true }
+        .onChange(of: model.progress.step) { fieldFocused = true }
+    }
+
+    /// The naming step's field at body size: the text centred over a rule, a hairline in `outline` at
+    /// rest, an emphasis-width ink line while focused, vermilion while a problem shows.
+    private func lineField(_ label: String, text: Binding<String>) -> some View {
+        TextField(label, text: text, prompt: Text(verbatim: label).foregroundStyle(Palette.inkMuted))
+            .font(AppFont.bodyLarge)
+            .foregroundStyle(Palette.ink)
+            .multilineTextAlignment(.center)
+            .padding(Spacing.l)
+            .focused($fieldFocused)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(model.problem != nil ? Palette.vermilion : fieldFocused ? Palette.ink : Palette.outline)
+                    .frame(height: fieldFocused || model.problem != nil ? 2 : 1)
+            }
+    }
+
+    /// The steps after sign-in, as a list.
+    private var steps: some View {
         List {
             if model.loaded {
                 Section {
@@ -25,31 +147,10 @@ struct SyncView: View {
             }
         }
         .font(AppFont.bodyMedium)
-        .screenBackground()
-        .navigationTitle(Text(String(app: "Sync")))
-        .navigationBarTitleDisplayMode(.inline)
-        .disabled(model.busy)
-        .task { await model.onAppear() }
     }
 
     @ViewBuilder private var content: some View {
         switch model.progress.step {
-        case .email:
-            heading("Sync your record")
-            body("Sign in with your email to keep your record and your check-ins in step on every device you use. Your record is encrypted on this device before it leaves, and only your devices can read it.")
-            TextField(String(app: "Email"), text: $email)
-                .textContentType(.emailAddress)
-                .keyboardType(.emailAddress)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            action("Send code", enabled: email.contains("@")) { await model.submitEmail(email) }
-        case .code:
-            translated(String(app: "Enter the 6-digit code sent to \(model.progress.email ?? "")."))
-            TextField(String(app: "Code"), text: $code)
-                .textContentType(.oneTimeCode)
-                .keyboardType(.numberPad)
-            action("Sign in", enabled: !code.isEmpty) { await model.submitCode(code) }
-            action("Use another email", style: .tertiary) { await model.changeEmail() }
         case .purchase:
             heading("Unlock Sync")
             body("One purchase, yours for good. It covers every device you sign in on with this email.")
@@ -91,9 +192,7 @@ struct SyncView: View {
             translated(String(app: "Signed in as \(model.progress.email ?? "")."))
             action("Sync now") { await model.syncNow() }
         }
-        if model.progress.step != .email {
-            action("Turn off sync", style: .tertiary) { await model.turnOff() }
-        }
+        action("Turn off sync", style: .tertiary) { await model.turnOff() }
     }
 
     private func heading(_ key: String.LocalizationValue) -> some View {

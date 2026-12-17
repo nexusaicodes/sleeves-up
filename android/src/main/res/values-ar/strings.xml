@@ -395,7 +395,6 @@
     <string name="date_month_year_pattern">MMMM yyyy</string>
     <string name="language_code">ar</string>
     <string name="nav_sync">المزامنة</string>
-    <string name="sync_section">المزامنة</string>
     <string name="sync_row">المزامنة بين الأجهزة</string>
     <string name="sync_email_title">زامن سجلك</string>
     <string name="sync_email_body">سجّل الدخول ببريدك الإلكتروني ليبقى سجلك وتسجيلات حضورك متطابقة على كل أجهزتك. يُشفَّر سجلك على هذا الجهاز قبل أن يغادره، ولا تقرؤه إلا أجهزتك.</string>

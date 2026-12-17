@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -13,7 +15,7 @@ import androidx.compose.ui.res.stringResource
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.List
 import com.adevinta.spark.icons.LockOutline
-import com.adevinta.spark.icons.Refresh
+import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.CheckInApplication
 import com.checkin.app.R
 import com.checkin.app.ui.about.AboutCard
@@ -67,6 +69,21 @@ fun SettingsScreen(
         contentPadding = screenContentPadding(innerPadding),
         verticalArrangement = Arrangement.spacedBy(Spacing.L),
     ) {
+        if (syncAvailable) {
+            item {
+                RowGroup {
+                    row {
+                        ActionRow(
+                            label = stringResource(R.string.sync_row),
+                            icon = AppIcons.ChevronEnd,
+                            contentDescription = null,
+                            leadingIcon = SparkIcon.Vector(Icons.Outlined.Devices),
+                            onClick = onOpenSync,
+                        )
+                    }
+                }
+            }
+        }
         item {
             RowGroup(label = stringResource(R.string.habits_section)) {
                 row {
@@ -82,21 +99,6 @@ fun SettingsScreen(
                         stateDescription = runningHabitName?.let { stringResource(R.string.habit_switch_locked, it) },
                         onClick = onOpenHabits,
                     )
-                }
-            }
-        }
-        if (syncAvailable) {
-            item {
-                RowGroup(label = stringResource(R.string.sync_section)) {
-                    row {
-                        ActionRow(
-                            label = stringResource(R.string.sync_row),
-                            icon = AppIcons.ChevronEnd,
-                            contentDescription = null,
-                            leadingIcon = LeboncoinIcons.Refresh,
-                            onClick = onOpenSync,
-                        )
-                    }
                 }
             }
         }

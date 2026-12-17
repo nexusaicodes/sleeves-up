@@ -89,7 +89,7 @@ final class StoreScreenshotTests: XCTestCase {
         sleep(1)
         save(app, "08-settings")
         // Locked while a session is open; seeded with none, it opens the Habits screen.
-        let habits = app.buttons.element(matching: NSPredicate(format: "label BEGINSWITH %@", arabic ? "العادات" : "Habits"))
+        let habits = app.buttons.element(matching: NSPredicate(format: "label BEGINSWITH %@", arabic ? "إدارة العادات" : "Manage habits"))
         if habits.isEnabled {
             habits.tap()
             sleep(1)
