@@ -53,6 +53,13 @@ class HabitWritesTest {
     }
 
     @Test
+    fun `a habit made or restored with none active takes the selection`() {
+        assertTrue(HabitWrites.takesSelection(selectedId = 1, activeHabits = emptyList()))
+        assertTrue(HabitWrites.takesSelection(selectedId = null, activeHabits = listOf(gym)))
+        assertFalse(HabitWrites.takesSelection(selectedId = 1, activeHabits = listOf(gym, reading)))
+    }
+
+    @Test
     fun `a habit can be archived while another one runs`() {
         assertNull(HabitWrites.archiveRefusal(2, runningHabitId = 1))
     }

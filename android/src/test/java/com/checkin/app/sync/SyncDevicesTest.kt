@@ -345,8 +345,33 @@ class SyncDevicesTest {
         assertEquals(1, b.sessionDao.sessions.size)
     }
 
+    /** The one habit a merge restores: the open session's, so no session runs on an archived habit. */
     @Test
-    fun `two devices archiving different habits apart leave one active`() = runTest {
+    fun `the open session's habit archived on another device is restored`() = runTest {
+        val a = Device("a", nine)
+        val b = Device("b", nine + hour)
+        a.turnOn()
+        b.turnOn()
+        a.checkIn()
+        a.runner.sync()
+        b.runner.sync()
+
+        b.habitDao.putSynced(Habit.SEED_ID, "Seed", archived = true)
+        b.runner.sync()
+        a.runner.sync()
+
+        for (device in listOf(a, b)) {
+            assertEquals(
+                listOf(FakeHabitDao.SEED_UUID),
+                device.habitDao.habits.filterNot {
+                    it.archived
+                }.map { it.uuid },
+            )
+        }
+    }
+
+    @Test
+    fun `two devices archiving every habit between them apart leave none active`() = runTest {
         val a = Device("a", nine)
         val b = Device("b", nine + hour)
         val second = Habit(uuid = "second", name = "Piano", archived = false, createdAt = nine, channelId = "c")
@@ -363,8 +388,9 @@ class SyncDevicesTest {
         b.runner.sync()
         a.runner.sync()
 
+        // Nothing is restored: both devices owe the setup page, as archiving the last habit does locally.
         for (device in listOf(a, b)) {
-            assertEquals(listOf("second"), device.habitDao.habits.filterNot { it.archived }.map { it.uuid })
+            assertEquals(emptyList<String>(), device.habitDao.habits.filterNot { it.archived }.map { it.uuid })
         }
     }
 

@@ -263,7 +263,8 @@ final class SyncDevicesTests: XCTestCase {
         XCTAssertEqual(try b.sessions.allSessions().count, 1)
     }
 
-    func testTwoDevicesArchivingDifferentHabitsApartLeaveOneActive() async throws {
+    /// Nothing is restored: both devices owe the setup page, as archiving the last habit does locally.
+    func testTwoDevicesArchivingEveryHabitBetweenThemApartLeaveNoneActive() async throws {
         let a = try device("a", at: nine)
         let b = try device("b", at: nine + hour)
         await a.runner.sync()
@@ -271,14 +272,17 @@ final class SyncDevicesTests: XCTestCase {
         await a.runner.sync()
         XCTAssertEqual(try a.habitUuids().count, 2)
 
+        // Both archives come after either habit was made: edits merge by each device's own clock.
+        a.nowMs = nine + 2 * hour
+        b.nowMs = nine + 2 * hour
         try a.archiveHabit(try b.habitUuid())
         try b.archiveHabit(try a.habitUuid())
         await a.runner.sync()
         await b.runner.sync()
         await a.runner.sync()
 
-        XCTAssertEqual(try a.activeHabitUuids().count, 1)
-        XCTAssertEqual(try a.activeHabitUuids(), try b.activeHabitUuids())
+        XCTAssertEqual(try a.activeHabitUuids(), [])
+        XCTAssertEqual(try b.activeHabitUuids(), [])
     }
 
     func testASessionCheckedInOfflineTakesTheLeaseOnceTheServerAnswers() async throws {

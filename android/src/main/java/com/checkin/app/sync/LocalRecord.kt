@@ -134,17 +134,15 @@ class LocalRecord(
     }
 
     /**
-     * `HabitWrites.archiveRefusal`'s rules, which a merge does not know: two devices apart may each
-     * archive a habit the other still needed. The habit with the open session is restored, and when
-     * no habit is left active, the newest is ([Habit.inSharedOrder], so every device picks the same
-     * one). The restore reads as an edit made here and syncs as one. True when it restored a habit.
+     * `HabitWrites.archiveRefusal`'s rule, which a merge does not know: a device apart may archive the
+     * habit another holds the open session on, and that habit is restored. **No other habit is ever
+     * restored here**: a merge that leaves none active owes first run's setup page on every device,
+     * as archiving the last habit does locally. The restore reads as an edit made here and syncs as
+     * one. True when it restored a habit.
      */
     private suspend fun keepArchiveRules(): Boolean {
-        val all = habits.allHabits()
-        val running = sessions.getActiveSession()?.habitId
-        val restore = all.firstOrNull { it.id == running && it.archived }
-            ?: Habit.inSharedOrder(all).lastOrNull()?.takeIf { all.none { habit -> !habit.archived } }
-            ?: return false
+        val running = sessions.getActiveSession()?.habitId ?: return false
+        val restore = habits.allHabits().firstOrNull { it.id == running && it.archived } ?: return false
         habits.putSynced(restore.id, restore.name, archived = false)
         return true
     }

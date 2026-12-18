@@ -103,14 +103,16 @@ struct SleevesUpApp: App {
                             .sheet(isPresented: $showWidgetPage, onDismiss: prompts.markWidgetPageSeen) {
                                 WidgetPageView { showWidgetPage = false }
                             }
-                            // Whatever the plan reads: the open session, today's sessions, the habits.
-                            .onChange(of: PlanInputs(store, habits, reminderSettings)) { replanReminders() }
-                            // The widget reads the habits' names and the open session.
-                            .onChange(of: WidgetInputs(store, habits), initial: true) { WidgetRedraw.ask() }
                             // A rename of the running habit reaches its Live Activity.
                             .onChange(of: habits.active.map(\.name)) { try? store.refresh() }
                         }
                     }
+                    // On the group rather than the tab view, so an archive that empties the habits, or a
+                    // habit made on the setup page, still replans and redraws while no tab is drawn.
+                    // Whatever the plan reads: the open session, today's sessions, the habits.
+                    .onChange(of: PlanInputs(store, habits, reminderSettings)) { replanReminders() }
+                    // The widget reads the habits' names and the open session.
+                    .onChange(of: WidgetInputs(store, habits), initial: true) { WidgetRedraw.ask() }
                     .task(id: store.openSession?.id) { await closeAtBoundary(store, habits, history, reports) }
                     .task { await followMidnight(store, habits, history, reports) }
                     .onChange(of: habits.selected?.id) { _, id in

@@ -131,6 +131,16 @@ class HabitRepositoryTest {
         assertTrue(habitDao.byId(Habit.SEED_ID)!!.archived)
     }
 
+    /** A habit restored after starting over does not take the screen from the one made since. */
+    @Test
+    fun `restoring the old habit after starting over keeps the new one shown`() = runTest {
+        habits.archive(Habit.SEED_ID)
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        habits.restore(Habit.SEED_ID)
+
+        assertEquals(gym.id, habits.selectedHabitIdFlow().first())
+    }
+
     /** First run's setup page is ranked off this, so it must emit with nothing active, not stay silent. */
     @Test
     fun `the selection is null with no habit active and moves to the next habit made`() =

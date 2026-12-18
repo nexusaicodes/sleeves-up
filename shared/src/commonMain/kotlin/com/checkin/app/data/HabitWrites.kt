@@ -30,12 +30,20 @@ object HabitWrites {
 
     /**
      * The selection to store once [habitId] is archived: the first active habit left when the
-     * selection was [habitId], otherwise null for leaving it as it is. Archiving the last habit
-     * leaves the stored id on it, which `HabitRules.effectiveSelection` passes over once a habit is
-     * active again.
+     * selection was [habitId], otherwise null for leaving it as it is. Archiving the last habit leaves
+     * the stored id on it, which [takesSelection] hands to the next habit made or restored.
      */
     fun selectionAfterArchive(habitId: Long, selectedId: Long?, activeHabits: List<HabitFacts>): Long? =
         if (selectedId == habitId) activeHabits.firstOrNull { it.id != habitId }?.id else null
+
+    /**
+     * Whether a habit just made or restored becomes the stored selection: when [selectedId] names
+     * none of [activeHabits], the active habits before it. That is the stored id left on the last
+     * habit archived; taking it over keeps the screen on this habit when that one is restored later,
+     * where `HabitRules.effectiveSelection` would otherwise move back to it.
+     */
+    fun takesSelection(selectedId: Long?, activeHabits: List<HabitFacts>): Boolean =
+        activeHabits.none { it.id == selectedId }
 
     /**
      * Why [habit] cannot be restored, or null when it can: its name taken by an active habit since.

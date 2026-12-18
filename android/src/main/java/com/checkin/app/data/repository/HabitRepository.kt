@@ -112,10 +112,12 @@ class HabitRepository(
 
     /**
      * Creates a habit. Its reminder time and snooze length are the caller's to store, against the
-     * returned uuid.
+     * returned uuid. It becomes the selection when the stored one names no active habit
+     * ([HabitWrites.takesSelection]).
      */
     suspend fun create(name: String): HabitEdit {
-        HabitRules.nameProblem(name, habitDao.activeHabits())?.let { return HabitEdit.Rejected(it) }
+        val active = habitDao.activeHabits()
+        HabitRules.nameProblem(name, active)?.let { return HabitEdit.Rejected(it) }
         val uuid = newUuid()
         val habit = Habit(
             uuid = uuid,
@@ -123,7 +125,9 @@ class HabitRepository(
             createdAt = timeSource.nowMillis(),
             channelId = Habit.CHANNEL_PREFIX + uuid,
         )
-        return HabitEdit.Saved(habit.copy(id = habitDao.insert(habit)))
+        val saved = habit.copy(id = habitDao.insert(habit))
+        takeSelectionIfStale(saved.id, active)
+        return HabitEdit.Saved(saved)
     }
 
     suspend fun rename(habitId: Long, name: String): HabitEdit {
@@ -151,12 +155,22 @@ class HabitRepository(
 
     /**
      * Brings [habitId] back into the switcher, under the uniqueness rule an active habit is held to:
-     * a name another active habit has since taken is refused rather than duplicated.
+     * a name another active habit has since taken is refused rather than duplicated. Like [create],
+     * it takes the selection when the stored one names no active habit.
      */
     suspend fun restore(habitId: Long): HabitEdit {
         val habit = habitDao.byId(habitId) ?: return HabitEdit.Missing
-        HabitWrites.restoreProblem(habit, habitDao.activeHabits())?.let { return HabitEdit.Rejected(it) }
+        val active = habitDao.activeHabits()
+        HabitWrites.restoreProblem(habit, active)?.let { return HabitEdit.Rejected(it) }
         habitDao.setArchived(habitId, false)
+        takeSelectionIfStale(habitId, active)
         return HabitEdit.Saved(habit.copy(archived = false))
+    }
+
+    /** Stores [habitId] as the selection when, before it became active, the stored one named none of [active]. */
+    private suspend fun takeSelectionIfStale(habitId: Long, active: List<Habit>) {
+        if (HabitWrites.takesSelection(appStateDao.selectedHabitId(), active)) {
+            appStateDao.put(AppState(selectedHabitId = habitId))
+        }
     }
 }

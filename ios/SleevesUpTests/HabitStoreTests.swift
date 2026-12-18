@@ -110,6 +110,10 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(try habits.create(name: "Reading"), .saved)
         XCTAssertEqual(habits.selected?.name, "Reading")
         XCTAssertNil(FirstRun.shared.setupKind(unnamed: habits.needingName != nil, activeCount: Int32(habits.active.count)))
+
+        // Restoring the old habit later leaves the screen on the one made since.
+        XCTAssertEqual(try habits.restore(1), .saved)
+        XCTAssertEqual(habits.selected?.name, "Reading")
     }
 
     func testArchivingTheSelectedHabitMovesTheSelectionToTheFirstLeft() throws {
