@@ -33,6 +33,8 @@ import com.adevinta.spark.components.divider.HorizontalDivider
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.tokens.dim1
 import com.checkin.app.R
+import com.checkin.app.notify.nudge.NudgeConfig
+import com.checkin.app.notify.nudge.NudgeSchedule
 import com.checkin.app.ui.components.CROSSFADE_MS
 import com.checkin.app.ui.components.ConstrainedContent
 import com.checkin.app.ui.components.DIVIDER_ALPHA
@@ -45,15 +47,19 @@ import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.components.cyclingHabitExample
 
 /**
- * The first-run naming step: a habit with no name — the record an install carried onto habits, or
- * the one every fresh install seeds — is named here, with its reminder time, before the app opens.
+ * The first-run habit setup page. With an [entry], a habit with no name — the record an install
+ * carried onto habits, or the one every fresh install seeds — is named here, with its reminder time,
+ * before the app opens. With none, every habit has been archived (`FirstRun.Setup.START_OVER`): the
+ * page says so in its own heading and creates a new habit instead.
  *
- * **No way out but naming it**, and no `BackHandler`: back leaves the app and the step is owed again,
- * exactly as with the welcome tour. The Check In button names the habit, so the app has nothing to
- * put on it until this is answered; and the record is kept whatever happens here, so the only thing
- * the step can cost is the few seconds it takes. The one other door is [offerSignIn]'s: on a fresh
- * install with sync, below a soft rule, signing in to an account brings its habits instead
- * (`JoinAccountScreen`), and the habit here takes an account habit's identity.
+ * **No way out but setting a habit up**, and no `BackHandler`: back leaves the app and the step is
+ * owed again, exactly as with the welcome tour. The Check In button names the habit, so the app has
+ * nothing to put on it until this is answered; and the record is kept whatever happens here, so the
+ * only thing the step can cost is the few seconds it takes. Below a soft rule there is at most one
+ * other door: [offerSignIn]'s on a fresh install with sync, where signing in to an account brings its
+ * habits instead (`JoinAccountScreen`) and the habit here takes an account habit's identity; or
+ * [onRestore]'s when starting over with habits archived, which opens the archived list, where
+ * restoring one opens the app.
  *
  * The time is held to the same rule as the editor's — a minute another active habit holds is refused,
  * naming it — though on a fresh install the habit being named is the only one. The snooze length is not
@@ -68,15 +74,28 @@ import com.checkin.app.ui.components.cyclingHabitExample
  * fresh fields rather than inherit the first one's typing.
  */
 @Composable
-fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel, offerSignIn: Boolean, onSignIn: () -> Unit) {
+fun NameHabitScreen(
+    entry: HabitEntry?,
+    viewModel: HabitsViewModel,
+    offerSignIn: Boolean,
+    onSignIn: () -> Unit,
+    onRestore: (() -> Unit)?,
+) {
+    // With nothing active every minute is free, so the default is the free one.
     val form = rememberHabitForm(
         initialName = "",
-        initialMinute = entry.reminderMinute,
-        initialSnoozeMinutes = entry.snoozeMinutes,
-        nameProblem = { viewModel.nameProblem(it, entry.habit.id) },
-        timeClash = { viewModel.timeClash(it, entry.habit.uuid) },
-        onSave = { name, minute, snooze, onResult -> viewModel.save(entry.habit.id, name, minute, snooze, onResult) },
+        initialMinute = entry?.reminderMinute ?: NudgeSchedule.DEFAULT_MINUTE,
+        initialSnoozeMinutes = entry?.snoozeMinutes ?: NudgeConfig.DEFAULT_SNOOZE_MINUTES,
+        nameProblem = { viewModel.nameProblem(it, entry?.habit?.id) },
+        timeClash = { viewModel.timeClash(it, entry?.habit?.uuid) },
+        onSave = { name, minute, snooze, onResult -> viewModel.save(entry?.habit?.id, name, minute, snooze, onResult) },
     )
+
+    val (titleRes, bodyRes) = if (entry == null) {
+        R.string.name_habit_start_over_title to R.string.name_habit_start_over_body
+    } else {
+        R.string.name_habit_title to R.string.name_habit_body
+    }
 
     // The examples cycle on the icon alone; the name field below stays empty until typed into.
     val example = cyclingHabitExample()
@@ -107,8 +126,8 @@ fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel, offerSignIn: 
         ) {
             FullScreenMessage(
                 icon = { HabitExampleIcon(example) },
-                title = stringResource(R.string.name_habit_title),
-                message = stringResource(R.string.name_habit_body),
+                title = stringResource(titleRes),
+                message = stringResource(bodyRes),
                 modifier = Modifier.weight(1f),
                 actions = {
                     Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
@@ -117,7 +136,10 @@ fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel, offerSignIn: 
                         style = HabitFieldsStyle.Title,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (offerSignIn) SignInInstead(onSignIn)
+                    when {
+                        offerSignIn -> OtherWayIn(stringResource(R.string.first_run_sign_in), onSignIn)
+                        onRestore != null -> OtherWayIn(stringResource(R.string.name_habit_restore), onRestore)
+                    }
                 },
             )
             // Pinned below the scrolling message, where the tour's button was a moment ago, and
@@ -127,9 +149,12 @@ fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel, offerSignIn: 
     }
 }
 
-/** A soft rule with "or" at its centre, then the quiet way in for someone who already has an account. */
+/**
+ * A soft rule with "or" at its centre, then a quiet way in other than the habit above: signing in
+ * for someone who already has an account, or bringing back an archived habit.
+ */
 @Composable
-private fun SignInInstead(onSignIn: () -> Unit) {
+private fun OtherWayIn(text: String, onClick: () -> Unit) {
     Spacer(modifier = Modifier.height(Spacing.Xl))
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         SoftRule(Modifier.weight(1f))
@@ -142,7 +167,7 @@ private fun SignInInstead(onSignIn: () -> Unit) {
         SoftRule(Modifier.weight(1f))
     }
     Spacer(modifier = Modifier.height(Spacing.S))
-    Button.Ghost(onClick = onSignIn, text = stringResource(R.string.first_run_sign_in))
+    Button.Ghost(onClick = onClick, text = text)
 }
 
 @Composable

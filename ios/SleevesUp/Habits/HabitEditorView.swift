@@ -133,7 +133,7 @@ struct HabitNameField: View {
 struct HabitEditorView: View {
 
     /// The editor's Archive button. `refusal` is the shared rule: non-nil while the habit holds
-    /// the open session or is the last active one, when a tap archives nothing and shows it instead.
+    /// the open session, when a tap archives nothing and shows it instead.
     struct Archive {
         let refusal: () -> String?
         let perform: () -> Void

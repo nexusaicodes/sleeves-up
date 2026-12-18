@@ -1,18 +1,24 @@
 import Shared
 import SwiftUI
 
-/// The first-run naming step: the seed habit is created unnamed, and this asks for its name, and the
-/// time its reminder comes around, before anything else is shown. A time another active habit holds
-/// is refused, as in the editor; the snooze length stays the default, set later in the editor.
-/// With `onSignIn` (a fresh install, in a build with sync), a soft rule and "or" below the fields lead
-/// to signing in instead, which brings an account's habits (`JoinAccountView`).
+/// The first-run habit setup step. With a `habit`, the seed created unnamed, this asks for its name,
+/// and the time its reminder comes around, before anything else is shown. With none, every habit has
+/// been archived (`FirstRun.Setup.startOver`): the page says so in its own heading and creates a new
+/// habit instead. A time another active habit holds is refused, as in the editor; the snooze length
+/// stays the default, set later in the editor. Below the fields a soft rule and "or" lead to at most
+/// one other way in: with `onSignIn` (a fresh install, in a build with sync), signing in, which brings
+/// an account's habits (`JoinAccountView`); with `onRestore`, the archived list, where restoring a
+/// habit opens the app.
 struct NameHabitView: View {
 
     let habits: HabitStore
-    let habit: HabitRow
+    /// The unnamed habit to name; nil when starting over with none active.
+    let habit: HabitRow?
     let settings: ReminderSettings
     /// Starts first run's sign-in; nil when it is not offered.
     var onSignIn: (() -> Void)?
+    /// Opens the archived list; nil when it is not offered.
+    var onRestore: (() -> Void)?
 
     @State private var name = ""
     @State private var reminderMinute = Int(NudgeSchedule.shared.DEFAULT_MINUTE)
@@ -27,7 +33,7 @@ struct NameHabitView: View {
 
     /// Another active habit already holding the chosen time, reminders-off ones included.
     private var minuteProblem: String? {
-        ReminderText.taken(minute: reminderMinute, active: habits.active, excluding: habit.uuid, settings: settings)
+        ReminderText.taken(minute: reminderMinute, active: habits.active, excluding: habit?.uuid, settings: settings)
     }
 
     /// Android's `NameHabitScreen` in the full-screen message's rhythm: the cycling habit example's
@@ -39,12 +45,14 @@ struct NameHabitView: View {
             VStack(spacing: 0) {
                 Spacer()
                 HabitExampleIcon(example: example)
-                Text("Let's begin")
+                Text(habit == nil ? String(app: "Start something new") : String(app: "Let's begin"))
                     .font(AppFont.headlineSmall)
                     .foregroundStyle(Palette.ink)
                     .multilineTextAlignment(.center)
                     .padding(.top, Spacing.xl)
-                Text("Set up a habit that you want to build.")
+                Text(habit == nil
+                    ? String(app: "Your archived habits keep their sessions. Set up a habit that you want to build.")
+                    : String(app: "Set up a habit that you want to build."))
                     .font(AppFont.bodyMedium)
                     .foregroundStyle(Palette.inkMuted)
                     .multilineTextAlignment(.center)
@@ -53,7 +61,7 @@ struct NameHabitView: View {
                     HabitNameField(
                         name: $name, saveAttempted: $saveAttempted, refused: $refused, titled: true
                     ) { typed in
-                        HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: KotlinLong(value: habit.id))
+                        HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: habitId)
                     }
                     .onSubmit(save)
                     ReminderFields(
@@ -63,7 +71,11 @@ struct NameHabitView: View {
                     if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
                 }
                 .padding(.top, Spacing.xl)
-                if let onSignIn { signInInstead(onSignIn) }
+                if let onSignIn {
+                    otherWayIn(String(app: "Already use Sleeves Up? Sign in"), onSignIn)
+                } else if let onRestore {
+                    otherWayIn(String(app: "Bring back an archived habit"), onRestore)
+                }
                 Spacer()
             }
             .padding(.horizontal, Spacing.xxl)
@@ -85,15 +97,16 @@ struct NameHabitView: View {
         }
     }
 
-    /// A soft rule with "or" at its centre, then the quiet way in for someone who already has an account.
-    private func signInInstead(_ onSignIn: @escaping () -> Void) -> some View {
+    /// A soft rule with "or" at its centre, then a quiet way in other than the habit above: signing in
+    /// for someone who already has an account, or bringing back an archived habit.
+    private func otherWayIn(_ title: String, _ action: @escaping () -> Void) -> some View {
         VStack(spacing: Spacing.s) {
             HStack(spacing: Spacing.m) {
                 rule
                 Text("or").font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
                 rule
             }
-            Button("Already use Sleeves Up? Sign in", action: onSignIn).buttonStyle(.ghost)
+            Button(title, action: action).buttonStyle(.ghost)
         }
         .padding(.top, Spacing.xl)
     }
@@ -102,18 +115,37 @@ struct NameHabitView: View {
         Rectangle().fill(Palette.outline).frame(height: 1).opacity(Opacity.divider)
     }
 
+    private var habitId: KotlinLong? { habit.map { KotlinLong(value: $0.id) } }
+
     private func save() {
         saveAttempted = true
-        let typed = HabitRules.shared.nameProblem(
-            name: name, activeHabits: habits.active, forId: KotlinLong(value: habit.id)
-        )
+        let typed = HabitRules.shared.nameProblem(name: name, activeHabits: habits.active, forId: habitId)
         guard refused == nil, typed == nil, minuteProblem == nil else { return }
+        guard let habit else { return create() }
         do {
             // The time is stored first: the rename ends the naming step, and the replan it causes
             // must already read the chosen time.
             settings.setMinute(reminderMinute, for: habit.uuid)
             switch try habits.rename(habit.id, to: name) {
             case .saved: failure = nil
+            case .rejected(let problem): refused = problem
+            case .missing: failure = HabitText.saveFailed
+            }
+        } catch {
+            failure = HabitText.saveFailed
+        }
+    }
+
+    /// Starting over: a new habit, its time stored once it exists, as the Habits screen's editor does.
+    private func create() {
+        do {
+            switch try habits.create(name: name) {
+            case .saved:
+                failure = nil
+                // Created last, so it is the newest active habit.
+                if let created = habits.active.max(by: { $0.id < $1.id }) {
+                    settings.setMinute(reminderMinute, for: created.uuid)
+                }
             case .rejected(let problem): refused = problem
             case .missing: failure = HabitText.saveFailed
             }

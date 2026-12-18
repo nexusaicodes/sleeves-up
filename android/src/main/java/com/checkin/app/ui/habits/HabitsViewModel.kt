@@ -42,7 +42,7 @@ data class HabitsUiState(
     /** Oldest first — creation order, which ranks nothing. */
     val active: List<HabitEntry> = emptyList(),
     val archived: List<Habit> = emptyList(),
-    /** The habit every screen is showing. */
+    /** The habit every screen is showing; null when no habit is active and the setup page is owed. */
     val selected: Habit? = null,
     /** The habit with the open session, which locks the switcher to it; null when none is open. */
     val running: Habit? = null,
@@ -62,11 +62,10 @@ data class HabitsUiState(
     val freeMinute: Int get() = NudgeSchedule.freeMinute(NudgeSchedule.DEFAULT_MINUTE, slots)
 
     /**
-     * Why [habitId] cannot be archived as last listed — it holds the open session, or it is the last
-     * active habit — or null when it can. The repository asks again at the write.
+     * Why [habitId] cannot be archived as last listed — it holds the open session — or null when it
+     * can. The repository asks again at the write.
      */
-    fun archiveRefusal(habitId: Long): ArchiveResult? =
-        HabitWrites.archiveRefusal(habitId, running?.id, active.map { it.habit })
+    fun archiveRefusal(habitId: Long): ArchiveResult? = HabitWrites.archiveRefusal(habitId, running?.id)
 }
 
 /** Why a save stored nothing. */
@@ -138,7 +137,7 @@ class HabitsViewModel(
     val uiState: StateFlow<HabitsUiState> = combine(
         combine(activeHabits, unnamedIsFresh, ::Pair),
         habits.archivedHabitsFlow(),
-        habits.selectedHabitFlow(activeSession = activeSession, activeHabits = activeHabits),
+        habits.selectionFlow(activeSession = activeSession, activeHabits = activeHabits),
         activeSession,
         // Re-reads every reminder setting when one changes: SharedPreferences has no flow of its own.
         reminderSettings.changes(),

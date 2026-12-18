@@ -77,13 +77,24 @@ class HabitRepository(
     fun selectedHabitFlow(
         activeSession: Flow<CheckInSession?> = sessionDao.getActiveSessionFlow(),
         activeHabits: Flow<List<Habit>> = habitDao.activeHabitsFlow(),
-    ): Flow<Habit> = combine(
+    ): Flow<Habit> = selectionFlow(activeSession, activeHabits).filterNotNull().distinctUntilChanged()
+
+    /**
+     * [selectedHabitFlow] with the empty case kept: null while no habit is active, when first run owes
+     * the setup page. **A flow that must emit with no habit active reads this one**, since
+     * [selectedHabitFlow] stays silent then; the habits state that ranks first run is built on it, and
+     * on the filtered flow it would never leave loading. `distinctUntilChanged` for the same reason.
+     */
+    fun selectionFlow(
+        activeSession: Flow<CheckInSession?> = sessionDao.getActiveSessionFlow(),
+        activeHabits: Flow<List<Habit>> = habitDao.activeHabitsFlow(),
+    ): Flow<Habit?> = combine(
         appStateDao.selectedHabitIdFlow(),
         activeSession,
         activeHabits,
     ) { stored, active, habits ->
         HabitRules.effectiveSelection(stored, active?.habitId, habits)
-    }.filterNotNull().distinctUntilChanged()
+    }.distinctUntilChanged()
 
     /** [selectedHabitFlow]'s id alone — what a screen's queries rebuild on. */
     fun selectedHabitIdFlow(): Flow<Long> = selectedHabitFlow().map { it.id }.distinctUntilChanged()
@@ -126,12 +137,12 @@ class HabitRepository(
     /**
      * Puts [habitId] away. Its sessions stay exactly as they are — archiving hides a record, it never
      * removes one — and its reminders stop because the nudge layer reads active habits only and its
-     * channel is deleted. Moves the selection off it, so the stored choice never names a habit the
-     * switcher does not list.
+     * channel is deleted. Moves the selection off it to another active habit when there is one. The
+     * last active habit may be archived too, which leaves none and owes first run's setup page.
      */
     suspend fun archive(habitId: Long): ArchiveResult {
+        HabitWrites.archiveRefusal(habitId, sessionDao.getActiveSession()?.habitId)?.let { return it }
         val active = habitDao.activeHabits()
-        HabitWrites.archiveRefusal(habitId, sessionDao.getActiveSession()?.habitId, active)?.let { return it }
         habitDao.setArchived(habitId, true)
         HabitWrites.selectionAfterArchive(habitId, appStateDao.selectedHabitId(), active)
             ?.let { appStateDao.put(AppState(selectedHabitId = it)) }

@@ -89,15 +89,27 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(habits.selected?.id, 1)
     }
 
-    func testArchiveRefusesTheRunningAndTheLastHabit() throws {
+    func testArchiveRefusesTheRunningHabit() throws {
         let (habits, sessions) = try makeStores()
-        XCTAssertEqual(try habits.archive(1), .lastActive)
-
         XCTAssertEqual(try habits.create(name: "Reading"), .saved)
         _ = try sessions.checkIn()
         try habits.reload()
         XCTAssertEqual(try habits.archive(1), .running)
         XCTAssertEqual(habits.archived.count, 0)
+    }
+
+    /// With none active, first run owes the setup page to start over, and a new habit ends it.
+    func testTheLastHabitArchivesAndANewOneBecomesTheSelection() throws {
+        let (habits, _) = try makeStores()
+        XCTAssertEqual(try habits.rename(1, to: "Gym"), .saved)
+        XCTAssertEqual(try habits.archive(1), .archived)
+        XCTAssertTrue(habits.active.isEmpty)
+        XCTAssertNil(habits.selected)
+        XCTAssertEqual(FirstRun.shared.setupKind(unnamed: habits.needingName != nil, activeCount: Int32(habits.active.count)), .startOver)
+
+        XCTAssertEqual(try habits.create(name: "Reading"), .saved)
+        XCTAssertEqual(habits.selected?.name, "Reading")
+        XCTAssertNil(FirstRun.shared.setupKind(unnamed: habits.needingName != nil, activeCount: Int32(habits.active.count)))
     }
 
     func testArchivingTheSelectedHabitMovesTheSelectionToTheFirstLeft() throws {

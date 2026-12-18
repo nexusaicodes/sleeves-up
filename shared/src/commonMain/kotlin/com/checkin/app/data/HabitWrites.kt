@@ -6,16 +6,14 @@ enum class ArchiveResult {
 
     /** The habit has the open session; check out first. */
     RUNNING,
-
-    /** The only active habit — the app always shows one, so it cannot be put away. */
-    LAST_ACTIVE,
 }
 
 /**
  * When a habit may be selected, archived or restored, decided from the rows a write reads. Each app
  * reads its own record and asks here, so both refuse the same writes: one open session across all
- * habits locks the selection to it, the running habit and the last active one cannot be archived, and
- * a restored habit is held to the uniqueness rule an active one is.
+ * habits locks the selection to it, the running habit cannot be archived, and a restored habit is held
+ * to the uniqueness rule an active one is. Archiving the last active habit is allowed: with none
+ * active, first run owes the habit setup page again (`FirstRun.setupKind`).
  *
  * Every `activeHabits` is the active habits in creation order (`id` ascending), which is the order
  * the switcher lists them in and decides which habit an archive moves the selection to.
@@ -27,15 +25,14 @@ object HabitWrites {
         target != null && !target.archived && (runningHabitId == null || runningHabitId == target.id)
 
     /** Why [habitId] cannot be archived, or null when it can. */
-    fun archiveRefusal(habitId: Long, runningHabitId: Long?, activeHabits: List<HabitFacts>): ArchiveResult? = when {
-        runningHabitId == habitId -> ArchiveResult.RUNNING
-        activeHabits.none { it.id != habitId } -> ArchiveResult.LAST_ACTIVE
-        else -> null
-    }
+    fun archiveRefusal(habitId: Long, runningHabitId: Long?): ArchiveResult? =
+        if (runningHabitId == habitId) ArchiveResult.RUNNING else null
 
     /**
      * The selection to store once [habitId] is archived: the first active habit left when the
-     * selection was [habitId], otherwise null for leaving it as it is.
+     * selection was [habitId], otherwise null for leaving it as it is. Archiving the last habit
+     * leaves the stored id on it, which `HabitRules.effectiveSelection` passes over once a habit is
+     * active again.
      */
     fun selectionAfterArchive(habitId: Long, selectedId: Long?, activeHabits: List<HabitFacts>): Long? =
         if (selectedId == habitId) activeHabits.firstOrNull { it.id != habitId }?.id else null

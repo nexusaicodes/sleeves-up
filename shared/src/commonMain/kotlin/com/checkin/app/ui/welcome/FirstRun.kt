@@ -9,7 +9,8 @@ package com.checkin.app.ui.welcome
  * before the permission dialog rather than behind it — the ordering is the reason the welcome
  * exists, and left to which branch is written first it would be a rule no test can see. Naming a
  * habit comes between the two, so neither a fresh install (the tour names nothing) nor one updated
- * onto habits ever reaches the app with a habit it cannot name. Joining an account, begun from the
+ * onto habits ever reaches the app with a habit it cannot name. The same step is owed whenever no
+ * habit is active, after the last one is archived, so the app never opens with nothing to show. Joining an account, begun from the
  * naming page's sign-in, outranks naming: the account's record arrives before anything else opens.
  */
 object FirstRun {
@@ -20,44 +21,59 @@ object FirstRun {
      */
     enum class Step { WELCOME, PENDING, JOIN_ACCOUNT, NAME_HABIT, ASK_NOTIFICATIONS, NONE }
 
+    /**
+     * What the habit setup page does: [NAME_SEED] names the unnamed habit a fresh or migrated install
+     * holds; [START_OVER] creates a habit, or restores an archived one, when none is active.
+     */
+    enum class Setup { NAME_SEED, START_OVER }
+
     /** How the welcome ended. */
     enum class Exit { FINISHED, SKIPPED }
 
     /**
-     * [habitNeedsName] is null until the database has answered — it is a fact about the record, read
-     * from the habits table rather than from `prompt_prefs`, so an install that passed the tour on
-     * an earlier build is still asked exactly once, and a restore that brings the prefs back without
-     * the record cannot mark the question answered.
+     * [habitOwed] is null until the database has answered, and otherwise whether [setupKind] owes the
+     * setup page. It is a fact about the record, read from the habits table rather than from
+     * `prompt_prefs`, so an install that passed the tour on an earlier build is still asked exactly
+     * once, and a restore that brings the prefs back without the record cannot mark the question
+     * answered.
      *
      * [joiningAccount] is whether a sign-in begun from the naming page is still under way, read from
      * sync's own database (null until it answers; false in a build without sync). Once set, the join
      * stays owed across launches until the account's record has arrived or the user backs out
      * before the download.
      */
-    fun step(
-        seenWelcome: Boolean,
-        habitNeedsName: Boolean?,
-        askedNotifications: Boolean,
-        joiningAccount: Boolean?,
-    ): Step = when {
-        // Ahead of the notifications test, so an install updated from a build without the welcome —
-        // already carrying `notifications_asked` while `welcome_seen` defaults false — sees the
-        // welcome once rather than never. Reading that flag as "an update, skip it" instead couples
-        // the two: anything that came to set it earlier would disable the welcome for everyone,
-        // with nothing failing.
-        !seenWelcome -> Step.WELCOME
-        joiningAccount == null -> Step.PENDING
-        // Ahead of naming: the habit being named is the one the account's record replaces, and the
-        // app opens only once that record is here.
-        joiningAccount -> Step.JOIN_ACCOUNT
-        // Never guessed: drawing the app and then replacing it with the naming step would flash a
-        // Check In button with no habit to name, and guessing "named" would let the gate open first.
-        habitNeedsName == null -> Step.PENDING
-        // Ahead of the dialog for the welcome's reason, and of the app because the Check In button
-        // names the habit. The tour names nothing, so every fresh install comes here next.
-        habitNeedsName -> Step.NAME_HABIT
-        !askedNotifications -> Step.ASK_NOTIFICATIONS
-        else -> Step.NONE
+    fun step(seenWelcome: Boolean, habitOwed: Boolean?, askedNotifications: Boolean, joiningAccount: Boolean?): Step =
+        when {
+            // Ahead of the notifications test, so an install updated from a build without the welcome —
+            // already carrying `notifications_asked` while `welcome_seen` defaults false — sees the
+            // welcome once rather than never. Reading that flag as "an update, skip it" instead couples
+            // the two: anything that came to set it earlier would disable the welcome for everyone,
+            // with nothing failing.
+            !seenWelcome -> Step.WELCOME
+            joiningAccount == null -> Step.PENDING
+            // Ahead of naming: the habit being named is the one the account's record replaces, and the
+            // app opens only once that record is here.
+            joiningAccount -> Step.JOIN_ACCOUNT
+            // Never guessed: drawing the app and then replacing it with the naming step would flash a
+            // Check In button with no habit to name, and guessing "named" would let the gate open first.
+            habitOwed == null -> Step.PENDING
+            // Ahead of the dialog for the welcome's reason, and of the app because the Check In button
+            // names the habit. The tour names nothing, so every fresh install comes here next, and a
+            // record with no active habit comes back here.
+            habitOwed -> Step.NAME_HABIT
+            !askedNotifications -> Step.ASK_NOTIFICATIONS
+            else -> Step.NONE
+        }
+
+    /**
+     * Which setup page the record owes, or null when it owes none. [unnamed] is whether an active
+     * habit has no name; [activeCount] is how many habits are active. A record with an unnamed habit
+     * always has one active, so the two never both hold.
+     */
+    fun setupKind(unnamed: Boolean, activeCount: Int): Setup? = when {
+        unnamed -> Setup.NAME_SEED
+        activeCount == 0 -> Setup.START_OVER
+        else -> null
     }
 
     /**

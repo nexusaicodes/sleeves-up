@@ -134,7 +134,7 @@ final class HabitStore {
             let active = try Self.active(db)
             let running = try Self.runningHabitId(db)
             if let refusal = HabitWrites.shared.archiveRefusal(
-                habitId: habitId, runningHabitId: running.map { KotlinLong(value: $0) }, activeHabits: active
+                habitId: habitId, runningHabitId: running.map { KotlinLong(value: $0) }
             ) {
                 return refusal
             }

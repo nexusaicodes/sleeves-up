@@ -23,10 +23,14 @@ import com.checkin.app.notify.notificationsNeedRuntimeGrant
 import com.checkin.app.platform.SeenPrompts
 import com.checkin.app.ui.checkin.CheckOutCelebration
 import com.checkin.app.ui.checkin.CheckOutSignal
+import com.checkin.app.ui.components.ConstrainedContent
+import com.checkin.app.ui.habits.ArchivedHabitsScreen
 import com.checkin.app.ui.habits.HabitPickerScreen
 import com.checkin.app.ui.habits.HabitsViewModel
 import com.checkin.app.ui.habits.NameHabitScreen
 import com.checkin.app.ui.navigation.AppNavScaffold
+import com.checkin.app.ui.navigation.Screen
+import com.checkin.app.ui.navigation.StandaloneDetail
 import com.checkin.app.ui.presence.PresenceCheckSignal
 import com.checkin.app.ui.presence.PresenceCheckSignal.Reason
 import com.checkin.app.ui.presence.PresenceGate
@@ -43,7 +47,8 @@ import com.checkin.app.ui.welcome.rememberWidgetPage
 /**
  * The seven surfaces that can occupy the whole window, in the order they outrank each other: the
  * first-run welcome, an account join begun from the naming step (held until the account's record
- * arrives), the naming step for a habit with no name, the habit picker (the widget's first
+ * arrives), the habit setup step for a habit with no name or a record with no habit active (with
+ * the archived list it can open standing in its place), the habit picker (the widget's first
  * stage), the presence gate, the widget page, then the app — with the celebration over whichever is
  * showing.
  *
@@ -92,9 +97,13 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
     // resolves the notification ask too, which the step below has to see on the same frame.
     var seenWelcome by rememberSaveable { mutableStateOf(settings.hasSeenWelcome()) }
     var askedNotifications by rememberSaveable { mutableStateOf(settings.hasAskedNotifications()) }
+    val setup = FirstRun.setupKind(unnamed = habits.needingName != null, activeCount = habits.active.size)
+    // The archived list opened from the setup page; dropped once the page is no longer owed.
+    var showingArchived by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(setup) { if (setup != FirstRun.Setup.START_OVER) showingArchived = false }
     val step = FirstRun.step(
         seenWelcome = seenWelcome,
-        habitNeedsName = if (habits.loading) null else habits.needingName != null,
+        habitOwed = if (habits.loading) null else setup != null,
         askedNotifications = askedNotifications,
         joiningAccount = if (syncViewModel == null) false else joining,
     )
@@ -140,15 +149,37 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
         // Back is the screen's own: before the download it returns to naming, and during it leaves the app.
         step == FirstRun.Step.JOIN_ACCOUNT -> syncViewModel?.let { JoinAccountScreen(it) }
 
-        step == FirstRun.Step.NAME_HABIT -> habits.needingName?.let { entry ->
+        // The archived list stands in the setup page's place, back and an emptied list returning to
+        // it; restoring a habit leaves the step, and the app opens on that habit.
+        step == FirstRun.Step.NAME_HABIT && showingArchived && setup == FirstRun.Setup.START_OVER -> {
+            BackHandler { showingArchived = false }
+            StandaloneDetail(
+                screen = Screen.HabitsArchived,
+                habitsViewModel = habitsViewModel,
+                onBack = { showingArchived = false },
+            ) { innerPadding ->
+                ConstrainedContent {
+                    ArchivedHabitsScreen(
+                        innerPadding = innerPadding,
+                        viewModel = habitsViewModel,
+                        onEmpty = { showingArchived = false },
+                    )
+                }
+            }
+        }
+
+        step == FirstRun.Step.NAME_HABIT -> {
             // No BackHandler, for the welcome's reason: there is nothing behind this to return to.
-            // Keyed so a second unnamed habit would get fresh fields rather than this one's typing.
-            key(entry.habit.id) {
+            // Keyed so a second unnamed habit, or starting over after naming, gets fresh fields
+            // rather than the last page's typing.
+            val entry = habits.needingName
+            key(entry?.habit?.id) {
                 NameHabitScreen(
                     entry = entry,
                     viewModel = habitsViewModel,
-                    offerSignIn = syncViewModel != null && habits.needingNameIsFresh,
+                    offerSignIn = entry != null && syncViewModel != null && habits.needingNameIsFresh,
                     onSignIn = { syncViewModel?.startJoin() },
+                    onRestore = { showingArchived = true }.takeIf { entry == null && habits.archived.isNotEmpty() },
                 )
             }
         }
