@@ -124,7 +124,7 @@ erDiagram
 ```
 
 - A `synced_*` row is the server's last copy of one uuid. A record row with no copy here is owed a push.
-- `sync_meta` keys: `device_id`, `cursor`, `setup_step`, `setup_email`, `setup_account_has_record`, `account_id`, `leased_session`. Unlike Android, the secrets are not rows: `token`, `record_key` and `pending_record_key` are Keychain items (`SyncSecrets`), this device only.
+- `sync_meta` keys: `device_id`, `cursor`, `setup_step`, `setup_email`, `setup_account_has_record`, `account_id`, `leased_session`. Unlike Android, the secret is not a row: `token` is a Keychain item (`SyncSecrets`), this device only.
 - Signing out empties `sync.sqlite` but for `device_id`, and removes all three secrets. A `sync.sqlite` with no `device_id` (a fresh install: the Keychain outlives a deletion) removes all three secrets.
 
 ## All three databases
@@ -239,7 +239,7 @@ flowchart LR
         RP[ReminderSettings<br/>minute, snooze, on/off]
         ZP[SessionZones<br/>open session's zone]
     end
-    KC["Keychain (SyncSecrets)<br/>token, record key, pending key"]
+    KC["Keychain (SyncSecrets)<br/>sign-in token"]
 
     UI["Views / models"] --> SST["SessionStore"] & HS["HabitStore"] & RD["HistoryStore / ReportsStore"]
     SST -->|"asks first"| SYS["SyncSessions<br/>(lease, check-out route)"]
@@ -252,7 +252,7 @@ flowchart LR
     HR -. reads .-> S & H & RP
 
     SYS --> SR["SyncRunner"]
-    SR <-->|"pull / push<br/>sealed batches"| API["HTTPSyncAPI → server"]
+    SR <-->|"pull / push<br/>record batches"| API["HTTPSyncAPI → server"]
     SR --> LREC["LocalRecord"]
     LREC -. "read: record + zones<br/>+ reminder settings" .-> S & H & RP & ZP
     LREC -- "apply merge" --> SST

@@ -7,7 +7,6 @@ import kotlinx.coroutines.coroutineScope
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.Base64
 
 /**
  * [SyncApi] over HTTPS, with the platform's own `HttpURLConnection` so no HTTP library ships. The
@@ -40,11 +39,11 @@ class HttpSyncApi(private val baseUrl: String) : SyncApi {
     override suspend fun pull(token: String, after: Long) =
         call("GET", "/v1/batches?after=$after", token = token) { SyncWire.decode<SyncWire.BatchesReply>(it) }
 
-    override suspend fun push(token: String, sealed: ByteArray) = call(
+    override suspend fun push(token: String, record: String) = call(
         "POST",
         "/v1/batches",
         token = token,
-        body = SyncWire.encode(SyncWire.PushRequest(Base64.getEncoder().encodeToString(sealed))),
+        body = SyncWire.encode(SyncWire.PushRequest(record)),
     ) { SyncWire.decode<SyncWire.PushReply>(it)?.seq }
 
     override suspend fun acquireLease(token: String, lease: SessionLease, replacing: String?) = call(

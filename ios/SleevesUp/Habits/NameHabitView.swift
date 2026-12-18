@@ -4,11 +4,15 @@ import SwiftUI
 /// The first-run naming step: the seed habit is created unnamed, and this asks for its name, and the
 /// time its reminder comes around, before anything else is shown. A time another active habit holds
 /// is refused, as in the editor; the snooze length stays the default, set later in the editor.
+/// With `onSignIn` (a fresh install, in a build with sync), a soft rule and "or" below the fields lead
+/// to signing in instead, which brings an account's habits (`JoinAccountView`).
 struct NameHabitView: View {
 
     let habits: HabitStore
     let habit: HabitRow
     let settings: ReminderSettings
+    /// Starts first run's sign-in; nil when it is not offered.
+    var onSignIn: (() -> Void)?
 
     @State private var name = ""
     @State private var reminderMinute = Int(NudgeSchedule.shared.DEFAULT_MINUTE)
@@ -59,6 +63,7 @@ struct NameHabitView: View {
                     if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
                 }
                 .padding(.top, Spacing.xl)
+                if let onSignIn { signInInstead(onSignIn) }
                 Spacer()
             }
             .padding(.horizontal, Spacing.xxl)
@@ -78,6 +83,23 @@ struct NameHabitView: View {
             guard entrance == 0 else { return }
             withAnimation(reduceMotion ? nil : .crossfade) { entrance = 1 }
         }
+    }
+
+    /// A soft rule with "or" at its centre, then the quiet way in for someone who already has an account.
+    private func signInInstead(_ onSignIn: @escaping () -> Void) -> some View {
+        VStack(spacing: Spacing.s) {
+            HStack(spacing: Spacing.m) {
+                rule
+                Text("or").font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
+                rule
+            }
+            Button("Already use Sleeves Up? Sign in", action: onSignIn).buttonStyle(.ghost)
+        }
+        .padding(.top, Spacing.xl)
+    }
+
+    private var rule: some View {
+        Rectangle().fill(Palette.outline).frame(height: 1).opacity(Opacity.divider)
     }
 
     private func save() {

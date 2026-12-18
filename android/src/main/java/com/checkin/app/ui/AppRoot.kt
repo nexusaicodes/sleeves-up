@@ -31,6 +31,8 @@ import com.checkin.app.ui.presence.PresenceCheckSignal
 import com.checkin.app.ui.presence.PresenceCheckSignal.Reason
 import com.checkin.app.ui.presence.PresenceGate
 import com.checkin.app.ui.presence.gateTitle
+import com.checkin.app.ui.sync.JoinAccountScreen
+import com.checkin.app.ui.sync.SyncViewModel
 import com.checkin.app.ui.update.ForfeitUpdateCheck
 import com.checkin.app.ui.update.UpdateCheckTurn
 import com.checkin.app.ui.welcome.FirstRun
@@ -39,8 +41,9 @@ import com.checkin.app.ui.welcome.WidgetPageScreen
 import com.checkin.app.ui.welcome.rememberWidgetPage
 
 /**
- * The six surfaces that can occupy the whole window, in the order they outrank each other: the
- * first-run welcome, the naming step for a habit with no name, the habit picker (the widget's first
+ * The seven surfaces that can occupy the whole window, in the order they outrank each other: the
+ * first-run welcome, an account join begun from the naming step (held until the account's record
+ * arrives), the naming step for a habit with no name, the habit picker (the widget's first
  * stage), the presence gate, the widget page, then the app — with the celebration over whichever is
  * showing.
  *
@@ -78,6 +81,11 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
     // habits from the same instance, so a habit named there is the one the switcher then shows.
     val habitsViewModel: HabitsViewModel = viewModel(factory = HabitsViewModel.Factory)
     val habits by habitsViewModel.uiState.collectAsStateWithLifecycle()
+    // Activity-scoped too, and only in a build that names a sync server: first run's sign-in holds
+    // the app on its join until the account's record has arrived, across launches.
+    val syncViewModel: SyncViewModel? =
+        if (container.syncAvailable) viewModel(factory = SyncViewModel.Factory) else null
+    val joining = syncViewModel?.uiState?.collectAsStateWithLifecycle()?.value?.joining
 
     // Both mirrored so ending the welcome recomposes: SeenPrompts is a synchronous prefs read
     // with no Flow behind it, so the writes alone would leave the tour on screen — and a skip
@@ -88,6 +96,7 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
         seenWelcome = seenWelcome,
         habitNeedsName = if (habits.loading) null else habits.needingName != null,
         askedNotifications = askedNotifications,
+        joiningAccount = if (syncViewModel == null) false else joining,
     )
 
     val widgetPage = rememberWidgetPage(container, step, completed)
@@ -128,10 +137,20 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
         // drawn and then replaced by the naming step, or the gate opened ahead of it.
         step == FirstRun.Step.PENDING -> Unit
 
+        // Back is the screen's own: before the download it returns to naming, and during it leaves the app.
+        step == FirstRun.Step.JOIN_ACCOUNT -> syncViewModel?.let { JoinAccountScreen(it) }
+
         step == FirstRun.Step.NAME_HABIT -> habits.needingName?.let { entry ->
             // No BackHandler, for the welcome's reason: there is nothing behind this to return to.
             // Keyed so a second unnamed habit would get fresh fields rather than this one's typing.
-            key(entry.habit.id) { NameHabitScreen(entry = entry, viewModel = habitsViewModel) }
+            key(entry.habit.id) {
+                NameHabitScreen(
+                    entry = entry,
+                    viewModel = habitsViewModel,
+                    offerSignIn = syncViewModel != null && habits.needingNameIsFresh,
+                    onSignIn = { syncViewModel?.startJoin() },
+                )
+            }
         }
 
         // A tap (a nudge, the widget, a pick) still deciding what it opens draws nothing, for the

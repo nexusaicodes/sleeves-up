@@ -19,7 +19,7 @@ final class SyncSessionsTests: XCTestCase {
 
     private func rig(on: Bool = true) throws -> (SyncDevice, SyncSessions) {
         let device = try SyncDevice("b", server: server, nowMs: nine)
-        if on { try device.turnOn(key: RecordCipher.newKey()) }
+        if on { try device.turnOn() }
         let sync = SyncSessions(
             api: server, store: device.store, runner: device.runner, sessions: device.sessions,
             now: { [unowned device] in Clock.date(ms: device.nowMs) }, zone: { [unowned device] in device.zone },

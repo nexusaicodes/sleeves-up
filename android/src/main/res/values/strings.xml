@@ -435,6 +435,14 @@
     <!-- The naming step's name field while it is empty. -->
     <string name="name_habit_placeholder">Name your habit</string>
     <string name="name_habit_continue">Continue</string>
+    <!-- First run's sign-in, below the naming fields, for someone installing on another device. -->
+    <string name="first_run_or">or</string>
+    <string name="first_run_sign_in">Already use Sleeves Up? Sign in</string>
+    <!-- First run's sign-in: the account's record downloading before the app opens. -->
+    <string name="join_download_title">Getting your habits</string>
+    <string name="join_download_body">Bringing your record to this device.</string>
+    <string name="join_retry">Try again</string>
+    <string name="join_back">Back</string>
     <!-- The picker the home-screen widget opens when there is more than one habit: names only, and a
          pick goes straight on to the presence gate. A line, so sentence case. -->
     <string name="habit_picker_title">Check in to…</string>
@@ -554,10 +562,9 @@
     <string name="language_code">en</string>
     <!-- Sync: the paid tier. Offered only when the build names a sync server. -->
     <string name="nav_sync">Sync</string>
-    <string name="sync_section">Sync</string>
     <string name="sync_row">Sync across devices</string>
     <string name="sync_email_title">Sync your record</string>
-    <string name="sync_email_body">Sign in with your email to keep your record and your check-ins in step on every device you use. Your record is encrypted on this device before it leaves, and only your devices can read it.</string>
+    <string name="sync_email_body">Sign in with your email to keep your record and your check-ins in step on every device you use.</string>
     <string name="sync_email_label">Email</string>
     <string name="sync_send_code">Send code</string>
     <string name="sync_code_body">Enter the 6-digit code sent to %1$s.</string>
@@ -570,13 +577,6 @@
     <string name="sync_buy_unpriced">Buy</string>
     <string name="sync_restore">Restore purchase</string>
     <string name="sync_pending">Your payment is pending. Sync unlocks once it goes through.</string>
-    <string name="sync_key_title">Your Recovery Key</string>
-    <string name="sync_key_body">Save this key somewhere safe. You need it to turn on sync on another device, and without it nobody can open your synced record, not even us.</string>
-    <string name="sync_key_saved">I\'ve saved it</string>
-    <string name="sync_enter_key_title">Enter Your Recovery Key</string>
-    <string name="sync_enter_key_body">Type the recovery key you saved when you first turned on sync.</string>
-    <string name="sync_enter_key_label">Recovery key</string>
-    <string name="sync_continue">Continue</string>
     <string name="sync_preview_title">Merge Records</string>
     <string name="sync_preview_body">Your account adds %1$s and %2$s to this device. Nothing here is removed.</string>
     <plurals name="sync_preview_sessions">
@@ -595,8 +595,6 @@
     <string name="sync_problem_unreachable">Can\'t reach sync. Check your connection and try again.</string>
     <string name="sync_problem_bad_code">That code isn\'t right.</string>
     <string name="sync_problem_code_expired">That code has expired. Send a new one.</string>
-    <string name="sync_problem_bad_key">That isn\'t a recovery key. It has 52 letters and digits.</string>
-    <string name="sync_problem_wrong_key">That key doesn\'t open this account\'s record.</string>
     <string name="sync_problem_not_paid">No purchase found for this account.</string>
     <string name="sync_problem_purchase_failed">The purchase didn\'t go through.</string>
     <string name="sync_problem_update_needed">Another device uses a newer version. Update the app to keep syncing.</string>

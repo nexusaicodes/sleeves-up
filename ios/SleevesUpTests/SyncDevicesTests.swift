@@ -11,16 +11,14 @@ final class SyncDevicesTests: XCTestCase {
     private let nine: Int64 = 1_781_514_000_000
     private let hour: Int64 = 3_600_000
     private var server: FakeSyncServer!
-    private var key: Data!
 
     override func setUp() async throws {
         server = FakeSyncServer()
-        key = RecordCipher.newKey()
     }
 
     private func device(_ name: String, at nowMs: Int64, zone: String = "UTC") throws -> SyncDevice {
         let device = try SyncDevice(name, server: server, nowMs: nowMs, zone: TimeZone(identifier: zone)!)
-        try device.turnOn(key: key)
+        try device.turnOn()
         return device
     }
 
@@ -42,14 +40,39 @@ final class SyncDevicesTests: XCTestCase {
         XCTAssertEqual(try b.store.synced().sessions.first { $0.uuid == s.uuid }?.startedOn, a.deviceId)
     }
 
-    func testTheServerHoldsOnlyCiphertext() async throws {
+    func testTheServerHoldsTheRecordAsTheCodecWroteIt() async throws {
         let a = try device("a", at: nine)
         try a.renameHabit("Morning run")
         await a.runner.sync()
 
-        let stored = server.batches.map { String(decoding: $0, as: UTF8.self) }.joined()
-        XCTAssertFalse(stored.contains("Morning run"))
-        XCTAssertFalse(stored.contains(try a.habitUuid()))
+        let stored = server.batches.compactMap { SyncCodec.shared.decode(text: $0) as? SyncCodecDecodedRecord }
+        XCTAssertEqual(stored.count, server.batches.count)
+        let habit = try XCTUnwrap(stored.flatMap(\.record.habits).first)
+        XCTAssertEqual(habit.name, "Morning run")
+        XCTAssertEqual(habit.uuid, try a.habitUuid())
+    }
+
+    func testAFirstDeviceThatFindsARecordOnceItHasPaidMergesIntoIt() async throws {
+        let b = try SyncDevice("b", server: server, nowMs: nine)
+        b.store.setToken(FakeSyncServer.token)
+        let signedIn = SyncSetup.shared.next(
+            progress: SetupProgress(step: .code, email: "a@b.c", accountHasRecord: false),
+            event: SetupEventSignedIn(entitled: false, accountHasRecord: false)
+        )
+        XCTAssertEqual(signedIn.step, .purchase)
+        let before = await b.runner.accountHasRecord()
+        XCTAssertEqual(before, false)
+        // While b pays, a sets up and pushes the account's first record.
+        let a = try device("a", at: nine)
+        _ = try a.checkIn()
+        await a.runner.sync()
+
+        let asked = await b.runner.accountHasRecord()
+        let found = try XCTUnwrap(asked)
+
+        XCTAssertTrue(found)
+        let next = SyncSetup.shared.next(progress: signedIn, event: SetupEventEntitled(accountHasRecord: found))
+        XCTAssertEqual(next.step, .mergePreview)
     }
 
     func testAnOpenSessionArrivesOpenInItsOwnZone() async throws {
@@ -178,20 +201,6 @@ final class SyncDevicesTests: XCTestCase {
         XCTAssertEqual(a.applied.count, appliedBefore, "nothing written, so nothing to follow up")
     }
 
-    func testAKeyThatOpensNoneOfTheRecordIsRefused() async throws {
-        let a = try device("a", at: nine)
-        await a.runner.sync()
-        let b = try SyncDevice("b", server: server, nowMs: nine)
-        try b.turnOn(key: RecordCipher.newKey())
-
-        let round = await b.runner.sync()
-        XCTAssertEqual(round, .wrongKey)
-        let opens = await b.runner.keyOpensRecord(RecordCipher.newKey())
-        XCTAssertEqual(opens, false)
-        let opens2 = await b.runner.keyOpensRecord(key)
-        XCTAssertEqual(opens2, true)
-    }
-
     func testARecordOverManyPagesIsPulledWhole() async throws {
         server.pageSize = 1
         let a = try device("a", at: nine)
@@ -210,11 +219,10 @@ final class SyncDevicesTests: XCTestCase {
     func testSyncIsOffUntilSetupFinishesAndAnUnreachableServerChangesNothingHere() async throws {
         let a = try SyncDevice("a", server: server, nowMs: nine)
         a.store.setToken(FakeSyncServer.token)
-        a.store.setRecordKey(key)
         let round = await a.runner.sync()
         XCTAssertEqual(round, .off)
 
-        try a.turnOn(key: key)
+        try a.turnOn()
         server.reachable = false
         _ = try a.checkIn()
         let round2 = await a.runner.sync()
@@ -242,17 +250,17 @@ final class SyncDevicesTests: XCTestCase {
         XCTAssertEqual(try b.habitName(habit), "Piano")
     }
 
-    func testABatchSealedUnderAnotherKeyStopsTheRound() async throws {
+    func testABatchThatIsNotARecordIsSkippedAndTheRestStillArrives() async throws {
         let a = try device("a", at: nine)
+        server.batches.append("not a record")
         _ = try a.checkIn()
-        await a.runner.sync()
-        // A second device that set up at the same time, with a key of its own.
-        server.batches.append(try RecordCipher.seal(Data("{}".utf8), key: RecordCipher.newKey()))
+        let round = await a.runner.sync()
+        XCTAssertEqual(round, .synced)
 
         let b = try device("b", at: nine)
-        let round = await b.runner.sync()
-        XCTAssertEqual(round, .wrongKey)
-        XCTAssertTrue(try b.sessions.allSessions().isEmpty)
+        let round2 = await b.runner.sync()
+        XCTAssertEqual(round2, .synced)
+        XCTAssertEqual(try b.sessions.allSessions().count, 1)
     }
 
     func testTwoDevicesArchivingDifferentHabitsApartLeaveOneActive() async throws {
@@ -319,8 +327,9 @@ final class SyncDevicesTests: XCTestCase {
         let round = await a.runner.sync()
         XCTAssertEqual(round, .synced)
         XCTAssertGreaterThan(server.batches.count, 1)
-        // Sealing adds a 12-byte nonce and a 16-byte tag.
-        XCTAssertTrue(server.batches.allSatisfy { $0.count <= Int(SyncCodec.shared.MAX_BATCH_BYTES) + 28 })
+        XCTAssertTrue(server.batches.allSatisfy {
+            SyncCodec.shared.escapedSize(text: $0) <= Int(SyncCodec.shared.MAX_BATCH_BYTES)
+        })
 
         let b = try device("b", at: nine)
         await b.runner.sync()

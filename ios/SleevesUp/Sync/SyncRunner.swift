@@ -1,7 +1,7 @@
 import Foundation
 import Shared
 
-/// One round of sync, as Android's `SyncRunner`: pull every batch past the cursor, open and merge
+/// One round of sync, as Android's `SyncRunner`: pull every batch past the cursor, decode and merge
 /// them with what the server already held for this device, write the merge here, then push what
 /// changed here as one batch.
 ///
@@ -11,7 +11,7 @@ import Shared
 @MainActor
 final class SyncRunner {
     enum Outcome: Equatable {
-        /// Sync is off: not signed in, or no record key.
+        /// Sync is off: setup unfinished, or not signed in.
         case off
         case synced
         case unreachable
@@ -19,8 +19,6 @@ final class SyncRunner {
         case signedOut
         /// Another device wrote a record format this build cannot read.
         case updateNeeded
-        /// The record key does not open every one of the account's batches.
-        case wrongKey
     }
 
     /// What the account's record holds that this device does not, before it is merged in.
@@ -80,8 +78,8 @@ final class SyncRunner {
     }
 
     private func adoptSeed() async -> Outcome {
-        guard let token = store.token, let key = store.recordKey else { return .off }
-        switch await pull(token: token, key: key, from: 0) {
+        guard let token = store.token else { return .off }
+        switch await pull(token: token, from: 0) {
         case let .stopped(outcome): return outcome
         case let .done(record, _):
             do {
@@ -98,10 +96,10 @@ final class SyncRunner {
 
     private func round() async -> Outcome {
         do {
-            guard try store.isOn(), let token = store.token, let key = store.recordKey else { return .off }
+            guard try store.isOn(), let token = store.token else { return .off }
             let deviceId = try store.deviceId()
             let pulled: (record: SyncRecord, cursor: Int64)
-            switch await pull(token: token, key: key, from: try store.cursor()) {
+            switch await pull(token: token, from: try store.cursor()) {
             case let .done(record, cursor): pulled = (record, cursor)
             case let .stopped(outcome): return outcome
             }
@@ -117,8 +115,7 @@ final class SyncRunner {
             // lands, so a round cut short resumes after the last one.
             let outgoing = SyncRows.shared.changedSince(serverKnown: serverKnown, merged: merged)
             for batch in SyncCodec.shared.batches(record: outgoing) {
-                let sealed = try RecordCipher.seal(Data(SyncCodec.shared.encode(record: batch).utf8), key: key)
-                switch await api.push(token: token, sealed: sealed) {
+                switch await api.push(token: token, record: SyncCodec.shared.encode(record: batch)) {
                 case .ok: try store.saveSynced(batch, cursor: pulled.cursor)
                 case .unreachable: return .unreachable
                 case let .refused(error): return Self.refusal(error)
@@ -156,9 +153,9 @@ final class SyncRunner {
     /// Whether the server already holds `close`, for a `pushNow` whose answer never came: the push
     /// may have landed all the same. False when it does not, or cannot be asked.
     func serverHolds(_ close: SyncSession) async -> Bool {
-        guard (try? store.isOn()) == true, let token = store.token, let key = store.recordKey,
+        guard (try? store.isOn()) == true, let token = store.token,
               let cursor = try? store.cursor(),
-              case let .done(record, _) = await pull(token: token, key: key, from: cursor)
+              case let .done(record, _) = await pull(token: token, from: cursor)
         else { return false }
         return record.sessions.contains(close)
     }
@@ -186,8 +183,9 @@ final class SyncRunner {
         _ = await next.value
     }
 
-    /// Whether the account holds a record yet, asked again before a first device keeps a new key:
-    /// another device may have set up meanwhile. Nil when the server could not be asked.
+    /// Whether the account holds a record yet, asked again as the purchase step ends: another device
+    /// may have set up meanwhile, and this one then merges into it. Nil when the server could not be
+    /// asked.
     func accountHasRecord() async -> Bool? {
         guard let token = store.token, let page = await api.pull(token: token, after: 0).value else { return nil }
         return !page.batches.isEmpty
@@ -196,10 +194,8 @@ final class SyncRunner {
     /// Pushes `record` alone, now, for a close that must reach the server before it is written here
     /// (`SessionLeases.CheckOutRoute.throughServer`). True once the server holds it.
     func pushNow(_ record: SyncRecord) async -> Bool {
-        guard (try? store.isOn()) == true, let token = store.token, let key = store.recordKey,
-              let sealed = try? RecordCipher.seal(Data(SyncCodec.shared.encode(record: record).utf8), key: key)
-        else { return false }
-        switch await api.push(token: token, sealed: sealed) {
+        guard (try? store.isOn()) == true, let token = store.token else { return false }
+        switch await api.push(token: token, record: SyncCodec.shared.encode(record: record)) {
         case .ok: return true
         case .unreachable: return false
         case let .refused(error):
@@ -217,8 +213,8 @@ final class SyncRunner {
 
     /// For the setup flow's merge preview: what joining the account would add here. Nil when it cannot tell.
     func preview() async -> Preview? {
-        guard let token = store.token, let key = store.recordKey,
-              case let .done(record, _) = await pull(token: token, key: key, from: 0),
+        guard let token = store.token,
+              case let .done(record, _) = await pull(token: token, from: 0),
               let mine = try? local.read(deviceId: store.deviceId(), known: record)
         else { return nil }
         let sessionUuids = Set(mine.sessions.map(\.uuid))
@@ -231,26 +227,14 @@ final class SyncRunner {
         )
     }
 
-    /// Whether `key` opens the account's record: true when it opens every batch, or there is none to
-    /// open; nil when the server could not be asked.
-    func keyOpensRecord(_ key: Data) async -> Bool? {
-        guard let token = store.token else { return nil }
-        switch await pull(token: token, key: key, from: 0) {
-        case .done: return true
-        case let .stopped(outcome): return outcome == .wrongKey ? false : nil
-        }
-    }
-
     private enum Pulled {
         case done(SyncRecord, Int64)
         case stopped(Outcome)
     }
 
-    private func pull(token: String, key: Data, from: Int64) async -> Pulled {
+    private func pull(token: String, from: Int64) async -> Pulled {
         var cursor = from
         var record = SyncRecord(sessions: [], habits: [])
-        var batches = 0
-        var opened = 0
         var pages = 0
         var more = true
         while more && pages < Self.maxPages {
@@ -263,12 +247,8 @@ final class SyncRunner {
             pages += 1
             more = page.more
             for batch in page.batches {
-                batches += 1
                 cursor = max(cursor, batch.seq)
-                guard let bytes = Data(base64Encoded: batch.sealed).flatMap({ RecordCipher.open($0, key: key) })
-                else { continue }
-                opened += 1
-                let decoded = SyncCodec.shared.decode(text: String(decoding: bytes, as: UTF8.self))
+                let decoded = SyncCodec.shared.decode(text: batch.record)
                 if let read = decoded as? SyncCodecDecodedRecord {
                     record = SyncMerge.shared.merge(local: record, incoming: read.record)
                 } else if decoded is SyncCodecDecodedNewerFormat {
@@ -277,9 +257,7 @@ final class SyncRunner {
                 // An unreadable batch is skipped rather than blocking every later one.
             }
         }
-        // A batch the key does not open was sealed under another key: two devices each made one.
-        // Skipping it would split the record for good with nothing said, so the round stops.
-        return opened < batches ? .stopped(.wrongKey) : .done(record, cursor)
+        return .done(record, cursor)
     }
 
     private static func refusal(_ error: String) -> Outcome {

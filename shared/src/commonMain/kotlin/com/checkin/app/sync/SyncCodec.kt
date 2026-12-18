@@ -8,7 +8,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * A [SyncRecord] as text, the plaintext that is encrypted before upload. JSON, wrapped with the
+ * A [SyncRecord] as text, exactly what a push sends and a pull reads back. JSON, wrapped with the
  * [FORMAT] that wrote it.
  *
  * - A field this build does not know is ignored, so a newer app may add one without breaking an
@@ -27,9 +27,8 @@ object SyncCodec {
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
-     * The most UTF-8 bytes one batch's [encode] may hold. Sealed (`RecordCipher`, 28 bytes more) and
-     * base64'd (a third more) inside the push's JSON, it stays under the 256 KiB request body the
-     * server accepts (`docs/sync-api.md`).
+     * The most bytes one batch's [encode] may take once escaped as the push body's JSON string
+     * ([escapedSize]), which keeps the body under the 256 KiB the server accepts (`docs/sync-api.md`).
      */
     const val MAX_BATCH_BYTES = 160 * 1024
 
@@ -44,7 +43,7 @@ object SyncCodec {
         val batches = mutableListOf<SyncRecord>()
         val habits = mutableListOf<SyncHabit>()
         val sessions = mutableListOf<SyncSession>()
-        val emptySize = sizeOf(encode(SyncRecord()))
+        val emptySize = escapedSize(encode(SyncRecord()))
         var size = emptySize
 
         fun closeBatch() {
@@ -71,8 +70,23 @@ object SyncCodec {
         return batches
     }
 
-    /** A row's bytes, with the comma that separates it from the next. */
-    private fun sizeOf(text: String): Int = text.encodeToByteArray().size + 1
+    /** A row's escaped bytes, with the comma that separates it from the next. */
+    private fun sizeOf(text: String): Int = escapedSize(text) + 1
+
+    /**
+     * [text]'s UTF-8 bytes as written inside a JSON string: a quote or backslash takes two, and a
+     * control character is counted at the six of its longest escape, `\u00XX`.
+     */
+    fun escapedSize(text: String): Int = text.encodeToByteArray().size + text.sumOf { char ->
+        when {
+            char == '"' || char == '\\' -> 1
+            char < ' ' -> CONTROL_ESCAPE_EXTRA
+            else -> 0
+        }
+    }
+
+    /** `\u00XX` is six bytes where the raw control character was one. */
+    private const val CONTROL_ESCAPE_EXTRA = 5
 
     fun decode(text: String): Decoded = try {
         val format = json.parseToJsonElement(text).jsonObject["format"]?.jsonPrimitive?.intOrNull

@@ -108,16 +108,12 @@ data class SyncMeta(@PrimaryKey val key: String, val value: String) {
         const val SETUP_ACCOUNT_HAS_RECORD = "setup_account_has_record"
         const val ACCOUNT_ID = "account_id"
         const val TOKEN = "token"
-        const val RECORD_KEY = "record_key"
-
-        /**
-         * The record key shown on `SetupStep.CREATE_KEY`, sealed, until the user confirms it saved:
-         * leaving the screen or the process ending must show the same key again, never a new one.
-         */
-        const val PENDING_RECORD_KEY = "pending_record_key"
 
         /** The uuid of the session this device last held the server's lease for. */
         const val LEASED_SESSION = "leased_session"
+
+        /** Set while a sign-in begun from first run's naming page has not yet brought the record. */
+        const val FIRST_RUN_JOIN = "first_run_join"
     }
 }
 
@@ -170,9 +166,8 @@ interface SyncDao {
             SyncMeta.SETUP_ACCOUNT_HAS_RECORD,
             SyncMeta.ACCOUNT_ID,
             SyncMeta.TOKEN,
-            SyncMeta.RECORD_KEY,
             SyncMeta.LEASED_SESSION,
-            SyncMeta.PENDING_RECORD_KEY,
+            SyncMeta.FIRST_RUN_JOIN,
         ).forEach { deleteMeta(it) }
     }
 }

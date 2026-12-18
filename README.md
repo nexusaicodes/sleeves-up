@@ -28,7 +28,7 @@ grade: a day counts because you turned up for it, not because its hours cleared 
   off like any notification: long-press it, or find the habit's channel under **Habit Reminders** in
   Android's settings for the app.
 - **Local first** — Room is the record, CSV export goes via the share sheet, and the free app makes
-  no network call. The one paid feature, sync, sends the record end-to-end encrypted to its server
+  no network call. The one paid feature, sync, sends the record over https to its server
   so every device signed in to the account holds the same record (`docs/sync-api.md`). The record, habits, reminder times and snooze lengths travel in Android's own cloud
   backup when the user has it turned on, and in a device-to-device transfer, so a new phone restores
   them.

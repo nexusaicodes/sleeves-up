@@ -26,6 +26,9 @@ final class HabitStore {
     private(set) var selected: HabitRow?
     /// The habit with the open session, which locks the selection to it.
     private(set) var runningHabitId: Int64?
+    /// Whether `needingName` has never held a session: a fresh install's seed, which first run may
+    /// swap for an account's habits by signing in.
+    private(set) var needingNameIsFresh = false
 
     private let database: DatabaseQueue
     private let now: () -> Date
@@ -48,16 +51,24 @@ final class HabitStore {
     var isLocked: Bool { runningHabitId != nil }
 
     func reload() throws {
-        let (all, stored, running) = try database.read { db in
+        let (all, stored, running, unnamedUsed) = try database.read { db in
             (
                 try HabitRow.fetchAll(db, sql: "SELECT * FROM habits ORDER BY id ASC"),
                 try Self.storedSelection(db),
-                try Self.runningHabitId(db)
+                try Self.runningHabitId(db),
+                try Bool.fetchOne(
+                    db,
+                    sql: """
+                    SELECT EXISTS(SELECT 1 FROM sessions WHERE habit_id =
+                        (SELECT id FROM habits WHERE name IS NULL AND archived = 0 ORDER BY id ASC LIMIT 1))
+                    """
+                ) ?? false
             )
         }
         active = all.filter { !$0.archived }
         archived = all.filter { $0.archived }
         runningHabitId = running
+        needingNameIsFresh = needingName != nil && !unnamedUsed
         selected = HabitRules.shared.effectiveSelection(
             storedId: stored.map { KotlinLong(value: $0) },
             runningHabitId: running.map { KotlinLong(value: $0) },

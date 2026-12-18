@@ -5,8 +5,7 @@ import Shared
 
 /// Everything sync keeps on this device, as Android's `SyncStore` over `sync.db`: the device id, the
 /// server's last copy of the record, the pull cursor and the setup flow's progress, in
-/// `sync.sqlite`, and the three secrets (the sign-in token, the record key and the record key awaiting
-/// confirmation) in `SyncSecrets`.
+/// `sync.sqlite`, and the sign-in token in `SyncSecrets`.
 ///
 /// `sync.sqlite` has Android's tables and columns, and sits in the app's own container, not the app
 /// group: the widget never reads it. It is excluded from backup, since its device id names one
@@ -25,14 +24,12 @@ final class SyncStore {
         static let setupAccountHasRecord = "setup_account_has_record"
         static let accountId = "account_id"
         static let leasedSession = "leased_session"
+        /// Set while a sign-in begun from first run's naming page has not yet brought the record.
+        static let firstRunJoin = "first_run_join"
     }
 
     private enum Secret {
         static let token = "token"
-        static let recordKey = "record_key"
-        /// The record key shown on the create-key step until the user confirms it saved: leaving
-        /// the screen or the app ending must show the same key again, never a new one.
-        static let pendingRecordKey = "pending_record_key"
     }
 
     init(database: DatabaseQueue, secrets: SyncSecrets) throws {
@@ -40,8 +37,6 @@ final class SyncStore {
         self.secrets = secrets
         if try meta(Meta.deviceId) == nil {
             secrets.remove(Secret.token)
-            secrets.remove(Secret.recordKey)
-            secrets.remove(Secret.pendingRecordKey)
             try putMeta(Meta.deviceId, UUID().uuidString.lowercased())
         }
     }
@@ -100,20 +95,9 @@ final class SyncStore {
 
     func setToken(_ token: String) { secrets.set(Data(token.utf8), for: Secret.token) }
 
-    var recordKey: Data? { secrets.get(Secret.recordKey) }
-
-    func setRecordKey(_ key: Data) { secrets.set(key, for: Secret.recordKey) }
-
-    /// The new record key the setup flow shows until the user confirms it saved.
-    var pendingRecordKey: Data? { secrets.get(Secret.pendingRecordKey) }
-
-    func setPendingRecordKey(_ key: Data) { secrets.set(key, for: Secret.pendingRecordKey) }
-
-    func clearPendingRecordKey() { secrets.remove(Secret.pendingRecordKey) }
-
-    /// Whether sync is on: setup finished, signed in, with the record key.
+    /// Whether sync is on: setup finished and signed in.
     func isOn() throws -> Bool {
-        try progress().step == .done && token != nil && recordKey != nil
+        try progress().step == .done && token != nil
     }
 
     /// The account a store purchase is tied to (`SyncWire.SignInReply.accountId`, a UUID).
@@ -200,11 +184,16 @@ final class SyncStore {
         try putMeta(Meta.setupAccountHasRecord, progress.accountHasRecord ? "true" : "false")
     }
 
-    /// Forgets the account and everything synced; keeps the device id.
+    /// Whether first run is joining an account: the app stays on that join until the record arrives.
+    func joiningFromFirstRun() throws -> Bool { try meta(Meta.firstRunJoin) == "true" }
+
+    func setJoiningFromFirstRun(_ joining: Bool) throws {
+        if joining { try putMeta(Meta.firstRunJoin, "true") } else { try deleteMeta(Meta.firstRunJoin) }
+    }
+
+    /// Forgets the account and everything synced, the first-run join with it; keeps the device id.
     func signOut() throws {
         secrets.remove(Secret.token)
-        secrets.remove(Secret.recordKey)
-        secrets.remove(Secret.pendingRecordKey)
         try database.write { db in
             try db.execute(sql: "DELETE FROM synced_sessions")
             try db.execute(sql: "DELETE FROM synced_habits")

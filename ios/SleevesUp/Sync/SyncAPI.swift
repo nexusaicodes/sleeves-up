@@ -13,8 +13,8 @@ protocol SyncAPI: Sendable {
     /// Whether the account holds the purchase: "Restore purchase".
     func entitlement(token: String) async -> APIResult<Bool>
     func pull(token: String, after: Int64) async -> APIResult<SyncWire.BatchesReply>
-    /// Stores one sealed batch; answers its sequence number.
-    func push(token: String, sealed: Data) async -> APIResult<Int64>
+    /// Stores one batch, `record` as `SyncCodec.encode` wrote it; answers its sequence number.
+    func push(token: String, record: String) async -> APIResult<Int64>
     func acquireLease(token: String, lease: SessionLease, replacing: String?) async -> APIResult<SyncWire.LeaseReply>
     func releaseLease(token: String, sessionUuid: String) async -> APIResult<Void>
     func signOut(token: String) async -> APIResult<Void>
@@ -90,10 +90,8 @@ struct HTTPSyncAPI: SyncAPI {
         }
     }
 
-    func push(token: String, sealed: Data) async -> APIResult<Int64> {
-        let body = encode(
-            SyncWire.PushRequest(sealed: sealed.base64EncodedString()), SyncWire.PushRequest.companion.serializer()
-        )
+    func push(token: String, record: String) async -> APIResult<Int64> {
+        let body = encode(SyncWire.PushRequest(record: record), SyncWire.PushRequest.companion.serializer())
         return await call("POST", "/v1/batches", token: token, body: body) {
             (decode($0, SyncWire.PushReply.companion.serializer()) as SyncWire.PushReply?)?.seq
         }

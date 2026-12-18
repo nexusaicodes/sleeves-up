@@ -4,10 +4,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.util.Base64
 
 /**
- * One round of sync: pull every batch past the cursor, open and merge them with what the server
+ * One round of sync: pull every batch past the cursor, decode and merge them with what the server
  * already held for this device, write the merge here, then push what changed here as one batch.
  *
  * Order matters for a crash at any point. The local writes come before `sync.db` records the pulled
@@ -24,7 +23,7 @@ class SyncRunner(
     private val lock = Mutex()
 
     sealed interface Outcome {
-        /** Sync is off: not signed in, or no record key. */
+        /** Sync is off: setup unfinished, or not signed in. */
         data object Off : Outcome
 
         data object Synced : Outcome
@@ -36,9 +35,6 @@ class SyncRunner(
 
         /** Another device wrote a record format this build cannot read. */
         data object UpdateNeeded : Outcome
-
-        /** The record key does not open every one of the account's batches. */
-        data object WrongKey : Outcome
     }
 
     /** What the account's record holds that this device does not, before it is merged in. */
@@ -47,12 +43,11 @@ class SyncRunner(
     suspend fun sync(): Outcome = lock.withLock {
         if (!store.isOn()) return@withLock Outcome.Off
         val token = store.token() ?: return@withLock Outcome.Off
-        val key = store.recordKey() ?: return@withLock Outcome.Off
-        signedOutOn(round(token, key, store.deviceId()))
+        signedOutOn(round(token, store.deviceId()))
     }
 
-    private suspend fun round(token: String, key: ByteArray, deviceId: String): Outcome {
-        val pulled = when (val result = pullFrom(token, key, store.cursor())) {
+    private suspend fun round(token: String, deviceId: String): Outcome {
+        val pulled = when (val result = pullFrom(token, store.cursor())) {
             is Pulled.Done -> result
             is Pulled.Stopped -> return result.outcome
         }
@@ -68,7 +63,7 @@ class SyncRunner(
             store.saveSynced(serverKnown, pulled.cursor)
         }
 
-        val pushed = push(token, key, SyncRows.changedSince(serverKnown, merged), pulled.cursor)
+        val pushed = push(token, SyncRows.changedSince(serverKnown, merged), pulled.cursor)
         if (pushed == Outcome.Synced) claimLease(token, deviceId, merged)
         return pushed
     }
@@ -77,10 +72,9 @@ class SyncRunner(
      * Pushes [outgoing] in batches no larger than the server takes ([SyncCodec.batches]), saving each
      * as the server's copy once it lands, so a round cut short resumes after the last one.
      */
-    private suspend fun push(token: String, key: ByteArray, outgoing: SyncRecord, cursor: Long): Outcome {
+    private suspend fun push(token: String, outgoing: SyncRecord, cursor: Long): Outcome {
         for (batch in SyncCodec.batches(outgoing)) {
-            val sealed = RecordCipher.seal(key, SyncCodec.encode(batch).toByteArray())
-            when (val pushed = api.push(token, sealed)) {
+            when (val pushed = api.push(token, SyncCodec.encode(batch))) {
                 is ApiResult.Ok -> store.saveSynced(batch, cursor)
                 ApiResult.Unreachable -> return Outcome.Unreachable
                 is ApiResult.Refused -> return refusal(pushed.error)
@@ -109,8 +103,7 @@ class SyncRunner(
      */
     suspend fun join(): Outcome = lock.withLock {
         val token = store.token() ?: return@withLock Outcome.Off
-        val key = store.recordKey() ?: return@withLock Outcome.Off
-        val account = when (val pulled = pullFrom(token, key, 0L)) {
+        val account = when (val pulled = pullFrom(token, 0L)) {
             is Pulled.Done -> pulled
             is Pulled.Stopped -> return@withLock pulled.outcome
         }
@@ -129,9 +122,7 @@ class SyncRunner(
     suspend fun pushNow(record: SyncRecord): Boolean {
         if (!store.isOn()) return false
         val token = store.token() ?: return false
-        val key = store.recordKey() ?: return false
-        val sealed = RecordCipher.seal(key, SyncCodec.encode(record).toByteArray())
-        return when (val pushed = api.push(token, sealed)) {
+        return when (val pushed = api.push(token, SyncCodec.encode(record))) {
             is ApiResult.Ok -> true
             ApiResult.Unreachable -> false
             is ApiResult.Refused -> {
@@ -149,8 +140,7 @@ class SyncRunner(
     suspend fun serverHolds(close: SyncSession): Boolean {
         if (!store.isOn()) return false
         val token = store.token() ?: return false
-        val key = store.recordKey() ?: return false
-        val pulled = pullFrom(token, key, store.cursor()) as? Pulled.Done ?: return false
+        val pulled = pullFrom(token, store.cursor()) as? Pulled.Done ?: return false
         return close in pulled.record.sessions
     }
 
@@ -162,9 +152,8 @@ class SyncRunner(
     suspend fun turnOff(): Unit = lock.withLock {
         val token = store.token()
         try {
-            val key = store.recordKey()
-            if (token != null && key != null && store.isOn()) {
-                round(token, key, store.deviceId())
+            if (token != null && store.isOn()) {
+                round(token, store.deviceId())
                 store.leasedSession()?.let { api.releaseLease(token, it) }
             }
         } finally {
@@ -176,8 +165,9 @@ class SyncRunner(
     }
 
     /**
-     * Whether the account holds a record yet, asked again before a first device keeps a new key:
-     * another device may have set up meanwhile. Null when the server could not be asked.
+     * Whether the account holds a record yet, asked again as the purchase step ends: another device
+     * may have set up meanwhile, and this one then merges into it. Null when the server could not be
+     * asked.
      */
     suspend fun accountHasRecord(): Boolean? {
         val token = store.token() ?: return null
@@ -197,8 +187,7 @@ class SyncRunner(
     /** For the setup flow's merge preview: what joining the account would add here. Null when it cannot tell. */
     suspend fun preview(): Preview? {
         val token = store.token() ?: return null
-        val key = store.recordKey() ?: return null
-        val pulled = pullFrom(token, key, 0L) as? Pulled.Done ?: return null
+        val pulled = pullFrom(token, 0L) as? Pulled.Done ?: return null
         val mine = local.read(store.deviceId(), pulled.record)
         val sessionUuids = mine.sessions.map { it.uuid }.toSet()
         // The account habit the seed habit becomes is not new here.
@@ -210,26 +199,15 @@ class SyncRunner(
         )
     }
 
-    /** Whether [key] opens the account's record: true when it opens every batch, or there is none to open. */
-    suspend fun keyOpensRecord(key: ByteArray): Boolean? {
-        val token = store.token() ?: return null
-        return when (val result = pullFrom(token, key, 0L)) {
-            is Pulled.Done -> true
-            is Pulled.Stopped -> if (result.outcome == Outcome.WrongKey) false else null
-        }
-    }
-
     private sealed interface Pulled {
         data class Done(val record: SyncRecord, val cursor: Long) : Pulled
 
         data class Stopped(val outcome: Outcome) : Pulled
     }
 
-    private suspend fun pullFrom(token: String, key: ByteArray, from: Long): Pulled {
+    private suspend fun pullFrom(token: String, from: Long): Pulled {
         var cursor = from
         var record = SyncRecord()
-        var batches = 0
-        var opened = 0
         var pages = 0
         var more = true
         while (more && pages < MAX_PAGES) {
@@ -243,11 +221,8 @@ class SyncRunner(
             pages++
             more = page.more
             for (batch in page.batches) {
-                batches++
                 cursor = maxOf(cursor, batch.seq)
-                val decoded = openBatch(key, batch) ?: continue
-                opened++
-                when (decoded) {
+                when (val decoded = SyncCodec.decode(batch.record)) {
                     is SyncCodec.Decoded.Record -> record = SyncMerge.merge(record, decoded.record)
                     SyncCodec.Decoded.NewerFormat -> return Pulled.Stopped(Outcome.UpdateNeeded)
                     // A batch no build can read is skipped rather than blocking every later one.
@@ -255,26 +230,12 @@ class SyncRunner(
                 }
             }
         }
-        // A batch the key does not open was sealed under another key: two devices each made one.
-        // Skipping it would split the record for good with nothing said, so the round stops.
         // A round that hit MAX_PAGES keeps what it pulled; the next round continues from the cursor.
-        return if (opened < batches) Pulled.Stopped(Outcome.WrongKey) else Pulled.Done(record, cursor)
-    }
-
-    /** The batch opened and decoded, or null when [key] does not open it. */
-    private fun openBatch(key: ByteArray, batch: SyncWire.Batch): SyncCodec.Decoded? {
-        val bytes = decode64(batch.sealed)?.let { RecordCipher.open(key, it) } ?: return null
-        return SyncCodec.decode(bytes.decodeToString())
+        return Pulled.Done(record, cursor)
     }
 
     private fun refusal(error: String): Outcome =
         if (error == ApiErrors.SIGNED_OUT) Outcome.SignedOut else Outcome.Unreachable
-
-    private fun decode64(text: String): ByteArray? = try {
-        Base64.getDecoder().decode(text)
-    } catch (_: IllegalArgumentException) {
-        null
-    }
 
     private companion object {
         /** Pages pulled in one round at most. */

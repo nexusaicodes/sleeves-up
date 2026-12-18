@@ -8,9 +8,9 @@ import kotlinx.serialization.serializer
 
 /**
  * The sync server's requests and replies, as JSON bodies. Both apps send these through their own
- * HTTP client; `docs/sync-api.md` is the contract the server keeps. The record itself never appears
- * here in the clear: a batch is [SyncCodec]'s bytes sealed with the account's record key, sent as
- * base64, which the server stores without reading.
+ * HTTP client; `docs/sync-api.md` is the contract the server keeps. A batch's `record` is
+ * [SyncCodec]'s JSON text, carried as a string: the server stores it as sent and never interprets
+ * it.
  */
 object SyncWire {
 
@@ -45,14 +45,14 @@ object SyncWire {
     data class EntitlementReply(val entitled: Boolean)
 
     @Serializable
-    data class Batch(val seq: Long, val sealed: String)
+    data class Batch(val seq: Long, val record: String)
 
     /** Batches after the asked cursor, oldest first; [more] when the server stopped short of the end. */
     @Serializable
     data class BatchesReply(val batches: List<Batch>, val more: Boolean = false)
 
     @Serializable
-    data class PushRequest(val sealed: String)
+    data class PushRequest(val record: String)
 
     @Serializable
     data class PushReply(val seq: Long)

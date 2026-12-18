@@ -39,18 +39,7 @@ import com.checkin.app.ui.components.Spacing
 fun AboutCard(onOpenLicenses: () -> Unit, showMessage: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
 
-    // Built once: none of these inputs can change while the process is alive.
-    val draft = remember {
-        Feedback.draft(
-            app = AppBuild(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
-            device = DeviceBuild(
-                manufacturer = Build.MANUFACTURER,
-                model = Build.MODEL,
-                androidRelease = Build.VERSION.RELEASE,
-                sdkInt = Build.VERSION.SDK_INT,
-            ),
-        )
-    }
+    val draft = rememberFeedbackDraft()
 
     val noBrowser = stringResource(R.string.about_no_browser)
     val noEmailApp = stringResource(R.string.about_no_email_app, Feedback.ADDRESS)
@@ -152,5 +141,20 @@ private fun Identity() {
         color = SparkTheme.colors.onBackgroundVariant,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** The feedback mail's subject and footer, for this build on this device. */
+@Composable
+internal fun rememberFeedbackDraft(): FeedbackDraft = remember {
+    // Built once: none of these inputs can change while the process is alive.
+    Feedback.draft(
+        app = AppBuild(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+        device = DeviceBuild(
+            manufacturer = Build.MANUFACTURER,
+            model = Build.MODEL,
+            androidRelease = Build.VERSION.RELEASE,
+            sdkInt = Build.VERSION.SDK_INT,
+        ),
     )
 }

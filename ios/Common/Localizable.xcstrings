@@ -1903,16 +1903,6 @@
         }
       }
     },
-    "Notifications" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الإشعارات"
-          }
-        }
-      }
-    },
     "Off" : {
       "localizations" : {
         "ar" : {
@@ -2959,16 +2949,6 @@
         }
       }
     },
-    "Enter Your Recovery Key" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أدخل مفتاح الاسترداد"
-          }
-        }
-      }
-    },
     "Enter the 6-digit code sent to %@." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
@@ -2976,16 +2956,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أدخل الرمز المكوّن من 6 أرقام المرسل إلى %1$@."
-          }
-        }
-      }
-    },
-    "I've saved it" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "حفظته"
           }
         }
       }
@@ -3030,16 +3000,6 @@
         }
       }
     },
-    "Recovery key" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مفتاح الاسترداد"
-          }
-        }
-      }
-    },
     "Restore purchase" : {
       "localizations" : {
         "ar" : {
@@ -3076,16 +3036,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "سجّل الدخول"
-          }
-        }
-      }
-    },
-    "Sign in with your email to keep your record and your check-ins in step on every device you use. Your record is encrypted on this device before it leaves, and only your devices can read it." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سجّل الدخول ببريدك الإلكتروني ليبقى سجلك وتسجيلات حضورك متطابقة على كل أجهزتك. يُشفَّر سجلك على هذا الجهاز قبل أن يغادره، ولا تقرؤه إلا أجهزتك."
           }
         }
       }
@@ -3141,16 +3091,6 @@
         }
       }
     },
-    "Sync your record" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "زامن سجلك"
-          }
-        }
-      }
-    },
     "That code has expired. Send a new one." : {
       "localizations" : {
         "ar" : {
@@ -3171,26 +3111,6 @@
         }
       }
     },
-    "That isn't a recovery key. It has 52 letters and digits." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "هذا ليس مفتاح استرداد. يتكوّن من 52 حرفًا ورقمًا."
-          }
-        }
-      }
-    },
-    "That key doesn't open this account's record." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "هذا المفتاح لا يفتح سجل هذا الحساب."
-          }
-        }
-      }
-    },
     "The purchase didn't go through." : {
       "localizations" : {
         "ar" : {
@@ -3207,16 +3127,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أوقف المزامنة"
-          }
-        }
-      }
-    },
-    "Type the recovery key you saved when you first turned on sync." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اكتب مفتاح الاسترداد الذي حفظته عند تشغيل المزامنة أول مرة."
           }
         }
       }
@@ -3251,16 +3161,6 @@
         }
       }
     },
-    "Your Recovery Key" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مفتاح الاسترداد"
-          }
-        }
-      }
-    },
     "Your account adds %@ and %@ to this device. Nothing here is removed." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
@@ -3278,6 +3178,217 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الدفع قيد المعالجة. تُفتح المزامنة عند اكتماله."
+          }
+        }
+      }
+    },
+    "Manage notifications" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إدارة الإشعارات"
+          }
+        }
+      }
+    },
+    "One record on every device" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجلّ واحد على كل أجهزتك"
+          }
+        }
+      }
+    },
+    "Create an account with your email, and your habits and sessions follow you to every device you sign in on." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنشئ حسابًا ببريدك الإلكتروني، فتنتقل عاداتك وجلساتك معك إلى كل جهاز تسجّل الدخول فيه."
+          }
+        }
+      }
+    },
+    "Kept private" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خاصّ بك"
+          }
+        }
+      }
+    },
+    "Your record travels over an encrypted connection and is stored securely. It's never shared, sold or used for ads." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُنقل سجلّك عبر اتصال مشفّر ويُحفظ بأمان، ولا يُشارَك أو يُباع أو يُستخدم للإعلانات أبدًا."
+          }
+        }
+      }
+    },
+    "One purchase, yours for good" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شراء واحد يبقى لك دائمًا"
+          }
+        }
+      }
+    },
+    "Sync costs %@ once, with no subscription." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تكلفة المزامنة %1$@ مرة واحدة، بلا اشتراك."
+          }
+        }
+      }
+    },
+    "Sync is a one-time purchase, with no subscription." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزامنة شراء لمرة واحدة، بلا اشتراك."
+          }
+        }
+      }
+    },
+    "It covers every device you sign in on with this email." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ويشمل كل جهاز تسجّل الدخول فيه بهذا البريد."
+          }
+        }
+      }
+    },
+    "Next" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التالي"
+          }
+        }
+      }
+    },
+    "Page %lld of %lld" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصفحة %1$lld من %2$lld"
+          }
+        }
+      }
+    },
+    "Enter your email" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل بريدك الإلكتروني"
+          }
+        }
+      }
+    },
+    "We'll send you a 6-digit code to sign in. A new email starts a new account." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سنرسل إليك رمزًا من 6 أرقام لتسجيل الدخول. والبريد الجديد يبدأ حسابًا جديدًا."
+          }
+        }
+      }
+    },
+    "Check your email" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحقّق من بريدك الإلكتروني"
+          }
+        }
+      }
+    },
+    "or" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أو"
+          }
+        }
+      }
+    },
+    "Already use Sleeves Up? Sign in" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تستخدم Sleeves Up من قبل؟ سجّل الدخول"
+          }
+        }
+      }
+    },
+    "Getting your habits" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نجلب عاداتك"
+          }
+        }
+      }
+    },
+    "Bringing your record to this device." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ننقل سجلك إلى هذا الجهاز."
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حاول مجددًا"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رجوع"
           }
         }
       }

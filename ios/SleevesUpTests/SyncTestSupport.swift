@@ -4,7 +4,7 @@ import Shared
 @testable import SleevesUp
 
 /// One account's sync server, shared by every device in a test, as Android's `FakeSyncServer`: it
-/// keeps sealed batches it cannot read, the account's lease and its entitlement, as
+/// keeps each batch's record as sent, without interpreting it, the account's lease and its entitlement, as
 /// `docs/sync-api.md` describes. `reachable` false answers every call as an unreachable server would.
 /// Tests run on the main actor, one call at a time.
 final class FakeSyncServer: SyncAPI, @unchecked Sendable {
@@ -18,10 +18,12 @@ final class FakeSyncServer: SyncAPI, @unchecked Sendable {
     /// A push is stored but its answer never arrives, as with a reply lost to a timeout.
     var pushAnswersLost = false
     var entitled = true
-    var batches: [Data] = []
+    var batches: [String] = []
     var lease: SessionLease?
     var nowMs: Int64 = 0
     var pageSize = Int.max
+    /// Pulls go unanswered while every other call still answers.
+    var pullsFail = false
     var released: [String] = []
 
     private func answer<T>(_ value: () -> T) -> APIResult<T> {
@@ -51,25 +53,26 @@ final class FakeSyncServer: SyncAPI, @unchecked Sendable {
     func entitlement(token: String) async -> APIResult<Bool> { answer { entitled } }
 
     func pull(token: String, after: Int64) async -> APIResult<SyncWire.BatchesReply> {
-        answer {
+        if pullsFail { return .unreachable }
+        return answer {
             let start = Int(after)
             let page = Array(batches.dropFirst(start).prefix(pageSize))
             return SyncWire.BatchesReply(
-                batches: page.enumerated().map { index, bytes in
-                    SyncWire.Batch(seq: Int64(start + index + 1), sealed: bytes.base64EncodedString())
+                batches: page.enumerated().map { index, record in
+                    SyncWire.Batch(seq: Int64(start + index + 1), record: record)
                 },
                 more: start + page.count < batches.count
             )
         }
     }
 
-    func push(token: String, sealed: Data) async -> APIResult<Int64> {
+    func push(token: String, record: String) async -> APIResult<Int64> {
         if pushAnswersLost, reachable {
-            batches.append(sealed)
+            batches.append(record)
             return .unreachable
         }
         return answer {
-            batches.append(sealed)
+            batches.append(record)
             return Int64(batches.count)
         }
     }
@@ -150,9 +153,8 @@ final class SyncDevice {
 
     var deviceId: String { (try? store.deviceId()) ?? "" }
 
-    func turnOn(key: Data) throws {
+    func turnOn() throws {
         store.setToken(FakeSyncServer.token)
-        store.setRecordKey(key)
         try store.saveProgress(SetupProgress(step: .done, email: "a@b.c", accountHasRecord: false))
     }
 

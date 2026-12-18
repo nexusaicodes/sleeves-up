@@ -30,7 +30,6 @@ import java.time.ZoneId
 class SyncDevicesTest {
 
     private val server = FakeSyncServer()
-    private val key = RecordCipher.newKey()
 
     // 2026-06-15 09:00 UTC, and an hour.
     private val nine = 1_781_514_000_000L
@@ -73,9 +72,8 @@ class SyncDevicesTest {
             ),
         ) { applied += it }
 
-        suspend fun turnOn(withKey: ByteArray = key) {
+        suspend fun turnOn() {
             store.setToken(FakeSyncServer.TOKEN)
-            store.setRecordKey(withKey)
             store.saveProgress(SetupProgress(SetupStep.DONE, "a@b.c"))
         }
 
@@ -105,15 +103,38 @@ class SyncDevicesTest {
     }
 
     @Test
-    fun `the server holds only ciphertext`() = runTest {
+    fun `the server holds the record as the codec wrote it`() = runTest {
         val a = Device("a", nine)
         a.turnOn()
         a.habitDao.putSynced(a.habitDao.habits.first().id, "Morning run", archived = false)
         a.runner.sync()
 
-        val stored = server.batches.joinToString { it.decodeToString() }
-        assertFalse(stored.contains("Morning run"))
-        assertFalse(stored.contains(a.habitDao.habits.first().uuid))
+        val stored = server.batches.map { SyncCodec.decode(it) as SyncCodec.Decoded.Record }
+        val habit = stored.flatMap { it.record.habits }.single()
+        assertEquals("Morning run", habit.name)
+        assertEquals(a.habitDao.habits.first().uuid, habit.uuid)
+    }
+
+    @Test
+    fun `a first device that finds a record once it has paid merges into it`() = runTest {
+        val a = Device("a", nine)
+        val b = Device("b", nine)
+        b.store.setToken(FakeSyncServer.TOKEN)
+        val signedIn = SyncSetup.next(
+            SetupProgress(SetupStep.CODE, "a@b.c"),
+            SetupEvent.SignedIn(entitled = false, accountHasRecord = false),
+        )
+        assertEquals(SetupStep.PURCHASE, signedIn.step)
+        assertEquals(false, b.runner.accountHasRecord())
+        // While b pays, a sets up and pushes the account's first record.
+        a.turnOn()
+        a.checkIn()
+        a.runner.sync()
+
+        val hasRecord = checkNotNull(b.runner.accountHasRecord())
+
+        assertTrue(hasRecord)
+        assertEquals(SetupStep.MERGE_PREVIEW, SyncSetup.next(signedIn, SetupEvent.Entitled(hasRecord)).step)
     }
 
     @Test
@@ -258,19 +279,6 @@ class SyncDevicesTest {
     }
 
     @Test
-    fun `a key that opens none of the record is refused`() = runTest {
-        val a = Device("a", nine)
-        val b = Device("b", nine)
-        a.turnOn()
-        a.runner.sync()
-        b.turnOn(withKey = RecordCipher.newKey())
-
-        assertEquals(SyncRunner.Outcome.WrongKey, b.runner.sync())
-        assertEquals(false, b.runner.keyOpensRecord(RecordCipher.newKey()))
-        assertEquals(true, b.runner.keyOpensRecord(key))
-    }
-
-    @Test
     fun `a record over many pages is pulled whole`() = runTest {
         server.pageSize = 1
         val a = Device("a", nine)
@@ -292,7 +300,6 @@ class SyncDevicesTest {
     fun `sync is off until setup finishes, and an unreachable server changes nothing here`() = runTest {
         val a = Device("a", nine)
         a.store.setToken(FakeSyncServer.TOKEN)
-        a.store.setRecordKey(key)
         assertEquals(SyncRunner.Outcome.Off, a.runner.sync())
 
         a.turnOn()
@@ -325,18 +332,17 @@ class SyncDevicesTest {
     }
 
     @Test
-    fun `a batch sealed under another key stops the round`() = runTest {
+    fun `a batch that is not a record is skipped and the rest still arrives`() = runTest {
         val a = Device("a", nine)
         val b = Device("b", nine)
         a.turnOn()
+        server.batches += "not a record"
         a.checkIn()
         assertEquals(SyncRunner.Outcome.Synced, a.runner.sync())
-        // A second device that set up at the same time, with a key of its own.
-        server.batches += RecordCipher.seal(RecordCipher.newKey(), "{}".toByteArray())
 
         b.turnOn()
-        assertEquals(SyncRunner.Outcome.WrongKey, b.runner.sync())
-        assertTrue(b.sessionDao.sessions.isEmpty())
+        assertEquals(SyncRunner.Outcome.Synced, b.runner.sync())
+        assertEquals(1, b.sessionDao.sessions.size)
     }
 
     @Test
@@ -414,8 +420,7 @@ class SyncDevicesTest {
         b.turnOn()
         assertEquals(SyncRunner.Outcome.Synced, a.runner.sync())
         assertTrue(server.batches.size > 1)
-        // Sealing adds a 12-byte nonce and a 16-byte tag.
-        assertTrue(server.batches.all { it.size <= SyncCodec.MAX_BATCH_BYTES + 28 })
+        assertTrue(server.batches.all { SyncCodec.escapedSize(it) <= SyncCodec.MAX_BATCH_BYTES })
 
         b.runner.sync()
         assertEquals(1_500, b.sessionDao.sessions.size)

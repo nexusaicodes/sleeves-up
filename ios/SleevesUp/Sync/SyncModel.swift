@@ -7,12 +7,16 @@ import Shared
 /// only when the call succeeds, and the progress is saved after every move, so leaving the screen
 /// and coming back resumes at the same step. One instance lives as long as the app, so a purchase
 /// approved later (Ask to Buy) is taken up whether or not the screen is open.
+///
+/// The same flow serves first run's sign-in (`JoinAccountView`) while `joining` is set. The device
+/// there holds nothing of its own, so the merge preview is not drawn: reaching it, or `.done`,
+/// starts the download, which is retried until the account's record has arrived.
 @MainActor
 @Observable
 final class SyncModel {
     /// A step's call failed; the screen says which way.
     enum Problem: Equatable {
-        case unreachable, badCode, codeExpired, badKey, wrongKey, notPaid, purchaseFailed, updateNeeded
+        case unreachable, badCode, codeExpired, notPaid, purchaseFailed, updateNeeded
     }
 
     private(set) var progress = SetupProgress(step: .email, email: nil, accountHasRecord: false)
@@ -21,12 +25,17 @@ final class SyncModel {
     private(set) var problem: Problem?
     /// The store's price, on the purchase step.
     private(set) var price: String?
-    /// The new recovery key, on the create-key step, until the user confirms it is saved.
-    private(set) var recoveryKey: String?
     /// On the merge preview: what the account's record adds here.
     private(set) var preview: SyncRunner.Preview?
     /// A purchase waiting on approval or a slow payment method.
     private(set) var pending = false
+    /// Whether first run is joining an account, kept in `sync.sqlite` across launches.
+    private(set) var joining = false
+    /// Failed attempts at a first-run join's download, since the app opened.
+    private(set) var downloadFailures = 0
+
+    /// On a first-run join: the account's record is being fetched, and there is no way back.
+    var downloading: Bool { joining && (progress.step == .mergePreview || progress.step == .done) }
 
     @ObservationIgnored private let api: SyncAPI
     @ObservationIgnored private let store: SyncStore
@@ -38,6 +47,7 @@ final class SyncModel {
         self.store = store
         self.runner = runner
         self.purchases = purchases
+        joining = (try? store.joiningFromFirstRun()) ?? false
         purchases.listen { [weak self] proof in await self?.purchased(elsewhere: proof) }
     }
 
@@ -46,6 +56,8 @@ final class SyncModel {
             self.progress = try self.store.progress()
             self.loaded = true
             await self.enter(self.progress.step)
+            // A join that stopped on its download picks it up again on return.
+            if self.downloading { try await self.download() }
         }
     }
 
@@ -95,48 +107,10 @@ final class SyncModel {
         await step {
             guard let token = self.store.token else { return }
             switch await self.api.entitlement(token: token) {
-            case .ok(true): try await self.move(SetupEventEntitled.shared)
+            case .ok(true): try await self.entitle()
             case .ok(false):
                 if let proof = await self.purchases.owned() { try await self.verify(proof) } else { self.problem = .notPaid }
             case let other: self.fail(other)
-            }
-        }
-    }
-
-    func confirmKeySaved() async {
-        await step {
-            guard let key = self.store.pendingRecordKey else { return }
-            // Another device may have set up the account since sign-in, with a key of its own; two
-            // keys would split the record. Its key is then the one to type.
-            switch await self.runner.accountHasRecord() {
-            case false?: break
-            case true?:
-                self.store.clearPendingRecordKey()
-                try await self.move(SetupEventRecordFound.shared)
-                return
-            case nil:
-                self.problem = .unreachable
-                return
-            }
-            self.store.setRecordKey(key)
-            self.store.clearPendingRecordKey()
-            try await self.move(SetupEventKeySaved.shared)
-            await self.runner.sync()
-        }
-    }
-
-    func submitKey(_ typed: String) async {
-        await step {
-            guard let key = RecordCipher.key(ofRecovery: typed) else {
-                self.problem = .badKey
-                return
-            }
-            switch await self.runner.keyOpensRecord(key) {
-            case true?:
-                self.store.setRecordKey(key)
-                try await self.move(SetupEventKeySaved.shared)
-            case false?: self.problem = .wrongKey
-            case nil: self.problem = .unreachable
             }
         }
     }
@@ -147,7 +121,6 @@ final class SyncModel {
             let joined = await self.runner.join()
             guard joined == .synced else { return try self.show(joined) }
             try await self.move(SetupEventMergeConfirmed.shared)
-            try self.show(await self.runner.sync())
         }
     }
 
@@ -155,11 +128,59 @@ final class SyncModel {
         await step { try self.show(await self.runner.sync()) }
     }
 
+    /// First run's sign-in: the setup flow begins, and the app stays on it until the record arrives.
+    func startJoin() async {
+        await step {
+            try self.store.setJoiningFromFirstRun(true)
+            self.joining = true
+            self.downloadFailures = 0
+        }
+    }
+
+    /// Back to naming, signed out. Refused once the download has begun.
+    func leaveJoin() async {
+        await step {
+            guard !self.downloading else { return }
+            await self.runner.turnOff()
+            try self.signOutHere()
+        }
+    }
+
+    /// "Try again" on the download page.
+    func retryDownload() async {
+        await step { try await self.download() }
+    }
+
+    /// Brings the account's record here: the seed habit takes its account's identity
+    /// (`SyncRunner.join`), then a full round pulls the rest. Only a round that synced ends the join.
+    private func download() async throws {
+        switch progress.step {
+        case .mergePreview:
+            let joined = await runner.join()
+            // Arriving at `.done` runs the round, through `move`.
+            guard joined == .synced else { return try downloadFailed(joined) }
+            try await move(SetupEventMergeConfirmed.shared)
+        case .done:
+            let outcome = await runner.sync()
+            guard outcome == .synced else { return try downloadFailed(outcome) }
+            try store.setJoiningFromFirstRun(false)
+            joining = false
+            downloadFailures = 0
+        default:
+            break
+        }
+    }
+
+    private func downloadFailed(_ outcome: SyncRunner.Outcome) throws {
+        downloadFailures += 1
+        // A round with sync off has nothing to say; it still failed to bring the record.
+        if outcome == .off { problem = .unreachable } else { try show(outcome) }
+    }
+
     private func show(_ outcome: SyncRunner.Outcome) throws {
         switch outcome {
         case .unreachable: problem = .unreachable
         case .updateNeeded: problem = .updateNeeded
-        case .wrongKey: problem = .wrongKey
         // The runner has already forgotten the account; the screen starts over.
         case .signedOut: try signOutHere()
         case .synced, .off: break
@@ -179,9 +200,9 @@ final class SyncModel {
         try store.signOut()
         progress = SetupProgress(step: .email, email: nil, accountHasRecord: false)
         price = nil
-        recoveryKey = nil
         preview = nil
         pending = false
+        joining = false
     }
 
     /// A purchase completed outside `buy` (approved later, or made on another device): taken up when
@@ -191,39 +212,54 @@ final class SyncModel {
         await step { try await self.verify(proof) }
     }
 
+    /// Leaves the purchase step, asking first whether the account holds a record: another device may
+    /// have set it up while this one paid, and this one then merges into it.
+    private func entitle() async throws {
+        guard let accountHasRecord = await runner.accountHasRecord() else {
+            problem = .unreachable
+            return
+        }
+        try await move(SetupEventEntitled(accountHasRecord: accountHasRecord))
+    }
+
     private func verify(_ proof: String) async throws {
         guard let token = store.token else { return }
         switch await api.verifyPurchase(token: token, productId: SyncProduct.id, proof: proof) {
         case .ok(true):
             await purchases.finish(proof)
-            try await move(SetupEventEntitled.shared)
+            try await entitle()
         case .ok(false): problem = .purchaseFailed
         case let other: fail(other)
         }
     }
 
+    /// Moves the flow on; arriving at `.done` runs sync's first round. On a first-run join, arriving
+    /// at the merge preview or `.done` starts the download instead.
     private func move(_ event: SetupEvent) async throws {
+        let previous = progress.step
         let next = SyncSetup.shared.next(progress: progress, event: event)
         try store.saveProgress(next)
         progress = next
         pending = false
         await enter(next.step)
+        if downloading {
+            if previous != next.step { try await download() }
+        } else if previous != .done && next.step == .done {
+            try show(await runner.sync())
+        }
     }
 
     /// Loads what a step shows on arrival.
     private func enter(_ step: SetupStep) async {
         switch step {
-        case .purchase:
+        case .email, .purchase:
+            // The email step's introduction states the price too.
+            preview = nil
             price = await purchases.price()
-        case .createKey:
-            // Kept in the Keychain until confirmed, so coming back to this step shows the same key.
-            let key = store.pendingRecordKey ?? RecordCipher.newKey()
-            store.setPendingRecordKey(key)
-            recoveryKey = RecordCipher.recoveryKey(of: key)
         case .mergePreview:
-            preview = await runner.preview()
+            // A first-run join draws no preview: the device has nothing of its own to merge.
+            preview = joining ? nil : await runner.preview()
         default:
-            recoveryKey = nil
             preview = nil
         }
     }

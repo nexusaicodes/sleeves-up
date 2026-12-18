@@ -198,9 +198,8 @@ the email address and the purchase; the widget's collects nothing.
 - **`Sync/`**: paid sync, Android's `sync/` on iOS (`docs/sync-api.md` is the server contract).
   `SyncStore` keeps `sync.sqlite`, Android's `sync.db` table for table (the server's last copy of the
   record, the device id, the cursor and the setup progress), in the app's own container and off
-  backup, and the token and record key in the Keychain, this device only; a fresh `sync.sqlite`
-  clears them, since the Keychain outlives a deletion. `RecordCipher` seals with CryptoKit in the
-  form Android does, `LocalRecord` reads and writes the record through the shared `SyncRows`,
+  backup, and the sign-in token in the Keychain, this device only; a fresh `sync.sqlite`
+  clears it, since the Keychain outlives a deletion. `LocalRecord` reads and writes the record through the shared `SyncRows`,
   `SyncRunner` runs one round at a time, `SyncSessions` asks the server's lease before a check-in
   and routes a check-out (`SessionStore.checkIn(asking:)`, `checkOut(closedBy:asking:)`, which
   `CheckInView` calls), `HTTPSyncAPI` sends the shared `SyncWire` bodies over `URLSession`, and
@@ -275,11 +274,10 @@ habit's reminder settings. `NudgeCatalogTests` reads Android's `NudgeCatalog.kt`
 action titles and the snooze lengths' plural included), and
 `RecordSchemaParityTests` reads the schema Android's Room exports (`android/schemas/`) and fails if
 the record's tables, columns, defaults or indexes drift from it, and `sync.sqlite`'s from Android's
-`sync.db`. `SyncDevicesTests` runs two devices on one fake server (a close arriving, ciphertext only
-on the server, an open session arriving in its own zone, handover, the checking-in device's close
-kept, habit edits, an edit made elsewhere surviving the next device to sync, a second round changing nothing, a joining device's unused seed habit becoming the account's and a join the server cannot answer adopting nothing, a wrong key and a batch under another key, two habits archived apart leaving one active, an offline check-in's lease taken later, a revoked token turning sync off, a long history pushed in batches the server takes, turning sync off releasing the lease, paged pulls, sync off until setup
-finishes), `PushPingsTests` a ping's round and the token handed over once, `SyncStoreTests` what sync keeps and forgets (the device id outlives a sign-out, no secret does), `SyncSessionsTests` the lease and the check-out routes (a revoked token letting another device's session close here, a close whose answer was lost not refused), and `RecordCipherTests` opens a
-batch Android sealed. `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
+`sync.db`. `SyncDevicesTests` runs two devices on one fake server (a close arriving, the record on
+the server as the codec wrote it, a device that paid while another set up merging into its record, an open session arriving in its own zone, handover, the checking-in device's close
+kept, habit edits, an edit made elsewhere surviving the next device to sync, a second round changing nothing, a joining device's unused seed habit becoming the account's and a join the server cannot answer adopting nothing, a batch that is not a record skipped, two habits archived apart leaving one active, an offline check-in's lease taken later, a revoked token turning sync off, a long history pushed in batches the server takes, turning sync off releasing the lease, paged pulls, sync off until setup
+finishes), `PushPingsTests` a ping's round and the token handed over once, `JoinAccountTests` first run's sign-in from the naming page (the account's habits arriving with no merge preview, the purchase step for an account that has not paid, a failing download held and counted with no way back, a relaunch picking it up again, Back before it signing out, an account with no record leaving the habit to name), `SyncStoreTests` what sync keeps and forgets (the device id outlives a sign-out, no secret does), and `SyncSessionsTests` the lease and the check-out routes (a revoked token letting another device's session close here, a close whose answer was lost not refused). `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
 habit when they are owed. Six tests run every time: the welcome tour playing through to the app, Settings showing the licences, the gate offering device unlock with **Not now** writing nothing,
 creating a habit (its snooze length, and a time the seed habit holds refused), switching to it
 from the switcher's sheet and archiving it from its editor, History stepping back a month and showing a

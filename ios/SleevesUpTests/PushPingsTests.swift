@@ -39,14 +39,14 @@ final class PushPingsTests: XCTestCase {
         let off = await PushPings.ping()
         XCTAssertEqual(off, .noData)
 
-        try device.turnOn(key: RecordCipher.newKey())
+        try device.turnOn()
         let on = await PushPings.ping()
 
         XCTAssertEqual(on, .newData)
     }
 
     func testTheDeviceTokenGoesToTheServerOnceAsHex() async throws {
-        try device.turnOn(key: RecordCipher.newKey())
+        try device.turnOn()
 
         await PushPings.received(deviceToken: Data([0x0a, 0xff, 0x01]))
         await PushPings.received(deviceToken: Data([0x0a, 0xff, 0x01]))
@@ -55,7 +55,7 @@ final class PushPingsTests: XCTestCase {
     }
 
     func testASignOutLetsTheNextSignInHandTheTokenOverAgain() async throws {
-        try device.turnOn(key: RecordCipher.newKey())
+        try device.turnOn()
         await PushPings.received(deviceToken: Data([0x01]))
 
         PushPings.roundEnded(.signedOut)
