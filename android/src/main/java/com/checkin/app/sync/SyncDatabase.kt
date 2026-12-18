@@ -111,6 +111,9 @@ data class SyncMeta(@PrimaryKey val key: String, val value: String) {
 
         /** The uuid of the session this device last held the server's lease for. */
         const val LEASED_SESSION = "leased_session"
+
+        /** Set while a sign-in begun from first run's naming page has not yet brought the record. */
+        const val FIRST_RUN_JOIN = "first_run_join"
     }
 }
 
@@ -164,6 +167,7 @@ interface SyncDao {
             SyncMeta.ACCOUNT_ID,
             SyncMeta.TOKEN,
             SyncMeta.LEASED_SESSION,
+            SyncMeta.FIRST_RUN_JOIN,
         ).forEach { deleteMeta(it) }
     }
 }

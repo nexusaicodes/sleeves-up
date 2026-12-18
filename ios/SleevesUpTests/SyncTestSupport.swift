@@ -22,6 +22,8 @@ final class FakeSyncServer: SyncAPI, @unchecked Sendable {
     var lease: SessionLease?
     var nowMs: Int64 = 0
     var pageSize = Int.max
+    /// Pulls go unanswered while every other call still answers.
+    var pullsFail = false
     var released: [String] = []
 
     private func answer<T>(_ value: () -> T) -> APIResult<T> {
@@ -51,7 +53,8 @@ final class FakeSyncServer: SyncAPI, @unchecked Sendable {
     func entitlement(token: String) async -> APIResult<Bool> { answer { entitled } }
 
     func pull(token: String, after: Int64) async -> APIResult<SyncWire.BatchesReply> {
-        answer {
+        if pullsFail { return .unreachable }
+        return answer {
             let start = Int(after)
             let page = Array(batches.dropFirst(start).prefix(pageSize))
             return SyncWire.BatchesReply(

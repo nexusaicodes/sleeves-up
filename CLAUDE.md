@@ -91,13 +91,13 @@ Packages are under `android/src/main/java/com/checkin/app/`. Files marked **shar
 - **`notify/nudge/`** — habit reminders: `NudgeCatalog`, `ReminderSettings`, `NudgeAlarms` + `NudgeAlarmReceiver`, `NudgeDispatcher` (the only poster), `NudgeResponseReceiver`, `GuardedNudges`, `PostedNudges`, `NudgeWorker` (hourly backstop). Shared: `Nudge`, `NudgeVoice`, `NudgeDay`, `NudgeResponse`, `NudgeConfig`, `NudgeSchedule`, `NudgeEligibility`, `NudgePlan` (iOS's ladder planner).
 - **`notify/nudge/ledger/`** — `nudges.db`: `NudgeSend`, `NudgeResponseRecord`, `NudgeSendDao`, `NudgeSendDatabase`, `NudgeSendLog`.
 - **`launch/`** — `TapResolver` (every nudge, widget and picker tap). Shared: `TapRouting`.
-- **`ui/`** — `AppRoot` (ranks tour → naming → picker/gate → widget page → nav host), `SplashExit`.
+- **`ui/`** — `AppRoot` (ranks tour → account join → naming → picker/gate → widget page → nav host), `SplashExit`.
 - **`ui/update/`** — `AppUpdateOffer`, `UpdateCheckTurn`.
 - **`ui/checkin/`** — `CheckInScreen`, `CheckInViewModel`, `SessionTimer`, `DoorIcons` (the door, its path held once in `values/icon_paths.xml`), `CheckOutSignal` + `CheckOutCelebration`.
 - **`ui/history/`** — `HistoryScreen`, `HistoryViewModel`, `CalendarGrid`. Shared: `CalendarMonth`.
 - **`ui/reports/`** — `ReportsScreen`, `ReportsCards`, `ReportsViewModel`. Shared: `ReportScope`, `ReportFigures`, `ReportsSeries`.
 - **`ui/settings/`** — `SettingsScreen`, `LanguageRow`.
-- **`ui/sync/`** — `SyncScreen`, `SyncViewModel` (the setup flow's steps, then sync's controls).
+- **`ui/sync/`** — `SyncScreen`, `SyncViewModel` (the setup flow's steps, then sync's controls), `JoinAccountScreen` (first run's sign-in from the naming page, held until the account's record arrives).
 - **`ui/habits/`** — `HabitsViewModel` (one activity-scoped instance), `HabitsScreen`, `HabitEditorSheet`, `ArchivedHabitsScreen`, `HabitForm`, `NameHabitScreen` (first-run naming), `HabitPickerScreen` (the widget's picker), `HabitNameRow`, `ReminderTimePicker` (the one Material component left), `SnoozeLengthPicker`.
 - **`ui/presence/`** — `PresenceGate`, `PresenceCheckSignal`, `CameraDisclosureScreen`, `GateMessageScreen`, `PresenceCheckScreen`, `PresenceViewfinder`, `GateStage`, `PreviewGeometry` (pure), `DeviceUnlock`, `PresenceHardware`, `CameraReadings`. Shared: `FaceBox`, `FaceDetectSupport`, `PresenceCheckRules` (pass and fallback timings).
 - **`ui/about/`** — `AboutCard`, `LicensesScreen`, `Feedback`, `OpenSourceLibraries` (hand-maintained licence list), `ExternalLinks` (every outbound intent).

@@ -84,7 +84,7 @@ private fun Title(text: String) = Text(text, style = LocalAppTypography.current.
 private fun Body(text: String) = Text(text, style = SparkTheme.typography.body1)
 
 @Composable
-private fun EmailStep(busy: Boolean, onSubmit: (String) -> Unit) {
+internal fun EmailStep(busy: Boolean, onSubmit: (String) -> Unit) {
     var email by rememberSaveable { mutableStateOf("") }
     Title(stringResource(R.string.sync_email_title))
     Body(stringResource(R.string.sync_email_body))
@@ -103,7 +103,7 @@ private fun EmailStep(busy: Boolean, onSubmit: (String) -> Unit) {
 }
 
 @Composable
-private fun CodeStep(state: SyncViewModel.UiState, onSubmit: (String) -> Unit, onChangeEmail: () -> Unit) {
+internal fun CodeStep(state: SyncViewModel.UiState, onSubmit: (String) -> Unit, onChangeEmail: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
     Body(stringResource(R.string.sync_code_body, state.progress.email.orEmpty()))
     TextField(
@@ -122,7 +122,7 @@ private fun CodeStep(state: SyncViewModel.UiState, onSubmit: (String) -> Unit, o
 }
 
 @Composable
-private fun PurchaseStep(state: SyncViewModel.UiState, onBuy: (android.app.Activity) -> Unit, onRestore: () -> Unit) {
+internal fun PurchaseStep(state: SyncViewModel.UiState, onBuy: (android.app.Activity) -> Unit, onRestore: () -> Unit) {
     val activity = LocalActivity.current
     Title(stringResource(R.string.sync_purchase_title))
     Body(stringResource(R.string.sync_purchase_body))
@@ -158,7 +158,7 @@ private fun OnStep(state: SyncViewModel.UiState, onSyncNow: () -> Unit) {
 }
 
 @Composable
-private fun ProblemLine(problem: Problem) {
+internal fun ProblemLine(problem: Problem) {
     val text = when (problem) {
         Problem.UNREACHABLE -> R.string.sync_problem_unreachable
         Problem.BAD_CODE -> R.string.sync_problem_bad_code

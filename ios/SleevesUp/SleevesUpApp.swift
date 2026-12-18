@@ -37,8 +37,15 @@ struct SleevesUpApp: App {
                             WelcomeView { exit in
                                 prompts.endWelcome(asksNotifications: FirstRun.shared.asksNotificationsAfter(exit: exit))
                             }
+                        } else if step == .joinAccount, let sync {
+                            JoinAccountView(model: sync.model)
                         } else if step == .nameHabit, let unnamed = habits.needingName {
-                            NameHabitView(habits: habits, habit: unnamed, settings: reminderSettings)
+                            NameHabitView(
+                                habits: habits, habit: unnamed, settings: reminderSettings,
+                                onSignIn: sync.flatMap { sync in
+                                    habits.needingNameIsFresh ? { Task { await sync.model.startJoin() } } : nil
+                                }
+                            )
                         } else {
                             TabView(selection: $tab) {
                                 CheckInView(
@@ -130,13 +137,14 @@ struct SleevesUpApp: App {
         case checkIn, history, reports, settings
     }
 
-    /// Which first-run step is owed, by the shared `FirstRun`: the tour, the naming step, then the
-    /// launch-time notification ask over the app.
+    /// Which first-run step is owed, by the shared `FirstRun`: the tour, an account join begun from
+    /// the naming step, the naming step, then the launch-time notification ask over the app.
     private func firstRunStep(_ habits: HabitStore) -> FirstRun.Step {
         FirstRun.shared.step(
             seenWelcome: prompts.welcomeSeen,
             habitNeedsName: KotlinBoolean(bool: habits.needingName != nil),
-            askedNotifications: prompts.notificationsAsked
+            askedNotifications: prompts.notificationsAsked,
+            joiningAccount: KotlinBoolean(bool: sync?.model.joining ?? false)
         )
     }
 

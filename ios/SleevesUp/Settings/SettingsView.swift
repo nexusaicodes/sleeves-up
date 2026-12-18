@@ -133,11 +133,7 @@ struct SettingsView: View {
 
     /// Opens the draft in a mail app, or with none, copies the address, as Android does.
     private func sendFeedback() {
-        let draft = Feedback.draft(
-            version: AppBuild.version, build: AppBuild.build,
-            model: AppBuild.model, system: UIDevice.current.systemVersion
-        )
-        guard let url = Feedback.link(draft) else { return }
+        guard let url = Feedback.thisDeviceLink() else { return }
         openURL(url) { opened in
             if !opened {
                 UIPasteboard.general.string = Feedback.address

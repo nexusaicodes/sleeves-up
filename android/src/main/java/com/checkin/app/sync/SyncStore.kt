@@ -71,6 +71,15 @@ class SyncStore(private val dao: SyncDao, private val box: SecretBox) {
 
     /** Forgets the account and everything synced; keeps the device id. */
     suspend fun signOut() = dao.signOut()
+
+    /** Whether first run is joining an account: the app stays on that join until the record arrives. */
+    suspend fun joiningFromFirstRun(): Boolean = dao.meta(SyncMeta.FIRST_RUN_JOIN) == true.toString()
+
+    suspend fun setJoiningFromFirstRun(joining: Boolean) = if (joining) {
+        dao.putMeta(SyncMeta(SyncMeta.FIRST_RUN_JOIN, true.toString()))
+    } else {
+        dao.deleteMeta(SyncMeta.FIRST_RUN_JOIN)
+    }
 }
 
 /** [SyncStore.SecretBox] under an AES key held in the Android Keystore, which never exports it. */

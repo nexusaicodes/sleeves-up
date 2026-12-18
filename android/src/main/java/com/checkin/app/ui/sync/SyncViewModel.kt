@@ -29,6 +29,10 @@ import kotlinx.coroutines.launch
  * The Sync screen: the setup flow ([SyncSetup]) step by step, then sync's state once it is on.
  * Each step's server call runs here; the step only moves when the call succeeds, and the progress
  * is saved after every move, so leaving the screen and coming back resumes at the same step.
+ *
+ * The same flow serves first run's sign-in ([JoinAccountScreen]) while [UiState.joining] is set. The
+ * device there holds nothing of its own, so the merge preview is not drawn: reaching it, or
+ * [SetupStep.DONE], starts the download, which is retried until the account's record has arrived.
  */
 class SyncViewModel(
     private val api: SyncApi,
@@ -59,12 +63,24 @@ class SyncViewModel(
         val preview: SyncRunner.Preview? = null,
         /** A purchase waiting on a slow payment method. */
         val pending: Boolean = false,
-    )
+        /** Whether first run is joining an account; null until `sync.db` has answered. */
+        val joining: Boolean? = null,
+        /** Failed attempts at a first-run join's download, since the app opened. */
+        val downloadFailures: Int = 0,
+    ) {
+        /** On a first-run join: the account's record is being fetched, and there is no way back. */
+        val downloading: Boolean get() = joining == true && progress.step in DOWNLOAD_STEPS
+    }
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            val joining = runCatching { store.joiningFromFirstRun() }.getOrDefault(false)
+            // A join started meanwhile has already said so.
+            _uiState.update { it.copy(joining = it.joining ?: joining) }
+        }
         // A slow payment settled in the background while the flow waits on the purchase step.
         viewModelScope.launch {
             settler.settled.collect {
@@ -73,10 +89,14 @@ class SyncViewModel(
         }
     }
 
-    fun onResumed() = launchStep {
+    fun onResumed() = launchStep { resume() }
+
+    private suspend fun resume() {
         val progress = store.progress()
         _uiState.update { it.copy(progress = progress, loaded = true) }
         enter(progress.step)
+        // A join that stopped on its download picks it up again on return.
+        if (_uiState.value.downloading) download()
     }
 
     fun submitEmail(email: String) = launchStep {
@@ -134,6 +154,57 @@ class SyncViewModel(
 
     fun syncNow() = launchStep { show(runner.sync()) }
 
+    /** First run's sign-in: the setup flow begins, and the app stays on it until the record arrives. */
+    fun startJoin() = launchStep {
+        store.setJoiningFromFirstRun(true)
+        _uiState.update { it.copy(joining = true, downloadFailures = 0) }
+        resume()
+    }
+
+    /** Back to naming, signed out. Refused once the download has begun. */
+    fun leaveJoin() = launchStep {
+        if (_uiState.value.downloading) return@launchStep
+        try {
+            runner.turnOff()
+        } finally {
+            signOutHere()
+        }
+    }
+
+    /** "Try again" on the download page. */
+    fun retryDownload() = launchStep { download() }
+
+    /**
+     * Brings the account's record here: the seed habit takes its account's identity
+     * ([SyncRunner.join]), then a full round pulls the rest. Only a round that synced ends the join.
+     */
+    private suspend fun download() {
+        when (_uiState.value.progress.step) {
+            SetupStep.MERGE_PREVIEW -> when (val joined = runner.join()) {
+                // Arriving at DONE runs the round, through [move].
+                SyncRunner.Outcome.Synced -> move(SetupEvent.MergeConfirmed)
+                else -> downloadFailed(joined)
+            }
+            SetupStep.DONE -> when (val outcome = runner.sync()) {
+                SyncRunner.Outcome.Synced -> {
+                    store.setJoiningFromFirstRun(false)
+                    _uiState.update { it.copy(joining = false, downloadFailures = 0) }
+                }
+                else -> downloadFailed(outcome)
+            }
+            else -> Unit
+        }
+    }
+
+    private suspend fun downloadFailed(outcome: SyncRunner.Outcome) {
+        _uiState.update { it.copy(downloadFailures = it.downloadFailures + 1) }
+        when (outcome) {
+            // A round with sync off has nothing to say; it still failed to bring the record.
+            SyncRunner.Outcome.Off -> _uiState.update { it.copy(problem = Problem.UNREACHABLE) }
+            else -> show(outcome)
+        }
+    }
+
     private suspend fun show(outcome: SyncRunner.Outcome) {
         when (outcome) {
             SyncRunner.Outcome.Unreachable -> _uiState.update { it.copy(problem = Problem.UNREACHABLE) }
@@ -159,7 +230,7 @@ class SyncViewModel(
 
     private suspend fun signOutHere() {
         store.signOut()
-        _uiState.update { UiState(loaded = true) }
+        _uiState.update { UiState(loaded = true, joining = false) }
     }
 
     private suspend fun isEntitled(): Boolean {
@@ -192,14 +263,20 @@ class SyncViewModel(
         }
     }
 
-    /** Moves the flow on; arriving at [SetupStep.DONE] runs sync's first round. */
+    /**
+     * Moves the flow on; arriving at [SetupStep.DONE] runs sync's first round. On a first-run join,
+     * arriving at the merge preview or DONE starts the download instead.
+     */
     private suspend fun move(event: SetupEvent) {
         val previous = _uiState.value.progress.step
         val next = SyncSetup.next(_uiState.value.progress, event)
         store.saveProgress(next)
         _uiState.update { it.copy(progress = next, pending = false) }
         enter(next.step)
-        if (previous != SetupStep.DONE && next.step == SetupStep.DONE) show(runner.sync())
+        when {
+            _uiState.value.downloading -> if (previous != next.step) download()
+            previous != SetupStep.DONE && next.step == SetupStep.DONE -> show(runner.sync())
+        }
     }
 
     /** Loads what a step shows on arrival. */
@@ -210,7 +287,10 @@ class SyncViewModel(
                 // A purchase paid earlier and settled since, here or in the background: no need to buy again.
                 if (settler.settleUnacknowledged() || isEntitled()) entitle()
             }
-            SetupStep.MERGE_PREVIEW -> _uiState.update { it.copy(preview = runner.preview()) }
+            // A first-run join draws no preview: the device has nothing of its own to merge.
+            SetupStep.MERGE_PREVIEW -> if (_uiState.value.joining != true) {
+                _uiState.update { it.copy(preview = runner.preview()) }
+            }
             else -> _uiState.update { it.copy(preview = null) }
         }
     }
@@ -246,6 +326,8 @@ class SyncViewModel(
     }
 
     companion object {
+        private val DOWNLOAD_STEPS = setOf(SetupStep.MERGE_PREVIEW, SetupStep.DONE)
+
         val Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as CheckInApplication).container

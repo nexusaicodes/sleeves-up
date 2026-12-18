@@ -5,7 +5,9 @@ import SwiftUI
 /// purchase, merge preview), then sync's controls once it is on. Its state is
 /// `SyncModel`'s, as Android's `SyncScreen` reads `SyncViewModel`'s. On the email step it opens on
 /// `SyncIntroView` each time; the email and code steps are full-screen pages in the naming step's
-/// rhythm, and the steps after them a list.
+/// rhythm, and the steps after them a list. First run's sign-in (`JoinAccountView`) shows it too, with
+/// no introduction (the naming page's button already said what this is) and no Turn off sync, since
+/// its Back is the way out.
 struct SyncView: View {
     let model: SyncModel
 
@@ -19,7 +21,7 @@ struct SyncView: View {
         Group {
             if !model.loaded {
                 Color.clear
-            } else if model.progress.step == .email && !introDone {
+            } else if model.progress.step == .email && !introDone && !model.joining {
                 SyncIntroView(price: model.price) { introDone = true }
             } else if onSignIn {
                 signIn
@@ -36,7 +38,7 @@ struct SyncView: View {
 
     /// The email or code step is on screen, past the introduction.
     private var onSignIn: Bool {
-        model.loaded && ((model.progress.step == .email && introDone) || model.progress.step == .code)
+        model.loaded && ((model.progress.step == .email && (introDone || model.joining)) || model.progress.step == .code)
     }
 
     private var onCode: Bool { model.progress.step == .code }
@@ -173,7 +175,7 @@ struct SyncView: View {
             translated(String(app: "Signed in as \(model.progress.email ?? "")."))
             action("Sync now") { await model.syncNow() }
         }
-        action("Turn off sync", style: .tertiary) { await model.turnOff() }
+        if !model.joining { action("Turn off sync", style: .tertiary) { await model.turnOff() } }
     }
 
     private func heading(_ key: String.LocalizationValue) -> some View {

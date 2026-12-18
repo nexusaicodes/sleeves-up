@@ -24,6 +24,8 @@ final class SyncStore {
         static let setupAccountHasRecord = "setup_account_has_record"
         static let accountId = "account_id"
         static let leasedSession = "leased_session"
+        /// Set while a sign-in begun from first run's naming page has not yet brought the record.
+        static let firstRunJoin = "first_run_join"
     }
 
     private enum Secret {
@@ -182,7 +184,14 @@ final class SyncStore {
         try putMeta(Meta.setupAccountHasRecord, progress.accountHasRecord ? "true" : "false")
     }
 
-    /// Forgets the account and everything synced; keeps the device id.
+    /// Whether first run is joining an account: the app stays on that join until the record arrives.
+    func joiningFromFirstRun() throws -> Bool { try meta(Meta.firstRunJoin) == "true" }
+
+    func setJoiningFromFirstRun(_ joining: Bool) throws {
+        if joining { try putMeta(Meta.firstRunJoin, "true") } else { try deleteMeta(Meta.firstRunJoin) }
+    }
+
+    /// Forgets the account and everything synced, the first-run join with it; keeps the device id.
     func signOut() throws {
         secrets.remove(Secret.token)
         try database.write { db in
