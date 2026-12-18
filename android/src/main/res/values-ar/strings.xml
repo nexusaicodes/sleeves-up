@@ -307,13 +307,12 @@
     <string name="habit_save">حفظ</string>
     <string name="name_habit_title">لنبدأ</string>
     <string name="name_habit_body">أعدّ عادة تريد بناءها.</string>
-    <string name="name_habit_start_over_title">ابدأ شيئًا جديدًا</string>
-    <string name="name_habit_start_over_body">عاداتك المؤرشفة تحتفظ بجلساتها. أعدّ عادة تريد بناءها.</string>
+    <string name="name_habit_start_over_body">أعدّ عادة جديدة تريد بناءها.</string>
     <string name="name_habit_placeholder">سمِّ عادتك</string>
     <string name="name_habit_continue">متابعة</string>
     <string name="first_run_or">أو</string>
     <string name="first_run_sign_in">تستخدم Sleeves Up من قبل؟ سجّل الدخول</string>
-    <string name="name_habit_restore">أعِد عادة مؤرشفة</string>
+    <string name="name_habit_restore">استعادة عادة</string>
     <string name="join_download_title">نجلب عاداتك</string>
     <string name="join_download_body">ننقل سجلك إلى هذا الجهاز.</string>
     <string name="join_retry">حاول مجددًا</string>

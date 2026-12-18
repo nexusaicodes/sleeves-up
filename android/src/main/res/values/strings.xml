@@ -432,15 +432,14 @@
     <string name="name_habit_title">Let\'s begin</string>
     <string name="name_habit_body">Set up a habit that you want to build.</string>
     <!-- The same page when every habit has been archived: a new habit, or one brought back. -->
-    <string name="name_habit_start_over_title">Start something new</string>
-    <string name="name_habit_start_over_body">Your archived habits keep their sessions. Set up a habit that you want to build.</string>
+    <string name="name_habit_start_over_body">Set up a new habit that you want to build.</string>
     <!-- The naming step's name field while it is empty. -->
     <string name="name_habit_placeholder">Name your habit</string>
     <string name="name_habit_continue">Continue</string>
     <!-- First run's sign-in, below the naming fields, for someone installing on another device. -->
     <string name="first_run_or">or</string>
     <string name="first_run_sign_in">Already use Sleeves Up? Sign in</string>
-    <string name="name_habit_restore">Bring back an archived habit</string>
+    <string name="name_habit_restore">Restore habit</string>
     <!-- First run's sign-in: the account's record downloading before the app opens. -->
     <string name="join_download_title">Getting your habits</string>
     <string name="join_download_body">Bringing your record to this device.</string>

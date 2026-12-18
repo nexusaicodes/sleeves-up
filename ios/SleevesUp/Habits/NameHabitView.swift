@@ -3,12 +3,12 @@ import SwiftUI
 
 /// The first-run habit setup step. With a `habit`, the seed created unnamed, this asks for its name,
 /// and the time its reminder comes around, before anything else is shown. With none, every habit has
-/// been archived (`FirstRun.Setup.startOver`): the page says so in its own heading and creates a new
-/// habit instead. A time another active habit holds is refused, as in the editor; the snooze length
+/// been archived (`FirstRun.Setup.startOver`): under the same heading the line asks for a new habit,
+/// and the page creates one. A time another active habit holds is refused, as in the editor; the snooze length
 /// stays the default, set later in the editor. Below the fields a soft rule and "or" lead to at most
 /// one other way in: with `onSignIn` (a fresh install, in a build with sync), signing in, which brings
-/// an account's habits (`JoinAccountView`); with `onRestore`, the archived list, where restoring a
-/// habit opens the app.
+/// an account's habits (`JoinAccountView`), as a quiet ghost; with `onRestore`, the archived list,
+/// where restoring a habit opens the app, outlined as the editor's Archive.
 struct NameHabitView: View {
 
     let habits: HabitStore
@@ -37,48 +37,55 @@ struct NameHabitView: View {
     }
 
     /// Android's `NameHabitScreen` in the full-screen message's rhythm: the cycling habit example's
-    /// icon, 24 to the title, 16 to the line under it, 24 to the name field, "Name your habit" until
+    /// icon, its top at the full-screen anchor as the tour's pages, so the page holds still whatever
+    /// its line and other way in hold; 24 to the title, 16 to the line under it, 24 to the name field, "Name your habit" until
     /// typed into; then the time row centred as Android's time button, a taken time centred under
     /// it, and the action 32 from the sides and 16 above the bottom inset.
     var body: some View {
         CyclingHabitExample { example in
-            VStack(spacing: 0) {
-                Spacer()
-                HabitExampleIcon(example: example)
-                Text(habit == nil ? String(app: "Start something new") : String(app: "Let's begin"))
-                    .font(AppFont.headlineSmall)
-                    .foregroundStyle(Palette.ink)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, Spacing.xl)
-                Text(habit == nil
-                    ? String(app: "Your archived habits keep their sessions. Set up a habit that you want to build.")
-                    : String(app: "Set up a habit that you want to build."))
-                    .font(AppFont.bodyMedium)
-                    .foregroundStyle(Palette.inkMuted)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, Spacing.l)
-                VStack(alignment: .leading, spacing: Spacing.l) {
-                    HabitNameField(
-                        name: $name, saveAttempted: $saveAttempted, refused: $refused, titled: true
-                    ) { typed in
-                        HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: habitId)
+            GeometryReader { proxy in
+                VStack(spacing: 0) {
+                    // Given its height first, so the anchor holds until the content outgrows the page.
+                    Spacer(minLength: 0)
+                        .frame(maxHeight: proxy.size.height * Size.fullScreenAnchor)
+                        .layoutPriority(1)
+                    HabitExampleIcon(example: example)
+                    Text(String(app: "Let's begin"))
+                        .font(AppFont.headlineSmall)
+                        .foregroundStyle(Palette.ink)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, Spacing.xl)
+                    Text(habit == nil
+                        ? String(app: "Set up a new habit that you want to build.")
+                        : String(app: "Set up a habit that you want to build."))
+                        .font(AppFont.bodyMedium)
+                        .foregroundStyle(Palette.inkMuted)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, Spacing.l)
+                    VStack(alignment: .leading, spacing: Spacing.l) {
+                        HabitNameField(
+                            name: $name, saveAttempted: $saveAttempted, refused: $refused, titled: true
+                        ) { typed in
+                            HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: habitId)
+                        }
+                        .onSubmit(save)
+                        ReminderFields(
+                            on: .constant(true), minute: $reminderMinute, snoozeMinutes: .constant(0),
+                            showsToggle: false, showsSnooze: false, minuteProblem: minuteProblem
+                        )
+                        if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
                     }
-                    .onSubmit(save)
-                    ReminderFields(
-                        on: .constant(true), minute: $reminderMinute, snoozeMinutes: .constant(0),
-                        showsToggle: false, showsSnooze: false, minuteProblem: minuteProblem
-                    )
-                    if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
+                    .padding(.top, Spacing.xl)
+                    if let onSignIn {
+                        otherWayIn(String(app: "Already use Sleeves Up? Sign in"), .ghost, onSignIn)
+                    } else if let onRestore {
+                        otherWayIn(String(app: "Restore habit"), .tertiary, onRestore)
+                    }
+                    Spacer(minLength: 0)
                 }
-                .padding(.top, Spacing.xl)
-                if let onSignIn {
-                    otherWayIn(String(app: "Already use Sleeves Up? Sign in"), onSignIn)
-                } else if let onRestore {
-                    otherWayIn(String(app: "Bring back an archived habit"), onRestore)
-                }
-                Spacer()
+                .padding(.horizontal, Spacing.xxl)
+                .frame(width: proxy.size.width, height: proxy.size.height)
             }
-            .padding(.horizontal, Spacing.xxl)
         }
         .safeAreaInset(edge: .bottom) {
             Button(action: save) {
@@ -97,16 +104,18 @@ struct NameHabitView: View {
         }
     }
 
-    /// A soft rule with "or" at its centre, then a quiet way in other than the habit above: signing in
-    /// for someone who already has an account, or bringing back an archived habit.
-    private func otherWayIn(_ title: String, _ action: @escaping () -> Void) -> some View {
+    /// A soft rule with "or" at its centre, then a way in other than the habit above: signing in for
+    /// someone who already has an account, or restoring an archived habit, in the style given.
+    private func otherWayIn(
+        _ title: String, _ style: AppButtonStyle, _ action: @escaping () -> Void
+    ) -> some View {
         VStack(spacing: Spacing.s) {
             HStack(spacing: Spacing.m) {
                 rule
                 Text("or").font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
                 rule
             }
-            Button(title, action: action).buttonStyle(.ghost)
+            Button(title, action: action).buttonStyle(style)
         }
         .padding(.top, Spacing.xl)
     }

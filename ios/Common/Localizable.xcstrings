@@ -3383,32 +3383,22 @@
         }
       }
     },
-    "Start something new" : {
+    "Set up a new habit that you want to build." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ابدأ شيئًا جديدًا"
+            "value" : "أعدّ عادة جديدة تريد بناءها."
           }
         }
       }
     },
-    "Your archived habits keep their sessions. Set up a habit that you want to build." : {
+    "Restore habit" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "عاداتك المؤرشفة تحتفظ بجلساتها. أعدّ عادة تريد بناءها."
-          }
-        }
-      }
-    },
-    "Bring back an archived habit" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أعِد عادة مؤرشفة"
+            "value" : "استعادة عادة"
           }
         }
       }

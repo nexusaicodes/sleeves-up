@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Ghost
+import com.adevinta.spark.components.buttons.Tertiary
 import com.adevinta.spark.components.divider.DividerIntent
 import com.adevinta.spark.components.divider.HorizontalDivider
 import com.adevinta.spark.components.text.Text
@@ -49,8 +50,10 @@ import com.checkin.app.ui.components.cyclingHabitExample
 /**
  * The first-run habit setup page. With an [entry], a habit with no name — the record an install
  * carried onto habits, or the one every fresh install seeds — is named here, with its reminder time,
- * before the app opens. With none, every habit has been archived (`FirstRun.Setup.START_OVER`): the
- * page says so in its own heading and creates a new habit instead.
+ * before the app opens. With none, every habit has been archived (`FirstRun.Setup.START_OVER`): under
+ * the same heading the line asks for a new habit, and the page creates one. The icon's top sits at the
+ * full-screen anchor, as on the tour's pages, so the page holds still whatever its line and other way
+ * in hold.
  *
  * **No way out but setting a habit up**, and no `BackHandler`: back leaves the app and the step is
  * owed again, exactly as with the welcome tour. The Check In button names the habit, so the app has
@@ -91,11 +94,7 @@ fun NameHabitScreen(
         onSave = { name, minute, snooze, onResult -> viewModel.save(entry?.habit?.id, name, minute, snooze, onResult) },
     )
 
-    val (titleRes, bodyRes) = if (entry == null) {
-        R.string.name_habit_start_over_title to R.string.name_habit_start_over_body
-    } else {
-        R.string.name_habit_title to R.string.name_habit_body
-    }
+    val bodyRes = if (entry == null) R.string.name_habit_start_over_body else R.string.name_habit_body
 
     // The examples cycle on the icon alone; the name field below stays empty until typed into.
     val example = cyclingHabitExample()
@@ -126,9 +125,10 @@ fun NameHabitScreen(
         ) {
             FullScreenMessage(
                 icon = { HabitExampleIcon(example) },
-                title = stringResource(titleRes),
+                title = stringResource(R.string.name_habit_title),
                 message = stringResource(bodyRes),
                 modifier = Modifier.weight(1f),
+                anchorTop = true,
                 actions = {
                     Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
                     HabitFields(
@@ -137,8 +137,12 @@ fun NameHabitScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     when {
-                        offerSignIn -> OtherWayIn(stringResource(R.string.first_run_sign_in), onSignIn)
-                        onRestore != null -> OtherWayIn(stringResource(R.string.name_habit_restore), onRestore)
+                        offerSignIn -> OtherWayIn {
+                            Button.Ghost(onClick = onSignIn, text = stringResource(R.string.first_run_sign_in))
+                        }
+                        onRestore != null -> OtherWayIn {
+                            Button.Tertiary(onClick = onRestore, text = stringResource(R.string.name_habit_restore))
+                        }
                     }
                 },
             )
@@ -150,11 +154,11 @@ fun NameHabitScreen(
 }
 
 /**
- * A soft rule with "or" at its centre, then a quiet way in other than the habit above: signing in
- * for someone who already has an account, or bringing back an archived habit.
+ * A soft rule with "or" at its centre, then [button], a way in other than the habit above: signing in
+ * for someone who already has an account, or restoring an archived habit.
  */
 @Composable
-private fun OtherWayIn(text: String, onClick: () -> Unit) {
+private fun OtherWayIn(button: @Composable () -> Unit) {
     Spacer(modifier = Modifier.height(Spacing.Xl))
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         SoftRule(Modifier.weight(1f))
@@ -167,7 +171,7 @@ private fun OtherWayIn(text: String, onClick: () -> Unit) {
         SoftRule(Modifier.weight(1f))
     }
     Spacer(modifier = Modifier.height(Spacing.S))
-    Button.Ghost(onClick = onClick, text = text)
+    button()
 }
 
 @Composable

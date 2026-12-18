@@ -262,10 +262,6 @@ struct WelcomePageView: View {
     @State private var showingSteps = false
     @AccessibilityFocusState private var addWidgetFocused: Bool
 
-    /// Where the icon's top sits, as a fraction of the page's height: Android's `anchorTop`, so pages
-    /// with paragraphs of different lengths keep their icon and title still from page to page.
-    private static let anchorTop: CGFloat = 0.22
-
     /// Android's `FullScreenMessage`: the hero icon drawn bare in ink, 24 from the icon to the title,
     /// 16 from the title to the body, 32 at the sides; it scrolls when the text outgrows the page.
     /// The widget page's Add widget sits 24 below the body, as Android's, and opens the steps in a
@@ -283,7 +279,7 @@ struct WelcomePageView: View {
                     }
                     .frame(width: Size.heroIcon, height: Size.heroIcon)
                     .accessibilityHidden(true)
-                    .padding(.top, proxy.size.height * Self.anchorTop)
+                    .padding(.top, proxy.size.height * Size.fullScreenAnchor)
                     Text(page.title)
                         .font(AppFont.headlineSmall)
                         .foregroundStyle(Palette.ink)
