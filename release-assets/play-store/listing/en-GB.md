@@ -68,7 +68,7 @@ Sleeves Up is a self-discipline tool, not a substitute for any employer or legal
 ## What's new
 
 ```
-Sync, a one-time purchase: your record on every phone you sign in to, Android or iPhone, end-to-end encrypted with a key only your devices hold. Habit reminders now carry Check In, Snooze and Skip today, and one left alone waits longer each time, up to an hour. Two habits can no longer share a reminder time; where two did, the newer one moved to the nearest free time. Your record carries over as it is.
+Sync, a one-time purchase: your record on every phone you sign in to, Android or iPhone, end-to-end encrypted with a key only your devices hold. Habit reminders now carry Check In, Snooze and Skip today, snooze length is per habit, and one left alone waits longer each time, up to an hour. Two habits can no longer share a reminder time; where two did, the newer one moved to the nearest free time. Habits switch from a sheet; new reminder words; a cleaner look. Your record carries over as it is.
 ```
 
 ## Phone screenshots
