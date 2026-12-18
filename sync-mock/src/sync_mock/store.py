@@ -1,7 +1,7 @@
 """The mock's state: what both stores answer, the lease grant rule, and the in-memory store.
 
-Batches are stored as the base64 text the client sent and are never decoded: like the real server,
-the mock cannot read the record. `MemoryStore` backs the local server (tests, curl on the Mac);
+A batch's `record` is stored as the text the client sent and is never interpreted: like the real
+server, the mock keeps it without reading it. `MemoryStore` backs the local server (tests, curl on the Mac);
 `dynamo.DynamoStore` backs the deployed one. Both answer through the same methods, so `routes`
 never knows which it holds.
 """
@@ -65,7 +65,7 @@ class Store(Protocol):
     def pull(self, caller: Caller, after: int) -> tuple[list[dict], bool]:
         """Batches with seq > [after], oldest first, at most a page; and whether more follow."""
 
-    def push(self, caller: Caller, sealed: str) -> tuple[int, list[str]]:
+    def push(self, caller: Caller, record: str) -> tuple[int, list[str]]:
         """Appends a batch; returns its seq and the other devices a real server would ping."""
 
     def acquire_lease(self, caller: Caller, lease: dict, replacing: str | None) -> LeaseAnswer: ...
@@ -129,12 +129,12 @@ class MemoryStore:
             batches = self.by_id[caller.account_id].batches
             page = batches[start : start + self.page_size]
             more = start + len(page) < len(batches)
-            return [{"seq": start + i + 1, "sealed": s} for i, s in enumerate(page)], more
+            return [{"seq": start + i + 1, "record": s} for i, s in enumerate(page)], more
 
-    def push(self, caller: Caller, sealed: str) -> tuple[int, list[str]]:
+    def push(self, caller: Caller, record: str) -> tuple[int, list[str]]:
         with self.lock:
             account = self.by_id[caller.account_id]
-            account.batches.append(sealed)
+            account.batches.append(record)
             others = [d for d in account.push_tokens if d != caller.device_id]
             return len(account.batches), others
 

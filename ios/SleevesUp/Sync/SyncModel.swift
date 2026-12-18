@@ -12,7 +12,7 @@ import Shared
 final class SyncModel {
     /// A step's call failed; the screen says which way.
     enum Problem: Equatable {
-        case unreachable, badCode, codeExpired, badKey, wrongKey, notPaid, purchaseFailed, updateNeeded
+        case unreachable, badCode, codeExpired, notPaid, purchaseFailed, updateNeeded
     }
 
     private(set) var progress = SetupProgress(step: .email, email: nil, accountHasRecord: false)
@@ -21,8 +21,6 @@ final class SyncModel {
     private(set) var problem: Problem?
     /// The store's price, on the purchase step.
     private(set) var price: String?
-    /// The new recovery key, on the create-key step, until the user confirms it is saved.
-    private(set) var recoveryKey: String?
     /// On the merge preview: what the account's record adds here.
     private(set) var preview: SyncRunner.Preview?
     /// A purchase waiting on approval or a slow payment method.
@@ -95,48 +93,10 @@ final class SyncModel {
         await step {
             guard let token = self.store.token else { return }
             switch await self.api.entitlement(token: token) {
-            case .ok(true): try await self.move(SetupEventEntitled.shared)
+            case .ok(true): try await self.entitle()
             case .ok(false):
                 if let proof = await self.purchases.owned() { try await self.verify(proof) } else { self.problem = .notPaid }
             case let other: self.fail(other)
-            }
-        }
-    }
-
-    func confirmKeySaved() async {
-        await step {
-            guard let key = self.store.pendingRecordKey else { return }
-            // Another device may have set up the account since sign-in, with a key of its own; two
-            // keys would split the record. Its key is then the one to type.
-            switch await self.runner.accountHasRecord() {
-            case false?: break
-            case true?:
-                self.store.clearPendingRecordKey()
-                try await self.move(SetupEventRecordFound.shared)
-                return
-            case nil:
-                self.problem = .unreachable
-                return
-            }
-            self.store.setRecordKey(key)
-            self.store.clearPendingRecordKey()
-            try await self.move(SetupEventKeySaved.shared)
-            await self.runner.sync()
-        }
-    }
-
-    func submitKey(_ typed: String) async {
-        await step {
-            guard let key = RecordCipher.key(ofRecovery: typed) else {
-                self.problem = .badKey
-                return
-            }
-            switch await self.runner.keyOpensRecord(key) {
-            case true?:
-                self.store.setRecordKey(key)
-                try await self.move(SetupEventKeySaved.shared)
-            case false?: self.problem = .wrongKey
-            case nil: self.problem = .unreachable
             }
         }
     }
@@ -147,7 +107,6 @@ final class SyncModel {
             let joined = await self.runner.join()
             guard joined == .synced else { return try self.show(joined) }
             try await self.move(SetupEventMergeConfirmed.shared)
-            try self.show(await self.runner.sync())
         }
     }
 
@@ -159,7 +118,6 @@ final class SyncModel {
         switch outcome {
         case .unreachable: problem = .unreachable
         case .updateNeeded: problem = .updateNeeded
-        case .wrongKey: problem = .wrongKey
         // The runner has already forgotten the account; the screen starts over.
         case .signedOut: try signOutHere()
         case .synced, .off: break
@@ -179,7 +137,6 @@ final class SyncModel {
         try store.signOut()
         progress = SetupProgress(step: .email, email: nil, accountHasRecord: false)
         price = nil
-        recoveryKey = nil
         preview = nil
         pending = false
     }
@@ -191,23 +148,36 @@ final class SyncModel {
         await step { try await self.verify(proof) }
     }
 
+    /// Leaves the purchase step, asking first whether the account holds a record: another device may
+    /// have set it up while this one paid, and this one then merges into it.
+    private func entitle() async throws {
+        guard let accountHasRecord = await runner.accountHasRecord() else {
+            problem = .unreachable
+            return
+        }
+        try await move(SetupEventEntitled(accountHasRecord: accountHasRecord))
+    }
+
     private func verify(_ proof: String) async throws {
         guard let token = store.token else { return }
         switch await api.verifyPurchase(token: token, productId: SyncProduct.id, proof: proof) {
         case .ok(true):
             await purchases.finish(proof)
-            try await move(SetupEventEntitled.shared)
+            try await entitle()
         case .ok(false): problem = .purchaseFailed
         case let other: fail(other)
         }
     }
 
+    /// Moves the flow on; arriving at `.done` runs sync's first round.
     private func move(_ event: SetupEvent) async throws {
+        let previous = progress.step
         let next = SyncSetup.shared.next(progress: progress, event: event)
         try store.saveProgress(next)
         progress = next
         pending = false
         await enter(next.step)
+        if previous != .done && next.step == .done { try show(await runner.sync()) }
     }
 
     /// Loads what a step shows on arrival.
@@ -215,18 +185,11 @@ final class SyncModel {
         switch step {
         case .email, .purchase:
             // The email step's introduction states the price too.
-            recoveryKey = nil
             preview = nil
             price = await purchases.price()
-        case .createKey:
-            // Kept in the Keychain until confirmed, so coming back to this step shows the same key.
-            let key = store.pendingRecordKey ?? RecordCipher.newKey()
-            store.setPendingRecordKey(key)
-            recoveryKey = RecordCipher.recoveryKey(of: key)
         case .mergePreview:
             preview = await runner.preview()
         default:
-            recoveryKey = nil
             preview = nil
         }
     }

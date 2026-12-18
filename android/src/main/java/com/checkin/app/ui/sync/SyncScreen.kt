@@ -10,17 +10,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -58,8 +55,6 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
             SetupStep.EMAIL -> EmailStep(state.busy, viewModel::submitEmail)
             SetupStep.CODE -> CodeStep(state, viewModel::submitCode, viewModel::changeEmail)
             SetupStep.PURCHASE -> PurchaseStep(state, viewModel::buy, viewModel::restore)
-            SetupStep.CREATE_KEY -> CreateKeyStep(state, viewModel::confirmKeySaved)
-            SetupStep.ENTER_KEY -> EnterKeyStep(state.busy, viewModel::submitKey)
             SetupStep.MERGE_PREVIEW -> MergeStep(state, viewModel::confirmMerge)
             SetupStep.DONE -> OnStep(state, viewModel::syncNow)
         }
@@ -141,36 +136,6 @@ private fun PurchaseStep(state: SyncViewModel.UiState, onBuy: (android.app.Activ
 }
 
 @Composable
-private fun CreateKeyStep(state: SyncViewModel.UiState, onSaved: () -> Unit) {
-    Title(stringResource(R.string.sync_key_title))
-    Body(stringResource(R.string.sync_key_body))
-    // Latin and left to right whatever the app's language, so it reads in the order it is typed.
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Text(state.recoveryKey.orEmpty(), style = SparkTheme.typography.body1)
-    }
-    Button.Primary(onClick = onSaved, text = stringResource(R.string.sync_key_saved), enabled = !state.busy)
-}
-
-@Composable
-private fun EnterKeyStep(busy: Boolean, onSubmit: (String) -> Unit) {
-    var typed by rememberSaveable { mutableStateOf("") }
-    Title(stringResource(R.string.sync_enter_key_title))
-    Body(stringResource(R.string.sync_enter_key_body))
-    TextField(
-        value = typed,
-        onValueChange = { typed = it },
-        modifier = Modifier.fillMaxWidth(),
-        label = stringResource(R.string.sync_enter_key_label),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-    )
-    Button.Primary(
-        onClick = { onSubmit(typed) },
-        text = stringResource(R.string.sync_continue),
-        enabled = !busy && typed.isNotBlank(),
-    )
-}
-
-@Composable
 private fun MergeStep(state: SyncViewModel.UiState, onMerge: () -> Unit) {
     Title(stringResource(R.string.sync_preview_title))
     state.preview?.let { preview ->
@@ -198,8 +163,6 @@ private fun ProblemLine(problem: Problem) {
         Problem.UNREACHABLE -> R.string.sync_problem_unreachable
         Problem.BAD_CODE -> R.string.sync_problem_bad_code
         Problem.CODE_EXPIRED -> R.string.sync_problem_code_expired
-        Problem.BAD_KEY -> R.string.sync_problem_bad_key
-        Problem.WRONG_KEY -> R.string.sync_problem_wrong_key
         Problem.NOT_PAID -> R.string.sync_problem_not_paid
         Problem.PURCHASE_FAILED -> R.string.sync_problem_purchase_failed
         Problem.UPDATE_NEEDED -> R.string.sync_problem_update_needed

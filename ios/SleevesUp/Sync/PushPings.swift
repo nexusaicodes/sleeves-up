@@ -43,7 +43,7 @@ enum PushPings {
         switch await sync.runner.sync() {
         case .synced: return .newData
         case .unreachable: return .failed
-        case .off, .signedOut, .updateNeeded, .wrongKey: return .noData
+        case .off, .signedOut, .updateNeeded: return .noData
         }
     }
 

@@ -2,7 +2,7 @@ import Shared
 import SwiftUI
 
 /// The Sync screen, pushed from Settings: each step of the shared setup flow in turn (email, code,
-/// purchase, recovery key, merge preview), then sync's controls once it is on. Its state is
+/// purchase, merge preview), then sync's controls once it is on. Its state is
 /// `SyncModel`'s, as Android's `SyncScreen` reads `SyncViewModel`'s. On the email step it opens on
 /// `SyncIntroView` each time; the email and code steps are full-screen pages in the naming step's
 /// rhythm, and the steps after them a list.
@@ -11,7 +11,6 @@ struct SyncView: View {
 
     @State private var email = ""
     @State private var code = ""
-    @State private var typedKey = ""
     /// The introduction has been read through, for as long as this screen is open.
     @State private var introDone = false
     @FocusState private var fieldFocused: Bool
@@ -161,24 +160,6 @@ struct SyncView: View {
                 action("Buy") { await model.buy() }
             }
             action("Restore purchase", style: .tertiary) { await model.restore() }
-        case .createKey:
-            heading("Your Recovery Key")
-            body("Save this key somewhere safe. You need it to turn on sync on another device, and without it nobody can open your synced record, not even us.")
-            if let key = model.recoveryKey {
-                Text(verbatim: key)
-                    .font(AppFont.bodyLarge)
-                    .environment(\.layoutDirection, .leftToRight)
-                    .textSelection(.enabled)
-            }
-            action("I've saved it") { await model.confirmKeySaved() }
-        case .enterKey:
-            heading("Enter Your Recovery Key")
-            body("Type the recovery key you saved when you first turned on sync.")
-            TextField(String(app: "Recovery key"), text: $typedKey)
-                .textInputAutocapitalization(.characters)
-                .autocorrectionDisabled()
-                .environment(\.layoutDirection, .leftToRight)
-            action("Continue", enabled: !typedKey.isEmpty) { await model.submitKey(typedKey) }
         case .mergePreview:
             heading("Merge Records")
             if let preview = model.preview {
@@ -228,8 +209,6 @@ struct SyncView: View {
         case .unreachable: String(app: "Can't reach sync. Check your connection and try again.")
         case .badCode: String(app: "That code isn't right.")
         case .codeExpired: String(app: "That code has expired. Send a new one.")
-        case .badKey: String(app: "That isn't a recovery key. It has 52 letters and digits.")
-        case .wrongKey: String(app: "That key doesn't open this account's record.")
         case .notPaid: String(app: "No purchase found for this account.")
         case .purchaseFailed: String(app: "The purchase didn't go through.")
         case .updateNeeded: String(app: "Another device uses a newer version. Update the app to keep syncing.")

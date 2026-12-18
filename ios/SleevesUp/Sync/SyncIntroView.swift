@@ -25,8 +25,8 @@ struct SyncIntroView: View {
             WelcomePage(
                 id: 1,
                 symbol: "lock.shield",
-                title: String(app: "Private and secure"),
-                body: String(app: "Your record is encrypted on this device before it leaves. Only your devices hold the key, so nobody else can read it, not even us.")
+                title: String(app: "Kept private"),
+                body: String(app: "Your record travels over an encrypted connection and is stored securely. It's never shared, sold or used for ads.")
             ),
             WelcomePage(
                 id: 2,

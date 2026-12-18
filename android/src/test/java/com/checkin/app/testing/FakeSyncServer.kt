@@ -5,11 +5,10 @@ import com.checkin.app.sync.ApiResult
 import com.checkin.app.sync.SessionLease
 import com.checkin.app.sync.SyncApi
 import com.checkin.app.sync.SyncWire
-import java.util.Base64
 
 /**
- * One account's sync server, shared by every device in a test: it keeps sealed batches it cannot
- * read, the account's lease and its entitlement, as `docs/sync-api.md` describes. [reachable] false
+ * One account's sync server, shared by every device in a test: it keeps each batch's record as
+ * sent, without interpreting it, the account's lease and its entitlement, as `docs/sync-api.md` describes. [reachable] false
  * answers every call as an unreachable server would; [revoked] refuses every call as `signed_out`.
  */
 class FakeSyncServer(var entitled: Boolean = true, var accountHasRecord: Boolean = false) : SyncApi {
@@ -19,7 +18,7 @@ class FakeSyncServer(var entitled: Boolean = true, var accountHasRecord: Boolean
     /** A push is stored but its answer never arrives, as with a reply lost to a timeout. */
     var pushAnswersLost = false
     var leaseRequests = 0
-    val batches = mutableListOf<ByteArray>()
+    val batches = mutableListOf<String>()
     var lease: SessionLease? = null
     var now = 0L
     var pageSize = Int.MAX_VALUE
@@ -44,20 +43,18 @@ class FakeSyncServer(var entitled: Boolean = true, var accountHasRecord: Boolean
         val after0 = after.toInt()
         val page = batches.drop(after0).take(pageSize)
         SyncWire.BatchesReply(
-            batches = page.mapIndexed { i, bytes ->
-                SyncWire.Batch((after0 + i + 1).toLong(), Base64.getEncoder().encodeToString(bytes))
-            },
+            batches = page.mapIndexed { i, record -> SyncWire.Batch((after0 + i + 1).toLong(), record) },
             more = after0 + page.size < batches.size,
         )
     }
 
-    override suspend fun push(token: String, sealed: ByteArray): ApiResult<Long> {
+    override suspend fun push(token: String, record: String): ApiResult<Long> {
         if (pushAnswersLost && reachable) {
-            batches += sealed
+            batches += record
             return ApiResult.Unreachable
         }
         return answer {
-            batches += sealed
+            batches += record
             batches.size.toLong()
         }
     }

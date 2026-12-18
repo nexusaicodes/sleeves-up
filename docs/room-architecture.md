@@ -6,7 +6,7 @@ Three Room databases, each in its own file. No table has a foreign-key constrain
 |---|---|---|---|---|
 | `_app` | `AppDatabase` | 3 | the record: sessions, habits, the selected habit | yes |
 | `nudges.db` | `NudgeSendDatabase` | 5 | the reminder ledger | yes |
-| `sync.db` | `SyncDatabase` | 1 | paid sync: the server's last copy, device id, sealed secrets | no (names one install) |
+| `sync.db` | `SyncDatabase` | 1 | paid sync: the server's last copy, device id, sealed token | no (names one install) |
 
 ## `_app`: the record
 
@@ -113,7 +113,7 @@ erDiagram
 ```
 
 - A `synced_*` row is the server's last copy of one uuid. An `_app` row with no copy here is owed a push.
-- `sync_meta` keys: `device_id`, `cursor`, `setup_step`, `setup_email`, `setup_account_has_record`, `account_id`, `leased_session`, and the three sealed by Keystore: `token`, `record_key`, `pending_record_key`. Signing out empties `sync.db` but for `device_id`.
+- `sync_meta` keys: `device_id`, `cursor`, `setup_step`, `setup_email`, `setup_account_has_record`, `account_id`, `leased_session`, and `token`, sealed by Keystore. Signing out empties `sync.db` but for `device_id`.
 
 ## All three databases
 
@@ -183,8 +183,8 @@ erDiagram
         TEXT closed_on "closing device id"
     }
     sync_meta {
-        TEXT key PK "device_id, cursor, setup_*, account_id, leased_session, token, record_key, pending_record_key"
-        TEXT value "token, record_key, pending_record_key sealed by Keystore"
+        TEXT key PK "device_id, cursor, setup_*, account_id, leased_session, token"
+        TEXT value "token sealed by Keystore"
     }
 
     habits ||--o{ sessions : "habit_id = id"
@@ -229,13 +229,13 @@ flowchart LR
     ND -. reads .-> RP
 
     SYS --> SR["SyncRunner"]
-    SR <-->|"pull / push<br/>sealed batches"| API["HttpSyncApi → server"]
+    SR <-->|"pull / push<br/>record batches"| API["HttpSyncApi → server"]
     SR --> LREC["LocalRecord"]
     LREC -. "read: record + zones<br/>+ reminder prefs" .-> S & H & RP & ZP
     LREC -- "apply merge" --> SL
     LREC -- "apply habits" --> H & RP
     SR --> ST["SyncStore"] --> SS & SH & SM
-    ST --- KB["KeystoreSecretBox<br/>seals token, record key"]
+    ST --- KB["KeystoreSecretBox<br/>seals the token"]
 ```
 
 - **`_app` is the record.** Every session write goes through `CheckInRepository`; sync writes another device's sessions through `SessionLifecycle.adoptSynced` / `closeSynced`, and `restampClose` is the one write to a closed row.

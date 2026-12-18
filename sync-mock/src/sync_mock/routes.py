@@ -83,10 +83,10 @@ def _parse_body(raw: bytes | None, call: _Call) -> dict | None:
 
 
 def _shorten(value):
-    """[value] with every `sealed` cut short, for logging; ciphertext is never printed whole."""
+    """[value] with every `record` cut short, for logging; a record is never printed whole."""
     if isinstance(value, dict):
         return {
-            k: (v[:16] + "…" if k == "sealed" and isinstance(v, str) else _shorten(v))
+            k: (v[:16] + "…" if k == "record" and isinstance(v, str) else _shorten(v))
             for k, v in value.items()
         }
     if isinstance(value, list):
@@ -159,7 +159,7 @@ class _Call:
             return 200, {"batches": batches, "more": more}
 
         if method == "POST" and path == "/v1/batches":
-            seq, others = store.push(caller, _field(body or {}, "sealed", str))
+            seq, others = store.push(caller, _field(body or {}, "record", str))
             log(f"   batch seq {seq} stored")
             for device in others:
                 log(f"   would ping {device} (APNs is not sent by the mock)")

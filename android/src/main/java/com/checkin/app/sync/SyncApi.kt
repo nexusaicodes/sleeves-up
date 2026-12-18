@@ -18,8 +18,8 @@ interface SyncApi {
 
     suspend fun pull(token: String, after: Long): ApiResult<SyncWire.BatchesReply>
 
-    /** Stores one sealed batch; answers its sequence number. */
-    suspend fun push(token: String, sealed: ByteArray): ApiResult<Long>
+    /** Stores one batch, [record] as [SyncCodec.encode] wrote it; answers its sequence number. */
+    suspend fun push(token: String, record: String): ApiResult<Long>
 
     suspend fun acquireLease(token: String, lease: SessionLease, replacing: String?): ApiResult<SyncWire.LeaseReply>
 

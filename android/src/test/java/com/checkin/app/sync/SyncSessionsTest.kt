@@ -63,7 +63,6 @@ class SyncSessionsTest {
             if (on) {
                 scope.launch {
                     store.setToken(FakeSyncServer.TOKEN)
-                    store.setRecordKey(RecordCipher.newKey())
                     store.saveProgress(SetupProgress(SetupStep.DONE))
                 }
             }
@@ -158,7 +157,6 @@ class SyncSessionsTest {
     fun `until setup finishes a check-in takes no lease`() = runTest(UnconfinedTestDispatcher()) {
         val rig = Rig(this, server, nine, on = false)
         rig.store.setToken(FakeSyncServer.TOKEN)
-        rig.store.setRecordKey(RecordCipher.newKey())
         rig.store.saveProgress(SetupProgress(SetupStep.MERGE_PREVIEW))
 
         assertNotNull(rig.sessions.beforeCheckIn())

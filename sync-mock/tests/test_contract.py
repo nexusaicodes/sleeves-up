@@ -138,7 +138,7 @@ def test_two_devices_set_up_push_and_pull(mock):
     assert first["accountHasRecord"] is False
     assert first["accountId"] == first["accountId"].lower()
 
-    seqs = [a.call("POST", "/v1/batches", {"sealed": f"YmF0Y2g{i}"})[1]["seq"] for i in range(3)]
+    seqs = [a.call("POST", "/v1/batches", {"record": f"batch {i}"})[1]["seq"] for i in range(3)]
     assert seqs == [1, 2, 3]
 
     joined = b.sign_in("me@example.com", "device-b")
@@ -150,7 +150,7 @@ def test_two_devices_set_up_push_and_pull(mock):
     assert [x["seq"] for x in page["batches"]] == [1, 2]
     assert page["more"] is True
     _, rest = b.call("GET", "/v1/batches?after=2")
-    assert rest == {"batches": [{"seq": 3, "sealed": "YmF0Y2g2"}], "more": False}
+    assert rest == {"batches": [{"seq": 3, "record": "batch 2"}], "more": False}
     _, exact = b.call("GET", "/v1/batches?after=1")
     assert [x["seq"] for x in exact["batches"]] == [2, 3] and exact["more"] is False
 
@@ -195,11 +195,11 @@ def test_push_logs_a_ping_for_other_devices_with_a_token(mock):
     b.sign_in("me@example.com", "device-b")
     assert b.call("PUT", "/v1/push-token", {"platform": "apns", "token": "abcd"}) == (200, {})
 
-    a.call("POST", "/v1/batches", {"sealed": "eA=="})
+    a.call("POST", "/v1/batches", {"record": "x"})
     assert any("would ping device-b" in line for line in mock.logs)
 
     mock.logs.clear()
-    b.call("POST", "/v1/batches", {"sealed": "eQ=="})
+    b.call("POST", "/v1/batches", {"record": "y"})
     assert not any("would ping" in line for line in mock.logs)
 
 
@@ -212,7 +212,7 @@ def test_sign_out_and_unknown_tokens_answer_signed_out(mock):
     assert b.call("POST", "/v1/sign-out") == (200, {})
     assert b.call("GET", "/v1/entitlement") == (401, {"error": "signed_out"})
     mock.logs.clear()
-    a.call("POST", "/v1/batches", {"sealed": "eA=="})
+    a.call("POST", "/v1/batches", {"record": "x"})
     assert not any("would ping" in line for line in mock.logs)
 
     # A token the store never issued, as after a restart.
@@ -241,7 +241,7 @@ def test_an_account_expires_whole_after_seven_days(aws):
     logs: list[str] = []
     a = Client(handle_sender(store, logs))
     first = a.sign_in("me@example.com", "device-a")
-    a.call("POST", "/v1/batches", {"sealed": "eA=="})
+    a.call("POST", "/v1/batches", {"record": "x"})
 
     clock["now"] = NOW + 7 * DAY - 1000
     assert a.call("GET", "/v1/entitlement") == (200, {"entitled": True})
@@ -267,14 +267,14 @@ def test_racing_pushes_get_consecutive_seqs(aws):
     def meta_then_rival(c):
         meta = read(c)
         if not raced:
-            raced.append(rival.push(rival.caller(signed.token), "cml2YWw=")[0])
+            raced.append(rival.push(rival.caller(signed.token), "rival")[0])
         return meta
 
     store._meta = meta_then_rival
-    seq, _ = store.push(caller, "bWluZQ==")
+    seq, _ = store.push(caller, "mine")
     assert (raced, seq) == ([1], 2)
     batches, more = store.pull(caller, 0)
-    assert [(b["seq"], b["sealed"]) for b in batches] == [(1, "cml2YWw="), (2, "bWluZQ==")]
+    assert [(b["seq"], b["record"]) for b in batches] == [(1, "rival"), (2, "mine")]
     assert more is False
 
 
@@ -329,10 +329,10 @@ def test_lambda_handler_reads_a_v2_event(aws, monkeypatch, capsys):
     assert signed["headers"]["content-type"] == "application/json"
     token = json.loads(signed["body"])["token"]
 
-    pushed = lambda_module.handler(event("POST", "/v1/batches", {"sealed": "eA=="}, token), None)
+    pushed = lambda_module.handler(event("POST", "/v1/batches", {"record": "x"}, token), None)
     assert json.loads(pushed["body"]) == {"seq": 1}
     pulled = lambda_module.handler(event("GET", "/v1/batches", token=token, query="after=0"), None)
-    assert json.loads(pulled["body"]) == {"batches": [{"seq": 1, "sealed": "eA=="}], "more": False}
+    assert json.loads(pulled["body"]) == {"batches": [{"seq": 1, "record": "x"}], "more": False}
 
     unauthed = lambda_module.handler(event("GET", "/v1/entitlement"), None)
     assert (unauthed["statusCode"], json.loads(unauthed["body"])) == (401, {"error": "signed_out"})

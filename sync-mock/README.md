@@ -28,7 +28,7 @@ aws cloudformation describe-stacks --stack-name sync-mock --region ap-south-1 \
 ```
 
 Setting the function's `VERBOSE` variable to `1` (in `template.yaml`) logs request and reply bodies
-too, with every `sealed` cut short.
+too, with every `record` cut short.
 
 ## Point the apps at it
 
@@ -48,7 +48,7 @@ xcodebuild -project ios/SleevesUp.xcodeproj -scheme SleevesUp -configuration Deb
 | `POST /v1/sign-in` | Any code signs in, creating the account on first use. Every account is entitled, so setup skips the purchase step |
 | `POST /v1/purchase`, `GET /v1/entitlement` | `{entitled: true}` |
 | `GET /v1/batches?after=N` | Batches after `N`, oldest first, a page of 50 at a time with `more` |
-| `POST /v1/batches` | Stores the sealed batch unread, returns its `seq`, and logs `would ping` for the account's other devices that have a push token |
+| `POST /v1/batches` | Stores the batch's `record` as sent, returns its `seq`, and logs `would ping` for the account's other devices that have a push token |
 | `POST /v1/lease` | The contract's grant rule in full, so a second device's check-in is refused while the first holds the session |
 | `DELETE /v1/lease/{uuid}` | Releases the lease if it names that session |
 | `PUT /v1/push-token` | Stores the device's APNs token |
@@ -56,7 +56,7 @@ xcodebuild -project ios/SleevesUp.xcodeproj -scheme SleevesUp -configuration Deb
 
 A new email starts a new account. **Every account expires 7 days after it is created**, all of it at
 once: its devices are then answered `401 signed_out`, which makes each app forget the account, and the
-same email signs up afresh under a new account id with a new recovery key. DynamoDB's TTL deletes
+same email signs up afresh under a new account id. DynamoDB's TTL deletes
 the expired items some time later; the mock never reads them again either way.
 
 It leaves out everything off the happy path: no code email, no expired or wrong code, no store
@@ -75,8 +75,8 @@ answers `400 mock_bad_request`; both log a line starting with `!!`.
 
 ## A walkthrough on two devices
 
-1. **Device A** sets up sync: email, any code, then a new recovery key.
-2. **Device B** signs in to the same email, types A's recovery key and confirms the merge preview.
+1. **Device A** sets up sync: email and any code.
+2. **Device B** signs in to the same email with any code and confirms the merge preview.
 3. **Check in on A.** The log shows `lease granted`.
 4. **Check in on B.** The app refuses and asks you to check out on the other device; the log shows
    `lease refused`.

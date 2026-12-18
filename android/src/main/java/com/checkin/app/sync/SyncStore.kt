@@ -13,8 +13,8 @@ import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Everything sync keeps on this device, over `sync.db` ([SyncDao]): the device id, the server's
- * last copy of the record, the pull cursor, the setup flow's progress, and the two secrets, the
- * sign-in token and the record key, each sealed by [SecretBox] before it is written.
+ * last copy of the record, the pull cursor, the setup flow's progress, and the sign-in token, sealed
+ * by [SecretBox] before it is written.
  */
 class SyncStore(private val dao: SyncDao, private val box: SecretBox) {
 
@@ -32,10 +32,8 @@ class SyncStore(private val dao: SyncDao, private val box: SecretBox) {
 
     suspend fun token(): String? = dao.meta(SyncMeta.TOKEN)?.let(box::open)?.decodeToString()
 
-    suspend fun recordKey(): ByteArray? = dao.meta(SyncMeta.RECORD_KEY)?.let(box::open)
-
-    /** Whether sync is on: setup finished, signed in, with the record key. */
-    suspend fun isOn(): Boolean = progress().step == SetupStep.DONE && token() != null && recordKey() != null
+    /** Whether sync is on: setup finished and signed in. */
+    suspend fun isOn(): Boolean = progress().step == SetupStep.DONE && token() != null
 
     suspend fun setToken(token: String) = dao.putMeta(SyncMeta(SyncMeta.TOKEN, box.seal(token.toByteArray())))
 
@@ -43,15 +41,6 @@ class SyncStore(private val dao: SyncDao, private val box: SecretBox) {
     suspend fun accountId(): String? = dao.meta(SyncMeta.ACCOUNT_ID)
 
     suspend fun setAccountId(accountId: String) = dao.putMeta(SyncMeta(SyncMeta.ACCOUNT_ID, accountId))
-
-    suspend fun setRecordKey(key: ByteArray) = dao.putMeta(SyncMeta(SyncMeta.RECORD_KEY, box.seal(key)))
-
-    /** The new record key the setup flow shows until the user confirms it saved ([SyncMeta.PENDING_RECORD_KEY]). */
-    suspend fun pendingRecordKey(): ByteArray? = dao.meta(SyncMeta.PENDING_RECORD_KEY)?.let(box::open)
-
-    suspend fun setPendingRecordKey(key: ByteArray) = dao.putMeta(SyncMeta(SyncMeta.PENDING_RECORD_KEY, box.seal(key)))
-
-    suspend fun clearPendingRecordKey() = dao.deleteMeta(SyncMeta.PENDING_RECORD_KEY)
 
     suspend fun cursor(): Long = dao.meta(SyncMeta.CURSOR)?.toLongOrNull() ?: 0L
 

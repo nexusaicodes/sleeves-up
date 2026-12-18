@@ -10,8 +10,6 @@ import com.checkin.app.CheckInApplication
 import com.checkin.app.sync.ApiErrors
 import com.checkin.app.sync.ApiResult
 import com.checkin.app.sync.PurchaseSettler
-import com.checkin.app.sync.RecordCipher
-import com.checkin.app.sync.RecoveryKey
 import com.checkin.app.sync.SetupEvent
 import com.checkin.app.sync.SetupProgress
 import com.checkin.app.sync.SetupStep
@@ -45,8 +43,6 @@ class SyncViewModel(
         UNREACHABLE,
         BAD_CODE,
         CODE_EXPIRED,
-        BAD_KEY,
-        WRONG_KEY,
         NOT_PAID,
         PURCHASE_FAILED,
         UPDATE_NEEDED,
@@ -59,8 +55,6 @@ class SyncViewModel(
         val problem: Problem? = null,
         /** The store's price, on the purchase step. */
         val price: String? = null,
-        /** The new recovery key, on [SetupStep.CREATE_KEY], until the user confirms it is saved. */
-        val recoveryKey: String? = null,
         /** On [SetupStep.MERGE_PREVIEW]: what the account's record adds here. */
         val preview: SyncRunner.Preview? = null,
         /** A purchase waiting on a slow payment method. */
@@ -74,7 +68,7 @@ class SyncViewModel(
         // A slow payment settled in the background while the flow waits on the purchase step.
         viewModelScope.launch {
             settler.settled.collect {
-                launchStep { if (_uiState.value.progress.step == SetupStep.PURCHASE) move(SetupEvent.Entitled) }
+                launchStep { if (_uiState.value.progress.step == SetupStep.PURCHASE) entitle() }
             }
         }
     }
@@ -122,7 +116,7 @@ class SyncViewModel(
         val token = store.token() ?: return@launchStep
         when (val result = api.entitlement(token)) {
             is ApiResult.Ok -> if (result.value) {
-                move(SetupEvent.Entitled)
+                entitle()
             } else {
                 purchases.owned()?.let { verify(it) } ?: _uiState.update { it.copy(problem = Problem.NOT_PAID) }
             }
@@ -130,50 +124,10 @@ class SyncViewModel(
         }
     }
 
-    fun confirmKeySaved() = launchStep {
-        val key = store.pendingRecordKey() ?: return@launchStep
-        // Another device may have set up the account since sign-in, with a key of its own; two keys
-        // would split the record. Its key is then the one to type.
-        when (runner.accountHasRecord()) {
-            false -> Unit
-            true -> {
-                store.clearPendingRecordKey()
-                move(SetupEvent.RecordFound)
-                return@launchStep
-            }
-            null -> {
-                _uiState.update { it.copy(problem = Problem.UNREACHABLE) }
-                return@launchStep
-            }
-        }
-        store.setRecordKey(key)
-        store.clearPendingRecordKey()
-        move(SetupEvent.KeySaved)
-        runner.sync()
-    }
-
-    fun submitKey(typed: String) = launchStep {
-        val key = RecoveryKey.keyOf(typed) ?: run {
-            _uiState.update { it.copy(problem = Problem.BAD_KEY) }
-            return@launchStep
-        }
-        when (runner.keyOpensRecord(key)) {
-            true -> {
-                store.setRecordKey(key)
-                move(SetupEvent.KeySaved)
-            }
-            false -> _uiState.update { it.copy(problem = Problem.WRONG_KEY) }
-            null -> _uiState.update { it.copy(problem = Problem.UNREACHABLE) }
-        }
-    }
-
     /** Joins the account: the seed habit is settled first ([SyncRunner.join]), and only then is sync on. */
     fun confirmMerge() = launchStep {
         when (val joined = runner.join()) {
-            SyncRunner.Outcome.Synced -> {
-                move(SetupEvent.MergeConfirmed)
-                show(runner.sync())
-            }
+            SyncRunner.Outcome.Synced -> move(SetupEvent.MergeConfirmed)
             else -> show(joined)
         }
     }
@@ -184,7 +138,6 @@ class SyncViewModel(
         when (outcome) {
             SyncRunner.Outcome.Unreachable -> _uiState.update { it.copy(problem = Problem.UNREACHABLE) }
             SyncRunner.Outcome.UpdateNeeded -> _uiState.update { it.copy(problem = Problem.UPDATE_NEEDED) }
-            SyncRunner.Outcome.WrongKey -> _uiState.update { it.copy(problem = Problem.WRONG_KEY) }
             // The runner has already forgotten the account; the screen starts over.
             SyncRunner.Outcome.SignedOut -> signOutHere()
             SyncRunner.Outcome.Synced, SyncRunner.Outcome.Off -> Unit
@@ -214,12 +167,24 @@ class SyncViewModel(
         return (api.entitlement(token) as? ApiResult.Ok)?.value == true
     }
 
+    /**
+     * Leaves the purchase step, asking first whether the account holds a record: another device may
+     * have set it up while this one paid, and this one then merges into it.
+     */
+    private suspend fun entitle() {
+        val accountHasRecord = runner.accountHasRecord() ?: run {
+            _uiState.update { it.copy(problem = Problem.UNREACHABLE) }
+            return
+        }
+        move(SetupEvent.Entitled(accountHasRecord))
+    }
+
     private suspend fun verify(purchaseToken: String) {
         val token = store.token() ?: return
         when (val result = api.verifyPurchase(token, SyncPurchases.PRODUCT_ID, purchaseToken)) {
             is ApiResult.Ok -> if (result.value) {
                 purchases.acknowledge(purchaseToken)
-                move(SetupEvent.Entitled)
+                entitle()
             } else {
                 _uiState.update { it.copy(problem = Problem.PURCHASE_FAILED) }
             }
@@ -227,11 +192,14 @@ class SyncViewModel(
         }
     }
 
+    /** Moves the flow on; arriving at [SetupStep.DONE] runs sync's first round. */
     private suspend fun move(event: SetupEvent) {
+        val previous = _uiState.value.progress.step
         val next = SyncSetup.next(_uiState.value.progress, event)
         store.saveProgress(next)
         _uiState.update { it.copy(progress = next, pending = false) }
         enter(next.step)
+        if (previous != SetupStep.DONE && next.step == SetupStep.DONE) show(runner.sync())
     }
 
     /** Loads what a step shows on arrival. */
@@ -240,15 +208,10 @@ class SyncViewModel(
             SetupStep.PURCHASE -> {
                 _uiState.update { it.copy(price = purchases.price()) }
                 // A purchase paid earlier and settled since, here or in the background: no need to buy again.
-                if (settler.settleUnacknowledged() || isEntitled()) move(SetupEvent.Entitled)
-            }
-            SetupStep.CREATE_KEY -> {
-                // Kept sealed until confirmed, so coming back to this step shows the same key.
-                val key = store.pendingRecordKey() ?: RecordCipher.newKey().also { store.setPendingRecordKey(it) }
-                _uiState.update { it.copy(recoveryKey = RecoveryKey.of(key)) }
+                if (settler.settleUnacknowledged() || isEntitled()) entitle()
             }
             SetupStep.MERGE_PREVIEW -> _uiState.update { it.copy(preview = runner.preview()) }
-            else -> _uiState.update { it.copy(recoveryKey = null, preview = null) }
+            else -> _uiState.update { it.copy(preview = null) }
         }
     }
 

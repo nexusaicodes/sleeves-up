@@ -14,8 +14,8 @@ Only the versions currently on Google Play and the App Store receive fixes, ship
 ## Scope
 
 The free app makes no network call. Paid sync is the one network use: the record leaves the
-device only sealed with AES-256-GCM under a key the server never sees, over HTTPS, to a private
-sync server ([`docs/sync-api.md`](docs/sync-api.md)). Reports that matter most let someone:
+device only over HTTPS, to a private sync server that stores it encrypted at rest and never
+shares it ([`docs/sync-api.md`](docs/sync-api.md)). Reports that matter most let someone:
 
 - check in or out without passing the presence check (face detection or device unlock);
 - read or change the record through an exported component, intent, notification action, widget,

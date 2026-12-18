@@ -74,8 +74,7 @@ targets:
         INFOPLIST_KEY_NSCameraUsageDescription: The front camera checks you're here when you check in or check out.
         INFOPLIST_KEY_NSFaceIDUsageDescription: Face ID confirms it's you when the camera can't.
         # Encryption only through Apple's operating system: the record's file protection, and sync's
-        # end-to-end encryption with CryptoKit (`RecordCipher`), both exempt, so an upload skips App
-        # Store Connect's export compliance question.
+        # https, both exempt, so an upload skips App Store Connect's export compliance question.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         OTHER_LDFLAGS: [$(inherited), -framework, Shared]
         # The sync server (`docs/sync-api.md`), read as `SyncBaseURL` in SleevesUpInfo.plist. Empty

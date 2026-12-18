@@ -16,6 +16,7 @@ class SyncWireTest {
             """{"lease":{"sessionUuid":"s1","holder":"d1","expiresAt":5},"replacing":null}""",
             SyncWire.encode(SyncWire.LeaseRequest(SyncWire.Lease("s1", "d1", 5L))),
         )
+        assertEquals("""{"record":"{\"format\":1}"}""", SyncWire.encode(SyncWire.PushRequest("""{"format":1}""")))
     }
 
     @Test
@@ -33,8 +34,8 @@ class SyncWireTest {
             ),
         )
         assertEquals(
-            SyncWire.BatchesReply(listOf(SyncWire.Batch(3, "AA==")), more = false),
-            SyncWire.decode<SyncWire.BatchesReply>("""{"batches":[{"seq":3,"sealed":"AA=="}]}"""),
+            SyncWire.BatchesReply(listOf(SyncWire.Batch(3, """{"format":1}""")), more = false),
+            SyncWire.decode<SyncWire.BatchesReply>("""{"batches":[{"seq":3,"record":"{\"format\":1}"}]}"""),
         )
     }
 

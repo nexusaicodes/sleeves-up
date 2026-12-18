@@ -58,9 +58,38 @@ class SyncCodecTest {
         val batches = SyncCodec.batches(whole)
 
         assertTrue(batches.size > 1)
-        batches.forEach { assertTrue(SyncCodec.encode(it).encodeToByteArray().size <= SyncCodec.MAX_BATCH_BYTES) }
+        batches.forEach { assertTrue(pushedSize(it) <= SyncCodec.MAX_BATCH_BYTES) }
         assertEquals(habits, batches.first().habits)
         assertEquals(sessions, batches.flatMap { it.sessions })
         assertEquals(habits, batches.flatMap { it.habits })
+    }
+
+    @Test
+    fun `a batch of quote-heavy names still fits once escaped into the push body`() {
+        val name = "\"\\".repeat(40)
+        val habits = (1..2_000).map { SyncHabit("h$it", name, false, it.toLong(), 540, 10, 600L, "device-a") }
+
+        val batches = SyncCodec.batches(SyncRecord(habits = habits))
+
+        assertTrue(batches.size > 1)
+        batches.forEach { assertTrue(pushedSize(it) <= SyncCodec.MAX_BATCH_BYTES) }
+        assertEquals(habits, batches.flatMap { it.habits })
+    }
+
+    @Test
+    fun `the escaped size counts what the push body writes`() {
+        val text = "a\"b\\c\n\u0001é"
+        val written = SyncWire.encode(SyncWire.PushRequest(text)).encodeToByteArray().size - EMPTY_PUSH.length
+
+        assertTrue(SyncCodec.escapedSize(text) >= written)
+        assertEquals(SyncCodec.escapedSize("plain"), "plain".length)
+    }
+
+    /** [batch]'s bytes inside the push body, without the body's own wrapping. */
+    private fun pushedSize(batch: SyncRecord): Int =
+        SyncWire.encode(SyncWire.PushRequest(SyncCodec.encode(batch))).encodeToByteArray().size - EMPTY_PUSH.length
+
+    private companion object {
+        const val EMPTY_PUSH = """{"record":""}"""
     }
 }

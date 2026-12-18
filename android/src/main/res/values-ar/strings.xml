@@ -397,7 +397,7 @@
     <string name="nav_sync">المزامنة</string>
     <string name="sync_row">المزامنة بين الأجهزة</string>
     <string name="sync_email_title">زامن سجلك</string>
-    <string name="sync_email_body">سجّل الدخول ببريدك الإلكتروني ليبقى سجلك وتسجيلات حضورك متطابقة على كل أجهزتك. يُشفَّر سجلك على هذا الجهاز قبل أن يغادره، ولا تقرؤه إلا أجهزتك.</string>
+    <string name="sync_email_body">سجّل الدخول ببريدك الإلكتروني ليبقى سجلك وتسجيلات حضورك متطابقة على كل أجهزتك.</string>
     <string name="sync_email_label">البريد الإلكتروني</string>
     <string name="sync_send_code">أرسل الرمز</string>
     <string name="sync_code_body">أدخل الرمز المكوّن من 6 أرقام المرسل إلى %1$s.</string>
@@ -410,13 +410,6 @@
     <string name="sync_buy_unpriced">اشترِ</string>
     <string name="sync_restore">استعد عملية الشراء</string>
     <string name="sync_pending">الدفع قيد المعالجة. تُفتح المزامنة عند اكتماله.</string>
-    <string name="sync_key_title">مفتاح الاسترداد</string>
-    <string name="sync_key_body">احفظ هذا المفتاح في مكان آمن. تحتاجه لتشغيل المزامنة على جهاز آخر، ومن دونه لا يستطيع أحد فتح سجلك المتزامن، ولا نحن.</string>
-    <string name="sync_key_saved">حفظته</string>
-    <string name="sync_enter_key_title">أدخل مفتاح الاسترداد</string>
-    <string name="sync_enter_key_body">اكتب مفتاح الاسترداد الذي حفظته عند تشغيل المزامنة أول مرة.</string>
-    <string name="sync_enter_key_label">مفتاح الاسترداد</string>
-    <string name="sync_continue">متابعة</string>
     <string name="sync_preview_title">دمج السجلات</string>
     <string name="sync_preview_body">يضيف حسابك %1$s و%2$s إلى هذا الجهاز. لا يُحذف شيء هنا.</string>
     <plurals name="sync_preview_sessions">
@@ -443,8 +436,6 @@
     <string name="sync_problem_unreachable">تعذّر الوصول إلى المزامنة. تحقّق من اتصالك وحاول مجددًا.</string>
     <string name="sync_problem_bad_code">هذا الرمز غير صحيح.</string>
     <string name="sync_problem_code_expired">انتهت صلاحية هذا الرمز. أرسل رمزًا جديدًا.</string>
-    <string name="sync_problem_bad_key">هذا ليس مفتاح استرداد. يتكوّن من 52 حرفًا ورقمًا.</string>
-    <string name="sync_problem_wrong_key">هذا المفتاح لا يفتح سجل هذا الحساب.</string>
     <string name="sync_problem_not_paid">لم يُعثر على عملية شراء لهذا الحساب.</string>
     <string name="sync_problem_purchase_failed">لم تكتمل عملية الشراء.</string>
     <string name="sync_problem_update_needed">يستخدم جهاز آخر إصدارًا أحدث. حدّث التطبيق لمواصلة المزامنة.</string>

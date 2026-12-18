@@ -2,7 +2,7 @@
 
     EMAIL#<email>  / EMAIL      accountId, ttl
     ACCOUNT#<id>   / META       seq, lease, leaseVersion, ttl
-    ACCOUNT#<id>   / BATCH#<seq, 10 digits>   sealed, ttl
+    ACCOUNT#<id>   / BATCH#<seq, 10 digits>   record, ttl
     ACCOUNT#<id>   / PUSH#<device>            token, ttl
     TOKEN#<token>  / TOKEN      accountId, deviceId, email, ttl
 
@@ -149,10 +149,10 @@ class DynamoStore:
             Limit=self.page_size + 1,
         )["Items"]
         page = items[: self.page_size]
-        batches = [{"seq": int(item["SK"].removeprefix("BATCH#")), "sealed": item["sealed"]} for item in page]
+        batches = [{"seq": int(item["SK"].removeprefix("BATCH#")), "record": item["record"]} for item in page]
         return batches, len(items) > self.page_size
 
-    def push(self, caller: Caller, sealed: str) -> tuple[int, list[str]]:
+    def push(self, caller: Caller, record: str) -> tuple[int, list[str]]:
         pk = f"ACCOUNT#{caller.account_id}"
         for _ in range(RETRIES):
             old = int(self._meta(caller)["seq"])
@@ -167,7 +167,7 @@ class DynamoStore:
                 }
             }
             batch = self._put(
-                {"PK": pk, "SK": _batch_key(seq), "sealed": sealed, "ttl": caller.expires},
+                {"PK": pk, "SK": _batch_key(seq), "record": record, "ttl": caller.expires},
                 "attribute_not_exists(PK)",
             )
             if self._transact(bump, batch):

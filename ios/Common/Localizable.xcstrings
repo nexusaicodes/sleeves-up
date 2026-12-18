@@ -2949,16 +2949,6 @@
         }
       }
     },
-    "Enter Your Recovery Key" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أدخل مفتاح الاسترداد"
-          }
-        }
-      }
-    },
     "Enter the 6-digit code sent to %@." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
@@ -2966,16 +2956,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أدخل الرمز المكوّن من 6 أرقام المرسل إلى %1$@."
-          }
-        }
-      }
-    },
-    "I've saved it" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "حفظته"
           }
         }
       }
@@ -3016,16 +2996,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "شراء واحد يبقى لك دائمًا، ويشمل كل جهاز تسجّل الدخول فيه بهذا البريد."
-          }
-        }
-      }
-    },
-    "Recovery key" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مفتاح الاسترداد"
           }
         }
       }
@@ -3141,26 +3111,6 @@
         }
       }
     },
-    "That isn't a recovery key. It has 52 letters and digits." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "هذا ليس مفتاح استرداد. يتكوّن من 52 حرفًا ورقمًا."
-          }
-        }
-      }
-    },
-    "That key doesn't open this account's record." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "هذا المفتاح لا يفتح سجل هذا الحساب."
-          }
-        }
-      }
-    },
     "The purchase didn't go through." : {
       "localizations" : {
         "ar" : {
@@ -3177,16 +3127,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أوقف المزامنة"
-          }
-        }
-      }
-    },
-    "Type the recovery key you saved when you first turned on sync." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اكتب مفتاح الاسترداد الذي حفظته عند تشغيل المزامنة أول مرة."
           }
         }
       }
@@ -3217,16 +3157,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أنت مسجّل الحضور على جهاز آخر. سجّل الانصراف هناك أولًا."
-          }
-        }
-      }
-    },
-    "Your Recovery Key" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مفتاح الاسترداد"
           }
         }
       }
@@ -3284,24 +3214,24 @@
         }
       }
     },
-    "Private and secure" : {
+    "Kept private" : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "خاص وآمن"
+            "value" : "خاصّ بك"
           }
         }
       }
     },
-    "Your record is encrypted on this device before it leaves. Only your devices hold the key, so nobody else can read it, not even us." : {
+    "Your record travels over an encrypted connection and is stored securely. It's never shared, sold or used for ads." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يُشفَّر سجلك على هذا الجهاز قبل أن يغادره. مفتاحه على أجهزتك وحدها، فلا يقرؤه أحد غيرك، ولا حتى نحن."
+            "value" : "يُنقل سجلّك عبر اتصال مشفّر ويُحفظ بأمان، ولا يُشارَك أو يُباع أو يُستخدم للإعلانات أبدًا."
           }
         }
       }
