@@ -4,11 +4,11 @@ import SwiftUI
 /// The first-run habit setup step. With a `habit`, the seed created unnamed, this asks for its name,
 /// and the time its reminder comes around, before anything else is shown. With none, every habit has
 /// been archived (`FirstRun.Setup.startOver`): under the same heading the line asks for a new habit,
-/// and the page creates one. A time another active habit holds is refused, as in the editor; the snooze length
-/// stays the default, set later in the editor. Below the fields a soft rule and "or" lead to at most
-/// one other way in: with `onSignIn` (a fresh install, in a build with sync), signing in, which brings
-/// an account's habits (`JoinAccountView`), as a quiet ghost; with `onRestore`, the archived list,
-/// where restoring a habit opens the app, outlined as the editor's Archive.
+/// and the page creates one. A time another active habit holds is refused, as in the editor; the
+/// snooze length stays the default, set later in the editor. Above Continue sits at most one other
+/// way in: with `onSignIn` (a fresh install, in a build with sync), signing in, which brings an
+/// account's habits (`JoinAccountView`), as a quiet ghost; with `onRestore`, the archived list, where
+/// restoring a habit opens the app, outlined as the editor's Archive.
 struct NameHabitView: View {
 
     let habits: HabitStore
@@ -38,9 +38,10 @@ struct NameHabitView: View {
 
     /// Android's `NameHabitScreen` in the full-screen message's rhythm: the cycling habit example's
     /// icon, its top at the full-screen anchor as the tour's pages, so the page holds still whatever
-    /// its line and other way in hold; 24 to the title, 16 to the line under it, 24 to the name field, "Name your habit" until
-    /// typed into; then the time row centred as Android's time button, a taken time centred under
-    /// it, and the action 32 from the sides and 16 above the bottom inset.
+    /// its line holds; 24 to the title, 16 to the line under it, 24 to the name field, "Name your
+    /// habit" until typed into; then the time row centred as Android's time button, a taken time
+    /// centred under it. Pinned below: the other way in, if any, 24 above the action, as the gate's
+    /// Not now; the action 32 from the sides and 16 above the bottom inset.
     var body: some View {
         CyclingHabitExample { example in
             GeometryReader { proxy in
@@ -76,11 +77,6 @@ struct NameHabitView: View {
                         if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
                     }
                     .padding(.top, Spacing.xl)
-                    if let onSignIn {
-                        otherWayIn(String(app: "Already use Sleeves Up? Sign in"), .ghost, onSignIn)
-                    } else if let onRestore {
-                        otherWayIn(String(app: "Restore habit"), .tertiary, onRestore)
-                    }
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, Spacing.xxl)
@@ -88,10 +84,17 @@ struct NameHabitView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            Button(action: save) {
-                Text("Continue").frame(maxWidth: .infinity)
+            VStack(spacing: Spacing.xl) {
+                if let onSignIn {
+                    Button(String(app: "Already use Sleeves Up? Sign in"), action: onSignIn).buttonStyle(.ghost)
+                } else if let onRestore {
+                    Button(String(app: "Restore habit"), action: onRestore).buttonStyle(.tertiary)
+                }
+                Button(action: save) {
+                    Text("Continue").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.primary)
             }
-            .buttonStyle(.primary)
             .fullScreenActionPadding()
         }
         .readableWidth()
@@ -102,26 +105,6 @@ struct NameHabitView: View {
             guard entrance == 0 else { return }
             withAnimation(reduceMotion ? nil : .crossfade) { entrance = 1 }
         }
-    }
-
-    /// A soft rule with "or" at its centre, then a way in other than the habit above: signing in for
-    /// someone who already has an account, or restoring an archived habit, in the style given.
-    private func otherWayIn(
-        _ title: String, _ style: AppButtonStyle, _ action: @escaping () -> Void
-    ) -> some View {
-        VStack(spacing: Spacing.s) {
-            HStack(spacing: Spacing.m) {
-                rule
-                Text("or").font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
-                rule
-            }
-            Button(title, action: action).buttonStyle(style)
-        }
-        .padding(.top, Spacing.xl)
-    }
-
-    private var rule: some View {
-        Rectangle().fill(Palette.outline).frame(height: 1).opacity(Opacity.divider)
     }
 
     private var habitId: KotlinLong? { habit.map { KotlinLong(value: $0.id) } }

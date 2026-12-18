@@ -3323,16 +3323,6 @@
         }
       }
     },
-    "or" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أو"
-          }
-        }
-      }
-    },
     "Already use Sleeves Up? Sign in" : {
       "localizations" : {
         "ar" : {

@@ -436,8 +436,7 @@
     <!-- The naming step's name field while it is empty. -->
     <string name="name_habit_placeholder">Name your habit</string>
     <string name="name_habit_continue">Continue</string>
-    <!-- First run's sign-in, below the naming fields, for someone installing on another device. -->
-    <string name="first_run_or">or</string>
+    <!-- First run's sign-in, above the naming step's Continue, for someone installing on another device. -->
     <string name="first_run_sign_in">Already use Sleeves Up? Sign in</string>
     <string name="name_habit_restore">Restore habit</string>
     <!-- First run's sign-in: the account's record downloading before the app opens. -->
