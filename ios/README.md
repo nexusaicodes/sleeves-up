@@ -17,7 +17,7 @@ switched per habit, and replanned by background refresh while the app is not ope
 whose Check Out opens the gate; and the home-screen widget, which opens the gate or the habit
 picker; and paid sync, against the server every build names (`SYNC_BASE_URL`): its setup flow and the
 lease and check-out route around every gated write, as on Android; and Settings, with the Habits link, the Sync row and About (version, what the app collects, the privacy
-policy, feedback by email and the licences). Every tab re-reads at midnight while the app is open.
+policy, feedback by email, rating on the App Store and the licences). Every tab re-reads at midnight while the app is open.
 It runs on iPhone in portrait and on iPad in every orientation, where each screen is held to a
 readable width (`readableWidth`, Android's 600) and History puts the day's sessions in a second
 pane when the window is wider than tall; the gate's preview turns with the device. A store whose
@@ -185,16 +185,18 @@ the email address and the purchase; the widget's collects nothing.
   check-out's celebration has gone and as the app comes to the front. Its Add widget opens the steps
   for placing it, since iOS gives an app no way to add one; finding the widget placed ends the
   question.
-- **`Settings/`**: the Settings tab. The Habits link is locked while a session runs (a lock, the reason read to VoiceOver). Support holds
-  a feedback email the user reads before sending (`Feedback`; with no mail app the address is
-  copied). About states the version and the developer, and links to the privacy policy and the
-  licences (`LicensesView`: GRDB, the Kotlin standard library, kotlinx-datetime,
+- **`Settings/`**: the Settings tab, in Android's three groups: Sync and the language untitled,
+  Habits, and About. The Habits link is locked while a session runs (a lock, the reason read to
+  VoiceOver). About links to the privacy policy, a feedback email the user reads before sending
+  (`Feedback`; with no mail app the address is copied), the App Store's write-a-review page (its
+  Apple ID a placeholder until #153) and the licences (`LicensesView`: GRDB, the Kotlin standard library, kotlinx-datetime,
   kotlinx.serialization and the three typefaces, with GRDB's MIT notice from `Licences/` and the
-  Apache 2.0 and OFL 1.1 texts the Android app bundles). The Notifications row opens the app's notification settings in iOS Settings, asks for
+  Apache 2.0 and OFL 1.1 texts the Android app bundles), above the app's name, developer and
+  version. The Notifications row, in Habits, opens the app's notification settings in iOS Settings, asks for
   notifications instead when they have never been asked for, and reads Off while they are refused.
   The Language row opens the app's page in iOS Settings, where iOS keeps the per-app
   language; iOS lists one there only while the device has more than one preferred language, so the
-  row shows only then. No rating row until a listing exists.
+  row shows only then.
 - **`Sync/`**: paid sync, Android's `sync/` on iOS (`docs/sync-api.md` is the server contract).
   `SyncStore` keeps `sync.sqlite`, Android's `sync.db` table for table (the server's last copy of the
   record, the device id, the cursor and the setup progress), in the app's own container and off

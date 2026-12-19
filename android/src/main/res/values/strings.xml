@@ -461,7 +461,6 @@
     <!-- Language. The choice is Android's own per-app setting, the same one its App language
          screen writes; the app keeps no copy. Each language is named in itself, so the two names
          are never translated: someone who cannot read the current language can still find theirs. -->
-    <string name="language_section">Language</string>
     <string name="language_app">App language</string>
     <!-- The language picker's title, a dialog title and so Title Case; the row that opens it is
          the sentence-case line above. -->

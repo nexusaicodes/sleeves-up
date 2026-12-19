@@ -17,6 +17,7 @@ import com.adevinta.spark.icons.BubbleTextOutline
 import com.adevinta.spark.icons.FileOutline
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.StarOutline
+import com.adevinta.spark.tokens.highlight
 import com.checkin.app.BuildConfig
 import com.checkin.app.R
 import com.checkin.app.ui.components.ActionRow
@@ -25,18 +26,20 @@ import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.Spacing
 
 /**
- * The four meta links, a [RowGroup] labelled About, then app identity as a footer beneath it.
+ * Settings' last group: the four links about the app, a [RowGroup] labelled About, then the app's
+ * identity as a footer beneath it.
  *
  * A group rather than its own screen: it is four rows, and a dedicated destination for that would add
  * a tap without adding anything to read. Only what a row opens onto — the licence list, which is
- * longer than the whole of Settings — earns a route of its own.
+ * longer than the whole of Settings — earns a route of its own. Feedback sits here rather than in a
+ * group of its own, since a group of one link would need a header to say what the row already says.
  *
- * [showMessage] is supplied by the host rather than launched from a scope in here: this card is a
- * `LazyColumn` item, so a scope remembered locally dies the moment the card scrolls out of view —
- * taking the fallback snackbar with it, exactly when the user needs to read it.
+ * [showMessage] is supplied by the host rather than launched from a scope in here: this section is a
+ * `LazyColumn` item, so a scope remembered locally dies the moment it scrolls out of view — taking
+ * the fallback snackbar with it, exactly when the user needs to read it.
  */
 @Composable
-fun AboutCard(onOpenLicenses: () -> Unit, showMessage: (String) -> Unit, modifier: Modifier = Modifier) {
+fun AboutSection(onOpenLicenses: () -> Unit, showMessage: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
 
     val draft = rememberFeedbackDraft()
@@ -118,25 +121,33 @@ fun AboutCard(onOpenLicenses: () -> Unit, showMessage: (String) -> Unit, modifie
 }
 
 /**
- * Who built this and which build it is, as a centred footer below the links.
+ * Which app this is, who built it and which build it is, as a centred footer below the links; the
+ * same three lines as iOS's.
  *
- * Last and centred because it is the only thing on the card that cannot be acted on: the links are
- * why someone opens About, while the version is reference material looked up when support asks for
- * it. Centring is what stops it reading as another row — the five above are left-aligned and
- * tappable, and identity is neither. Muted, in caption, because it is the least useful line on the
- * card.
+ * Last and centred because it is the only thing in the section that cannot be acted on: the links
+ * are why someone opens About, while the version is reference material looked up when support asks
+ * for it. Centring is what stops it reading as another row — the links above are start-aligned and
+ * tappable, and identity is neither. Muted, because it is the least useful text on the screen; the
+ * name alone is emphasised, so a screenshot sent to support says which app it is at a glance.
  */
 @Composable
 private fun Identity() {
     Text(
-        text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
-        style = SparkTheme.typography.caption,
+        text = stringResource(R.string.app_name),
+        style = SparkTheme.typography.body2.highlight,
         color = SparkTheme.colors.onBackgroundVariant,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth(),
     )
     Text(
         text = stringResource(R.string.about_developer),
+        style = SparkTheme.typography.caption,
+        color = SparkTheme.colors.onBackgroundVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text(
+        text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
         style = SparkTheme.typography.caption,
         color = SparkTheme.colors.onBackgroundVariant,
         textAlign = TextAlign.Center,
