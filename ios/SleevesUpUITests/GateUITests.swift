@@ -315,10 +315,17 @@ final class GateUITests: XCTestCase {
     private func nameTheSeedHabitIfAsked(_ app: XCUIApplication) {
         guard app.staticTexts["Let's begin"].waitForExistence(timeout: 3) else { return }
         let field = app.textFields["Habit name"]
+        let signIn = app.buttons["Already use Sleeves Up? Sign in"]
         field.tap()
+        // The other way in steps aside while the on-screen keyboard is up (a simulator typing through
+        // a hardware keyboard shows none, and keeps the door).
+        if app.keyboards.firstMatch.waitForExistence(timeout: 2) {
+            XCTAssertTrue(signIn.waitForNonExistence(timeout: 2), "the other way in hides while typing")
+        }
         // Return puts the keyboard away and saves nothing; Continue names the habit.
         field.typeText("Gym\n")
         XCTAssertTrue(app.staticTexts["Let's begin"].exists, "Return does not name the habit")
+        XCTAssertTrue(signIn.waitForExistence(timeout: 2), "the other way in returns with the keyboard away")
         app.buttons["Continue"].tap()
     }
 

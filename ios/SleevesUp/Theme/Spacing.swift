@@ -36,6 +36,8 @@ enum Size {
     static let heroIcon: CGFloat = 56
     /// A dot: the pager's and the chart legend's.
     static let dot: CGFloat = 8
+    /// The hairline stroke: the naming step's link underline.
+    static let hairline: CGFloat = 1
     /// The full-screen anchor: where a full-screen page's icon top sits, as a fraction of the page's
     /// height (Android's `FullScreenMessage(anchorTop = true)`), so the tour's pages and the naming
     /// step keep their icon and title still whatever the text below them holds.
