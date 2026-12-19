@@ -326,7 +326,6 @@
     <string name="habit_example_drawing">الرسم</string>
 
     <!-- Language -->
-    <string name="language_section">اللغة</string>
     <string name="language_app">لغة التطبيق</string>
     <string name="language_dialog_title">لغة التطبيق</string>
     <string name="language_system_default">لغة النظام</string>

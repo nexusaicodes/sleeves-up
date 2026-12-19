@@ -2,14 +2,17 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-/// The Settings tab: Habits, notifications and the app's language, Support, and About; it stores
-/// nothing of its own. Every row is led by its icon, as iOS settings rows are; the version is
-/// reference text in About's footer, not a row. The Notifications row opens the app's notification settings in iOS
-/// Settings, or asks for notifications when they have never been asked for (iOS shows no switch
-/// until then), and reads Off while they are refused. The language row opens the app's page in iOS
-/// Settings, where iOS keeps the per-app language; iOS lists a language there only while the device
-/// has more than one preferred language, so the row shows only then. No rating row (no App Store
-/// listing). The Sync row shows whenever sync could be opened (`AppSync.open`).
+/// The Settings tab, in Android's three groups: what applies to the whole app (Sync and the app
+/// language, untitled, since their labels say what they are), what applies to each habit (Habits),
+/// and the links about the app (About); it stores nothing of its own. A header names a group's
+/// kind, not its size. Every row is led by its icon, as iOS settings rows are; the version is
+/// reference text in About's footer, not a row. The Notifications row opens the app's notification
+/// settings in iOS Settings, or asks for notifications when they have never been asked for (iOS
+/// shows no switch until then), and reads Off while they are refused. The language row opens the
+/// app's page in iOS Settings, where iOS keeps the per-app language; iOS lists a language there only
+/// while the device has more than one preferred language, so the row shows only then. The rating
+/// row opens the App Store's write-a-review page, Android's Rate on Google Play. The Sync row shows
+/// whenever sync could be opened (`AppSync.open`).
 struct SettingsView: View {
 
     let habits: HabitStore
@@ -23,6 +26,9 @@ struct SettingsView: View {
     @State private var notificationsOff = false
 
     static let privacyPolicy = URL(string: "https://nexusai.world/sleeves-up/privacy")!
+    /// The app's Apple ID in App Store Connect. A placeholder until #153 sets the real one.
+    static let appStoreId = "0000000000"
+    static let writeReview = URL(string: "https://apps.apple.com/app/id\(appStoreId)?action=write-review")!
 
     var body: some View {
         NavigationStack {
@@ -33,14 +39,6 @@ struct SettingsView: View {
                             SettingsLabel("Sync across devices", icon: "laptopcomputer.and.iphone")
                         }
                     }
-                    if habits.isLocked {
-                        lockedHabitsRow
-                    } else {
-                        NavigationLink { HabitsView(habits: habits) } label: { SettingsLabel("Manage habits", icon: "checklist") }
-                    }
-                    ExternalRow("Manage notifications", icon: "bell", value: notificationsOff ? "Off" : nil) {
-                        Task { await openNotificationSettings() }
-                    }
                     if languageChoosable {
                         ExternalRow("App language", icon: "globe") {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -49,20 +47,28 @@ struct SettingsView: View {
                 }
                 .rowOnPaper()
                 Section {
-                    ExternalRow("Send feedback", icon: "envelope", action: sendFeedback)
+                    if habits.isLocked {
+                        lockedHabitsRow
+                    } else {
+                        NavigationLink { HabitsView(habits: habits) } label: { SettingsLabel("Manage habits", icon: "checklist") }
+                    }
+                    ExternalRow("Manage notifications", icon: "bell", value: notificationsOff ? "Off" : nil) {
+                        Task { await openNotificationSettings() }
+                    }
                 } header: {
-                    SectionHeader("Support")
-                } footer: {
-                    if let notice { footnote(notice) }
+                    SectionHeader("Habits")
                 }
                 .rowOnPaper()
                 Section {
                     ExternalRow("Privacy policy", icon: "doc") { openURL(Self.privacyPolicy) }
+                    ExternalRow("Send feedback", icon: "envelope", action: sendFeedback)
+                    ExternalRow("Rate on the App Store", icon: "star", action: rate)
                     NavigationLink { LicensesView() } label: { SettingsLabel("Licences", icon: "book") }
                 } header: {
                     SectionHeader("About")
                 } footer: {
                     VStack(spacing: Spacing.xxs) {
+                        if let notice { footnote(notice).padding(.bottom, Spacing.s) }
                         Text(verbatim: "Sleeves Up").font(AppFont.bodyMediumEmphasis)
                         Text(verbatim: "Nexus AI Technology Labs").font(AppFont.bodySmall)
                         Text(String(app: "Version \(AppBuild.version) (build \(AppBuild.build))"))
@@ -70,7 +76,8 @@ struct SettingsView: View {
                     }
                     .foregroundStyle(Palette.inkMuted)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, Spacing.xl)
+                    // With the footer's own inset above it, about Android's 16 under the tiles.
+                    .padding(.top, Spacing.s)
                 }
                 .rowOnPaper()
             }
@@ -129,6 +136,17 @@ struct SettingsView: View {
 
     private func footnote(_ text: String) -> some View {
         Text(verbatim: text).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
+    }
+
+    /// Opens the App Store's write-a-review page, or when nothing opens it, copies the link, as
+    /// Android does with its Play listing.
+    private func rate() {
+        openURL(Self.writeReview) { opened in
+            if !opened {
+                UIPasteboard.general.string = Self.writeReview.absoluteString
+                notice = String(app: "No browser found. Link copied to the clipboard.")
+            }
+        }
     }
 
     /// Opens the draft in a mail app, or with none, copies the address, as Android does.

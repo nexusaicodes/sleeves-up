@@ -1753,6 +1753,16 @@
         }
       }
     },
+    "No browser found. Link copied to the clipboard." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُعثر على متصفح. نُسخ الرابط إلى الحافظة."
+          }
+        }
+      }
+    },
     "No completed day in %@. Use the arrows to look at another month." : {
       "localizations" : {
         "ar" : {
@@ -2005,6 +2015,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "سياسة الخصوصية"
+          }
+        }
+      }
+    },
+    "Rate on the App Store" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التقييم على App Store"
           }
         }
       }
@@ -2386,16 +2406,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ما زلنا نبحث. يمكنك استخدام قفل الجهاز بدلًا من ذلك."
-          }
-        }
-      }
-    },
-    "Support" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الدعم"
           }
         }
       }

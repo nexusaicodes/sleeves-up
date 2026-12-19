@@ -267,14 +267,18 @@ final class GateUITests: XCTestCase {
         XCTAssertTrue(app.buttons["habitSwitcher"].exists, "the switcher sits on Reports too")
     }
 
-    /// Settings: the Manage habits and Manage notifications rows, and the licences with their texts.
+    /// Settings: the Manage habits and Manage notifications rows, About's rating row, and the
+    /// licences with their texts.
     @MainActor
     func testSettingsShowsLicences() throws {
         let app = try launchBetweenSessions()
         app.tabBars.buttons["Settings"].tap()
         XCTAssertTrue(app.buttons["Manage habits"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["Manage notifications"].exists)
-        app.buttons["Licences"].tap()
+        XCTAssertTrue(app.buttons["Rate on the App Store"].exists)
+        let licences = app.buttons["Licences"]
+        if !licences.isHittable { app.swipeUp() }
+        licences.tap()
         XCTAssertTrue(app.staticTexts["GRDB.swift"].waitForExistence(timeout: 3))
         let mit = app.buttons["MIT License (GRDB.swift)"]
         if !mit.isHittable { app.swipeUp() }
