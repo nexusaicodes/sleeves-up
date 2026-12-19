@@ -130,7 +130,7 @@ struct NameHabitView: View {
     /// Signing in or restoring, the same underlined ghost; nothing for a page that offers neither.
     @ViewBuilder private var otherWayIn: some View {
         if let onSignIn {
-            Button(String(app: "Already use Sleeves Up? Sign in"), action: onSignIn).buttonStyle(.link)
+            Button(String(app: "Sign in to sync"), action: onSignIn).buttonStyle(.link)
         } else if let onRestore {
             Button(String(app: "Restore habit"), action: onRestore).buttonStyle(.link)
         }
