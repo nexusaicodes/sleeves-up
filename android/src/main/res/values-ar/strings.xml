@@ -310,7 +310,7 @@
     <string name="name_habit_start_over_body">أعدّ عادة جديدة تريد بناءها.</string>
     <string name="name_habit_placeholder">سمِّ عادتك</string>
     <string name="name_habit_continue">متابعة</string>
-    <string name="first_run_sign_in">تستخدم Sleeves Up من قبل؟ سجّل الدخول</string>
+    <string name="first_run_sign_in">سجّل الدخول للمزامنة</string>
     <string name="name_habit_restore">استعادة عادة</string>
     <string name="join_download_title">نجلب عاداتك</string>
     <string name="join_download_body">ننقل سجلك إلى هذا الجهاز.</string>

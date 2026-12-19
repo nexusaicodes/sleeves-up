@@ -3353,12 +3353,12 @@
         }
       }
     },
-    "Already use Sleeves Up? Sign in" : {
+    "Sign in to sync" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تستخدم Sleeves Up من قبل؟ سجّل الدخول"
+            "value" : "سجّل الدخول للمزامنة"
           }
         }
       }

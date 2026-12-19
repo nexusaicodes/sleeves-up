@@ -437,7 +437,7 @@
     <string name="name_habit_placeholder">Name your habit</string>
     <string name="name_habit_continue">Continue</string>
     <!-- First run's sign-in, above the naming step's Continue, for someone installing on another device. -->
-    <string name="first_run_sign_in">Already use Sleeves Up? Sign in</string>
+    <string name="first_run_sign_in">Sign in to sync</string>
     <string name="name_habit_restore">Restore habit</string>
     <!-- First run's sign-in: the account's record downloading before the app opens. -->
     <string name="join_download_title">Getting your habits</string>

@@ -319,7 +319,7 @@ final class GateUITests: XCTestCase {
     private func nameTheSeedHabitIfAsked(_ app: XCUIApplication) {
         guard app.staticTexts["Let's begin"].waitForExistence(timeout: 3) else { return }
         let field = app.textFields["Habit name"]
-        let signIn = app.buttons["Already use Sleeves Up? Sign in"]
+        let signIn = app.buttons["Sign in to sync"]
         field.tap()
         // The other way in steps aside while the on-screen keyboard is up (a simulator typing through
         // a hardware keyboard shows none, and keeps the door).
