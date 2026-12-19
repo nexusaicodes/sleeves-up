@@ -2,13 +2,18 @@ package com.checkin.app.ui.habits
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -21,14 +26,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Ghost
-import com.adevinta.spark.components.buttons.Tertiary
+import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.notify.nudge.NudgeConfig
 import com.checkin.app.notify.nudge.NudgeSchedule
@@ -36,6 +45,7 @@ import com.checkin.app.ui.components.CROSSFADE_MS
 import com.checkin.app.ui.components.ConstrainedContent
 import com.checkin.app.ui.components.FullScreenAction
 import com.checkin.app.ui.components.FullScreenMessage
+import com.checkin.app.ui.components.HAIRLINE
 import com.checkin.app.ui.components.HabitExampleIcon
 import com.checkin.app.ui.components.MESSAGE_BODY_TO_ACTION_GAP
 import com.checkin.app.ui.components.Spacing
@@ -55,10 +65,11 @@ import com.checkin.app.ui.components.dismissKeyboardOnTap
  * owed again, exactly as with the welcome tour. The Check In button names the habit, so the app has
  * nothing to put on it until this is answered; and the record is kept whatever happens here, so the
  * only thing the step can cost is the few seconds it takes. Above Continue there is at most one other
- * door, as the gate's Not now sits above its action: [offerSignIn]'s on a fresh install with sync, a
- * ghost, where signing in to an account brings its habits instead (`JoinAccountScreen`) and the habit
- * here takes an account habit's identity; or [onRestore]'s when starting over with habits archived,
- * outlined as the editor's Archive, which opens the archived list, where restoring one opens the app.
+ * door, as the gate's Not now sits above its action, a ghost with its label underlined so it reads as
+ * one: [offerSignIn]'s on a fresh install with sync, where signing in to an account brings its habits
+ * instead (`JoinAccountScreen`) and the habit here takes an account habit's identity; or [onRestore]'s
+ * when starting over with habits archived, which opens the archived list, where restoring one opens
+ * the app. The door steps aside while the keyboard is up, so it never rises into the fields.
  *
  * The time is held to the same rule as the editor's — a minute another active habit holds is refused,
  * naming it — though on a fresh install the habit being named is the only one. The snooze length is not
@@ -122,8 +133,10 @@ fun NameHabitScreen(
         ) {
             // The other way in, if any, floats over the message's foot rather than taking height from
             // it, so the anchor measures the same area whichever form the page takes; the message ends
-            // in room to scroll its fields clear of it.
+            // in room to scroll its fields clear of it. It fades out while the keyboard is up, and the
+            // room keeps its last measured height, so the fields hold still as it goes and comes back.
             var otherWayInHeight by remember { mutableStateOf(0.dp) }
+            val keyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
             Box(modifier = Modifier.weight(1f)) {
                 FullScreenMessage(
                     icon = { HabitExampleIcon(example) },
@@ -144,18 +157,26 @@ fun NameHabitScreen(
                 val otherWayIn = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = Spacing.Xl)
-                    .onSizeChanged { otherWayInHeight = with(density) { it.height.toDp() } + Spacing.Xl }
-                when {
-                    offerSignIn -> Button.Ghost(
-                        onClick = onSignIn,
-                        text = stringResource(R.string.first_run_sign_in),
+                    .onSizeChanged { size ->
+                        // Hidden, the door measures 0; the room keeps the height it had.
+                        if (size.height > 0) otherWayInHeight = with(density) { size.height.toDp() } + Spacing.Xl
+                    }
+                val door: Pair<Int, () -> Unit>? = when {
+                    offerSignIn -> R.string.first_run_sign_in to onSignIn
+                    onRestore != null -> R.string.name_habit_restore to onRestore
+                    else -> null
+                }
+                if (door != null) {
+                    val fade = if (animated) tween<Float>(CROSSFADE_MS) else snap()
+                    // Named in full: inside the Column, the bare name resolves to ColumnScope's variant.
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = !keyboardUp,
                         modifier = otherWayIn,
-                    )
-                    onRestore != null -> Button.Tertiary(
-                        onClick = onRestore,
-                        text = stringResource(R.string.name_habit_restore),
-                        modifier = otherWayIn,
-                    )
+                        enter = fadeIn(fade),
+                        exit = fadeOut(fade),
+                    ) {
+                        Button.Ghost(onClick = door.second) { UnderlinedLabel(stringResource(door.first)) }
+                    }
                 }
             }
             // Pinned below the scrolling message, where the tour's button was a moment ago, and carried
@@ -165,6 +186,34 @@ fun NameHabitScreen(
         }
     }
 }
+
+/**
+ * The other way in's label, underlined [UNDERLINE_GAP] below each line's baseline in a [HAIRLINE] of
+ * the label's own colour, clear of descenders, where a text decoration's underline would touch them.
+ */
+@Composable
+private fun UnderlinedLabel(text: String) {
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        text = text,
+        onTextLayout = { layout = it },
+        modifier = Modifier
+            .padding(bottom = UNDERLINE_GAP)
+            .drawBehind {
+                val drawn = layout ?: return@drawBehind
+                val color = drawn.layoutInput.style.color
+                if (!color.isSpecified) return@drawBehind
+                val stroke = HAIRLINE.toPx()
+                for (line in 0 until drawn.lineCount) {
+                    val y = drawn.getLineBaseline(line) + UNDERLINE_GAP.toPx() - stroke / 2
+                    drawLine(color, Offset(drawn.getLineLeft(line), y), Offset(drawn.getLineRight(line), y), stroke)
+                }
+            },
+    )
+}
+
+/** The underline's distance below the baseline: `Spacing.S`, clear of the label's descenders. */
+private val UNDERLINE_GAP = Spacing.S
 
 /** How far the step rises into place as it enters: `Spacing.Xxl`, the distance the tour's lines rise out. */
 private val ENTRANCE_RISE = Spacing.Xxl

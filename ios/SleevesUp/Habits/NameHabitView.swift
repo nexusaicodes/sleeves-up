@@ -6,9 +6,10 @@ import SwiftUI
 /// been archived (`FirstRun.Setup.startOver`): under the same heading the line asks for a new habit,
 /// and the page creates one. A time another active habit holds is refused, as in the editor; the
 /// snooze length stays the default, set later in the editor. Above Continue sits at most one other
-/// way in: with `onSignIn` (a fresh install, in a build with sync), signing in, which brings an
-/// account's habits (`JoinAccountView`), as a quiet ghost; with `onRestore`, the archived list, where
-/// restoring a habit opens the app, outlined as the editor's Archive.
+/// way in, a ghost with its label underlined (`link`): with `onSignIn` (a fresh install, in a build
+/// with sync), signing in, which brings an account's habits (`JoinAccountView`); with `onRestore`,
+/// the archived list, where restoring a habit opens the app. It steps aside while the keyboard is
+/// up, so it never rises into the fields.
 struct NameHabitView: View {
 
     let habits: HabitStore
@@ -29,8 +30,11 @@ struct NameHabitView: View {
     /// the welcome tour's rising lines carried on into the step that follows them. Once per showing,
     /// and not at all under Reduce Motion.
     @State private var entrance: Double = 0
-    /// The other way in's height with its 24 gap, kept clear at the content's foot.
+    /// The other way in's height with its 24 gap, kept clear at the content's foot; the last
+    /// measured height holds while the door is hidden, so the fields hold still.
     @State private var otherWayInHeight: CGFloat = 0
+    /// The on-screen keyboard is showing; a hardware keyboard never sets it.
+    @State private var keyboardUp = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Another active habit already holding the chosen time, reminders-off ones included.
@@ -87,13 +91,24 @@ struct NameHabitView: View {
             }
         }
         // The other way in floats over the content's foot rather than joining the inset, so the
-        // anchor measures the same height whichever form the page takes; the content keeps clear of it.
+        // anchor measures the same height whichever form the page takes; the content keeps clear of
+        // it. It fades out while the keyboard is up, which carries the overlay up into the fields.
         .overlay(alignment: .bottom) {
-            if onSignIn != nil || onRestore != nil {
+            if (onSignIn != nil || onRestore != nil) && !keyboardUp {
                 otherWayIn
                     .padding(.bottom, Spacing.xl)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { otherWayInHeight = $0 }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                        if height > 0 { otherWayInHeight = height }
+                    }
+                    .transition(.opacity)
             }
+        }
+        .animation(reduceMotion ? nil : .crossfade, value: keyboardUp)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardUp = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardUp = false
         }
         .safeAreaInset(edge: .bottom) {
             Button(action: save) {
@@ -112,13 +127,12 @@ struct NameHabitView: View {
         }
     }
 
-    /// Signing in as a quiet ghost, or restoring outlined as the editor's Archive; nothing for a page
-    /// that offers neither.
+    /// Signing in or restoring, the same underlined ghost; nothing for a page that offers neither.
     @ViewBuilder private var otherWayIn: some View {
         if let onSignIn {
-            Button(String(app: "Already use Sleeves Up? Sign in"), action: onSignIn).buttonStyle(.ghost)
+            Button(String(app: "Already use Sleeves Up? Sign in"), action: onSignIn).buttonStyle(.link)
         } else if let onRestore {
-            Button(String(app: "Restore habit"), action: onRestore).buttonStyle(.tertiary)
+            Button(String(app: "Restore habit"), action: onRestore).buttonStyle(.link)
         }
     }
 
