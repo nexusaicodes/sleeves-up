@@ -90,6 +90,9 @@ final class SyncModel {
     /// A round is under way, whoever started it.
     var syncing: Bool { runner.running }
 
+    /// Rounds ended since the app opened, whoever started them (`SyncRunner.roundsEnded`).
+    var roundsEnded: Int { runner.roundsEnded }
+
     /// On a first-run join: the account's record is being fetched, and there is no way back.
     var downloading: Bool { joining && (progress.step == .mergePreview || progress.step == .done) }
 
@@ -239,9 +242,26 @@ final class SyncModel {
         await interrupt { try await self.abandon() }
     }
 
+    /// Signs out only a setup that is still unfinished: one interrupted after it reached `.done` keeps
+    /// sync on, and the page shows it.
     private func abandon() async throws {
-        await runner.abandonSetup()
-        try signOutHere()
+        if await runner.abandonSetup() {
+            try signOutHere()
+        } else {
+            progress = try store.progress()
+            await enter(progress.step)
+        }
+    }
+
+    /// A round started anywhere has ended while the finished page is open. One that found the
+    /// sign-in gone (the runner has already forgotten the account) starts the flow over, saying why.
+    func roundEnded() async {
+        guard progress.step == .done, !joining else { return }
+        if runner.status() == nil {
+            do { try signedOut() } catch { problem = .device }
+        } else {
+            await refreshStatus()
+        }
     }
 
     /// "Try again" on the download page.

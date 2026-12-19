@@ -195,8 +195,6 @@ internal fun CodePage(
 ) {
     var code by rememberSaveable { mutableStateOf("") }
     val complete = code.length == CODE_LENGTH
-    // Keyed on the code, so a wrong one is not sent again until it is changed.
-    LaunchedEffect(code) { if (complete) onSubmit(code) }
     FullScreenStep(
         icon = SparkIcon.Vector(Icons.Outlined.MarkEmailRead),
         title = stringResource(R.string.sync_code_title),
@@ -210,7 +208,13 @@ internal fun CodePage(
     ) {
         LineField(
             value = code,
-            onValueChange = { typed -> code = typed.filter(Char::isDigit).take(CODE_LENGTH) },
+            onValueChange = { typed ->
+                val digits = typed.filter(Char::isDigit).take(CODE_LENGTH)
+                // Sent as the sixth digit arrives, typed or pasted: a wrong code goes again only once
+                // it is edited, and a page recreated with a code in it sends nothing.
+                if (digits != code && digits.length == CODE_LENGTH) onSubmit(digits)
+                code = digits
+            },
             label = stringResource(R.string.sync_code_label),
             problem = state.problem,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),

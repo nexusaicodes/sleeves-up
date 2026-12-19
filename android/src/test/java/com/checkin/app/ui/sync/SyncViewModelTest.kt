@@ -289,6 +289,32 @@ class SyncViewModelTest {
         assertNull(store.token())
     }
 
+    @Test
+    fun `a round started elsewhere that finds the sign-in gone starts the open page over`() = runTest {
+        val vm = viewModel()
+        signIn(vm)
+
+        server.revoked = true
+        runner.sync()
+        advanceUntilIdle()
+
+        assertEquals(SetupStep.EMAIL, vm.uiState.value.progress.step)
+        assertEquals(Problem.SIGNED_OUT, vm.uiState.value.problem)
+        assertNull(vm.uiState.value.status)
+    }
+
+    @Test
+    fun `a round started elsewhere refreshes the finished page`() = runTest {
+        val vm = viewModel()
+        signIn(vm)
+        server.devices["other"] = SyncWire.Device("other", "Pixel", "android", lastSeenAt = 9)
+
+        runner.sync()
+        advanceUntilIdle()
+
+        assertEquals(listOf(true, false), vm.uiState.value.devices!!.map { it.isThisDevice })
+    }
+
     private companion object {
         /** 2026-06-15 09:00 UTC. */
         const val NINE = 1_781_514_000_000L

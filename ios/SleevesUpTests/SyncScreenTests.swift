@@ -183,4 +183,30 @@ final class SyncScreenTests: XCTestCase {
         XCTAssertEqual(model.problem, .signedOut)
         XCTAssertNil(device.store.token)
     }
+
+    func testARoundStartedElsewhereThatFindsTheSignInGoneStartsThePageOver() async {
+        let model = await model()
+        await signIn(model)
+
+        server.revoked = true
+        await device.runner.sync()
+        await model.roundEnded()
+
+        XCTAssertEqual(model.progress.step, .email)
+        XCTAssertEqual(model.problem, .signedOut)
+        XCTAssertNil(model.status)
+    }
+
+    func testARoundStartedElsewhereRefreshesTheDevices() async {
+        let model = await model()
+        await signIn(model)
+        server.devices["other"] = SyncWire.Device(deviceId: "other", name: "Pixel", platform: "android", lastSeenAt: 9)
+
+        let before = model.roundsEnded
+        await device.runner.sync()
+        XCTAssertEqual(model.roundsEnded, before + 1)
+        await model.roundEnded()
+
+        XCTAssertEqual(model.devices?.map(\.isThisDevice), [true, false])
+    }
 }

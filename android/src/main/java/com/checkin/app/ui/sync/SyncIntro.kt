@@ -58,7 +58,9 @@ internal fun SyncIntro(price: String?, onFinished: () -> Unit, modifier: Modifie
     val pagerState = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
     val animated = animationsEnabled()
-    val onLastPage = pagerState.currentPage == pages.lastIndex
+    // The settled page, never `currentPage`, which flips mid-scroll: a double tap on Next would
+    // otherwise skip the price page.
+    val onLastPage = pagerState.settledPage == pages.lastIndex
     Column(modifier = modifier.fillMaxSize()) {
         HorizontalPager(
             state = pagerState,
@@ -86,7 +88,7 @@ internal fun SyncIntro(price: String?, onFinished: () -> Unit, modifier: Modifie
                 if (onLastPage) {
                     onFinished()
                 } else {
-                    val next = pagerState.currentPage + 1
+                    val next = pagerState.settledPage + 1
                     scope.launch {
                         if (animated) pagerState.animateScrollToPage(next) else pagerState.scrollToPage(next)
                     }

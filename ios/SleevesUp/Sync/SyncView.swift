@@ -43,6 +43,8 @@ struct SyncView: View {
         .navigationTitle(Text(String(app: "Sync")))
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.onAppear() }
+        // Each round that ends, whoever started it, refreshes the finished page.
+        .onChange(of: model.roundsEnded) { Task { await model.roundEnded() } }
     }
 
     /// The email or code step is on screen, past the introduction.

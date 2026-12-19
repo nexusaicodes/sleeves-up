@@ -44,6 +44,10 @@ final class SyncRunner {
     /// A round is under way, whoever started it.
     private(set) var running = false
 
+    /// How many rounds have ended since the app opened. A count, so no round's end is missed by a
+    /// view that would see `running` go true and back between two renders.
+    private(set) var roundsEnded = 0
+
     @ObservationIgnored private let api: SyncAPI
     @ObservationIgnored private let store: SyncStore
     @ObservationIgnored private let local: LocalRecord
@@ -76,7 +80,10 @@ final class SyncRunner {
     func sync() async -> Outcome {
         await rounds.run {
             self.running = true
-            defer { self.running = false }
+            defer {
+                self.running = false
+                self.roundsEnded += 1
+            }
             let outcome = self.signedOutOn(await self.round())
             self.record(outcome)
             self.onRound(outcome)

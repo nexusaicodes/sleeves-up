@@ -145,12 +145,17 @@ class SyncViewModel(
                 steps.withLock { runStep(null) { if (_uiState.value.progress.step == SetupStep.PURCHASE) entitle() } }
             }
         }
-        // A round started anywhere shows here; one that ends refreshes the finished page.
+        // A round started anywhere shows here; each one that ends refreshes the finished page.
+        viewModelScope.launch { runner.running.collect { syncing -> _uiState.update { it.copy(syncing = syncing) } } }
+        val endedBefore = runner.roundsEnded.value
         viewModelScope.launch {
-            runner.running.collect { syncing ->
-                val was = _uiState.value.syncing
-                _uiState.update { it.copy(syncing = syncing) }
-                if (was && !syncing && _uiState.value.progress.step == SetupStep.DONE) refreshStatus()
+            runner.roundsEnded.collect { ended ->
+                if (ended != endedBefore &&
+                    _uiState.value.progress.step == SetupStep.DONE &&
+                    _uiState.value.joining != true
+                ) {
+                    load { afterRound() }
+                }
             }
         }
     }
@@ -256,12 +261,20 @@ class SyncViewModel(
         interrupt { abandon() }
     }
 
+    /**
+     * Signs out only a setup that is still unfinished: one interrupted after it reached `DONE` keeps
+     * sync on, and the page shows it.
+     */
     private suspend fun abandon() {
-        try {
-            runner.abandonSetup()
-        } finally {
-            signOutHere()
-        }
+        if (runner.abandonSetup()) signOutHere() else resume()
+    }
+
+    /**
+     * A round has ended while the finished page is open. One that found the sign-in gone (the runner
+     * has already forgotten the account) starts the flow over, saying why.
+     */
+    private suspend fun afterRound() {
+        if (runner.status() == null) signedOut() else refreshStatus()
     }
 
     /** "Try again" on the download page. */
@@ -374,7 +387,8 @@ class SyncViewModel(
         when (step) {
             // The introduction states the price too.
             SetupStep.EMAIL, SetupStep.PURCHASE -> {
-                _uiState.update { it.copy(price = purchases.price(), preview = null) }
+                _uiState.update { it.copy(preview = null) }
+                load { _uiState.update { it.copy(price = purchases.price()) } }
                 // A purchase paid earlier and settled since, here or in the background: no need to buy again.
                 if (step == SetupStep.PURCHASE && (settler.settleUnacknowledged() || isEntitled())) entitle()
             }
@@ -384,7 +398,7 @@ class SyncViewModel(
             }
             SetupStep.DONE -> {
                 _uiState.update { it.copy(preview = null) }
-                if (_uiState.value.joining != true) refreshStatus()
+                if (_uiState.value.joining != true) load { refreshStatus() }
             }
             else -> _uiState.update { it.copy(preview = null) }
         }
@@ -431,6 +445,23 @@ class SyncViewModel(
                 delay(ONE_SECOND_MS)
             }
             _uiState.update { it.copy(codeWait = 0) }
+        }
+    }
+
+    /**
+     * Loads what a page shows without holding [steps]: the store or the server may take seconds, and
+     * the page's buttons stay live meanwhile. A Keystore or database failure is said as this device's.
+     */
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private fun load(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update { it.copy(problem = Problem.DEVICE) }
+            }
         }
     }
 

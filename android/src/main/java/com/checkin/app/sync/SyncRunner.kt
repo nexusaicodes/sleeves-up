@@ -4,6 +4,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -34,6 +35,14 @@ class SyncRunner(
 
     /** A round is under way, whoever started it. */
     val running: StateFlow<Boolean> = _running.asStateFlow()
+
+    private val _roundsEnded = MutableStateFlow(0L)
+
+    /**
+     * How many rounds have ended since the app opened. A count, so no round's end is lost to
+     * conflation, which [running] alone allows when a round starts and ends between two reads.
+     */
+    val roundsEnded: StateFlow<Long> = _roundsEnded.asStateFlow()
 
     sealed interface Outcome {
         /** Sync is off: setup unfinished, or not signed in. */
@@ -67,6 +76,7 @@ class SyncRunner(
             signedOutOn(round(token, store.deviceId())).also { record(it) }
         } finally {
             _running.value = false
+            _roundsEnded.update { it + 1 }
         }
     }
 
