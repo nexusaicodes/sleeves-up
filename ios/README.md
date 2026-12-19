@@ -106,7 +106,7 @@ the email address and the purchase; the widget's collects nothing.
   step's icon and the editor's placeholder share. `Spacing` and `Size` name the design system's spacing
   steps, role values and shared sizes, and `screenPadding()` is a scrolling screen's content padding;
   `Corner`, `Opacity` and `Motion` hold its shapes, alphas and timings. A text-size change while the app runs re-paints the bars already on screen
-  (`AppChrome.refreshLiveBars`), since UIKit's appearance proxies reach only new bars. The Check-In action is brass-fill to check in and ink to check out; nothing
+  (`AppChrome.refreshLiveBars`), since UIKit's appearance proxies reach only new bars. A tap anywhere but a text field puts the keyboard away (`KeyboardDismiss`, one tap on each window), and Return never saves. The Check-In action is brass-fill to check in and ink to check out; nothing
   is ever red, and vermilion marks only errors (a name problem, a failed save or check-in). The
   app-wide tint is ink, which is cream on the dark theme, so a system control that draws white
   over its tint takes a colour of its own: the Reminders switch brass. Settings rows come from

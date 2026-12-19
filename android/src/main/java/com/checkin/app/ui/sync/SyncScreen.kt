@@ -4,6 +4,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +32,7 @@ import com.adevinta.spark.components.textfields.TextField
 import com.checkin.app.R
 import com.checkin.app.sync.SetupStep
 import com.checkin.app.ui.components.Spacing
+import com.checkin.app.ui.components.dismissKeyboardOnTap
 import com.checkin.app.ui.components.screenContentPadding
 import com.checkin.app.ui.sync.SyncViewModel.Problem
 import com.checkin.app.ui.theme.LocalAppTypography
@@ -46,7 +48,8 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
     if (!state.loaded) return
     Column(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxSize()
+            .dismissKeyboardOnTap()
             .verticalScroll(rememberScrollState())
             .padding(screenContentPadding(innerPadding)),
         verticalArrangement = Arrangement.spacedBy(Spacing.L),
