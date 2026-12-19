@@ -34,7 +34,7 @@ struct WelcomePage: Identifiable {
 /// page, each filling over exactly that page's length, and Skip is the one control; neither page is
 /// swiped. The bar and Skip fade out with the last line, and the naming step rises in on its own. The
 /// status bar is hidden over the clip, where its dark symbols would not read, as a full-screen video
-/// hides it on iOS. With Reduce Motion or VoiceOver on, the clip is left out and the tour is the typed
+/// hides it, and as Android's tour does. With Reduce Motion or VoiceOver on, the clip is left out and the tour is the typed
 /// lines standing still, stacked, over Get started. While the app is away the tour holds where it is,
 /// the clip paused and the typed page's clock (`TypedClock`) stopped, and continues from there.
 ///

@@ -247,11 +247,13 @@ Needs a Mac with Xcode, an iOS simulator runtime (`xcodebuild -downloadPlatform 
 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.48.0 (`brew install xcodegen`; CI pins that
 release by hash). The Xcode project is generated from `project.yml` and is not checked in. GRDB is
 pinned to a revision by `Package.resolved` here, copied into the generated project so Xcode resolves
-nothing else (after a deliberate GRDB bump, copy the new file back):
+nothing else (after a deliberate GRDB bump, copy the new file back). Every build names the sync
+server, and fails without one (`docs/build-and-ci.md`): generating with `SYNC_BASE_URL` set writes it
+into the project, so Xcode's Run and the commands below need nothing more.
 
 ```bash
 cd ios
-xcodegen generate          # writes SleevesUp.xcodeproj
+SYNC_BASE_URL=https://… xcodegen generate   # writes SleevesUp.xcodeproj
 mkdir -p SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
 cp Package.resolved SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 open SleevesUp.xcodeproj   # then Run, or build and test from the command line:

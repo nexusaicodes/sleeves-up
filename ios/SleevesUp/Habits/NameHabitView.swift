@@ -29,6 +29,8 @@ struct NameHabitView: View {
     /// the welcome tour's rising lines carried on into the step that follows them. Once per showing,
     /// and not at all under Reduce Motion.
     @State private var entrance: Double = 0
+    /// The other way in's height with its 24 gap, kept clear at the content's foot.
+    @State private var otherWayInHeight: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Another active habit already holding the chosen time, reminders-off ones included.
@@ -41,7 +43,8 @@ struct NameHabitView: View {
     /// its line holds; 24 to the title, 16 to the line under it, 24 to the name field, "Name your
     /// habit" until typed into; then the time row centred as Android's time button, a taken time
     /// centred under it. Pinned below: the other way in, if any, 24 above the action, as the gate's
-    /// Not now; the action 32 from the sides and 16 above the bottom inset.
+    /// Not now, over the content so the anchor never moves for it; the action 32 from the sides and
+    /// 16 above the bottom inset.
     var body: some View {
         CyclingHabitExample { example in
             GeometryReader { proxy in
@@ -80,21 +83,24 @@ struct NameHabitView: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, Spacing.xxl)
+                .padding(.bottom, otherWayInHeight)
                 .frame(width: proxy.size.width, height: proxy.size.height)
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: Spacing.xl) {
-                if let onSignIn {
-                    Button(String(app: "Already use Sleeves Up? Sign in"), action: onSignIn).buttonStyle(.ghost)
-                } else if let onRestore {
-                    Button(String(app: "Restore habit"), action: onRestore).buttonStyle(.tertiary)
-                }
-                Button(action: save) {
-                    Text("Continue").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.primary)
+        // The other way in floats over the content's foot rather than joining the inset, so the
+        // anchor measures the same height whichever form the page takes; the content keeps clear of it.
+        .overlay(alignment: .bottom) {
+            if onSignIn != nil || onRestore != nil {
+                otherWayIn
+                    .padding(.bottom, Spacing.xl)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { otherWayInHeight = $0 }
             }
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button(action: save) {
+                Text("Continue").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.primary)
             .fullScreenActionPadding()
         }
         .readableWidth()
@@ -104,6 +110,16 @@ struct NameHabitView: View {
         .onAppear {
             guard entrance == 0 else { return }
             withAnimation(reduceMotion ? nil : .crossfade) { entrance = 1 }
+        }
+    }
+
+    /// Signing in as a quiet ghost, or restoring outlined as the editor's Archive; nothing for a page
+    /// that offers neither.
+    @ViewBuilder private var otherWayIn: some View {
+        if let onSignIn {
+            Button(String(app: "Already use Sleeves Up? Sign in"), action: onSignIn).buttonStyle(.ghost)
+        } else if let onRestore {
+            Button(String(app: "Restore habit"), action: onRestore).buttonStyle(.tertiary)
         }
     }
 

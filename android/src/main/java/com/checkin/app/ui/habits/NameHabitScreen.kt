@@ -3,12 +3,14 @@ package com.checkin.app.ui.habits
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,8 +22,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Ghost
 import com.adevinta.spark.components.buttons.Tertiary
@@ -43,7 +47,8 @@ import com.checkin.app.ui.components.cyclingHabitExample
  * carried onto habits, or the one every fresh install seeds — is named here, with its reminder time,
  * before the app opens. With none, every habit has been archived (`FirstRun.Setup.START_OVER`): under
  * the same heading the line asks for a new habit, and the page creates one. The icon's top sits at the
- * full-screen anchor, as on the tour's pages, so the page holds still whatever its line holds.
+ * full-screen anchor, as on the tour's pages, so the page holds still whatever its line and other way
+ * in hold.
  *
  * **No way out but setting a habit up**, and no `BackHandler`: back leaves the app and the step is
  * owed again, exactly as with the welcome tour. The Check In button names the habit, so the app has
@@ -113,38 +118,47 @@ fun NameHabitScreen(
                     translationY = rise * (1f - entrance.value)
                 },
         ) {
-            FullScreenMessage(
-                icon = { HabitExampleIcon(example) },
-                title = stringResource(R.string.name_habit_title),
-                message = stringResource(bodyRes),
-                modifier = Modifier.weight(1f),
-                anchorTop = true,
-                actions = {
-                    Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
-                    HabitFields(
-                        form = form,
-                        style = HabitFieldsStyle.Title,
-                        modifier = Modifier.fillMaxWidth(),
+            // The other way in, if any, floats over the message's foot rather than taking height from
+            // it, so the anchor measures the same area whichever form the page takes; the message ends
+            // in room to scroll its fields clear of it.
+            var otherWayInHeight by remember { mutableStateOf(0.dp) }
+            Box(modifier = Modifier.weight(1f)) {
+                FullScreenMessage(
+                    icon = { HabitExampleIcon(example) },
+                    title = stringResource(R.string.name_habit_title),
+                    message = stringResource(bodyRes),
+                    anchorTop = true,
+                    actions = {
+                        Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
+                        HabitFields(
+                            form = form,
+                            style = HabitFieldsStyle.Title,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(modifier = Modifier.height(otherWayInHeight))
+                    },
+                )
+                val density = LocalDensity.current
+                val otherWayIn = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = Spacing.Xl)
+                    .onSizeChanged { otherWayInHeight = with(density) { it.height.toDp() } + Spacing.Xl }
+                when {
+                    offerSignIn -> Button.Ghost(
+                        onClick = onSignIn,
+                        text = stringResource(R.string.first_run_sign_in),
+                        modifier = otherWayIn,
                     )
-                },
-            )
-            // Pinned below the scrolling message, where the tour's button was a moment ago, and carried
-            // above the keyboard by the column's imePadding: the other way in, if any, 24 above the
-            // action, as the gate's Not now.
-            val otherWayIn = Modifier.align(Alignment.CenterHorizontally)
-            when {
-                offerSignIn -> Button.Ghost(
-                    onClick = onSignIn,
-                    text = stringResource(R.string.first_run_sign_in),
-                    modifier = otherWayIn,
-                )
-                onRestore != null -> Button.Tertiary(
-                    onClick = onRestore,
-                    text = stringResource(R.string.name_habit_restore),
-                    modifier = otherWayIn,
-                )
+                    onRestore != null -> Button.Tertiary(
+                        onClick = onRestore,
+                        text = stringResource(R.string.name_habit_restore),
+                        modifier = otherWayIn,
+                    )
+                }
             }
-            if (offerSignIn || onRestore != null) Spacer(modifier = Modifier.height(Spacing.Xl))
+            // Pinned below the scrolling message, where the tour's button was a moment ago, and carried
+            // above the keyboard by the column's imePadding: the other way in, if any, 24 above it, as
+            // the gate's Not now.
             FullScreenAction(text = stringResource(R.string.name_habit_continue), onClick = form::save)
         }
     }
