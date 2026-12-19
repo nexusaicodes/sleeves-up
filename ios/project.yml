@@ -30,6 +30,10 @@ targets:
   SleevesUp:
     type: application
     platform: iOS
+    # The sync server's URL, from the git-ignored Config/Sync.xcconfig.
+    configFiles:
+      Debug: Config/SleevesUp.xcconfig
+      Release: Config/SleevesUp.xcconfig
     sources:
       - SleevesUp
       - Common
@@ -77,11 +81,6 @@ targets:
         # https, both exempt, so an upload skips App Store Connect's export compliance question.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         OTHER_LDFLAGS: [$(inherited), -framework, Shared]
-        # The sync server (`docs/sync-api.md`), read as `SyncBaseURL` in SleevesUpInfo.plist: taken from
-        # the environment when the project is generated (`SYNC_BASE_URL=https://… xcodegen generate`),
-        # or named per build (`xcodebuild … SYNC_BASE_URL=https://…`), as Android's `-PSYNC_BASE_URL`.
-        # A build without one fails at the first build phase; the app still reads empty as sync off.
-        SYNC_BASE_URL: ${SYNC_BASE_URL}
         # The Gradle build writes outside the target's declared outputs, which Xcode's script sandbox refuses.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
     attributes:
@@ -103,7 +102,7 @@ targets:
         script: |
           case "$SYNC_BASE_URL" in
             https://*) ;;
-            *) echo "error: SYNC_BASE_URL must name the sync server over https (xcodebuild … SYNC_BASE_URL=https://…); see docs/build-and-ci.md"; exit 1 ;;
+            *) echo "error: SYNC_BASE_URL must name the sync server over https: run ios/Config/write-sync-config.sh https://…; see docs/build-and-ci.md"; exit 1 ;;
           esac
       - name: Build the shared Kotlin framework
         basedOnDependencyAnalysis: false
@@ -116,8 +115,6 @@ targets:
           JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
           [ -d "$JBR" ] || JBR="$JAVA_HOME"
           cd "$SRCROOT/.."
-          # Gradle configures the Android app too, which requires the same URL.
-          export ORG_GRADLE_PROJECT_SYNC_BASE_URL="$SYNC_BASE_URL"
           ./gradlew :shared:embedAndSignAppleFrameworkForXcode -Dorg.gradle.java.installations.paths="$JBR"
   SleevesUpWidgets:
     type: app-extension

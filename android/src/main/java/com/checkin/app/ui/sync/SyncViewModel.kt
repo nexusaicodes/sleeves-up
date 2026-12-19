@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * The Sync screen: the setup flow ([SyncSetup]) step by step, then sync's state once it is on.
@@ -72,6 +74,9 @@ class SyncViewModel(
         val downloading: Boolean get() = joining == true && progress.step in DOWNLOAD_STEPS
     }
 
+    /** Held by the one step running at a time. */
+    private val steps = Mutex()
+
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
@@ -81,10 +86,11 @@ class SyncViewModel(
             // A join started meanwhile has already said so.
             _uiState.update { it.copy(joining = it.joining ?: joining) }
         }
-        // A slow payment settled in the background while the flow waits on the purchase step.
+        // A slow payment settled in the background while the flow waits on the purchase step. It
+        // waits out a step already running rather than being dropped as a second tap is.
         viewModelScope.launch {
             settler.settled.collect {
-                launchStep { if (_uiState.value.progress.step == SetupStep.PURCHASE) entitle() }
+                steps.withLock { runStep { if (_uiState.value.progress.step == SetupStep.PURCHASE) entitle() } }
             }
         }
     }
@@ -306,22 +312,31 @@ class SyncViewModel(
         _uiState.update { it.copy(problem = problem) }
     }
 
-    /** Runs one step's work with the screen busy, clearing the last problem first. One at a time. */
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    /** Runs a step the user asked for, unless one is already running: then the tap is dropped. */
     private fun launchStep(block: suspend () -> Unit) {
-        if (_uiState.value.busy) return
-        _uiState.update { it.copy(busy = true, problem = null) }
+        if (!steps.tryLock()) return
         viewModelScope.launch {
             try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // A Keystore or database failure: shown as sync being out of reach, and retried by the user.
-                _uiState.update { it.copy(problem = Problem.UNREACHABLE) }
+                runStep(block)
             } finally {
-                _uiState.update { it.copy(busy = false) }
+                steps.unlock()
             }
+        }
+    }
+
+    /** Runs one step's work, holding [steps], with the screen busy and the last problem cleared. */
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private suspend fun runStep(block: suspend () -> Unit) {
+        _uiState.update { it.copy(busy = true, problem = null) }
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // A Keystore or database failure: shown as sync being out of reach, and retried by the user.
+            _uiState.update { it.copy(problem = Problem.UNREACHABLE) }
+        } finally {
+            _uiState.update { it.copy(busy = false) }
         }
     }
 

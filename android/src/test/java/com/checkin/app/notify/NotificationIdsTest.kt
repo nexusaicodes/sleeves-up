@@ -18,7 +18,7 @@ class NotificationIdsTest {
         val habitIds = (1L..100L).flatMap { habit ->
             (0 until NotificationIds.HABIT_NUDGE_SLOTS).map { NotificationIds.habitNudge(habit, it) }
         }
-        val ids = listOf(NotificationIds.TIMER, NotificationIds.SESSION_REMINDER) +
+        val ids = listOf(NotificationIds.TIMER, NotificationIds.SESSION_REMINDER, NotificationIds.SYNC_REFUSAL) +
             NotificationIds.RETIRED_NUDGES + habitIds
         assertEquals(ids.size, ids.toSet().size)
     }

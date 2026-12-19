@@ -41,8 +41,8 @@ class SessionActions(
     private val scope: CoroutineScope,
     /** Called with the row a person closed, for the celebration. */
     private val onCheckedOut: suspend (CheckInSession) -> Unit,
-    /** Asked before each write while sync is on; [SessionSync.Off] answers yes at once. */
-    private val sync: SessionSync = SessionSync.Off,
+    /** Asked before each write; until sync's setup finishes it answers yes at once. */
+    private val sync: SessionSync,
 ) {
 
     /** Starts a session for [habitId] in the background; see [open]. */
@@ -87,11 +87,11 @@ class SessionActions(
     /** Closes the open session and returns it; null when nothing was open or another closer won. */
     suspend fun close(closedBy: ClosedBy): CheckInSession? {
         val open = repository.getActiveSession() ?: return null
-        // The runner cancels the alarms with the write; `stop()` is a no-op on a dead service.
+        // The runner cancels the alarms with the write; `stop()` is a no-op on a dead service. Both
+        // writes close `open` itself: a round while sync is asked may have closed it and adopted
+        // another device's session, which this check-out must not touch.
         val closed = when (val permit = sync.beforeCheckOut(open, closedBy)) {
-            SessionSync.CheckOutPermit.Now -> lifecycle.close(closedBy)
-            // The session the server holds this close for, by uuid: a round during the push may
-            // have closed it and adopted another, which this close must not touch.
+            SessionSync.CheckOutPermit.Now -> lifecycle.close(open, closedBy)
             is SessionSync.CheckOutPermit.At -> lifecycle.closeSynced(open.uuid, permit.atMillis, closedBy)
             SessionSync.CheckOutPermit.Refused -> null
         } ?: return null

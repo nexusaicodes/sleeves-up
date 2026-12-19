@@ -1,8 +1,15 @@
 package com.checkin.app.sync
 
+import androidx.annotation.StringRes
+import com.checkin.app.R
 import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.data.local.ClosedBy
 import com.checkin.app.data.repository.CheckInRepository
+import com.checkin.app.notify.NotificationChannels
+import com.checkin.app.notify.NotificationIds
+import com.checkin.app.notify.NotificationSpec
+import com.checkin.app.notify.Notifier
+import com.checkin.app.notify.StringResolver
 import com.checkin.app.session.SessionRules
 import com.checkin.app.session.SessionSync
 import com.checkin.app.session.SessionSync.CheckOutPermit
@@ -12,8 +19,6 @@ import com.checkin.app.sync.SessionLeases.LeaseAnswer
 import com.checkin.app.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.toKotlinTimeZone
@@ -24,6 +29,8 @@ import java.util.UUID
  * ([SessionLeases]), then a sync round after each write. Every server call is bounded by
  * [SERVER_WAIT_MS], so an unreachable server costs a check-in a few seconds at most, never the
  * check-in itself.
+ *
+ * A refusal is said by [SyncRefusals].
  */
 class SyncSessions(
     private val api: SyncApi,
@@ -31,14 +38,9 @@ class SyncSessions(
     private val runner: SyncRunner,
     private val repository: CheckInRepository,
     private val timeSource: TimeSource,
+    private val refusals: SyncRefusals,
     private val scope: CoroutineScope,
 ) : SessionSync {
-
-    /** Why a check-in or check-out was refused, for the screen to say. */
-    enum class Notice { OPEN_ELSEWHERE, CHECK_OUT_ON_OTHER_DEVICE }
-
-    private val _notices = MutableSharedFlow<Notice>(extraBufferCapacity = 1)
-    val notices: SharedFlow<Notice> = _notices
 
     /** A failure of sync itself never blocks a check-in: it goes ahead as it would offline. */
     override suspend fun beforeCheckIn(): String? {
@@ -69,13 +71,14 @@ class SyncSessions(
         return when (SessionLeases.checkInRoute(answer, deviceId, now)) {
             CheckInRoute.Online, CheckInRoute.Offline -> uuid
             is CheckInRoute.OpenElsewhere -> {
-                _notices.tryEmit(Notice.OPEN_ELSEWHERE)
+                refusals.show(SyncRefusals.Refusal.OPEN_ELSEWHERE)
                 null
             }
         }
     }
 
     override fun afterCheckIn(uuid: String, opened: Boolean) {
+        if (opened) refusals.clear()
         launchQuietly {
             if (!store.isOn()) return@launchQuietly
             if (!opened) store.token()?.let { api.releaseLease(it, uuid) }
@@ -105,13 +108,14 @@ class SyncSessions(
             CheckOutRoute.LOCAL -> CheckOutPermit.Now
             CheckOutRoute.THROUGH_SERVER -> CheckOutPermit.At(atMillis)
             CheckOutRoute.REFUSED -> {
-                _notices.tryEmit(Notice.CHECK_OUT_ON_OTHER_DEVICE)
+                refusals.show(SyncRefusals.Refusal.CHECK_OUT_ON_OTHER_DEVICE)
                 CheckOutPermit.Refused
             }
         }
     }
 
     override fun afterCheckOut(closed: CheckInSession) {
+        refusals.clear()
         launchQuietly {
             if (!store.isOn()) return@launchQuietly
             val token = store.token() ?: return@launchQuietly
@@ -151,4 +155,34 @@ class SyncSessions(
     private companion object {
         const val SERVER_WAIT_MS = 5_000L
     }
+}
+
+/**
+ * Says why sync refused a check-in or check-out, as a notification on its own channel, never a
+ * snackbar: the write it answers is often a widget or tray tap with no screen left to show it, and
+ * the answer comes seconds after the gate passed. Each replaces the last; a write that goes through
+ * clears it.
+ */
+class SyncRefusals(private val notifier: Notifier, private val strings: StringResolver) {
+
+    enum class Refusal(@StringRes val title: Int, @StringRes val body: Int) {
+        OPEN_ELSEWHERE(R.string.sync_notice_open_elsewhere_title, R.string.sync_notice_open_elsewhere),
+        CHECK_OUT_ON_OTHER_DEVICE(
+            R.string.sync_notice_check_out_elsewhere_title,
+            R.string.sync_notice_check_out_elsewhere,
+        ),
+    }
+
+    fun show(refusal: Refusal) {
+        notifier.show(
+            NotificationSpec(
+                id = NotificationIds.SYNC_REFUSAL,
+                channelId = NotificationChannels.SYNC,
+                title = strings.get(refusal.title),
+                body = strings.get(refusal.body),
+            ),
+        )
+    }
+
+    fun clear() = notifier.cancel(NotificationIds.SYNC_REFUSAL)
 }

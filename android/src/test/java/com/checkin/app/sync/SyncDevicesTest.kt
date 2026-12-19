@@ -231,7 +231,7 @@ class SyncDevicesTest {
         a.habitDao.putSynced(Habit.SEED_ID, "Gym", archived = false)
         a.reminders.setReminderMinute("a-seed", 7 * 60)
         a.checkIn()
-        a.repo.checkOut(ClosedBy.IN_APP)
+        a.repo.checkOut(a.repo.getActiveSession()!!, ClosedBy.IN_APP)
         a.runner.sync()
         b.turnOn()
 
@@ -255,7 +255,7 @@ class SyncDevicesTest {
         a.turnOn()
         a.runner.sync()
         b.checkIn()
-        b.repo.checkOut(ClosedBy.IN_APP)
+        b.repo.checkOut(b.repo.getActiveSession()!!, ClosedBy.IN_APP)
         b.turnOn()
 
         assertEquals(SyncRunner.Outcome.Synced, b.runner.join())

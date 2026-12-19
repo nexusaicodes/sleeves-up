@@ -2,13 +2,12 @@ package com.checkin.app.session
 
 import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.data.local.ClosedBy
-import java.util.UUID
 
 /**
- * What [SessionActions] asks the sync layer around each gated check-in and check-out. With sync
- * off ([Off]) every answer is yes, at once, and nothing reaches the network.
+ * What [SessionActions] asks the sync layer around each gated check-in and check-out. Until setup
+ * finishes every answer is yes, at once, and nothing reaches the network.
  *
- * With sync on (setup finished), neither asks for long:
+ * With sync on, neither asks for long:
  * - **Check-in** takes the server's lease on the one open session, expiring at the session's own
  *   midnight. Another device's live lease refuses it (`CheckInResult.OpenElsewhere`); an
  *   unreachable server never does, and the next round that reaches it takes the lease instead.
@@ -40,15 +39,5 @@ interface SessionSync {
 
         /** Refused: the session is another device's, and the server cannot be reached. */
         data object Refused : CheckOutPermit
-    }
-
-    object Off : SessionSync {
-        override suspend fun beforeCheckIn(): String = UUID.randomUUID().toString()
-
-        override fun afterCheckIn(uuid: String, opened: Boolean) = Unit
-
-        override suspend fun beforeCheckOut(session: CheckInSession, closedBy: ClosedBy) = CheckOutPermit.Now
-
-        override fun afterCheckOut(closed: CheckInSession) = Unit
     }
 }

@@ -15,7 +15,7 @@ each habit's reminder ladder, a first ring at its time and then rings again from
 on, less often while left alone, until a check-in, Skip today or midnight, with Check In, Snooze and Skip today on the reminder, planned ahead, timed, snoozed and
 switched per habit, and replanned by background refresh while the app is not opened; and the open session's Live Activity on the Lock Screen and in the Dynamic Island,
 whose Check Out opens the gate; and the home-screen widget, which opens the gate or the habit
-picker; and paid sync, in a build that names a server (`SYNC_BASE_URL`): its setup flow and the
+picker; and paid sync, against the server every build names (`SYNC_BASE_URL`): its setup flow and the
 lease and check-out route around every gated write, as on Android; and Settings, with the Habits link, the Sync row and About (version, what the app collects, the privacy
 policy, feedback by email and the licences). Every tab re-reads at midnight while the app is open.
 It runs on iPhone in portrait and on iPad in every orientation, where each screen is held to a
@@ -205,7 +205,7 @@ the email address and the purchase; the widget's collects nothing.
   `CheckInView` calls), `HTTPSyncAPI` sends the shared `SyncWire` bodies over `URLSession`, and
   `StorePurchases` sells `sync_lifetime` with StoreKit 2, tied to the account by
   `appAccountToken`. `SyncModel` runs the shared setup flow for `SyncView`; `AppSync` builds it all
-  only when the build names a server. `PushPings` answers the server's ping, a background push
+  against the server the build names, every runner sharing one queue of rounds (`SyncRounds`). `PushPings` answers the server's ping, a background push
   with no content, with one round; it asks for a device token only after a round that synced, so a
   device without sync never registers, and a ping that launches the app in the background syncs
   through an `AppSync` of its own, replanning as `BackgroundRefresh` does.
@@ -248,12 +248,13 @@ Needs a Mac with Xcode, an iOS simulator runtime (`xcodebuild -downloadPlatform 
 release by hash). The Xcode project is generated from `project.yml` and is not checked in. GRDB is
 pinned to a revision by `Package.resolved` here, copied into the generated project so Xcode resolves
 nothing else (after a deliberate GRDB bump, copy the new file back). Every build names the sync
-server, and fails without one (`docs/build-and-ci.md`): generating with `SYNC_BASE_URL` set writes it
-into the project, so Xcode's Run and the commands below need nothing more.
+server, and fails without one (`docs/build-and-ci.md`): `Config/write-sync-config.sh` writes it into
+the git-ignored `Config/Sync.xcconfig` once, so Xcode's Run and the commands below need nothing more.
 
 ```bash
 cd ios
-SYNC_BASE_URL=https://… xcodegen generate   # writes SleevesUp.xcodeproj
+Config/write-sync-config.sh https://…   # writes Config/Sync.xcconfig, once
+xcodegen generate                        # writes SleevesUp.xcodeproj
 mkdir -p SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
 cp Package.resolved SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 open SleevesUp.xcodeproj   # then Run, or build and test from the command line:

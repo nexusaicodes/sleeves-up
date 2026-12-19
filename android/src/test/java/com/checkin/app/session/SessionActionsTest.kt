@@ -13,6 +13,7 @@ import com.checkin.app.testing.FakeNotifier
 import com.checkin.app.testing.FakePostedNudges
 import com.checkin.app.testing.FakeServiceController
 import com.checkin.app.testing.FakeSessionAlarms
+import com.checkin.app.testing.FakeSessionSync
 import com.checkin.app.testing.FakeSessionZones
 import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.open
@@ -32,21 +33,17 @@ import java.time.LocalDate
 class SessionActionsTest {
 
     /** A sync that refuses everything, as one would with another device's session open and no server. */
-    private object Refusing : SessionSync {
+    private object Refusing : FakeSessionSync() {
         override suspend fun beforeCheckIn(): String? = null
-
-        override fun afterCheckIn(uuid: String, opened: Boolean) = Unit
 
         override suspend fun beforeCheckOut(session: CheckInSession, closedBy: ClosedBy) =
             SessionSync.CheckOutPermit.Refused
-
-        override fun afterCheckOut(closed: CheckInSession) = Unit
     }
 
     private class Rig(
         scope: CoroutineScope,
         onCheckedOut: suspend (CheckInSession) -> Unit = {},
-        sync: SessionSync = SessionSync.Off,
+        sync: SessionSync = FakeSessionSync(),
     ) {
         val time = FakeTimeSource(1_000L, LocalDate.of(2026, 6, 15))
         val dao = FakeCheckInSessionDao()
@@ -175,6 +172,29 @@ class SessionActionsTest {
         assertEquals(1, rig.service.stopCount)
         assertEquals(1, rig.celebrated.size)
     }
+
+    @Test
+    fun `a check-out closes the session it was asked about, not one a round swapped in`() =
+        runTest(UnconfinedTestDispatcher()) {
+            lateinit var rig: Rig
+            // A round while sync is asked closes the session and adopts another device's.
+            val swapping = object : FakeSessionSync() {
+                override suspend fun beforeCheckOut(
+                    session: CheckInSession,
+                    closedBy: ClosedBy,
+                ): SessionSync.CheckOutPermit {
+                    rig.dao.closeIfOpen(session.id, 2_000L, 1_000L, ClosedBy.IN_APP)
+                    rig.dao.seedOpen("2026-06-15", startedAt = 3_000L)
+                    return SessionSync.CheckOutPermit.Now
+                }
+            }
+            rig = Rig(backgroundScope, sync = swapping)
+            rig.dao.seedOpen("2026-06-15")
+
+            assertNull(rig.actions.close(ClosedBy.IN_APP))
+            assertEquals(3_000L, rig.repo.getActiveSession()!!.startedAt)
+            assertTrue(rig.celebrated.isEmpty())
+        }
 
     /** The launches run on the application scope, which has no handler: a throw would end the process. */
     @Test

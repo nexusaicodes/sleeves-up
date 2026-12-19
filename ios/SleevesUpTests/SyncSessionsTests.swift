@@ -151,4 +151,40 @@ final class SyncSessionsTests: XCTestCase {
         }
         XCTAssertTrue(condition())
     }
+
+    func testACheckOutClosesTheSessionItAskedAboutNotOneARoundSwappedIn() async throws {
+        let (device, _) = try rig()
+        let open = try device.checkIn()
+        let swapping = SwappingSync(sessions: device.sessions, at: nine + 1_000)
+        let closed = try await device.sessions.checkOut(closedBy: .inApp, asking: swapping)
+        XCTAssertNil(closed)
+        XCTAssertEqual(device.sessions.openSession?.uuid, swapping.adopted?.uuid)
+        XCTAssertNotEqual(device.sessions.openSession?.uuid, open.uuid)
+    }
+}
+
+/// A sync whose round, while a check-out asks it, closes that session and adopts another device's.
+@MainActor
+private final class SwappingSync: SessionSync {
+    let sessions: SessionStore
+    let at: Int64
+    var adopted: SessionRow?
+
+    init(sessions: SessionStore, at: Int64) {
+        self.sessions = sessions
+        self.at = at
+    }
+
+    func beforeCheckIn() async -> String? { UUID().uuidString.lowercased() }
+    func afterCheckIn(uuid: String, opened: Bool) {}
+    func afterCheckOut(_ closed: SessionRow) {}
+
+    func beforeCheckOut(_ session: SessionRow, closedBy: ClosedBy) async -> CheckOutPermit {
+        _ = try? sessions.closeSynced(uuid: session.uuid, at: at, closedBy: .inApp)
+        var theirs = session
+        theirs.uuid = UUID().uuidString.lowercased()
+        theirs.startedAt = at
+        adopted = try? sessions.adoptSynced(theirs, zone: TimeZone(identifier: "UTC")!)
+        return .now
+    }
 }

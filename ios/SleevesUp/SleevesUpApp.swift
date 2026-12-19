@@ -22,7 +22,7 @@ struct SleevesUpApp: App {
     /// The archived list pushed over the setup page when no habit is active, and its notices.
     @State private var showingArchived = false
     @State private var archivedNotice: String?
-    /// Paid sync; nil in a build that names no server.
+    /// Paid sync; nil only when it could not be opened (`AppSync.open`).
     @State private var sync: AppSync?
 
     init() {

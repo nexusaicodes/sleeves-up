@@ -4,8 +4,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * The record as it travels between devices: every session and habit, named by uuid, never by a row
- * id, which is only one install's numbering. Encrypted before it leaves a device, so only these two
- * apps ever read it ([SyncCodec]); the server stores it without understanding it.
+ * id, which is only one install's numbering. It travels as [SyncCodec]'s JSON over https, readable
+ * by the server, which stores it as sent and never interprets it (docs/sync-api.md).
  *
  * A record is a set of facts that [SyncMerge.merge] joins in any order, so a whole record and a
  * batch of a few changed rows are the same type.

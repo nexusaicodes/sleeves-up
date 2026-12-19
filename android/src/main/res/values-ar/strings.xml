@@ -445,6 +445,10 @@
     <string name="sync_problem_not_paid">لم يُعثر على عملية شراء لهذا الحساب.</string>
     <string name="sync_problem_purchase_failed">لم تكتمل عملية الشراء.</string>
     <string name="sync_problem_update_needed">يستخدم جهاز آخر إصدارًا أحدث. حدّث التطبيق لمواصلة المزامنة.</string>
+    <string name="sync_channel_name">المزامنة</string>
+    <string name="sync_channel_description">يُعلمك حين تكون جلستك على جهاز آخر</string>
+    <string name="sync_notice_open_elsewhere_title">لم يُسجَّل الحضور</string>
+    <string name="sync_notice_check_out_elsewhere_title">ما زلت مسجّل الحضور</string>
     <string name="sync_notice_open_elsewhere">أنت مسجّل الحضور على جهاز آخر. سجّل الانصراف هناك أولًا.</string>
     <string name="sync_notice_check_out_elsewhere">تعذّر الوصول إلى المزامنة. سجّل الانصراف على الجهاز الذي سجّلت الحضور عليه، أو حاول مجددًا.</string>
 </resources>

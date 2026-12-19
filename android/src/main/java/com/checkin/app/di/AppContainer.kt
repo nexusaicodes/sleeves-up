@@ -44,7 +44,6 @@ import com.checkin.app.session.AndroidSessionZones
 import com.checkin.app.session.SessionActions
 import com.checkin.app.session.SessionAlarms
 import com.checkin.app.session.SessionLifecycle
-import com.checkin.app.session.SessionSync
 import com.checkin.app.session.SessionWatchdog
 import com.checkin.app.session.SessionZones
 import com.checkin.app.sync.HttpSyncApi
@@ -55,6 +54,7 @@ import com.checkin.app.sync.PurchaseSettler
 import com.checkin.app.sync.SyncApi
 import com.checkin.app.sync.SyncDatabase
 import com.checkin.app.sync.SyncPurchases
+import com.checkin.app.sync.SyncRefusals
 import com.checkin.app.sync.SyncRunner
 import com.checkin.app.sync.SyncSessions
 import com.checkin.app.sync.SyncStore
@@ -152,9 +152,8 @@ interface AppContainer {
     // The gated check-in and check-out, shared by the Check-In screen and the root gate.
     val sessionActions: SessionActions
 
-    // Paid sync. Off unless this build names a server (BuildConfig.SYNC_BASE_URL); until the user
+    // Paid sync, against the server this build names (BuildConfig.SYNC_BASE_URL). Until the user
     // finishes setup, nothing here reaches the network.
-    val syncAvailable: Boolean
     val syncApi: SyncApi
     val syncStore: SyncStore
     val syncRunner: SyncRunner
@@ -259,12 +258,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
             scope = applicationScope,
             // Held only while a post would be refused for a permission never asked; below API 33, never.
             firstRunPending = { !prompts.hasAskedNotifications() && !appContext.holdsNotificationPermission() },
-            // Another device's check-in, pulled before the pass decides; Off until setup finishes.
-            catchUp = if (syncAvailable) {
-                { withTimeoutOrNull(SYNC_BEFORE_PASS_MS) { syncRunner.sync() } }
-            } else {
-                {}
-            },
+            // Another device's check-in, pulled before the pass decides; a no-op until setup finishes.
+            catchUp = { withTimeoutOrNull(SYNC_BEFORE_PASS_MS) { syncRunner.sync() } },
         )
     }
 
@@ -297,13 +292,11 @@ class DefaultAppContainer(context: Context) : AppContainer {
             onCheckedOut = { closed ->
                 raiseCheckOutCelebration(checkInRepository, habitRepository, closed, timeSource.nowMillis())
             },
-            sync = if (syncAvailable) syncSessions else SessionSync.Off,
+            sync = syncSessions,
         )
     }
 
     private val sessionZones: SessionZones by lazy { AndroidSessionZones(appContext) }
-
-    override val syncAvailable: Boolean = BuildConfig.SYNC_BASE_URL.isNotBlank()
 
     override val syncApi: SyncApi by lazy { HttpSyncApi(BuildConfig.SYNC_BASE_URL) }
 
@@ -342,7 +335,15 @@ class DefaultAppContainer(context: Context) : AppContainer {
     }
 
     override val syncSessions: SyncSessions by lazy {
-        SyncSessions(syncApi, syncStore, syncRunner, checkInRepository, timeSource, applicationScope)
+        SyncSessions(
+            api = syncApi,
+            store = syncStore,
+            runner = syncRunner,
+            repository = checkInRepository,
+            timeSource = timeSource,
+            refusals = SyncRefusals(notifier, AndroidStringResolver(appContext)),
+            scope = applicationScope,
+        )
     }
 
     override val syncPurchases: SyncPurchases by lazy { PlayPurchases(appContext) }
