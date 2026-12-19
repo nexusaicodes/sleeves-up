@@ -3,11 +3,13 @@ import SwiftUI
 
 /// The archived habits, reached from the Habits screen's Archived row: each by name with Restore.
 /// Once the last is restored there is nothing left to show, so it returns to the Habits screen. Its
-/// notices are the Habits screen's, so one about the last restore is still read there.
+/// notices are the Habits screen's, so one about the last restore is still read there. `onRestored`
+/// hears each restore that saved: the start-over page's list opens the app on Check-In with it.
 struct ArchivedHabitsView: View {
 
     let habits: HabitStore
     @Binding var notice: String?
+    var onRestored: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(ReminderSettings.self) private var settings
@@ -52,7 +54,9 @@ struct ArchivedHabitsView: View {
         let undoMove = { if moved != nil { settings.setMinute(stored, for: habit.uuid) } }
         do {
             switch try habits.restore(habit.id) {
-            case .saved: notice = moved.map { HabitText.restoredTimeMoved(habit, minute: $0) }
+            case .saved:
+                notice = moved.map { HabitText.restoredTimeMoved(habit, minute: $0) }
+                onRestored?()
             case .rejected:
                 undoMove()
                 notice = HabitText.restoreRefused(habit)

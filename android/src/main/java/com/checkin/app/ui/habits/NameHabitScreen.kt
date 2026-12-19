@@ -41,6 +41,7 @@ import com.checkin.app.ui.components.MESSAGE_BODY_TO_ACTION_GAP
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.components.cyclingHabitExample
+import com.checkin.app.ui.components.dismissKeyboardOnTap
 
 /**
  * The first-run habit setup page. With an [entry], a habit with no name — the record an install
@@ -111,6 +112,7 @@ fun NameHabitScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .dismissKeyboardOnTap()
                 .safeDrawingPadding()
                 .imePadding()
                 .graphicsLayer {

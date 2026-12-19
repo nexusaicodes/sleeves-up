@@ -51,7 +51,8 @@ struct SleevesUpApp: App {
                             )
                         } else if step == .nameHabit {
                             // Starting over with no habit active: the archived list is pushed over the
-                            // page, and restoring a habit leaves the step.
+                            // page, and restoring a habit leaves the step, opening the app on Check-In
+                            // with that habit (the selection's, by `HabitWrites.takesSelection`).
                             NavigationStack {
                                 NameHabitView(
                                     habits: habits, habit: nil, settings: reminderSettings,
@@ -59,7 +60,7 @@ struct SleevesUpApp: App {
                                 )
                                 .toolbar(.hidden, for: .navigationBar)
                                 .navigationDestination(isPresented: $showingArchived) {
-                                    ArchivedHabitsView(habits: habits, notice: $archivedNotice)
+                                    ArchivedHabitsView(habits: habits, notice: $archivedNotice) { tab = .checkIn }
                                         .environment(reminderSettings)
                                 }
                             }
@@ -133,6 +134,10 @@ struct SleevesUpApp: App {
             .environment(\.locale, AppLocale.current)
             .onReceive(NotificationCenter.default.publisher(for: UIContentSizeCategory.didChangeNotification)) { _ in
                 AppChrome.refreshLiveBars()
+            }
+            .onAppear { KeyboardDismiss.installOnWindows() }
+            .onReceive(NotificationCenter.default.publisher(for: UIWindow.didBecomeKeyNotification)) { note in
+                if let window = note.object as? UIWindow { KeyboardDismiss.install(on: window) }
             }
             .task { open() }
             .onOpenURL { url in

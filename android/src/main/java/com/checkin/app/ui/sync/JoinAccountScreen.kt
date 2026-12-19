@@ -42,6 +42,7 @@ import com.checkin.app.ui.components.MESSAGE_BODY_TO_ACTION_GAP
 import com.checkin.app.ui.components.MESSAGE_PADDING
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.cyclingHabitExample
+import com.checkin.app.ui.components.dismissKeyboardOnTap
 
 /**
  * First run's sign-in, begun from the naming page: the Sync screen's email, code and purchase steps,
@@ -72,7 +73,7 @@ fun JoinAccountScreen(viewModel: SyncViewModel) {
 
 @Composable
 private fun SignInSteps(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
-    Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+    Column(modifier = Modifier.fillMaxSize().dismissKeyboardOnTap().safeDrawingPadding().imePadding()) {
         AppIconButton(
             icon = AppIcons.Back,
             contentDescription = stringResource(R.string.join_back),

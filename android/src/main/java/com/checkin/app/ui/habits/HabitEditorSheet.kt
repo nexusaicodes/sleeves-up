@@ -40,6 +40,7 @@ import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SheetHeader
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.cyclingHabitExample
+import com.checkin.app.ui.components.dismissKeyboardOnTap
 import kotlinx.coroutines.launch
 
 /**
@@ -124,6 +125,7 @@ internal fun HabitEditorSheet(
     BottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
+                .dismissKeyboardOnTap()
                 .verticalScroll(rememberScrollState())
                 .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, bottom = Spacing.S),
         ) {

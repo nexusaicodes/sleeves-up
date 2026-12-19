@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -218,7 +219,7 @@ sealed interface HabitFieldsStyle {
  * so a field opened or emptied does not greet the user with an error for something they have not
  * done yet, while a name too long or taken shows as it is typed. A taken time is shown at once, under
  * the time it is about, naming the habit holding it. The
- * keyboard's Done saves.
+ * keyboard's Done only puts the keyboard away: the screen's own button saves.
  */
 @Composable
 fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = Modifier) {
@@ -237,7 +238,8 @@ fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = M
             capitalization = KeyboardCapitalization.Sentences,
             imeAction = ImeAction.Done,
         )
-        val keyboardActions = KeyboardActions(onDone = { form.save() })
+        val focusManager = LocalFocusManager.current
+        val keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
         when (style) {
             is HabitFieldsStyle.Title -> TitleNameField(
                 name = form.name,
