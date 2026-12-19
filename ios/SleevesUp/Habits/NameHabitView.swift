@@ -72,7 +72,6 @@ struct NameHabitView: View {
                         ) { typed in
                             HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: habitId)
                         }
-                        .onSubmit(save)
                         ReminderFields(
                             on: .constant(true), minute: $reminderMinute, snoozeMinutes: .constant(0),
                             showsToggle: false, showsSnooze: false, minuteProblem: minuteProblem

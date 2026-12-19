@@ -316,7 +316,10 @@ final class GateUITests: XCTestCase {
         guard app.staticTexts["Let's begin"].waitForExistence(timeout: 3) else { return }
         let field = app.textFields["Habit name"]
         field.tap()
+        // Return puts the keyboard away and saves nothing; Continue names the habit.
         field.typeText("Gym\n")
+        XCTAssertTrue(app.staticTexts["Let's begin"].exists, "Return does not name the habit")
+        app.buttons["Continue"].tap()
     }
 
     @MainActor
