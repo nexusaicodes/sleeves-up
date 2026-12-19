@@ -11,9 +11,11 @@ final class SyncSessionsTests: XCTestCase {
     private let nine: Int64 = 1_781_514_000_000
     private let midnight: Int64 = 1_781_568_000_000
     private var server: FakeSyncServer!
+    private var notifications: FakeNotificationCenter!
 
     override func setUp() async throws {
         server = FakeSyncServer()
+        notifications = FakeNotificationCenter()
         server.nowMs = nine
     }
 
@@ -22,7 +24,7 @@ final class SyncSessionsTests: XCTestCase {
         if on { try device.turnOn() }
         let sync = SyncSessions(
             api: server, store: device.store, runner: device.runner, sessions: device.sessions,
-            now: { [unowned device] in Clock.date(ms: device.nowMs) }, zone: { [unowned device] in device.zone },
+            refusals: SyncRefusals(center: notifications), now: { [unowned device] in Clock.date(ms: device.nowMs) }, zone: { [unowned device] in device.zone },
             serverWait: .milliseconds(500)
         )
         return (device, sync)
@@ -50,6 +52,21 @@ final class SyncSessionsTests: XCTestCase {
         let outcome = try await device.sessions.checkIn(asking: sync)
         XCTAssertEqual(outcome, .openElsewhere)
         XCTAssertTrue(try device.sessions.allSessions().isEmpty)
+        let refusal = try XCTUnwrap(notifications.pending[SyncRefusals.identifier])
+        XCTAssertEqual(refusal.content.title, String(app: "Not checked in"))
+        XCTAssertNil(refusal.trigger, "said at once")
+    }
+
+    /// With sync not set up, so the writes start no round.
+    func testAWriteThatGoesThroughTakesTheRefusalAway() throws {
+        let (_, sync) = try rig(on: false)
+        SyncRefusals(center: notifications).show(.openElsewhere)
+
+        sync.afterCheckIn(uuid: "u", opened: false)
+        XCTAssertNotNil(notifications.pending[SyncRefusals.identifier], "a check-in that opened nothing keeps it")
+        sync.afterCheckIn(uuid: "u", opened: true)
+        XCTAssertNil(notifications.pending[SyncRefusals.identifier])
+        XCTAssertEqual(notifications.removedDelivered, [SyncRefusals.identifier])
     }
 
     func testALeaseWhoseSessionIsClosedHereIsReplaced() async throws {
@@ -107,6 +124,7 @@ final class SyncSessionsTests: XCTestCase {
         let closed = try await device.sessions.checkOut(closedBy: .inApp, asking: sync)
         XCTAssertNil(closed)
         XCTAssertNotNil(device.sessions.openSession, "a refused check-out writes nothing")
+        XCTAssertEqual(notifications.pending[SyncRefusals.identifier]?.content.title, String(app: "Still checked in"))
     }
 
     func testARevokedTokenSignsOutHereAndLetsAnotherDevicesSessionClose() async throws {

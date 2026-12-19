@@ -1837,6 +1837,16 @@
         }
       }
     },
+    "Not checked in" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُسجَّل الحضور"
+          }
+        }
+      }
+    },
     "Not now" : {
       "localizations" : {
         "ar" : {
@@ -2346,6 +2356,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "هل ما زلت مسجّل الحضور؟"
+          }
+        }
+      }
+    },
+    "Still checked in" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما زلت مسجّل الحضور"
           }
         }
       }

@@ -23,7 +23,8 @@ final class AppSync {
     /// `rounds` is `SyncRounds.process` for every `AppSync` over the device's own `sync.sqlite`.
     init(
         api: SyncAPI, store: SyncStore, purchases: SyncPurchases, database: DatabaseQueue,
-        sessions: SessionStore, settings: ReminderSettings, rounds: SyncRounds, onApplied: @escaping () -> Void
+        sessions: SessionStore, settings: ReminderSettings, rounds: SyncRounds, refusals: SyncRefusals,
+        onApplied: @escaping () -> Void
     ) {
         let local = LocalRecord(
             database: database, sessions: sessions, settings: settings, zones: SessionZones(),
@@ -36,7 +37,7 @@ final class AppSync {
         self.api = api
         self.store = store
         self.runner = runner
-        self.sessions = SyncSessions(api: api, store: store, runner: runner, sessions: sessions)
+        self.sessions = SyncSessions(api: api, store: store, runner: runner, sessions: sessions, refusals: refusals)
         self.model = SyncModel(api: api, store: store, runner: runner, purchases: purchases)
     }
 
@@ -49,7 +50,7 @@ final class AppSync {
         guard let baseURL, let store = try? SyncStore.onDisk() else { return nil }
         return AppSync(
             api: HTTPSyncAPI(baseURL: baseURL), store: store, purchases: StorePurchases(), database: database,
-            sessions: sessions, settings: settings, rounds: .process, onApplied: onApplied
+            sessions: sessions, settings: settings, rounds: .process, refusals: SyncRefusals(), onApplied: onApplied
         )
     }
 }

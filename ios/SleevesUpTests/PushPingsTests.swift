@@ -23,7 +23,8 @@ final class PushPingsTests: XCTestCase {
         device = try SyncDevice("ping", server: server, nowMs: 1_781_514_000_000)
         sync = AppSync(
             api: server, store: device.store, purchases: NoPurchases(), database: device.database,
-            sessions: device.sessions, settings: device.settings, rounds: SyncRounds(), onApplied: {}
+            sessions: device.sessions, settings: device.settings, rounds: SyncRounds(),
+            refusals: SyncRefusals(center: FakeNotificationCenter()), onApplied: {}
         )
         PushPings.live = sync
         PushPings.register = {}

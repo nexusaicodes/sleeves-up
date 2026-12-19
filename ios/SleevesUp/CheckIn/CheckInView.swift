@@ -348,7 +348,7 @@ struct CheckInView: View {
     }
 
     /// The gated write, sync asked first. A refusal (a session open on another device, or a
-    /// check-out sync could not route) writes nothing and says why.
+    /// check-out sync could not route) writes nothing; `SyncRefusals` says why.
     private func writeAsking(_ action: GateAction) async {
         do {
             var closed: SessionRow?
@@ -359,7 +359,6 @@ struct CheckInView: View {
                     // A skipped tour asked nothing, so the first check-in asks, as Android's gate does.
                     Task { await NotificationAsk.ifUndetermined() }
                 case .openElsewhere:
-                    failure = String(app: "You're checked in on another device. Check out there first.")
                     return
                 default: break
                 }
@@ -368,10 +367,7 @@ struct CheckInView: View {
             case .checkOutFromActivity: closed = try await store.checkOut(closedBy: .timerNotification, asking: sync)
             case .checkOutFromWidget: closed = try await store.checkOut(closedBy: .widget, asking: sync)
             }
-            if action != .checkIn, closed == nil, store.openSession != nil {
-                failure = String(app: "Can't reach sync. Check out on the device you checked in on, or try again.")
-                return
-            }
+            if action != .checkIn, closed == nil, store.openSession != nil { return }
             try habits.reload()
             // Every gated check-out celebrates, shown once the gate has gone (at once when it went
             // while sync was asked); a close that closed nothing (another closer got there first)

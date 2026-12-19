@@ -1,22 +1,25 @@
 import Foundation
 import Shared
+import UserNotifications
 
 /// `SessionSync` while sync may be on, as Android's `SyncSessions`: the lease around a check-in and
 /// the route of a check-out (the shared `SessionLeases`), then a sync round after each write. Every
 /// server call is bounded by `serverWait`, so an unreachable server costs a check-in a few seconds at
 /// most, never the check-in itself. A failure of sync's own answers as an unreachable server would.
+/// A refusal is said by `SyncRefusals`.
 @MainActor
 final class SyncSessions: SessionSync {
     private let api: SyncAPI
     private let store: SyncStore
     private let runner: SyncRunner
     private let sessions: SessionStore
+    private let refusals: SyncRefusals
     private let now: () -> Date
     private let zone: () -> TimeZone
     private let serverWait: Duration
 
     init(
-        api: SyncAPI, store: SyncStore, runner: SyncRunner, sessions: SessionStore,
+        api: SyncAPI, store: SyncStore, runner: SyncRunner, sessions: SessionStore, refusals: SyncRefusals,
         now: @escaping () -> Date = Date.init, zone: @escaping () -> TimeZone = { .current },
         serverWait: Duration = .seconds(5)
     ) {
@@ -24,6 +27,7 @@ final class SyncSessions: SessionSync {
         self.store = store
         self.runner = runner
         self.sessions = sessions
+        self.refusals = refusals
         self.now = now
         self.zone = zone
         self.serverWait = serverWait
@@ -51,10 +55,15 @@ final class SyncSessions: SessionSync {
         // Without a grant (the server unreachable) the next round that reaches it claims the lease.
         if answer is SessionLeasesLeaseAnswerFree { try? store.setLeasedSession(uuid) }
         let route = SessionLeases.shared.checkInRoute(answer: answer, deviceId: deviceId, nowMs: nowMs)
-        return route is SessionLeasesCheckInRouteOpenElsewhere ? nil : uuid
+        guard !(route is SessionLeasesCheckInRouteOpenElsewhere) else {
+            refusals.show(.openElsewhere)
+            return nil
+        }
+        return uuid
     }
 
     func afterCheckIn(uuid: String, opened: Bool) {
+        if opened { refusals.clear() }
         Task {
             guard (try? store.isOn()) == true else { return }
             if !opened, let token = store.token { _ = await api.releaseLease(token: token, sessionUuid: uuid) }
@@ -84,11 +93,14 @@ final class SyncSessions: SessionSync {
         switch SessionLeases.shared.checkOutRoute(session: known, deviceId: deviceId, serverReachable: pushed) {
         case .local: return .now
         case .throughServer: return .at(atMs)
-        default: return .refused
+        default:
+            refusals.show(.checkOutOnOtherDevice)
+            return .refused
         }
     }
 
     func afterCheckOut(_ closed: SessionRow) {
+        refusals.clear()
         Task {
             guard (try? store.isOn()) == true else { return }
             if let token = store.token { _ = await api.releaseLease(token: token, sessionUuid: closed.uuid) }
@@ -139,5 +151,44 @@ private final class Race<T> {
         value = answer
         self.continuation = nil
         continuation.resume()
+    }
+}
+
+/// Says why sync refused a check-in or check-out, as a notification, as Android's `SyncRefusals`:
+/// the write it answers is often a widget or Live Activity tap with no screen left to show it, and
+/// the answer comes seconds after the gate passed. Each replaces the last under one identifier; a
+/// write that goes through takes it away.
+final class SyncRefusals {
+    enum Refusal {
+        case openElsewhere
+        case checkOutOnOtherDevice
+    }
+
+    /// Frozen: a delivered refusal carries it across an update, and `clear` finds it by it.
+    static let identifier = "sync-refusal"
+
+    private let center: NotificationScheduling
+
+    init(center: NotificationScheduling = UNUserNotificationCenter.current()) {
+        self.center = center
+    }
+
+    func show(_ refusal: Refusal) {
+        let content = UNMutableNotificationContent()
+        switch refusal {
+        case .openElsewhere:
+            content.title = String(app: "Not checked in")
+            content.body = String(app: "You're checked in on another device. Check out there first.")
+        case .checkOutOnOtherDevice:
+            content.title = String(app: "Still checked in")
+            content.body = String(app: "Can't reach sync. Check out on the device you checked in on, or try again.")
+        }
+        content.sound = .default
+        center.add(UNNotificationRequest(identifier: Self.identifier, content: content, trigger: nil))
+    }
+
+    func clear() {
+        center.removePending([Self.identifier])
+        center.removeDelivered([Self.identifier])
     }
 }
