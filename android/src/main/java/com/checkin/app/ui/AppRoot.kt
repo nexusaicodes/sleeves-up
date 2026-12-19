@@ -98,9 +98,17 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
     var seenWelcome by rememberSaveable { mutableStateOf(settings.hasSeenWelcome()) }
     var askedNotifications by rememberSaveable { mutableStateOf(settings.hasAskedNotifications()) }
     val setup = FirstRun.setupKind(unnamed = habits.needingName != null, activeCount = habits.active.size)
-    // The archived list opened from the setup page; dropped once the page is no longer owed.
+    // The archived list opened from the setup page; dropped once the page is no longer owed. A
+    // restore there owes no setup at all, and the app then opens on Check-In, on the restored habit
+    // (the selection's, by `HabitWrites.takesSelection`), whatever screen the last archive was made on.
     var showingArchived by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(setup) { if (setup != FirstRun.Setup.START_OVER) showingArchived = false }
+    var landOnCheckIn by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(setup) {
+        if (setup != FirstRun.Setup.START_OVER) {
+            if (showingArchived && setup == null) landOnCheckIn = true
+            showingArchived = false
+        }
+    }
     // The start-over page's typing, held while the archived list stands in its place.
     val startOverForm = rememberSaveableStateHolder()
     val step = FirstRun.step(
@@ -250,6 +258,8 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
                 navController,
                 offerUpdates = !askingNotifications && completed == null,
                 updateTurn = updateTurn,
+                landOnCheckIn = landOnCheckIn,
+                onLanded = { landOnCheckIn = false },
             )
         }
     }

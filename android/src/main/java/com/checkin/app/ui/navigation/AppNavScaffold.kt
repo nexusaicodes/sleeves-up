@@ -57,10 +57,17 @@ import kotlinx.coroutines.launch
  * the [HabitSwitcherSheet]; the habit screens' messages ([HabitEventSnackbars]) post to its snackbar
  * host, [TopSnackbarHost], laid over the content under the top bar, so one outlives the screen whose
  * write sent it. With [offerUpdates] it composes [AppUpdateOffer], which posts there too; otherwise, and
- * while its presence gate is up, it forfeits the [updateTurn].
+ * while its presence gate is up, it forfeits the [updateTurn]. With [landOnCheckIn] it returns the
+ * stack to Check-In once the host is drawn, then calls [onLanded].
  */
 @Composable
-internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Boolean, updateTurn: UpdateCheckTurn) {
+internal fun AppNavScaffold(
+    navController: NavHostController,
+    offerUpdates: Boolean,
+    updateTurn: UpdateCheckTurn,
+    landOnCheckIn: Boolean,
+    onLanded: () -> Unit,
+) {
     // Hoisted here (shared with the Check-In tab) so its presence gate can render full-screen above
     // the chrome — the camera preview and the gate's own controls must not sit under the bottom nav.
     val checkInViewModel: CheckInViewModel = viewModel(factory = CheckInViewModel.Factory)
@@ -131,6 +138,13 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
     ) { innerPadding ->
         CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
             NavigationGraph(navController, innerPadding, checkInViewModel, habitsViewModel, runningName)
+            // After the graph, so the host has its graph when the stack is popped.
+            if (landOnCheckIn) {
+                LaunchedEffect(Unit) {
+                    navController.popBackStack(Screen.CheckIn.route, inclusive = false)
+                    onLanded()
+                }
+            }
             HabitEventSnackbars(habitsViewModel, snackbarHostState)
             if (switching && habitsState.running == null && currentScreen is Screen.Tab) {
                 HabitSwitcherSheet(
