@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import UIKit
 
 /// Paid sync's pieces, built once at launch against the server the build names (`SyncBaseURL`, from
 /// the `SYNC_BASE_URL` build setting, which every app build requires). Sync itself stays off, and
@@ -49,7 +50,7 @@ final class AppSync {
     ) -> AppSync? {
         guard let baseURL, let store = try? SyncStore.onDisk() else { return nil }
         return AppSync(
-            api: HTTPSyncAPI(baseURL: baseURL), store: store, purchases: StorePurchases(), database: database,
+            api: HTTPSyncAPI(baseURL: baseURL, deviceName: UIDevice.current.model), store: store, purchases: StorePurchases(), database: database,
             sessions: sessions, settings: settings, rounds: .process, refusals: SyncRefusals(), onApplied: onApplied
         )
     }

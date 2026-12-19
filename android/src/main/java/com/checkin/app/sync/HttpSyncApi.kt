@@ -6,16 +6,21 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 
 /**
  * [SyncApi] over HTTPS, with the platform's own `HttpURLConnection` so no HTTP library ships. The
  * paths and status codes are `docs/sync-api.md`'s. The token goes in an `Authorization: Bearer`
- * header. Any I/O failure, timeout or 5xx is [ApiResult.Unreachable]; a 4xx is
- * [ApiResult.Refused] with the body's error code; a 2xx whose body does not parse is a server
- * fault, so [ApiResult.Unreachable] too.
+ * header. A failure to connect is [ApiResult.Unreachable] as [NoAnswer.OFFLINE], a read that timed
+ * out as [NoAnswer.TIMEOUT], and a 5xx or a 2xx whose body does not parse as [NoAnswer.SERVER]; a 4xx
+ * is [ApiResult.Refused] with the body's error code (a 429 without one is
+ * [ApiErrors.RATE_LIMITED]).
+ *
+ * Sign-in names the device to the account's device list by [deviceName], its model, and the
+ * platform `android`.
  */
-class HttpSyncApi(private val baseUrl: String) : SyncApi {
+class HttpSyncApi(private val baseUrl: String, private val deviceName: String?) : SyncApi {
 
     override suspend fun sendCode(email: String) =
         call("POST", "/v1/code", body = SyncWire.encode(SyncWire.CodeRequest(email))) { }
@@ -23,7 +28,7 @@ class HttpSyncApi(private val baseUrl: String) : SyncApi {
     override suspend fun signIn(email: String, code: String, deviceId: String) = call(
         "POST",
         "/v1/sign-in",
-        body = SyncWire.encode(SyncWire.SignInRequest(email, code, deviceId)),
+        body = SyncWire.encode(SyncWire.SignInRequest(email, code, deviceId, deviceName, PLATFORM)),
     ) { SyncWire.decode<SyncWire.SignInReply>(it) }
 
     override suspend fun verifyPurchase(token: String, productId: String, purchaseToken: String) = call(
@@ -56,6 +61,9 @@ class HttpSyncApi(private val baseUrl: String) : SyncApi {
     override suspend fun releaseLease(token: String, sessionUuid: String) =
         call("DELETE", "/v1/lease/$sessionUuid", token = token) { }
 
+    override suspend fun devices(token: String) =
+        call("GET", "/v1/devices", token = token) { SyncWire.decode<SyncWire.DevicesReply>(it)?.devices }
+
     override suspend fun signOut(token: String) = call("POST", "/v1/sign-out", token = token) { }
 
     /**
@@ -73,7 +81,7 @@ class HttpSyncApi(private val baseUrl: String) : SyncApi {
         val connection = try {
             URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection
         } catch (_: IOException) {
-            return@coroutineScope ApiResult.Unreachable
+            return@coroutineScope ApiResult.Unreachable(NoAnswer.OFFLINE)
         }
         val exchange = async(Dispatchers.IO) { exchange(connection, method, token, body, read) }
         try {
@@ -103,21 +111,29 @@ class HttpSyncApi(private val baseUrl: String) : SyncApi {
         }
         val status = connection.responseCode
         val stream = if (status < HTTP_BAD_REQUEST) connection.inputStream else connection.errorStream
-        val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-        when {
-            status in HTTP_OK_RANGE -> read(text)?.let { ApiResult.Ok(it) } ?: ApiResult.Unreachable
-            status in HTTP_CLIENT_ERROR_RANGE ->
-                ApiResult.Refused(SyncWire.decode<SyncWire.ErrorReply>(text)?.error ?: "http_$status")
-            else -> ApiResult.Unreachable
-        }
+        answer(status, stream?.bufferedReader()?.use { it.readText() }.orEmpty(), read)
+    } catch (_: SocketTimeoutException) {
+        ApiResult.Unreachable(NoAnswer.TIMEOUT)
     } catch (_: IOException) {
-        ApiResult.Unreachable
+        ApiResult.Unreachable(NoAnswer.OFFLINE)
     } finally {
         connection.disconnect()
     }
 
+    /** The result a reply of [status] with body [text] stands for. */
+    private fun <T> answer(status: Int, text: String, read: (String) -> T?): ApiResult<T> = when (status) {
+        in HTTP_OK_RANGE -> read(text)?.let { ApiResult.Ok(it) } ?: ApiResult.Unreachable(NoAnswer.SERVER)
+        in HTTP_CLIENT_ERROR_RANGE -> ApiResult.Refused(
+            SyncWire.decode<SyncWire.ErrorReply>(text)?.error
+                ?: if (status == HTTP_TOO_MANY_REQUESTS) ApiErrors.RATE_LIMITED else "http_$status",
+        )
+        else -> ApiResult.Unreachable(NoAnswer.SERVER)
+    }
+
     private companion object {
         const val STORE = "play"
+        const val PLATFORM = "android"
+        const val HTTP_TOO_MANY_REQUESTS = 429
 
         /** No longer than the 5-second wait a check-in or a reminder pass gives the server. */
         const val CONNECT_TIMEOUT_MS = 5_000

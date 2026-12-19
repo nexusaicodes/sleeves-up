@@ -103,11 +103,12 @@ fun MessageIcon(painter: Painter) {
 }
 
 /**
- * The one button pinned below a full-screen surface — the tour's Next / Get started and the naming
- * step's Continue — so stepping from one surface to the next leaves the action where the thumb is.
+ * The one button pinned below a full-screen surface — the tour's Next / Get started, the naming
+ * step's Continue, sync's introduction and its email and code pages — so stepping from one surface
+ * to the next leaves the action where the thumb is.
  */
 @Composable
-fun FullScreenAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun FullScreenAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     // Large is Spark's 56dp height with its own `callout` label, the label every button carries: a
     // comfortable full-width action, independent of the Check-In screen's 64dp button, which is
     // sized by that screen's fit budget.
@@ -118,6 +119,7 @@ fun FullScreenAction(text: String, onClick: () -> Unit, modifier: Modifier = Mod
             .padding(start = MESSAGE_PADDING, end = MESSAGE_PADDING, bottom = ACTION_BOTTOM_GAP)
             .fillMaxWidth(),
         size = ButtonSize.Large,
+        enabled = enabled,
     )
 }
 

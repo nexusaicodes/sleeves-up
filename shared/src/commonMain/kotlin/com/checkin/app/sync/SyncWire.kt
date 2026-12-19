@@ -22,8 +22,18 @@ object SyncWire {
     @Serializable
     data class CodeRequest(val email: String)
 
+    /**
+     * [name] is the device's model ("Pixel 8", "iPhone") and [platform] `android` or `ios`: what the
+     * account's device list shows. Neither identifies the device; [deviceId] is a random install id.
+     */
     @Serializable
-    data class SignInRequest(val email: String, val code: String, val deviceId: String)
+    data class SignInRequest(
+        val email: String,
+        val code: String,
+        val deviceId: String,
+        val name: String? = null,
+        val platform: String? = null,
+    )
 
     /**
      * [accountId] is a lowercase UUID, stable for the account, and is what a store purchase is tied
@@ -78,11 +88,27 @@ object SyncWire {
     @Serializable
     data class LeaseReply(val granted: Boolean, val held: Lease? = null)
 
-    /** The body of every refusal: one of the `docs/sync-api.md` error codes. */
     /** `PUT /v1/push-token`: where the server pings this device to sync now; `platform` is "apns". */
     @Serializable
     data class PushTokenRequest(val platform: String, val token: String)
 
+    /**
+     * One device signed in to the account. [lastSeenAt] is when the server last heard from it, in
+     * epoch milliseconds. [name] and [platform] are null for a device that signed in without them.
+     */
+    @Serializable
+    data class Device(
+        val deviceId: String,
+        val name: String? = null,
+        val platform: String? = null,
+        val lastSeenAt: Long,
+    )
+
+    /** `GET /v1/devices`: every device signed in to the account, the asker's own included. */
+    @Serializable
+    data class DevicesReply(val devices: List<Device>)
+
+    /** The body of every refusal: one of the `docs/sync-api.md` error codes. */
     @Serializable
     data class ErrorReply(val error: String)
 

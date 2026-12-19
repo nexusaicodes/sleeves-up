@@ -4,7 +4,7 @@ What the apps expect of the paid-sync server. The server is private and lives el
 
 ## What the server can see
 
-- **The account:** an email, an `accountId` (a lowercase UUID, which Apple's `appAccountToken` requires), the entitlement, and the device ids that have signed in.
+- **The account:** an email, an `accountId` (a lowercase UUID, which Apple's `appAccountToken` requires), the entitlement, and the device ids that have signed in, each with its model name as the system reports it (Android's `Build.MODEL`, iOS's `UIDevice.model`, never a name the user gave the device), its platform and when it last called.
 - **The record, readable.** Each batch's `record` is `SyncCodec`'s JSON text, sent over https and stored by the host encrypted at rest (DynamoDB's own encryption for `sync-mock/`). The server could read it but never interprets it: it stores the batches as sent and returns them in order, and does not merge or validate them. Signing in with the email is all a device needs to join; a device finishing the purchase asks again whether the account holds a batch, so one that paid while another set up merges into that record instead of starting a second.
 - **An iPhone's push token**, in the clear: where Apple delivers the ping (see [Pings](#pings)). Android registers none.
 - **The lease**, in the clear: a session uuid, the holder device id, and the instant it expires. This is the one piece of the record the server interprets, and it is what enforces one open session across devices.
@@ -17,8 +17,8 @@ Set at build time, and required to package either app (`docs/build-and-ci.md`): 
 
 - **2xx:** success, with the body below.
 - **4xx:** a refusal, with body `{"error": "<code>"}`.
-- **5xx, or any network failure:** the client treats it as unreachable and tries again later.
-- A 2xx body the client cannot parse is also treated as unreachable.
+- **5xx, or any network failure:** the client treats it as unreachable and tries again later. It tells the user which: no network, no answer in time, or a server failure (a 5xx).
+- A 2xx body the client cannot parse is also treated as a server failure.
 
 The error codes the client acts on:
 
@@ -29,13 +29,15 @@ The error codes the client acts on:
 | `signed_out` | the token is no longer valid (any call); the client forgets the account and the user signs in again |
 | `not_entitled` | the call needs the purchase |
 | `purchase_invalid` | the store did not confirm the purchase |
+| `rate_limited` | too many codes asked for (`POST /v1/code`, a 429); the client holds the next for a minute. A 429 with no code reads as this one |
 
 ## Endpoints
 
 | Method and path | Request | Reply | Notes |
 |---|---|---|---|
 | `POST /v1/code` | `{email}` | 2xx, any body | Emails a 6-digit code. Rate-limit per email and per IP. |
-| `POST /v1/sign-in` | `{email, code, deviceId}` | `{token, accountId, entitled, accountHasRecord}` | Creates the account on first use. `accountHasRecord` is true once any batch is stored. |
+| `POST /v1/sign-in` | `{email, code, deviceId, name?, platform?}` | `{token, accountId, entitled, accountHasRecord}` | Creates the account on first use. `accountHasRecord` is true once any batch is stored. `name` is the device's model and `platform` `android` or `ios`, for the device list. |
+| `GET /v1/devices` | — | `{devices: [{deviceId, name?, platform?, lastSeenAt}]}` | The account's signed-in devices. Every authenticated call stamps its device's `lastSeenAt` (epoch millis) first. The finished Sync page lists them, and hides the list when this call fails. |
 | `POST /v1/purchase` | `{store: "play"\|"app_store", productId, proof}` | `{entitled}` | `proof` is Play's purchase token or the App Store's signed transaction. Verify it with the store (Play Developer API, App Store Server API) and check that it is tied to this account: Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `accountId`. Acknowledging on the server is allowed; the Android client acknowledges too, and the iOS client finishes the transaction once the server has it. |
 | `GET /v1/entitlement` | — | `{entitled}` | Used by "Restore purchase". |
 | `GET /v1/batches?after=N` | — | `{batches: [{seq, record}], more}` | Batches with `seq > N`, oldest first. `record` is the JSON text a push sent, as a string. `seq` is strictly increasing per account. `more` is set when the page stopped short of the end. Needs the entitlement. |
@@ -43,7 +45,7 @@ The error codes the client acts on:
 | `POST /v1/lease` | `{lease: {sessionUuid, holder, expiresAt}, replacing}` | `{granted, held}` | See [Leases](#leases). |
 | `DELETE /v1/lease/{sessionUuid}` | — | 2xx | Releases the lease if it names that session; anything else is a no-op. |
 | `PUT /v1/push-token` | `{platform: "apns", token}` | 2xx | Stores where to ping this device (the signed-in device id): its APNs device token, as hex. Replaces the device's earlier one. |
-| `POST /v1/sign-out` | — | 2xx | Revokes the token, and drops the device's push token. |
+| `POST /v1/sign-out` | — | 2xx | Revokes the token, and drops the device's push token, and the device from the list once its last token is gone. Called only for a setup left unfinished (Cancel, or the join's Back). |
 
 ## Leases
 
@@ -58,7 +60,7 @@ The lease is how the server keeps one session open across all of an account's de
 - **When to refuse.** Otherwise answer `{granted: false, held: <the live lease>}`. The client then refuses the check-in and tells the user to check out on the other device.
 - **No answer is not a refusal.** A check-in with the server unreachable goes ahead, and the device's first round that reaches the server then asks the lease for that session. If two devices both check in that way, the merge closes the earlier session at the later one's start (`ClosedBy.HANDOVER`).
 - **Check-out.** Only the device that checked in may check out while the server is unreachable. Any other device first pushes its close as a batch, then releases the lease. A push whose answer is lost may have landed, so before refusing, that device pulls once to see whether the server holds its close.
-- **Turning sync off.** The device runs a last round, releases the lease it holds, then calls `POST /v1/sign-out`. A token revoked server-side gets no such chance, so its lease ends only at its expiry.
+- **Sync stays on.** Once setup has finished there is no way to turn sync off, so a device never gives its lease back by signing out. A token revoked server-side ends its lease only at its expiry.
 
 ## Pings
 

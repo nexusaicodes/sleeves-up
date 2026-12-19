@@ -9,8 +9,8 @@ class SyncWireTest {
     @Test
     fun `requests carry the contract's field names`() {
         assertEquals(
-            """{"email":"a@b.c","code":"123456","deviceId":"d1"}""",
-            SyncWire.encode(SyncWire.SignInRequest("a@b.c", "123456", "d1")),
+            """{"email":"a@b.c","code":"123456","deviceId":"d1","name":"Pixel 8","platform":"android"}""",
+            SyncWire.encode(SyncWire.SignInRequest("a@b.c", "123456", "d1", "Pixel 8", "android")),
         )
         assertEquals(
             """{"lease":{"sessionUuid":"s1","holder":"d1","expiresAt":5},"replacing":null}""",
@@ -36,6 +36,22 @@ class SyncWireTest {
         assertEquals(
             SyncWire.BatchesReply(listOf(SyncWire.Batch(3, """{"format":1}""")), more = false),
             SyncWire.decode<SyncWire.BatchesReply>("""{"batches":[{"seq":3,"record":"{\"format\":1}"}]}"""),
+        )
+    }
+
+    @Test
+    fun `a device list reads with or without a name and platform`() {
+        assertEquals(
+            SyncWire.DevicesReply(
+                listOf(
+                    SyncWire.Device("d1", "Pixel 8", "android", lastSeenAt = 7L),
+                    SyncWire.Device("d2", lastSeenAt = 9L),
+                ),
+            ),
+            SyncWire.decode<SyncWire.DevicesReply>(
+                """{"devices":[{"deviceId":"d1","name":"Pixel 8","platform":"android","lastSeenAt":7},""" +
+                    """{"deviceId":"d2","lastSeenAt":9}]}""",
+            ),
         )
     }
 

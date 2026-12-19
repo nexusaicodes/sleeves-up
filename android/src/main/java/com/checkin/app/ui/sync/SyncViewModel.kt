@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.checkin.app.CheckInApplication
 import com.checkin.app.sync.ApiErrors
 import com.checkin.app.sync.ApiResult
+import com.checkin.app.sync.NoAnswer
 import com.checkin.app.sync.PurchaseSettler
 import com.checkin.app.sync.SetupEvent
 import com.checkin.app.sync.SetupProgress
@@ -18,7 +19,11 @@ import com.checkin.app.sync.SyncPurchases
 import com.checkin.app.sync.SyncRunner
 import com.checkin.app.sync.SyncSetup
 import com.checkin.app.sync.SyncStore
+import com.checkin.app.util.MILLIS_PER_SECOND
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,7 +35,14 @@ import kotlinx.coroutines.sync.withLock
 /**
  * The Sync screen: the setup flow ([SyncSetup]) step by step, then sync's state once it is on.
  * Each step's server call runs here; the step only moves when the call succeeds, and the progress
- * is saved after every move, so leaving the screen and coming back resumes at the same step.
+ * is saved after every move, so leaving the screen and coming back resumes at the same step. A call
+ * still running when the screen is left finishes all the same.
+ *
+ * While a call runs, [UiState.working] names the action, whose button says so in its own words: the
+ * app draws no spinner. Nothing else waits on it. A call that fails leaves a [Problem] and the step
+ * where it was, so the step's own button is the retry; nothing is retried by itself. Once setup has
+ * finished there is no way back out: sync stays on. Before then **Cancel** abandons the sign-in
+ * ([SyncRunner.abandonSetup]) and the flow starts over, interrupting any call still running.
  *
  * The same flow serves first run's sign-in ([JoinAccountScreen]) while [UiState.joining] is set. The
  * device there holds nothing of its own, so the merge preview is not drawn: reaching it, or
@@ -44,22 +56,47 @@ class SyncViewModel(
     private val settler: PurchaseSettler,
 ) : ViewModel() {
 
-    /** A step's call failed; the screen says which way. */
+    /** A call failed, or the last round did; the screen says which way and offers the way on. */
     enum class Problem {
-        UNREACHABLE,
+        /** No network, or the server's name did not resolve. */
+        OFFLINE,
+
+        /** The server took too long. */
+        TIMEOUT,
+
+        /** The server failed, or refused in a way the app has no answer to. */
+        SERVER,
+
+        /** Too many codes asked for; a new one waits out [RESEND_WAIT_SECONDS]. */
+        RATE_LIMITED,
         BAD_CODE,
         CODE_EXPIRED,
         NOT_PAID,
         PURCHASE_FAILED,
         UPDATE_NEEDED,
+
+        /** The server no longer knows this device's sign-in; the flow has started over. */
+        SIGNED_OUT,
+
+        /** Something on this device failed: its database or keystore. */
+        DEVICE,
     }
+
+    /** The action a running call belongs to, which its button names while it runs. */
+    enum class Action { SEND_CODE, RESEND_CODE, SIGN_IN, BUY, RESTORE, MERGE, SYNC, CANCEL }
+
+    /** One device of the account, for the list on the finished page. */
+    data class DeviceRow(val name: String?, val platform: String?, val lastSeenAt: Long, val isThisDevice: Boolean)
+
+    /** Where sync stands here, for the finished page ([SyncRunner.Status]). */
+    data class Status(val lastSyncedAt: Long?, val problem: Problem?, val owesPush: Boolean)
 
     data class UiState(
         val progress: SetupProgress = SetupProgress(),
         val loaded: Boolean = false,
-        val busy: Boolean = false,
+        val working: Action? = null,
         val problem: Problem? = null,
-        /** The store's price, on the purchase step. */
+        /** The store's price, on the introduction and the purchase step. */
         val price: String? = null,
         /** On [SetupStep.MERGE_PREVIEW]: what the account's record adds here. */
         val preview: SyncRunner.Preview? = null,
@@ -69,13 +106,28 @@ class SyncViewModel(
         val joining: Boolean? = null,
         /** Failed attempts at a first-run join's download, since the app opened. */
         val downloadFailures: Int = 0,
+        /** Seconds until a code may be asked for again; 0 when it may. */
+        val codeWait: Int = 0,
+        /** On [SetupStep.DONE]: where sync stands. */
+        val status: Status? = null,
+        /** On [SetupStep.DONE]: the account's devices, this one first; null when the server could not say. */
+        val devices: List<DeviceRow>? = null,
+        /** A round is under way, whoever started it. */
+        val syncing: Boolean = false,
     ) {
+        val busy: Boolean get() = working != null
+
         /** On a first-run join: the account's record is being fetched, and there is no way back. */
         val downloading: Boolean get() = joining == true && progress.step in DOWNLOAD_STEPS
     }
 
     /** Held by the one step running at a time. */
     private val steps = Mutex()
+
+    /** The step running now, for Cancel and the join's Back to interrupt. */
+    private var current: Job? = null
+
+    private var countdown: Job? = null
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
@@ -90,12 +142,20 @@ class SyncViewModel(
         // waits out a step already running rather than being dropped as a second tap is.
         viewModelScope.launch {
             settler.settled.collect {
-                steps.withLock { runStep { if (_uiState.value.progress.step == SetupStep.PURCHASE) entitle() } }
+                steps.withLock { runStep(null) { if (_uiState.value.progress.step == SetupStep.PURCHASE) entitle() } }
+            }
+        }
+        // A round started anywhere shows here; one that ends refreshes the finished page.
+        viewModelScope.launch {
+            runner.running.collect { syncing ->
+                val was = _uiState.value.syncing
+                _uiState.update { it.copy(syncing = syncing) }
+                if (was && !syncing && _uiState.value.progress.step == SetupStep.DONE) refreshStatus()
             }
         }
     }
 
-    fun onResumed() = launchStep { resume() }
+    fun onResumed() = launchStep(null) { resume() }
 
     private suspend fun resume() {
         val progress = store.progress()
@@ -105,17 +165,31 @@ class SyncViewModel(
         if (_uiState.value.downloading) download()
     }
 
-    fun submitEmail(email: String) = launchStep {
+    fun submitEmail(email: String) = launchStep(Action.SEND_CODE) {
+        if (_uiState.value.codeWait > 0) return@launchStep
         val trimmed = email.trim()
         when (val result = api.sendCode(trimmed)) {
-            is ApiResult.Ok -> move(SetupEvent.CodeSent(trimmed))
+            is ApiResult.Ok -> {
+                move(SetupEvent.CodeSent(trimmed))
+                startCodeWait()
+            }
             else -> fail(result)
         }
     }
 
-    fun changeEmail() = launchStep { move(SetupEvent.ChangeEmail) }
+    /** "Send a new code" on the code step: the same email, the step unchanged. */
+    fun resendCode() = launchStep(Action.RESEND_CODE) {
+        val email = _uiState.value.progress.email ?: return@launchStep
+        if (_uiState.value.codeWait > 0) return@launchStep
+        when (val result = api.sendCode(email)) {
+            is ApiResult.Ok -> startCodeWait()
+            else -> fail(result)
+        }
+    }
 
-    fun submitCode(code: String) = launchStep {
+    fun changeEmail() = launchStep(null) { move(SetupEvent.ChangeEmail) }
+
+    fun submitCode(code: String) = launchStep(Action.SIGN_IN) {
         val email = _uiState.value.progress.email ?: return@launchStep
         when (val result = api.signIn(email, code.trim(), store.deviceId())) {
             is ApiResult.Ok -> {
@@ -127,7 +201,7 @@ class SyncViewModel(
         }
     }
 
-    fun buy(activity: Activity) = launchStep {
+    fun buy(activity: Activity) = launchStep(Action.BUY) {
         val accountId = store.accountId() ?: return@launchStep
         when (val bought = purchases.buy(activity, accountId)) {
             is SyncPurchases.Bought.Purchased -> verify(bought.purchaseToken)
@@ -138,7 +212,7 @@ class SyncViewModel(
     }
 
     /** "Restore purchase": the account's own entitlement, else a purchase this store account holds. */
-    fun restore() = launchStep {
+    fun restore() = launchStep(Action.RESTORE) {
         val token = store.token() ?: return@launchStep
         when (val result = api.entitlement(token)) {
             is ApiResult.Ok -> if (result.value) {
@@ -151,34 +225,47 @@ class SyncViewModel(
     }
 
     /** Joins the account: the seed habit is settled first ([SyncRunner.join]), and only then is sync on. */
-    fun confirmMerge() = launchStep {
+    fun confirmMerge() = launchStep(Action.MERGE) {
         when (val joined = runner.join()) {
             SyncRunner.Outcome.Synced -> move(SetupEvent.MergeConfirmed)
             else -> show(joined)
         }
     }
 
-    fun syncNow() = launchStep { show(runner.sync()) }
+    fun syncNow() = launchStep(Action.SYNC) {
+        show(runner.sync())
+        refreshStatus()
+    }
 
     /** First run's sign-in: the setup flow begins, and the app stays on it until the record arrives. */
-    fun startJoin() = launchStep {
+    fun startJoin() = launchStep(null) {
         store.setJoiningFromFirstRun(true)
         _uiState.update { it.copy(joining = true, downloadFailures = 0) }
         resume()
     }
 
-    /** Back to naming, signed out. Refused once the download has begun. */
-    fun leaveJoin() = launchStep {
-        if (_uiState.value.downloading) return@launchStep
+    /** Back to naming, signed out, interrupting any call. Refused once the download has begun. */
+    fun leaveJoin() {
+        if (_uiState.value.downloading) return
+        interrupt { abandon() }
+    }
+
+    /** "Cancel" before setup has finished: the sign-in is abandoned, and the flow starts over. */
+    fun cancelSetup() {
+        if (_uiState.value.progress.step == SetupStep.DONE) return
+        interrupt { abandon() }
+    }
+
+    private suspend fun abandon() {
         try {
-            runner.turnOff()
+            runner.abandonSetup()
         } finally {
             signOutHere()
         }
     }
 
     /** "Try again" on the download page. */
-    fun retryDownload() = launchStep { download() }
+    fun retryDownload() = launchStep(null) { download() }
 
     /**
      * Brings the account's record here: the seed habit takes its account's identity
@@ -206,37 +293,31 @@ class SyncViewModel(
         _uiState.update { it.copy(downloadFailures = it.downloadFailures + 1) }
         when (outcome) {
             // A round with sync off has nothing to say; it still failed to bring the record.
-            SyncRunner.Outcome.Off -> _uiState.update { it.copy(problem = Problem.UNREACHABLE) }
+            SyncRunner.Outcome.Off -> _uiState.update { it.copy(problem = Problem.OFFLINE) }
             else -> show(outcome)
         }
     }
 
     private suspend fun show(outcome: SyncRunner.Outcome) {
         when (outcome) {
-            SyncRunner.Outcome.Unreachable -> _uiState.update { it.copy(problem = Problem.UNREACHABLE) }
+            is SyncRunner.Outcome.Unreachable -> _uiState.update { it.copy(problem = problemOf(outcome.why)) }
             SyncRunner.Outcome.UpdateNeeded -> _uiState.update { it.copy(problem = Problem.UPDATE_NEEDED) }
             // The runner has already forgotten the account; the screen starts over.
-            SyncRunner.Outcome.SignedOut -> signOutHere()
+            SyncRunner.Outcome.SignedOut -> signedOut()
             SyncRunner.Outcome.Synced, SyncRunner.Outcome.Off -> Unit
-        }
-    }
-
-    /**
-     * Leaves the flow, or turns sync off: releases this device's lease and signs out
-     * ([SyncRunner.turnOff]), forgetting the account here. The record stays.
-     */
-    fun turnOff() = launchStep {
-        try {
-            runner.turnOff()
-        } finally {
-            // The runner signs out even when its last round fails; the screen starts over either way.
-            signOutHere()
         }
     }
 
     private suspend fun signOutHere() {
         store.signOut()
-        _uiState.update { UiState(loaded = true, joining = false) }
+        countdown?.cancel()
+        _uiState.update { UiState(loaded = true, joining = false, syncing = it.syncing) }
+    }
+
+    /** The server forgot this sign-in: the flow starts over, saying why. */
+    private suspend fun signedOut() {
+        signOutHere()
+        _uiState.update { it.copy(problem = Problem.SIGNED_OUT) }
     }
 
     private suspend fun isEntitled(): Boolean {
@@ -250,7 +331,7 @@ class SyncViewModel(
      */
     private suspend fun entitle() {
         val accountHasRecord = runner.accountHasRecord() ?: run {
-            _uiState.update { it.copy(problem = Problem.UNREACHABLE) }
+            _uiState.update { it.copy(problem = Problem.OFFLINE) }
             return
         }
         move(SetupEvent.Entitled(accountHasRecord))
@@ -281,67 +362,133 @@ class SyncViewModel(
         enter(next.step)
         when {
             _uiState.value.downloading -> if (previous != next.step) download()
-            previous != SetupStep.DONE && next.step == SetupStep.DONE -> show(runner.sync())
+            previous != SetupStep.DONE && next.step == SetupStep.DONE -> {
+                show(runner.sync())
+                refreshStatus()
+            }
         }
     }
 
     /** Loads what a step shows on arrival. */
     private suspend fun enter(step: SetupStep) {
         when (step) {
-            SetupStep.PURCHASE -> {
-                _uiState.update { it.copy(price = purchases.price()) }
+            // The introduction states the price too.
+            SetupStep.EMAIL, SetupStep.PURCHASE -> {
+                _uiState.update { it.copy(price = purchases.price(), preview = null) }
                 // A purchase paid earlier and settled since, here or in the background: no need to buy again.
-                if (settler.settleUnacknowledged() || isEntitled()) entitle()
+                if (step == SetupStep.PURCHASE && (settler.settleUnacknowledged() || isEntitled())) entitle()
             }
             // A first-run join draws no preview: the device has nothing of its own to merge.
             SetupStep.MERGE_PREVIEW -> if (_uiState.value.joining != true) {
                 _uiState.update { it.copy(preview = runner.preview()) }
             }
+            SetupStep.DONE -> {
+                _uiState.update { it.copy(preview = null) }
+                if (_uiState.value.joining != true) refreshStatus()
+            }
             else -> _uiState.update { it.copy(preview = null) }
         }
     }
 
-    private fun fail(result: ApiResult<*>) {
-        val problem = when ((result as? ApiResult.Refused)?.error) {
-            ApiErrors.BAD_CODE -> Problem.BAD_CODE
-            ApiErrors.CODE_EXPIRED -> Problem.CODE_EXPIRED
-            ApiErrors.NOT_ENTITLED -> Problem.NOT_PAID
-            ApiErrors.PURCHASE_INVALID -> Problem.PURCHASE_FAILED
-            else -> Problem.UNREACHABLE
+    /** Reads where sync stands and the account's devices, for the finished page. */
+    private suspend fun refreshStatus() {
+        val status = runner.status() ?: return
+        val deviceId = store.deviceId()
+        val devices = runner.devices()?.map {
+            DeviceRow(it.name, it.platform, it.lastSeenAt, isThisDevice = it.deviceId == deviceId)
+        }?.sortedWith(compareByDescending<DeviceRow> { it.isThisDevice }.thenByDescending { it.lastSeenAt })
+        _uiState.update {
+            it.copy(
+                status = Status(status.lastSyncedAt, status.problem?.let(::problemOf), status.owesPush),
+                devices = devices,
+            )
+        }
+    }
+
+    private suspend fun fail(result: ApiResult<*>) {
+        val problem = when (result) {
+            is ApiResult.Unreachable -> problemOf(result.why)
+            is ApiResult.Refused -> when (result.error) {
+                ApiErrors.BAD_CODE -> Problem.BAD_CODE
+                ApiErrors.CODE_EXPIRED -> Problem.CODE_EXPIRED
+                ApiErrors.NOT_ENTITLED -> Problem.NOT_PAID
+                ApiErrors.PURCHASE_INVALID -> Problem.PURCHASE_FAILED
+                ApiErrors.RATE_LIMITED -> Problem.RATE_LIMITED.also { startCodeWait() }
+                ApiErrors.SIGNED_OUT -> return signedOut()
+                else -> Problem.SERVER
+            }
+            is ApiResult.Ok -> return
         }
         _uiState.update { it.copy(problem = problem) }
     }
 
+    /** Holds "Send code" and "Send a new code" for [RESEND_WAIT_SECONDS], counting down. */
+    private fun startCodeWait() {
+        countdown?.cancel()
+        countdown = viewModelScope.launch {
+            for (left in RESEND_WAIT_SECONDS downTo 1) {
+                _uiState.update { it.copy(codeWait = left) }
+                delay(ONE_SECOND_MS)
+            }
+            _uiState.update { it.copy(codeWait = 0) }
+        }
+    }
+
     /** Runs a step the user asked for, unless one is already running: then the tap is dropped. */
-    private fun launchStep(block: suspend () -> Unit) {
+    private fun launchStep(action: Action?, block: suspend () -> Unit) {
         if (!steps.tryLock()) return
-        viewModelScope.launch {
+        current = viewModelScope.launch {
             try {
-                runStep(block)
+                runStep(action, block)
             } finally {
                 steps.unlock()
             }
         }
     }
 
-    /** Runs one step's work, holding [steps], with the screen busy and the last problem cleared. */
+    /** Stops the step running, if any, then runs [block] in its place. Never dropped. */
+    private fun interrupt(block: suspend () -> Unit) {
+        val running = current
+        viewModelScope.launch {
+            running?.cancelAndJoin()
+            steps.withLock { runStep(Action.CANCEL, block) }
+        }
+    }
+
+    /** Runs one step's work, holding [steps], with [action] working and the last problem cleared. */
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private suspend fun runStep(block: suspend () -> Unit) {
-        _uiState.update { it.copy(busy = true, problem = null) }
+    private suspend fun runStep(action: Action?, block: suspend () -> Unit) {
+        _uiState.update { it.copy(working = action, problem = null) }
         try {
             block()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // A Keystore or database failure: shown as sync being out of reach, and retried by the user.
-            _uiState.update { it.copy(problem = Problem.UNREACHABLE) }
+            // A Keystore or database failure: said as this device's, and retried by the user.
+            _uiState.update { it.copy(problem = Problem.DEVICE) }
         } finally {
-            _uiState.update { it.copy(busy = false) }
+            _uiState.update { it.copy(working = null) }
         }
     }
 
     companion object {
         private val DOWNLOAD_STEPS = setOf(SetupStep.MERGE_PREVIEW, SetupStep.DONE)
+
+        /** How long a new code waits after one was sent, or after too many were asked for. */
+        const val RESEND_WAIT_SECONDS = 60
+        private const val ONE_SECOND_MS = MILLIS_PER_SECOND
+
+        fun problemOf(why: NoAnswer): Problem = when (why) {
+            NoAnswer.OFFLINE -> Problem.OFFLINE
+            NoAnswer.TIMEOUT -> Problem.TIMEOUT
+            NoAnswer.SERVER -> Problem.SERVER
+        }
+
+        private fun problemOf(outcome: SyncRunner.Outcome): Problem? = when (outcome) {
+            is SyncRunner.Outcome.Unreachable -> problemOf(outcome.why)
+            SyncRunner.Outcome.UpdateNeeded -> Problem.UPDATE_NEEDED
+            else -> null
+        }
 
         val Factory = viewModelFactory {
             initializer {

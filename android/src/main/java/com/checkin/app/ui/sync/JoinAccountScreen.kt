@@ -42,14 +42,13 @@ import com.checkin.app.ui.components.MESSAGE_BODY_TO_ACTION_GAP
 import com.checkin.app.ui.components.MESSAGE_PADDING
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.cyclingHabitExample
-import com.checkin.app.ui.components.dismissKeyboardOnTap
 
 /**
  * First run's sign-in, begun from the naming page: the Sync screen's email, code and purchase steps,
  * then the download of the account's record. The app opens only once that record is here.
  *
- * Until the download begins, Back (the button and the system gesture) returns to naming, signed out.
- * From then on there is no way back and no `BackHandler`: back leaves the app, and the join is owed
+ * Until the download begins, Back (the button and the system gesture) returns to naming, signed out,
+ * stopping any call under way: it is never held by one. From then on there is no way back and no `BackHandler`: back leaves the app, and the join is owed
  * again at the next launch. **Try again** is always offered; once [FEEDBACK_AFTER] attempts have
  * failed, **Send feedback** joins it.
  */
@@ -65,36 +64,46 @@ fun JoinAccountScreen(viewModel: SyncViewModel) {
         if (state.downloading) {
             DownloadPage(state, onRetry = viewModel::retryDownload)
         } else {
-            BackHandler(enabled = !state.busy, onBack = viewModel::leaveJoin)
+            BackHandler(onBack = viewModel::leaveJoin)
             SignInSteps(state, viewModel)
         }
     }
 }
 
+/**
+ * The email and code steps as the Sync screen's full-screen pages, and the purchase step as its list,
+ * under the back arrow.
+ */
 @Composable
 private fun SignInSteps(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
-    Column(modifier = Modifier.fillMaxSize().dismissKeyboardOnTap().safeDrawingPadding().imePadding()) {
+    Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         AppIconButton(
             icon = AppIcons.Back,
             contentDescription = stringResource(R.string.join_back),
             onClick = viewModel::leaveJoin,
-            enabled = !state.busy,
         )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = MESSAGE_PADDING, vertical = Spacing.L),
-            verticalArrangement = Arrangement.spacedBy(Spacing.L),
-        ) {
-            when (state.progress.step) {
-                SetupStep.EMAIL -> EmailStep(state.busy, viewModel::submitEmail)
-                SetupStep.CODE -> CodeStep(state, viewModel::submitCode, viewModel::changeEmail)
-                SetupStep.PURCHASE -> PurchaseStep(state, viewModel::buy, viewModel::restore)
-                // The download's own steps: drawn by the download page, never here.
-                SetupStep.MERGE_PREVIEW, SetupStep.DONE -> Unit
+        val page = Modifier.weight(1f)
+        when (state.progress.step) {
+            SetupStep.EMAIL -> EmailPage(state, viewModel::submitEmail, page)
+            SetupStep.CODE -> CodePage(
+                state,
+                viewModel::submitCode,
+                viewModel::resendCode,
+                viewModel::changeEmail,
+                page,
+            )
+            SetupStep.PURCHASE -> Column(
+                modifier = page
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = MESSAGE_PADDING, vertical = Spacing.L),
+                verticalArrangement = Arrangement.spacedBy(Spacing.L),
+            ) {
+                PurchaseStep(state, viewModel::buy, viewModel::restore)
+                state.problem?.let { Problem(it) }
             }
-            state.problem?.let { ProblemLine(it) }
+            // The download's own steps: drawn by the download page, never here.
+            SetupStep.MERGE_PREVIEW, SetupStep.DONE -> Unit
         }
     }
 }
@@ -116,7 +125,7 @@ private fun DownloadPage(state: SyncViewModel.UiState, onRetry: () -> Unit) {
             actions = {
                 state.problem?.let {
                     Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
-                    ProblemLine(it)
+                    Problem(it, centred = true)
                 }
                 if (state.downloadFailures >= FEEDBACK_AFTER) {
                     Spacer(modifier = Modifier.height(Spacing.L))

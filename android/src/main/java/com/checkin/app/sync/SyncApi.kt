@@ -25,17 +25,35 @@ interface SyncApi {
 
     suspend fun releaseLease(token: String, sessionUuid: String): ApiResult<Unit>
 
+    /** Every device signed in to the account, this one included. */
+    suspend fun devices(token: String): ApiResult<List<SyncWire.Device>>
+
     suspend fun signOut(token: String): ApiResult<Unit>
 }
 
 sealed interface ApiResult<out T> {
     data class Ok<T>(val value: T) : ApiResult<T>
 
-    /** No answer: no network, a timeout, or a server fault. Worth trying again later. */
-    data object Unreachable : ApiResult<Nothing>
+    /** No answer, for the reason [why]. Worth trying again later. */
+    data class Unreachable(val why: NoAnswer = NoAnswer.OFFLINE) : ApiResult<Nothing>
 
     /** The server answered no, with one of `docs/sync-api.md`'s error codes. */
     data class Refused(val error: String) : ApiResult<Nothing>
+}
+
+/**
+ * Why a call got no answer. Every reason means the same to sync's rules (no answer is not a
+ * refusal); only the words the user reads differ.
+ */
+enum class NoAnswer {
+    /** The request never reached the server: no network, or its name did not resolve. */
+    OFFLINE,
+
+    /** The server did not answer in time. */
+    TIMEOUT,
+
+    /** The server failed: a 5xx, or a reply it should never send. */
+    SERVER,
 }
 
 /** The error codes this app acts on; any other is shown as a general failure. */
@@ -45,4 +63,7 @@ object ApiErrors {
     const val SIGNED_OUT = "signed_out"
     const val NOT_ENTITLED = "not_entitled"
     const val PURCHASE_INVALID = "purchase_invalid"
+
+    /** Too many codes asked for, by this email or this network; any 429 reads as this too. */
+    const val RATE_LIMITED = "rate_limited"
 }

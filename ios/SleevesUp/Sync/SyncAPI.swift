@@ -18,14 +18,27 @@ protocol SyncAPI: Sendable {
     func acquireLease(token: String, lease: SessionLease, replacing: String?) async -> APIResult<SyncWire.LeaseReply>
     func releaseLease(token: String, sessionUuid: String) async -> APIResult<Void>
     func signOut(token: String) async -> APIResult<Void>
+    /// Every device signed in to the account, this one included.
+    func devices(token: String) async -> APIResult<[SyncWire.Device]>
     /// Where the server pings this device to sync now: its APNs device token, as hex.
     func registerPushToken(token: String, pushToken: String) async -> APIResult<Void>
 }
 
+/// Why a call got no answer, as Android's `NoAnswer`. Every reason means the same to sync's rules
+/// (no answer is not a refusal); only the words the user reads differ.
+enum NoAnswer: Equatable {
+    /// The request never reached the server: no network, or its name did not resolve.
+    case offline
+    /// The server did not answer in time.
+    case timeout
+    /// The server failed: a 5xx, or a reply it should never send.
+    case server
+}
+
 enum APIResult<Value> {
     case ok(Value)
-    /// No answer: no network, a timeout, or a server fault. Worth trying again later.
-    case unreachable
+    /// No answer, for the reason given. Worth trying again later.
+    case unreachable(NoAnswer)
     /// The server answered no, with one of `docs/sync-api.md`'s error codes.
     case refused(String)
 
@@ -42,16 +55,22 @@ enum APIErrors {
     static let signedOut = "signed_out"
     static let notEntitled = "not_entitled"
     static let purchaseInvalid = "purchase_invalid"
+    /// Too many codes asked for, by this email or this network; any 429 reads as this too.
+    static let rateLimited = "rate_limited"
 }
 
 /// `SyncAPI` over HTTPS with `URLSession`. Bodies are the shared `SyncWire`'s, so both apps send the
-/// same JSON. Any network failure, timeout or 5xx is `.unreachable`; a 4xx is `.refused` with the
-/// body's error code; a 2xx whose body does not parse is a server fault, so `.unreachable` too.
+/// same JSON. A timeout is `.unreachable(.timeout)`, any other network failure `.unreachable(.offline)`,
+/// and a 5xx or a 2xx whose body does not parse `.unreachable(.server)`; a 4xx is `.refused` with the
+/// body's error code (a 429 without one is `APIErrors.rateLimited`). Sign-in names the device to the
+/// account's device list by `deviceName`, its model, and the platform `ios`.
 struct HTTPSyncAPI: SyncAPI {
     let baseURL: URL
+    let deviceName: String?
     var session: URLSession = .shared
 
     private static let store = "app_store"
+    private static let platform = "ios"
     private static let timeout: TimeInterval = 10
 
     func sendCode(email: String) async -> APIResult<Void> {
@@ -60,7 +79,9 @@ struct HTTPSyncAPI: SyncAPI {
 
     func signIn(email: String, code: String, deviceId: String) async -> APIResult<SyncWire.SignInReply> {
         let body = encode(
-            SyncWire.SignInRequest(email: email, code: code, deviceId: deviceId),
+            SyncWire.SignInRequest(
+                email: email, code: code, deviceId: deviceId, name: deviceName, platform: Self.platform
+            ),
             SyncWire.SignInRequest.companion.serializer()
         )
         return await call("POST", "/v1/sign-in", body: body) {
@@ -115,6 +136,12 @@ struct HTTPSyncAPI: SyncAPI {
         await call("POST", "/v1/sign-out", token: token) { _ in () }
     }
 
+    func devices(token: String) async -> APIResult<[SyncWire.Device]> {
+        await call("GET", "/v1/devices", token: token) {
+            (decode($0, SyncWire.DevicesReply.companion.serializer()) as SyncWire.DevicesReply?)?.devices
+        }
+    }
+
     func registerPushToken(token: String, pushToken: String) async -> APIResult<Void> {
         let body = encode(
             SyncWire.PushTokenRequest(platform: "apns", token: pushToken),
@@ -126,7 +153,9 @@ struct HTTPSyncAPI: SyncAPI {
     private func call<T>(
         _ method: String, _ path: String, token: String? = nil, body: String? = nil, read: (String) -> T?
     ) async -> APIResult<T> {
-        guard let url = URL(string: baseURL.absoluteString.trimmingSuffix("/") + path) else { return .unreachable }
+        guard let url = URL(string: baseURL.absoluteString.trimmingSuffix("/") + path) else {
+            return .unreachable(.offline)
+        }
         var request = URLRequest(url: url, timeoutInterval: Self.timeout)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -135,18 +164,23 @@ struct HTTPSyncAPI: SyncAPI {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = Data(body.utf8)
         }
-        guard let (data, response) = try? await session.data(for: request),
-              let status = (response as? HTTPURLResponse)?.statusCode
-        else { return .unreachable }
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            return .unreachable((error as? URLError)?.code == .timedOut ? .timeout : .offline)
+        }
+        guard let status = (response as? HTTPURLResponse)?.statusCode else { return .unreachable(.server) }
         let text = String(decoding: data, as: UTF8.self)
         switch status {
         case 200..<300:
-            return read(text).map(APIResult.ok) ?? .unreachable
+            return read(text).map(APIResult.ok) ?? .unreachable(.server)
         case 400..<500:
             let error = (decode(text, SyncWire.ErrorReply.companion.serializer()) as SyncWire.ErrorReply?)?.error
-            return .refused(error ?? "http_\(status)")
+            return .refused(error ?? (status == 429 ? APIErrors.rateLimited : "http_\(status)"))
         default:
-            return .unreachable
+            return .unreachable(.server)
         }
     }
 }

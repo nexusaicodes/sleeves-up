@@ -21,7 +21,15 @@ from .store import Store
 MAX_BODY_BYTES = 256 * 1024
 LEASE_PATH = re.compile(r"^/v1/lease/([^/]+)$")
 AUTHED_PATHS = frozenset(
-    {"/v1/purchase", "/v1/entitlement", "/v1/batches", "/v1/lease", "/v1/push-token", "/v1/sign-out"}
+    {
+        "/v1/purchase",
+        "/v1/entitlement",
+        "/v1/batches",
+        "/v1/lease",
+        "/v1/push-token",
+        "/v1/devices",
+        "/v1/sign-out",
+    }
 )
 
 
@@ -102,6 +110,13 @@ def _field(body: dict, name: str, kind: type):
     return value
 
 
+def _optional(body: dict, name: str) -> str | None:
+    value = body.get(name)
+    if value is not None and not isinstance(value, str):
+        raise BadRequest(f"{name} not str")
+    return value
+
+
 class _Call:
     def __init__(self, store: Store, request: Request, log: Callable[[str], None]):
         self.store = store
@@ -123,7 +138,8 @@ class _Call:
             body = body or {}
             email, device_id = _field(body, "email", str), _field(body, "deviceId", str)
             _field(body, "code", str)
-            signed = store.sign_in(email, device_id)
+            name, platform = _optional(body, "name"), _optional(body, "platform")
+            signed = store.sign_in(email, device_id, name, platform)
             self.device = device_id[:8]
             log(f"   signed in {signed.email} on device {device_id} (account {signed.account_id})")
             return 200, {
@@ -143,6 +159,7 @@ class _Call:
         if caller is None:
             return 401, {"error": "signed_out"}
         self.device = caller.device_id[:8]
+        store.seen(caller)
 
         if method == "POST" and path == "/v1/purchase":
             return 200, {"entitled": True}
@@ -201,6 +218,9 @@ class _Call:
             store.set_push_token(caller, _field(body, "token", str))
             log(f"   push token stored for {caller.device_id}")
             return 200, {}
+
+        if method == "GET" and path == "/v1/devices":
+            return 200, {"devices": store.devices(caller)}
 
         if method == "POST" and path == "/v1/sign-out":
             store.sign_out(caller)

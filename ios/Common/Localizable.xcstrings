@@ -3141,16 +3141,6 @@
         }
       }
     },
-    "Turn off sync" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أوقف المزامنة"
-          }
-        }
-      }
-    },
     "Unlock Sync" : {
       "localizations" : {
         "ar" : {
@@ -3419,6 +3409,324 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استعادة عادة"
+          }
+        }
+      }
+    },
+    "Signing in…" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ تسجيل الدخول…"
+          }
+        }
+      }
+    },
+    "Sending code…" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ إرسال الرمز…"
+          }
+        }
+      }
+    },
+    "Send a new code" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أرسل رمزًا جديدًا"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ التحقّق…"
+          }
+        }
+      }
+    },
+    "Merging…" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الدمج…"
+          }
+        }
+      }
+    },
+    "Syncing…" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ المزامنة…"
+          }
+        }
+      }
+    },
+    "Changes made here are waiting to sync." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنتظر التغييرات التي أجريتها هنا المزامنة."
+          }
+        }
+      }
+    },
+    "Not synced yet." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تتم المزامنة بعد."
+          }
+        }
+      }
+    },
+    "Last synced at %@." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "آخر مزامنة الساعة %@."
+          }
+        }
+      }
+    },
+    "Last synced %@ at %@." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "آخر مزامنة %1$@ الساعة %2$@."
+          }
+        }
+      }
+    },
+    "Last active at %@" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "آخر نشاط الساعة %@"
+          }
+        }
+      }
+    },
+    "Last active %@ at %@" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "آخر نشاط %1$@ الساعة %2$@"
+          }
+        }
+      }
+    },
+    "Devices" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأجهزة"
+          }
+        }
+      }
+    },
+    "This device" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الجهاز"
+          }
+        }
+      }
+    },
+    "Android device" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جهاز Android"
+          }
+        }
+      }
+    },
+    "iPhone" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone"
+          }
+        }
+      }
+    },
+    "Device" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جهاز"
+          }
+        }
+      }
+    },
+    "Update the app" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حدّث التطبيق"
+          }
+        }
+      }
+    },
+    "Sync took too long to answer. Try again." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تأخّرت المزامنة في الرد. حاول مجددًا."
+          }
+        }
+      }
+    },
+    "Sync isn't working right now. Try again in a few minutes." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزامنة لا تعمل الآن. حاول مجددًا بعد بضع دقائق."
+          }
+        }
+      }
+    },
+    "Too many codes asked for. Wait a minute, then try again." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طُلبت رموز كثيرة. انتظر دقيقة ثم حاول مجددًا."
+          }
+        }
+      }
+    },
+    "You were signed out. Sign in again to keep syncing." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سُجّل خروجك. سجّل الدخول مجددًا لمواصلة المزامنة."
+          }
+        }
+      }
+    },
+    "Something went wrong on this device. Try again." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حدث خطأ ما على هذا الجهاز. حاول مجددًا."
+          }
+        }
+      }
+    },
+    "Send a new code in %lld seconds" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Send a new code in %lld second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Send a new code in %lld seconds"
+                }
+              }
+            }
+          }
+        },
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد %lld ثانية"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد ثانية واحدة"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد ثانيتين"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد %lld ثوانٍ"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد %lld ثانية"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد %lld ثانية"
+                }
+              }
+            }
           }
         }
       }

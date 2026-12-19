@@ -5,13 +5,29 @@ import Shared
 
 /// One account's sync server, shared by every device in a test, as Android's `FakeSyncServer`: it
 /// keeps each batch's record as sent, without interpreting it, the account's lease and its entitlement, as
-/// `docs/sync-api.md` describes. `reachable` false answers every call as an unreachable server would.
+/// `docs/sync-api.md` describes, and its signed-in devices. `reachable` false answers every call as an
+/// unreachable server would, for the reason `unreachableAs`; `codeRefusal` refuses `POST /v1/code`.
 /// Tests run on the main actor, one call at a time.
 final class FakeSyncServer: SyncAPI, @unchecked Sendable {
     static let code = "123456"
     static let token = "token"
 
     var reachable = true
+    var unreachableAs = NoAnswer.offline
+    var codeRefusal: String?
+    var codesSent = 0
+    var signOuts = 0
+    /// Signed-in devices by id, each stamped with `nowMs` at sign-in.
+    var devices: [String: SyncWire.Device] = [:]
+    /// While set, a sign-in waits until `releaseSignIn()` before it answers.
+    var holdSignIn = false
+    private var heldSignIn: CheckedContinuation<Void, Never>?
+    var signInHeld: Bool { heldSignIn != nil }
+
+    func releaseSignIn() {
+        heldSignIn?.resume()
+        heldSignIn = nil
+    }
     /// Refuses every call as `signed_out`, as a revoked token is.
     var revoked = false
     var leaseRequests = 0
@@ -27,16 +43,21 @@ final class FakeSyncServer: SyncAPI, @unchecked Sendable {
     var released: [String] = []
 
     private func answer<T>(_ value: () -> T) -> APIResult<T> {
-        if !reachable { return .unreachable }
+        if !reachable { return .unreachable(unreachableAs) }
         if revoked { return .refused(APIErrors.signedOut) }
         return .ok(value())
     }
 
-    func sendCode(email: String) async -> APIResult<Void> { answer {} }
+    func sendCode(email: String) async -> APIResult<Void> {
+        if reachable, let codeRefusal { return .refused(codeRefusal) }
+        return answer { codesSent += 1 }
+    }
 
     func signIn(email: String, code: String, deviceId: String) async -> APIResult<SyncWire.SignInReply> {
-        guard reachable else { return .unreachable }
+        if holdSignIn { await withCheckedContinuation { heldSignIn = $0 } }
+        guard reachable else { return .unreachable(unreachableAs) }
         guard code == Self.code else { return .refused(APIErrors.badCode) }
+        devices[deviceId] = SyncWire.Device(deviceId: deviceId, name: "iPhone", platform: "ios", lastSeenAt: nowMs)
         return .ok(SyncWire.SignInReply(
             token: Self.token, accountId: "6f1c1f3e-0000-4000-8000-000000000001", entitled: entitled,
             accountHasRecord: !batches.isEmpty
@@ -53,7 +74,7 @@ final class FakeSyncServer: SyncAPI, @unchecked Sendable {
     func entitlement(token: String) async -> APIResult<Bool> { answer { entitled } }
 
     func pull(token: String, after: Int64) async -> APIResult<SyncWire.BatchesReply> {
-        if pullsFail { return .unreachable }
+        if pullsFail { return .unreachable(unreachableAs) }
         return answer {
             let start = Int(after)
             let page = Array(batches.dropFirst(start).prefix(pageSize))
@@ -69,7 +90,7 @@ final class FakeSyncServer: SyncAPI, @unchecked Sendable {
     func push(token: String, record: String) async -> APIResult<Int64> {
         if pushAnswersLost, reachable {
             batches.append(record)
-            return .unreachable
+            return .unreachable(unreachableAs)
         }
         return answer {
             batches.append(record)
@@ -95,7 +116,11 @@ final class FakeSyncServer: SyncAPI, @unchecked Sendable {
         }
     }
 
-    func signOut(token: String) async -> APIResult<Void> { answer {} }
+    func signOut(token: String) async -> APIResult<Void> { answer { signOuts += 1 } }
+
+    func devices(token: String) async -> APIResult<[SyncWire.Device]> {
+        answer { devices.values.sorted { $0.deviceId < $1.deviceId } }
+    }
 
     var pushTokens: [String] = []
 
@@ -144,6 +169,7 @@ final class SyncDevice {
                 database: database, sessions: sessions, settings: settings, zones: zones,
                 zone: { place() }, now: { clock() }
             ),
+            nowMs: { Int64((clock().timeIntervalSince1970 * 1000).rounded()) },
             onApplied: { record($0) }
         )
         clock = { [unowned self] in Clock.date(ms: self.nowMs) }

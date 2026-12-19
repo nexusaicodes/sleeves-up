@@ -4,8 +4,8 @@ import SwiftUI
 /// email, code and purchase steps, then the download of the account's record. The app opens only
 /// once that record is here.
 ///
-/// Until the download begins, Back in the bar returns to naming, signed out. From then on there is
-/// no way back: leaving the app and coming back finds the join still owed. **Try again** is always
+/// Until the download begins, Back in the bar returns to naming, signed out, stopping any call under
+/// way: it is never held by one. From then on there is no way back: leaving the app and coming back finds the join still owed. **Try again** is always
 /// offered; once `feedbackAfter` attempts have failed, **Send feedback** joins it.
 struct JoinAccountView: View {
     let model: SyncModel
@@ -23,7 +23,6 @@ struct JoinAccountView: View {
                             } label: {
                                 Label(String(app: "Back"), systemImage: "chevron.backward")
                             }
-                            .disabled(model.busy)
                         }
                     }
             }

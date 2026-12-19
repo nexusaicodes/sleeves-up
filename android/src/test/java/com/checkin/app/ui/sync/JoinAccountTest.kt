@@ -64,13 +64,21 @@ class JoinAccountTest {
         /** While set, an entitlement question waits on it and then finds the server unreachable. */
         var heldEntitlement: CompletableDeferred<Unit>? = null
 
+        /** While set, a sign-in waits on it before the server answers. */
+        var heldSignIn: CompletableDeferred<Unit>? = null
+
+        override suspend fun signIn(email: String, code: String, deviceId: String): ApiResult<SyncWire.SignInReply> {
+            heldSignIn?.await()
+            return inner.signIn(email, code, deviceId)
+        }
+
         override suspend fun pull(token: String, after: Long): ApiResult<SyncWire.BatchesReply> =
-            if (failing) ApiResult.Unreachable else inner.pull(token, after)
+            if (failing) ApiResult.Unreachable() else inner.pull(token, after)
 
         override suspend fun entitlement(token: String): ApiResult<Boolean> {
             val held = heldEntitlement ?: return inner.entitlement(token)
             held.await()
-            return ApiResult.Unreachable
+            return ApiResult.Unreachable()
         }
     }
 
@@ -212,7 +220,7 @@ class JoinAccountTest {
         val state = vm.uiState.value
         assertEquals(4, state.downloadFailures)
         assertTrue(state.downloading)
-        assertEquals(SyncViewModel.Problem.UNREACHABLE, state.problem)
+        assertEquals(SyncViewModel.Problem.OFFLINE, state.problem)
         assertTrue(b.store.joiningFromFirstRun())
 
         // No way back once the download has begun.
@@ -259,6 +267,28 @@ class JoinAccountTest {
 
         assertEquals(false, vm.uiState.value.joining)
         assertFalse(b.store.joiningFromFirstRun())
+        assertNull(b.store.token())
+        assertEquals(SetupStep.EMAIL, b.store.progress().step)
+    }
+
+    @Test
+    fun `backing out while a call is under way stops it and signs out`() = runTest {
+        val b = Device("b", seedName = null)
+        val vm = b.viewModel(backgroundScope)
+        vm.startJoin()
+        advanceUntilIdle()
+        vm.submitEmail("a@b.c")
+        advanceUntilIdle()
+        b.api.heldSignIn = CompletableDeferred()
+
+        vm.submitCode(FakeSyncServer.CODE)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.busy)
+        vm.leaveJoin()
+        advanceUntilIdle()
+
+        assertEquals(false, vm.uiState.value.joining)
+        assertFalse(vm.uiState.value.busy)
         assertNull(b.store.token())
         assertEquals(SetupStep.EMAIL, b.store.progress().step)
     }

@@ -85,7 +85,7 @@ final class JoinAccountTests: XCTestCase {
 
         XCTAssertEqual(model.downloadFailures, 4)
         XCTAssertTrue(model.downloading)
-        XCTAssertEqual(model.problem, .unreachable)
+        XCTAssertEqual(model.problem, .offline)
         XCTAssertTrue(try b.store.joiningFromFirstRun())
 
         // No way back once the download has begun.
@@ -124,6 +124,27 @@ final class JoinAccountTests: XCTestCase {
 
         XCTAssertFalse(model.joining)
         XCTAssertFalse(try b.store.joiningFromFirstRun())
+        XCTAssertNil(b.store.token)
+        XCTAssertEqual(try b.store.progress().step, .email)
+    }
+
+    func testBackingOutWhileACallIsUnderWayStopsItAndSignsOut() async throws {
+        let (b, model, _) = try fresh()
+        await model.startJoin()
+        await model.submitEmail("a@b.c")
+        server.holdSignIn = true
+
+        let signingIn = Task { await model.submitCode(FakeSyncServer.code) }
+        while !server.signInHeld { await Task.yield() }
+        XCTAssertTrue(model.busy)
+        let leaving = Task { await model.leaveJoin() }
+        while model.working != .cancel { await Task.yield() }
+        server.releaseSignIn()
+        await leaving.value
+        await signingIn.value
+
+        XCTAssertFalse(model.joining)
+        XCTAssertFalse(model.busy)
         XCTAssertNil(b.store.token)
         XCTAssertEqual(try b.store.progress().step, .email)
     }

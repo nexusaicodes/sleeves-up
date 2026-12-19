@@ -70,6 +70,7 @@ class SyncDevicesTest {
                 { zone },
                 time::nowMillis,
             ),
+            nowMs = time::nowMillis,
         ) { applied += it }
 
         suspend fun turnOn() {
@@ -305,7 +306,7 @@ class SyncDevicesTest {
         a.turnOn()
         server.reachable = false
         a.checkIn()
-        assertEquals(SyncRunner.Outcome.Unreachable, a.runner.sync())
+        assertEquals(SyncRunner.Outcome.Unreachable(), a.runner.sync())
         assertTrue(server.batches.isEmpty())
     }
 
@@ -400,7 +401,7 @@ class SyncDevicesTest {
         a.turnOn()
         server.reachable = false
         val s = a.checkIn()
-        assertEquals(SyncRunner.Outcome.Unreachable, a.runner.sync())
+        assertEquals(SyncRunner.Outcome.Unreachable(), a.runner.sync())
 
         server.reachable = true
         a.runner.sync()
@@ -430,7 +431,7 @@ class SyncDevicesTest {
         b.turnOn()
         server.reachable = false
 
-        assertEquals(SyncRunner.Outcome.Unreachable, b.runner.join())
+        assertEquals(SyncRunner.Outcome.Unreachable(), b.runner.join())
         assertEquals(listOf("b-seed"), b.habitDao.habits.map { it.uuid })
     }
 
@@ -453,18 +454,50 @@ class SyncDevicesTest {
     }
 
     @Test
-    fun `turning sync off releases this device's lease and signs out`() = runTest {
+    fun `once sync is on a setup can no longer be abandoned`() = runTest {
         val a = Device("a", nine)
         a.turnOn()
         val s = a.checkIn()
         a.runner.sync()
+
+        assertFalse(a.runner.abandonSetup())
+
+        assertTrue(a.store.isOn())
         assertEquals(s.uuid, server.lease?.sessionUuid)
+    }
 
-        a.runner.turnOff()
+    @Test
+    fun `abandoning an unfinished setup signs out here and on the server`() = runTest {
+        val a = Device("a", nine)
+        a.store.setToken(FakeSyncServer.TOKEN)
 
-        assertNull(server.lease)
-        assertFalse(a.store.isOn())
+        assertTrue(a.runner.abandonSetup())
+
         assertNull(a.store.token())
-        assertEquals(s.uuid, a.sessionDao.sessions.single().uuid)
+        assertEquals(1, server.signOuts)
+    }
+
+    @Test
+    fun `a round keeps when it synced, or why it failed until the next one syncs`() = runTest {
+        val a = Device("a", nine)
+        a.turnOn()
+        a.runner.sync()
+        val synced = a.runner.status()!!.lastSyncedAt
+        assertEquals(nine, synced)
+
+        server.reachable = false
+        server.unreachableAs = NoAnswer.SERVER
+        a.checkIn()
+        a.runner.sync()
+        val failed = a.runner.status()!!
+        assertEquals(SyncRunner.Outcome.Unreachable(NoAnswer.SERVER), failed.problem)
+        assertEquals(synced, failed.lastSyncedAt)
+        assertTrue(failed.owesPush)
+
+        server.reachable = true
+        a.runner.sync()
+        val recovered = a.runner.status()!!
+        assertNull(recovered.problem)
+        assertFalse(recovered.owesPush)
     }
 }

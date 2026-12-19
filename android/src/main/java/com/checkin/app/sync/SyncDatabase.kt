@@ -114,6 +114,12 @@ data class SyncMeta(@PrimaryKey val key: String, val value: String) {
 
         /** Set while a sign-in begun from first run's naming page has not yet brought the record. */
         const val FIRST_RUN_JOIN = "first_run_join"
+
+        /** When a round last synced, in epoch milliseconds. */
+        const val LAST_SYNCED_AT = "last_synced_at"
+
+        /** Why the last round failed ([SyncRunner.Outcome.stored]); absent once one syncs. */
+        const val LAST_PROBLEM = "last_problem"
     }
 }
 
@@ -168,6 +174,8 @@ interface SyncDao {
             SyncMeta.TOKEN,
             SyncMeta.LEASED_SESSION,
             SyncMeta.FIRST_RUN_JOIN,
+            SyncMeta.LAST_SYNCED_AT,
+            SyncMeta.LAST_PROBLEM,
         ).forEach { deleteMeta(it) }
     }
 }

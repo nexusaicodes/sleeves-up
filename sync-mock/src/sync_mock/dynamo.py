@@ -4,6 +4,7 @@
     ACCOUNT#<id>   / META       seq, lease, leaseVersion, ttl
     ACCOUNT#<id>   / BATCH#<seq, 10 digits>   record, ttl
     ACCOUNT#<id>   / PUSH#<device>            token, ttl
+    ACCOUNT#<id>   / DEVICE#<device>          name, platform, lastSeenAt, ttl
     TOKEN#<token>  / TOKEN      accountId, deviceId, email, ttl
 
 Every item carries its account's `ttl` (epoch seconds, sign-up plus `days`), so an account expires
@@ -88,7 +89,9 @@ class DynamoStore:
 
     # Store
 
-    def sign_in(self, email: str, device_id: str) -> SignIn:
+    def sign_in(
+        self, email: str, device_id: str, name: str | None = None, platform: str | None = None
+    ) -> SignIn:
         key = email.strip().lower()
         for _ in range(RETRIES):
             entry = self._get(f"EMAIL#{key}", "EMAIL")
@@ -127,6 +130,16 @@ class DynamoStore:
                 "accountId": account_id,
                 "deviceId": device_id,
                 "email": key,
+                "ttl": ttl,
+            }
+        )
+        self.table.put_item(
+            Item={
+                "PK": f"ACCOUNT#{account_id}",
+                "SK": f"DEVICE#{device_id}",
+                "name": name,
+                "platform": platform,
+                "lastSeenAt": self.clock(),
                 "ttl": ttl,
             }
         )
@@ -234,6 +247,36 @@ class DynamoStore:
             }
         )
 
+    def seen(self, caller: Caller) -> None:
+        try:
+            self.table.update_item(
+                Key={"PK": f"ACCOUNT#{caller.account_id}", "SK": f"DEVICE#{caller.device_id}"},
+                UpdateExpression="SET lastSeenAt = :now",
+                ConditionExpression="attribute_exists(PK)",
+                ExpressionAttributeValues={":now": self.clock()},
+            )
+        except ClientError as e:
+            # A device signed in before the device list existed has no item to stamp.
+            if _code(e) != "ConditionalCheckFailedException":
+                raise
+
+    def devices(self, caller: Caller) -> list[dict]:
+        items = self.table.query(
+            KeyConditionExpression=Key("PK").eq(f"ACCOUNT#{caller.account_id}")
+            & Key("SK").begins_with("DEVICE#"),
+            ConsistentRead=True,
+        )["Items"]
+        return [
+            {
+                "deviceId": item["SK"].removeprefix("DEVICE#"),
+                "name": item.get("name"),
+                "platform": item.get("platform"),
+                "lastSeenAt": int(item["lastSeenAt"]),
+            }
+            for item in items
+        ]
+
     def sign_out(self, caller: Caller) -> None:
         self.table.delete_item(Key={"PK": f"TOKEN#{caller.token}", "SK": "TOKEN"})
         self.table.delete_item(Key={"PK": f"ACCOUNT#{caller.account_id}", "SK": f"PUSH#{caller.device_id}"})
+        self.table.delete_item(Key={"PK": f"ACCOUNT#{caller.account_id}", "SK": f"DEVICE#{caller.device_id}"})
