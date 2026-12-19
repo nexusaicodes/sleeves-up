@@ -47,6 +47,8 @@ struct HabitNameField: View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             field
                 .textInputAutocapitalization(.sentences)
+                // Return only puts the keyboard away: the screen's own button saves.
+                .submitLabel(.done)
                 // A fixed name for VoiceOver: the placeholder cycles through the habit examples.
                 .accessibilityLabel(titled ? Text("Habit name") : Text("Name"))
                 .focused($focused)
@@ -193,7 +195,6 @@ struct HabitEditorView: View {
                             placeholder: example.name, problemFor: problemFor
                         )
                     }
-                    .onSubmit(save)
                     if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
                 } header: {
                     // A group's label: Body in ink-muted above the tiles, as Android's `RowGroup`.

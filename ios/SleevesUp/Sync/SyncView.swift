@@ -7,7 +7,8 @@ import SwiftUI
 /// `SyncIntroView` each time; the email and code steps are full-screen pages in the naming step's
 /// rhythm, and the steps after them a list. First run's sign-in (`JoinAccountView`) shows it too, with
 /// no introduction (the naming page's button already said what this is) and no Turn off sync, since
-/// its Back is the way out.
+/// its Back is the way out. While the model works, only the step's actions wait on it: the screen
+/// and the navigation bar's Back stay live.
 struct SyncView: View {
     let model: SyncModel
 
@@ -32,7 +33,6 @@ struct SyncView: View {
         .screenBackground()
         .navigationTitle(Text(String(app: "Sync")))
         .navigationBarTitleDisplayMode(.inline)
-        .disabled(model.busy)
         .task { await model.onAppear() }
     }
 
@@ -101,12 +101,12 @@ struct SyncView: View {
                     Button { Task { await model.submitCode(code) } } label: {
                         Text(String(app: "Sign in")).frame(maxWidth: .infinity)
                     }
-                    .disabled(code.count != 6)
+                    .disabled(code.count != 6 || model.busy)
                 } else {
                     Button { Task { await model.submitEmail(email) } } label: {
                         Text(String(app: "Send code")).frame(maxWidth: .infinity)
                     }
-                    .disabled(!email.contains("@"))
+                    .disabled(!email.contains("@") || model.busy)
                 }
             }
             .buttonStyle(.primary)
@@ -169,7 +169,8 @@ struct SyncView: View {
                 let habits = String(app: "\(preview.newHabits) habits")
                 translated(String(app: "Your account adds \(sessions) and \(habits) to this device. Nothing here is removed."))
             }
-            action("Merge") { await model.confirmMerge() }
+            // Held while the preview is on its way, so the merge follows what it adds when it can say.
+            action("Merge", enabled: !model.loadingPreview) { await model.confirmMerge() }
         default:
             heading("Sync Is On")
             translated(String(app: "Signed in as \(model.progress.email ?? "")."))
@@ -197,13 +198,14 @@ struct SyncView: View {
     ) -> some View {
         Button(String(app: key)) { Task { await run() } }
             .buttonStyle(style)
-            .disabled(!enabled)
+            .disabled(!enabled || model.busy)
     }
 
     /// A primary button whose label is already in the app's language.
     private func translatedAction(_ label: String, _ run: @escaping () async -> Void) -> some View {
         Button { Task { await run() } } label: { Text(verbatim: label) }
             .buttonStyle(.primary)
+            .disabled(model.busy)
     }
 
     static func text(_ problem: SyncModel.Problem) -> String {

@@ -27,6 +27,8 @@ final class SyncModel {
     private(set) var price: String?
     /// On the merge preview: what the account's record adds here.
     private(set) var preview: SyncRunner.Preview?
+    /// The merge preview is on its way; Merge waits for it, and for nothing once it has answered.
+    private(set) var loadingPreview = false
     /// A purchase waiting on approval or a slow payment method.
     private(set) var pending = false
     /// Whether first run is joining an account, kept in `sync.sqlite` across launches.
@@ -51,14 +53,21 @@ final class SyncModel {
         purchases.listen { [weak self] proof in await self?.purchased(elsewhere: proof) }
     }
 
+    /// Reads where setup stands, then loads what the step shows (the price, the merge preview)
+    /// without holding the screen busy: the store or the server may take seconds to answer, and the
+    /// screen and its back button stay live meanwhile. A join that stopped on its download picks it
+    /// up again, busy, as it has no way back.
     func onAppear() async {
-        await step {
-            self.progress = try self.store.progress()
-            self.loaded = true
-            await self.enter(self.progress.step)
-            // A join that stopped on its download picks it up again on return.
-            if self.downloading { try await self.download() }
+        problem = nil
+        do {
+            progress = try store.progress()
+        } catch {
+            problem = .unreachable
+            return
         }
+        loaded = true
+        await enter(progress.step)
+        if downloading { await step { try await self.download() } }
     }
 
     func submitEmail(_ email: String) async {
@@ -249,7 +258,7 @@ final class SyncModel {
         }
     }
 
-    /// Loads what a step shows on arrival.
+    /// Loads what a step shows on arrival. A preview that answers after setup has moved on is dropped.
     private func enter(_ step: SetupStep) async {
         switch step {
         case .email, .purchase:
@@ -258,7 +267,10 @@ final class SyncModel {
             price = await purchases.price()
         case .mergePreview:
             // A first-run join draws no preview: the device has nothing of its own to merge.
-            preview = joining ? nil : await runner.preview()
+            loadingPreview = !joining
+            let fetched = joining ? nil : await runner.preview()
+            loadingPreview = false
+            if progress.step == step { preview = fetched }
         default:
             preview = nil
         }

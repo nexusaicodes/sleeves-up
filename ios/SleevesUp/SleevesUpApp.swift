@@ -134,6 +134,10 @@ struct SleevesUpApp: App {
             .onReceive(NotificationCenter.default.publisher(for: UIContentSizeCategory.didChangeNotification)) { _ in
                 AppChrome.refreshLiveBars()
             }
+            .onAppear { KeyboardDismiss.installOnWindows() }
+            .onReceive(NotificationCenter.default.publisher(for: UIWindow.didBecomeKeyNotification)) { note in
+                if let window = note.object as? UIWindow { KeyboardDismiss.install(on: window) }
+            }
             .task { open() }
             .onOpenURL { url in
                 // Any app can open the scheme; only this install's widget and Live Activity sign it.
