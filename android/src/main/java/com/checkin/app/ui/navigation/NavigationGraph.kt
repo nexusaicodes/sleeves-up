@@ -25,6 +25,7 @@ import com.checkin.app.ui.habits.HabitsViewModel
 import com.checkin.app.ui.history.HistoryScreen
 import com.checkin.app.ui.reports.ReportsScreen
 import com.checkin.app.ui.settings.SettingsScreen
+import com.checkin.app.ui.sync.SyncScreen
 
 @Composable
 internal fun NavigationGraph(
@@ -70,8 +71,14 @@ internal fun NavigationGraph(
                     onOpenLicenses = {
                         navController.navigate(Screen.Licenses.route) { launchSingleTop = true }
                     },
+                    onOpenSync = {
+                        navController.navigate(Screen.Sync.route) { launchSingleTop = true }
+                    },
                 )
             }
+        }
+        composable(Screen.Sync.route) {
+            ConstrainedContent { SyncScreen(innerPadding = innerPadding) }
         }
         composable(Screen.Habits.route) {
             ClosesWhileRunning(navController, runningHabitName)

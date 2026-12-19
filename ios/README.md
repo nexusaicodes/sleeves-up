@@ -15,18 +15,20 @@ each habit's reminder ladder, a first ring at its time and then rings again from
 on, less often while left alone, until a check-in, Skip today or midnight, with Check In, Snooze and Skip today on the reminder, planned ahead, timed, snoozed and
 switched per habit, and replanned by background refresh while the app is not opened; and the open session's Live Activity on the Lock Screen and in the Dynamic Island,
 whose Check Out opens the gate; and the home-screen widget, which opens the gate or the habit
-picker; and Settings, with the Habits link and About (version, what the app collects, the privacy
+picker; and paid sync, against the server every build names (`SYNC_BASE_URL`): its setup flow and the
+lease and check-out route around every gated write, as on Android; and Settings, with the Habits link, the Sync row and About (version, what the app collects, the privacy
 policy, feedback by email and the licences). Every tab re-reads at midnight while the app is open.
 It runs on iPhone in portrait and on iPad in every orientation, where each screen is held to a
 readable width (`readableWidth`, Android's 600) and History puts the day's sessions in a second
 pane when the window is wider than tall; the gate's preview turns with the device. A store whose
 read fails says so on its tab (`readFailed`) and is read again on the next switch or return.
-Both bundles carry a privacy manifest (`PrivacyInfo.xcprivacy`): no tracking, no collected data,
-and the reasons for the defaults and file-timestamp reads.
+Both bundles carry a privacy manifest (`PrivacyInfo.xcprivacy`): no tracking, and the reasons for
+the defaults and file-timestamp reads. The app's declares the two things sync sends in the clear,
+the email address and the purchase; the widget's collects nothing.
 
 - **`Record/`**: the record, a [GRDB](https://github.com/groue/GRDB.swift) SQLite database with the
   Android app's `sessions` and `app_state` tables and `habits` columns (less Android's `channel_id`),
-  and the same SQL. It lives in the app group `group.com.nexusai.sleevesup`'s container
+  and the same SQL (all three databases, table by table: `docs/grdb-architecture.md`). It lives in the app group `group.com.nexusai.sleevesup`'s container
   (`RecordLocation`), where the widget extension can read it; a record an earlier build kept in the
   app's own Application Support is moved there, with its journal, before its first open, and a
   record already in the group is never replaced. `SessionStore` makes every write through the shared `SessionRules`, so a session
@@ -193,6 +195,21 @@ and the reasons for the defaults and file-timestamp reads.
   The Language row opens the app's page in iOS Settings, where iOS keeps the per-app
   language; iOS lists one there only while the device has more than one preferred language, so the
   row shows only then. No rating row until a listing exists.
+- **`Sync/`**: paid sync, Android's `sync/` on iOS (`docs/sync-api.md` is the server contract).
+  `SyncStore` keeps `sync.sqlite`, Android's `sync.db` table for table (the server's last copy of the
+  record, the device id, the cursor and the setup progress), in the app's own container and off
+  backup, and the sign-in token in the Keychain, this device only; a fresh `sync.sqlite`
+  clears it, since the Keychain outlives a deletion. `LocalRecord` reads and writes the record through the shared `SyncRows`,
+  `SyncRunner` runs one round at a time, `SyncSessions` asks the server's lease before a check-in
+  and routes a check-out (`SessionStore.checkIn(asking:)`, `checkOut(closedBy:asking:)`, which
+  `CheckInView` calls), `HTTPSyncAPI` sends the shared `SyncWire` bodies over `URLSession`, and
+  `StorePurchases` sells `sync_lifetime` with StoreKit 2, tied to the account by
+  `appAccountToken`. `SyncModel` runs the shared setup flow for `SyncView`; `AppSync` builds it all
+  against the server the build names, every runner sharing one queue of rounds (`SyncRounds`);
+  `SyncRefusals` says why sync refused a check-in or check-out, as a notification, as on Android. `PushPings` answers the server's ping, a background push
+  with no content, with one round; it asks for a device token only after a round that synced, so a
+  device without sync never registers, and a ping that launches the app in the background syncs
+  through an `AppSync` of its own, replanning as `BackgroundRefresh` does.
 - **`Habits/`**: `habitSwitcher`, the top bar every tab carries, whose sheet lists the active
   habits by name with the shown one checked (a tap shows it and stays on the tab), titled Habits
   with a gear on to Manage habits; the Habits screen, management only (a row opens its editor, New habit adds one,
@@ -201,7 +218,7 @@ and the reasons for the defaults and file-timestamp reads.
   (`ReminderFields`: on or off, iOS only, the time, any minute of the day, and the snooze length, 10 to
   45 minutes) and one bottom row pinned under the form, as Android's: for an existing habit
   Archive at the start, in ink, and Save at the end (Cancel stays in the toolbar). While the
-  habit holds the open session or is the last active one, a tap on Archive archives nothing
+  habit holds the open session, a tap on Archive archives nothing
   and shows the reason just above the row; and the first-run naming step,
   which sets the time too, in one centred row as Android's time button. A time another active habit
   holds is named under the picker and refused at Save; a new habit opens on the nearest free time
@@ -222,7 +239,7 @@ extracts. Reports' line and bar charts mirror under Arabic; the donut and the ma
 
 The app icon (default, dark and tinted), the launch screen (`LaunchBackground` behind
 `LaunchMark`, named by `UILaunchScreen` in `SleevesUpInfo.plist`) and the template `Mark` are
-written by `play-store-assets/generate_icons.py`, the mark's one source of geometry; regenerate
+written by `release-assets/src/release_assets/icons.py`, the mark's one source of geometry; regenerate
 rather than edit them.
 
 ## Building and running the app
@@ -231,11 +248,14 @@ Needs a Mac with Xcode, an iOS simulator runtime (`xcodebuild -downloadPlatform 
 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.48.0 (`brew install xcodegen`; CI pins that
 release by hash). The Xcode project is generated from `project.yml` and is not checked in. GRDB is
 pinned to a revision by `Package.resolved` here, copied into the generated project so Xcode resolves
-nothing else (after a deliberate GRDB bump, copy the new file back):
+nothing else (after a deliberate GRDB bump, copy the new file back). Every build names the sync
+server, and fails without one (`docs/build-and-ci.md`): `Config/write-sync-config.sh` writes it into
+the git-ignored `Config/Sync.xcconfig` once, so Xcode's Run and the commands below need nothing more.
 
 ```bash
 cd ios
-xcodegen generate          # writes SleevesUp.xcodeproj
+Config/write-sync-config.sh https://…   # writes Config/Sync.xcconfig, once
+xcodegen generate                        # writes SleevesUp.xcodeproj
 mkdir -p SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
 cp Package.resolved SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 open SleevesUp.xcodeproj   # then Run, or build and test from the command line:
@@ -257,7 +277,11 @@ habit's reminder settings. `NudgeCatalogTests` reads Android's `NudgeCatalog.kt`
 `strings.xml` from the repository and fails if the iOS copy drifts from them (the reminder's
 action titles and the snooze lengths' plural included), and
 `RecordSchemaParityTests` reads the schema Android's Room exports (`android/schemas/`) and fails if
-the record's tables, columns, defaults or indexes drift from it. `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
+the record's tables, columns, defaults or indexes drift from it, and `sync.sqlite`'s from Android's
+`sync.db`. `SyncDevicesTests` runs two devices on one fake server (a close arriving, the record on
+the server as the codec wrote it, a device that paid while another set up merging into its record, an open session arriving in its own zone, handover, the checking-in device's close
+kept, habit edits, an edit made elsewhere surviving the next device to sync, a second round changing nothing, a joining device's unused seed habit becoming the account's and a join the server cannot answer adopting nothing, a batch that is not a record skipped, two habits archived apart leaving none active, an offline check-in's lease taken later, a revoked token turning sync off, a long history pushed in batches the server takes, turning sync off releasing the lease, paged pulls, sync off until setup
+finishes), `PushPingsTests` a ping's round and the token handed over once, `JoinAccountTests` first run's sign-in from the naming page (the account's habits arriving with no merge preview, the purchase step for an account that has not paid, a failing download held and counted with no way back, a relaunch picking it up again, Back before it signing out, an account with no record leaving the habit to name), `SyncStoreTests` what sync keeps and forgets (the device id outlives a sign-out, no secret does), and `SyncSessionsTests` the lease and the check-out routes (a revoked token letting another device's session close here, a close whose answer was lost not refused, a refusal's notification and the write that takes it away, a check-out closing the session it asked about). `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
 habit when they are owed. Six tests run every time: the welcome tour playing through to the app, Settings showing the licences, the gate offering device unlock with **Not now** writing nothing,
 creating a habit (its snooze length, and a time the seed habit holds refused), switching to it
 from the switcher's sheet and archiving it from its editor, History stepping back a month and showing a
@@ -279,7 +303,7 @@ while sleep 2; do xcrun simctl spawn booted notifyutil -p com.apple.BiometricKit
 `StoreScreenshotTests` walks every screen over a seeded record and saves a PNG of each, for the App
 Store listing and for checking a layout on a device class nobody has to hand (the iPad, in both
 orientations). It skips itself unless its `TEST_RUNNER_STORE_SCREENSHOTS_*` variables are set;
-`app-store-assets/README.md` has the run.
+`release-assets/app-store/README.md` has the run.
 
 The UI tests run against the app's own record on the simulator, so they skip themselves if an
 earlier run left a session open. If the simulator refuses to launch
@@ -346,7 +370,7 @@ binary. The second also runs it, which needs an iOS simulator runtime: install o
 
 The product decisions where iOS can't do what the Android app relies on are in
 [`../docs/ios-decisions.md`](../docs/ios-decisions.md), and stated as rules in
-[`../docs/gotchas-ios.md`](../docs/gotchas-ios.md).
+[`../docs/ios-rules.md`](../docs/ios-rules.md).
 
 CI's required job runs on Linux and builds neither these targets nor the iOS app. An advisory macOS
 job runs the shared iOS tests and this app's unit tests when `shared/`, `ios/` or the Gradle setup

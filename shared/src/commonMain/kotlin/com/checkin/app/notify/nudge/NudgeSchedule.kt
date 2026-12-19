@@ -36,6 +36,13 @@ data class ReminderSlot(val habitUuid: String, val minute: Int)
  * it: a late minute's ladder may ring only once, and on Android, where a first ring can land up to an
  * hour after its trigger, a band shorter than that may close before it rings at all. The habit's own
  * time comes first; a reminder that rings once, or not that day, is the accepted cost.
+ *
+ * **The minute is kept, never rounded**: per AOSP's `AlarmManagerService.maxTriggerTime` a one-off
+ * inexact alarm lands within an hour after its trigger, never early; the standby quotas bound the
+ * re-rings. Copy says "around" the time, and no notification names it.
+ *
+ * **Do not unify this with `SessionRhythm`'s start buckets**: one describes when a session began,
+ * the other decides when to send.
  */
 object NudgeSchedule {
 

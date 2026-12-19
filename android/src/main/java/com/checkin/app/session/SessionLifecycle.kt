@@ -138,7 +138,10 @@ class SessionLifecycle(
      * that noticed, and re-anchoring on every call would push the reminder permanently out of reach
      * of a user who opens the app more often than the interval.
      *
-     * Safe to call on every app open, which is what its callers do (see [SessionWatchdog]).
+     * Safe to call on every app open, which is what its callers do (see [SessionWatchdog]). It
+     * re-arms the instants already stored (`AlarmManager` cannot be asked what is set), leaves the
+     * reminder count alone, re-derives the reminder only once its instant has passed, re-arms the
+     * boundary even when it is past, and drops both alarms when no session is open.
      */
     suspend fun ensureArmed(nowMs: Long): Boolean = lock.withLock {
         val active = repository.getActiveSession() ?: run {
@@ -166,17 +169,47 @@ class SessionLifecycle(
     }
 
     /**
-     * Closes the open session and cancels both alarms in one locked step, so a check-in landing in
+     * Closes [session] at now and cancels both alarms in one locked step, so a check-in landing in
      * between keeps its alarms. Cancels nothing if nothing was closed. Returns the closed row.
+     * A close the sync server already holds goes through [closeSynced] instead.
      */
-    suspend fun close(closedBy: ClosedBy): CheckInSession? = lock.withLock {
-        repository.checkOut(closedBy)?.also {
+    suspend fun close(session: CheckInSession, closedBy: ClosedBy): CheckInSession? = lock.withLock {
+        repository.checkOut(session, closedBy)?.also {
             alarms.cancelAll()
             zones.clear()
         }
     }
 
-    /** Handles a fired reminder alarm. Safe to call in a process with no running service. */
+    /**
+     * Writes a session a synced record holds and this device does not. An open one gets [zone], the
+     * zone it was checked in under on its own device, so its midnight here is that device's; the
+     * caller then starts its timer and alarms ([SessionWatchdog.reviveIfNeeded]). Null when refused
+     * (`CheckInRepository.insertSynced`).
+     */
+    suspend fun adoptSynced(session: CheckInSession, zone: ZoneId): CheckInSession? = lock.withLock {
+        repository.insertSynced(session)?.also { if (it.stoppedAt == null) zones.record(it.id, zone) }
+    }
+
+    /**
+     * Closes the session [uuid] at [atMillis], cancelling both alarms with the write as [close] does:
+     * as a synced record says, or as a check-out the sync server already holds. Returns the closed
+     * row; null when it was absent or already closed.
+     */
+    suspend fun closeSynced(uuid: String, atMillis: Long, closedBy: ClosedBy): CheckInSession? = lock.withLock {
+        repository.closeSynced(uuid, atMillis, closedBy)?.also {
+            alarms.cancelAll()
+            zones.clear()
+        }
+    }
+
+    /**
+     * Handles a fired reminder alarm. Safe to call in a process with no running service.
+     *
+     * The reminder is the coverage the timer notification cannot give: from Android 14 that one
+     * survives Clear all but not a deliberate swipe, and nothing re-posts it, since a swipe beside
+     * a Check Out action is a choice. Only the first reminder alerts. If that proves too quiet, the
+     * lever is the `silent` predicate here, never a shorter interval.
+     */
     suspend fun onReminderFired(): Outcome = lock.withLock {
         repository.getActiveSession() ?: return@withLock stale()
 
@@ -213,6 +246,8 @@ class SessionLifecycle(
      * zone at check-in — the zone the session's own `date_key` names. A session that crossed a zone
      * change in between would otherwise be stamped hours into the future travelling west, or hours
      * short travelling east, and stamping short silently deletes worked hours.
+     *
+     * The cost of a close the calendar fixes: a session started at 23:50 closes ten minutes later.
      */
     suspend fun onDayBoundaryFired(): Outcome = lock.withLock {
         val active = repository.getActiveSession() ?: return@withLock stale()
@@ -232,7 +267,7 @@ class SessionLifecycle(
             nowMs = timeSource.nowMillis(),
         )
 
-        // The only writer of ClosedBy.DAY_BOUNDARY.
+        // The only writer of ClosedBy.DAY_BOUNDARY on this device; a merged record can carry one too.
         repository.checkOutAt(active.id, closeAt, ClosedBy.DAY_BOUNDARY)
             ?: return@withLock Outcome.AlreadyClosed
         alarms.cancelAll()

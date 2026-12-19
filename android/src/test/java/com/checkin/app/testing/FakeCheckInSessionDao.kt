@@ -8,6 +8,7 @@ import com.checkin.app.data.local.Habit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import java.util.UUID
 
 /**
  * In-memory, reactive DAO so ViewModel flows emit on mutation. Scoped exactly as the real queries
@@ -27,8 +28,9 @@ class FakeCheckInSessionDao : CheckInSessionDao {
      * any aggregate, since every summary query filters `stopped_at IS NOT NULL`.
      */
     fun seedOpen(dateKey: String, startedAt: Long = 0L, habitId: Long = Habit.SEED_ID) {
+        val id = nextId++
         store.value = store.value +
-            CheckInSession(id = nextId++, startedAt = startedAt, dateKey = dateKey, habitId = habitId)
+            CheckInSession(id = id, startedAt = startedAt, dateKey = dateKey, habitId = habitId, uuid = seededUuid(id))
     }
 
     fun seedCompleted(
@@ -38,18 +40,22 @@ class FakeCheckInSessionDao : CheckInSessionDao {
         closedBy: ClosedBy = ClosedBy.IN_APP,
         habitId: Long = Habit.SEED_ID,
     ) {
+        val id = nextId++
         store.value = store.value + CheckInSession(
-            id = nextId++,
+            id = id,
             startedAt = startedAt,
             stoppedAt = startedAt + durationMs,
             duration = durationMs,
             dateKey = dateKey,
             closedBy = closedBy,
             habitId = habitId,
+            uuid = seededUuid(id),
         )
     }
 
+    /** As the unique index on `sessions.uuid`: a second row with a uuid already stored is refused. */
     override suspend fun insertSession(session: CheckInSession): Long {
+        check(store.value.none { it.uuid == session.uuid }) { "UNIQUE constraint failed: sessions.uuid" }
         val stored = session.copy(id = nextId++)
         store.value = store.value + stored
         return stored.id
@@ -64,8 +70,24 @@ class FakeCheckInSessionDao : CheckInSessionDao {
 
     override suspend fun getActiveSession(): CheckInSession? = store.value.firstOrNull { it.stoppedAt == null }
 
-    override suspend fun hasUserCheckOut(): Boolean =
-        store.value.any { it.stoppedAt != null && it.closedBy != ClosedBy.DAY_BOUNDARY }
+    override suspend fun allSessions(): List<CheckInSession> = store.value.sortedWith(
+        compareBy({
+            it.startedAt
+        }, { it.id }),
+    )
+
+    override suspend fun byUuid(uuid: String): CheckInSession? = store.value.firstOrNull { it.uuid == uuid }
+
+    override suspend fun restampClose(id: Long, stoppedAt: Long, duration: Long, closedBy: ClosedBy): Int {
+        val closed = store.value.firstOrNull { it.id == id && it.stoppedAt != null } ?: return 0
+        val restamped = closed.copy(stoppedAt = stoppedAt, duration = duration, closedBy = closedBy)
+        store.value = store.value.map { if (it.id == id) restamped else it }
+        return 1
+    }
+
+    override suspend fun hasUserCheckOut(): Boolean = store.value.any {
+        it.stoppedAt != null && it.closedBy != ClosedBy.DAY_BOUNDARY && it.closedBy != ClosedBy.HANDOVER
+    }
 
     override fun getActiveSessionFlow(): Flow<CheckInSession?> =
         store.map { list -> list.firstOrNull { it.stoppedAt == null } }
@@ -119,7 +141,11 @@ class FakeCheckInSessionDao : CheckInSessionDao {
                 timerNotificationCheckOuts = list.count { it.closedBy == ClosedBy.TIMER_NOTIFICATION },
                 reminderNotificationCheckOuts = list.count { it.closedBy == ClosedBy.REMINDER_NOTIFICATION },
                 widgetCheckOuts = list.count { it.closedBy == ClosedBy.WIDGET },
+                handoverCheckOuts = list.count { it.closedBy == ClosedBy.HANDOVER },
             )
         }
         .sortedBy { it.dateKey }
+
+    /** A seeded row's uuid: well formed, distinct per row, and never one `UUID.randomUUID` mints. */
+    private fun seededUuid(id: Long): String = UUID(0L, id).toString()
 }

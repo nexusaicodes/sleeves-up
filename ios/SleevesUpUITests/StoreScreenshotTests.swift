@@ -2,7 +2,7 @@ import XCTest
 
 /// Walks every screen over a seeded record and saves a screenshot of each, for the App Store listing
 /// and for checking a layout on a device class nobody has to hand. Runs only when asked, over the
-/// record `play-store-assets/seed_demo_data.py` writes (see `app-store-assets/README.md`):
+/// record `release-assets` `seed-demo` writes (see `release-assets/app-store/README.md`):
 ///
 /// - `TEST_RUNNER_STORE_SCREENSHOTS_DIR`: where the PNGs go, named `<orientation>-NN-<screen>.png`.
 /// - `TEST_RUNNER_STORE_SCREENSHOTS_DAY`: the History day to select, a `yyyy-MM-dd` in the summary month.
@@ -89,7 +89,7 @@ final class StoreScreenshotTests: XCTestCase {
         sleep(1)
         save(app, "08-settings")
         // Locked while a session is open; seeded with none, it opens the Habits screen.
-        let habits = app.buttons.element(matching: NSPredicate(format: "label BEGINSWITH %@", arabic ? "العادات" : "Habits"))
+        let habits = app.buttons.element(matching: NSPredicate(format: "label BEGINSWITH %@", arabic ? "إدارة العادات" : "Manage habits"))
         if habits.isEnabled {
             habits.tap()
             sleep(1)

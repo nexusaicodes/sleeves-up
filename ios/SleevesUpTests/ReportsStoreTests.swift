@@ -135,11 +135,11 @@ final class ReportsStoreTests: XCTestCase {
             return XCTFail("a window with a completed day writes a file")
         }
         XCTAssertEqual(url.lastPathComponent, "checkin_gym_2026-06-10_2026-06-14.csv", "today is still in progress")
-        let zeros = ",,,0.00,0,0,0,0,0,0\n"
+        let zeros = ",,,0.00,0,0,0,0,0,0,0\n"
         XCTAssertEqual(
             try String(contentsOf: url, encoding: .utf8),
             CsvFormatKt.csvHeader()
-                + "2026-06-10,09:00 AM,10:00 AM,1.00,1,0,1,0,0,0\n"
+                + "2026-06-10,09:00 AM,10:00 AM,1.00,1,0,1,0,0,0,0\n"
                 + "2026-06-11" + zeros + "2026-06-12" + zeros + "2026-06-13" + zeros + "2026-06-14" + zeros
         )
     }

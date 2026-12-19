@@ -1,0 +1,48 @@
+package com.checkin.app.sync
+
+/**
+ * The sync server as this app sees it. [HttpSyncApi] is the one implementation; tests stand up a
+ * fake. Every call answers with an [ApiResult] and never throws: a device that cannot reach the
+ * server keeps working on its own record.
+ */
+interface SyncApi {
+    suspend fun sendCode(email: String): ApiResult<Unit>
+
+    suspend fun signIn(email: String, code: String, deviceId: String): ApiResult<SyncWire.SignInReply>
+
+    /** Hands a store purchase to the server, which verifies it with the store; true when entitled. */
+    suspend fun verifyPurchase(token: String, productId: String, purchaseToken: String): ApiResult<Boolean>
+
+    /** Whether the account holds the purchase: "Restore purchase". */
+    suspend fun entitlement(token: String): ApiResult<Boolean>
+
+    suspend fun pull(token: String, after: Long): ApiResult<SyncWire.BatchesReply>
+
+    /** Stores one batch, [record] as [SyncCodec.encode] wrote it; answers its sequence number. */
+    suspend fun push(token: String, record: String): ApiResult<Long>
+
+    suspend fun acquireLease(token: String, lease: SessionLease, replacing: String?): ApiResult<SyncWire.LeaseReply>
+
+    suspend fun releaseLease(token: String, sessionUuid: String): ApiResult<Unit>
+
+    suspend fun signOut(token: String): ApiResult<Unit>
+}
+
+sealed interface ApiResult<out T> {
+    data class Ok<T>(val value: T) : ApiResult<T>
+
+    /** No answer: no network, a timeout, or a server fault. Worth trying again later. */
+    data object Unreachable : ApiResult<Nothing>
+
+    /** The server answered no, with one of `docs/sync-api.md`'s error codes. */
+    data class Refused(val error: String) : ApiResult<Nothing>
+}
+
+/** The error codes this app acts on; any other is shown as a general failure. */
+object ApiErrors {
+    const val BAD_CODE = "bad_code"
+    const val CODE_EXPIRED = "code_expired"
+    const val SIGNED_OUT = "signed_out"
+    const val NOT_ENTITLED = "not_entitled"
+    const val PURCHASE_INVALID = "purchase_invalid"
+}

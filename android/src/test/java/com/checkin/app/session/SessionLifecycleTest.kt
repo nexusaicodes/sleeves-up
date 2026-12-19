@@ -461,7 +461,7 @@ class SessionLifecycleTest {
         val session = repository.open()
         runner().arm(now)
 
-        runner().close(ClosedBy.IN_APP)
+        runner().close(session, ClosedBy.IN_APP)
 
         assertEquals(null, zones.zoneOf(session.id))
     }
@@ -511,21 +511,23 @@ class SessionLifecycleTest {
 
     @Test
     fun `close writes the row and cancels both alarms`() = runTest {
-        repository.open()
+        val session = repository.open()
         runner().arm(now)
         val cancelsBefore = alarms.cancelCount
 
-        val closed = runner().close(ClosedBy.IN_APP)
+        val closed = runner().close(session, ClosedBy.IN_APP)
 
         assertEquals(ClosedBy.IN_APP, closed!!.closedBy)
         assertEquals(cancelsBefore + 1, alarms.cancelCount)
     }
 
     @Test
-    fun `a close with nothing open cancels nothing`() = runTest {
+    fun `a close of a session already closed cancels nothing`() = runTest {
+        val session = repository.open()
+        runner().close(session, ClosedBy.IN_APP)
         val cancelsBefore = alarms.cancelCount
 
-        assertNull(runner().close(ClosedBy.IN_APP))
+        assertNull(runner().close(session, ClosedBy.IN_APP))
         assertEquals(cancelsBefore, alarms.cancelCount)
     }
 }

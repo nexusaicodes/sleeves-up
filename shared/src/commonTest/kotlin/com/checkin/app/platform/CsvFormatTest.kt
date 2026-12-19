@@ -22,17 +22,17 @@ class CsvFormatTest {
         assertEquals(
             "Date,First Check In,Last Check Out,Total Hours,Session Count,Day Boundary Check Outs," +
                 "In App Check Outs,Timer Notification Check Outs,Reminder Notification Check Outs," +
-                "Widget Check Outs\n",
+                "Widget Check Outs,Handover Check Outs\n",
             csvHeader(),
         )
     }
 
     @Test
-    fun `each ending gets its own appended count and the five sum to the session count`() {
+    fun `each ending gets its own appended count and the six sum to the session count`() {
         val summary = DailyAggregate(
             dateKey = "2026-06-15",
             totalDurationMs = 2 * 3_600_000L,
-            sessionCount = 4,
+            sessionCount = 5,
             firstCheckIn = 0L,
             lastCheckOut = 0L,
             dayBoundaryCheckOuts = 1,
@@ -40,25 +40,27 @@ class CsvFormatTest {
             timerNotificationCheckOuts = 1,
             reminderNotificationCheckOuts = 0,
             widgetCheckOuts = 1,
+            handoverCheckOuts = 1,
         )
 
         val fields = csvRow("2026-06-15", summary, utc).trimEnd('\n').split(",")
 
-        assertEquals(10, fields.size)
+        assertEquals(11, fields.size)
         assertEquals("2026-06-15", fields[0])
         assertEquals("2.00", fields[3])
-        assertEquals("4", fields[4])
-        // A day worked in four blocks — one closed from the screen, one from the timer
-        // notification, one from the widget, one by midnight. The columns count sessions, not
-        // days, and say nothing about the day itself.
+        assertEquals("5", fields[4])
+        // A day worked in five blocks — one closed from the screen, one from the timer
+        // notification, one from the widget, one by midnight, one handed over to another device.
+        // The columns count sessions, not days, and say nothing about the day itself.
         assertEquals("1", fields[5])
         assertEquals("1", fields[6])
         assertEquals("1", fields[7])
         assertEquals("0", fields[8])
         assertEquals("1", fields[9])
-        // The five endings account for every completed session, since only completed sessions
+        assertEquals("1", fields[10])
+        // The six endings account for every completed session, since only completed sessions
         // aggregate and each carries exactly one.
-        assertEquals(fields[4].toInt(), (5..9).sumOf { fields[it].toInt() })
+        assertEquals(fields[4].toInt(), (5..10).sumOf { fields[it].toInt() })
     }
 
     /** A gap-filled day states zeros rather than blanks, every ending column included. */
@@ -66,9 +68,9 @@ class CsvFormatTest {
     fun `a day with no sessions writes zeros in every count`() {
         val fields = csvRow("2026-06-16", null, utc).trimEnd('\n').split(",")
 
-        assertEquals(10, fields.size)
+        assertEquals(11, fields.size)
         assertEquals("0.00", fields[3])
-        (4..9).forEach { assertEquals("0", fields[it]) }
+        (4..10).forEach { assertEquals("0", fields[it]) }
     }
 
     /** The habit names the file, reduced so no name can put a separator or a rejected character in it. */
@@ -89,7 +91,7 @@ class CsvFormatTest {
     }
 
     private fun clocks(firstCheckIn: Long, lastCheckOut: Long, zone: TimeZone): List<String> {
-        val summary = DailyAggregate("2026-06-15", 3_600_000L, 1, firstCheckIn, lastCheckOut, 0, 1, 0, 0, 0)
+        val summary = DailyAggregate("2026-06-15", 3_600_000L, 1, firstCheckIn, lastCheckOut, 0, 1, 0, 0, 0, 0)
         return csvRow("2026-06-15", summary, zone).split(",").subList(1, 3)
     }
 
@@ -111,7 +113,7 @@ class CsvFormatTest {
     }
 
     private fun hours(durationMs: Long): String {
-        val summary = DailyAggregate("2026-06-15", durationMs, 1, 0L, 0L, 0, 1, 0, 0, 0)
+        val summary = DailyAggregate("2026-06-15", durationMs, 1, 0L, 0L, 0, 1, 0, 0, 0, 0)
         return csvRow("2026-06-15", summary, utc).split(",")[3]
     }
 
@@ -160,6 +162,7 @@ class CsvFormatTest {
             timerNotificationCheckOuts = 0,
             reminderNotificationCheckOuts = 0,
             widgetCheckOuts = 0,
+            handoverCheckOuts = 0,
         )
 
         val lines = csvLines("2026-06-29", "2026-07-01", mapOf(worked.dateKey to worked), utc).toList()

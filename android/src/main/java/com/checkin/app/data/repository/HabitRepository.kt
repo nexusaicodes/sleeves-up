@@ -77,13 +77,24 @@ class HabitRepository(
     fun selectedHabitFlow(
         activeSession: Flow<CheckInSession?> = sessionDao.getActiveSessionFlow(),
         activeHabits: Flow<List<Habit>> = habitDao.activeHabitsFlow(),
-    ): Flow<Habit> = combine(
+    ): Flow<Habit> = selectionFlow(activeSession, activeHabits).filterNotNull().distinctUntilChanged()
+
+    /**
+     * [selectedHabitFlow] with the empty case kept: null while no habit is active, when first run owes
+     * the setup page. **A flow that must emit with no habit active reads this one**, since
+     * [selectedHabitFlow] stays silent then; the habits state that ranks first run is built on it, and
+     * on the filtered flow it would never leave loading. `distinctUntilChanged` for the same reason.
+     */
+    fun selectionFlow(
+        activeSession: Flow<CheckInSession?> = sessionDao.getActiveSessionFlow(),
+        activeHabits: Flow<List<Habit>> = habitDao.activeHabitsFlow(),
+    ): Flow<Habit?> = combine(
         appStateDao.selectedHabitIdFlow(),
         activeSession,
         activeHabits,
     ) { stored, active, habits ->
         HabitRules.effectiveSelection(stored, active?.habitId, habits)
-    }.filterNotNull().distinctUntilChanged()
+    }.distinctUntilChanged()
 
     /** [selectedHabitFlow]'s id alone — what a screen's queries rebuild on. */
     fun selectedHabitIdFlow(): Flow<Long> = selectedHabitFlow().map { it.id }.distinctUntilChanged()
@@ -101,10 +112,12 @@ class HabitRepository(
 
     /**
      * Creates a habit. Its reminder time and snooze length are the caller's to store, against the
-     * returned uuid.
+     * returned uuid. It becomes the selection when the stored one names no active habit
+     * ([HabitWrites.takesSelection]).
      */
     suspend fun create(name: String): HabitEdit {
-        HabitRules.nameProblem(name, habitDao.activeHabits())?.let { return HabitEdit.Rejected(it) }
+        val active = habitDao.activeHabits()
+        HabitRules.nameProblem(name, active)?.let { return HabitEdit.Rejected(it) }
         val uuid = newUuid()
         val habit = Habit(
             uuid = uuid,
@@ -112,7 +125,9 @@ class HabitRepository(
             createdAt = timeSource.nowMillis(),
             channelId = Habit.CHANNEL_PREFIX + uuid,
         )
-        return HabitEdit.Saved(habit.copy(id = habitDao.insert(habit)))
+        val saved = habit.copy(id = habitDao.insert(habit))
+        takeSelectionIfStale(saved.id, active)
+        return HabitEdit.Saved(saved)
     }
 
     suspend fun rename(habitId: Long, name: String): HabitEdit {
@@ -126,12 +141,12 @@ class HabitRepository(
     /**
      * Puts [habitId] away. Its sessions stay exactly as they are — archiving hides a record, it never
      * removes one — and its reminders stop because the nudge layer reads active habits only and its
-     * channel is deleted. Moves the selection off it, so the stored choice never names a habit the
-     * switcher does not list.
+     * channel is deleted. Moves the selection off it to another active habit when there is one. The
+     * last active habit may be archived too, which leaves none and owes first run's setup page.
      */
     suspend fun archive(habitId: Long): ArchiveResult {
+        HabitWrites.archiveRefusal(habitId, sessionDao.getActiveSession()?.habitId)?.let { return it }
         val active = habitDao.activeHabits()
-        HabitWrites.archiveRefusal(habitId, sessionDao.getActiveSession()?.habitId, active)?.let { return it }
         habitDao.setArchived(habitId, true)
         HabitWrites.selectionAfterArchive(habitId, appStateDao.selectedHabitId(), active)
             ?.let { appStateDao.put(AppState(selectedHabitId = it)) }
@@ -140,12 +155,22 @@ class HabitRepository(
 
     /**
      * Brings [habitId] back into the switcher, under the uniqueness rule an active habit is held to:
-     * a name another active habit has since taken is refused rather than duplicated.
+     * a name another active habit has since taken is refused rather than duplicated. Like [create],
+     * it takes the selection when the stored one names no active habit.
      */
     suspend fun restore(habitId: Long): HabitEdit {
         val habit = habitDao.byId(habitId) ?: return HabitEdit.Missing
-        HabitWrites.restoreProblem(habit, habitDao.activeHabits())?.let { return HabitEdit.Rejected(it) }
+        val active = habitDao.activeHabits()
+        HabitWrites.restoreProblem(habit, active)?.let { return HabitEdit.Rejected(it) }
         habitDao.setArchived(habitId, false)
+        takeSelectionIfStale(habitId, active)
         return HabitEdit.Saved(habit.copy(archived = false))
+    }
+
+    /** Stores [habitId] as the selection when, before it became active, the stored one named none of [active]. */
+    private suspend fun takeSelectionIfStale(habitId: Long, active: List<Habit>) {
+        if (HabitWrites.takesSelection(appStateDao.selectedHabitId(), active)) {
+            appStateDao.put(AppState(selectedHabitId = habitId))
+        }
     }
 }

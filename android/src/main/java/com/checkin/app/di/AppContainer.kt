@@ -2,7 +2,11 @@ package com.checkin.app.di
 
 import android.content.Context
 import android.os.Build
+import com.checkin.app.BuildConfig
 import com.checkin.app.data.local.AppDatabase
+import com.checkin.app.data.local.CheckInSession
+import com.checkin.app.data.local.ClosedBy
+import com.checkin.app.data.local.Habit
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitRepository
 import com.checkin.app.notify.AndroidHabitChannels
@@ -41,9 +45,23 @@ import com.checkin.app.session.SessionActions
 import com.checkin.app.session.SessionAlarms
 import com.checkin.app.session.SessionLifecycle
 import com.checkin.app.session.SessionWatchdog
+import com.checkin.app.session.SessionZones
+import com.checkin.app.sync.HttpSyncApi
+import com.checkin.app.sync.KeystoreSecretBox
+import com.checkin.app.sync.LocalRecord
+import com.checkin.app.sync.PlayPurchases
+import com.checkin.app.sync.PurchaseSettler
+import com.checkin.app.sync.SyncApi
+import com.checkin.app.sync.SyncDatabase
+import com.checkin.app.sync.SyncPurchases
+import com.checkin.app.sync.SyncRefusals
+import com.checkin.app.sync.SyncRunner
+import com.checkin.app.sync.SyncSessions
+import com.checkin.app.sync.SyncStore
 import com.checkin.app.time.SystemTimeSource
 import com.checkin.app.time.TimeSource
 import com.checkin.app.ui.checkin.raiseCheckOutCelebration
+import com.checkin.app.util.MILLIS_PER_SECOND
 import com.checkin.app.widget.AndroidHomeWidgets
 import com.checkin.app.widget.HomeWidgets
 import com.checkin.app.widget.WidgetFace
@@ -54,6 +72,17 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.ZoneId
+
+/**
+ * How long a reminder pass waits on sync before it rings from what is here.
+ *
+ * An allow-while-idle alarm's broadcast gets ten seconds of exemption from Doze's network block
+ * (`AlarmManagerService`'s allow-while-idle allowlist, read in the API 31-36 sources), which is
+ * what lets the sync reach the server from idle; this cap keeps it inside that window.
+ */
+private const val SYNC_BEFORE_PASS_MS = 5 * MILLIS_PER_SECOND
 
 /**
  * Minimal manual DI: the single place that builds the repositories, the side-effect seams
@@ -122,6 +151,17 @@ interface AppContainer {
 
     // The gated check-in and check-out, shared by the Check-In screen and the root gate.
     val sessionActions: SessionActions
+
+    // Paid sync, against the server this build names (BuildConfig.SYNC_BASE_URL). Until the user
+    // finishes setup, nothing here reaches the network.
+    val syncApi: SyncApi
+    val syncStore: SyncStore
+    val syncRunner: SyncRunner
+    val syncSessions: SyncSessions
+    val syncPurchases: SyncPurchases
+
+    /** Verifies and acknowledges a paid purchase nobody waited on, before Play refunds it. */
+    val purchaseSettler: PurchaseSettler
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -218,6 +258,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
             scope = applicationScope,
             // Held only while a post would be refused for a permission never asked; below API 33, never.
             firstRunPending = { !prompts.hasAskedNotifications() && !appContext.holdsNotificationPermission() },
+            // Another device's check-in, pulled before the pass decides; a no-op until setup finishes.
+            catchUp = { withTimeoutOrNull(SYNC_BEFORE_PASS_MS) { syncRunner.sync() } },
         )
     }
 
@@ -234,7 +276,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             notifier = notifier,
             strings = AndroidStringResolver(appContext),
             alarms = sessionAlarms,
-            zones = AndroidSessionZones(appContext),
+            zones = sessionZones,
             timeSource = timeSource,
         )
     }
@@ -250,7 +292,64 @@ class DefaultAppContainer(context: Context) : AppContainer {
             onCheckedOut = { closed ->
                 raiseCheckOutCelebration(checkInRepository, habitRepository, closed, timeSource.nowMillis())
             },
+            sync = syncSessions,
         )
+    }
+
+    private val sessionZones: SessionZones by lazy { AndroidSessionZones(appContext) }
+
+    override val syncApi: SyncApi by lazy { HttpSyncApi(BuildConfig.SYNC_BASE_URL) }
+
+    override val syncStore: SyncStore by lazy {
+        SyncStore(SyncDatabase.getDatabase(appContext).syncDao(), KeystoreSecretBox())
+    }
+
+    override val syncRunner: SyncRunner by lazy {
+        val db = AppDatabase.getDatabase(appContext)
+        val local = LocalRecord(
+            sessions = checkInRepository,
+            habits = db.habitDao(),
+            reminders = reminderSettings,
+            zones = sessionZones,
+            writes = object : LocalRecord.SessionWrites {
+                override suspend fun adopt(session: CheckInSession, zone: ZoneId) =
+                    sessionLifecycle.adoptSynced(session, zone)
+
+                override suspend fun close(uuid: String, atMillis: Long, closedBy: ClosedBy) =
+                    sessionLifecycle.closeSynced(uuid, atMillis, closedBy)
+            },
+            zone = timeSource::zone,
+            nowMs = timeSource::nowMillis,
+        )
+        SyncRunner(syncApi, syncStore, local) { applied -> afterSyncApplied(applied, db) }
+    }
+
+    /** What a merge written here sets moving: the timer and alarms, then reminders. */
+    private suspend fun afterSyncApplied(applied: LocalRecord.Applied, db: AppDatabase) {
+        if (applied.closed) serviceController.stop()
+        if (applied.opened) sessionWatchdog.reviveIfNeeded()
+        if (applied.habitsChanged) {
+            reminderSettings.resolveClashes(Habit.inSharedOrder(db.habitDao().activeHabits()).map { it.uuid })
+        }
+        if (applied.opened || applied.closed || applied.habitsChanged) nudges.launchRearm()
+    }
+
+    override val syncSessions: SyncSessions by lazy {
+        SyncSessions(
+            api = syncApi,
+            store = syncStore,
+            runner = syncRunner,
+            repository = checkInRepository,
+            timeSource = timeSource,
+            refusals = SyncRefusals(notifier, AndroidStringResolver(appContext)),
+            scope = applicationScope,
+        )
+    }
+
+    override val syncPurchases: SyncPurchases by lazy { PlayPurchases(appContext) }
+
+    override val purchaseSettler: PurchaseSettler by lazy {
+        PurchaseSettler(syncApi, syncStore, syncPurchases, applicationScope)
     }
 
     override val sessionWatchdog: SessionWatchdog by lazy {

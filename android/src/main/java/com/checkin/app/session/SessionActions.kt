@@ -22,7 +22,15 @@ import kotlinx.coroutines.launch
  * Both writes end by re-arming habit reminders: a check-in ends that habit's ladder and holds every
  * other habit's re-rings, and a check-out releases them, so the alarm is moved off a wake it no
  * longer needs and onto the one it now does.
+ *
+ * A check-in's re-arm also clears the reminder of every habit checked into today, since a pass that
+ * read the day before the row was written can post its ring after the retire. The check-out's
+ * re-arm runs before the celebration, so a celebration that throws cannot keep the hold; an
+ * unneeded wake would spend a standby-quota slot a real ring may need. Neither re-arm runs inside
+ * `SessionLifecycle`'s lock.
  */
+// Each parameter is its own seam, stood up separately by the tests.
+@Suppress("LongParameterList")
 class SessionActions(
     private val repository: CheckInRepository,
     private val serviceController: ServiceController,
@@ -33,6 +41,8 @@ class SessionActions(
     private val scope: CoroutineScope,
     /** Called with the row a person closed, for the celebration. */
     private val onCheckedOut: suspend (CheckInSession) -> Unit,
+    /** Asked before each write; until sync's setup finishes it answers yes at once. */
+    private val sync: SessionSync,
 ) {
 
     /** Starts a session for [habitId] in the background; see [open]. */
@@ -53,7 +63,7 @@ class SessionActions(
      * is left alone: re-arming would reset its reminder count.
      */
     suspend fun open(habitId: Long): CheckInResult {
-        val result = repository.checkIn(habitId)
+        val result = write(habitId)
         if (result !is CheckInResult.Opened) return result
         val session = result.session
         serviceController.startTimer(session.id, session.startedAt)
@@ -67,10 +77,25 @@ class SessionActions(
         return result
     }
 
+    /** The check-in's write, asking sync first unless a session is already open here (then refused below). */
+    private suspend fun write(habitId: Long): CheckInResult {
+        if (repository.getActiveSession() != null) return repository.checkIn(habitId)
+        val uuid = sync.beforeCheckIn() ?: return CheckInResult.OpenElsewhere
+        return repository.checkIn(habitId, uuid).also { sync.afterCheckIn(uuid, opened = it is CheckInResult.Opened) }
+    }
+
     /** Closes the open session and returns it; null when nothing was open or another closer won. */
     suspend fun close(closedBy: ClosedBy): CheckInSession? {
-        // The runner cancels the alarms with the write; `stop()` is a no-op on a dead service.
-        val closed = lifecycle.close(closedBy) ?: return null
+        val open = repository.getActiveSession() ?: return null
+        // The runner cancels the alarms with the write; `stop()` is a no-op on a dead service. Both
+        // writes close `open` itself: a round while sync is asked may have closed it and adopted
+        // another device's session, which this check-out must not touch.
+        val closed = when (val permit = sync.beforeCheckOut(open, closedBy)) {
+            SessionSync.CheckOutPermit.Now -> lifecycle.close(open, closedBy)
+            is SessionSync.CheckOutPermit.At -> lifecycle.closeSynced(open.uuid, permit.atMillis, closedBy)
+            SessionSync.CheckOutPermit.Refused -> null
+        } ?: return null
+        sync.afterCheckOut(closed)
         serviceController.stop()
         // Releases the hold this session put on other habits' re-rings. Before the celebration, which
         // can throw, so a failed celebration cannot leave the hold in place.

@@ -7,10 +7,11 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * **Every query that reads a record is scoped to one habit, except the open-session ones,
- * [getSessionsOnDay] and [hasUserCheckOut].** There is one open session across all habits — the
- * switcher locks while it runs — and that rule is a single query only while [getActiveSession] stays
- * unscoped. [getSessionsOnDay] schedules habit reminders and [hasUserCheckOut] times the widget page;
- * neither is displayed. Everything else takes a
+ * [getSessionsOnDay], [hasUserCheckOut] and sync's [allSessions] and [byUuid].** There is one open
+ * session across all habits — the switcher locks while it runs — and that rule is a single query only
+ * while [getActiveSession] stays unscoped. [getSessionsOnDay] schedules habit reminders,
+ * [hasUserCheckOut] times the widget page, and sync sends the whole record between the user's own
+ * devices; none is displayed. Everything else takes a
  * `habitId`, because a habit's record is read alone: nothing in the app compares or pools two of them.
  */
 @Dao
@@ -31,13 +32,34 @@ interface CheckInSessionDao {
     @Query("SELECT * FROM sessions WHERE stopped_at IS NULL LIMIT 1")
     suspend fun getActiveSession(): CheckInSession?
 
+    /** Every session of every habit, oldest first: the record sync sends. */
+    @Query("SELECT * FROM sessions ORDER BY started_at ASC, id ASC")
+    suspend fun allSessions(): List<CheckInSession>
+
+    @Query("SELECT * FROM sessions WHERE uuid = :uuid LIMIT 1")
+    suspend fun byUuid(uuid: String): CheckInSession?
+
+    /**
+     * Moves a closed session's close to the one a synced record settled on; returns the rows
+     * changed, 0 when [id] is open or absent. The one write to a closed row: two devices closed the
+     * session apart, and every device keeps the close that won.
+     */
+    @Query(
+        "UPDATE sessions SET stopped_at = :stoppedAt, duration = :duration, closed_by = :closedBy " +
+            "WHERE id = :id AND stopped_at IS NOT NULL",
+    )
+    suspend fun restampClose(id: Long, stoppedAt: Long, duration: Long, closedBy: ClosedBy): Int
+
     /**
      * Whether any habit holds a session the user checked out of, rather than one the day boundary
-     * closed. Unscoped and never displayed: it times the one-time widget page. The literal is
-     * `ClosedBy.DAY_BOUNDARY`'s frozen stored value, and `IS NOT` counts a closed row from before
-     * the column existed, whose value is null.
+     * or a handover closed. Unscoped and never displayed: it times the one-time widget page. The
+     * literals are `ClosedBy.DAY_BOUNDARY`'s and `ClosedBy.HANDOVER`'s frozen stored values, and
+     * `IS NOT` counts a closed row from before the column existed, whose value is null.
      */
-    @Query("SELECT EXISTS(SELECT 1 FROM sessions WHERE stopped_at IS NOT NULL AND closed_by IS NOT 'day_boundary')")
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM sessions WHERE stopped_at IS NOT NULL " +
+            "AND closed_by IS NOT 'day_boundary' AND closed_by IS NOT 'handover')",
+    )
     suspend fun hasUserCheckOut(): Boolean
 
     @Query("SELECT * FROM sessions WHERE stopped_at IS NULL LIMIT 1")
@@ -88,7 +110,8 @@ interface CheckInSessionDao {
                    AS timerNotificationCheckOuts,
                COALESCE(SUM(CASE WHEN closed_by = 'reminder_notification' THEN 1 ELSE 0 END), 0)
                    AS reminderNotificationCheckOuts,
-               COALESCE(SUM(CASE WHEN closed_by = 'widget' THEN 1 ELSE 0 END), 0) AS widgetCheckOuts
+               COALESCE(SUM(CASE WHEN closed_by = 'widget' THEN 1 ELSE 0 END), 0) AS widgetCheckOuts,
+               COALESCE(SUM(CASE WHEN closed_by = 'handover' THEN 1 ELSE 0 END), 0) AS handoverCheckOuts
         FROM sessions
         WHERE habit_id = :habitId
           AND date_key BETWEEN :startDate AND :endDate
@@ -112,7 +135,8 @@ interface CheckInSessionDao {
                    AS timerNotificationCheckOuts,
                COALESCE(SUM(CASE WHEN closed_by = 'reminder_notification' THEN 1 ELSE 0 END), 0)
                    AS reminderNotificationCheckOuts,
-               COALESCE(SUM(CASE WHEN closed_by = 'widget' THEN 1 ELSE 0 END), 0) AS widgetCheckOuts
+               COALESCE(SUM(CASE WHEN closed_by = 'widget' THEN 1 ELSE 0 END), 0) AS widgetCheckOuts,
+               COALESCE(SUM(CASE WHEN closed_by = 'handover' THEN 1 ELSE 0 END), 0) AS handoverCheckOuts
         FROM sessions
         WHERE habit_id = :habitId
           AND date_key BETWEEN :startDate AND :endDate

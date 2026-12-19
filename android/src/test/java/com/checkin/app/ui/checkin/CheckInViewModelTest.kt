@@ -14,6 +14,7 @@ import com.checkin.app.testing.FakeNotifier
 import com.checkin.app.testing.FakePostedNudges
 import com.checkin.app.testing.FakeServiceController
 import com.checkin.app.testing.FakeSessionAlarms
+import com.checkin.app.testing.FakeSessionSync
 import com.checkin.app.testing.FakeSessionZones
 import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.MainDispatcherRule
@@ -72,6 +73,7 @@ class CheckInViewModelTest {
             rearmHabitReminders = onRearm,
             scope = CoroutineScope(Dispatchers.Main),
             onCheckedOut = { raiseCheckOutCelebration(repo, habits, it, time.nowMillis()) },
+            sync = FakeSessionSync(),
         )
         return CheckInViewModel(repo, habits, time, actions)
     }

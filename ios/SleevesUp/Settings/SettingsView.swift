@@ -9,10 +9,12 @@ import UserNotifications
 /// until then), and reads Off while they are refused. The language row opens the app's page in iOS
 /// Settings, where iOS keeps the per-app language; iOS lists a language there only while the device
 /// has more than one preferred language, so the row shows only then. No rating row (no App Store
-/// listing).
+/// listing). The Sync row shows whenever sync could be opened (`AppSync.open`).
 struct SettingsView: View {
 
     let habits: HabitStore
+    /// Paid sync; nil, when it could not be opened, hides its row.
+    var sync: AppSync?
 
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
@@ -26,12 +28,17 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section {
+                    if let sync {
+                        NavigationLink { SyncView(model: sync.model) } label: {
+                            SettingsLabel("Sync across devices", icon: "laptopcomputer.and.iphone")
+                        }
+                    }
                     if habits.isLocked {
                         lockedHabitsRow
                     } else {
-                        NavigationLink { HabitsView(habits: habits) } label: { SettingsLabel("Habits", icon: "checklist") }
+                        NavigationLink { HabitsView(habits: habits) } label: { SettingsLabel("Manage habits", icon: "checklist") }
                     }
-                    ExternalRow("Notifications", icon: "bell", value: notificationsOff ? "Off" : nil) {
+                    ExternalRow("Manage notifications", icon: "bell", value: notificationsOff ? "Off" : nil) {
                         Task { await openNotificationSettings() }
                     }
                     if languageChoosable {
@@ -108,7 +115,7 @@ struct SettingsView: View {
     private var lockedHabitsRow: some View {
         Button {} label: {
             HStack {
-                SettingsLabel("Habits", icon: "checklist")
+                SettingsLabel("Manage habits", icon: "checklist")
                 Spacer()
                 Image(systemName: "lock")
                     .font(.footnote.weight(.semibold))
@@ -126,11 +133,7 @@ struct SettingsView: View {
 
     /// Opens the draft in a mail app, or with none, copies the address, as Android does.
     private func sendFeedback() {
-        let draft = Feedback.draft(
-            version: AppBuild.version, build: AppBuild.build,
-            model: AppBuild.model, system: UIDevice.current.systemVersion
-        )
-        guard let url = Feedback.link(draft) else { return }
+        guard let url = Feedback.thisDeviceLink() else { return }
         openURL(url) { opened in
             if !opened {
                 UIPasteboard.general.string = Feedback.address

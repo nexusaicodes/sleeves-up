@@ -4,17 +4,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Sleeves Up**: a native Android and iOS check-in/check-out tracker built around **showing up**, not hours cleared. It records presence-gated intervals, shows what each day held, and counts the days shown up for. The name is a string only (`app_name` and the copy that spells it out). Package, `applicationId`, Gradle build, types and file names all say CheckIn. Its metaphor is glossed once, in the Play listing, never in the app (`play-store-assets/LISTING.md`'s vocabulary table).
+**Sleeves Up**: a native Android and iOS check-in/check-out tracker built around **showing up**, not hours cleared. It records presence-gated intervals, shows what each day held, and counts the days shown up for. The name is a string only (`app_name` and the copy that spells it out). Package, `applicationId`, Gradle build, types and file names all say CheckIn. Its metaphor is glossed once, in the Play listing, and used in the app only by one habit reminder title (the words it must never use are in `docs/product-rules.md`).
 
 **Rules:**
 - Net time = sum of completed intervals per day (open intervals excluded). Nothing is ever subtracted from an interval.
 - Every day counts — 7 days a week, no weekend or holiday exemption.
 - **A day counts because it has a session.** No target, no half-day tier, no deficit: 45 minutes counts exactly as much as nine hours.
 - Hours are a **plain quantity with no direction** everywhere (totals, charts, screen-reader text, CSV) — never a ring fill, colour ramp, superlative or comparison with the user's own best.
-- **Sessions are immutable** — no edit, delete or manual entry.
+- **Sessions are immutable** — no edit, delete or manual entry. The one write to a closed row is sync's restamp, when two devices closed the same session apart and every device keeps the close that won (`SyncMerge`).
 - Every check-in **and** check-out is gated by a presence check: camera-HAL face detection (offline, no image captured), with **device unlock** as the fallback.
 - **Habits are separate records, viewed one at a time**, each with its own sessions, calendar, Reports, CSV, reminder time, snooze length and notification channel. **Nothing compares, ranks or totals two habits.** No two active habits share a reminder minute. **One open session across all habits**; the switcher locks to it while it runs.
-- Self-contained: Room only, no backend, no `INTERNET` permission; CSV export via the share sheet. The one outside question is Play's in-app update check, over IPC to the Play Store app. The record rides Android's own backup.
+- Local first: Room is the record, and CSV export goes via the share sheet. The free app makes no network call; Play's in-app update check is IPC to the Play Store app. **Paid sync** (a one-time Play purchase) is the only network use: the record goes to the sync server over https, only after the user finishes setup. Every app build names that server (`SYNC_BASE_URL`), and packaging one fails without it. The server pings an account's iPhones through APNs to sync (no SDK in the app); Android syncs before each habit reminder instead. The server contract is [`docs/sync-api.md`](docs/sync-api.md). The record rides Android's own backup.
 
 ## Build and test
 
@@ -26,8 +26,8 @@ export JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew :shared:jvmTest        -Dorg.gradle.java.installations.paths="$JBR"  # shared module's tests, JVM
 ./gradlew :shared:linkDebugTestIosSimulatorArm64 -Dorg.gradle.java.installations.paths="$JBR"  # shared tests, built for iOS
 ./gradlew :shared:iosSimulatorArm64Test -Dorg.gradle.java.installations.paths="$JBR"  # ...and run (needs an iOS simulator runtime)
-./gradlew :app:assembleDebug     -Dorg.gradle.java.installations.paths="$JBR"  # Build debug APK
-./gradlew :app:installDebug      -Dorg.gradle.java.installations.paths="$JBR"  # Install on a device
+./gradlew :app:assembleDebug     -Dorg.gradle.java.installations.paths="$JBR"  # Build debug APK (needs SYNC_BASE_URL)
+./gradlew :app:installDebug      -Dorg.gradle.java.installations.paths="$JBR"  # Install on a device (needs SYNC_BASE_URL)
 ./gradlew staticAnalysis         -Dorg.gradle.java.installations.paths="$JBR"  # ktlint + detekt
 ./gradlew :app:verifyLicenseCoverage -Dorg.gradle.java.installations.paths="$JBR"  # licence list vs classpath
 ./gradlew :app:verifyDocMap          -Dorg.gradle.java.installations.paths="$JBR"  # this file vs the tree
@@ -39,8 +39,8 @@ export JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 Single test class: `./gradlew :app:testDebugUnitTest --tests "com.checkin.app.data.ConsistencyStatsTest"`. The iOS app builds with XcodeGen and `xcodebuild`; see `ios/README.md`.
 
-- **Layout.** The Gradle root is the repo root. The Android app is in `android/` but its project path is still **`:app`** (APK `app-release.apk`). Beside it: **`shared/`** (`:shared`, Kotlin Multiplatform: `jvm()`, `iosArm64()`, `iosSimulatorArm64()`, no Android target) and **`ios/`** (SwiftUI, generated from `ios/project.yml`, linking `:shared` as `Shared`). Source paths in this file (`src/…`, `res/…`, `ui/…`) are under `android/`.
-- **`:shared` is pure Kotlin**: `commonMain` may use only the standard library and `kotlinx-datetime`, in the same packages the code had in the app. **`java.*` compiles on the JVM and fails only for iOS**, so build an iOS target before calling a shared change done. The app keeps `java.time` and converts at the boundary.
+- **Layout.** The Gradle root is the repo root. The Android app is in `android/` but its project path is still **`:app`** (APK `app-release.apk`). Beside it: **`shared/`** (`:shared`, Kotlin Multiplatform: `jvm()`, `iosArm64()`, `iosSimulatorArm64()`, no Android target) and **`ios/`** (SwiftUI, generated from `ios/project.yml`, linking `:shared` as `Shared`). **`sync-mock/`** is a uv project serving the happy path of `docs/sync-api.md` from AWS (SAM: API Gateway, Lambda, DynamoDB) to builds on real devices, with an in-memory local server for its tests (its `README.md`). Source paths in this file (`src/…`, `res/…`, `ui/…`) are under `android/`.
+- **`:shared` is pure Kotlin**: `commonMain` may use only the standard library, `kotlinx-datetime` and `kotlinx-serialization-json` (sync's encodings in `sync/` only: `SyncCodec`, `SyncWire`), in the same packages the code had in the app. **`java.*` compiles on the JVM and fails only for iOS**, so build an iOS target before calling a shared change done. The app keeps `java.time` and converts at the boundary.
 - **Three identities.** `rootProject.name` `CheckInApp`; `namespace` `com.checkin.app`; `applicationId` `com.nexusai.checkin.app` (shipped, permanent). The launcher is **`com.nexusai.checkin.app/com.checkin.app.MainActivity`**. iOS: `com.nexusai.sleevesup`, app group `group.com.nexusai.sleevesup`.
 - **SDKs.** `compileSdk` 37, `targetSdk` 36 (a bump is behaviour work of its own), **`minSdk` 31**. **Never read `POST_NOTIFICATIONS` with a bare `checkSelfPermission`**: below 33 it reports DENIED and every notification goes silently dead. Use `holdsNotificationPermission` in `notify/Notifier.kt`.
 - **Tests are pure JVM** (`android/src/test/java/com/checkin/app/`): no Robolectric, no mocking library, **no `androidTest`**. Fakes live in `testing/`, one per seam (`FakeCheckInSessionDao`, `FakeTimeSource`…). `:shared` tests use `kotlin.test` and run on the JVM and iOS. **Kotlin/Native rejects a comma in a backticked test name.** Collect a ViewModel's events on `UnconfinedTestDispatcher(testScheduler)`.
@@ -50,9 +50,10 @@ Single test class: `./gradlew :app:testDebugUnitTest --tests "com.checkin.app.da
 
 - **IMPORTANT — every change ships through a version branch.** `main` holds only released code. The next release collects on a version branch (`v5.0`) cut from `main`. Each feature or fix is its own branch off it, and **every PR targets the version branch, never `main`**. If none is open, propose a version and **confirm before creating it**.
 - **Versioning.** `VERSION_CODE` in `gradle.properties` and `CURRENT_PROJECT_VERSION` in `ios/project.yml` are the build day as `YYYYMMDD` (`YYYYMMDDNN` for a same-day rebuild), strictly increasing per store. Tags are `vX.Y` (Android) and `ios/vA.B`, on `main` (the release merge; iOS may tag a later `main` commit). Never move or reuse a pushed tag. A tag marks a cut, not an upload; ask Play what is live.
-- **Static analysis**: ktlint plus detekt (`staticAnalysis`), with **no baseline**. Answer a finding with a fix, or with a site-level `@Suppress` that carries the reason. `ktlintFormat` is the arbiter of style.
+- **Static analysis**: ktlint plus detekt (`staticAnalysis`), with **no baseline**. Answer a finding with a fix, or with a site-level `@Suppress` that carries the reason. `ktlintFormat` is the arbiter of style. A guard that reconciles two sets (docs vs tree, licences vs classpath) fails in **both** directions, or says in its own text which one it leaves uncovered; plant the defect and watch it fail before trusting it.
 - **Pre-commit hook** (`git config core.hooksPath githooks`): runs `staticAnalysis` when a `.kt`/`.kts` file is staged, and refuses keystores and `local.properties`.
-- **`verifyDocMap`** fails when a main-source `.kt` file is not named in **this file** (a `docs/` page does not count), when a backticked `….kt` path here or in `docs/` resolves to nothing, or when a source comment names a `Type.member` that no longer exists. A new file gets a line in Key Source Paths.
+- **`verifyDocMap`** fails when a main-source `.kt` file is not named in **this file** (a `docs/` page does not count), when a backticked `….kt` path here or in `docs/` resolves to nothing, or when a source comment names a `Type.member` that no longer exists. A new file gets a line in Key Source Paths. It checks names, never values: grep the source for any version, count or SDK level a doc states.
+- **Platform API semantics come from the primary source.** Before building a rule on an API's value range, nullability or guarantee, read the platform's own source or javadoc (AOSP, since `developer.android.com` reference pages fetch empty), or probe the device with a local, never-committed log; recalled semantics have been wrong twice.
 - **CI** runs only what a change touches. The required check is **`Static analysis, tests, build & lint`** (Linux). Renaming that job blocks every merge. The macOS iOS job is advisory, so run the iOS tests, and always the UI tests, on a Mac before merging a shared or iOS change. Rulesets, signing and action pinning: [`docs/build-and-ci.md`](docs/build-and-ci.md).
 
 ## Architecture
@@ -67,7 +68,7 @@ UI (4 tabs + detail screens, Spark) → ViewModel (one UiState) → Repository �
         Presence gate: CameraX preview + Camera2 HAL face metadata → BiometricPrompt fallback
 ```
 
-- **`_app`** (Room, version 2): `sessions`, `habits` and `app_state`. **`nudges.db`** is a separate database holding only the reminder ledger, so it never puts the record at migration risk.
+- **`_app`** (Room, version 3): `sessions`, `habits` and `app_state`. **`nudges.db`** is a separate database holding only the reminder ledger, and **`sync.db`** (`SyncDatabase`) another holding only sync's state (the server's last copy, device id, sealed token), so neither puts the record at migration risk. `sync.db` never travels in a backup or transfer.
 - **The DB row is authoritative.** `CheckInService` only shows the timer notification, and every command reconciles against the row.
 - **`PresenceGate` is the single entry point** and the only `CAMERA` request. It has two callers: the root gate in `AppRoot`, for notification and widget taps, and the in-app gate in `AppNavScaffold`.
 
@@ -78,23 +79,25 @@ Packages are under `android/src/main/java/com/checkin/app/`. Files marked **shar
 - **root** — `CheckInApplication` (holds the container), `MainActivity` (`FragmentActivity` for BiometricPrompt; intents, root-gate outcomes).
 - **`time/`** — `TimeSource` (clock, zone, `dayTrigger`). Shared: `DayClock` (rollover timing).
 - **`data/`** — shared: `ConsistencyStats` (+ `countedThrough`), `MonthSteps`, `SessionRhythm`, `HabitRules`, `HabitWrites` (select/archive/restore rules), `HabitFacts`.
-- **`data/local/`** — `CheckInSession` + `CheckInSessionDao`, `AppDatabase` (`MIGRATION_1_2`, `seedIfEmpty`), `ClosedByConverter`, `Habit` + `HabitDao` (no delete), `AppState` + `AppStateDao`. Shared: `DailyAggregate`, `ClosedBy`.
+- **`data/local/`** — `CheckInSession` + `CheckInSessionDao`, `AppDatabase` (`MIGRATION_1_2`, `MIGRATION_2_3`, `seedIfEmpty`), `ClosedByConverter`, `Habit` + `HabitDao` (no delete), `AppState` + `AppStateDao`. Shared: `DailyAggregate`, `ClosedBy`.
 - **`data/repository/`** — `CheckInRepository` (`checkIn`, `checkOut`, `checkOutAt`), `HabitRepository`.
+- **`sync/`** — paid sync. `SyncDatabase` (`sync.db`), `SyncStore` (+ `KeystoreSecretBox`), `LocalRecord` (`_app` as a record, and a merge's writes), `SyncApi` + `HttpSyncApi` (the server), `SyncRunner` (pull, merge, apply, push), `SyncSessions` (the lease and check-out routes around each gated write; + `SyncRefusals`, the refusal notification), `SyncPurchases` (+ `PlayPurchases`, Play Billing; `PurchaseSettler`, a purchase nobody waited on, before Play refunds it). Shared: `SyncRecord` (the record between devices, by uuid), `SyncMerge` (order-free join, handover of a second open session, the local writes a merge needs), `SyncCodec` (versioned JSON), `SyncWire` (the server's request and reply bodies), `SyncRows` (a device's rows as a record: provenance, what is owed a push), `SyncJoin` (a joining device's unused seed habit becomes the account's), `SessionLease` (the server's hold on the one open session, check-in and check-out routes), `SyncSetup` (the resumable setup flow). iOS: `ios/SleevesUp/Sync/`, the same pieces over GRDB, the Keychain, `URLSession` and StoreKit 2.
 - **`di/`** — `AppContainer`.
 - **`platform/`** — side-effect seams: `SeenPrompts`, `LanguageSettings`, `CsvExporter`, `AppUpdates`; `UpdatePrompt` (pure). Shared: `CsvFormat` (frozen columns).
 - **`widget/`** — `CheckInWidgetProvider` (path frozen), `WidgetFace` (pure), `WidgetViews`, `WidgetSync`, `HomeWidgets`; `CheckInTileService` (the Quick Settings tile, the widget's door in the shade, never offered in the app; path frozen).
 - **`service/`** — `CheckInService` (timer notification only), `ServiceReconciler` (pure), `ServiceController`.
-- **`session/`** — `SessionActions` (gated check-in/out with every side effect), `SessionLifecycle` (package map in its KDoc), `SessionWatchdog`, `SessionAlarms`, `SessionZones`, `SessionAlarmReceiver`, `SessionRestoreReceiver`. Shared: `SessionSchedule`, `SessionRules` (the record's invariants), `SessionClock`.
+- **`session/`** — `SessionActions` (gated check-in/out with every side effect), `SessionSync` (what it asks sync first; `Off` when sync is), `SessionLifecycle` (package map in its KDoc), `SessionWatchdog`, `SessionAlarms`, `SessionZones`, `SessionAlarmReceiver`, `SessionRestoreReceiver`. Shared: `SessionSchedule`, `SessionRules` (the record's invariants), `SessionClock`.
 - **`notify/`** — `NotificationChannels`, `HabitChannels`, `HabitSync`, `NotificationIds`, `NotificationSpec`, `NotificationDismissReceiver`, `LaunchExtras`, `NotificationFactory`, `Notifier` (+ `NotificationDelivery`, the pure guard), `StringResolver`.
 - **`notify/nudge/`** — habit reminders: `NudgeCatalog`, `ReminderSettings`, `NudgeAlarms` + `NudgeAlarmReceiver`, `NudgeDispatcher` (the only poster), `NudgeResponseReceiver`, `GuardedNudges`, `PostedNudges`, `NudgeWorker` (hourly backstop). Shared: `Nudge`, `NudgeVoice`, `NudgeDay`, `NudgeResponse`, `NudgeConfig`, `NudgeSchedule`, `NudgeEligibility`, `NudgePlan` (iOS's ladder planner).
 - **`notify/nudge/ledger/`** — `nudges.db`: `NudgeSend`, `NudgeResponseRecord`, `NudgeSendDao`, `NudgeSendDatabase`, `NudgeSendLog`.
 - **`launch/`** — `TapResolver` (every nudge, widget and picker tap). Shared: `TapRouting`.
-- **`ui/`** — `AppRoot` (ranks tour → naming → picker/gate → widget page → nav host), `SplashExit`.
+- **`ui/`** — `AppRoot` (ranks tour → account join → naming → picker/gate → widget page → nav host), `SplashExit`.
 - **`ui/update/`** — `AppUpdateOffer`, `UpdateCheckTurn`.
 - **`ui/checkin/`** — `CheckInScreen`, `CheckInViewModel`, `SessionTimer`, `DoorIcons` (the door, its path held once in `values/icon_paths.xml`), `CheckOutSignal` + `CheckOutCelebration`.
 - **`ui/history/`** — `HistoryScreen`, `HistoryViewModel`, `CalendarGrid`. Shared: `CalendarMonth`.
 - **`ui/reports/`** — `ReportsScreen`, `ReportsCards`, `ReportsViewModel`. Shared: `ReportScope`, `ReportFigures`, `ReportsSeries`.
 - **`ui/settings/`** — `SettingsScreen`, `LanguageRow`.
+- **`ui/sync/`** — `SyncScreen`, `SyncViewModel` (the setup flow's steps, then sync's controls), `JoinAccountScreen` (first run's sign-in from the naming page, held until the account's record arrives).
 - **`ui/habits/`** — `HabitsViewModel` (one activity-scoped instance), `HabitsScreen`, `HabitEditorSheet`, `ArchivedHabitsScreen`, `HabitForm`, `NameHabitScreen` (first-run naming), `HabitPickerScreen` (the widget's picker), `HabitNameRow`, `ReminderTimePicker` (the one Material component left), `SnoozeLengthPicker`.
 - **`ui/presence/`** — `PresenceGate`, `PresenceCheckSignal`, `CameraDisclosureScreen`, `GateMessageScreen`, `PresenceCheckScreen`, `PresenceViewfinder`, `GateStage`, `PreviewGeometry` (pure), `DeviceUnlock`, `PresenceHardware`, `CameraReadings`. Shared: `FaceBox`, `FaceDetectSupport`, `PresenceCheckRules` (pass and fallback timings).
 - **`ui/about/`** — `AboutCard`, `LicensesScreen`, `Feedback`, `OpenSourceLibraries` (hand-maintained licence list), `ExternalLinks` (every outbound intent).
@@ -105,16 +108,16 @@ Packages are under `android/src/main/java/com/checkin/app/`. Files marked **shar
 - **`ui/theme/`** — `Color`, `Theme` (`CheckInAppTheme`, the only `SparkTheme`), `Type`.
 - **`util/`** — `TimeFormat` (every user-facing date, clock and duration), `LatinDigits`, `DisplayLocale`, `AppLanguage`, `AnimationScale`, `RetryBackoff`. Shared: `TimeUnits`, `DurationParts`.
 
-## Gotchas
+## Rules pages
 
-Each page explains its rules. Read it before changing that area.
+A rule about one type lives in that type's KDoc, beside the code. What no single type can hold is on four pages; read the page before changing its area.
 
-- [`docs/gotchas-product.md`](docs/gotchas-product.md) — no daily target, hours without direction, no habit comparison, the binary calendar, hand-rolled charts, Reports' one window, flat History, the CSV format.
-- [`docs/gotchas-first-run-gate.md`](docs/gotchas-first-run-gate.md) — first run's one path, the two notification asks, the camera HAL and no image, the never-dead-end gate, the `fragment` floor, navigation, the one open session, habit identity (uuid).
-- [`docs/gotchas-sessions.md`](docs/gotchas-sessions.md) — preferences and databases, the derived tracking start, `countedThrough`, check-out as one write, the two session alarms, `SessionWatchdog`, the service's scope. There is **no debug UI and no `BuildConfig.DEBUG` branch**.
-- [`docs/gotchas-notifications.md`](docs/gotchas-notifications.md) — the isolated nudge layer, ladders, snooze and skip, the widget as a door, alarms over the worker, bands, frozen persisted names, refused posts, channels as the only opt-out, gated check-out from a notification.
-- [`docs/gotchas-ui-brand-distribution.md`](docs/gotchas-ui-brand-distribution.md) — the Check-In gauge and fit budget, the celebration, the mark's geometry, English and Arabic with Latin digits, Spark and its banned packages, **no network calls**, the licence list.
-- [`docs/gotchas-ios.md`](docs/gotchas-ios.md) — seven Android rules that take a different form on iOS, and bind its code. The reasoning is in `docs/ios-decisions.md`.
+- [`docs/product-rules.md`](docs/product-rules.md) — the policy no file owns, with its reasons: no daily target, hours without direction, no habit comparison, the binary calendar, flat History, the gauge, no red, no image, the never-dead-end gate, no pause, the widget as a door, no debug branch.
+- [`docs/invariants.md`](docs/invariants.md) — rules kept in several places at once: one open session, habit identity (uuid), the reminder ladder, scheduler state, unique reminder minutes, channels as the only opt-out, gated notification check-out, frozen persisted names, the emptied tray.
+- [`docs/first-run.md`](docs/first-run.md) — first run's one path, the update offer's turn, the widget page.
+- [`docs/ios-rules.md`](docs/ios-rules.md) — eight Android rules that take a different form on iOS, and bind its code. The reasoning is in `docs/ios-decisions.md`.
+
+Languages and Spark are in [`docs/conventions.md`](docs/conventions.md), the network line in [`docs/sync-api.md`](docs/sync-api.md), and the licence and font gates in [`docs/build-and-ci.md`](docs/build-and-ci.md).
 
 ## Conventions
 
@@ -132,4 +135,4 @@ Detail and reasoning for each are in [`docs/conventions.md`](docs/conventions.md
 - **Reminder naming.** A *session reminder* is the open session's "Still checked in?"; a *habit reminder* is a habit's daily ladder (`notify/nudge/`).
 - **String casing** follows the header of `strings.xml`. **A count the user reads goes through `<plurals>`.**
 - **Spark** over Material 3 in mudda's palette. `CheckInAppTheme` builds the only `SparkTheme`. Use Spark's buttons, cards and `LeboncoinIcons`, and route icon buttons through `AppIconButton`.
-- **The brand mark is generated** by `play-store-assets/generate_icons.py`, never hand-edited.
+- **The brand mark is generated** by `release-assets/src/release_assets/icons.py` (`uv run --project release-assets icons`), never hand-edited. Store copy, screenshots and the feature graphic are in `release-assets/`.
