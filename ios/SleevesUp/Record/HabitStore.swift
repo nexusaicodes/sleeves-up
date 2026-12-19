@@ -92,18 +92,21 @@ final class HabitStore {
         return stored
     }
 
-    /// Creates a habit with `name`, normalised. The selection stays where it is.
+    /// Creates a habit with `name`, normalised. The selection stays where it is, unless the stored one
+    /// names no active habit (`HabitWrites.takesSelection`), when the new habit takes it.
     func create(name: String) throws -> Edit {
         let createdAt = Clock.nowMs(now())
         let uuid = newUuid()
         let edit: Edit = try database.write { db in
-            if let problem = HabitRules.shared.nameProblem(name: name, activeHabits: try Self.active(db), forId: nil) {
+            let active = try Self.active(db)
+            if let problem = HabitRules.shared.nameProblem(name: name, activeHabits: active, forId: nil) {
                 return .rejected(problem)
             }
             try db.execute(
                 sql: "INSERT INTO habits (uuid, name, archived, created_at) VALUES (?, ?, 0, ?)",
                 arguments: [uuid, HabitRules.shared.normalise(name: name), createdAt]
             )
+            try Self.takeSelectionIfStale(db, db.lastInsertedRowID, active: active)
             return .saved
         }
         try reload()
@@ -134,7 +137,7 @@ final class HabitStore {
             let active = try Self.active(db)
             let running = try Self.runningHabitId(db)
             if let refusal = HabitWrites.shared.archiveRefusal(
-                habitId: habitId, runningHabitId: running.map { KotlinLong(value: $0) }, activeHabits: active
+                habitId: habitId, runningHabitId: running.map { KotlinLong(value: $0) }
             ) {
                 return refusal
             }
@@ -156,10 +159,12 @@ final class HabitStore {
         let edit: Edit = try database.write { db in
             guard let habit = try HabitRow.fetchOne(db, sql: "SELECT * FROM habits WHERE id = ?", arguments: [habitId])
             else { return .missing }
-            if let problem = HabitWrites.shared.restoreProblem(habit: habit, activeHabits: try Self.active(db)) {
+            let active = try Self.active(db)
+            if let problem = HabitWrites.shared.restoreProblem(habit: habit, activeHabits: active) {
                 return .rejected(problem)
             }
             try db.execute(sql: "UPDATE habits SET archived = 0 WHERE id = ?", arguments: [habitId])
+            try Self.takeSelectionIfStale(db, habitId, active: active)
             return .saved
         }
         try reload()
@@ -168,6 +173,15 @@ final class HabitStore {
 
     private nonisolated static func active(_ db: Database) throws -> [HabitRow] {
         try HabitRow.fetchAll(db, sql: "SELECT * FROM habits WHERE archived = 0 ORDER BY id ASC")
+    }
+
+    /// Stores `habitId` as the selection when, before it became active, the stored one named none of
+    /// `active`: the id left on the last habit archived, which would take the screen back on its restore.
+    private nonisolated static func takeSelectionIfStale(_ db: Database, _ habitId: Int64, active: [HabitRow]) throws {
+        let stored = try storedSelection(db)
+        if HabitWrites.shared.takesSelection(selectedId: stored.map { KotlinLong(value: $0) }, activeHabits: active) {
+            try storeSelection(db, habitId)
+        }
     }
 
     private nonisolated static func runningHabitId(_ db: Database) throws -> Int64? {

@@ -139,8 +139,7 @@ struct HabitsView: View {
     private func archiveRefusal(_ habit: HabitRow) -> String? {
         HabitWrites.shared.archiveRefusal(
             habitId: habit.id,
-            runningHabitId: habits.runningHabitId.map { KotlinLong(value: $0) },
-            activeHabits: habits.active
+            runningHabitId: habits.runningHabitId.map { KotlinLong(value: $0) }
         )
         .flatMap { HabitText.archiveRefused($0, habit) }
     }

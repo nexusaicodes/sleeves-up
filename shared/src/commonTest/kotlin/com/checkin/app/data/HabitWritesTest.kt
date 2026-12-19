@@ -43,22 +43,25 @@ class HabitWritesTest {
 
     @Test
     fun `the running habit cannot be archived`() {
-        assertEquals(ArchiveResult.RUNNING, HabitWrites.archiveRefusal(2, runningHabitId = 2, listOf(gym, reading)))
+        assertEquals(ArchiveResult.RUNNING, HabitWrites.archiveRefusal(2, runningHabitId = 2))
     }
 
     @Test
-    fun `the running refusal comes before the last-active one`() {
-        assertEquals(ArchiveResult.RUNNING, HabitWrites.archiveRefusal(1, runningHabitId = 1, listOf(gym)))
+    fun `the last active habit can be archived`() {
+        assertNull(HabitWrites.archiveRefusal(1, runningHabitId = null))
+        assertNull(HabitWrites.selectionAfterArchive(1, selectedId = 1, listOf(gym)))
     }
 
     @Test
-    fun `the last active habit cannot be archived`() {
-        assertEquals(ArchiveResult.LAST_ACTIVE, HabitWrites.archiveRefusal(1, runningHabitId = null, listOf(gym)))
+    fun `a habit made or restored with none active takes the selection`() {
+        assertTrue(HabitWrites.takesSelection(selectedId = 1, activeHabits = emptyList()))
+        assertTrue(HabitWrites.takesSelection(selectedId = null, activeHabits = listOf(gym)))
+        assertFalse(HabitWrites.takesSelection(selectedId = 1, activeHabits = listOf(gym, reading)))
     }
 
     @Test
     fun `a habit can be archived while another one runs`() {
-        assertNull(HabitWrites.archiveRefusal(2, runningHabitId = 1, listOf(gym, reading)))
+        assertNull(HabitWrites.archiveRefusal(2, runningHabitId = 1))
     }
 
     @Test

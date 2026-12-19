@@ -217,7 +217,7 @@ the email address and the purchase; the widget's collects nothing.
   (`ReminderFields`: on or off, iOS only, the time, any minute of the day, and the snooze length, 10 to
   45 minutes) and one bottom row pinned under the form, as Android's: for an existing habit
   Archive at the start, in ink, and Save at the end (Cancel stays in the toolbar). While the
-  habit holds the open session or is the last active one, a tap on Archive archives nothing
+  habit holds the open session, a tap on Archive archives nothing
   and shows the reason just above the row; and the first-run naming step,
   which sets the time too, in one centred row as Android's time button. A time another active habit
   holds is named under the picker and refused at Save; a new habit opens on the nearest free time
@@ -247,11 +247,13 @@ Needs a Mac with Xcode, an iOS simulator runtime (`xcodebuild -downloadPlatform 
 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.48.0 (`brew install xcodegen`; CI pins that
 release by hash). The Xcode project is generated from `project.yml` and is not checked in. GRDB is
 pinned to a revision by `Package.resolved` here, copied into the generated project so Xcode resolves
-nothing else (after a deliberate GRDB bump, copy the new file back):
+nothing else (after a deliberate GRDB bump, copy the new file back). Every build names the sync
+server, and fails without one (`docs/build-and-ci.md`): generating with `SYNC_BASE_URL` set writes it
+into the project, so Xcode's Run and the commands below need nothing more.
 
 ```bash
 cd ios
-xcodegen generate          # writes SleevesUp.xcodeproj
+SYNC_BASE_URL=https://… xcodegen generate   # writes SleevesUp.xcodeproj
 mkdir -p SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
 cp Package.resolved SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 open SleevesUp.xcodeproj   # then Run, or build and test from the command line:
@@ -276,7 +278,7 @@ action titles and the snooze lengths' plural included), and
 the record's tables, columns, defaults or indexes drift from it, and `sync.sqlite`'s from Android's
 `sync.db`. `SyncDevicesTests` runs two devices on one fake server (a close arriving, the record on
 the server as the codec wrote it, a device that paid while another set up merging into its record, an open session arriving in its own zone, handover, the checking-in device's close
-kept, habit edits, an edit made elsewhere surviving the next device to sync, a second round changing nothing, a joining device's unused seed habit becoming the account's and a join the server cannot answer adopting nothing, a batch that is not a record skipped, two habits archived apart leaving one active, an offline check-in's lease taken later, a revoked token turning sync off, a long history pushed in batches the server takes, turning sync off releasing the lease, paged pulls, sync off until setup
+kept, habit edits, an edit made elsewhere surviving the next device to sync, a second round changing nothing, a joining device's unused seed habit becoming the account's and a join the server cannot answer adopting nothing, a batch that is not a record skipped, two habits archived apart leaving none active, an offline check-in's lease taken later, a revoked token turning sync off, a long history pushed in batches the server takes, turning sync off releasing the lease, paged pulls, sync off until setup
 finishes), `PushPingsTests` a ping's round and the token handed over once, `JoinAccountTests` first run's sign-in from the naming page (the account's habits arriving with no merge preview, the purchase step for an account that has not paid, a failing download held and counted with no way back, a relaunch picking it up again, Back before it signing out, an account with no record leaving the habit to name), `SyncStoreTests` what sync keeps and forgets (the device id outlives a sign-out, no secret does), and `SyncSessionsTests` the lease and the check-out routes (a revoked token letting another device's session close here, a close whose answer was lost not refused). `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
 habit when they are owed. Six tests run every time: the welcome tour playing through to the app, Settings showing the licences, the gate offering device unlock with **Not now** writing nothing,
 creating a habit (its snooze length, and a time the seed habit holds refused), switching to it

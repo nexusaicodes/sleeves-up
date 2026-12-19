@@ -34,7 +34,7 @@ struct WelcomePage: Identifiable {
 /// page, each filling over exactly that page's length, and Skip is the one control; neither page is
 /// swiped. The bar and Skip fade out with the last line, and the naming step rises in on its own. The
 /// status bar is hidden over the clip, where its dark symbols would not read, as a full-screen video
-/// hides it on iOS. With Reduce Motion or VoiceOver on, the clip is left out and the tour is the typed
+/// hides it, and as Android's tour does. With Reduce Motion or VoiceOver on, the clip is left out and the tour is the typed
 /// lines standing still, stacked, over Get started. While the app is away the tour holds where it is,
 /// the clip paused and the typed page's clock (`TypedClock`) stopped, and continues from there.
 ///
@@ -262,10 +262,6 @@ struct WelcomePageView: View {
     @State private var showingSteps = false
     @AccessibilityFocusState private var addWidgetFocused: Bool
 
-    /// Where the icon's top sits, as a fraction of the page's height: Android's `anchorTop`, so pages
-    /// with paragraphs of different lengths keep their icon and title still from page to page.
-    private static let anchorTop: CGFloat = 0.22
-
     /// Android's `FullScreenMessage`: the hero icon drawn bare in ink, 24 from the icon to the title,
     /// 16 from the title to the body, 32 at the sides; it scrolls when the text outgrows the page.
     /// The widget page's Add widget sits 24 below the body, as Android's, and opens the steps in a
@@ -283,7 +279,7 @@ struct WelcomePageView: View {
                     }
                     .frame(width: Size.heroIcon, height: Size.heroIcon)
                     .accessibilityHidden(true)
-                    .padding(.top, proxy.size.height * Self.anchorTop)
+                    .padding(.top, proxy.size.height * Size.fullScreenAnchor)
                     Text(page.title)
                         .font(AppFont.headlineSmall)
                         .foregroundStyle(Palette.ink)

@@ -14,6 +14,11 @@ concurrency:
 permissions:
   contents: read
 
+# Every Gradle and Xcode build of the app requires the sync server's https URL (docs/build-and-ci.md),
+# held in the repository variable SYNC_BASE_URL; Gradle reads it as the SYNC_BASE_URL property.
+env:
+  ORG_GRADLE_PROJECT_SYNC_BASE_URL: ${{ vars.SYNC_BASE_URL }}
+
 jobs:
   # Which apps the change reaches: Android's job runs for android/ and shared/, iOS's for ios/ and
   # shared/, and neither for anything else (a workflow, the listings, a README). Gradle's own setup
@@ -210,4 +215,4 @@ jobs:
           xcodebuild -project SleevesUp.xcodeproj -scheme SleevesUp \
             -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
             -disableAutomaticPackageResolution \
-            -only-testing:SleevesUpTests test
+            -only-testing:SleevesUpTests test SYNC_BASE_URL="$ORG_GRADLE_PROJECT_SYNC_BASE_URL"

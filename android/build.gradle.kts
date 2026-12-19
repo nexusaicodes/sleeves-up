@@ -37,8 +37,12 @@ android {
         versionName = project.findProperty("VERSION_NAME") as String? ?: "1.0"
 
         // The sync server, set per build with -PSYNC_BASE_URL=https://… (or in a git-ignored
-        // gradle.properties). Empty leaves sync off: Settings offers no Sync row and nothing calls out.
+        // gradle.properties, or CI's ORG_GRADLE_PROJECT_SYNC_BASE_URL). A build without one fails
+        // here, so none goes out with sync silently off; the app still reads empty as sync off.
         val syncBaseUrl = project.findProperty("SYNC_BASE_URL") as String? ?: ""
+        require(syncBaseUrl.startsWith("https://")) {
+            "SYNC_BASE_URL must name the sync server over https (-PSYNC_BASE_URL=https://…); see docs/build-and-ci.md"
+        }
         buildConfigField("String", "SYNC_BASE_URL", "\"$syncBaseUrl\"")
 
         // AGP template residue: there is no androidTest source set, so nothing runs this. Kept

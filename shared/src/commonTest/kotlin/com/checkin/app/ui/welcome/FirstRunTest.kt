@@ -5,6 +5,7 @@ import com.checkin.app.ui.welcome.FirstRun.Step
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -21,7 +22,7 @@ class FirstRunTest {
             Step.WELCOME,
             FirstRun.step(
                 seenWelcome = false,
-                habitNeedsName = true,
+                habitOwed = true,
                 askedNotifications = false,
                 joiningAccount = false,
             ),
@@ -34,7 +35,7 @@ class FirstRunTest {
             Step.ASK_NOTIFICATIONS,
             FirstRun.step(
                 seenWelcome = true,
-                habitNeedsName = false,
+                habitOwed = false,
                 askedNotifications = false,
                 joiningAccount = false,
             ),
@@ -47,7 +48,7 @@ class FirstRunTest {
             Step.NONE,
             FirstRun.step(
                 seenWelcome = true,
-                habitNeedsName = false,
+                habitOwed = false,
                 askedNotifications = true,
                 joiningAccount = false,
             ),
@@ -65,14 +66,14 @@ class FirstRunTest {
             Step.NAME_HABIT,
             FirstRun.step(
                 seenWelcome = true,
-                habitNeedsName = true,
+                habitOwed = true,
                 askedNotifications = false,
                 joiningAccount = false,
             ),
         )
         assertEquals(
             Step.NAME_HABIT,
-            FirstRun.step(seenWelcome = true, habitNeedsName = true, askedNotifications = true, joiningAccount = false),
+            FirstRun.step(seenWelcome = true, habitOwed = true, askedNotifications = true, joiningAccount = false),
         )
     }
 
@@ -83,7 +84,7 @@ class FirstRunTest {
             Step.WELCOME,
             FirstRun.step(
                 seenWelcome = false,
-                habitNeedsName = true,
+                habitOwed = true,
                 askedNotifications = true,
                 joiningAccount = false,
             ),
@@ -97,14 +98,14 @@ class FirstRunTest {
             Step.PENDING,
             FirstRun.step(
                 seenWelcome = true,
-                habitNeedsName = null,
+                habitOwed = null,
                 askedNotifications = false,
                 joiningAccount = false,
             ),
         )
         assertEquals(
             Step.PENDING,
-            FirstRun.step(seenWelcome = true, habitNeedsName = null, askedNotifications = true, joiningAccount = false),
+            FirstRun.step(seenWelcome = true, habitOwed = null, askedNotifications = true, joiningAccount = false),
         )
     }
 
@@ -113,11 +114,11 @@ class FirstRunTest {
     fun `joining an account outranks naming and the app`() {
         assertEquals(
             Step.JOIN_ACCOUNT,
-            FirstRun.step(seenWelcome = true, habitNeedsName = true, askedNotifications = false, joiningAccount = true),
+            FirstRun.step(seenWelcome = true, habitOwed = true, askedNotifications = false, joiningAccount = true),
         )
         assertEquals(
             Step.JOIN_ACCOUNT,
-            FirstRun.step(seenWelcome = true, habitNeedsName = false, askedNotifications = true, joiningAccount = true),
+            FirstRun.step(seenWelcome = true, habitOwed = false, askedNotifications = true, joiningAccount = true),
         )
     }
 
@@ -126,7 +127,7 @@ class FirstRunTest {
     fun `an unanswered join question holds everything after the welcome`() {
         assertEquals(
             Step.PENDING,
-            FirstRun.step(seenWelcome = true, habitNeedsName = true, askedNotifications = true, joiningAccount = null),
+            FirstRun.step(seenWelcome = true, habitOwed = true, askedNotifications = true, joiningAccount = null),
         )
     }
 
@@ -137,7 +138,7 @@ class FirstRunTest {
             Step.NAME_HABIT,
             FirstRun.step(
                 seenWelcome = true,
-                habitNeedsName = true,
+                habitOwed = true,
                 askedNotifications = false,
                 joiningAccount = false,
             ),
@@ -150,7 +151,7 @@ class FirstRunTest {
             Step.WELCOME,
             FirstRun.step(
                 seenWelcome = false,
-                habitNeedsName = true,
+                habitOwed = true,
                 askedNotifications = false,
                 joiningAccount = true,
             ),
@@ -169,7 +170,7 @@ class FirstRunTest {
             Step.WELCOME,
             FirstRun.step(
                 seenWelcome = false,
-                habitNeedsName = false,
+                habitOwed = false,
                 askedNotifications = true,
                 joiningAccount = false,
             ),
@@ -223,5 +224,29 @@ class FirstRunTest {
     fun `the widget page is shown once and not to whoever has a widget placed`() {
         assertFalse(FirstRun.widgetPageOwed(seenWidgetPage = true, checkedOut = true, widgetPlaced = false))
         assertFalse(FirstRun.widgetPageOwed(seenWidgetPage = false, checkedOut = true, widgetPlaced = true))
+    }
+
+    @Test
+    fun `an unnamed habit owes the naming page`() {
+        assertEquals(FirstRun.Setup.NAME_SEED, FirstRun.setupKind(unnamed = true, activeCount = 1))
+    }
+
+    @Test
+    fun `no active habit owes the setup page to start over`() {
+        assertEquals(FirstRun.Setup.START_OVER, FirstRun.setupKind(unnamed = false, activeCount = 0))
+    }
+
+    @Test
+    fun `named active habits owe no setup page`() {
+        assertNull(FirstRun.setupKind(unnamed = false, activeCount = 2))
+    }
+
+    /** Starting over is the naming step: ahead of the dialog, behind the welcome and an account join. */
+    @Test
+    fun `starting over ranks where naming does`() {
+        val owed = FirstRun.setupKind(unnamed = false, activeCount = 0) != null
+        assertEquals(Step.NAME_HABIT, FirstRun.step(true, owed, askedNotifications = false, joiningAccount = false))
+        assertEquals(Step.WELCOME, FirstRun.step(false, owed, askedNotifications = false, joiningAccount = false))
+        assertEquals(Step.JOIN_ACCOUNT, FirstRun.step(true, owed, askedNotifications = false, joiningAccount = true))
     }
 }

@@ -11,7 +11,7 @@ What the apps expect of the paid-sync server. The server is private and lives el
 
 ## Base URL
 
-Set at build time: `-PSYNC_BASE_URL=https://…` becomes `BuildConfig.SYNC_BASE_URL`. When it is empty, the Sync row and first run's sign-in are hidden and the app makes no call at all. All paths below are relative to it. Bodies are JSON. Every call after sign-in sends `Authorization: Bearer <token>`.
+Set at build time, and required (`docs/build-and-ci.md`): `-PSYNC_BASE_URL=https://…` becomes `BuildConfig.SYNC_BASE_URL`. When it is empty, the Sync row and first run's sign-in are hidden and the app makes no call at all. All paths below are relative to it. Bodies are JSON. Every call after sign-in sends `Authorization: Bearer <token>`.
 
 ## Status codes
 

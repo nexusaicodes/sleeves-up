@@ -1,6 +1,7 @@
 package com.checkin.app.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -165,6 +166,34 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
             }
             // Last, so it draws over the screen; clipped to the content area, so a message slides
             // out from under the top bar's edge.
+            TopSnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = innerPadding.calculateTopPadding())
+                    .clipToBounds(),
+            )
+        }
+    }
+}
+
+/**
+ * One detail screen drawn outside the nav host, under the same [AppTopBar] with its back arrow and
+ * with the habit screens' snackbars: the archived list first run opens from the habit setup page
+ * when no habit is active, where the nav host is not composed.
+ */
+@Composable
+internal fun StandaloneDetail(
+    screen: Screen,
+    habitsViewModel: HabitsViewModel,
+    onBack: () -> Unit,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    Scaffold(topBar = { AppTopBar(currentScreen = screen, onBack = onBack) {} }) { innerPadding ->
+        CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
+            content(innerPadding)
+            HabitEventSnackbars(habitsViewModel, snackbarHostState)
             TopSnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
