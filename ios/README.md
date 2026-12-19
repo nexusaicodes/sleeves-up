@@ -15,7 +15,7 @@ each habit's reminder ladder, a first ring at its time and then rings again from
 on, less often while left alone, until a check-in, Skip today or midnight, with Check In, Snooze and Skip today on the reminder, planned ahead, timed, snoozed and
 switched per habit, and replanned by background refresh while the app is not opened; and the open session's Live Activity on the Lock Screen and in the Dynamic Island,
 whose Check Out opens the gate; and the home-screen widget, which opens the gate or the habit
-picker; and paid sync, in a build that names a server (`SYNC_BASE_URL`): its setup flow and the
+picker; and paid sync, against the server every build names (`SYNC_BASE_URL`): its setup flow and the
 lease and check-out route around every gated write, as on Android; and Settings, with the Habits link, the Sync row and About (version, what the app collects, the privacy
 policy, feedback by email and the licences). Every tab re-reads at midnight while the app is open.
 It runs on iPhone in portrait and on iPad in every orientation, where each screen is held to a
@@ -205,7 +205,8 @@ the email address and the purchase; the widget's collects nothing.
   `CheckInView` calls), `HTTPSyncAPI` sends the shared `SyncWire` bodies over `URLSession`, and
   `StorePurchases` sells `sync_lifetime` with StoreKit 2, tied to the account by
   `appAccountToken`. `SyncModel` runs the shared setup flow for `SyncView`; `AppSync` builds it all
-  only when the build names a server. `PushPings` answers the server's ping, a background push
+  against the server the build names, every runner sharing one queue of rounds (`SyncRounds`);
+  `SyncRefusals` says why sync refused a check-in or check-out, as a notification, as on Android. `PushPings` answers the server's ping, a background push
   with no content, with one round; it asks for a device token only after a round that synced, so a
   device without sync never registers, and a ping that launches the app in the background syncs
   through an `AppSync` of its own, replanning as `BackgroundRefresh` does.
@@ -248,12 +249,13 @@ Needs a Mac with Xcode, an iOS simulator runtime (`xcodebuild -downloadPlatform 
 release by hash). The Xcode project is generated from `project.yml` and is not checked in. GRDB is
 pinned to a revision by `Package.resolved` here, copied into the generated project so Xcode resolves
 nothing else (after a deliberate GRDB bump, copy the new file back). Every build names the sync
-server, and fails without one (`docs/build-and-ci.md`): generating with `SYNC_BASE_URL` set writes it
-into the project, so Xcode's Run and the commands below need nothing more.
+server, and fails without one (`docs/build-and-ci.md`): `Config/write-sync-config.sh` writes it into
+the git-ignored `Config/Sync.xcconfig` once, so Xcode's Run and the commands below need nothing more.
 
 ```bash
 cd ios
-SYNC_BASE_URL=https://… xcodegen generate   # writes SleevesUp.xcodeproj
+Config/write-sync-config.sh https://…   # writes Config/Sync.xcconfig, once
+xcodegen generate                        # writes SleevesUp.xcodeproj
 mkdir -p SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
 cp Package.resolved SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 open SleevesUp.xcodeproj   # then Run, or build and test from the command line:
@@ -279,7 +281,7 @@ the record's tables, columns, defaults or indexes drift from it, and `sync.sqlit
 `sync.db`. `SyncDevicesTests` runs two devices on one fake server (a close arriving, the record on
 the server as the codec wrote it, a device that paid while another set up merging into its record, an open session arriving in its own zone, handover, the checking-in device's close
 kept, habit edits, an edit made elsewhere surviving the next device to sync, a second round changing nothing, a joining device's unused seed habit becoming the account's and a join the server cannot answer adopting nothing, a batch that is not a record skipped, two habits archived apart leaving none active, an offline check-in's lease taken later, a revoked token turning sync off, a long history pushed in batches the server takes, turning sync off releasing the lease, paged pulls, sync off until setup
-finishes), `PushPingsTests` a ping's round and the token handed over once, `JoinAccountTests` first run's sign-in from the naming page (the account's habits arriving with no merge preview, the purchase step for an account that has not paid, a failing download held and counted with no way back, a relaunch picking it up again, Back before it signing out, an account with no record leaving the habit to name), `SyncStoreTests` what sync keeps and forgets (the device id outlives a sign-out, no secret does), and `SyncSessionsTests` the lease and the check-out routes (a revoked token letting another device's session close here, a close whose answer was lost not refused). `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
+finishes), `PushPingsTests` a ping's round and the token handed over once, `JoinAccountTests` first run's sign-in from the naming page (the account's habits arriving with no merge preview, the purchase step for an account that has not paid, a failing download held and counted with no way back, a relaunch picking it up again, Back before it signing out, an account with no record leaving the habit to name), `SyncStoreTests` what sync keeps and forgets (the device id outlives a sign-out, no secret does), and `SyncSessionsTests` the lease and the check-out routes (a revoked token letting another device's session close here, a close whose answer was lost not refused, a refusal's notification and the write that takes it away, a check-out closing the session it asked about). `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
 habit when they are owed. Six tests run every time: the welcome tour playing through to the app, Settings showing the licences, the gate offering device unlock with **Not now** writing nothing,
 creating a habit (its snooze length, and a time the seed habit holds refused), switching to it
 from the switcher's sheet and archiving it from its editor, History stepping back a month and showing a

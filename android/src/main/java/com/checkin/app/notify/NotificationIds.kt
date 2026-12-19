@@ -57,6 +57,9 @@ object NotificationIds {
     /** The periodic "still going?" reminder for an open session; each one replaces the last. */
     const val SESSION_REMINDER = 2
 
+    /** Why sync refused the last check-in or check-out; each replaces the last, and a write that goes through clears it. */
+    const val SYNC_REFUSAL = 3
+
     /**
      * Where habit nudge ids start: far above every fixed id, so no habit's block can reach one.
      * Each habit owns [HABIT_NUDGE_SLOTS] ids from `base + habitId * slots`, one per nudge slot.

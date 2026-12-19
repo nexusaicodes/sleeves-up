@@ -7,7 +7,8 @@ import Shared
 ///
 /// Order matters for a crash at any point. The local writes come before `sync.sqlite` records the
 /// pulled batches, and both before the push; a round cut short is repeated, and repeating any of it
-/// changes nothing (`SyncMerge` is idempotent). Rounds run one after another, never together.
+/// changes nothing (`SyncMerge` is idempotent). Rounds run one after another, never together, across
+/// every runner sharing one `SyncRounds`.
 @MainActor
 final class SyncRunner {
     enum Outcome: Equatable {
@@ -33,34 +34,32 @@ final class SyncRunner {
     /// The side effects of what `LocalRecord.apply` wrote: re-reading the screens, reminders, widget.
     private let onApplied: (LocalRecord.Applied) -> Void
     private let onRound: (Outcome) -> Void
-    private var tail: Task<Outcome, Never>?
+    private let rounds: SyncRounds
 
     /// Pages pulled in one round at most; the next round continues from the cursor.
     private static let maxPages = 50
 
-    /// `onApplied` hears of each merge that wrote here; `onRound` of each round's outcome.
+    /// `onApplied` hears of each merge that wrote here; `onRound` of each round's outcome. Runners
+    /// over the same `sync.sqlite` share `rounds`, the app's being `SyncRounds.process`.
     init(
-        api: SyncAPI, store: SyncStore, local: LocalRecord,
+        api: SyncAPI, store: SyncStore, local: LocalRecord, rounds: SyncRounds = SyncRounds(),
         onApplied: @escaping (LocalRecord.Applied) -> Void, onRound: @escaping (Outcome) -> Void = { _ in }
     ) {
         self.api = api
         self.store = store
         self.local = local
+        self.rounds = rounds
         self.onApplied = onApplied
         self.onRound = onRound
     }
 
     @discardableResult
     func sync() async -> Outcome {
-        let previous = tail
-        let next = Task { () -> Outcome in
-            _ = await previous?.value
-            let outcome = signedOutOn(await round())
-            onRound(outcome)
+        await rounds.run {
+            let outcome = self.signedOutOn(await self.round())
+            self.onRound(outcome)
             return outcome
         }
-        tail = next
-        return await next.value
     }
 
     /// The setup flow's last step on a device joining an account, as Android's `SyncRunner.join`:
@@ -68,13 +67,7 @@ final class SyncRunner {
     /// settled, adopted or not needed; the setup flow finishes only then, so no round can push the
     /// seed habit as a habit of its own first. Runs no round of its own.
     func join() async -> Outcome {
-        let previous = tail
-        let next = Task { () -> Outcome in
-            _ = await previous?.value
-            return await adoptSeed()
-        }
-        tail = next
-        return await next.value
+        await rounds.run { await self.adoptSeed() }
     }
 
     private func adoptSeed() async -> Outcome {
@@ -165,22 +158,18 @@ final class SyncRunner {
     /// other devices may check in, then the device signs out and forgets the account. The record
     /// here stays. Every step is best effort; the sign-out happens regardless.
     func turnOff() async {
-        let previous = tail
-        let next = Task { () -> Outcome in
-            _ = await previous?.value
-            let token = store.token
-            if let token, (try? store.isOn()) == true {
-                _ = await round()
-                if let leased = try? store.leasedSession() {
-                    _ = await api.releaseLease(token: token, sessionUuid: leased)
+        _ = await rounds.run {
+            let token = self.store.token
+            if let token, (try? self.store.isOn()) == true {
+                _ = await self.round()
+                if let leased = try? self.store.leasedSession() {
+                    _ = await self.api.releaseLease(token: token, sessionUuid: leased)
                 }
             }
-            if let token { _ = await api.signOut(token: token) }
-            try? store.signOut()
+            if let token { _ = await self.api.signOut(token: token) }
+            try? self.store.signOut()
             return .off
         }
-        tail = next
-        _ = await next.value
     }
 
     /// Whether the account holds a record yet, asked again as the purchase step ends: another device
@@ -200,13 +189,7 @@ final class SyncRunner {
         case .unreachable: return false
         case let .refused(error):
             // After any round in flight, so none saves its copy into a store just signed out.
-            let previous = tail
-            let signOut = Task { () -> Outcome in
-                _ = await previous?.value
-                return signedOutOn(Self.refusal(error))
-            }
-            tail = signOut
-            _ = await signOut.value
+            _ = await rounds.run { self.signedOutOn(Self.refusal(error)) }
             return false
         }
     }
@@ -262,5 +245,26 @@ final class SyncRunner {
 
     private static func refusal(_ error: String) -> Outcome {
         error == APIErrors.signedOut ? .signedOut : .unreachable
+    }
+}
+
+/// The queue sync's rounds wait in, so none runs alongside another. One per `sync.sqlite`: the app's
+/// scene and a ping that launched it in the background each build their own `AppSync`, and both
+/// share `process`.
+@MainActor
+final class SyncRounds {
+    static let process = SyncRounds()
+
+    private var tail: Task<SyncRunner.Outcome, Never>?
+
+    /// Runs `work` once every round queued before it has finished.
+    func run(_ work: @escaping @MainActor () async -> SyncRunner.Outcome) async -> SyncRunner.Outcome {
+        let previous = tail
+        let next = Task { () -> SyncRunner.Outcome in
+            _ = await previous?.value
+            return await work()
+        }
+        tail = next
+        return await next.value
     }
 }

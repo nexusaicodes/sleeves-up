@@ -23,7 +23,8 @@ final class PushPingsTests: XCTestCase {
         device = try SyncDevice("ping", server: server, nowMs: 1_781_514_000_000)
         sync = AppSync(
             api: server, store: device.store, purchases: NoPurchases(), database: device.database,
-            sessions: device.sessions, settings: device.settings, onApplied: {}
+            sessions: device.sessions, settings: device.settings, rounds: SyncRounds(),
+            refusals: SyncRefusals(center: FakeNotificationCenter()), onApplied: {}
         )
         PushPings.live = sync
         PushPings.register = {}
@@ -62,5 +63,28 @@ final class PushPingsTests: XCTestCase {
         await PushPings.received(deviceToken: Data([0x01]))
 
         XCTAssertEqual(server.pushTokens, ["01", "01"])
+    }
+
+    /// A ping's own sync and the scene's share the queue, so their rounds never overlap.
+    func testRoundsSharingAQueueRunOneAfterAnother() async {
+        let rounds = SyncRounds()
+        var log: [String] = []
+        let first = Task {
+            await rounds.run {
+                log.append("a")
+                try? await Task.sleep(for: .milliseconds(50))
+                log.append("a done")
+                return .synced
+            }
+        }
+        await Task.yield()
+        let second = Task {
+            await rounds.run {
+                log.append("b")
+                return .synced
+            }
+        }
+        _ = await (first.value, second.value)
+        XCTAssertEqual(log, ["a", "a done", "b"])
     }
 }

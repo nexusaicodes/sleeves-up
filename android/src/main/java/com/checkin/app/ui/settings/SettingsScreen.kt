@@ -57,9 +57,6 @@ fun SettingsScreen(
     val languageSettings = remember(context) {
         (context.applicationContext as CheckInApplication).container.languageSettings
     }
-    val syncAvailable = remember(context) {
-        (context.applicationContext as CheckInApplication).container.syncAvailable
-    }
     val showMessage: (String) -> Unit = { message ->
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
@@ -69,18 +66,16 @@ fun SettingsScreen(
         contentPadding = screenContentPadding(innerPadding),
         verticalArrangement = Arrangement.spacedBy(Spacing.L),
     ) {
-        if (syncAvailable) {
-            item {
-                RowGroup {
-                    row {
-                        ActionRow(
-                            label = stringResource(R.string.sync_row),
-                            icon = AppIcons.ChevronEnd,
-                            contentDescription = null,
-                            leadingIcon = SparkIcon.Vector(Icons.Outlined.Devices),
-                            onClick = onOpenSync,
-                        )
-                    }
+        item {
+            RowGroup {
+                row {
+                    ActionRow(
+                        label = stringResource(R.string.sync_row),
+                        icon = AppIcons.ChevronEnd,
+                        contentDescription = null,
+                        leadingIcon = SparkIcon.Vector(Icons.Outlined.Devices),
+                        onClick = onOpenSync,
+                    )
                 }
             }
         }

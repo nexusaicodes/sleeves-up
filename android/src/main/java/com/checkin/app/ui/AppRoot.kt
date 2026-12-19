@@ -86,11 +86,10 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
     // habits from the same instance, so a habit named there is the one the switcher then shows.
     val habitsViewModel: HabitsViewModel = viewModel(factory = HabitsViewModel.Factory)
     val habits by habitsViewModel.uiState.collectAsStateWithLifecycle()
-    // Activity-scoped too, and only in a build that names a sync server: first run's sign-in holds
-    // the app on its join until the account's record has arrived, across launches.
-    val syncViewModel: SyncViewModel? =
-        if (container.syncAvailable) viewModel(factory = SyncViewModel.Factory) else null
-    val joining = syncViewModel?.uiState?.collectAsStateWithLifecycle()?.value?.joining
+    // Activity-scoped too: first run's sign-in holds the app on its join until the account's record
+    // has arrived, across launches.
+    val syncViewModel: SyncViewModel = viewModel(factory = SyncViewModel.Factory)
+    val joining = syncViewModel.uiState.collectAsStateWithLifecycle().value.joining
 
     // Both mirrored so ending the welcome recomposes: SeenPrompts is a synchronous prefs read
     // with no Flow behind it, so the writes alone would leave the tour on screen — and a skip
@@ -105,7 +104,7 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
         seenWelcome = seenWelcome,
         habitOwed = if (habits.loading) null else setup != null,
         askedNotifications = askedNotifications,
-        joiningAccount = if (syncViewModel == null) false else joining,
+        joiningAccount = joining,
     )
 
     val widgetPage = rememberWidgetPage(container, step, completed)
@@ -147,7 +146,7 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
         step == FirstRun.Step.PENDING -> Unit
 
         // Back is the screen's own: before the download it returns to naming, and during it leaves the app.
-        step == FirstRun.Step.JOIN_ACCOUNT -> syncViewModel?.let { JoinAccountScreen(it) }
+        step == FirstRun.Step.JOIN_ACCOUNT -> JoinAccountScreen(syncViewModel)
 
         // The archived list stands in the setup page's place, back and an emptied list returning to
         // it; restoring a habit leaves the step, and the app opens on that habit.
@@ -177,8 +176,8 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
                 NameHabitScreen(
                     entry = entry,
                     viewModel = habitsViewModel,
-                    offerSignIn = entry != null && syncViewModel != null && habits.needingNameIsFresh,
-                    onSignIn = { syncViewModel?.startJoin() },
+                    offerSignIn = entry != null && habits.needingNameIsFresh,
+                    onSignIn = syncViewModel::startJoin,
                     onRestore = { showingArchived = true }.takeIf { entry == null && habits.archived.isNotEmpty() },
                 )
             }

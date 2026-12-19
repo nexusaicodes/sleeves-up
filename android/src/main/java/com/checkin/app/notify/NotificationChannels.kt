@@ -27,6 +27,9 @@ object NotificationChannels {
     /** The open session's "Still checked in?" reminder; a habit's own reminder is its nudge channel. */
     const val SESSION_REMINDER = "reminder_channel"
 
+    /** Why sync refused a check-in or check-out: another device holds the session (`SyncSessions`). */
+    const val SYNC = "sync_channel"
+
     /**
      * The seed habit's reminder channel — the id the single pre-habits nudge channel had, kept so an
      * updated install's channel, and every setting the user made on it, becomes that habit's. Every
@@ -77,6 +80,18 @@ object NotificationChannels {
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
                 description = context.getString(R.string.reminder_channel_description)
+            },
+        )
+
+        // HIGH, as the session reminder: it answers a check-in or check-out just tapped, often from
+        // the widget or the tray with the app already gone, and nothing else says it did not happen.
+        manager.createNotificationChannel(
+            NotificationChannel(
+                SYNC,
+                context.getString(R.string.sync_channel_name),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = context.getString(R.string.sync_channel_description)
             },
         )
     }

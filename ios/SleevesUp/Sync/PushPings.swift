@@ -7,7 +7,8 @@ import UIKit
 @MainActor
 enum PushPings {
 
-    /// The app's sync, while its scene has built one; a ping without it builds its own.
+    /// The app's sync, while its scene has built one; a ping without it builds its own, whose rounds
+    /// still queue behind the scene's (`SyncRounds.process`).
     static weak var live: AppSync?
 
     /// Asks iOS for the device token, which arrives at `AppDelegate`; tests ask nothing.

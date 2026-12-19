@@ -169,12 +169,12 @@ class SessionLifecycle(
     }
 
     /**
-     * Closes the open session and cancels both alarms in one locked step, so a check-in landing in
+     * Closes [session] at now and cancels both alarms in one locked step, so a check-in landing in
      * between keeps its alarms. Cancels nothing if nothing was closed. Returns the closed row.
      * A close the sync server already holds goes through [closeSynced] instead.
      */
-    suspend fun close(closedBy: ClosedBy): CheckInSession? = lock.withLock {
-        repository.checkOut(closedBy)?.also {
+    suspend fun close(session: CheckInSession, closedBy: ClosedBy): CheckInSession? = lock.withLock {
+        repository.checkOut(session, closedBy)?.also {
             alarms.cancelAll()
             zones.clear()
         }

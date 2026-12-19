@@ -28,6 +28,7 @@ import com.checkin.app.testing.FakeSyncServer
 import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.MainDispatcherRule
 import com.checkin.app.testing.PlainSecretBox
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -60,8 +61,17 @@ class JoinAccountTest {
     private class Pulls(private val inner: FakeSyncServer) : SyncApi by inner {
         var failing = false
 
+        /** While set, an entitlement question waits on it and then finds the server unreachable. */
+        var heldEntitlement: CompletableDeferred<Unit>? = null
+
         override suspend fun pull(token: String, after: Long): ApiResult<SyncWire.BatchesReply> =
             if (failing) ApiResult.Unreachable else inner.pull(token, after)
+
+        override suspend fun entitlement(token: String): ApiResult<Boolean> {
+            val held = heldEntitlement ?: return inner.entitlement(token)
+            held.await()
+            return ApiResult.Unreachable
+        }
     }
 
     private class Purchases(var owned: String? = null) : SyncPurchases {
@@ -104,9 +114,12 @@ class JoinAccountTest {
             ),
         ) { }
         val purchases = Purchases()
+        lateinit var settler: PurchaseSettler
 
-        fun viewModel(scope: CoroutineScope) =
-            SyncViewModel(api, store, runner, purchases, PurchaseSettler(api, store, purchases, scope))
+        fun viewModel(scope: CoroutineScope): SyncViewModel {
+            settler = PurchaseSettler(api, store, purchases, scope)
+            return SyncViewModel(api, store, runner, purchases, settler)
+        }
     }
 
     /** Device A, set up with a named habit, has pushed the account's first record. */
@@ -156,6 +169,27 @@ class JoinAccountTest {
 
         b.purchases.owned = "purchase"
         vm.restore()
+        advanceUntilIdle()
+
+        assertEquals("Morning run", b.habitDao.habits.single().name)
+        assertEquals(false, vm.uiState.value.joining)
+    }
+
+    @Test
+    fun `a payment settling while another step runs moves the flow on once that step ends`() = runTest {
+        accountWithRecord()
+        server.entitled = false
+        val b = Device("b", seedName = null)
+        val vm = b.viewModel(backgroundScope)
+        signIn(vm)
+        val held = CompletableDeferred<Unit>()
+        b.api.heldEntitlement = held
+
+        vm.restore()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.busy)
+        assertTrue(b.settler.settle("purchase"))
+        held.complete(Unit)
         advanceUntilIdle()
 
         assertEquals("Morning run", b.habitDao.habits.single().name)

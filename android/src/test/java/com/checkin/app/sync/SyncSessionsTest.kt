@@ -1,11 +1,16 @@
 package com.checkin.app.sync
 
+import com.checkin.app.R
 import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.data.local.ClosedBy
 import com.checkin.app.data.repository.CheckInRepository
+import com.checkin.app.notify.NotificationChannels
+import com.checkin.app.notify.NotificationIds
+import com.checkin.app.notify.StringResolver
 import com.checkin.app.session.SessionSync.CheckOutPermit
 import com.checkin.app.testing.FakeCheckInSessionDao
 import com.checkin.app.testing.FakeHabitDao
+import com.checkin.app.testing.FakeNotifier
 import com.checkin.app.testing.FakeReminderSettings
 import com.checkin.app.testing.FakeSessionZones
 import com.checkin.app.testing.FakeSyncDao
@@ -13,7 +18,6 @@ import com.checkin.app.testing.FakeSyncServer
 import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.PlainSecretBox
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -21,7 +25,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
@@ -57,7 +60,17 @@ class SyncSessionsTest {
                 time::nowMillis,
             ),
         ) { }
-        val sessions = SyncSessions(server, store, runner, repo, time, scope.backgroundScope)
+        val notifier = FakeNotifier()
+        val sessions =
+            SyncSessions(
+                server,
+                store,
+                runner,
+                repo,
+                time,
+                SyncRefusals(notifier, StringResolver { "copy-$it" }),
+                scope.backgroundScope,
+            )
 
         init {
             if (on) {
@@ -88,12 +101,11 @@ class SyncSessionsTest {
     fun `another device's live lease refuses the check-in and says why`() = runTest(UnconfinedTestDispatcher()) {
         server.lease = SessionLease("s-a", "a", nine + 1)
         val rig = Rig(this, server, nine)
-        val notice = backgroundScope.launch {
-            assertEquals(SyncSessions.Notice.OPEN_ELSEWHERE, rig.sessions.notices.first())
-        }
 
         assertNull(rig.sessions.beforeCheckIn())
-        assertTrue(notice.isCompleted)
+        val shown = rig.notifier.shown.single()
+        assertEquals(NotificationIds.SYNC_REFUSAL to NotificationChannels.SYNC, shown.id to shown.channelId)
+        assertEquals("copy-${R.string.sync_notice_open_elsewhere}", shown.body)
     }
 
     @Test
@@ -151,6 +163,10 @@ class SyncSessionsTest {
 
         server.reachable = false
         assertEquals(CheckOutPermit.Refused, rig.sessions.beforeCheckOut(open, ClosedBy.IN_APP))
+        assertEquals("copy-${R.string.sync_notice_check_out_elsewhere}", rig.notifier.shown.single().body)
+
+        rig.sessions.afterCheckOut(open.copy(stoppedAt = nine))
+        assertEquals(listOf(NotificationIds.SYNC_REFUSAL), rig.notifier.cancelled)
     }
 
     @Test

@@ -139,12 +139,13 @@ class CheckInRepository(private val dao: CheckInSessionDao, private val timeSour
         dao.getSessionById(sessionId)?.let { close(it, atMillis, closedBy) }
 
     /**
-     * Closes whatever session is open, at now — the counterpart of [checkIn], and every gated
-     * check-out's write (through `SessionLifecycle.close`). A person checking out holds no id, only
-     * "the open one". Returns the closed row, or null when nothing was open.
+     * Closes [session], read as the open one when the check-out began, at now — the counterpart of
+     * [checkIn], and every gated check-out's write (through `SessionLifecycle.close`). Returns the
+     * closed row, or null when it closed since: a sync round during the gate may have closed it and
+     * adopted another device's session, which this check-out must not touch.
      */
-    suspend fun checkOut(closedBy: ClosedBy): CheckInSession? =
-        dao.getActiveSession()?.let { close(it, timeSource.nowMillis(), closedBy) }
+    suspend fun checkOut(session: CheckInSession, closedBy: ClosedBy): CheckInSession? =
+        close(session, timeSource.nowMillis(), closedBy)
 
     /** The write behind every check-out, on [session] as already read; null if it closed since. */
     private suspend fun close(session: CheckInSession, atMillis: Long, closedBy: ClosedBy): CheckInSession? {

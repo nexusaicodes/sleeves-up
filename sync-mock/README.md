@@ -32,12 +32,14 @@ too, with every `record` cut short.
 
 ## Point the apps at it
 
-Both apps take the URL at build time. Any build, debug or release, can reach it, since it is https:
+Both apps take the URL at build time (`docs/build-and-ci.md`). Any build, debug or release, can reach
+it, since it is https:
 
 ```bash
 ./gradlew :app:installDebug -PSYNC_BASE_URL=<ApiUrl> -Dorg.gradle.java.installations.paths="$JBR"
+ios/Config/write-sync-config.sh <ApiUrl>
 xcodebuild -project ios/SleevesUp.xcodeproj -scheme SleevesUp -configuration Debug \
-  -destination 'id=<xcode-device-id>' SYNC_BASE_URL=<ApiUrl> build
+  -destination 'id=<xcode-device-id>' build
 ```
 
 ## What it does

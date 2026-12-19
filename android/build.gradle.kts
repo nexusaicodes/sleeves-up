@@ -21,6 +21,10 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// The sync server each app build names (docs/build-and-ci.md): -PSYNC_BASE_URL=https://…, an entry
+// in ~/.gradle/gradle.properties (outside the repo), or CI's ORG_GRADLE_PROJECT_SYNC_BASE_URL.
+val syncBaseUrl: Provider<String> = providers.gradleProperty("SYNC_BASE_URL").orElse("")
+
 android {
     namespace = "com.checkin.app"
     compileSdk = 37
@@ -36,14 +40,8 @@ android {
         versionCode = (project.findProperty("VERSION_CODE") as String? ?: "1").toInt()
         versionName = project.findProperty("VERSION_NAME") as String? ?: "1.0"
 
-        // The sync server, set per build with -PSYNC_BASE_URL=https://… (or in a git-ignored
-        // gradle.properties, or CI's ORG_GRADLE_PROJECT_SYNC_BASE_URL). A build without one fails
-        // here, so none goes out with sync silently off; the app still reads empty as sync off.
-        val syncBaseUrl = project.findProperty("SYNC_BASE_URL") as String? ?: ""
-        require(syncBaseUrl.startsWith("https://")) {
-            "SYNC_BASE_URL must name the sync server over https (-PSYNC_BASE_URL=https://…); see docs/build-and-ci.md"
-        }
-        buildConfigField("String", "SYNC_BASE_URL", "\"$syncBaseUrl\"")
+        // The sync server; `verifySyncBaseUrl` refuses to package an app without it.
+        buildConfigField("String", "SYNC_BASE_URL", "\"${syncBaseUrl.get()}\"")
 
         // AGP template residue: there is no androidTest source set, so nothing runs this. Kept
         // as the declaration a future instrumentation set would need, and harmless until then —
@@ -339,6 +337,23 @@ abstract class VerifyPackagedFonts : DefaultTask() {
 
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+}
+
+val verifySyncBaseUrl = tasks.register("verifySyncBaseUrl") {
+    group = "verification"
+    description = "Fails unless SYNC_BASE_URL names the sync server over https, which every packaged app needs."
+    val url = syncBaseUrl
+    doLast {
+        require(url.get().startsWith("https://")) {
+            "SYNC_BASE_URL must name the sync server over https (-PSYNC_BASE_URL=https://…); see docs/build-and-ci.md"
+        }
+    }
+}
+
+// Only packaging an APK or bundle needs the URL, so tests, lint, static analysis and :shared run
+// without one, and no installable build goes out with sync missing.
+tasks.configureEach {
+    if (name.matches(Regex("package(Debug|Release)(Bundle)?"))) dependsOn(verifySyncBaseUrl)
 }
 
 tasks.register<VerifyPackagedFonts>("verifyPackagedFonts") {

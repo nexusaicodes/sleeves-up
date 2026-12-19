@@ -599,7 +599,11 @@
     <string name="sync_problem_not_paid">No purchase found for this account.</string>
     <string name="sync_problem_purchase_failed">The purchase didn\'t go through.</string>
     <string name="sync_problem_update_needed">Another device uses a newer version. Update the app to keep syncing.</string>
-    <!-- Snackbars when a check-in or check-out is refused because of another device. -->
+    <!-- The notification when a check-in or check-out is refused because of another device. -->
+    <string name="sync_channel_name">Sync</string>
+    <string name="sync_channel_description">Says when another device holds your session</string>
+    <string name="sync_notice_open_elsewhere_title">Not checked in</string>
+    <string name="sync_notice_check_out_elsewhere_title">Still checked in</string>
     <string name="sync_notice_open_elsewhere">You\'re checked in on another device. Check out there first.</string>
     <string name="sync_notice_check_out_elsewhere">Can\'t reach sync. Check out on the device you checked in on, or try again.</string>
 </resources>

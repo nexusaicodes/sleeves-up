@@ -15,12 +15,16 @@ import com.android.billingclient.api.QueryPurchasesParams
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 
 /** The one-time sync purchase, as the setup flow needs it. [PlayPurchases] is the store's. */
@@ -69,7 +73,10 @@ interface SyncPurchases {
  */
 class PlayPurchases(context: Context) : SyncPurchases {
 
-    private var inFlight: CompletableDeferred<SyncPurchases.Bought>? = null
+    /** A [buy] waiting on the sheet, and the coroutine waiting: the listener answers only a live one. */
+    private class Waiting(val bought: CompletableDeferred<SyncPurchases.Bought>, val job: Job)
+
+    private val inFlight = AtomicReference<Waiting?>(null)
 
     private val _completed = MutableSharedFlow<String>(extraBufferCapacity = 1)
     override val completed: Flow<String> = _completed
@@ -77,7 +84,10 @@ class PlayPurchases(context: Context) : SyncPurchases {
     private val client: BillingClient = BillingClient.newBuilder(context.applicationContext)
         .setListener { result, purchases ->
             val bought = boughtOf(result, purchases)
-            val heard = inFlight?.complete(bought) == true
+            // A purchase no buy is waiting for (it failed to launch, or its screen closed) goes to
+            // the settler instead, or it would never be acknowledged.
+            val waiting = inFlight.getAndSet(null)
+            val heard = waiting != null && waiting.job.isActive && waiting.bought.complete(bought)
             if (!heard && bought is SyncPurchases.Bought.Purchased) _completed.tryEmit(bought.purchaseToken)
         }
         .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
@@ -94,12 +104,15 @@ class PlayPurchases(context: Context) : SyncPurchases {
             .setProductDetailsParamsList(listOf(product.build()))
             .setObfuscatedAccountId(accountId)
             .build()
-        val waiting = CompletableDeferred<SyncPurchases.Bought>().also { inFlight = it }
-        val launched = client.launchBillingFlow(activity, params)
-        if (launched.responseCode != BillingClient.BillingResponseCode.OK) {
-            return boughtOf(launched, null)
+        val waiting = Waiting(CompletableDeferred(), currentCoroutineContext().job)
+        inFlight.set(waiting)
+        try {
+            val launched = client.launchBillingFlow(activity, params)
+            if (launched.responseCode != BillingClient.BillingResponseCode.OK) return boughtOf(launched, null)
+            return waiting.bought.await()
+        } finally {
+            inFlight.compareAndSet(waiting, null)
         }
-        return waiting.await()
     }
 
     override suspend fun owned(): String? = paid()?.purchaseToken
