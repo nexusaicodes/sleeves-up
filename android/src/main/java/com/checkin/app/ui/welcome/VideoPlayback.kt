@@ -57,8 +57,12 @@ internal class VideoPlayback {
     internal var restarts by mutableIntStateOf(0)
         private set
 
-    /** Plays the clip from its start, now if it is playing, or when it next plays if not. */
+    /**
+     * Plays the clip from its start, now if it is playing, or when it next plays if not; its bar
+     * empties at once, before the player has answered.
+     */
     fun restart() {
+        progress = 0f
         restarts++
     }
 }

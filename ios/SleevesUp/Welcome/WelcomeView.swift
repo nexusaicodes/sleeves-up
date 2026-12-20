@@ -28,19 +28,19 @@ struct WelcomePage: Identifiable {
 /// The first-run tour, Android's `WelcomeScreen`: two pages, shown once, ahead of the naming step and
 /// the notification ask. It names nothing itself; naming the first habit is the step that follows.
 ///
-/// The first page is a clip (`IntroVideo`) played once, edge to edge behind the bar and Skip, under a
-/// scrim of night paper; then the typed page slides in by itself, its lines type out (the shared
-/// `TypingTimeline`), and the tour finishes when they have played. A bar at the top holds a segment a
-/// page, each filling over exactly that page's length. Neither page is swiped; it is tapped, as a
-/// status reel is (the shared `TourTaps`): the reading-start third steps back (the clip from its start,
-/// from either page), the rest steps forward (to the typed page, then finishing the tour), and a press
-/// holds the page where it is until it lifts. Skip is the one way out that is not a finish. The bar
-/// and Skip fade out with the last line, and the naming step rises in on its own. The
-/// status bar is hidden over the clip, where its dark symbols would not read, as a full-screen video
-/// hides it, and as Android's tour does. With Reduce Motion or VoiceOver on, the clip is left out and the tour is the typed
-/// lines standing still, stacked, over Get started. While the app is away, or a finger rests on it, the
-/// tour holds where it is, the clip paused and the typed page's clock (`TypedClock`) stopped, and
-/// continues from there.
+/// The first page is a clip (`IntroVideo`) played once, edge to edge behind the bar and Skip, under
+/// a scrim of night paper; then the typed page slides in by itself, its lines type out (the shared
+/// `TypingTimeline`), and the tour finishes when they have played. A bar at the top holds a segment
+/// a page, each filling over exactly that page's length. Neither page is swiped; it is tapped, as a
+/// status reel is (the shared `TourTaps`): the reading-start third steps back (the clip from its
+/// start, from either page), the rest steps forward (to the typed page, then finishing the tour),
+/// each step a cut, and a press holds the page where it is until it lifts. Skip is the one way out
+/// that is not a finish. The bar and Skip fade out with the last line, and the naming step rises in
+/// on its own. The status bar is hidden over the clip, where its dark symbols would not read, as a
+/// full-screen video hides it, and as Android's tour does. With Reduce Motion or VoiceOver on, the
+/// clip is left out and the tour is the typed lines standing still, stacked, over Get started.
+/// While the app is away, or a finger rests on it, the tour holds where it is, the clip paused and
+/// the typed page's clock (`TypedClock`) stopped, and continues from there.
 ///
 /// A finish and a skip differ only in the notification ask that follows
 /// (`FirstRun.asksNotificationsAfter`).
@@ -69,8 +69,10 @@ struct WelcomeView: View {
     /// A finger resting on the playing tour, which holds whichever page it is on until it lifts. A
     /// gesture state, so a press the system cancels lets go too.
     @GestureState private var held = false
-    /// When the last press landed.
-    @State private var pressStart = Date()
+    /// Where and when the press under way landed, from its first touch event, so a tap quicker than a
+    /// frame is timed as briefly as it was. A press the system cancels never ends, so a press landing
+    /// elsewhere starts its own.
+    @State private var pressStart: (at: Date, location: CGPoint)?
     /// The width of the tapped area, in its own points, for `TourTaps`' zones.
     @State private var tapWidth: CGFloat = 0
 
@@ -107,6 +109,7 @@ struct WelcomeView: View {
                 // Stilled mid-tour: a return to playing starts the tour over.
                 video?.stop()
                 video = nil
+                sliding = false
                 slide = 0
                 typedLanded = false
                 typedClock = .idle
@@ -156,12 +159,17 @@ struct WelcomeView: View {
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
                             chromeBottom = $0
                         }
-                        // Everything below the bar and Skip takes the tour's taps; they keep their own.
+                        // Everything below the bar and Skip takes the tour's taps, on a still layer
+                        // over the content, so the clip's page, where that content sits off-screen,
+                        // takes them too; the bar and Skip keep their own.
                         TypedLinesContent(lines: lines, stage: stage, elapsedMs: elapsedMs)
                             .offset(x: (1 - slide) * proxy.size.width * direction)
-                            .contentShape(Rectangle())
-                            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tapWidth = $0 }
-                            .gesture(tourTaps)
+                            .overlay {
+                                Color.clear
+                                    .contentShape(Rectangle())
+                                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tapWidth = $0 }
+                                    .gesture(tourTaps)
+                            }
                     }
                     .readableWidth()
                 }
@@ -185,7 +193,6 @@ struct WelcomeView: View {
             if phase == .active && !held { video?.play() } else { video?.pause() }
         }
         .onChange(of: held) { _, isHeld in
-            if isHeld { pressStart = Date() }
             guard !typedLanded, slide == 0, scenePhase == .active else { return }
             if isHeld { video?.pause() } else { video?.play() }
         }
@@ -196,8 +203,16 @@ struct WelcomeView: View {
     private var tourTaps: some Gesture {
         DragGesture(minimumDistance: 0)
             .updating($held) { _, isHeld, _ in isHeld = true }
+            .onChanged { value in
+                if pressStart?.location != value.startLocation {
+                    pressStart = (value.time, value.startLocation)
+                }
+            }
             .onEnded { value in
-                let pressMs = Int64((Date().timeIntervalSince(pressStart) * 1000).rounded())
+                let landed = pressStart.flatMap { $0.location == value.startLocation ? $0.at : nil }
+                    ?? value.time
+                pressStart = nil
+                let pressMs = Int64((value.time.timeIntervalSince(landed) * 1000).rounded())
                 tap(TourTaps.shared.at(
                     x: Float(value.startLocation.x),
                     width: Float(tapWidth),
@@ -216,7 +231,7 @@ struct WelcomeView: View {
                 typedFinished = true
                 onExit(.finished)
             } else if slide == 0 {
-                toTypedPage()
+                toTypedPage(cut: true)
             }
         } else if tap == .back {
             if typedLanded {
@@ -235,36 +250,38 @@ struct WelcomeView: View {
         playback.play()
     }
 
-    /// Slides the typed page in and marks it landed, which starts its clock (`typedRuns`); the clip
-    /// pauses where it is.
-    private func toTypedPage() {
+    /// Brings the typed page in and marks it landed, which starts its clock (`typedRuns`); the clip
+    /// pauses where it is. The clip's own end slides it in; a tap cuts to it, as a status reel's does.
+    private func toTypedPage(cut: Bool = false) {
         guard slide == 0 else { return }
-        sliding = true
         // A tap can leave the clip before its end; it waits, paused, for a step back to it.
         video?.pause()
+        if cut {
+            slide = 1
+            typedLanded = true
+            return
+        }
+        sliding = true
         withAnimation(.default) {
             slide = 1
         } completion: {
+            // Stilled mid-slide, the tour has started over; nothing has landed.
+            guard sliding else { return }
             typedLanded = true
             sliding = false
         }
     }
 
-    /// Slides the clip back in, Android's Back, and plays it from its start once it has landed; the
-    /// typed page starts over the next time it lands. Never onto a clip that cannot play.
+    /// Cuts back to the clip, a tap's step back, and plays it from its start, its bar empty at once;
+    /// the typed page starts over the next time it lands. Never onto a clip that cannot play.
     private func toClip() {
         guard typedLanded, let video, !video.failed else { return }
-        sliding = true
         typedLanded = false
-        withAnimation(.default) {
-            slide = 0
-        } completion: {
-            typedClock = .idle
-            typedFinished = false
-            sliding = false
-            video.restart()
-            if scenePhase != .active || held { video.pause() }
-        }
+        slide = 0
+        typedClock = .idle
+        typedFinished = false
+        video.restart()
+        if scenePhase != .active { video.pause() }
     }
 
     // MARK: Still

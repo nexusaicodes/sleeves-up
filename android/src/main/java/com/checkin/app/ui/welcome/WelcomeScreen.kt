@@ -97,9 +97,10 @@ import kotlin.math.roundToInt
  * typed page ([TypedLines]) slides in by itself: its lines type out, and the tour finishes when they
  * have played. A bar at the top holds a segment a page, each filling over exactly that page's
  * length. Neither page is swiped; it is tapped, as a status reel is ([TourTaps]): the reading-start
- * third steps back (the clip from its start, from either page), the rest steps forward (to the typed
- * page, then finishing the tour), and a press holds the page where it is until it lifts. Skip is the
- * one way out that is not a finish, and Back from the typed page plays the clip again from its start.
+ * third steps back (the clip from its start, from either page), the rest steps forward (to the
+ * typed page, then finishing the tour), each step a cut, and a press holds the page where it is
+ * until it lifts. Skip is the one way out that is not a finish, and Back from the typed page plays
+ * the clip again from its start.
  * The status bar is hidden over the clip, as a full-screen video hides it, and as on iOS. With
  * animations off or TalkBack on, the clip is left out and the tour is the
  * typed lines standing still, stacked, over Get started.
@@ -165,14 +166,15 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
         scope.launch { pagerState.goTo(pagerState.currentPage - 1, animated) }
     }
 
-    // Read on each tap rather than captured when the gesture starts, so it sees the page as it is.
+    // Read on each tap rather than captured when the gesture starts, so it sees the page as it is. A
+    // tap cuts to its page, as a status reel's does; only the clip's own end slides.
     val onTap by rememberUpdatedState { tap: TourTap ->
         val page = pagerState.settledPage
         if (!pagerState.isScrollInProgress && !playback.finished) {
             when (tap) {
                 TourTap.HOLD -> Unit
                 TourTap.FORWARD -> when (page) {
-                    videoIndex -> scope.launch { pagerState.goTo(typedIndex, animated) }
+                    videoIndex -> scope.launch { pagerState.scrollToPage(typedIndex) }
                     typedIndex -> {
                         playback.finishNow()
                         onFinished()
@@ -183,7 +185,7 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
                     page == videoIndex -> video.restart()
                     page == typedIndex && !video.failed -> {
                         video.restart()
-                        scope.launch { pagerState.goTo(videoIndex, animated) }
+                        scope.launch { pagerState.scrollToPage(videoIndex) }
                     }
                 }
             }
