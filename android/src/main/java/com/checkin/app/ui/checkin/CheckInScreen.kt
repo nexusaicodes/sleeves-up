@@ -112,13 +112,18 @@ fun CheckInScreen(
 
     // Elapsed ticker is screen-driven, so it only runs while this screen is composed. The arithmetic
     // is `SessionClock`'s, shared with the notification so the two cannot disagree about the floor.
+    // Seeded with the real figure, so a return to the screen never shows a frame of 0:00, and woken
+    // on each whole second of the session, so a late tick never skips a second on the readout.
     val startTime = uiState.currentSessionStartTime
-    var elapsed by remember(startTime) { mutableLongStateOf(0L) }
+    var elapsed by remember(startTime) {
+        val runningSince = startTime?.takeIf { uiState.isRunning }
+        mutableLongStateOf(runningSince?.let { SessionClock.elapsedMs(System.currentTimeMillis(), it) } ?: 0L)
+    }
     LaunchedEffect(uiState.isRunning, startTime) {
         if (uiState.isRunning && startTime != null) {
             while (isActive) {
                 elapsed = SessionClock.elapsedMs(System.currentTimeMillis(), startTime)
-                delay(MILLIS_PER_SECOND)
+                delay(MILLIS_PER_SECOND - elapsed % MILLIS_PER_SECOND)
             }
         } else {
             elapsed = 0L

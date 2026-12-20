@@ -35,6 +35,8 @@ import com.checkin.app.R
 import com.checkin.app.ui.checkin.CheckInViewModel
 import com.checkin.app.ui.components.AppIconButton
 import com.checkin.app.ui.components.AppIcons
+import com.checkin.app.ui.components.AppMessages
+import com.checkin.app.ui.components.LocalAppMessages
 import com.checkin.app.ui.components.LocalSnackbarHostState
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.SCREEN_GUTTER
@@ -48,7 +50,6 @@ import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.update.AppUpdateOffer
 import com.checkin.app.ui.update.ForfeitUpdateCheck
 import com.checkin.app.ui.update.UpdateCheckTurn
-import kotlinx.coroutines.launch
 
 /**
  * Top-level chrome: a start-aligned title bar and the bottom nav around the nav host. The title names the
@@ -92,6 +93,7 @@ internal fun AppNavScaffold(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val messages = remember(snackbarHostState, scope) { AppMessages(snackbarHostState, scope) }
     val runningName = habitsState.running?.let { it.name ?: stringResource(R.string.habit_unnamed) }
     val lockedMessage = runningName?.let { stringResource(R.string.habit_switch_locked, it) }.orEmpty()
 
@@ -129,14 +131,17 @@ internal fun AppNavScaffold(
                     HabitSwitcher(
                         state = habitsState,
                         onOpen = { switching = true },
-                        onLocked = { scope.launch { snackbarHostState.showSnackbar(lockedMessage) } },
+                        onLocked = { messages.show(lockedMessage) },
                     )
                 }
             }
         },
         bottomBar = { BottomNavigationBar(navController, currentScreen, selectedTab) },
     ) { innerPadding ->
-        CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
+        CompositionLocalProvider(
+            LocalSnackbarHostState provides snackbarHostState,
+            LocalAppMessages provides messages,
+        ) {
             NavigationGraph(navController, innerPadding, checkInViewModel, habitsViewModel, runningName)
             // After the graph, so the host has its graph when the stack is popped.
             if (landOnCheckIn) {
@@ -185,8 +190,13 @@ internal fun StandaloneDetail(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val messages = remember(snackbarHostState, scope) { AppMessages(snackbarHostState, scope) }
     Scaffold(topBar = { AppTopBar(currentScreen = screen, onBack = onBack) {} }) { innerPadding ->
-        CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
+        CompositionLocalProvider(
+            LocalSnackbarHostState provides snackbarHostState,
+            LocalAppMessages provides messages,
+        ) {
             content(innerPadding)
             HabitEventSnackbars(habitsViewModel, snackbarHostState)
             TopSnackbarHost(

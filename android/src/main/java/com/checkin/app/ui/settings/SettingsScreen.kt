@@ -8,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -21,11 +20,10 @@ import com.checkin.app.R
 import com.checkin.app.ui.about.AboutSection
 import com.checkin.app.ui.components.ActionRow
 import com.checkin.app.ui.components.AppIcons
-import com.checkin.app.ui.components.LocalSnackbarHostState
+import com.checkin.app.ui.components.LocalAppMessages
 import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.screenContentPadding
-import kotlinx.coroutines.launch
 
 /**
  * Settings holds three groups on both platforms: what applies to the whole app (Sync and the app
@@ -53,16 +51,15 @@ fun SettingsScreen(
     onOpenLicenses: () -> Unit,
     onOpenSync: () -> Unit,
 ) {
-    // Screen-scoped, not item-scoped: the About section that posts these messages is a lazy item, and a
-    // scope remembered inside it is cancelled the moment the section scrolls away.
-    val snackbarHostState = LocalSnackbarHostState.current
-    val scope = rememberCoroutineScope()
+    // Posted from the scaffold's scope, never one remembered in the About section, a lazy item whose
+    // scope is cancelled the moment it scrolls away.
+    val messages = LocalAppMessages.current
     val context = LocalContext.current
     val languageSettings = remember(context) {
         (context.applicationContext as CheckInApplication).container.languageSettings
     }
     val showMessage: (String) -> Unit = { message ->
-        scope.launch { snackbarHostState.showSnackbar(message) }
+        messages.show(message)
     }
 
     LazyColumn(

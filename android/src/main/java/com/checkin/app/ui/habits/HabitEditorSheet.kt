@@ -41,6 +41,7 @@ import com.checkin.app.ui.components.SheetHeader
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.cyclingHabitExample
 import com.checkin.app.ui.components.dismissKeyboardOnTap
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -92,10 +93,12 @@ internal fun HabitEditorSheet(
     val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
     // Slides the sheet away, then reports it closed, so it leaves the way a drag or a scrim tap does.
+    // Not once the sheet has left the screen, its scope cancelled: whatever took it away has closed it,
+    // and a save landing later must not close an editor opened since.
     val close: () -> Unit = {
         if (!closing) {
             closing = true
-            scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+            scope.launch { sheetState.hide() }.invokeOnCompletion { if (scope.isActive) onDismiss() }
         }
     }
     if (entry != null && state.active.none { it.habit.id == entry.habit.id }) {

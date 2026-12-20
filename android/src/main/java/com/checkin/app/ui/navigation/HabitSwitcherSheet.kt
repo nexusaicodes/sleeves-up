@@ -30,6 +30,7 @@ import com.checkin.app.ui.components.SheetHeader
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.habits.HabitNameRow
 import com.checkin.app.ui.habits.HabitsUiState
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -53,9 +54,10 @@ internal fun HabitSwitcherSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    // Slides the sheet away, then reports it closed, so it leaves the way a drag or a scrim tap does.
+    // Slides the sheet away, then reports it closed, so it leaves the way a drag or a scrim tap does;
+    // not once the sheet has left the screen, its scope cancelled, when nothing is left to report.
     val close: () -> Unit = {
-        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+        scope.launch { sheetState.hide() }.invokeOnCompletion { if (scope.isActive) onDismiss() }
     }
 
     BottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
@@ -68,11 +70,14 @@ internal fun HabitSwitcherSheet(
                 title = stringResource(R.string.habits_section),
                 actionIcon = LeboncoinIcons.GearOutline,
                 actionDescription = stringResource(R.string.habits_manage),
-                // The sheet slides away first, so the Habits screen opens behind a closed sheet.
+                // The sheet slides away first, so the Habits screen opens behind a closed sheet; never
+                // once the sheet has left the screen, as a session started from the widget makes it.
                 onAction = {
                     scope.launch { sheetState.hide() }.invokeOnCompletion {
-                        onDismiss()
-                        onManage()
+                        if (scope.isActive) {
+                            onDismiss()
+                            onManage()
+                        }
                     }
                 },
             )

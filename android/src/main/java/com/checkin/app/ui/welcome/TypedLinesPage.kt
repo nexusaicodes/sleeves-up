@@ -24,6 +24,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
@@ -105,7 +107,20 @@ internal fun rememberTypingPlayback(
     onDone: () -> Unit,
 ): TypingPlayback {
     val locale = LocalConfiguration.current.locales[0]
-    val playback = remember(lines, locale) { TypingPlayback(lines, locale) }
+    // Its place is kept through a recreated activity, a rotation, so the page is not played again;
+    // kept only for the same lines in the same language, since a language change recreates it too and
+    // a place in other lines' timeline means nothing.
+    val pageKey = "${locale.toLanguageTag()}\u0000${lines.joinToString("\u0000")}".hashCode()
+    val playback = rememberSaveable(
+        lines,
+        locale,
+        saver = Saver<TypingPlayback, List<Long>>(
+            save = { listOf(it.elapsedMs, pageKey.toLong()) },
+            restore = { (elapsed, of) ->
+                TypingPlayback(lines, locale).apply { if (of == pageKey.toLong()) elapsedMs = elapsed }
+            },
+        ),
+    ) { TypingPlayback(lines, locale) }
     val latestOnDone by rememberUpdatedState(onDone)
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val resumed = lifecycle.isAtLeast(Lifecycle.State.RESUMED)

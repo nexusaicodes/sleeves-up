@@ -59,7 +59,7 @@ fun EmptyState(
             modifier = Modifier.size(HERO_ICON_SIZE),
         )
         Spacer(Modifier.height(Spacing.M))
-        Text(title, style = LocalAppTypography.current.titleMedium)
+        Text(title, style = LocalAppTypography.current.titleMedium, textAlign = TextAlign.Center)
         if (message != null) {
             Spacer(Modifier.height(Spacing.Xs))
             Text(

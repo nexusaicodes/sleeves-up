@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -132,7 +134,9 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
     val playback = rememberTypingPlayback(
         lines = typedLines,
         playing = typing && pagerState.settledPage == typedIndex,
-        held = held,
+        // Held under a slide too: Back's slide off the page leaves it settled until it lands, and the
+        // page must not finish the tour beneath it.
+        held = held || pagerState.isScrollInProgress,
         onDone = onFinished,
     )
 
@@ -170,7 +174,9 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
     // tap cuts to its page, as a status reel's does; only the clip's own end slides.
     val onTap by rememberUpdatedState { tap: TourTap ->
         val page = pagerState.settledPage
-        if (!pagerState.isScrollInProgress && !playback.finished) {
+        // Nothing while a slide is under way or about to be, the clip having ended.
+        val leavingClip = page == videoIndex && video?.ended == true
+        if (!pagerState.isScrollInProgress && !playback.finished && !leavingClip) {
             when (tap) {
                 TourTap.HOLD -> Unit
                 TourTap.FORWARD -> when (page) {
@@ -197,7 +203,24 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
 
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // Where the tour's surface sits in the root, so a press can be placed against the chrome's bottom.
+    var surfaceTop by remember { mutableFloatStateOf(0f) }
+
+    // The whole screen below the bar and Skip takes the playing tour's taps, the clip's margins and
+    // the invisible Next row included, and the zones are thirds of the screen; the bar and Skip keep
+    // their own.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { surfaceTop = it.positionInRoot().y }
+            .tourTaps(
+                enabled = typing,
+                rtl = rtl,
+                below = { chromeBottom - surfaceTop },
+                onHeld = { held = it },
+                onTap = { onTap(it) },
+            ),
+    ) {
         if (video != null) {
             // The clip leaves with its page: drawn full-bleed behind the tour rather than inside the
             // pager, whose pages sit within the safe area, and moved as far as the pager has moved.
@@ -276,13 +299,7 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
                     }
                 }
 
-                // Everything below the bar and Skip takes the playing tour's taps, the invisible Next
-                // row included; the bar and Skip keep their own.
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .tourTaps(enabled = typing, rtl = rtl, onHeld = { held = it }, onTap = { onTap(it) }),
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.weight(1f),
@@ -342,14 +359,16 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
 }
 
 /**
- * The playing tour's taps on this surface ([TourTaps]): [onHeld] true from the moment a finger lands
- * until it lifts or the press is lost, and [onTap] with what the press asked for once it lifts. Read on
- * the initial pass and consumed on lift, so nothing under it also takes the tap. Nothing when not
+ * The playing tour's taps on this surface ([TourTaps]), for a press landing [below] the given height
+ * in it: [onHeld] true from the moment a finger lands until it lifts or the press is lost, and [onTap]
+ * with what the press asked for once it lifts. Read on the initial pass and consumed on lift, so
+ * nothing under it also takes the tap; a press above is left to what is there. Nothing when not
  * [enabled]: the still tour is swiped and buttoned, never tapped.
  */
 private fun Modifier.tourTaps(
     enabled: Boolean,
     rtl: Boolean,
+    below: () -> Float,
     onHeld: (Boolean) -> Unit,
     onTap: (TourTap) -> Unit,
 ): Modifier = if (!enabled) {
@@ -358,6 +377,7 @@ private fun Modifier.tourTaps(
     pointerInput(rtl) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (down.position.y < below()) return@awaitEachGesture
             onHeld(true)
             val up = try {
                 waitForUpOrCancellation(pass = PointerEventPass.Initial)

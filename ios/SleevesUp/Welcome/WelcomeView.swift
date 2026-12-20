@@ -159,19 +159,20 @@ struct WelcomeView: View {
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
                             chromeBottom = $0
                         }
-                        // Everything below the bar and Skip takes the tour's taps, on a still layer
-                        // over the content, so the clip's page, where that content sits off-screen,
-                        // takes them too; the bar and Skip keep their own.
                         TypedLinesContent(lines: lines, stage: stage, elapsedMs: elapsedMs)
                             .offset(x: (1 - slide) * proxy.size.width * direction)
-                            .overlay {
-                                Color.clear
-                                    .contentShape(Rectangle())
-                                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tapWidth = $0 }
-                                    .gesture(tourTaps)
-                            }
                     }
                     .readableWidth()
+                    // The whole screen below the bar and Skip takes the tour's taps, on a still
+                    // layer over the pages: the clip's page and its margins beside the readable
+                    // width included, and the zones thirds of the screen. The bar and Skip, above
+                    // it, keep their own.
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tapWidth = $0 }
+                        .gesture(tourTaps)
+                        .ignoresSafeArea(edges: [.horizontal, .bottom])
+                        .padding(.top, max(chromeBottom - proxy.frame(in: .global).minY, 0))
                 }
             }
         }

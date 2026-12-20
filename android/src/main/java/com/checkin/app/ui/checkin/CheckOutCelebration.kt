@@ -137,6 +137,7 @@ fun CheckOutCelebration(completed: CheckOutSignal.Completed, onDismiss: () -> Un
             text = stringResource(R.string.checkout_celebration_dismiss),
             style = SparkTheme.typography.caption.highlight,
             color = SparkTheme.colors.onBackgroundVariant,
+            textAlign = TextAlign.Center,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()

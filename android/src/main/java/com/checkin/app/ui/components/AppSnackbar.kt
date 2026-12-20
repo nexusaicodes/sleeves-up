@@ -2,7 +2,7 @@ package com.checkin.app.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -23,9 +23,10 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +46,6 @@ import com.adevinta.spark.components.text.Text
 import com.checkin.app.ui.theme.SNACKBAR_ALPHA
 import com.checkin.app.ui.theme.SparkColorScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
@@ -65,8 +65,13 @@ import kotlin.math.roundToInt
 fun TopSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) {
     val current = hostState.currentSnackbarData
     val accessibility = LocalAccessibilityManager.current
-    LaunchedEffect(current) {
+    // The message under a dragging finger, whose time waits until it lets go and then starts over.
+    // Held by message, so a drag cut off with its card never holds the next one.
+    var dragged by remember { mutableStateOf<SnackbarData?>(null) }
+    val held = current != null && dragged === current
+    LaunchedEffect(current, held) {
         val data = current ?: return@LaunchedEffect
+        if (held) return@LaunchedEffect
         val base = when (data.visuals.duration) {
             SnackbarDuration.Short -> SNACKBAR_SHORT_MS
             SnackbarDuration.Long -> SNACKBAR_LONG_MS
@@ -97,32 +102,46 @@ fun TopSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier)
         ) { data ->
             if (data != null) {
                 Box(modifier = Modifier.padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, top = Spacing.S)) {
-                    SwipeUpToDismiss(data)
+                    SwipeUpToDismiss(data, onDragging = { dragged = if (it) data else null })
                 }
             }
         }
     }
 }
 
-/** [AppSnackbar] following a vertical drag upwards only, dismissed past half its own height. */
+/**
+ * [AppSnackbar] following a vertical drag upwards only, dismissed past half its own height, and
+ * [onDragging] while a finger drags it. Each step of a drag lands as it arrives, so none is lost or
+ * applied out of order; a new drag takes the card from a spring back still under way.
+ */
 @Composable
-private fun SwipeUpToDismiss(data: SnackbarData) {
-    val scope = rememberCoroutineScope()
-    val drag = remember(data) { Animatable(0f) }
+private fun SwipeUpToDismiss(data: SnackbarData, onDragging: (Boolean) -> Unit) {
+    var drag by remember(data) { mutableFloatStateOf(0f) }
+    var drags by remember(data) { mutableIntStateOf(0) }
     var height by remember { mutableIntStateOf(0) }
-    val draggable = rememberDraggableState { delta ->
-        scope.launch { drag.snapTo((drag.value + delta).coerceAtMost(0f)) }
-    }
+    val draggable = rememberDraggableState { delta -> drag = (drag + delta).coerceAtMost(0f) }
     AppSnackbar(
         data = data,
         modifier = Modifier
             .onSizeChanged { height = it.height }
-            .offset { IntOffset(0, drag.value.roundToInt()) }
+            .offset { IntOffset(0, drag.roundToInt()) }
             .draggable(
                 state = draggable,
                 orientation = Orientation.Vertical,
+                onDragStarted = {
+                    drags++
+                    onDragging(true)
+                },
                 onDragStopped = {
-                    if (-drag.value > height / 2f) data.dismiss() else drag.animateTo(0f, tween(EXPAND_MS))
+                    onDragging(false)
+                    if (-drag > height / 2f) {
+                        data.dismiss()
+                    } else {
+                        val back = drags
+                        animate(drag, 0f, animationSpec = tween(EXPAND_MS)) { value, _ ->
+                            if (drags == back) drag = value
+                        }
+                    }
                 },
             ),
     )
