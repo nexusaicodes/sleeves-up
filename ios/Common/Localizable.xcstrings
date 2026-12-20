@@ -207,7 +207,7 @@
         }
       }
     },
-    "The presence check keeps you honest" : {
+    "Presence check keeps you honest" : {
       "comment" : "A typed line of the welcome tour (Android welcome_line_presence).",
       "localizations" : {
         "ar" : {

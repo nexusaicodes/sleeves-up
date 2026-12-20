@@ -20,7 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +36,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -64,7 +64,10 @@ internal class TypingPlayback(lines: List<String>, locale: Locale) {
     /** Each line's grapheme boundaries as string offsets, so `letters` maps to an end offset. */
     private val boundaries: List<IntArray> = lines.map { graphemeBoundaries(it, locale) }
 
-    val timeline = TypingTimeline(boundaries.map { it.size - 1 })
+    /** The element above the lines, whose leads the page's timeline carries. */
+    val stage = GlimpseStage(boundaries.map { it.size - 1 })
+
+    val timeline = stage.timeline
 
     var elapsedMs by mutableLongStateOf(0L)
 
@@ -115,15 +118,22 @@ internal fun rememberTypingPlayback(lines: List<String>, playing: Boolean, onDon
 }
 
 /**
- * One line at a time, start-aligned and centred down the page, under the element that goes with it.
- * The line is laid out whole with its untyped letters drawn transparent ([TypedText]), so the text
+ * The typed page's frame: the stage above, its one element playing through the page
+ * ([GlimpseStage]), and below it one line at a time, start-aligned, the two centred down the page.
+ * The stage always holds all three glimpses, the ones not playing drawn clear, so it stands as tall
+ * as the tallest at any font scale, each standing on its floor so every line sits the same gap below
+ * its glimpse; the line's slot holds all three lines, the untyped ones clear, so
+ * it stands as tall as the longest. Neither moves between lines, so the line types on one spot. Its
+ * breaks are balanced ([LineBreak.Heading]), so a two-line phrase splits near even rather than
+ * filling the first line and leaving a word or two to the second.
+ *
+ * Each line is laid out whole with its untyped letters drawn transparent ([TypedText]), so the text
  * never reflows as it grows, Arabic stays joined while it types right to left, every glyph draws in
  * full however far it reaches past its line box, and the paragraph's height is fixed before a letter
- * shows. The element plays on the line's own clock and rises out with it.
+ * shows. The line rises out alone; the stage moves on its own, and leaves only with the last line.
  */
 @Composable
 internal fun TypedLinesContent(lines: List<String>, elements: List<TypedLineElement>, playback: TypingPlayback) {
-    val line by remember(playback) { derivedStateOf { playback.frame.line } }
     val riseDistance = with(LocalDensity.current) { TYPED_RISE_DISTANCE.toPx() }
 
     Box(
@@ -132,30 +142,43 @@ internal fun TypedLinesContent(lines: List<String>, elements: List<TypedLineElem
             .padding(horizontal = MESSAGE_PADDING),
         contentAlignment = Alignment.CenterStart,
     ) {
-        key(line) {
-            val time = remember(playback, line) {
-                GlimpseTime(typingMs = playback.timeline.typingMs(line)) {
-                    playback.timeline.lineElapsedAt(playback.elapsedMs)
-                }
-            }
-            Column(
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ELEMENT_GAP)) {
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clearAndSetSemantics { }
                     .graphicsLayer {
-                        val risen = FastOutSlowInEasing.transform(playback.frame.rise)
-                        translationY = -riseDistance * risen
-                        alpha = 1f - risen
+                        val ending = FastOutSlowInEasing.transform(playback.ending)
+                        translationY = -riseDistance * ending
+                        alpha = 1f - ending
                     },
-                verticalArrangement = Arrangement.spacedBy(ELEMENT_GAP),
+                contentAlignment = Alignment.BottomCenter,
             ) {
-                TypedLineGlimpse(elements[line], time)
-                TypedText(
-                    text = lines[line],
-                    typedEnd = {
-                        val frame = playback.frame
-                        if (frame.line == line) playback.endOffset(line, frame.letters) else 0
-                    },
-                )
+                val stage = playback.stage
+                elements.forEach { element ->
+                    when (element) {
+                        TypedLineElement.WEEK -> WeekGlimpse { stage.week(playback.elapsedMs) }
+                        TypedLineElement.REMINDER -> ReminderGlimpse { stage.card(playback.elapsedMs) }
+                        TypedLineElement.PRESENCE -> PresenceGlimpse({ stage.presence(playback.elapsedMs) })
+                    }
+                }
+            }
+            Box {
+                lines.forEachIndexed { index, text ->
+                    TypedText(
+                        text = text,
+                        typedEnd = {
+                            val frame = playback.frame
+                            if (frame.line == index) playback.endOffset(index, frame.letters) else 0
+                        },
+                        modifier = Modifier.graphicsLayer {
+                            val frame = playback.frame
+                            val risen = if (frame.line == index) FastOutSlowInEasing.transform(frame.rise) else 0f
+                            translationY = -riseDistance * risen
+                            alpha = 1f - risen
+                        },
+                    )
+                }
             }
         }
     }
@@ -167,7 +190,7 @@ internal fun TypedLinesContent(lines: List<String>, elements: List<TypedLineElem
  * only this text recomposes, once a letter, rather than once a frame.
  */
 @Composable
-private fun TypedText(text: String, typedEnd: () -> Int) {
+private fun TypedText(text: String, typedEnd: () -> Int, modifier: Modifier = Modifier) {
     val end by remember { derivedStateOf(typedEnd) }
     val ink = SparkTheme.colors.onBackground
     val shown = remember(text, end, ink) {
@@ -178,8 +201,12 @@ private fun TypedText(text: String, typedEnd: () -> Int) {
     }
     BasicText(
         text = shown,
-        style = LocalAppTypography.current.displaySmall.copy(color = Color.Transparent, textAlign = TextAlign.Start),
-        modifier = Modifier.fillMaxWidth(),
+        style = LocalAppTypography.current.displaySmall.copy(
+            color = Color.Transparent,
+            textAlign = TextAlign.Start,
+            lineBreak = LineBreak.Heading,
+        ),
+        modifier = modifier.fillMaxWidth(),
     )
 }
 
@@ -199,12 +226,13 @@ internal fun StillLinesContent(lines: List<String>, elements: List<TypedLineElem
     ) {
         lines.forEachIndexed { index, text ->
             Column(verticalArrangement = Arrangement.spacedBy(ELEMENT_GAP)) {
-                TypedLineGlimpse(elements[index], GlimpseTime.Settled)
+                SettledGlimpse(elements[index])
                 BasicText(
                     text = text,
                     style = LocalAppTypography.current.displaySmall.copy(
                         color = SparkTheme.colors.onBackground,
                         textAlign = TextAlign.Start,
+                        lineBreak = LineBreak.Heading,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -214,30 +242,30 @@ internal fun StillLinesContent(lines: List<String>, elements: List<TypedLineElem
 }
 
 /**
- * A line element's clock: [elapsedMs] since its line began, read only at draw time, and how
- * long the line takes to type. [Settled] is a clock long past every element's motion, which draws each
- * at its final frame.
+ * The presence glimpse's clock: [elapsedMs] since the check began, read only at draw time, and
+ * [lockAtMs], where on it the brackets turn brass. [Settled] is a clock long past every step, which
+ * draws the check at its final frame.
  */
 @Immutable
-internal class GlimpseTime(val typingMs: Long, val elapsedMs: () -> Long) {
+internal class GlimpseTime(val lockAtMs: Long, val elapsedMs: () -> Long) {
 
     /** How far a step starting at [startMs] and lasting [durationMs] has run, 0 to 1, linear. */
     fun progress(startMs: Long, durationMs: Long): Float =
         ((elapsedMs() - startMs).toFloat() / durationMs).coerceIn(0f, 1f)
 
     companion object {
-        val Settled = GlimpseTime(typingMs = 0L) { Long.MAX_VALUE / 2 }
+        val Settled = GlimpseTime(lockAtMs = 0L) { Long.MAX_VALUE / 2 }
     }
 }
 
-/** The element drawn above a typed line; decoration only, so screen readers pass over it. */
+/** An element at rest above its line on the still page; decoration only, so screen readers pass over it. */
 @Composable
-private fun TypedLineGlimpse(element: TypedLineElement, time: GlimpseTime) {
+private fun SettledGlimpse(element: TypedLineElement) {
     Box(modifier = Modifier.clearAndSetSemantics { }) {
         when (element) {
-            TypedLineElement.WEEK -> WeekGlimpse(time)
-            TypedLineElement.REMINDER -> ReminderGlimpse(time)
-            TypedLineElement.PRESENCE -> PresenceGlimpse(time)
+            TypedLineElement.WEEK -> WeekGlimpse { GlimpseStage.SettledWeek }
+            TypedLineElement.REMINDER -> ReminderGlimpse { GlimpseStage.SettledCard }
+            TypedLineElement.PRESENCE -> PresenceGlimpse({ GlimpseStage.SettledPresence }, still = true)
         }
     }
 }

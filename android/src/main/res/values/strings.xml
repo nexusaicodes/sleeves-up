@@ -208,7 +208,7 @@
     -->
     <string name="welcome_line_consistency">Showing up is what builds consistency</string>
     <string name="welcome_line_nudge">You pick habits, we nudge daily</string>
-    <string name="welcome_line_presence">The presence check keeps you honest</string>
+    <string name="welcome_line_presence">Presence check keeps you honest</string>
     <!-- The last page leads into the naming step, where the first habit's reminder time is picked
          immediately before the notification dialog. "Habit", never "goal": a goal is a target, and this app
          has none. -->

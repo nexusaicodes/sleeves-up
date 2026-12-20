@@ -56,6 +56,9 @@ val ROW_VERTICAL_PADDING = 14.dp
 /** The bare icon heading a full-screen message, an empty state or a welcome page. */
 val HERO_ICON_SIZE = 56.dp
 
+/** The welcome tour's glimpse dot: the week's cells met in the middle, half a cell across, solid brass. */
+val GLIMPSE_DOT = 20.dp
+
 /** The `hairline` stroke: the bar and line charts' baseline, the line chart's dashed average, and the naming step's link underline. */
 val HAIRLINE = 1.dp
 

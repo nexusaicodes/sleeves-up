@@ -34,6 +34,8 @@ enum Size {
     static let icon: CGFloat = 24
     /// A hero icon: the welcome tour's, an empty state's.
     static let heroIcon: CGFloat = 56
+    /// The welcome tour's glimpse dot: the week's cells met in the middle, half a cell across.
+    static let glimpseDot: CGFloat = 20
     /// A dot: the pager's and the chart legend's.
     static let dot: CGFloat = 8
     /// The hairline stroke: the naming step's link underline.

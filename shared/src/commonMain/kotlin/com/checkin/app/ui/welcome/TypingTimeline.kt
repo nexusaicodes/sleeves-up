@@ -1,36 +1,48 @@
 package com.checkin.app.ui.welcome
 
 /**
- * The welcome tour's typed page as a function of time: each line types out a letter at a time,
- * holds once full, then rises out, and after an empty beat ([GAP_MS]) the next line types in its
- * place. Pure, so both apps play the
- * same sequence and the progress bar above it is exactly as long as the page.
+ * The welcome tour's typed page as a function of time: each line waits out its lead ([leadMs], while
+ * the element above it plays), types out a letter at a time, holds once full, waits out its beat
+ * ([beatMs]), then rises out, and after an empty beat ([GAP_MS]) the next line takes its place. Pure,
+ * so both apps play the same sequence and the progress bar above it is exactly as long as the page.
  *
  * [letterCounts] holds each line's length in user-perceived characters (grapheme clusters, counted by
- * the platform), so an Arabic letter with its marks, or an emoji, types as one.
+ * the platform), so an Arabic letter with its marks, or an emoji, types as one. [leadMs] and [beatMs]
+ * hold one time per line, none by default.
  */
-class TypingTimeline(private val letterCounts: List<Int>) {
+class TypingTimeline(
+    private val letterCounts: List<Int>,
+    private val leadMs: List<Long> = List(letterCounts.size) { 0L },
+    private val beatMs: List<Long> = List(letterCounts.size) { 0L },
+) {
 
     init {
         require(letterCounts.isNotEmpty()) { "A typed page needs at least one line" }
         require(letterCounts.all { it >= 0 }) { "A line cannot have a negative length" }
+        require(leadMs.size == letterCounts.size && beatMs.size == letterCounts.size) {
+            "A lead and a beat for every line"
+        }
+        require(leadMs.all { it >= 0 } && beatMs.all { it >= 0 }) { "A lead or a beat cannot be negative" }
     }
 
-    /** One line on screen: its typing, its hold and its rise. */
-    private fun lineMs(letters: Int): Long = letters * LETTER_MS + HOLD_MS + RISE_MS
+    /** From a line's start to its rise: its lead, its typing, its hold and its beat. */
+    private fun riseFromMs(line: Int): Long = leadMs[line] + letterCounts[line] * LETTER_MS + HOLD_MS + beatMs[line]
+
+    /** One line on screen: everything before its rise, then the rise. */
+    private fun lineMs(line: Int): Long = riseFromMs(line) + RISE_MS
 
     /** One line's slot: the line on screen, then the empty beat before the next; the last has none. */
-    private fun slotMs(line: Int): Long = lineMs(letterCounts[line]) + if (line < letterCounts.lastIndex) GAP_MS else 0L
+    private fun slotMs(line: Int): Long = lineMs(line) + if (line < letterCounts.lastIndex) GAP_MS else 0L
 
     /** The whole page, start to the last line's rise; the progress bar fills over exactly this. */
     val totalMs: Long = letterCounts.indices.sumOf { slotMs(it) }
 
     /**
-     * What is on screen [elapsedMs] after the page started playing. Within a line, nothing shows at
-     * first and one letter more every [LETTER_MS], the line full once its typing time has passed, so a
-     * page resting at its start shows no stray letter; the line holds full for [HOLD_MS], then
-     * [Frame.rise] runs linearly from 0 to 1 over [RISE_MS] (the caller eases it), and stays at 1
-     * through the empty beat after it. Before the start the page is blank; past the
+     * What is on screen [elapsedMs] after the page started playing. Within a line, nothing shows
+     * through its lead, then one letter more every [LETTER_MS], the line full once its typing time has
+     * passed, so a page resting at its start shows no stray letter; the line holds full for [HOLD_MS]
+     * and its beat, then [Frame.rise] runs linearly from 0 to 1 over [RISE_MS] (the caller eases it),
+     * and stays at 1 through the empty beat after it. Before the start the page is blank; past the
      * end the last line has risen out.
      */
     fun frameAt(elapsedMs: Long): Frame {
@@ -40,8 +52,9 @@ class TypingTimeline(private val letterCounts: List<Int>) {
             val end = start + slotMs(line)
             if (t < end) {
                 val local = t - start
-                val typed = minOf(letters.toLong(), local / LETTER_MS).toInt()
-                val riseFrom = letters * LETTER_MS + HOLD_MS
+                val typing = local - leadMs[line]
+                val typed = if (typing < 0) 0 else minOf(letters.toLong(), typing / LETTER_MS).toInt()
+                val riseFrom = riseFromMs(line)
                 val rise = if (local < riseFrom) 0f else minOf(1f, (local - riseFrom).toFloat() / RISE_MS)
                 return Frame(line = line, letters = typed, rise = rise)
             }
@@ -62,8 +75,17 @@ class TypingTimeline(private val letterCounts: List<Int>) {
             if (t < end) return t - start
             start = end
         }
-        return lineMs(letterCounts.last())
+        return lineMs(letterCounts.lastIndex)
     }
+
+    /** When [line]'s slot starts, from the page's start. */
+    fun slotStartMs(line: Int): Long = (0 until line).sumOf { slotMs(it) }
+
+    /** When [line]'s first letter shows, its lead past its slot's start. */
+    fun typingStartMs(line: Int): Long = slotStartMs(line) + leadMs[line]
+
+    /** When [line] starts to rise out, past its hold and its beat. */
+    fun riseStartMs(line: Int): Long = slotStartMs(line) + riseFromMs(line)
 
     /** The index of the page's last line. */
     val lastLine: Int get() = letterCounts.lastIndex
@@ -92,5 +114,8 @@ class TypingTimeline(private val letterCounts: List<Int>) {
 
         /** The empty page between one line rising out and the next typing in: `typeGap`. */
         const val GAP_MS = 400L
+
+        /** A tap shown on screen, pressed in, held and let go, each over `quick`: `typeTap`. */
+        const val TAP_MS = 600L
     }
 }
