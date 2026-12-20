@@ -177,7 +177,7 @@ the email address and the purchase; the widget's collects nothing.
   by itself and the naming step rises in. While the app is away the tour holds, the clip paused and
   the typed page's `TypedClock` stopped, and continues where it was. The clock runs while the page has landed and the scene is active, read in the view's body: a closure set at the first render would hold the scene phase from then, which on a device is still inactive. The status bar is hidden over the clip, and with Reduce
   Motion or VoiceOver the clip is left out and the lines stand still over Get started
-  (`WelcomeTour`, `WelcomeTourTests`). **The clip is a placeholder** and is replaced before release. `SeenPrompts` keeps
+  (`WelcomeTour`, `WelcomeTourTests`). The clip is Android's `welcome_intro.mp4`, silent. `SeenPrompts` keeps
   Android's `welcome_seen`, `notifications_asked` and `widget_page_seen` (`habits_swipe_hint_seen`
   is retired and never reused). The widget page is
   not the tour's: it shows once, as a sheet, when `FirstRun.widgetPageOwed` says so (the user has
