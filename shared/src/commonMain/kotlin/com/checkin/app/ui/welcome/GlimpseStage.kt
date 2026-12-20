@@ -175,9 +175,10 @@ class GlimpseStage(letterCounts: List<Int>) {
 
         /**
          * The brackets turn brass this far into the presence check: once they have found the face
-         * (half a crossfade in, over the gate's lock) and held it for one breath, scanning.
+         * (half a crossfade in, over the gate's lock) and scanned it for as long as the gate shows
+         * looking at the least ([PresenceCheckRules.MIN_LOOKING_MS]).
          */
-        const val LOCK_AT_MS: Long = CROSSFADE_MS / 2 + PresenceCheckRules.LOCK_MS + BREATH_MS
+        const val LOCK_AT_MS: Long = CROSSFADE_MS / 2 + PresenceCheckRules.LOCK_MS + PresenceCheckRules.MIN_LOOKING_MS
 
         /** The week's tiles laid out, a tile a stagger after the last, before any fills. */
         const val TILES_MS: Long = (DAYS - 1) * BrandGridMotion.STAGGER_MS + QUICK_MS

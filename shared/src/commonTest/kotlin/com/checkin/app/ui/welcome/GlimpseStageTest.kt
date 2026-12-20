@@ -132,8 +132,11 @@ class GlimpseStageTest {
     }
 
     @Test
-    fun `the brackets hold the face for a breath before they lock`() {
-        assertEquals(CROSSFADE_MS / 2 + PresenceCheckRules.LOCK_MS + GlimpseStage.BREATH_MS, GlimpseStage.LOCK_AT_MS)
+    fun `the brackets scan the face for the gate's shortest look before they lock`() {
+        assertEquals(
+            CROSSFADE_MS / 2 + PresenceCheckRules.LOCK_MS + PresenceCheckRules.MIN_LOOKING_MS,
+            GlimpseStage.LOCK_AT_MS,
+        )
     }
 
     @Test

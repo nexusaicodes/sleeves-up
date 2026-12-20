@@ -53,8 +53,8 @@ private val FACE_GLIDE = 48.dp
 /**
  * The presence check passing, in the order the gate plays it, inside a panel of raised paper that
  * fades in the moment the reminder card has gone: the brackets breathe in the middle, looking; a face
- * glides in from the start edge and they follow it, close onto it and keep breathing round it for a
- * breath, scanning; then ([GlimpseStage.LOCK_AT_MS]) they turn brass, then widen and fade as the face goes, and the brand mark
+ * glides in from the start edge and they follow it, close onto it and keep breathing round it for the
+ * gate's shortest look, scanning; then ([GlimpseStage.LOCK_AT_MS]) they turn brass, then widen and fade as the face goes, and the brand mark
  * settles in brass where it was, which is the gate's own confirmation. All of it before the line
  * types; the mark then breathes while it does, and stays until the line rises out. Every timing is the
  * gate's or the tour's; standing [still], the panel holds the settled mark.
