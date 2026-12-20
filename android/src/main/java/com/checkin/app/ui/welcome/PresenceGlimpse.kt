@@ -51,22 +51,26 @@ private val PANEL_HEIGHT = 128.dp
 private val FACE_GLIDE = 48.dp
 
 /**
- * The presence check passing, in the order the gate plays it, inside a panel of raised paper: the
- * brackets breathe in the middle, looking; a face glides in from the start edge and they follow it
- * and close onto it; on the line's last letter they turn brass, then widen and fade as the face goes,
- * and the brand mark settles in brass where it was, which is the gate's own confirmation. The mark
- * stays until the line rises out. Every timing is the gate's or the tour's; standing still, the panel
- * holds the settled mark.
+ * The presence check passing, in the order the gate plays it, inside a panel of raised paper that
+ * fades in the moment the reminder card has gone: the brackets breathe in the middle, looking; a face
+ * glides in from the start edge and they follow it, close onto it and keep breathing round it for a
+ * breath, scanning; then ([GlimpseStage.LOCK_AT_MS]) they turn brass, then widen and fade as the face goes, and the brand mark
+ * settles in brass where it was, which is the gate's own confirmation. All of it before the line
+ * types; the mark then breathes while it does, and stays until the line rises out. Every timing is the
+ * gate's or the tour's; standing [still], the panel holds the settled mark.
  */
 @Composable
-internal fun PresenceGlimpse(time: GlimpseTime) {
+internal fun PresenceGlimpse(frame: () -> GlimpseStage.PresenceFrame, still: Boolean = false) {
+    val time = remember(frame, still) {
+        if (still) GlimpseTime.Settled else GlimpseTime(lockAtMs = GlimpseStage.LOCK_AT_MS) { frame().clockMs }
+    }
     val looking = SparkTheme.colors.main.copy(alpha = LOOKING_ALPHA)
     val locked = dayColor()
     val glide = with(LocalDensity.current) { FACE_GLIDE.toPx() }
     // The face enters from the start edge, which is the right under right-to-left.
     val from = if (LocalLayoutDirection.current == LayoutDirection.Rtl) glide else -glide
     // The brass beat comes first; the face goes and the mark arrives only once it has shown.
-    val releaseAt = time.typingMs + PresenceCheckRules.BRASS_MS
+    val releaseAt = time.lockAtMs + PresenceCheckRules.BRASS_MS
     val passed by remember(time) { derivedStateOf { time.elapsedMs() >= releaseAt } }
     val crossfade = CROSSFADE_MS.toLong()
 
@@ -74,6 +78,10 @@ internal fun PresenceGlimpse(time: GlimpseTime) {
         modifier = Modifier
             .fillMaxWidth()
             .height(PANEL_HEIGHT)
+            .graphicsLayer {
+                val presence = frame()
+                alpha = if (presence.shown) FastOutSlowInEasing.transform(presence.panelIn) else 0f
+            }
             .background(SparkTheme.colors.backgroundVariant, SparkTheme.shapes.large)
             .drawWithContent {
                 drawContent()
@@ -84,7 +92,7 @@ internal fun PresenceGlimpse(time: GlimpseTime) {
                 val entered = FastOutSlowInEasing.transform(time.progress(0L, crossfade))
                 // The brackets find the face halfway through its arrival and close onto it.
                 val found = FastOutSlowInEasing.transform(time.progress(crossfade / 2, PresenceCheckRules.LOCK_MS))
-                val lock = time.progress(time.typingMs, PresenceCheckRules.BRASS_MS)
+                val lock = time.progress(time.lockAtMs, PresenceCheckRules.BRASS_MS)
 
                 val idleSide = size.height - 2 * Spacing.M.toPx()
                 val faceSide = HERO_ICON_SIZE.toPx() * (1 + 2 * FACE_PADDING)
@@ -93,9 +101,10 @@ internal fun PresenceGlimpse(time: GlimpseTime) {
                     center = Offset(lerp(center.x, faceCentre.x, found), center.y),
                     radius = lerp(idleSide, faceSide, found) / 2,
                 )
-                // The gate's breath, one cycle every two BREATH_MS, easing out as the face is found.
+                // The gate's breath, one cycle every two BREATH_MS, kept up round the face they have
+                // found, scanning it, until they lock.
                 val phase = (time.elapsedMs() % (2L * BREATH_MS)).toFloat() / BREATH_MS
-                val breath = 1f + (BREATH_SCALE - 1f) * (1f - cos(phase * PI.toFloat())) / 2f * (1f - found)
+                val breath = 1f + (BREATH_SCALE - 1f) * (1f - cos(phase * PI.toFloat())) / 2f * (1f - lock)
                 val colour = lerp(looking, locked, lock)
                 scale(breath * lerp(1f, RELEASED_SCALE, release), pivot = frame.center) {
                     brackets(frame, colour.copy(alpha = colour.alpha * (1f - release)), STROKE_WIDTH.toPx())
@@ -116,7 +125,16 @@ internal fun PresenceGlimpse(time: GlimpseTime) {
             tint = SparkTheme.colors.onBackgroundVariant,
         )
         if (passed) {
-            BrandGrid(size = HERO_ICON_SIZE, color = locked, settle = time !== GlimpseTime.Settled)
+            BrandGrid(
+                size = HERO_ICON_SIZE,
+                color = locked,
+                settle = !still,
+                modifier = Modifier.graphicsLayer {
+                    val breath = 1f + (BREATH_SCALE - 1f) * frame().idle.wave()
+                    scaleX = breath
+                    scaleY = breath
+                },
+            )
         }
     }
 }

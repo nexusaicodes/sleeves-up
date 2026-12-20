@@ -122,4 +122,39 @@ class TypingTimelineTest {
         assertEquals(1, timeline.lastLine)
         assertEquals(0, TypingTimeline(listOf(4)).lastLine)
     }
+
+    private val led = TypingTimeline(listOf(3, 5), leadMs = listOf(100L, 200L), beatMs = listOf(0L, 300L))
+
+    @Test
+    fun `a lead and a beat lengthen each line by their own time`() {
+        assertEquals(timeline.totalMs + 100L + 200L + 300L, led.totalMs)
+    }
+
+    @Test
+    fun `no letter shows through the lead of a line`() {
+        assertEquals(TypingTimeline.Frame(0, 0, 0f), led.frameAt(100L + LETTER_MS - 1))
+        assertEquals(TypingTimeline.Frame(0, 1, 0f), led.frameAt(100L + LETTER_MS))
+        assertEquals(100L, led.typingStartMs(0))
+    }
+
+    @Test
+    fun `a line rises only once its beat has passed`() {
+        val rise = led.riseStartMs(1)
+        assertEquals(led.slotStartMs(1) + 200L + 5 * LETTER_MS + HOLD_MS + 300L, rise)
+        assertEquals(0f, led.frameAt(rise - 1).rise)
+        assertEquals(0.5f, led.frameAt(rise + RISE_MS / 2).rise)
+    }
+
+    @Test
+    fun `the slot of a line starts after the one before and its empty beat`() {
+        assertEquals(0L, led.slotStartMs(0))
+        assertEquals(100L + firstLineMs + GAP_MS, led.slotStartMs(1))
+        assertEquals(led.slotStartMs(1) + 200L, led.typingStartMs(1))
+    }
+
+    @Test
+    fun `a lead or beat list of the wrong length or a negative time is refused`() {
+        assertFailsWith<IllegalArgumentException> { TypingTimeline(listOf(2, 2), leadMs = listOf(0L)) }
+        assertFailsWith<IllegalArgumentException> { TypingTimeline(listOf(2), beatMs = listOf(-1L)) }
+    }
 }

@@ -106,7 +106,8 @@ struct WelcomeView: View {
     // MARK: Playing
 
     private var playingTour: some View {
-        let timeline = WelcomeTour.timeline(lines)
+        let stage = WelcomeTour.stage(lines)
+        let timeline = stage.timeline
         return TimelineView(.animation(paused: !typedClock.isRunning)) { context in
             let elapsedMs = typedClock.elapsedMs(at: context.date)
             let frame = timeline.frameAt(elapsedMs: Int64(elapsedMs))
@@ -142,7 +143,7 @@ struct WelcomeView: View {
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
                             chromeBottom = $0
                         }
-                        TypedLinesContent(lines: lines, timeline: timeline, elapsedMs: elapsedMs)
+                        TypedLinesContent(lines: lines, stage: stage, elapsedMs: elapsedMs)
                             .offset(x: (1 - slide) * proxy.size.width * direction)
                     }
                     .readableWidth()
