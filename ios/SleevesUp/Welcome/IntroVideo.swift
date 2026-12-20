@@ -4,8 +4,8 @@ import UIKit
 
 /// The welcome tour's clip, Android's `VideoPlayback`: the bundled `welcome_intro.mp4` (Android's own
 /// file, referenced by `project.yml`) on the platform's `AVPlayer`, silent, played once while
-/// `playing`, paused while the app is not in front, and reported through `progress` for the tour's
-/// bar. `onEnded` runs once it has played through, or at once if it cannot play, so the tour never
+/// `playing`, paused while the app is not in front or a finger holds the tour, played from its start
+/// again by `restart`, and reported through `progress` for the tour's bar. `onEnded` runs once it has played through, or at once if it cannot play, so the tour never
 /// waits on a clip that will not come.
 @MainActor
 @Observable
@@ -68,7 +68,19 @@ final class VideoPlayback {
         player.play()
     }
 
+    /// Plays from the start wherever it was; or ends at once with no clip to play.
+    func restart() {
+        guard let item, item.status != .failed else { end(); return }
+        finished = false
+        progress = 0
+        player.seek(to: .zero)
+        player.play()
+    }
+
     func pause() { player.pause() }
+
+    /// Whether there is no clip to play, so the tour never steps back onto one.
+    var failed: Bool { item == nil || item?.status == .failed }
 
     func stop() {
         player.pause()

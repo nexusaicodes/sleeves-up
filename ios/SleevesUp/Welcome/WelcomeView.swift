@@ -31,12 +31,16 @@ struct WelcomePage: Identifiable {
 /// The first page is a clip (`IntroVideo`) played once, edge to edge behind the bar and Skip, under a
 /// scrim of night paper; then the typed page slides in by itself, its lines type out (the shared
 /// `TypingTimeline`), and the tour finishes when they have played. A bar at the top holds a segment a
-/// page, each filling over exactly that page's length, and Skip is the one control; neither page is
-/// swiped. The bar and Skip fade out with the last line, and the naming step rises in on its own. The
+/// page, each filling over exactly that page's length. Neither page is swiped; it is tapped, as a
+/// status reel is (the shared `TourTaps`): the reading-start third steps back (the clip from its start,
+/// from either page), the rest steps forward (to the typed page, then finishing the tour), and a press
+/// holds the page where it is until it lifts. Skip is the one way out that is not a finish. The bar
+/// and Skip fade out with the last line, and the naming step rises in on its own. The
 /// status bar is hidden over the clip, where its dark symbols would not read, as a full-screen video
 /// hides it, and as Android's tour does. With Reduce Motion or VoiceOver on, the clip is left out and the tour is the typed
-/// lines standing still, stacked, over Get started. While the app is away the tour holds where it is,
-/// the clip paused and the typed page's clock (`TypedClock`) stopped, and continues from there.
+/// lines standing still, stacked, over Get started. While the app is away, or a finger rests on it, the
+/// tour holds where it is, the clip paused and the typed page's clock (`TypedClock`) stopped, and
+/// continues from there.
 ///
 /// A finish and a skip differ only in the notification ask that follows
 /// (`FirstRun.asksNotificationsAfter`).
@@ -60,6 +64,15 @@ struct WelcomeView: View {
     @State private var video: VideoPlayback?
     /// Where the bar and Skip end, in the window's points, for the scrim under them on the clip.
     @State private var chromeBottom: CGFloat = 0
+    /// Whether a page is sliding in, when a tap would land on neither.
+    @State private var sliding = false
+    /// A finger resting on the playing tour, which holds whichever page it is on until it lifts. A
+    /// gesture state, so a press the system cancels lets go too.
+    @GestureState private var held = false
+    /// When the last press landed.
+    @State private var pressStart = Date()
+    /// The width of the tapped area, in its own points, for `TourTaps`' zones.
+    @State private var tapWidth: CGFloat = 0
 
     private let lines = WelcomeTour.lines
 
@@ -75,7 +88,7 @@ struct WelcomeView: View {
     /// Whether the typed page's clock runs: landed and the app active. Read in the body, where the
     /// scene phase is current; a closure set at the first render holds the phase from then, which on
     /// a device is still inactive.
-    private var typedRuns: Bool { typedLanded && scenePhase == .active }
+    private var typedRuns: Bool { typedLanded && scenePhase == .active && !held }
 
     var body: some View {
         Group {
@@ -143,8 +156,12 @@ struct WelcomeView: View {
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: {
                             chromeBottom = $0
                         }
+                        // Everything below the bar and Skip takes the tour's taps; they keep their own.
                         TypedLinesContent(lines: lines, stage: stage, elapsedMs: elapsedMs)
                             .offset(x: (1 - slide) * proxy.size.width * direction)
+                            .contentShape(Rectangle())
+                            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tapWidth = $0 }
+                            .gesture(tourTaps)
                     }
                     .readableWidth()
                 }
@@ -165,7 +182,48 @@ struct WelcomeView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             guard !typedLanded, slide == 0 else { return }
-            if phase == .active { video?.play() } else { video?.pause() }
+            if phase == .active && !held { video?.play() } else { video?.pause() }
+        }
+        .onChange(of: held) { _, isHeld in
+            if isHeld { pressStart = Date() }
+            guard !typedLanded, slide == 0, scenePhase == .active else { return }
+            if isHeld { video?.pause() } else { video?.play() }
+        }
+    }
+
+    /// A press anywhere below the chrome: held from the moment it lands, then read by `TourTaps` once it
+    /// lifts, where it landed and how long it stayed.
+    private var tourTaps: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .updating($held) { _, isHeld, _ in isHeld = true }
+            .onEnded { value in
+                let pressMs = Int64((Date().timeIntervalSince(pressStart) * 1000).rounded())
+                tap(TourTaps.shared.at(
+                    x: Float(value.startLocation.x),
+                    width: Float(tapWidth),
+                    rtl: layoutDirection == .rightToLeft,
+                    pressMs: pressMs
+                ))
+            }
+    }
+
+    /// What a lifted press asked for: forward to the typed page or out of the tour as a finish, back to
+    /// the clip's start, or nothing for a hold, a slide under way or a tour already finished.
+    private func tap(_ tap: TourTap) {
+        guard !sliding, !typedFinished else { return }
+        if tap == .forward {
+            if typedLanded {
+                typedFinished = true
+                onExit(.finished)
+            } else if slide == 0 {
+                toTypedPage()
+            }
+        } else if tap == .back {
+            if typedLanded {
+                toClip()
+            } else if slide == 0 {
+                video?.restart()
+            }
         }
     }
 
@@ -177,13 +235,35 @@ struct WelcomeView: View {
         playback.play()
     }
 
-    /// Slides the typed page in and marks it landed, which starts its clock (`typedRuns`).
+    /// Slides the typed page in and marks it landed, which starts its clock (`typedRuns`); the clip
+    /// pauses where it is.
     private func toTypedPage() {
         guard slide == 0 else { return }
+        sliding = true
+        // A tap can leave the clip before its end; it waits, paused, for a step back to it.
+        video?.pause()
         withAnimation(.default) {
             slide = 1
         } completion: {
             typedLanded = true
+            sliding = false
+        }
+    }
+
+    /// Slides the clip back in, Android's Back, and plays it from its start once it has landed; the
+    /// typed page starts over the next time it lands. Never onto a clip that cannot play.
+    private func toClip() {
+        guard typedLanded, let video, !video.failed else { return }
+        sliding = true
+        typedLanded = false
+        withAnimation(.default) {
+            slide = 0
+        } completion: {
+            typedClock = .idle
+            typedFinished = false
+            sliding = false
+            video.restart()
+            if scenePhase != .active || held { video.pause() }
         }
     }
 

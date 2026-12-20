@@ -59,10 +59,13 @@ struct HabitNameField: View {
             if titled {
                 // Laid out with or without a problem, so the line's space is held and nothing
                 // beneath the field moves as a problem comes and goes.
+                // Centred under the centred title, as on Android.
                 Text(heldProblem.map(HabitText.problem) ?? " ")
                     .font(AppFont.bodySmall)
                     .foregroundStyle(Palette.vermilion)
+                    .multilineTextAlignment(.center)
                     .padding(.horizontal, Spacing.l)
+                    .frame(maxWidth: .infinity)
                     .opacity(shownProblem == nil ? 0 : 1)
                     .animation(problemFade, value: shownProblem)
                     .accessibilityHidden(shownProblem == nil)

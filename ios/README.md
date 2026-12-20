@@ -174,7 +174,8 @@ the email address and the purchase; the widget's collects nothing.
   typed page (`TypedLines`), three lines typed out, held and risen out in turn on the shared
   `TypingTimeline`, each under its glimpse (`WeekGlimpse`, `ReminderGlimpse`, `PresenceGlimpse`,
   the last drawing the gate's own `Brackets`), under a segmented `TourProgressBar` and Skip; it ends
-  by itself and the naming step rises in. While the app is away the tour holds, the clip paused and
+  by itself, or tapped forward (the shared `TourTaps`: the reading-start third back, the rest forward, a
+  held press pausing), and the naming step rises in. While the app is away, or a finger rests on it, the tour holds, the clip paused and
   the typed page's `TypedClock` stopped, and continues where it was. The clock runs while the page has landed and the scene is active, read in the view's body: a closure set at the first render would hold the scene phase from then, which on a device is still inactive. The status bar is hidden over the clip, and with Reduce
   Motion or VoiceOver the clip is left out and the lines stand still over Get started
   (`WelcomeTour`, `WelcomeTourTests`). The clip is Android's `welcome_intro.mp4`, silent. `SeenPrompts` keeps

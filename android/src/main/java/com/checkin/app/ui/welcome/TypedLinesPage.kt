@@ -74,6 +74,11 @@ internal class TypingPlayback(lines: List<String>, locale: Locale) {
     /** Whether this play of the page has been reported done, so a later resume never reports it again. */
     var finished = false
 
+    /** Marks this play done without reporting it, for a tour that leaves the page by a tap. */
+    fun finishNow() {
+        finished = true
+    }
+
     val frame: TypingTimeline.Frame get() = timeline.frameAt(elapsedMs)
 
     val progress: Float get() = timeline.progressAt(elapsedMs)
@@ -87,31 +92,38 @@ internal class TypingPlayback(lines: List<String>, locale: Locale) {
 
 /**
  * Plays the typed page while [playing] — the page settled, animated, no screen reader — and the app is
- * resumed, and calls [onDone] once it has played through. While the app is away the page holds where it
- * is and continues from there on return, so time spent away never counts towards the page; leaving the
- * page resets it, so returning replays from the start.
+ * resumed, and calls [onDone] once it has played through, unless [TypingPlayback.finishNow] got there
+ * first. While the app is away, or the page is [held] under a finger, it holds where it is and continues
+ * from there, so that time never counts towards the page; leaving the page resets it, so returning
+ * replays from the start.
  */
 @Composable
-internal fun rememberTypingPlayback(lines: List<String>, playing: Boolean, onDone: () -> Unit): TypingPlayback {
+internal fun rememberTypingPlayback(
+    lines: List<String>,
+    playing: Boolean,
+    held: Boolean,
+    onDone: () -> Unit,
+): TypingPlayback {
     val locale = LocalConfiguration.current.locales[0]
     val playback = remember(lines, locale) { TypingPlayback(lines, locale) }
     val latestOnDone by rememberUpdatedState(onDone)
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val resumed = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
 
-    LaunchedEffect(playback, playing, resumed) {
+    LaunchedEffect(playback, playing, resumed, held) {
         if (!playing) {
             playback.elapsedMs = 0L
             playback.finished = false
             return@LaunchedEffect
         }
-        if (!resumed || playback.finished) return@LaunchedEffect
+        if (!resumed || held || playback.finished) return@LaunchedEffect
         val base = playback.elapsedMs
         val start = withFrameMillis { it }
         while (!playback.timeline.isDone(playback.elapsedMs)) {
             withFrameMillis { playback.elapsedMs = base + (it - start) }
+            if (playback.finished) return@LaunchedEffect
         }
-        playback.finished = true
+        playback.finishNow()
         latestOnDone()
     }
     return playback

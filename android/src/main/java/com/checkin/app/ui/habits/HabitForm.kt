@@ -457,7 +457,10 @@ private fun TitleNameField(
         )
         ProblemText(
             problem = problem,
-            modifier = Modifier.padding(start = Spacing.L, top = Spacing.Xs, end = Spacing.L),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = Spacing.L, top = Spacing.Xs, end = Spacing.L),
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -495,11 +498,12 @@ private fun SheetSupportingLine(problem: String?, count: Int) {
 
 /**
  * A name field's problem in the error colour, fading in and out over `QUICK_MS` (at once with
- * animations off). Its line is laid out with or without a problem, holding the last one while it fades
+ * animations off), aligned by [textAlign]: centred under the naming step's centred title, at the start
+ * in the sheet. Its line is laid out with or without a problem, holding the last one while it fades
  * out, so nothing beneath the field moves as a problem comes and goes.
  */
 @Composable
-private fun ProblemText(problem: String?, modifier: Modifier = Modifier) {
+private fun ProblemText(problem: String?, modifier: Modifier = Modifier, textAlign: TextAlign = TextAlign.Start) {
     val held = remember { HeldText() }
     if (problem != null) held.text = problem
     val alpha by animateFloatAsState(
@@ -511,6 +515,7 @@ private fun ProblemText(problem: String?, modifier: Modifier = Modifier) {
         text = held.text,
         style = SparkTheme.typography.caption,
         color = SparkTheme.colors.error,
+        textAlign = textAlign,
         modifier = modifier
             .graphicsLayer { this.alpha = alpha }
             .then(if (problem == null) Modifier.clearAndSetSemantics { } else Modifier),

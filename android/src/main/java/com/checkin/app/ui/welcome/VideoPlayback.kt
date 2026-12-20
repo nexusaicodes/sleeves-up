@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -51,23 +52,39 @@ internal class VideoPlayback {
     /** True once the clip has proved it cannot be played; it stays so for the tour. */
     var failed by mutableStateOf(false)
         internal set
+
+    /** How many times the clip has been asked to play from its start, each answered once. */
+    internal var restarts by mutableIntStateOf(0)
+        private set
+
+    /** Plays the clip from its start, now if it is playing, or when it next plays if not. */
+    fun restart() {
+        restarts++
+    }
 }
 
 /**
- * The clip [videoRes] on the platform's own `MediaPlayer`: played while [playing] and the activity is
- * resumed, paused otherwise, and from the start again when it plays after finishing. [onEnded] runs
+ * The clip [videoRes] on the platform's own `MediaPlayer`: played while [playing], not [held] under a
+ * finger and the activity is resumed, paused otherwise, and from the start again when it plays after
+ * finishing or after [VideoPlayback.restart]. [onEnded] runs
  * once each time it finishes. A clip that cannot be played is [VideoPlayback.failed], and [onEnded]
  * then runs each time it is asked to play, so the tour is never held on a clip that will not start.
  * Silent: the clip carries no sound and the player asks for no focus.
  */
 @Composable
-internal fun rememberVideoPlayback(videoRes: Int, playing: Boolean, onEnded: () -> Unit): VideoPlayback {
+internal fun rememberVideoPlayback(
+    videoRes: Int,
+    playing: Boolean,
+    held: Boolean,
+    onEnded: () -> Unit,
+): VideoPlayback {
     val resources = LocalResources.current
     val playback = remember { VideoPlayback() }
     val ended by rememberUpdatedState(onEnded)
     val resumed by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var finished by remember { mutableStateOf(false) }
+    var restartsAnswered by remember { mutableIntStateOf(0) }
 
     DisposableEffect(videoRes) {
         val media = MediaPlayer()
@@ -109,9 +126,16 @@ internal fun rememberVideoPlayback(videoRes: Int, playing: Boolean, onEnded: () 
     val surface = playback.surface
     LaunchedEffect(ready, surface) { ready?.setSurface(surface) }
 
-    val active = playing && resumed.isAtLeast(Lifecycle.State.RESUMED)
-    LaunchedEffect(ready, active) {
+    val active = playing && !held && resumed.isAtLeast(Lifecycle.State.RESUMED)
+    val restarts = playback.restarts
+    LaunchedEffect(ready, active, restarts) {
         if (ready == null) return@LaunchedEffect
+        if (restarts != restartsAnswered) {
+            restartsAnswered = restarts
+            ready.seekTo(0)
+            finished = false
+            playback.progress = 0f
+        }
         if (!active) {
             if (ready.isPlaying) ready.pause()
             return@LaunchedEffect
