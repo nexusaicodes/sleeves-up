@@ -33,7 +33,7 @@ class GlimpseStageTest {
     fun `the page lasts every lead and line and the tap`() {
         val letters = (37 + 31 + 31) * LETTER_MS
         val leads = GlimpseStage.WEEK_LEAD_MS + GlimpseStage.CARD_LEAD_MS + GlimpseStage.PRESENCE_PASS_MS - GAP_MS
-        assertEquals(letters + leads + 3 * HOLD_MS + TAP_MS + 3 * RISE_MS + 2 * GAP_MS, timeline.totalMs)
+        assertEquals(letters + leads + 2 * HOLD_MS + GAP_MS + TAP_MS + 3 * RISE_MS + 2 * GAP_MS, timeline.totalMs)
     }
 
     @Test
@@ -111,9 +111,9 @@ class GlimpseStageTest {
     }
 
     @Test
-    fun `check in is pressed after the hold and released before the card leaves`() {
+    fun `check in is pressed an empty beat after its line and released before the card leaves`() {
         val tapAt = cardOutAt - TAP_MS
-        assertEquals(timeline.typingStartMs(REMINDER) + 31 * LETTER_MS + HOLD_MS, tapAt)
+        assertEquals(timeline.typingStartMs(REMINDER) + 31 * LETTER_MS + GAP_MS, tapAt)
         assertEquals(0f, stage.card(tapAt - 1).press)
         assertEquals(1f, stage.card(tapAt + QUICK_MS).press)
         assertEquals(1f, stage.card(tapAt + 2 * QUICK_MS - 1).press)

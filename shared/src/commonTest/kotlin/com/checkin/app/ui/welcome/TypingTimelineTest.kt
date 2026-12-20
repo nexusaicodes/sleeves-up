@@ -153,8 +153,18 @@ class TypingTimelineTest {
     }
 
     @Test
-    fun `a lead or beat list of the wrong length or a negative time is refused`() {
+    fun `a lead or hold or beat list of the wrong length or a negative time is refused`() {
         assertFailsWith<IllegalArgumentException> { TypingTimeline(listOf(2, 2), leadMs = listOf(0L)) }
         assertFailsWith<IllegalArgumentException> { TypingTimeline(listOf(2), beatMs = listOf(-1L)) }
+        assertFailsWith<IllegalArgumentException> { TypingTimeline(listOf(2, 2), holdMs = listOf(0L)) }
+        assertFailsWith<IllegalArgumentException> { TypingTimeline(listOf(2), holdMs = listOf(-1L)) }
+    }
+
+    @Test
+    fun `a line held for its own time rises that much after its last letter`() {
+        val held = TypingTimeline(listOf(3, 5), holdMs = listOf(HOLD_MS, GAP_MS))
+        assertEquals(timeline.riseStartMs(0), held.riseStartMs(0))
+        assertEquals(held.slotStartMs(1) + 5 * LETTER_MS + GAP_MS, held.riseStartMs(1))
+        assertEquals(timeline.totalMs - HOLD_MS + GAP_MS, held.totalMs)
     }
 }

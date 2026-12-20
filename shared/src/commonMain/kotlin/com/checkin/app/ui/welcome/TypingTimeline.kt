@@ -2,31 +2,38 @@ package com.checkin.app.ui.welcome
 
 /**
  * The welcome tour's typed page as a function of time: each line waits out its lead ([leadMs], while
- * the element above it plays), types out a letter at a time, holds once full, waits out its beat
- * ([beatMs]), then rises out, and after an empty beat ([GAP_MS]) the next line takes its place. Pure,
- * so both apps play the same sequence and the progress bar above it is exactly as long as the page.
+ * the element above it plays), types out a letter at a time, holds once full ([holdMs]), waits out
+ * its beat ([beatMs]), then rises out, and after an empty beat ([GAP_MS]) the next line takes its
+ * place. Pure, so both apps play the same sequence and the progress bar above it is exactly as long
+ * as the page.
  *
  * [letterCounts] holds each line's length in user-perceived characters (grapheme clusters, counted by
- * the platform), so an Arabic letter with its marks, or an emoji, types as one. [leadMs] and [beatMs]
- * hold one time per line, none by default.
+ * the platform), so an Arabic letter with its marks, or an emoji, types as one. [leadMs], [holdMs] and
+ * [beatMs] hold one time per line: no lead or beat, and a [HOLD_MS] hold, by default.
  */
 class TypingTimeline(
     private val letterCounts: List<Int>,
     private val leadMs: List<Long> = List(letterCounts.size) { 0L },
     private val beatMs: List<Long> = List(letterCounts.size) { 0L },
+    private val holdMs: List<Long> = List(letterCounts.size) { HOLD_MS },
 ) {
 
     init {
         require(letterCounts.isNotEmpty()) { "A typed page needs at least one line" }
         require(letterCounts.all { it >= 0 }) { "A line cannot have a negative length" }
-        require(leadMs.size == letterCounts.size && beatMs.size == letterCounts.size) {
-            "A lead and a beat for every line"
+        require(
+            leadMs.size == letterCounts.size && beatMs.size == letterCounts.size && holdMs.size == letterCounts.size,
+        ) {
+            "A lead, a hold and a beat for every line"
         }
-        require(leadMs.all { it >= 0 } && beatMs.all { it >= 0 }) { "A lead or a beat cannot be negative" }
+        require(leadMs.all { it >= 0 } && beatMs.all { it >= 0 } && holdMs.all { it >= 0 }) {
+            "A lead, a hold or a beat cannot be negative"
+        }
     }
 
     /** From a line's start to its rise: its lead, its typing, its hold and its beat. */
-    private fun riseFromMs(line: Int): Long = leadMs[line] + letterCounts[line] * LETTER_MS + HOLD_MS + beatMs[line]
+    private fun riseFromMs(line: Int): Long =
+        leadMs[line] + letterCounts[line] * LETTER_MS + holdMs[line] + beatMs[line]
 
     /** One line on screen: everything before its rise, then the rise. */
     private fun lineMs(line: Int): Long = riseFromMs(line) + RISE_MS
@@ -40,7 +47,7 @@ class TypingTimeline(
     /**
      * What is on screen [elapsedMs] after the page started playing. Within a line, nothing shows
      * through its lead, then one letter more every [LETTER_MS], the line full once its typing time has
-     * passed, so a page resting at its start shows no stray letter; the line holds full for [HOLD_MS]
+     * passed, so a page resting at its start shows no stray letter; the line holds full for its hold
      * and its beat, then [Frame.rise] runs linearly from 0 to 1 over [RISE_MS] (the caller eases it),
      * and stays at 1 through the empty beat after it. Before the start the page is blank; past the
      * end the last line has risen out.

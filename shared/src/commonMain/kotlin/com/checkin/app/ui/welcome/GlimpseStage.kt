@@ -9,10 +9,11 @@ import kotlin.math.cos
  * The typed page's one element above its three lines, as a function of page time: the week's tiles
  * lay out, then each fills from the bottom at its own pace, some swelling past the top before they
  * settle, every one ending full; then its line types; as the line rises the week squashes into its
- * middle cell, which rounds into a brass dot through the gap; the dot grows into the habit reminder, then its line types; once that
- * line has held, Check In is pressed ([TypingTimeline.TAP_MS]) and the card slides up and out with the
- * line; the presence check passes at once, as the gate plays it, and only then does the last line
- * type. Each element plays before its line, and moves gently while the line types and holds.
+ * middle cell, which rounds into a brass dot through the gap; the dot grows into the habit reminder,
+ * then its line types; an empty beat ([TypingTimeline.GAP_MS]) after its last letter, Check In is
+ * pressed ([TypingTimeline.TAP_MS]) and the card slides up and out with the line; the presence check
+ * passes at once, as the gate plays it, and only then does the last line type. Each element plays
+ * before its line, and moves gently while the line types and holds.
  *
  * Built over the tour's three lines in order (week, reminder, presence): it derives each line's lead
  * from the element's own motion, so a line types only once its element has played, and hands the
@@ -28,6 +29,8 @@ class GlimpseStage(letterCounts: List<Int>) {
         letterCounts = letterCounts,
         leadMs = listOf(WEEK_LEAD_MS, CARD_LEAD_MS, PRESENCE_PASS_MS - TypingTimeline.GAP_MS),
         beatMs = listOf(0L, TypingTimeline.TAP_MS, 0L),
+        // The reminder's line waits only an empty beat before its tap, which is the motion that follows it.
+        holdMs = listOf(TypingTimeline.HOLD_MS, TypingTimeline.GAP_MS, TypingTimeline.HOLD_MS),
     )
 
     private val weekSquashAt = timeline.riseStartMs(WEEK)
