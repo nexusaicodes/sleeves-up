@@ -140,7 +140,7 @@ class HabitsViewModelTest {
             listOf(
                 HabitsEvent.ArchiveRefused(ArchiveResult.RUNNING, "Gym"),
                 HabitsEvent.Archived("Gym"),
-                HabitsEvent.ArchiveRefused(ArchiveResult.LAST_ACTIVE, "Seed"),
+                HabitsEvent.Archived("Seed"),
             ),
             events,
         )
@@ -162,7 +162,22 @@ class HabitsViewModelTest {
         habits.archive(gym.id)
         advanceUntilIdle()
         val alone = viewModel.uiState.first { it.running == null && it.active.size == 1 }
-        assertEquals(ArchiveResult.LAST_ACTIVE, alone.archiveRefusal(Habit.SEED_ID))
+        assertNull(alone.archiveRefusal(Habit.SEED_ID))
+    }
+
+    /** First run ranks off this state, so with nothing active it must still finish loading. */
+    @Test
+    fun `with no habit active the state loads with no selection`() = runTest {
+        val viewModel = viewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+
+        habits.archive(Habit.SEED_ID)
+        advanceUntilIdle()
+
+        val empty = viewModel.uiState.first { !it.loading && it.active.isEmpty() }
+        assertNull(empty.selected)
+        assertNull(empty.needingName)
+        assertEquals(listOf(Habit.SEED_ID), empty.archived.map { it.id })
     }
 
     @Test

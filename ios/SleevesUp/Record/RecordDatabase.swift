@@ -55,6 +55,29 @@ enum RecordDatabase {
     }
 
     private static func migrate(_ queue: DatabaseQueue, nowMs: Int64) throws {
+        try migrator().migrate(queue)
+        // Every open, as on Android: an unnamed seed habit on any record with no habit at all, and a
+        // selection naming the first active habit on any record without one.
+        try queue.write { db in
+            try db.execute(
+                sql: """
+                    INSERT INTO habits (id, uuid, name, archived, created_at)
+                    SELECT ?, ?, NULL, 0, ? WHERE NOT EXISTS (SELECT 1 FROM habits)
+                    """,
+                arguments: [seedHabitId, UUID().uuidString.lowercased(), nowMs]
+            )
+            try db.execute(
+                sql: """
+                    INSERT OR IGNORE INTO app_state (id, selected_habit_id)
+                    SELECT ?, MIN(id) FROM habits WHERE archived = 0
+                    """,
+                arguments: [appStateRowId]
+            )
+        }
+    }
+
+    /// Every migration, in order. Internal so a test can stop at an earlier one, seed it, and finish.
+    static func migrator() -> DatabaseMigrator {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("v1") { db in
             try db.execute(sql: """
@@ -88,25 +111,19 @@ enum RecordDatabase {
                 );
                 """)
         }
-        try migrator.migrate(queue)
-        // Every open, as on Android: an unnamed seed habit on any record with no habit at all, and a
-        // selection naming the first active habit on any record without one.
-        try queue.write { db in
-            try db.execute(
-                sql: """
-                    INSERT INTO habits (id, uuid, name, archived, created_at)
-                    SELECT ?, ?, NULL, 0, ? WHERE NOT EXISTS (SELECT 1 FROM habits)
-                    """,
-                arguments: [seedHabitId, UUID().uuidString.lowercased(), nowMs]
-            )
-            try db.execute(
-                sql: """
-                    INSERT OR IGNORE INTO app_state (id, selected_habit_id)
-                    SELECT ?, MIN(id) FROM habits WHERE archived = 0
-                    """,
-                arguments: [appStateRowId]
-            )
+        // Every session's permanent uuid, as Android's `MIGRATION_2_3`: the column arrives with its empty
+        // default, each row gets its own UUID, and only then does the unique index go on.
+        migrator.registerMigration("v3") { db in
+            try db.execute(sql: "ALTER TABLE sessions ADD COLUMN uuid TEXT NOT NULL DEFAULT ''")
+            for id in try Int64.fetchAll(db, sql: "SELECT id FROM sessions") {
+                try db.execute(
+                    sql: "UPDATE sessions SET uuid = ? WHERE id = ?",
+                    arguments: [UUID().uuidString.lowercased(), id]
+                )
+            }
+            try db.execute(sql: "CREATE UNIQUE INDEX index_sessions_uuid ON sessions (uuid)")
         }
+        return migrator
     }
 }
 
@@ -121,6 +138,7 @@ struct SessionRow: Codable, Equatable, Sendable, FetchableRecord, MutablePersist
     var dateKey: String
     var closedBy: String?
     var habitId: Int64
+    var uuid: String
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -130,6 +148,7 @@ struct SessionRow: Codable, Equatable, Sendable, FetchableRecord, MutablePersist
         case dateKey = "date_key"
         case closedBy = "closed_by"
         case habitId = "habit_id"
+        case uuid
     }
 
     mutating func didInsert(_ inserted: InsertionSuccess) {

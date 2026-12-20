@@ -15,7 +15,13 @@ class ServiceReconcilerTest {
     /** The row wins over whatever the advisory timer-prefs mirror had restored. */
     @Test
     fun `an active session is adopted with its DB values`() {
-        val active = CheckInSession(id = 7, startedAt = 1000L, dateKey = "2026-06-15", habitId = 3L)
+        val active = CheckInSession(
+            id = 7,
+            startedAt = 1000L,
+            dateKey = "2026-06-15",
+            habitId = 3L,
+            uuid = "00000000-0000-0000-0000-000000000007",
+        )
 
         val result = ServiceReconciler.reconcile(active)
 

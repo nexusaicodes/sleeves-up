@@ -12,6 +12,8 @@ struct CheckInView: View {
     let taps: NotificationTaps
     /// Called once a check-out's celebration has gone, so the root can follow it with the widget page.
     var onCelebrationEnded: () -> Void = {}
+    /// What each gated write asks first: paid sync's lease and check-out route, or nothing.
+    var sync: any SessionSync = NoSync()
 
     @State private var gateFor: GateAction?
     /// The widget's picker, open while there is a habit to choose.
@@ -19,6 +21,8 @@ struct CheckInView: View {
     @State private var celebration: CheckOutCompleted?
     /// A check-out's celebration, waiting for the gate to finish going.
     @State private var pendingCelebration: CheckOutCompleted?
+    /// Whether the passed gate is still going; a write sync made wait may finish after it has gone.
+    @State private var gateClosing = false
     @State private var failure: String?
     @State private var openHabits = false
     @State private var sessionsExpanded = false
@@ -92,12 +96,14 @@ struct CheckInView: View {
             CheckOutCelebrationView(completed: completed) { celebration = nil }
         }
         .fullScreenCover(item: $gateFor, onDismiss: {
+            gateClosing = false
             celebration = pendingCelebration
             pendingCelebration = nil
         }) { action in
             PresenceGateView(
                 title: actionLabel(running: action != .checkIn),
                 onPassed: {
+                    gateClosing = true
                     gateFor = nil
                     write(action)
                 },
@@ -338,27 +344,42 @@ struct CheckInView: View {
     }
 
     private func write(_ action: GateAction) {
+        Task { await writeAsking(action) }
+    }
+
+    /// The gated write, sync asked first. A refusal (a session open on another device, or a
+    /// check-out sync could not route) writes nothing; `SyncRefusals` says why.
+    private func writeAsking(_ action: GateAction) async {
         do {
             var closed: SessionRow?
             switch action {
             case .checkIn:
-                // A skipped tour asked nothing, so the first check-in asks, as Android's gate does.
-                if try store.checkIn() == .opened { Task { await NotificationAsk.ifUndetermined() } }
-            case .checkOut: closed = try store.checkOut()
-            case .checkOutFromReminder: closed = try store.checkOut(closedBy: .reminderNotification)
-            case .checkOutFromActivity: closed = try store.checkOut(closedBy: .timerNotification)
-            case .checkOutFromWidget: closed = try store.checkOut(closedBy: .widget)
+                switch try await store.checkIn(asking: sync) {
+                case .opened:
+                    // A skipped tour asked nothing, so the first check-in asks, as Android's gate does.
+                    Task { await NotificationAsk.ifUndetermined() }
+                case .openElsewhere:
+                    return
+                default: break
+                }
+            case .checkOut: closed = try await store.checkOut(closedBy: .inApp, asking: sync)
+            case .checkOutFromReminder: closed = try await store.checkOut(closedBy: .reminderNotification, asking: sync)
+            case .checkOutFromActivity: closed = try await store.checkOut(closedBy: .timerNotification, asking: sync)
+            case .checkOutFromWidget: closed = try await store.checkOut(closedBy: .widget, asking: sync)
             }
+            if action != .checkIn, closed == nil, store.openSession != nil { return }
             try habits.reload()
-            // Every gated check-out celebrates, shown once the gate has gone; a close that closed
-            // nothing (another closer got there first) does not, and nor does the midnight close.
+            // Every gated check-out celebrates, shown once the gate has gone (at once when it went
+            // while sync was asked); a close that closed nothing (another closer got there first)
+            // does not, and nor does the midnight close.
             if let closed {
                 let day = try store.daySummary(habitId: closed.habitId, dateKey: closed.dateKey)
-                pendingCelebration = CheckOutCompleted(
+                let completed = CheckOutCompleted(
                     sessionMs: closed.duration ?? 0, dayTotalMs: day.totalMs, daySessionCount: day.count,
                     habitName: (habits.active + habits.archived).first { $0.id == closed.habitId }?.name,
                     raisedAt: Date()
                 )
+                if gateClosing { pendingCelebration = completed } else { celebration = completed }
             }
             failure = nil
         } catch {

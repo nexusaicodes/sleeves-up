@@ -1,22 +1,27 @@
 package com.checkin.app.ui.welcome
 
+import android.app.Activity
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
@@ -24,6 +29,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,12 +46,15 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Ghost
@@ -54,13 +63,13 @@ import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
 import com.checkin.app.ui.components.ConstrainedContent
-import com.checkin.app.ui.components.DOT_SIZE
 import com.checkin.app.ui.components.FullScreenAction
 import com.checkin.app.ui.components.FullScreenMessage
 import com.checkin.app.ui.components.MESSAGE_BODY_TO_ACTION_GAP
 import com.checkin.app.ui.components.MESSAGE_PADDING
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.MessageIcon
+import com.checkin.app.ui.components.PageDots
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.presence.OVERLAY_DIM_ALPHA
@@ -81,7 +90,8 @@ import kotlin.math.roundToInt
  * typed page ([TypedLines]) slides in by itself: its lines type out, and the tour finishes when they
  * have played. A bar at the top holds a segment a page, each filling over exactly that page's
  * length, and Skip is the one control; neither page is swiped, and Back from the typed page plays
- * the clip again. With animations off or TalkBack on, the clip is left out and the tour is the
+ * the clip again. The status bar is hidden over the clip, as a full-screen video hides it, and as on
+ * iOS. With animations off or TalkBack on, the clip is left out and the tour is the
  * typed lines standing still, stacked, over Get started.
  *
  * [onSkipped] retires the tour for good as finishing does, but does not release the notification
@@ -121,7 +131,10 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
     }
     val overVideo = { if (video != null) pagerState.towards(videoIndex) else 0f }
     val chromeOverVideo by remember(video) { derivedStateOf(overVideo) }
-    if (video != null && pagerState.currentPage == videoIndex) HoldLightStatusBarIcons()
+    if (video != null && pagerState.currentPage == videoIndex) {
+        HideStatusBar()
+        HoldLightStatusBarIcons()
+    }
 
     // When the tour plays, its own Next and dots give way to the bar: hidden, unreachable and
     // silent, while still holding their height so the typed page sits where it does when still.
@@ -163,7 +176,7 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .safeDrawingPadding(),
+                    .windowInsetsPadding(tourInsets()),
             ) {
                 Column(
                     modifier = Modifier.onGloballyPositioned {
@@ -278,6 +291,30 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
 }
 
 /**
+ * Hides the status bar while composed, as a full-screen video does, a swipe showing it for a moment;
+ * gives it back after. Its icons, if swiped in, are held light over the clip by the caller.
+ */
+@Composable
+private fun HideStatusBar() {
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    DisposableEffect(view) {
+        val controller = WindowCompat.getInsetsController((view.context as Activity).window, view)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.statusBars())
+        onDispose { controller.show(WindowInsetsCompat.Type.statusBars()) }
+    }
+}
+
+/**
+ * The safe-drawing insets with the status bar's height kept while [HideStatusBar] hides it, so the
+ * tour's bar and Skip stay where they are as the clip gives way to the typed page.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun tourInsets(): WindowInsets = WindowInsets.safeDrawing.union(WindowInsets.statusBarsIgnoringVisibility)
+
+/**
  * The scrim at the top of the clip: night paper at `overlayDim` from the screen's top edge to
  * [bottomPx], under the status bar, the bar and Skip, so their paper reads over any frame, then
  * fading to nothing over `Spacing.Xxl`. Read at draw time.
@@ -370,39 +407,6 @@ private fun WelcomePageContent(page: WelcomePage, inTour: Boolean, extra: @Compo
 @Composable
 private fun PageIcon(icon: WelcomeIcon) = when (icon) {
     WelcomeIcon.WIDGET -> MessageIcon(SparkIcon.Vector(Icons.Outlined.Widgets))
-}
-
-/**
- * The row speaks the position and its dots say nothing, because `HorizontalPager` publishes a scroll
- * range and no page count — TalkBack never announces "page 2 of 3" on its own, and three unlabelled
- * nodes are worse than one that states where the reader is.
- */
-@Composable
-private fun PageDots(pageCount: Int, current: Int) {
-    val position = stringResource(R.string.welcome_page_position, current + 1, pageCount)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clearAndSetSemantics { contentDescription = position },
-        horizontalArrangement = Arrangement.spacedBy(Spacing.Xs, Alignment.CenterHorizontally),
-    ) {
-        repeat(pageCount) { page ->
-            Box(
-                modifier = Modifier
-                    .size(DOT_SIZE)
-                    .background(
-                        // `outline`, the lightest line that still clears 3:1 on the page in both
-                        // themes, so the companions of the active dot are there to be counted.
-                        color = if (page == current) {
-                            SparkTheme.colors.main
-                        } else {
-                            SparkTheme.colors.outline
-                        },
-                        shape = SparkTheme.shapes.full,
-                    ),
-            )
-        }
-    }
 }
 
 /**

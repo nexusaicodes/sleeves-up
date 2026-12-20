@@ -30,6 +30,10 @@ targets:
   SleevesUp:
     type: application
     platform: iOS
+    # The sync server's URL, from the git-ignored Config/Sync.xcconfig.
+    configFiles:
+      Debug: Config/SleevesUp.xcconfig
+      Release: Config/SleevesUp.xcconfig
     sources:
       - SleevesUp
       - Common
@@ -73,8 +77,8 @@ targets:
         # translated in SleevesUp/InfoPlist.xcstrings, which must keep the same English.
         INFOPLIST_KEY_NSCameraUsageDescription: The front camera checks you're here when you check in or check out.
         INFOPLIST_KEY_NSFaceIDUsageDescription: Face ID confirms it's you when the camera can't.
-        # No encryption of the app's own (the record is under the system's file protection, which is
-        # exempt), so an upload skips App Store Connect's export compliance question.
+        # Encryption only through Apple's operating system: the record's file protection, and sync's
+        # https, both exempt, so an upload skips App Store Connect's export compliance question.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         OTHER_LDFLAGS: [$(inherited), -framework, Shared]
         # The Gradle build writes outside the target's declared outputs, which Xcode's script sandbox refuses.
@@ -84,12 +88,22 @@ targets:
       SystemCapabilities:
         com.apple.ApplicationGroups.iOS:
           enabled: 1
+        # Sync's ping (`PushPings`): a background push with no content.
+        com.apple.Push.iOS:
+          enabled: 1
     dependencies:
       - package: GRDB
       - target: SleevesUpWidgets
     scheme:
       testTargets: [SleevesUpTests, SleevesUpUITests]
     preBuildScripts:
+      - name: Require the sync server URL
+        basedOnDependencyAnalysis: false
+        script: |
+          case "$SYNC_BASE_URL" in
+            https://*) ;;
+            *) echo "error: SYNC_BASE_URL must name the sync server over https: run ios/Config/write-sync-config.sh https://…; see docs/build-and-ci.md"; exit 1 ;;
+          esac
       - name: Build the shared Kotlin framework
         basedOnDependencyAnalysis: false
         script: |

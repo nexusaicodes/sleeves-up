@@ -2,7 +2,7 @@
 
 Seven of CLAUDE.md's rules rest on Android behaviour that iOS doesn't have. Each one needed a decision
 before the iOS app's code was written, because each one changes what the app promises. **The first
-five were signed off by the owner on 2026-11-22, the sixth on 2026-11-25 and the seventh on 2026-12-02, each as proposed below.** [`gotchas-ios.md`](gotchas-ios.md)
+five were signed off by the owner on 2026-11-22, the sixth on 2026-11-25 and the seventh on 2026-12-02, each as proposed below.** [`ios-rules.md`](ios-rules.md)
 states them as rules; this file keeps the reasoning and the sources.
 
 Every iOS claim below cites Apple's documentation, quoted from the JSON form of
@@ -30,7 +30,7 @@ app-wide switch stays the master: when it is off, nothing posts whatever the app
 **Decision.** On iOS only, each habit gets a reminder on/off in its editor on the Habits screen,
 beside its reminder time. The system Settings screen links to it through the in-app
 notification-settings button. The app-wide system switch still governs everything. Android keeps
-channels and no in-app switch. The divergence is written into `gotchas-ios.md` as a platform rule, not left
+channels and no in-app switch. The divergence is written into `ios-rules.md` as a platform rule, not left
 implicit.
 
 **What it costs.** The two apps differ in where the switch lives. That's the platform's difference,

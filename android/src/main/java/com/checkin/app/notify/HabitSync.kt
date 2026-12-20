@@ -20,10 +20,11 @@ import kotlinx.coroutines.launch
  * changes — for the life of the process, from its start.
  *
  * The same-minute reconcile ([ReminderSettings.resolveClashes]) runs on every emission, over the
- * active habits in creation order, so the oldest holder of a shared minute keeps its time and each
- * later one moves to the nearest free time. The screens already refuse a taken minute; this repairs
- * what reaches the prefs some other way — habits that shared a minute before the rule, a cloud
- * restore, two editors saving at once — and it moves nothing when no minute is shared. It runs
+ * active habits in creation order ([Habit.inSharedOrder], the same on every synced device), so the
+ * oldest holder of a shared minute keeps its time and each later one moves to the nearest free
+ * time. The screens already refuse a taken minute; this repairs what reaches the prefs some other
+ * way — habits that shared a minute before the rule, a cloud restore, a sync merge, two editors
+ * saving at once — and it moves nothing when no minute is shared. It runs
  * before the re-arm, so the alarm is armed for the times it leaves.
  *
  * Driven off the table rather than called by each write, so no write path can forget any of it: a habit
@@ -62,7 +63,7 @@ class HabitSync(
                 val active = all.filterNot { it.archived }.mapTo(mutableSetOf()) { it.uuid }
                 runCatching { reminderSettings.rememberActive(active) }
                 runCatching {
-                    reminderSettings.resolveClashes(all.filterNot { it.archived }.sortedBy { it.id }.map { it.uuid })
+                    reminderSettings.resolveClashes(Habit.inSharedOrder(all.filterNot { it.archived }).map { it.uuid })
                 }
                 nudges.rearmNow()
             }

@@ -1,6 +1,7 @@
 package com.checkin.app.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,10 +57,17 @@ import kotlinx.coroutines.launch
  * the [HabitSwitcherSheet]; the habit screens' messages ([HabitEventSnackbars]) post to its snackbar
  * host, [TopSnackbarHost], laid over the content under the top bar, so one outlives the screen whose
  * write sent it. With [offerUpdates] it composes [AppUpdateOffer], which posts there too; otherwise, and
- * while its presence gate is up, it forfeits the [updateTurn].
+ * while its presence gate is up, it forfeits the [updateTurn]. With [landOnCheckIn] it returns the
+ * stack to Check-In once the host is drawn, then calls [onLanded].
  */
 @Composable
-internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Boolean, updateTurn: UpdateCheckTurn) {
+internal fun AppNavScaffold(
+    navController: NavHostController,
+    offerUpdates: Boolean,
+    updateTurn: UpdateCheckTurn,
+    landOnCheckIn: Boolean,
+    onLanded: () -> Unit,
+) {
     // Hoisted here (shared with the Check-In tab) so its presence gate can render full-screen above
     // the chrome — the camera preview and the gate's own controls must not sit under the bottom nav.
     val checkInViewModel: CheckInViewModel = viewModel(factory = CheckInViewModel.Factory)
@@ -130,6 +138,13 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
     ) { innerPadding ->
         CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
             NavigationGraph(navController, innerPadding, checkInViewModel, habitsViewModel, runningName)
+            // After the graph, so the host has its graph when the stack is popped.
+            if (landOnCheckIn) {
+                LaunchedEffect(Unit) {
+                    navController.popBackStack(Screen.CheckIn.route, inclusive = false)
+                    onLanded()
+                }
+            }
             HabitEventSnackbars(habitsViewModel, snackbarHostState)
             if (switching && habitsState.running == null && currentScreen is Screen.Tab) {
                 HabitSwitcherSheet(
@@ -146,6 +161,34 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
             }
             // Last, so it draws over the screen; clipped to the content area, so a message slides
             // out from under the top bar's edge.
+            TopSnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = innerPadding.calculateTopPadding())
+                    .clipToBounds(),
+            )
+        }
+    }
+}
+
+/**
+ * One detail screen drawn outside the nav host, under the same [AppTopBar] with its back arrow and
+ * with the habit screens' snackbars: the archived list first run opens from the habit setup page
+ * when no habit is active, where the nav host is not composed.
+ */
+@Composable
+internal fun StandaloneDetail(
+    screen: Screen,
+    habitsViewModel: HabitsViewModel,
+    onBack: () -> Unit,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    Scaffold(topBar = { AppTopBar(currentScreen = screen, onBack = onBack) {} }) { innerPadding ->
+        CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
+            content(innerPadding)
+            HabitEventSnackbars(habitsViewModel, snackbarHostState)
             TopSnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier

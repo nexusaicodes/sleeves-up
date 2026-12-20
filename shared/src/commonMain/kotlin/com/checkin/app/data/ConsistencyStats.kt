@@ -34,7 +34,8 @@ object ConsistencyStats {
      * The test is free because the aggregate queries keep only completed sessions: a key for [today]
      * in [summaries] *is* "today has ended a session", so an open one correctly counts for nothing.
      * It follows that [summaries] can hold no key later than the returned day, which is why
-     * [totalDurationMs] and [showedUpDays] need no range of their own.
+     * [totalDurationMs] and [showedUpDays] need no range of their own. Callers ask for today with a
+     * one-day query, never by reading the whole record.
      */
     fun countedThrough(summaries: Map<String, DailyAggregate>, today: LocalDate): LocalDate =
         if (showedUp(summaries, today)) today else today.minus(1, DateTimeUnit.DAY)

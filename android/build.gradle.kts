@@ -21,6 +21,10 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// The sync server each app build names (docs/build-and-ci.md): -PSYNC_BASE_URL=https://…, an entry
+// in ~/.gradle/gradle.properties (outside the repo), or CI's ORG_GRADLE_PROJECT_SYNC_BASE_URL.
+val syncBaseUrl: Provider<String> = providers.gradleProperty("SYNC_BASE_URL").orElse("")
+
 android {
     namespace = "com.checkin.app"
     compileSdk = 37
@@ -35,6 +39,9 @@ android {
         // checkout building if the properties are ever absent.
         versionCode = (project.findProperty("VERSION_CODE") as String? ?: "1").toInt()
         versionName = project.findProperty("VERSION_NAME") as String? ?: "1.0"
+
+        // The sync server; `verifySyncBaseUrl` refuses to package an app without it.
+        buildConfigField("String", "SYNC_BASE_URL", "\"${syncBaseUrl.get()}\"")
 
         // AGP template residue: there is no androidTest source set, so nothing runs this. Kept
         // as the declaration a future instrumentation set would need, and harmless until then —
@@ -185,6 +192,8 @@ dependencies {
     // every runtime permission request: the POST_NOTIFICATIONS ask after the welcome tour, and the
     // camera request inside PresenceGate. Nothing else in the graph pulls fragment forward, and
     // biometric 1.1.0 is still the newest stable, so the floor has to be stated here.
+    // A removed dependency can lower a version another relied on, as this one shows: diff
+    // `:app:dependencies --configuration releaseRuntimeClasspath` after any removal.
     implementation("androidx.fragment:fragment:1.8.2")
 
     // Hourly backstop pass: the session-service revive, the nudge re-arm and the send-ledger
@@ -196,6 +205,9 @@ dependencies {
     // listed in OpenSourceLibraries. Not the -ktx artifact, whose old fragment/coroutines floors and
     // Flow wrapper this needs none of.
     implementation("com.google.android.play:app-update:2.1.0")
+    // Play Billing: the one-time sync purchase. Proprietary terms, listed in OpenSourceLibraries;
+    // declares com.android.vending.BILLING, allowed in merged-manifest-allowlist.txt.
+    implementation("com.android.billingclient:billing:9.2.1")
 
     // Floors for libraries that arrive only transitively, at the versions the Spark design system
     // (com.adevinta.spark 4.2.1) resolves them to, so adopting it adds artifacts without moving any
@@ -325,6 +337,23 @@ abstract class VerifyPackagedFonts : DefaultTask() {
 
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+}
+
+val verifySyncBaseUrl = tasks.register("verifySyncBaseUrl") {
+    group = "verification"
+    description = "Fails unless SYNC_BASE_URL names the sync server over https, which every packaged app needs."
+    val url = syncBaseUrl
+    doLast {
+        require(url.get().startsWith("https://")) {
+            "SYNC_BASE_URL must name the sync server over https (-PSYNC_BASE_URL=https://…); see docs/build-and-ci.md"
+        }
+    }
+}
+
+// Only packaging an APK or bundle needs the URL, so tests, lint, static analysis and :shared run
+// without one, and no installable build goes out with sync missing.
+tasks.configureEach {
+    if (name.matches(Regex("package(Debug|Release)(Bundle)?"))) dependsOn(verifySyncBaseUrl)
 }
 
 tasks.register<VerifyPackagedFonts>("verifyPackagedFonts") {

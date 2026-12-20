@@ -103,4 +103,14 @@ class HabitRulesTest {
         }
         assertNull(HabitRules.shownNameProblem(null, saveAttempted = true))
     }
+
+    @Test
+    fun `a habit keeps a name longer than the limit but cannot be given one`() {
+        val longName = "A".repeat(HabitRules.MAX_NAME_LENGTH + 2)
+        val habits = listOf(habit(1, longName), habit(2, "Gym"))
+        assertNull(HabitRules.nameProblem(longName, habits, forId = 1))
+        assertEquals(NameProblem.TOO_LONG, HabitRules.nameProblem(longName + "B", habits, forId = 1))
+        assertEquals(NameProblem.TOO_LONG, HabitRules.nameProblem(longName, habits, forId = 2))
+        assertEquals(NameProblem.TOO_LONG, HabitRules.nameProblem(longName, habits))
+    }
 }

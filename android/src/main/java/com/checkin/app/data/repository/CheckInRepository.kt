@@ -19,6 +19,7 @@ import kotlinx.datetime.toJavaLocalDate
 import kotlinx.datetime.toKotlinLocalDate
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 /**
  * What [CheckInRepository.checkIn] did. Sealed rather than "the open row", because there is one open
@@ -34,8 +35,13 @@ sealed interface CheckInResult {
 
     /** Another habit holds the one open session; nothing was written. */
     data class OtherHabitOpen(val session: CheckInSession) : CheckInResult
+
+    /** Sync found a session open on another device; nothing was written. */
+    data object OpenElsewhere : CheckInResult
 }
 
+// The one gateway to `sessions`: every read and every write of the record goes through here.
+@Suppress("TooManyFunctions")
 class CheckInRepository(private val dao: CheckInSessionDao, private val timeSource: TimeSource = SystemTimeSource) {
 
     private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE // "yyyy-MM-dd"
@@ -61,19 +67,47 @@ class CheckInRepository(private val dao: CheckInSessionDao, private val timeSour
      * a refusal silently produce a session with no day-boundary close. `SessionActions.open` does
      * both; a new writer goes through it rather than calling this directly.
      */
-    suspend fun checkIn(habitId: Long): CheckInResult = checkInLock.withLock {
-        val open = dao.getActiveSession()
-        when (SessionRules.conflictFor(open?.habitId, habitId)) {
-            OpenConflict.SAME_HABIT -> return@withLock CheckInResult.AlreadyOpen(checkNotNull(open))
-            OpenConflict.OTHER_HABIT -> return@withLock CheckInResult.OtherHabitOpen(checkNotNull(open))
-            OpenConflict.NONE -> Unit
+    suspend fun checkIn(habitId: Long, uuid: String = UUID.randomUUID().toString()): CheckInResult =
+        checkInLock.withLock {
+            val open = dao.getActiveSession()
+            when (SessionRules.conflictFor(open?.habitId, habitId)) {
+                OpenConflict.SAME_HABIT -> return@withLock CheckInResult.AlreadyOpen(checkNotNull(open))
+                OpenConflict.OTHER_HABIT -> return@withLock CheckInResult.OtherHabitOpen(checkNotNull(open))
+                OpenConflict.NONE -> Unit
+            }
+            val session = CheckInSession(
+                startedAt = timeSource.nowMillis(),
+                dateKey = timeSource.today().format(dateFormatter),
+                habitId = habitId,
+                uuid = uuid,
+            )
+            CheckInResult.Opened(session.copy(id = dao.insertSession(session)))
         }
-        val session = CheckInSession(
-            startedAt = timeSource.nowMillis(),
-            dateKey = timeSource.today().format(dateFormatter),
-            habitId = habitId,
-        )
-        CheckInResult.Opened(session.copy(id = dao.insertSession(session)))
+
+    /** Every session of every habit, for sync. */
+    suspend fun allSessions(): List<CheckInSession> = dao.allSessions()
+
+    /**
+     * Writes a session another device recorded, as a synced record holds it. Refused (null) when its
+     * uuid is already here, or when it is open and a session is already open here: the one-open
+     * rule holds for synced rows too, under [checkInLock]. The caller arms an open one, as with
+     * [checkIn] (`SessionLifecycle.adoptSynced`).
+     */
+    suspend fun insertSynced(session: CheckInSession): CheckInSession? = checkInLock.withLock {
+        if (dao.byUuid(session.uuid) != null) return@withLock null
+        if (session.stoppedAt == null && dao.getActiveSession() != null) return@withLock null
+        session.copy(id = dao.insertSession(session))
+    }
+
+    /** Closes the session [uuid] at [atMillis] as a synced record says; null when it is absent or closed. */
+    suspend fun closeSynced(uuid: String, atMillis: Long, closedBy: ClosedBy): CheckInSession? =
+        dao.byUuid(uuid)?.let { close(it, atMillis, closedBy) }
+
+    /** Moves the closed session [uuid]'s close to [atMillis] and [closedBy]; false when it is absent or open. */
+    suspend fun restampClose(uuid: String, atMillis: Long, closedBy: ClosedBy): Boolean {
+        val session = dao.byUuid(uuid) ?: return false
+        val duration = SessionRules.durationMs(session.startedAt, atMillis)
+        return dao.restampClose(session.id, atMillis, duration, closedBy) > 0
     }
 
     /**
@@ -98,17 +132,20 @@ class CheckInRepository(private val dao: CheckInSessionDao, private val timeSour
      *
      * **Only an open row is closed**; null otherwise. `CheckInSessionDao.closeIfOpen` holds the
      * guard, so the late day boundary and a Check Out tap cannot restamp each other's close.
+     *
+     * The row keeps its check-in `date_key` even when it ends the next day (`CheckInRepositoryTest`).
      */
     suspend fun checkOutAt(sessionId: Long, atMillis: Long, closedBy: ClosedBy): CheckInSession? =
         dao.getSessionById(sessionId)?.let { close(it, atMillis, closedBy) }
 
     /**
-     * Closes whatever session is open, at now — the counterpart of [checkIn], and every gated
-     * check-out's write (through `SessionLifecycle.close`). A person checking out holds no id, only
-     * "the open one". Returns the closed row, or null when nothing was open.
+     * Closes [session], read as the open one when the check-out began, at now — the counterpart of
+     * [checkIn], and every gated check-out's write (through `SessionLifecycle.close`). Returns the
+     * closed row, or null when it closed since: a sync round during the gate may have closed it and
+     * adopted another device's session, which this check-out must not touch.
      */
-    suspend fun checkOut(closedBy: ClosedBy): CheckInSession? =
-        dao.getActiveSession()?.let { close(it, timeSource.nowMillis(), closedBy) }
+    suspend fun checkOut(session: CheckInSession, closedBy: ClosedBy): CheckInSession? =
+        close(session, timeSource.nowMillis(), closedBy)
 
     /** The write behind every check-out, on [session] as already read; null if it closed since. */
     private suspend fun close(session: CheckInSession, atMillis: Long, closedBy: ClosedBy): CheckInSession? {
@@ -170,6 +207,8 @@ class CheckInRepository(private val dao: CheckInSessionDao, private val timeSour
      * without the rows it indexes reads every day since as a day the user did not show up for, on
      * the one screen they check their consistency in. Read off the sessions it describes, that
      * disagreement is unrepresentable.
+     *
+     * Open sessions count: a first check-in still running is already the day tracking began.
      *
      * `distinctUntilChanged` is load-bearing, not tidiness. Room re-runs the query on any write to
      * `sessions` and emits whether or not the value moved, and both History and Reports

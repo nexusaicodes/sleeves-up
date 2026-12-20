@@ -19,11 +19,16 @@ import com.checkin.app.notify.nudge.ReminderSettings
 import com.checkin.app.notify.nudge.ReminderSlot
 import com.checkin.app.notify.nudge.chooseReminder
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
@@ -37,10 +42,15 @@ data class HabitsUiState(
     /** Oldest first — creation order, which ranks nothing. */
     val active: List<HabitEntry> = emptyList(),
     val archived: List<Habit> = emptyList(),
-    /** The habit every screen is showing. */
+    /** The habit every screen is showing; null when no habit is active and the setup page is owed. */
     val selected: Habit? = null,
     /** The habit with the open session, which locks the switcher to it; null when none is open. */
     val running: Habit? = null,
+    /**
+     * Whether [needingName] has never held a session: a fresh install's seed, which first run may
+     * swap for an account's habits by signing in.
+     */
+    val needingNameIsFresh: Boolean = false,
 ) {
     /** The first active habit still owed a name — what the first-run naming step asks about. */
     val needingName: HabitEntry? get() = active.firstOrNull { it.habit.name == null }
@@ -52,11 +62,10 @@ data class HabitsUiState(
     val freeMinute: Int get() = NudgeSchedule.freeMinute(NudgeSchedule.DEFAULT_MINUTE, slots)
 
     /**
-     * Why [habitId] cannot be archived as last listed — it holds the open session, or it is the last
-     * active habit — or null when it can. The repository asks again at the write.
+     * Why [habitId] cannot be archived as last listed — it holds the open session — or null when it
+     * can. The repository asks again at the write.
      */
-    fun archiveRefusal(habitId: Long): ArchiveResult? =
-        HabitWrites.archiveRefusal(habitId, running?.id, active.map { it.habit })
+    fun archiveRefusal(habitId: Long): ArchiveResult? = HabitWrites.archiveRefusal(habitId, running?.id)
 }
 
 /** Why a save stored nothing. */
@@ -115,14 +124,24 @@ class HabitsViewModel(
     private val activeSession = repository.activeSessionFlow()
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
 
+    // The first unnamed habit, and whether it has never held a session.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val unnamedIsFresh: Flow<Boolean> = activeHabits
+        .map { active -> active.firstOrNull { it.name == null }?.id }
+        .distinctUntilChanged()
+        .flatMapLatest { id ->
+            id?.let { repository.trackingStartFlow(it).map { start -> start == null } }
+                ?: flowOf(false)
+        }
+
     val uiState: StateFlow<HabitsUiState> = combine(
-        activeHabits,
+        combine(activeHabits, unnamedIsFresh, ::Pair),
         habits.archivedHabitsFlow(),
-        habits.selectedHabitFlow(activeSession = activeSession, activeHabits = activeHabits),
+        habits.selectionFlow(activeSession = activeSession, activeHabits = activeHabits),
         activeSession,
         // Re-reads every reminder setting when one changes: SharedPreferences has no flow of its own.
         reminderSettings.changes(),
-    ) { active, archived, selected, open, _ ->
+    ) { (active, fresh), archived, selected, open, _ ->
         HabitsUiState(
             loading = false,
             active = active.map {
@@ -131,6 +150,7 @@ class HabitsViewModel(
             archived = archived,
             selected = selected,
             running = open?.let { session -> active.firstOrNull { it.id == session.habitId } },
+            needingNameIsFresh = fresh,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HabitsUiState())
 

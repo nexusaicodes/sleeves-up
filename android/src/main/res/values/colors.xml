@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Ink: the adaptive icon's tile. Printed by play-store-assets/generate_icons.py, which
+    <!-- Ink: the adaptive icon's tile. Printed by release-assets/src/release_assets/icons.py, which
          draws the Play icon in the same pair. -->
     <color name="ic_launcher_background">#1B2A4A</color>
     <!-- Launch window and splash background (light). Overridden in values-night. -->

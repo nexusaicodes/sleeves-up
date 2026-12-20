@@ -8,7 +8,7 @@ import kotlin.math.pow
 /**
  * The brand mark's geometry and motion, as numbers, for both apps' drawings of it.
  *
- * The geometry is the one in `play-store-assets/generate_icons.py` — a 3x3 lattice of rounded cells
+ * The geometry is the one in `release-assets/src/release_assets/icons.py` — a 3x3 lattice of rounded cells
  * at [FILL_FRAC] of the pitch, with [EMPTY_CELLS] left out. Seven of nine: a full grid claims a
  * perfect month, which is the claim this app exists not to make. **These constants are a second copy
  * of the generator's and must be changed with it**; the generator emits flattened paths, which

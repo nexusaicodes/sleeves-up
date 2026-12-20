@@ -18,7 +18,7 @@ class ReportFiguresTest {
     private val utcJun15Midnight = 1_781_481_600_000L
 
     private fun day(key: String, ms: Long, sessions: Int) =
-        DailyAggregate(key, ms, sessions, 0L, null, 0, sessions, 0, 0, 0)
+        DailyAggregate(key, ms, sessions, 0L, null, 0, sessions, 0, 0, 0, 0)
 
     private val june = ReportScope.Month(YearMonth(2026, 6))
     private val juneTo15 = ReportWindow(LocalDate(2026, 6, 1), LocalDate(2026, 6, 15))

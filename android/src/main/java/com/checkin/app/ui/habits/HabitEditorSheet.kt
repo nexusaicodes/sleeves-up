@@ -40,6 +40,7 @@ import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SheetHeader
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.cyclingHabitExample
+import com.checkin.app.ui.components.dismissKeyboardOnTap
 import kotlinx.coroutines.launch
 
 /**
@@ -58,7 +59,7 @@ import kotlinx.coroutines.launch
  * **Save** is the primary button with a check. **Archive** is the outlined button with the
  * archive box, in ink, never the error colour, since archiving destroys nothing: the record is kept,
  * and Restore is on the Archived screen. It needs no confirmation. Where
- * it cannot happen — the habit holds the open session, or it is the last active habit — it stays
+ * it cannot happen — the habit holds the open session — it stays
  * enabled, and a tap archives nothing and says why in a line above the actions. Otherwise a tap
  * slides the sheet away and then archives, and the scaffold's snackbar says it was archived (or, if
  * the write refuses it after all, why not). A habit archived from anywhere else is no longer active,
@@ -124,6 +125,7 @@ internal fun HabitEditorSheet(
     BottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
+                .dismissKeyboardOnTap()
                 .verticalScroll(rememberScrollState())
                 .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, bottom = Spacing.S),
         ) {
@@ -189,7 +191,7 @@ private fun ExistingHabitActions(
     var explaining by remember { mutableStateOf(false) }
     if (explaining && refusal != null) {
         Text(
-            text = archiveRefusalText(refusal, entry.habit.name),
+            text = archiveRefusalText(entry.habit.name),
             style = SparkTheme.typography.caption,
             color = SparkTheme.colors.onBackgroundVariant,
             // Appears in answer to a tap, so TalkBack reads it out rather than leaving it to be found.
@@ -219,10 +221,10 @@ private fun ExistingHabitActions(
     }
 }
 
-/** Why a habit cannot be archived, in the words the snackbar uses when a write refuses it. */
+/**
+ * Why a habit cannot be archived, in the words the snackbar uses when a write refuses it. The one
+ * refusal is [ArchiveResult.RUNNING]: the habit holds the open session.
+ */
 @Composable
-private fun archiveRefusalText(refusal: ArchiveResult, name: String?): String = when (refusal) {
-    ArchiveResult.RUNNING ->
-        stringResource(R.string.habit_archive_running, name ?: stringResource(R.string.habit_unnamed))
-    else -> stringResource(R.string.habit_archive_last)
-}
+private fun archiveRefusalText(name: String?): String =
+    stringResource(R.string.habit_archive_running, name ?: stringResource(R.string.habit_unnamed))
