@@ -49,9 +49,9 @@ internal val WEEK_ROW_HEIGHT = MIN_TOUCH_TARGET
  * the user has not made. Every day fills: the record has no target, so a full week is a week shown up
  * for, not a goal met.
  *
- * While the line types the cells lift a little in a wave from the start edge. As it rises they slide
- * into the middle cell, their labels fading, and the cell they make rounds into a solid brass dot
- * ([GLIMPSE_DOT]), which the reminder card grows from.
+ * While the line types the cells lift a little in a wave from the start edge. Once it has held, and
+ * before it rises, they slide into the middle cell, their labels fading, and the cell they make
+ * rounds into a solid brass dot ([GLIMPSE_DOT]), which the reminder card grows from as the line rises.
  */
 @Composable
 internal fun WeekGlimpse(frame: () -> GlimpseStage.WeekFrame) {

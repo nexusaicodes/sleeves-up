@@ -8,9 +8,10 @@ import SwiftUI
 /// Weekdays rather than dates, so the page shows no record the user has not made. Every day fills: the
 /// record has no target, so a full week is a week shown up for, not a goal met.
 ///
-/// While the line types the cells lift a little in a wave from the start edge. As it rises they slide
-/// into the middle cell, their labels fading, and the cell they make rounds into a solid brass dot
-/// (`Size.glimpseDot`), which the reminder card grows from.
+/// While the line types the cells lift a little in a wave from the start edge. Once it has held, and
+/// before it rises, they slide into the middle cell, their labels fading, and the cell they make
+/// rounds into a solid brass dot (`Size.glimpseDot`), which the reminder card grows from as the line
+/// rises.
 struct WeekGlimpse: View {
     let frame: GlimpseStage.WeekFrame
 

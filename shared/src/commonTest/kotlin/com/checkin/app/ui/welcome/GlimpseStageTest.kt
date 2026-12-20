@@ -24,16 +24,19 @@ class GlimpseStageTest {
     private val stage = GlimpseStage(listOf(37, 31, 31))
     private val timeline = stage.timeline
 
-    private val squashAt = timeline.riseStartMs(WEEK)
-    private val cardAt = timeline.slotStartMs(REMINDER)
+    private val cardAt = timeline.riseStartMs(WEEK)
+    private val squashAt = cardAt - GlimpseStage.WEEK_FOLD_MS
     private val cardOutAt = timeline.riseStartMs(REMINDER)
     private val presenceAt = cardOutAt + RISE_MS
 
     @Test
     fun `the page lasts every lead and line and the tap`() {
         val letters = (37 + 31 + 31) * LETTER_MS
-        val leads = GlimpseStage.WEEK_LEAD_MS + GlimpseStage.CARD_LEAD_MS + GlimpseStage.PRESENCE_PASS_MS - GAP_MS
-        assertEquals(letters + leads + 2 * HOLD_MS + GAP_MS + TAP_MS + 3 * RISE_MS + 2 * GAP_MS, timeline.totalMs)
+        val cardLead = (GlimpseStage.CARD_LEAD_MS - RISE_MS - GAP_MS).coerceAtLeast(0L)
+        val leads = GlimpseStage.WEEK_LEAD_MS + cardLead + GlimpseStage.PRESENCE_PASS_MS - GAP_MS
+        val holds = CROSSFADE_MS + GAP_MS + HOLD_MS
+        val beats = GlimpseStage.WEEK_FOLD_MS + TAP_MS
+        assertEquals(letters + leads + holds + beats + 3 * RISE_MS + 2 * GAP_MS, timeline.totalMs)
     }
 
     @Test
@@ -85,17 +88,28 @@ class GlimpseStageTest {
     }
 
     @Test
-    fun `the week squashes as its line rises and rounds into the dot through the gap`() {
+    fun `the week starts folding a crossfade after its line's last letter`() {
+        val lastLetter = timeline.typingStartMs(WEEK) + timeline.typingMs(WEEK)
+        assertEquals(lastLetter + CROSSFADE_MS, squashAt)
+        assertEquals(0f, stage.week(squashAt).squash)
+        assertTrue(stage.week(squashAt + 1).squash > 0f)
+    }
+
+    @Test
+    fun `the week folds into the dot before its line rises`() {
         assertEquals(0f, stage.week(squashAt).squash)
         assertEquals(1f, stage.week(squashAt + RISE_MS).squash)
         assertEquals(0f, stage.week(squashAt + RISE_MS).round)
         assertEquals(1f, stage.week(cardAt).round)
         assertTrue(stage.week(cardAt - 1).shown)
         assertFalse(stage.week(cardAt).shown)
+        assertEquals(0f, timeline.frameAt(cardAt - 1).rise)
+        assertEquals(WEEK, timeline.frameAt(cardAt - 1).line)
     }
 
     @Test
-    fun `the dot grows into the card at the start of the second slot`() {
+    fun `the dot grows into the card as the first line rises`() {
+        assertEquals(timeline.riseStartMs(WEEK), cardAt)
         assertFalse(stage.card(cardAt - 1).shown)
         assertTrue(stage.card(cardAt).shown)
         assertEquals(0f, stage.card(cardAt).morph)
@@ -103,11 +117,10 @@ class GlimpseStageTest {
     }
 
     @Test
-    fun `the second line types once the last row of the card has filled`() {
+    fun `the second line types once the card has filled and the first line has gone`() {
         val typing = timeline.typingStartMs(REMINDER)
-        assertEquals(cardAt + GlimpseStage.CARD_LEAD_MS, typing)
+        assertEquals(maxOf(cardAt + GlimpseStage.CARD_LEAD_MS, timeline.slotStartMs(REMINDER)), typing)
         assertEquals(1f, stage.card(typing).rows.last())
-        assertTrue(stage.card(typing - 1).rows.last() < 1f)
     }
 
     @Test

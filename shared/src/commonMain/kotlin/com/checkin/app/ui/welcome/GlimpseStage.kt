@@ -8,9 +8,10 @@ import kotlin.math.cos
 /**
  * The typed page's one element above its three lines, as a function of page time: the week's tiles
  * lay out, then each fills from the bottom at its own pace, some swelling past the top before they
- * settle, every one ending full; then its line types; as the line rises the week squashes into its
- * middle cell, which rounds into a brass dot through the gap; the dot grows into the habit reminder,
- * then its line types; an empty beat ([TypingTimeline.GAP_MS]) after its last letter, Check In is
+ * settle, every one ending full; then its line types; a short hold after its last letter, the week
+ * squashes into its middle cell, which rounds into a brass dot, the line still on the page; then the
+ * line rises as the dot grows into the habit reminder, and once the empty beat after it has passed
+ * the reminder's line types; an empty beat ([TypingTimeline.GAP_MS]) after its last letter, Check In is
  * pressed ([TypingTimeline.TAP_MS]) and the card slides up and out with the line; the presence check
  * passes at once, as the gate plays it, and only then does the last line type. Each element plays
  * before its line, and moves gently while the line types and holds.
@@ -27,14 +28,22 @@ class GlimpseStage(letterCounts: List<Int>) {
 
     val timeline = TypingTimeline(
         letterCounts = letterCounts,
-        leadMs = listOf(WEEK_LEAD_MS, CARD_LEAD_MS, PRESENCE_PASS_MS - TypingTimeline.GAP_MS),
-        beatMs = listOf(0L, TypingTimeline.TAP_MS, 0L),
-        // The reminder's line waits only an empty beat before its tap, which is the motion that follows it.
-        holdMs = listOf(TypingTimeline.HOLD_MS, TypingTimeline.GAP_MS, TypingTimeline.HOLD_MS),
+        // The card grows as the week's line rises, so its line waits only for what of the card is
+        // still to come once the line has gone and the empty beat passed.
+        leadMs = listOf(
+            WEEK_LEAD_MS,
+            (CARD_LEAD_MS - TypingTimeline.RISE_MS - TypingTimeline.GAP_MS).coerceAtLeast(0L),
+            PRESENCE_PASS_MS - TypingTimeline.GAP_MS,
+        ),
+        // Each of the first two lines waits out its element's motion before it rises: the week's fold
+        // into the dot, the reminder's tap.
+        beatMs = listOf(WEEK_FOLD_MS, TypingTimeline.TAP_MS, 0L),
+        // The first two lines hold only briefly, since the motion that follows each is its element's.
+        holdMs = listOf(CROSSFADE_MS, TypingTimeline.GAP_MS, TypingTimeline.HOLD_MS),
     )
 
-    private val weekSquashAt = timeline.riseStartMs(WEEK)
-    private val cardAt = timeline.slotStartMs(REMINDER)
+    private val cardAt = timeline.riseStartMs(WEEK)
+    private val weekSquashAt = cardAt - WEEK_FOLD_MS
     private val tapAt = timeline.riseStartMs(REMINDER) - TypingTimeline.TAP_MS
     private val cardOutAt = timeline.riseStartMs(REMINDER)
     private val presenceAt = cardOutAt + TypingTimeline.RISE_MS
@@ -205,6 +214,9 @@ class GlimpseStage(letterCounts: List<Int>) {
 
         /** The week laid out and every day settled full. */
         val WEEK_LEAD_MS: Long = DAY_FILLS.indices.maxOf { fillStartMs(it) + DAY_FILLS[it].durationMs }
+
+        /** The week squashing into its middle cell, then that cell rounding into the dot. */
+        const val WEEK_FOLD_MS: Long = TypingTimeline.RISE_MS + TypingTimeline.GAP_MS
 
         /** The dot grown into the card and its last row filled in. */
         const val CARD_LEAD_MS: Long = CROSSFADE_MS / 2 + (CARD_ROWS - 1) * BrandGridMotion.STAGGER_MS + QUICK_MS
