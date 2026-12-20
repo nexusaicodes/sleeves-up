@@ -9,13 +9,18 @@ import Shared
 /// pulled batches, and both before the push; a round cut short is repeated, and repeating any of it
 /// changes nothing (`SyncMerge` is idempotent). Rounds run one after another, never together, across
 /// every runner sharing one `SyncRounds`.
+///
+/// Whoever starts a round, its outcome is kept in `sync.sqlite`: when this device last synced, or why
+/// the last round failed. The Sync screen reads that back as `status()`, with `running` while a round
+/// is under way.
 @MainActor
+@Observable
 final class SyncRunner {
     enum Outcome: Equatable {
         /// Sync is off: setup unfinished, or not signed in.
         case off
         case synced
-        case unreachable
+        case unreachable(NoAnswer)
         /// The server no longer accepts this device's token; signing in again turns sync back on.
         case signedOut
         /// Another device wrote a record format this build cannot read.
@@ -28,13 +33,29 @@ final class SyncRunner {
         let newHabits: Int
     }
 
-    private let api: SyncAPI
-    private let store: SyncStore
-    private let local: LocalRecord
+    /// Where sync stands here: when it last synced, in epoch milliseconds (nil before the first round
+    /// did), why the last round failed (nil once one synced), and whether changes made here wait on a push.
+    struct Status: Equatable {
+        let lastSyncedAt: Int64?
+        let problem: Outcome?
+        let owesPush: Bool
+    }
+
+    /// A round is under way, whoever started it.
+    private(set) var running = false
+
+    /// How many rounds have ended since the app opened. A count, so no round's end is missed by a
+    /// view that would see `running` go true and back between two renders.
+    private(set) var roundsEnded = 0
+
+    @ObservationIgnored private let api: SyncAPI
+    @ObservationIgnored private let store: SyncStore
+    @ObservationIgnored private let local: LocalRecord
     /// The side effects of what `LocalRecord.apply` wrote: re-reading the screens, reminders, widget.
-    private let onApplied: (LocalRecord.Applied) -> Void
-    private let onRound: (Outcome) -> Void
-    private let rounds: SyncRounds
+    @ObservationIgnored private let onApplied: (LocalRecord.Applied) -> Void
+    @ObservationIgnored private let onRound: (Outcome) -> Void
+    @ObservationIgnored private let rounds: SyncRounds
+    @ObservationIgnored private let nowMs: () -> Int64
 
     /// Pages pulled in one round at most; the next round continues from the cursor.
     private static let maxPages = 50
@@ -43,8 +64,10 @@ final class SyncRunner {
     /// over the same `sync.sqlite` share `rounds`, the app's being `SyncRounds.process`.
     init(
         api: SyncAPI, store: SyncStore, local: LocalRecord, rounds: SyncRounds = SyncRounds(),
+        nowMs: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
         onApplied: @escaping (LocalRecord.Applied) -> Void, onRound: @escaping (Outcome) -> Void = { _ in }
     ) {
+        self.nowMs = nowMs
         self.api = api
         self.store = store
         self.local = local
@@ -56,9 +79,70 @@ final class SyncRunner {
     @discardableResult
     func sync() async -> Outcome {
         await rounds.run {
+            self.running = true
+            defer {
+                self.running = false
+                self.roundsEnded += 1
+            }
             let outcome = self.signedOutOn(await self.round())
+            self.record(outcome)
             self.onRound(outcome)
             return outcome
+        }
+    }
+
+    /// Keeps `outcome` for `status()`. A signed-out round has already forgotten the account.
+    private func record(_ outcome: Outcome) {
+        switch outcome {
+        case .synced: try? store.recordSynced(at: nowMs())
+        case .unreachable, .updateNeeded: try? store.recordProblem(Self.stored(outcome))
+        case .off, .signedOut: break
+        }
+    }
+
+    /// Nil while sync is off.
+    func status() -> Status? {
+        guard (try? store.isOn()) == true, let last = try? store.lastRound() else { return nil }
+        return Status(
+            lastSyncedAt: last.syncedAt, problem: last.problem.flatMap(Self.storedOutcome), owesPush: owesPush()
+        )
+    }
+
+    /// Whether this device holds changes the server does not: what the next round would push.
+    private func owesPush() -> Bool {
+        guard let synced = try? store.synced(), let deviceId = try? store.deviceId(),
+              let mine = try? local.read(deviceId: deviceId, known: synced)
+        else { return false }
+        let merged = SyncMerge.shared.merge(local: mine, incoming: synced)
+        return !SyncRows.shared.isEmpty(record: SyncRows.shared.changedSince(serverKnown: synced, merged: merged))
+    }
+
+    /// The account's devices, this one included; nil when the server could not say.
+    func devices() async -> [SyncWire.Device]? {
+        guard let token = store.token else { return nil }
+        return await api.devices(token: token).value
+    }
+
+    /// How `record` keeps a failed outcome in `sync.sqlite`, as Android's; frozen.
+    private static func stored(_ outcome: Outcome) -> String {
+        switch outcome {
+        case let .unreachable(why):
+            switch why {
+            case .offline: "offline"
+            case .timeout: "timeout"
+            case .server: "server"
+            }
+        default: "update_needed"
+        }
+    }
+
+    private static func storedOutcome(_ value: String) -> Outcome? {
+        switch value {
+        case "offline": .unreachable(.offline)
+        case "timeout": .unreachable(.timeout)
+        case "server": .unreachable(.server)
+        case "update_needed": .updateNeeded
+        default: nil
         }
     }
 
@@ -82,7 +166,7 @@ final class SyncRunner {
                 onApplied(LocalRecord.Applied(habitsChanged: true))
                 return .synced
             } catch {
-                return .unreachable
+                return .unreachable(.offline)
             }
         }
     }
@@ -110,7 +194,7 @@ final class SyncRunner {
             for batch in SyncCodec.shared.batches(record: outgoing) {
                 switch await api.push(token: token, record: SyncCodec.shared.encode(record: batch)) {
                 case .ok: try store.saveSynced(batch, cursor: pulled.cursor)
-                case .unreachable: return .unreachable
+                case let .unreachable(why): return .unreachable(why)
                 case let .refused(error): return Self.refusal(error)
                 }
             }
@@ -118,7 +202,7 @@ final class SyncRunner {
             return .synced
         } catch {
             // A database or Keychain failure of sync's own: tried again next round.
-            return .unreachable
+            return .unreachable(.offline)
         }
     }
 
@@ -153,23 +237,21 @@ final class SyncRunner {
         return record.sessions.contains(close)
     }
 
-    /// Turns sync off here, as Android's `SyncRunner.turnOff`: after any round in flight, a last
-    /// round pushes any close still owed, the lease this device holds is released, so the account's
-    /// other devices may check in, then the device signs out and forgets the account. The record
-    /// here stays. Every step is best effort; the sign-out happens regardless.
-    func turnOff() async {
+    /// Leaves a setup that has not finished, as Android's `SyncRunner.abandonSetup`: the sign-in's
+    /// token is revoked on the server (best effort) and forgotten here, and the flow starts over.
+    /// Nothing was synced, so nothing is owed. Once setup has finished there is no leaving: sync stays
+    /// on, and this answers false and does nothing.
+    @discardableResult
+    func abandonSetup() async -> Bool {
+        var abandoned = false
         _ = await rounds.run {
-            let token = self.store.token
-            if let token, (try? self.store.isOn()) == true {
-                _ = await self.round()
-                if let leased = try? self.store.leasedSession() {
-                    _ = await self.api.releaseLease(token: token, sessionUuid: leased)
-                }
-            }
-            if let token { _ = await self.api.signOut(token: token) }
+            guard (try? self.store.isOn()) != true else { return .synced }
+            if let token = self.store.token { _ = await self.api.signOut(token: token) }
             try? self.store.signOut()
+            abandoned = true
             return .off
         }
+        return abandoned
     }
 
     /// Whether the account holds a record yet, asked again as the purchase step ends: another device
@@ -224,7 +306,7 @@ final class SyncRunner {
             let page: SyncWire.BatchesReply
             switch await api.pull(token: token, after: cursor) {
             case let .ok(reply): page = reply
-            case .unreachable: return .stopped(.unreachable)
+            case let .unreachable(why): return .stopped(.unreachable(why))
             case let .refused(error): return .stopped(Self.refusal(error))
             }
             pages += 1
@@ -244,7 +326,8 @@ final class SyncRunner {
     }
 
     private static func refusal(_ error: String) -> Outcome {
-        error == APIErrors.signedOut ? .signedOut : .unreachable
+        // A refusal a round has no answer to is the server failing it.
+        error == APIErrors.signedOut ? .signedOut : .unreachable(.server)
     }
 }
 

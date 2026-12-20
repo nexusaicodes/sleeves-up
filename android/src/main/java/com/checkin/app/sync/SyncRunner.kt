@@ -1,6 +1,10 @@
 package com.checkin.app.sync
 
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -12,15 +16,33 @@ import kotlinx.coroutines.withContext
  * Order matters for a crash at any point. The local writes come before `sync.db` records the pulled
  * batches, and both before the push; a round cut short is repeated, and repeating any of it changes
  * nothing ([SyncMerge] is idempotent). One round runs at a time.
+ *
+ * Whoever starts a round (the Sync screen, a check-in or check-out, the reminder pass), its outcome is
+ * kept in `sync.db`: when this device last synced, or why the last round failed. The Sync screen
+ * reads that back as [status], with [running] while a round is under way.
  */
 class SyncRunner(
     private val api: SyncApi,
     private val store: SyncStore,
     private val local: LocalRecord,
+    private val nowMs: () -> Long = System::currentTimeMillis,
     /** The side effects of what [LocalRecord.apply] wrote: timer, alarms, reminders. */
     private val onApplied: suspend (LocalRecord.Applied) -> Unit,
 ) {
     private val lock = Mutex()
+
+    private val _running = MutableStateFlow(false)
+
+    /** A round is under way, whoever started it. */
+    val running: StateFlow<Boolean> = _running.asStateFlow()
+
+    private val _roundsEnded = MutableStateFlow(0L)
+
+    /**
+     * How many rounds have ended since the app opened. A count, so no round's end is lost to
+     * conflation, which [running] alone allows when a round starts and ends between two reads.
+     */
+    val roundsEnded: StateFlow<Long> = _roundsEnded.asStateFlow()
 
     sealed interface Outcome {
         /** Sync is off: setup unfinished, or not signed in. */
@@ -28,7 +50,7 @@ class SyncRunner(
 
         data object Synced : Outcome
 
-        data object Unreachable : Outcome
+        data class Unreachable(val why: NoAnswer = NoAnswer.OFFLINE) : Outcome
 
         /** The server no longer accepts this device's token; signing in again turns sync back on. */
         data object SignedOut : Outcome
@@ -40,10 +62,51 @@ class SyncRunner(
     /** What the account's record holds that this device does not, before it is merged in. */
     data class Preview(val newSessions: Int, val newHabits: Int)
 
+    /**
+     * Where sync stands here: when it last synced (null before the first round did), why the last
+     * round failed (null once one synced), and whether changes made here wait on a push.
+     */
+    data class Status(val lastSyncedAt: Long?, val problem: Outcome?, val owesPush: Boolean)
+
     suspend fun sync(): Outcome = lock.withLock {
         if (!store.isOn()) return@withLock Outcome.Off
         val token = store.token() ?: return@withLock Outcome.Off
-        signedOutOn(round(token, store.deviceId()))
+        _running.value = true
+        try {
+            signedOutOn(round(token, store.deviceId())).also { record(it) }
+        } finally {
+            _running.value = false
+            _roundsEnded.update { it + 1 }
+        }
+    }
+
+    /** Keeps [outcome] for [status]. A signed-out round has already forgotten the account. */
+    private suspend fun record(outcome: Outcome) = withContext(NonCancellable) {
+        when (outcome) {
+            Outcome.Synced -> store.recordSynced(nowMs())
+            is Outcome.Unreachable, Outcome.UpdateNeeded -> store.recordProblem(outcome.stored())
+            Outcome.Off, Outcome.SignedOut -> Unit
+        }
+    }
+
+    /** Null while sync is off. */
+    suspend fun status(): Status? {
+        if (!store.isOn()) return null
+        val last = store.lastRound()
+        return Status(last.syncedAt, last.problem?.let(::storedOutcome), owesPush())
+    }
+
+    /** Whether this device holds changes the server does not: what the next round would push. */
+    private suspend fun owesPush(): Boolean {
+        val synced = store.synced()
+        val merged = SyncMerge.merge(local.read(store.deviceId(), synced), synced)
+        return !SyncRows.isEmpty(SyncRows.changedSince(synced, merged))
+    }
+
+    /** The account's devices, this one included; null when the server could not say. */
+    suspend fun devices(): List<SyncWire.Device>? {
+        val token = store.token() ?: return null
+        return (api.devices(token) as? ApiResult.Ok)?.value
     }
 
     private suspend fun round(token: String, deviceId: String): Outcome {
@@ -76,8 +139,7 @@ class SyncRunner(
         for (batch in SyncCodec.batches(outgoing)) {
             when (val pushed = api.push(token, SyncCodec.encode(batch))) {
                 is ApiResult.Ok -> store.saveSynced(batch, cursor)
-                ApiResult.Unreachable -> return Outcome.Unreachable
-                is ApiResult.Refused -> return refusal(pushed.error)
+                is ApiResult.Unreachable, is ApiResult.Refused -> return failed(pushed)
             }
         }
         return Outcome.Synced
@@ -124,7 +186,7 @@ class SyncRunner(
         val token = store.token() ?: return false
         return when (val pushed = api.push(token, SyncCodec.encode(record))) {
             is ApiResult.Ok -> true
-            ApiResult.Unreachable -> false
+            is ApiResult.Unreachable -> false
             is ApiResult.Refused -> {
                 // After any round in flight, so none saves its copy into a store just signed out.
                 lock.withLock { signedOutOn(refusal(pushed.error)) }
@@ -145,23 +207,18 @@ class SyncRunner(
     }
 
     /**
-     * Turns sync off here: a last round pushes any close still owed, the lease this device holds is
-     * released, so the account's other devices may check in, then the device signs out and forgets
-     * the account. The record here stays. Every step is best effort; the sign-out happens regardless.
+     * Leaves a setup that has not finished: the sign-in's token is revoked on the server (best
+     * effort) and forgotten here, and the flow starts over. Nothing was synced, so nothing is owed.
+     * Once setup has finished there is no leaving: sync stays on, and this answers false and does
+     * nothing.
      */
-    suspend fun turnOff(): Unit = lock.withLock {
-        val token = store.token()
-        try {
-            if (token != null && store.isOn()) {
-                round(token, store.deviceId())
-                store.leasedSession()?.let { api.releaseLease(token, it) }
-            }
-        } finally {
-            withContext(NonCancellable) {
-                token?.let { api.signOut(it) }
-                store.signOut()
-            }
+    suspend fun abandonSetup(): Boolean = lock.withLock {
+        if (store.isOn()) return@withLock false
+        withContext(NonCancellable) {
+            store.token()?.let { api.signOut(it) }
+            store.signOut()
         }
+        true
     }
 
     /**
@@ -211,13 +268,10 @@ class SyncRunner(
         var pages = 0
         var more = true
         while (more && pages < MAX_PAGES) {
-            val result = api.pull(token, cursor)
-            if (result !is ApiResult.Ok) {
-                return Pulled.Stopped(
-                    if (result is ApiResult.Refused) refusal(result.error) else Outcome.Unreachable,
-                )
+            val page = when (val result = api.pull(token, cursor)) {
+                is ApiResult.Ok -> result.value
+                else -> return Pulled.Stopped(failed(result))
             }
-            val page = result.value
             pages++
             more = page.more
             for (batch in page.batches) {
@@ -234,10 +288,31 @@ class SyncRunner(
         return Pulled.Done(record, cursor)
     }
 
+    /** What a call that did not succeed means for the round. */
+    private fun failed(result: ApiResult<*>): Outcome = when (result) {
+        is ApiResult.Refused -> refusal(result.error)
+        is ApiResult.Unreachable -> Outcome.Unreachable(result.why)
+        is ApiResult.Ok -> Outcome.Synced
+    }
+
+    /** A refusal a round has no answer to is the server failing it. */
     private fun refusal(error: String): Outcome =
-        if (error == ApiErrors.SIGNED_OUT) Outcome.SignedOut else Outcome.Unreachable
+        if (error == ApiErrors.SIGNED_OUT) Outcome.SignedOut else Outcome.Unreachable(NoAnswer.SERVER)
+
+    /** How [record] keeps a failed outcome in `sync.db`; frozen. */
+    private fun Outcome.stored(): String = when (this) {
+        is Outcome.Unreachable -> why.name.lowercase()
+        else -> UPDATE_NEEDED
+    }
+
+    private fun storedOutcome(value: String): Outcome? = when (value) {
+        UPDATE_NEEDED -> Outcome.UpdateNeeded
+        else -> NoAnswer.entries.firstOrNull { it.name.lowercase() == value }?.let { Outcome.Unreachable(it) }
+    }
 
     private companion object {
+        const val UPDATE_NEEDED = "update_needed"
+
         /** Pages pulled in one round at most. */
         const val MAX_PAGES = 50
     }

@@ -51,7 +51,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Secondary
@@ -66,6 +65,8 @@ import com.checkin.app.R
 import com.checkin.app.data.HabitRules
 import com.checkin.app.data.NameProblem
 import com.checkin.app.data.local.Habit
+import com.checkin.app.ui.components.EMPHASIS
+import com.checkin.app.ui.components.HAIRLINE
 import com.checkin.app.ui.components.QUICK_MS
 import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.SettingRow
@@ -406,7 +407,7 @@ private fun TitleNameField(
         animationSpec = problemFade(),
         label = "Name rule colour",
     )
-    val lineWidth = if (focused || problem != null) FOCUSED_LINE else REST_LINE
+    val lineWidth = if (focused || problem != null) EMPHASIS else HAIRLINE
     val placeholder = stringResource(R.string.name_habit_placeholder)
     val placeholderColor = SparkTheme.colors.onBackgroundVariant
     val measurer = rememberTextMeasurer()
@@ -537,10 +538,6 @@ private fun problemText(problem: NameProblem): String = when (problem) {
  * clock, since the reminder rings like one. Spark has no alarm glyph, so it is Material's, Outlined.
  */
 private val ReminderIcon = SparkIcon.Vector(Icons.Outlined.Alarm)
-
-private val REST_LINE = 1.dp
-
-private val FOCUSED_LINE = 2.dp
 
 /** What sizes the naming step's field: a full-length name of average lowercase letters. */
 private val WIDTH_SAMPLE = "n".repeat(HabitRules.MAX_NAME_LENGTH)

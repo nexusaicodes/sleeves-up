@@ -59,6 +59,9 @@ val HERO_ICON_SIZE = 56.dp
 /** The `hairline` stroke: the bar and line charts' baseline, the line chart's dashed average, and the naming step's link underline. */
 val HAIRLINE = 1.dp
 
+/** The `emphasis` stroke: a focused field's line, and a field's line while it shows a problem. */
+val EMPHASIS = 2.dp
+
 /** The pager's dots and the chart legend's swatches. */
 val DOT_SIZE = 8.dp
 

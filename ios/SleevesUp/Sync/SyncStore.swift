@@ -26,6 +26,8 @@ final class SyncStore {
         static let leasedSession = "leased_session"
         /// Set while a sign-in begun from first run's naming page has not yet brought the record.
         static let firstRunJoin = "first_run_join"
+        static let lastSyncedAt = "last_synced_at"
+        static let lastProblem = "last_problem"
     }
 
     private enum Secret {
@@ -190,6 +192,24 @@ final class SyncStore {
     func setJoiningFromFirstRun(_ joining: Bool) throws {
         if joining { try putMeta(Meta.firstRunJoin, "true") } else { try deleteMeta(Meta.firstRunJoin) }
     }
+
+    /// What the last rounds left: when one last synced here, in epoch milliseconds (nil before the
+    /// first), and why the last failed, as `SyncRunner` stored it (nil once one synced).
+    struct LastRound {
+        let syncedAt: Int64?
+        let problem: String?
+    }
+
+    func lastRound() throws -> LastRound {
+        LastRound(syncedAt: try meta(Meta.lastSyncedAt).flatMap { Int64($0) }, problem: try meta(Meta.lastProblem))
+    }
+
+    func recordSynced(at millis: Int64) throws {
+        try putMeta(Meta.lastSyncedAt, String(millis))
+        try deleteMeta(Meta.lastProblem)
+    }
+
+    func recordProblem(_ problem: String) throws { try putMeta(Meta.lastProblem, problem) }
 
     /// Forgets the account and everything synced, the first-run join with it; keeps the device id.
     func signOut() throws {

@@ -56,8 +56,10 @@ def lease_grants(held: dict | None, lease: dict, replacing: str | None, now: int
 
 
 class Store(Protocol):
-    def sign_in(self, email: str, device_id: str) -> SignIn:
-        """A token for [device_id], creating the account on first use."""
+    def sign_in(
+        self, email: str, device_id: str, name: str | None = None, platform: str | None = None
+    ) -> SignIn:
+        """A token for [device_id], creating the account on first use; lists the device by [name]."""
 
     def caller(self, token: str | None) -> Caller | None:
         """Who holds [token], or None when it is unknown, signed out or expired."""
@@ -75,8 +77,14 @@ class Store(Protocol):
 
     def set_push_token(self, caller: Caller, token: str) -> None: ...
 
+    def seen(self, caller: Caller) -> None:
+        """Stamps the caller's device as heard from now: its `lastSeenAt`."""
+
+    def devices(self, caller: Caller) -> list[dict]:
+        """Every device signed in to the caller's account: deviceId, name, platform, lastSeenAt."""
+
     def sign_out(self, caller: Caller) -> None:
-        """Revokes the token and drops the device's push token."""
+        """Revokes the token, drops the device's push token and takes it off the device list."""
 
 
 @dataclass
@@ -87,6 +95,7 @@ class _Account:
     lease: dict | None = None
     tokens: dict[str, str] = field(default_factory=dict)  # token -> device id
     push_tokens: dict[str, str] = field(default_factory=dict)  # device id -> APNs token (hex)
+    devices: dict[str, dict] = field(default_factory=dict)  # device id -> its device-list entry
 
 
 class MemoryStore:
@@ -101,7 +110,9 @@ class MemoryStore:
         self.by_id: dict[str, _Account] = {}
         self.signed_in: dict[str, str] = {}  # token -> account id
 
-    def sign_in(self, email: str, device_id: str) -> SignIn:
+    def sign_in(
+        self, email: str, device_id: str, name: str | None = None, platform: str | None = None
+    ) -> SignIn:
         key = email.strip().lower()
         with self.lock:
             account = self.accounts.get(key)
@@ -110,6 +121,12 @@ class MemoryStore:
                 self.by_id[account.account_id] = account
             token = secrets.token_urlsafe(32)
             account.tokens[token] = device_id
+            account.devices[device_id] = {
+                "deviceId": device_id,
+                "name": name,
+                "platform": platform,
+                "lastSeenAt": self.clock(),
+            }
             self.signed_in[token] = account.account_id
             return SignIn(token, account.account_id, account.email, bool(account.batches))
 
@@ -158,9 +175,22 @@ class MemoryStore:
         with self.lock:
             self.by_id[caller.account_id].push_tokens[caller.device_id] = token
 
+    def seen(self, caller: Caller) -> None:
+        with self.lock:
+            device = self.by_id[caller.account_id].devices.get(caller.device_id)
+            if device is not None:
+                device["lastSeenAt"] = self.clock()
+
+    def devices(self, caller: Caller) -> list[dict]:
+        with self.lock:
+            return [dict(d) for d in self.by_id[caller.account_id].devices.values()]
+
     def sign_out(self, caller: Caller) -> None:
         with self.lock:
             account = self.by_id[caller.account_id]
             account.tokens.pop(caller.token, None)
             self.signed_in.pop(caller.token, None)
             account.push_tokens.pop(caller.device_id, None)
+            # A device signed in twice stays listed until its last token goes.
+            if caller.device_id not in account.tokens.values():
+                account.devices.pop(caller.device_id, None)

@@ -34,10 +34,10 @@ class Client:
         auth = f"Bearer {self.token}" if self.token else None
         return self.send(method, path, data, auth)
 
-    def sign_in(self, email: str, device: str) -> dict:
+    def sign_in(self, email: str, device: str, **listed: str) -> dict:
         assert self.call("POST", "/v1/code", {"email": email}) == (200, {})
         status, reply = self.call(
-            "POST", "/v1/sign-in", {"email": email, "code": "000000", "deviceId": device}
+            "POST", "/v1/sign-in", {"email": email, "code": "000000", "deviceId": device, **listed}
         )
         assert status == 200
         self.token = reply["token"]
@@ -218,6 +218,31 @@ def test_sign_out_and_unknown_tokens_answer_signed_out(mock):
     # A token the store never issued, as after a restart.
     assert mock.device("stale").call("GET", "/v1/batches?after=0") == (401, {"error": "signed_out"})
     assert mock.device().call("GET", "/v1/entitlement") == (401, {"error": "signed_out"})
+
+
+def test_devices_list_every_signed_in_device_with_when_it_was_last_seen(mock):
+    a, b = mock.device(), mock.device()
+    a.sign_in("me@example.com", "device-a", name="Pixel 8", platform="android")
+    mock.clock["now"] = NOW + 1_000
+    b.sign_in("me@example.com", "device-b")
+
+    # The asking call stamps its own device first.
+    status, reply = a.call("GET", "/v1/devices")
+    assert status == 200
+    assert sorted(reply["devices"], key=lambda d: d["deviceId"]) == [
+        {"deviceId": "device-a", "name": "Pixel 8", "platform": "android", "lastSeenAt": NOW + 1_000},
+        {"deviceId": "device-b", "name": None, "platform": None, "lastSeenAt": NOW + 1_000},
+    ]
+
+    # Any authenticated call stamps the caller's device.
+    mock.clock["now"] = NOW + 5_000
+    b.call("GET", "/v1/entitlement")
+    seen = {d["deviceId"]: d["lastSeenAt"] for d in a.call("GET", "/v1/devices")[1]["devices"]}
+    assert seen == {"device-a": NOW + 5_000, "device-b": NOW + 5_000}
+
+    # A device that signs out leaves the list.
+    b.call("POST", "/v1/sign-out")
+    assert [d["deviceId"] for d in a.call("GET", "/v1/devices")[1]["devices"]] == ["device-a"]
 
 
 def test_outside_the_happy_path(mock):

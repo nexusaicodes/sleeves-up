@@ -54,7 +54,8 @@ xcodebuild -project ios/SleevesUp.xcodeproj -scheme SleevesUp -configuration Deb
 | `POST /v1/lease` | The contract's grant rule in full, so a second device's check-in is refused while the first holds the session |
 | `DELETE /v1/lease/{uuid}` | Releases the lease if it names that session |
 | `PUT /v1/push-token` | Stores the device's APNs token |
-| `POST /v1/sign-out` | Revokes the token and drops the device's push token |
+| `GET /v1/devices` | The account's signed-in devices, with the name and platform each signed in with; every authenticated call stamps its device's `lastSeenAt` |
+| `POST /v1/sign-out` | Revokes the token, drops the device's push token and takes it off the device list |
 
 A new email starts a new account. **Every account expires 7 days after it is created**, all of it at
 once: its devices are then answered `401 signed_out`, which makes each app forget the account, and the
@@ -112,7 +113,7 @@ uv run --project sync-mock ruff check
 uv run --project sync-mock ruff format --check
 ```
 
-`tests/test_contract.py` drives two devices through setup, paging, every lease rule, the ping log and
-sign-out, once over HTTP on the in-memory store and once on the DynamoDB store (moto, no AWS account).
+`tests/test_contract.py` drives two devices through setup, paging, every lease rule, the ping log, the
+device list and sign-out, once over HTTP on the in-memory store and once on the DynamoDB store (moto, no AWS account).
 For DynamoDB alone it also tests expiry, a push and a lease that race another write, and the
 Lambda event.

@@ -5,12 +5,10 @@ import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,7 +49,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
@@ -66,13 +63,13 @@ import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
 import com.checkin.app.ui.components.ConstrainedContent
-import com.checkin.app.ui.components.DOT_SIZE
 import com.checkin.app.ui.components.FullScreenAction
 import com.checkin.app.ui.components.FullScreenMessage
 import com.checkin.app.ui.components.MESSAGE_BODY_TO_ACTION_GAP
 import com.checkin.app.ui.components.MESSAGE_PADDING
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.MessageIcon
+import com.checkin.app.ui.components.PageDots
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.presence.OVERLAY_DIM_ALPHA
@@ -410,39 +407,6 @@ private fun WelcomePageContent(page: WelcomePage, inTour: Boolean, extra: @Compo
 @Composable
 private fun PageIcon(icon: WelcomeIcon) = when (icon) {
     WelcomeIcon.WIDGET -> MessageIcon(SparkIcon.Vector(Icons.Outlined.Widgets))
-}
-
-/**
- * The row speaks the position and its dots say nothing, because `HorizontalPager` publishes a scroll
- * range and no page count — TalkBack never announces "page 2 of 3" on its own, and three unlabelled
- * nodes are worse than one that states where the reader is.
- */
-@Composable
-private fun PageDots(pageCount: Int, current: Int) {
-    val position = stringResource(R.string.welcome_page_position, current + 1, pageCount)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clearAndSetSemantics { contentDescription = position },
-        horizontalArrangement = Arrangement.spacedBy(Spacing.Xs, Alignment.CenterHorizontally),
-    ) {
-        repeat(pageCount) { page ->
-            Box(
-                modifier = Modifier
-                    .size(DOT_SIZE)
-                    .background(
-                        // `outline`, the lightest line that still clears 3:1 on the page in both
-                        // themes, so the companions of the active dot are there to be counted.
-                        color = if (page == current) {
-                            SparkTheme.colors.main
-                        } else {
-                            SparkTheme.colors.outline
-                        },
-                        shape = SparkTheme.shapes.full,
-                    ),
-            )
-        }
-    }
 }
 
 /**

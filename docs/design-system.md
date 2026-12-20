@@ -199,7 +199,7 @@ A 4-point scale. Three values sit off it, each with one job.
 |---|---|---|
 | `minTouchTarget` | 48 | Every tappable thing's minimum, reached with `heightIn(min = …)` / `.frame(minHeight:)`, applied **outside** any visual inset |
 | Check-In action | 64 | `ACTION_HEIGHT`, the one button labelled in Action label |
-| Button, full-screen | 56 | Spark's `ButtonSize.Large` (`FullScreenAction`), the action pinned below a full-screen surface: the tour, the naming step and the gate's messages (`GateMessageScreen`) |
+| Button, full-screen | 56 | Spark's `ButtonSize.Large` (`FullScreenAction`), the action pinned below a full-screen surface: the tour, the naming step, the gate's messages (`GateMessageScreen`), and sync's introduction and its email and code pages |
 | Button, default | Spark's default size; iOS 48 (`minTouchTarget`) | Every action in content, such as the gate's fallback |
 | Icon | 24 | Spark's default (`IconSize.Medium`); every inline icon, icon buttons included (`AppIconButton`: the 24 glyph in the 48 target) |
 | Action icon | 28 | The Check-In button's open door: hinged left to check in, mirrored to check out, the same in both reading directions |
@@ -215,7 +215,7 @@ A 4-point scale. Three values sit off it, each with one job.
 | Duration column | 60, up to 120 | `SessionIntervalRow`, scaled with font scale |
 | Width cap | `ConstrainedContent` | Large screens |
 | Switcher name, max | 160 | `SWITCHER_NAME_MAX`: the top-bar switcher's name ellipsizes past it, leaving room for a tab title |
-| Full-screen anchor | 0.22 of the viewport's height | `FullScreenMessage(anchorTop = true)` (iOS `Size.fullScreenAnchor`): the icon's top, for a run of pages that must not shift: the tour's pages and the naming step, whose two forms differ only below the title |
+| Full-screen anchor | 0.22 of the viewport's height | `FullScreenMessage(anchorTop = true)` (iOS `Size.fullScreenAnchor`): the icon's top, for a run of pages that must not shift: the tour's pages, the naming step, and sync's introduction and its email and code pages, whose two forms differ only below the title |
 
 Every button but the Check-In action is labelled in Label (14 Medium), so the three heights are the only difference between them.
 
@@ -238,8 +238,8 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 
 | Token | Width | Use |
 |---|---|---|
-| `hairline` | 1 | A text field's border at rest, chart grid lines and baselines (the bar and line charts' foot, at `divider`), the naming step's link underline; iOS `ChartStroke.hairline` in the charts, `Size.hairline` for the underline |
-| `emphasis` | 2 | A focused field, the calendar's selected-day ring, the line chart's line; the welcome tour's progress bar (`TOUR_BAR_HEIGHT`; iOS `TourProgressBar.height`), square-ended, a segment a page with `Spacing.Xs` (4) between, `main` filling over `outline` at `divider` (over the clip, the dark scheme's `main` over its `outline`, crossing as the page slides), the full content width below the status bar, filling from the reading side |
+| `hairline` | 1 | A text field's border at rest, chart grid lines and baselines (the bar and line charts' foot, at `divider`), the naming step's link underline, sync's email and code fields at rest; iOS `ChartStroke.hairline` in the charts, `Size.hairline` for the underline |
+| `emphasis` | 2 | A focused field (sync's email and code fields too, in `onSurface`, or `error` while a problem shows), the calendar's selected-day ring, the line chart's line; the welcome tour's progress bar (`TOUR_BAR_HEIGHT`; iOS `TourProgressBar.height`), square-ended, a segment a page with `Spacing.Xs` (4) between, `main` filling over `outline` at `divider` (over the clip, the dark scheme's `main` over its `outline`, crossing as the page slides), the full content width below the status bar, filling from the reading side |
 | `bracket` | 4 | The viewfinder's brackets, over a 1.5 halo each side |
 | `donut` | 12 | The donut chart's ring |
 | `dash` | 4 on, 4 off | Dashed chart lines, in dp/pt on both apps (iOS `ChartStroke.dash`) |
@@ -306,6 +306,7 @@ Settings and About (Android; iOS's form follows each row):
 | Component | Built from | Tokens |
 |---|---|---|
 | Settings screen (`SettingsScreen`) | Three `RowGroup`s, 16 apart, the same on both platforms: untitled, what applies to the whole app (**Sync across devices**, then **App language** where the platform offers one); **Habits** (**Manage habits**; iOS adds **Manage notifications**); **About** (`AboutSection`: **Privacy policy**, **Send feedback**, **Rate on Google Play** or **Rate on the App Store**, **Licences**) | A header names a group's kind, never its size, so Habits keeps its header with one row; a lone link joins a group rather than heading its own. Below About, 16 under the tiles, the identity footer centred in `onBackgroundVariant`: the app's name in `body2` highlight, then the developer and the version in `caption`. iOS: inset-grouped `Section`s with `SectionHeader`s, the footer in About's section footer, `bodyMediumEmphasis` then `bodySmall` |
+| Sync screen (`SyncScreen`) | On the email step, the introduction (`SyncIntro`): three `FullScreenMessage` pages in a pager over `PageDots`, as the tour; then the email and code pages, each a `FullScreenMessage` with `anchorTop` over a centred underlined field and the problem in `error`, `FullScreenAction` below; the purchase and merge steps a column of content buttons with **Cancel** (`Tertiary`) under them; once on, `RowGroup`s | A busy action keeps its place, disabled, its label saying what it does ("Signing in…"): no progress mark. The finished page: last synced and owed changes in a `RowGroup`, the problem under it in `body2` `error` with its own button (**Update the app**, **Send feedback**), **Sync now** (`Secondary`), then **Devices**: a `RowGroup` of `InfoRow`s, the device's model over "This device" or when it was last active |
 | Value row (`SettingRow`) | A clickable one-line row, a `RowGroup` tile | A setting with a value: its 24 icon in `onSurface`, 12 before its label in `body2` at the start, the current value in `body2` and `onBackgroundVariant` at the end, 12 above and below, 48 minimum, growing with the font scale; the label keeps its line and the value wraps, end-aligned. A tap opens its picker in place, so no trailing icon. The editor sheet's Reminder and Snooze length, Settings' App language. iOS: a `Picker` or `DatePicker` row, value trailing |
 | Licence link | A clickable row in a licence card, the card's links in a `FlowRow` 16 apart | The licence's name in `body2` emphasis and `main`, no underline, then `AppIcons.OpenElsewhere` 24 in `onBackgroundVariant` 8 after it, the mark every row leaving the app carries; 48 minimum, so the card takes `endsWithTarget`. iOS: a `NavigationLink` to the text |
 

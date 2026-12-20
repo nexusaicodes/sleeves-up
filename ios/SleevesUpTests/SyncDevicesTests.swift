@@ -226,7 +226,7 @@ final class SyncDevicesTests: XCTestCase {
         server.reachable = false
         _ = try a.checkIn()
         let round2 = await a.runner.sync()
-        XCTAssertEqual(round2, .unreachable)
+        XCTAssertEqual(round2, .unreachable(.offline))
         XCTAssertTrue(server.batches.isEmpty)
     }
 
@@ -290,7 +290,7 @@ final class SyncDevicesTests: XCTestCase {
         server.reachable = false
         let s = try a.checkIn()
         let offline = await a.runner.sync()
-        XCTAssertEqual(offline, .unreachable)
+        XCTAssertEqual(offline, .unreachable(.offline))
 
         server.reachable = true
         await a.runner.sync()
@@ -318,7 +318,7 @@ final class SyncDevicesTests: XCTestCase {
         server.reachable = false
 
         let joined = await b.runner.join()
-        XCTAssertEqual(joined, .unreachable)
+        XCTAssertEqual(joined, .unreachable(.offline))
         XCTAssertEqual(try b.habitUuids(), [seed])
     }
 
@@ -340,17 +340,47 @@ final class SyncDevicesTests: XCTestCase {
         XCTAssertEqual(try b.sessions.allSessions().count, 1_500)
     }
 
-    func testTurningSyncOffReleasesThisDevicesLeaseAndSignsOut() async throws {
+    func testOnceSyncIsOnASetupCanNoLongerBeAbandoned() async throws {
         let a = try device("a", at: nine)
         let s = try a.checkIn()
         await a.runner.sync()
+
+        let abandoned = await a.runner.abandonSetup()
+
+        XCTAssertFalse(abandoned)
+        XCTAssertTrue(try a.store.isOn())
         XCTAssertEqual(server.lease?.sessionUuid, s.uuid)
+    }
 
-        await a.runner.turnOff()
+    func testAbandoningAnUnfinishedSetupSignsOutHereAndOnTheServer() async throws {
+        let a = try SyncDevice("a", server: server, nowMs: nine)
+        a.store.setToken(FakeSyncServer.token)
 
-        XCTAssertNil(server.lease)
-        XCTAssertFalse(try a.store.isOn())
+        let abandoned = await a.runner.abandonSetup()
+
+        XCTAssertTrue(abandoned)
         XCTAssertNil(a.store.token)
-        XCTAssertEqual(try a.sessions.allSessions().map(\.uuid), [s.uuid])
+        XCTAssertEqual(server.signOuts, 1)
+    }
+
+    func testARoundKeepsWhenItSyncedOrWhyItFailedUntilTheNextOneSyncs() async throws {
+        let a = try device("a", at: nine)
+        await a.runner.sync()
+        XCTAssertEqual(a.runner.status()?.lastSyncedAt, nine)
+
+        server.reachable = false
+        server.unreachableAs = .server
+        _ = try a.checkIn()
+        await a.runner.sync()
+        let failed = try XCTUnwrap(a.runner.status())
+        XCTAssertEqual(failed.problem, .unreachable(.server))
+        XCTAssertEqual(failed.lastSyncedAt, nine)
+        XCTAssertTrue(failed.owesPush)
+
+        server.reachable = true
+        await a.runner.sync()
+        let recovered = try XCTUnwrap(a.runner.status())
+        XCTAssertNil(recovered.problem)
+        XCTAssertFalse(recovered.owesPush)
     }
 }

@@ -298,7 +298,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     private val sessionZones: SessionZones by lazy { AndroidSessionZones(appContext) }
 
-    override val syncApi: SyncApi by lazy { HttpSyncApi(BuildConfig.SYNC_BASE_URL) }
+    override val syncApi: SyncApi by lazy { HttpSyncApi(BuildConfig.SYNC_BASE_URL, Build.MODEL) }
 
     override val syncStore: SyncStore by lazy {
         SyncStore(SyncDatabase.getDatabase(appContext).syncDao(), KeystoreSecretBox())

@@ -69,6 +69,24 @@ class SyncStore(private val dao: SyncDao, private val box: SecretBox) {
         dao.putMeta(SyncMeta(SyncMeta.SETUP_ACCOUNT_HAS_RECORD, progress.accountHasRecord.toString()))
     }
 
+    /**
+     * What the last rounds left: when one last synced here (null before the first), and why the last
+     * failed, as [SyncRunner] stored it (null once one synced).
+     */
+    data class LastRound(val syncedAt: Long?, val problem: String?)
+
+    suspend fun lastRound() = LastRound(
+        syncedAt = dao.meta(SyncMeta.LAST_SYNCED_AT)?.toLongOrNull(),
+        problem = dao.meta(SyncMeta.LAST_PROBLEM),
+    )
+
+    suspend fun recordSynced(atMillis: Long) {
+        dao.putMeta(SyncMeta(SyncMeta.LAST_SYNCED_AT, atMillis.toString()))
+        dao.deleteMeta(SyncMeta.LAST_PROBLEM)
+    }
+
+    suspend fun recordProblem(problem: String) = dao.putMeta(SyncMeta(SyncMeta.LAST_PROBLEM, problem))
+
     /** Forgets the account and everything synced; keeps the device id. */
     suspend fun signOut() = dao.signOut()
 

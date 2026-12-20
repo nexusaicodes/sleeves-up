@@ -2,18 +2,28 @@ package com.checkin.app.testing
 
 import com.checkin.app.sync.ApiErrors
 import com.checkin.app.sync.ApiResult
+import com.checkin.app.sync.NoAnswer
 import com.checkin.app.sync.SessionLease
 import com.checkin.app.sync.SyncApi
 import com.checkin.app.sync.SyncWire
 
 /**
  * One account's sync server, shared by every device in a test: it keeps each batch's record as
- * sent, without interpreting it, the account's lease and its entitlement, as `docs/sync-api.md` describes. [reachable] false
- * answers every call as an unreachable server would; [revoked] refuses every call as `signed_out`.
+ * sent, without interpreting it, the account's lease, its entitlement and its signed-in devices, as
+ * `docs/sync-api.md` describes. [reachable] false answers every call as an unreachable server would,
+ * for the reason [unreachableAs]; [revoked] refuses every call as `signed_out`; [codeRefusal] refuses
+ * `POST /v1/code` with that error.
  */
 class FakeSyncServer(var entitled: Boolean = true, var accountHasRecord: Boolean = false) : SyncApi {
     var reachable = true
+    var unreachableAs = NoAnswer.OFFLINE
     var revoked = false
+    var codeRefusal: String? = null
+    var codesSent = 0
+    var signOuts = 0
+
+    /** Signed-in devices by id, each stamped with [now] at sign-in and on every authenticated call. */
+    val devices = linkedMapOf<String, SyncWire.Device>()
 
     /** A push is stored but its answer never arrives, as with a reply lost to a timeout. */
     var pushAnswersLost = false
@@ -24,12 +34,22 @@ class FakeSyncServer(var entitled: Boolean = true, var accountHasRecord: Boolean
     var pageSize = Int.MAX_VALUE
     val released = mutableListOf<String>()
 
-    override suspend fun sendCode(email: String) = answer { Unit }
+    override suspend fun sendCode(email: String): ApiResult<Unit> = when {
+        !reachable -> ApiResult.Unreachable(unreachableAs)
+        codeRefusal != null -> ApiResult.Refused(checkNotNull(codeRefusal))
+        else -> {
+            codesSent++
+            ApiResult.Ok(Unit)
+        }
+    }
 
     override suspend fun signIn(email: String, code: String, deviceId: String) = when {
-        !reachable -> ApiResult.Unreachable
+        !reachable -> ApiResult.Unreachable(unreachableAs)
         code != CODE -> ApiResult.Refused(ApiErrors.BAD_CODE)
-        else -> ApiResult.Ok(SyncWire.SignInReply(TOKEN, "account", entitled, accountHasRecord || batches.isNotEmpty()))
+        else -> {
+            devices[deviceId] = SyncWire.Device(deviceId, "Pixel", "android", now)
+            ApiResult.Ok(SyncWire.SignInReply(TOKEN, "account", entitled, accountHasRecord || batches.isNotEmpty()))
+        }
     }
 
     override suspend fun verifyPurchase(token: String, productId: String, purchaseToken: String) = answer {
@@ -51,7 +71,7 @@ class FakeSyncServer(var entitled: Boolean = true, var accountHasRecord: Boolean
     override suspend fun push(token: String, record: String): ApiResult<Long> {
         if (pushAnswersLost && reachable) {
             batches += record
-            return ApiResult.Unreachable
+            return ApiResult.Unreachable(unreachableAs)
         }
         return answer {
             batches += record
@@ -78,10 +98,12 @@ class FakeSyncServer(var entitled: Boolean = true, var accountHasRecord: Boolean
         if (lease?.sessionUuid == sessionUuid) lease = null
     }
 
-    override suspend fun signOut(token: String) = answer { }
+    override suspend fun devices(token: String) = answer { devices.values.toList() }
+
+    override suspend fun signOut(token: String) = answer { signOuts += 1 }
 
     private inline fun <T> answer(value: () -> T): ApiResult<T> = when {
-        !reachable -> ApiResult.Unreachable
+        !reachable -> ApiResult.Unreachable(unreachableAs)
         revoked -> ApiResult.Refused(ApiErrors.SIGNED_OUT)
         else -> ApiResult.Ok(value())
     }
