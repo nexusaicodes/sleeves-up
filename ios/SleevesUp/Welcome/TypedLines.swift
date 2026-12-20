@@ -38,10 +38,11 @@ enum WelcomeTour {
         ]
     }
 
-    /// The shared timeline for `lines`, each counted in grapheme clusters (`String.count`), as
-    /// Android counts them with `BreakIterator`, so an Arabic letter with its marks types as one.
-    static func timeline(_ lines: [TypedLine]) -> TypingTimeline {
-        TypingTimeline(letterCounts: lines.map { KotlinInt(int: Int32($0.text.count)) })
+    /// The shared stage for `lines`, whose timeline the page plays, each line counted in grapheme
+    /// clusters (`String.count`), as Android counts them with `BreakIterator`, so an Arabic letter
+    /// with its marks types as one.
+    static func stage(_ lines: [TypedLine]) -> GlimpseStage {
+        GlimpseStage(letterCounts: lines.map { KotlinInt(int: Int32($0.text.count)) })
     }
 }
 
@@ -75,55 +76,72 @@ struct TypedClock: Equatable {
     static let idle = TypedClock(bankedMs: 0, resumedAt: nil)
 }
 
-/// A line element's clock, Android's `GlimpseTime`: `elapsedMs` since its line began and how long the
-/// line takes to type. `settled` is a clock long past every element's motion, which draws each at its
-/// final frame.
+/// The presence glimpse's clock, Android's `GlimpseTime`: `elapsedMs` since the check began, and
+/// `lockAtMs`, where on it the brackets turn brass. `settled` is a clock long past every step, which
+/// draws the check at its final frame.
 struct GlimpseTime {
-    let typingMs: Double
+    let lockAtMs: Double
     let elapsedMs: Double
-
-    var isSettled: Bool { elapsedMs >= Self.settled.elapsedMs }
 
     /// How far a step starting at `startMs` and lasting `durationMs` has run, 0 to 1, linear.
     func progress(_ startMs: Double, _ durationMs: Double) -> Double {
         min(max((elapsedMs - startMs) / durationMs, 0), 1)
     }
 
-    static let settled = GlimpseTime(typingMs: 0, elapsedMs: 1e12)
+    static let settled = GlimpseTime(lockAtMs: 0, elapsedMs: 1e12)
 }
 
-/// The typed page's frame at `elapsedMs`, Android's `TypedLinesContent`: one line at a time,
-/// start-aligned and centred down the page, under the element that goes with it, its breaks balanced
-/// (`BalancedLines`). The line is laid out whole and its untyped letters drawn clear, so the text never
-/// reflows as it grows, Arabic stays joined while it types right to left, and the paragraph's height
-/// is fixed before a letter shows.
-/// The element plays on the line's own clock and rises out with it, `Spacing.xxl`, fading.
+/// The typed page's frame at `elapsedMs`, Android's `TypedLinesContent`: the stage above, its one
+/// element playing through the page (`GlimpseStage`), and below it one line at a time, start-aligned,
+/// the two centred down the page. The stage always holds all three glimpses, the ones not playing
+/// drawn clear, so it stands as tall as the tallest at any text size, each standing on its floor so
+/// every line sits the same gap below its glimpse; the line's slot holds all three
+/// lines, the untyped ones clear, so it stands as tall as the longest. Neither moves between lines, so
+/// the line types on one spot, its breaks balanced (`BalancedLines`).
+///
+/// Each line is laid out whole and its untyped letters drawn clear, so the text never reflows as it
+/// grows, Arabic stays joined while it types right to left, and the paragraph's height is fixed before
+/// a letter shows. The line rises out alone, `Spacing.xxl`, fading; the stage moves on its own, and
+/// leaves only with the last line.
 struct TypedLinesContent: View {
     let lines: [TypedLine]
-    let timeline: TypingTimeline
+    let stage: GlimpseStage
     let elapsedMs: Double
 
     var body: some View {
         let elapsed = Int64(elapsedMs)
+        let timeline = stage.timeline
         let frame = timeline.frameAt(elapsedMs: elapsed)
         let line = Int(frame.line)
         let risen = MotionCurve.fastOutSlowIn(Double(frame.rise))
-        let time = GlimpseTime(
-            typingMs: Double(timeline.typingMs(line: Int32(line))),
-            elapsedMs: Double(timeline.lineElapsedAt(elapsedMs: elapsed))
-        )
+        let ending = line == Int(timeline.lastLine) ? risen : 0
         VStack(alignment: .leading, spacing: Spacing.xl) {
-            TypedLineGlimpse(element: lines[line].element, time: time)
-            BalancedLines {
-                Text(Self.typed(lines[line].text, letters: Int(frame.letters)))
-                    .font(AppFont.displaySmall)
-                    .multilineTextAlignment(.leading)
+            ZStack(alignment: .bottom) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, typed in
+                    switch typed.element {
+                    case .week: WeekGlimpse(frame: stage.week(elapsedMs: elapsed))
+                    case .reminder: ReminderGlimpse(frame: stage.card(elapsedMs: elapsed))
+                    case .presence: PresenceGlimpse(frame: stage.presence(elapsedMs: elapsed))
+                    }
+                }
             }
-            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .offset(y: -Spacing.xxl * ending)
+            .opacity(1 - ending)
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { index, typed in
+                    let current = index == line
+                    BalancedLines {
+                        Text(Self.typed(typed.text, letters: current ? Int(frame.letters) : 0))
+                            .font(AppFont.displaySmall)
+                            .multilineTextAlignment(.leading)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .offset(y: current ? -Spacing.xxl * risen : 0)
+                    .opacity(current ? 1 - risen : 0)
+                }
+            }
         }
-        .id(line)
-        .offset(y: -Spacing.xxl * risen)
-        .opacity(1 - risen)
         .padding(.horizontal, Spacing.xxl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityHidden(true)
@@ -152,7 +170,7 @@ struct StillLinesContent: View {
                 VStack(alignment: .leading, spacing: Spacing.xl) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                         VStack(alignment: .leading, spacing: Spacing.xl) {
-                            TypedLineGlimpse(element: line.element, time: .settled)
+                            SettledGlimpse(element: line.element)
                             BalancedLines {
                                 Text(line.text)
                                     .font(AppFont.displaySmall)
@@ -223,17 +241,16 @@ private struct BalancedLines: Layout {
     }
 }
 
-/// The element drawn above a typed line; decoration only, so VoiceOver passes over it.
-private struct TypedLineGlimpse: View {
+/// An element at rest above its line on the still page; decoration only, so VoiceOver passes over it.
+private struct SettledGlimpse: View {
     let element: TypedLineElement
-    let time: GlimpseTime
 
     var body: some View {
         Group {
             switch element {
-            case .week: WeekGlimpse(time: time)
-            case .reminder: ReminderGlimpse(time: time)
-            case .presence: PresenceGlimpse(time: time)
+            case .week: WeekGlimpse(frame: GlimpseStage.companion.SettledWeek)
+            case .reminder: ReminderGlimpse(frame: GlimpseStage.companion.SettledCard)
+            case .presence: PresenceGlimpse(frame: GlimpseStage.companion.SettledPresence, still: true)
             }
         }
         .accessibilityHidden(true)
