@@ -34,7 +34,7 @@ enum WelcomeTour {
         [
             TypedLine(text: String(app: "Showing up is what builds consistency"), element: .week),
             TypedLine(text: String(app: "You pick habits, we nudge daily"), element: .reminder),
-            TypedLine(text: String(app: "The presence check keeps you honest"), element: .presence),
+            TypedLine(text: String(app: "Presence check keeps you honest"), element: .presence),
         ]
     }
 
@@ -93,9 +93,10 @@ struct GlimpseTime {
 }
 
 /// The typed page's frame at `elapsedMs`, Android's `TypedLinesContent`: one line at a time,
-/// start-aligned and centred down the page, under the element that goes with it. The line is laid
-/// out whole and its untyped letters drawn clear, so the text never reflows as it grows, Arabic stays
-/// joined while it types right to left, and the paragraph's height is fixed before a letter shows.
+/// start-aligned and centred down the page, under the element that goes with it, its breaks balanced
+/// (`BalancedLines`). The line is laid out whole and its untyped letters drawn clear, so the text never
+/// reflows as it grows, Arabic stays joined while it types right to left, and the paragraph's height
+/// is fixed before a letter shows.
 /// The element plays on the line's own clock and rises out with it, `Spacing.xxl`, fading.
 struct TypedLinesContent: View {
     let lines: [TypedLine]
@@ -113,11 +114,12 @@ struct TypedLinesContent: View {
         )
         VStack(alignment: .leading, spacing: Spacing.xl) {
             TypedLineGlimpse(element: lines[line].element, time: time)
-            Text(Self.typed(lines[line].text, letters: Int(frame.letters)))
-                .font(AppFont.displaySmall)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
+            BalancedLines {
+                Text(Self.typed(lines[line].text, letters: Int(frame.letters)))
+                    .font(AppFont.displaySmall)
+                    .multilineTextAlignment(.leading)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .id(line)
         .offset(y: -Spacing.xxl * risen)
@@ -151,12 +153,13 @@ struct StillLinesContent: View {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                         VStack(alignment: .leading, spacing: Spacing.xl) {
                             TypedLineGlimpse(element: line.element, time: .settled)
-                            Text(line.text)
-                                .font(AppFont.displaySmall)
-                                .foregroundStyle(Palette.ink)
-                                .multilineTextAlignment(.leading)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .fixedSize(horizontal: false, vertical: true)
+                            BalancedLines {
+                                Text(line.text)
+                                    .font(AppFont.displaySmall)
+                                    .foregroundStyle(Palette.ink)
+                                    .multilineTextAlignment(.leading)
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -166,6 +169,57 @@ struct StillLinesContent: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+    }
+}
+
+/// A typed line's text wrapped at the narrowest width that keeps its line count, Android's balanced
+/// strategy (`LineBreak.Heading`), which `Text` has no setting for: the lines come out near even, so a
+/// phrase is not split to fill the first line and leave a word or two to the next. It takes the whole
+/// width offered and sets the text at its leading edge, mirrored under right-to-left.
+private struct BalancedLines: Layout {
+    /// The balanced width found for the last width offered, kept until the text changes.
+    struct Cache {
+        var offered: CGFloat = -1
+        var balanced: CGFloat = 0
+    }
+
+    /// How close the search comes to the narrowest width, in points.
+    private static let precision: CGFloat = 0.5
+
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        guard let text = subviews.first else { return .zero }
+        guard let width = proposal.width, width.isFinite else { return text.sizeThatFits(proposal) }
+        return CGSize(width: width, height: Self.height(of: text, at: width))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        guard let text = subviews.first else { return }
+        if cache.offered != bounds.width {
+            cache = Cache(offered: bounds.width, balanced: Self.balancedWidth(of: text, within: bounds.width))
+        }
+        text.place(
+            at: bounds.origin,
+            anchor: .topLeading,
+            proposal: ProposedViewSize(width: cache.balanced, height: bounds.height)
+        )
+    }
+
+    /// The narrowest width that lays the text out no taller than `width` does, found by halving.
+    private static func balancedWidth(of text: LayoutSubview, within width: CGFloat) -> CGFloat {
+        let height = Self.height(of: text, at: width)
+        var narrow: CGFloat = 0
+        var wide = width
+        while wide - narrow > precision {
+            let middle = (narrow + wide) / 2
+            if Self.height(of: text, at: middle) > height { narrow = middle } else { wide = middle }
+        }
+        return wide
+    }
+
+    private static func height(of text: LayoutSubview, at width: CGFloat) -> CGFloat {
+        text.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
     }
 }
 

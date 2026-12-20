@@ -150,7 +150,7 @@ Two bundled typefaces split by reading size: **Outfit** for display, headline an
 
 | Role | Face | Size | Weight | Android | iOS | Use |
 |---|---|---|---|---|---|---|
-| Welcome line | Outfit | 36 | Regular | `displaySmall` | `AppFont.displaySmall` | The welcome tour's typed lines, start-aligned in ink, typing and still alike |
+| Welcome line | Outfit | 36 | Regular | `displaySmall` | `AppFont.displaySmall` | The welcome tour's typed lines, start-aligned in ink, typing and still alike, their breaks balanced so a line splits near even and keeps its phrases whole (`LineBreak.Heading`; iOS `BalancedLines`, as SwiftUI's `Text` has no such setting) |
 | Readout | Outfit | 45 | Bold | `readout` | `AppFont.readout` | The gauge's clock, tabular |
 | Readout, compact | Outfit | 28 | Bold | `readoutCompact` | `AppFont.readoutCompact` | The gauge on a short viewport or a large font scale |
 | Celebration figure | Outfit | 36 | Bold | `celebrationFigure` | `AppFont.celebrationFigure` | The check-out celebration's figure, tabular |

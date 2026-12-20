@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -116,6 +117,8 @@ internal fun rememberTypingPlayback(lines: List<String>, playing: Boolean, onDon
 
 /**
  * One line at a time, start-aligned and centred down the page, under the element that goes with it.
+ * Its breaks are balanced ([LineBreak.Heading]), so a two-line phrase splits near even rather than
+ * filling the first line and leaving a word or two to the second.
  * The line is laid out whole with its untyped letters drawn transparent ([TypedText]), so the text
  * never reflows as it grows, Arabic stays joined while it types right to left, every glyph draws in
  * full however far it reaches past its line box, and the paragraph's height is fixed before a letter
@@ -178,7 +181,11 @@ private fun TypedText(text: String, typedEnd: () -> Int) {
     }
     BasicText(
         text = shown,
-        style = LocalAppTypography.current.displaySmall.copy(color = Color.Transparent, textAlign = TextAlign.Start),
+        style = LocalAppTypography.current.displaySmall.copy(
+            color = Color.Transparent,
+            textAlign = TextAlign.Start,
+            lineBreak = LineBreak.Heading,
+        ),
         modifier = Modifier.fillMaxWidth(),
     )
 }
@@ -205,6 +212,7 @@ internal fun StillLinesContent(lines: List<String>, elements: List<TypedLineElem
                     style = LocalAppTypography.current.displaySmall.copy(
                         color = SparkTheme.colors.onBackground,
                         textAlign = TextAlign.Start,
+                        lineBreak = LineBreak.Heading,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
