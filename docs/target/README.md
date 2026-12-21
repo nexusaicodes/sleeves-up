@@ -1,0 +1,35 @@
+# Target architecture
+
+**Status: proposed, not built.** These pages describe how the data layer, the sync platform and its API should be laid out if they were designed today from scratch. They are the outcome of a design review of the three databases the apps ship now. Until a change implements them, the current system is the one described in [`../room-architecture.md`](../room-architecture.md), [`../grdb-architecture.md`](../grdb-architecture.md) and [`../sync-api.md`](../sync-api.md), and the rules in `CLAUDE.md` still bind the code.
+
+| Page | Covers |
+|---|---|
+| [`app-data.md`](app-data.md) | The apps (Android and iOS): the record database, meta, local key-value stores, derived values, writes, invariants, sync on the device, the migration from today |
+| [`platform.md`](platform.md) | The sync platform: its role, components, the one multi-tenant database, lifecycles, security, retention |
+| [`api.md`](api.md) | The HTTP API between the apps and the platform: conventions, endpoints, entry payloads, limits |
+
+## Decisions this design rests on
+
+Each was settled in the review; the pages apply them and do not reopen them.
+
+1. **Three core entities: habits, sessions, nudges.** Everything else the apps show is derived from them by state or property transitions.
+2. **Derived values are derived, never stored.** A session's duration and its day (`date_key` today) go; so do totals, counts and a nudge's state.
+3. **A habit holds everything its Edit dialog holds**: name, reminder time, snooze length and status, with `created_at` and `updated_at`. An edit replaces the whole row and the latest edit wins. No version column, no audit table.
+4. **Habit status is `active` or `archived`**, stored as text so a later value needs no migration.
+5. **A session belongs to a habit** and carries its start, its end and the IANA time zone it was checked in under. It reaches its user through its habit; there is no user column and no user-to-habit mapping table on the device.
+6. **Provenance is meta, in `*_meta` tables**: the channel a session started and ended through, the devices, and why it ended. Meta is first-class: it is written in the same transaction as its core row, and a failed meta write fails the whole write. The core rows stay valid whatever the sync algorithm does.
+7. **Nudges sync**, so no two devices contradict each other. A nudge is written once by the dispatcher and never updated; what happens to it is appended as events, and its state is derived from them.
+8. **Local-only state lives in key-value stores** (DataStore, UserDefaults, the Keychain), split by who may receive them in a backup.
+9. **Sync is replication.** The devices are the actors; the server relays and orders their changes into one log per user, keeps device-built snapshots so a new device never depends on another one surviving, and interprets nothing but the lease.
+10. **One open session across devices is held by a server lease.** An offline check-in still goes ahead, so the merge's handover stays.
+11. **The server keeps all customers in one database**: users, devices, the user-to-device enrolment with its status, sign-in codes, auth tokens, push tokens, the log, snapshots and leases. Purchases are server-only, keyed by user, and are designed separately.
+
+## Naming conventions
+
+Applied on every page; the [app page](app-data.md#naming) restates them with examples.
+
+- Tables are plural `snake_case` nouns. A meta table is `<entity>_meta`; an append-only table is `<entity>_events`.
+- The primary key is `id`, a lowercase UUID as text. New ids are UUIDv7; ids that exist today keep their v4 value.
+- A reference is `<entity>_id`. An instant is `<verb>_at`, epoch milliseconds UTC. A quantity names its unit (`snooze_minutes`).
+- Enums are lowercase `snake_case` text, frozen once shipped. A status enum replaces a boolean.
+- On the wire (JSON), the same names in `camelCase`.

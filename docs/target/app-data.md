@@ -1,0 +1,467 @@
+# App data architecture (target)
+
+**Status: proposed, not built.** The data layer of both apps, designed from scratch. The current one is in [`../room-architecture.md`](../room-architecture.md) (Android) and [`../grdb-architecture.md`](../grdb-architecture.md) (iOS); [§10](#10-migration-from-today) says how to get from there to here. The decisions behind this page are listed in [`README.md`](README.md).
+
+## 1. Principles
+
+1. **Three core entities: habits, sessions, nudges.** Everything a screen, widget, notification or CSV shows is derived from them.
+2. **Nothing derived is stored.** A session's duration, a session's day, a day's total, the days counted, a nudge's state and the selection shown are computed when read ([§5](#5-derived-values)).
+3. **Identity is a UUID, the same on every device.** There is no local row number. Anything that names a row, from another table, another store or another device, names its `id`.
+4. **Meta is first-class but kept apart.** How and where something happened (channel, device, reason) lives in `*_meta` tables. Meta is written in the same transaction as its core row, and a failed meta write fails the whole write, so the two never disagree. Core tables carry nothing the sync algorithm needs, so replacing that algorithm never touches them.
+5. **The record is one database file.** Every synced table, and the outbox that carries their changes, commit together. Cross-file transactions do not exist in Room or GRDB, so the outbox pattern needs one file.
+6. **Local-only state is key-value**, split into stores by who may receive them in a backup ([§3](#3-local-key-value-stores)).
+7. **Both apps have the same schema**, table for table and column for column. Android is the reference; a parity test holds iOS to Android's exported schema, as `RecordSchemaParityTests` does today.
+8. **The record is immutable where the product says so.** Sessions and habits are never deleted; a session's start never changes; its end is written once, and rewritten only by a sync merge ([§8](#8-sync-on-the-device)).
+
+## 2. Stores
+
+| Store | Android | iOS | Holds | Synced | Travels in backup |
+|---|---|---|---|---|---|
+| **Record database** | Room, file `_app` | GRDB, file `record.sqlite` in the app group container (the widget reads it read-only) | `habits`, `sessions`, `session_meta`, `nudges`, `nudge_events`, `outbox` | yes, all but `outbox` | yes |
+| **`settings`** | DataStore | UserDefaults suite in the app group | the stored selection, the seed habit's channel | no | yes |
+| **`onboarding`** | DataStore | UserDefaults suite, excluded from backup | one-time prompts already raised | no | Android: device transfer only. iOS: never ([§3](#3-local-key-value-stores)) |
+| **`device`** | DataStore + Android Keystore | Keychain (`ThisDeviceOnly`) + a store excluded from backup | this install's identity, the account, sync's bookkeeping, the timer notification's state | no | never |
+| **Reminder plan** (iOS only) | — | GRDB, a file excluded from backup | the notification requests planned ahead (`planned`, the plan's cut) | no | never |
+
+- **File names do not change.** Renaming a database moves nothing on disk, so Android keeps `_app` and iOS keeps `record.sqlite`. "The record database" is the name everywhere else.
+- **Today's `nudges.db` and `sync.db` disappear** (Android); so do `nudges.sqlite`'s synced tables and `sync.sqlite` (iOS). Nudges are now part of the record; sync's shadow copy is replaced by the outbox and the server's log.
+- **iOS's plan is not the record.** iOS schedules a habit's reminder rings ahead as notification requests; which requests are pending is this device's scheduling state, and only what was shown or answered syncs.
+
+## 3. Local key-value stores
+
+Android's backup rules apply per file, so each store is one file with one policy. Key names follow [the naming rules](#naming).
+
+### `settings`: travels with the record
+
+| Key | Type | Holds |
+|---|---|---|
+| `selected_habit_id` | string, UUID | The habit last chosen in the switcher or by a tap. A hint: what is shown is derived ([§5](#5-derived-values)). |
+| `seed_channel_id` | string | Android only: the notification channel the seed habit keeps from before habits existed (today's `Habit.SEED_CHANNEL_ID`). Every other habit's channel is derived from its id. |
+
+### `onboarding`: the prompts this device has raised
+
+Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, notifications asked, the widget page shown, and the rest. A cloud restore carries no permission grants, so restoring "notifications asked" onto a new device would suppress the ask and leave every notification silent; Android therefore lets this store travel in a device-to-device transfer (which moves the grants too) and never in a cloud backup. iOS has no transfer-only class, so its store never travels and a restored iPhone sees the tour once more.
+
+### `device`: never leaves this install
+
+| Key | Type | Holds |
+|---|---|---|
+| `device_id` | string, UUIDv7 | This install's identity to the server and in `*_meta`. Minted on first need; survives sign-out. iOS: a Keychain item. |
+| `account_id` | string, UUID | The signed-in user. Its presence is what makes this file the user's record ([§8](#8-sync-on-the-device)). |
+| `auth_token` | string | The server's bearer token. Android: sealed under a Keystore key. iOS: a Keychain item. |
+| `last_applied_seq` | integer | The server log position this device has applied through. |
+| `setup_step`, `setup_email` | string | Where an unfinished sync setup resumes. |
+| `leased_session_id` | string, UUID | The session this device last held the lease for. |
+| `last_synced_at` | integer, instant | When a round last succeeded, for the Sync screen. |
+| `last_sync_problem` | string | Why the last round failed; removed by the next success. |
+| `first_run_join` | boolean | First run is waiting for the account's record to arrive. |
+| `timer_session_id`, `timer_alarm_at`, `timer_reminder_count`… | — | Android only: what the timer notification and its alarms need to redraw after a restart (today's `checkin_timer_prefs`). None of it is true on another device. |
+
+`device_id` and `auth_token` must never be copied: two installs holding one device id would look like one device to every other device's merge.
+
+## 4. The record schema
+
+```mermaid
+erDiagram
+    habits ||--o{ sessions : "habit_id"
+    sessions ||--|| session_meta : "session_id"
+    habits ||--o{ nudges : "habit_id"
+    nudges ||--o{ nudge_events : "nudge_id"
+
+    habits {
+        TEXT id PK "UUID"
+        TEXT name "null: not yet named"
+        TEXT status "active | archived"
+        INTEGER reminder_minute "minute of the local day"
+        INTEGER snooze_minutes
+        INTEGER created_at
+        INTEGER updated_at
+    }
+    sessions {
+        TEXT id PK "UUID"
+        TEXT habit_id FK
+        INTEGER started_at
+        INTEGER ended_at "null: open"
+        TEXT time_zone "IANA id"
+    }
+    session_meta {
+        TEXT session_id PK "and FK"
+        TEXT start_channel
+        TEXT start_device_id
+        TEXT end_reason
+        TEXT end_channel
+        TEXT end_device_id
+    }
+    nudges {
+        TEXT id PK "UUIDv5, deterministic"
+        TEXT habit_id FK
+        INTEGER step
+        INTEGER due_at
+        TEXT title_key
+        TEXT body_key
+    }
+    nudge_events {
+        TEXT id PK "UUIDv7"
+        TEXT nudge_id FK
+        TEXT type
+        INTEGER occurred_at
+        TEXT device_id
+    }
+    outbox {
+        TEXT id PK "entry UUIDv7"
+        TEXT entity
+        TEXT row_id
+        TEXT payload "JSON"
+        INTEGER schema_version
+        INTEGER created_at
+    }
+```
+
+`outbox` links to no table on purpose: it holds copies, not references.
+
+### `habits`
+
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `id` | TEXT | no | Primary key. UUIDv7 for a new habit. |
+| `name` | TEXT | yes | Null means the habit is owed a name (the seed habit before the naming step). Stored trimmed; at most 16 code points when typed; unique, ignoring case, among active habits. |
+| `status` | TEXT | no | `active` or `archived`. Default `active`. |
+| `reminder_minute` | INTEGER | no | Minute of the local day, 0–1439. Unique among active habits (the scheduling rule; a merge can break it, and the existing clash rule then moves one habit). |
+| `snooze_minutes` | INTEGER | no | One of the snooze choices (`NudgeConfig`). |
+| `created_at` | INTEGER | no | Instant. With `id`, the order every device shares for the clash rule. |
+| `updated_at` | INTEGER | no | Instant of the last edit; equals `created_at` until one. |
+
+- **Never deleted.** Archiving is the only removal. A trigger refuses a `DELETE`.
+- **An edit writes the whole row.** The Edit dialog holds every field, so there is no partial update to merge.
+- **No `user_id`.** The whole file belongs to the account in `device.account_id`, or to nobody before sync; the column would hold one value forever.
+- **No channel id.** Android derives it: `seed_channel_id` for the seed habit, the channel prefix plus `id` for every other. It never syncs; iOS has no channels.
+- **What leaves this table:** the integer `id` (the UUID becomes the key), `archived` (becomes `status`), `channel_id`.
+
+### `sessions`
+
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `id` | TEXT | no | Primary key. UUIDv7 minted at check-in. |
+| `habit_id` | TEXT | no | References `habits.id`. |
+| `started_at` | INTEGER | no | Instant of check-in. Never changes after insert. |
+| `ended_at` | INTEGER | yes | Instant of the end; null while open. `ended_at >= started_at`. |
+| `time_zone` | TEXT | no | IANA zone id the OS reported at check-in (`Asia/Dubai`, never an offset). Fixes the session's day and its midnight. |
+
+- **At most one open session across all habits.** A trigger refuses a second row with a null `ended_at` (a backstop under the repository's lock, [§7](#7-invariants)).
+- **Never deleted; the start never changes.** Triggers refuse a `DELETE` and an update of `started_at`, `habit_id` or `time_zone`.
+- **The end is written once**, open to closed, guarded in the statement (`WHERE ended_at IS NULL`). The one rewrite of a closed end is a sync merge settling two closes made apart ([§8](#8-sync-on-the-device)).
+- **What leaves this table:** the integer `id`, `duration` and `date_key` (both derived), `closed_by` (split into `session_meta`), `stopped_at` (renamed `ended_at`; the interval is `started_at`–`ended_at`, and check-in and check-out stay the words for the actions).
+
+### `session_meta`
+
+One row per session, inserted with it and updated with its end, in the same transaction.
+
+| Column | Type | Null | Values and rules |
+|---|---|---|---|
+| `session_id` | TEXT | no | Primary key; references `sessions.id`. |
+| `start_channel` | TEXT | yes | `in_app`, `widget`, `nudge`. Null only on a session recorded before this table existed. |
+| `start_device_id` | TEXT | yes | `device.device_id` of the device that checked in; null when the install has never minted one. |
+| `end_reason` | TEXT | yes | `checked_out`, `day_boundary`, `handover`. Null exactly while the session is open. |
+| `end_channel` | TEXT | yes | `in_app`, `widget`, `timer_notification`, `reminder_notification`. Set only when `end_reason` is `checked_out`, and null on a legacy row whose close predates the column. |
+| `end_device_id` | TEXT | yes | The device that wrote the end; null for a close the merge derived (`handover`, or a `day_boundary` written while applying a merge). |
+
+- **`widget`** covers every door outside the app: the home-screen widget, the Quick Settings tile, iOS's Control Center control. Product rules record them as one.
+- **`nudge`** is new: a check-in that began from a habit reminder's tap. Nothing records it today.
+- **`end_reason`** says *why* a session ended and **`end_channel`** *which control* ended it; today's `closed_by` held both in one value.
+  - `checked_out`: the user passed the gate and checked out.
+  - `day_boundary`: the session reached its own midnight, in `time_zone`, still open.
+  - `handover`: two devices each checked in while unable to reach the server; when they synced, the merge closed the earlier session at the later one's start ([§8](#8-sync-on-the-device)). It is not a check-out made on another device: that is `checked_out`, with an `end_device_id` that differs from `start_device_id`.
+
+### `nudges`
+
+One row per reminder ring, as the reminder schedule (the ladder) defines it. Written once, by the dispatcher, and never updated.
+
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `id` | TEXT | no | Primary key. **UUIDv5** of the habit's id, the local day and the step. Two devices ringing the same reminder write the same id, so a merge holds one row, not two contradicting ones. |
+| `habit_id` | TEXT | no | References `habits.id`. |
+| `step` | INTEGER | no | 0 for the day's first ring, then 1, 2… for each re-ring. |
+| `due_at` | INTEGER | no | Instant the ladder made this ring due. |
+| `title_key` | TEXT | no | `NudgeCatalog` key of the title shown. |
+| `body_key` | TEXT | no | `NudgeCatalog` key of the body shown. |
+
+- **The local day in the id** is the day in the ringing device's zone when it rang. Two devices in different zones on one account can name the day differently around midnight and so write two rows; that edge is accepted.
+- **No kind column.** `Nudge` has one value (`NOT_CHECKED_IN`) today. A second kind adds the column.
+- **Wording is chosen from the synced history** (every device's shown nudges, by the existing rotation), so the devices rotate in step and two copies of one id carry the same keys.
+
+### `nudge_events`
+
+Append-only: what happened to a nudge.
+
+| Column | Type | Null | Values and rules |
+|---|---|---|---|
+| `id` | TEXT | no | Primary key, UUIDv7. |
+| `nudge_id` | TEXT | no | References `nudges.id`. |
+| `type` | TEXT | no | `shown` (reached the tray), `refused` (the system refused the post; ends the habit's ladder for the day), `snoozed`, `skipped` (Skip today), `tapped`, `dismissed` (swiped or cleared). |
+| `occurred_at` | INTEGER | no | Instant. |
+| `device_id` | TEXT | yes | The device it happened on. Kept on the event rather than in a meta table: this table is itself a log of what happened where. |
+
+- Nothing updates or deletes an event except the retention prune ([§7](#7-invariants)).
+- **A nudge's state** is the latest of its events, read with the record ([§5](#5-derived-values)). Neither the dispatcher nor the worker writes a state.
+- **Writers:** the dispatcher (`shown`, `refused`), the response receiver (`snoozed`, `skipped`, `dismissed`), a tap (`tapped`). The hourly worker runs the dispatcher's pass and the prune; it records nothing of its own.
+
+### `outbox`
+
+The local changes not yet acknowledged by the server, written in the same transaction as the change they carry (the outbox pattern).
+
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `id` | TEXT | no | Primary key: the entry's UUIDv7. Makes a replayed push harmless. |
+| `entity` | TEXT | no | `habit`, `session`, `nudge`, `nudge_event`. |
+| `row_id` | TEXT | no | The `id` of the row the entry carries. |
+| `payload` | TEXT | no | The row as JSON, whole ([`api.md`](api.md#entry-payloads) gives each shape). A `session` entry carries the session and its meta together, so no device ever holds one without the other. |
+| `schema_version` | INTEGER | no | The record schema version of the writer. |
+| `created_at` | INTEGER | no | Instant. |
+
+- Read oldest first (UUIDv7 sorts by time); deleted when the server confirms the entry.
+- **Written only while sync is on.** Before setup the record has no outbox entries; setup's first push sends a snapshot instead ([§8](#8-sync-on-the-device)).
+- Applying a change pulled from the server writes no outbox entry.
+
+### Schema as SQL
+
+What Room generates for these entities and the iOS migration creates, plus the triggers and foreign keys neither declares on its own.
+
+```sql
+CREATE TABLE habits (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  reminder_minute INTEGER NOT NULL,
+  snooze_minutes INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE sessions (
+  id TEXT NOT NULL PRIMARY KEY,
+  habit_id TEXT NOT NULL REFERENCES habits(id) DEFERRABLE INITIALLY DEFERRED,
+  started_at INTEGER NOT NULL,
+  ended_at INTEGER,
+  time_zone TEXT NOT NULL
+);
+CREATE INDEX index_sessions_habit_id_started_at ON sessions (habit_id, started_at);
+CREATE INDEX index_sessions_ended_at ON sessions (ended_at);
+
+CREATE TABLE session_meta (
+  session_id TEXT NOT NULL PRIMARY KEY REFERENCES sessions(id) DEFERRABLE INITIALLY DEFERRED,
+  start_channel TEXT,
+  start_device_id TEXT,
+  end_reason TEXT,
+  end_channel TEXT,
+  end_device_id TEXT
+);
+
+CREATE TABLE nudges (
+  id TEXT NOT NULL PRIMARY KEY,
+  habit_id TEXT NOT NULL REFERENCES habits(id) DEFERRABLE INITIALLY DEFERRED,
+  step INTEGER NOT NULL,
+  due_at INTEGER NOT NULL,
+  title_key TEXT NOT NULL,
+  body_key TEXT NOT NULL
+);
+CREATE INDEX index_nudges_habit_id_due_at ON nudges (habit_id, due_at);
+
+CREATE TABLE nudge_events (
+  id TEXT NOT NULL PRIMARY KEY,
+  nudge_id TEXT NOT NULL REFERENCES nudges(id) DEFERRABLE INITIALLY DEFERRED,
+  type TEXT NOT NULL,
+  occurred_at INTEGER NOT NULL,
+  device_id TEXT
+);
+CREATE INDEX index_nudge_events_nudge_id ON nudge_events (nudge_id);
+CREATE INDEX index_nudge_events_occurred_at ON nudge_events (occurred_at);
+
+CREATE TABLE outbox (
+  id TEXT NOT NULL PRIMARY KEY,
+  entity TEXT NOT NULL,
+  row_id TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  schema_version INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+-- The record's invariants, held by the database under the code that already keeps them.
+CREATE TRIGGER sessions_one_open BEFORE INSERT ON sessions
+  WHEN NEW.ended_at IS NULL AND EXISTS (SELECT 1 FROM sessions WHERE ended_at IS NULL)
+  BEGIN SELECT RAISE(ABORT, 'a session is already open'); END;
+CREATE TRIGGER sessions_no_delete BEFORE DELETE ON sessions
+  BEGIN SELECT RAISE(ABORT, 'sessions are never deleted'); END;
+CREATE TRIGGER sessions_start_fixed BEFORE UPDATE OF started_at, habit_id, time_zone ON sessions
+  BEGIN SELECT RAISE(ABORT, 'a session''s start never changes'); END;
+CREATE TRIGGER habits_no_delete BEFORE DELETE ON habits
+  BEGIN SELECT RAISE(ABORT, 'habits are never deleted'); END;
+```
+
+- **Foreign keys are declared now** because every table is created fresh. Today's tables leave them out because adding one to an existing table means rebuilding it; that reason goes away here. They are **deferred**: checked at commit, so a page of pulled entries applies in one transaction whatever order its rows arrive in. Both platforms turn enforcement on when they open the file (`PRAGMA foreign_keys = ON`).
+- **Triggers are not part of Room's schema validation**, so Room tolerates them. They are created in the migration and in the open callback, and the schema test holds their SQL.
+- **No stored day.** `date_key` is gone ([§5](#5-derived-values)); the `(habit_id, started_at)` index serves the day-range reads.
+
+## 5. Derived values
+
+Computed in `:shared` where both apps need them; none is stored.
+
+| Value | Derived from |
+|---|---|
+| A session's **duration** | `ended_at − started_at`, closed sessions only. Nothing is ever subtracted. |
+| A session's **day** | The local date of `started_at` in the session's `time_zone`. |
+| A session's **midnight** (the day boundary) | The start of the day after its day, in its `time_zone`. |
+| A day's **net time** for a habit | The sum of the durations of that habit's closed sessions whose day is that day. Open sessions are excluded. |
+| A **counted day** | A day on which the habit has a session. No target, no tier. |
+| A habit's **tracking start** | The earliest day of its sessions, open ones included. |
+| A day's **closes by channel** (Reports, CSV) | `session_meta.end_reason` and `end_channel` of that day's closed sessions. |
+| A habit **owed a name** | `name IS NULL`. |
+| The **selection shown** | The open session's habit if one is open; else `settings.selected_habit_id` if that habit is active; else the first active habit in shared order (`created_at`, `id`). |
+| A nudge's **state** | Its latest event. |
+| A habit's **reminder day** (Done, Skipped, Refused, Held, Ringing…) | Today's nudges and events with the habit's sessions, by the rules `NudgeDay` holds today. |
+| An Android habit's **channel id** | `settings.seed_channel_id` for the seed habit, else the channel prefix plus `id`. |
+
+**Reading by day without a stored day.** A habit's sessions for the local days D1 to D2 are read through the `(habit_id, started_at)` index over a window widened by the largest zone offsets, from D1's start at UTC+14 to the end of D2 at UTC−12, and then kept or dropped by their derived day. The day totals that SQL grouped by `date_key` until now are summed in `:shared` from those rows. A habit's record is small (one row per session), so the read stays cheap.
+
+## 6. Writes
+
+Every write is one transaction. "Outbox" means one entry per changed row, written only while sync is on.
+
+| Operation | Precondition | Rows written | Outbox |
+|---|---|---|---|
+| **Check in** | The gate passed. No session open (repository lock, then the trigger). With sync on, the lease asked first ([§8](#8-sync-on-the-device)). | `sessions` insert (open); `session_meta` insert (`start_channel`, `start_device_id`) | `session` |
+| **Check out** | The gate passed. The session is open. | `sessions.ended_at` where still null; `session_meta` end fields (`checked_out`, channel, device) | `session` |
+| **Day boundary** | The open session's midnight has passed. | `ended_at` = its midnight; `end_reason` `day_boundary` | `session` |
+| **Create, edit, archive, restore a habit** | Name and reminder rules (`HabitRules`, the clash rule) | `habits` whole row, `updated_at` = now | `habit` |
+| **Ring a nudge** | The ladder says ring. | `nudges` insert, ignored if the id exists; `nudge_events` `shown` or `refused` | `nudge` (when inserted), `nudge_event` |
+| **Answer a nudge** | — | `nudge_events` `snoozed`, `skipped`, `tapped` or `dismissed` | `nudge_event` |
+| **Select a habit** | Not locked by an open session of another habit | `settings.selected_habit_id` only | none |
+| **Apply a pulled page** | — | Rows as the merge rules decide ([§8](#8-sync-on-the-device)) | none |
+
+Side effects (alarms, the service, notification channels, the widget, the reminder pass) follow the committed write, as `SessionActions` and `HabitSync` order them today.
+
+## 7. Invariants
+
+| Invariant | Held by |
+|---|---|
+| One open session across all habits | The repository's lock on this device; the `sessions_one_open` trigger; the server lease across devices; the merge's handover for two offline check-ins |
+| Sessions never deleted; a session's start never changes | No delete in any DAO; the `sessions_no_delete` and `sessions_start_fixed` triggers |
+| A session's end written once | The `WHERE ended_at IS NULL` guard; only the merge's restamp rewrites a closed end |
+| Habits never deleted | No delete in any DAO; the `habits_no_delete` trigger |
+| Every session has its meta, and they agree | The same transaction; one outbox entry carries both |
+| Active habits have unique names and reminder minutes | `HabitRules` and the clash rule, in code: a merge may break either for a moment, and the clash rule repairs the minute. Not an index, since a unique index would refuse the merge that has to happen first. |
+| Two devices ringing one reminder write one nudge | The deterministic nudge id |
+| A row is never orphaned | Deferred foreign keys |
+| **Retention** | Nudges older than the wording history (60 days, `NudgeVoice.HISTORY_MS`) and their events are pruned on each device by the hourly worker. A prune writes no outbox entry: every device prunes the same window itself, and the server drops them at compaction ([`platform.md`](platform.md#retention)). |
+
+## 8. Sync on the device
+
+The server's side is in [`platform.md`](platform.md), the calls in [`api.md`](api.md).
+
+### A round
+
+1. **Push.** Send the outbox oldest first, in pages; delete each entry the server confirms. A push whose answer was lost is sent again; the entry id makes the second one a no-op.
+2. **Pull.** Fetch the log after `last_applied_seq`, apply each page in one transaction with the rules below, and move `last_applied_seq` in the same transaction. Entries this device wrote are skipped but still move the position.
+3. **Side effects**, after each committed page: re-arm alarms for a session opened or closed, apply habit changes to channels and reminders, redraw the widget.
+
+### Merge rules, per entity
+
+| Entity | Rule |
+|---|---|
+| `habit` | **The later entry in server order wins**, whole row. A pulled habit with a pending local entry for the same row is skipped: the local entry is pushed later and so wins everywhere. After applying, the clash rule separates reminder minutes, in shared order. |
+| `session` | **Order-free, as `SyncMerge` does today**, because a close's meaning outranks its arrival. Start fields are fixed by the first copy. A closed copy beats an open one. Two closes: a `checked_out` close beats `day_boundary`, which beats `handover`; then the close made on the device that checked in (it may close offline and so holds the veto); then the earlier end. A losing device rewrites its end and end meta (the restamp). Then, if two sessions are open, the earlier hands over: it closes at the later one's start as `handover`, or at its own midnight as `day_boundary` if that came first. |
+| `nudge` | **The first copy wins**: insert, ignored if the id exists. |
+| `nudge_event` | Insert, ignored if the id exists. |
+
+The session rule reads `session_meta` (`end_reason`, the devices). That is why meta commits with its core row and travels in one entry with it: a merge never sees a session without its meta.
+
+### The lease
+
+With sync on, a check-in first asks the server for the lease on the new session ([`api.md`](api.md#leases)). A refusal stops the check-in and says which habit is running on which device. **No answer is not a refusal**: an unreachable server never blocks a check-in, the first round that reaches it asks again, and if another device checked in meanwhile, the merge's handover settles it. A device that did not check in pushes its check-out before releasing the lease.
+
+### Setup, joining, leaving
+
+- **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then upload the record as a snapshot ([`api.md`](api.md#snapshots)) if the account has none, or apply the account's snapshot and log first and push this record after, if it does. A joining device's unused seed habit takes the account's identity instead of adding a second unnamed habit (today's `SyncJoin`).
+- **No rows change at sign-in.** The record belongs to the account because `device.account_id` says so; nothing is stamped on the rows.
+- **A new device** with no record applies the latest snapshot, then the log after it. It never needs another device to be alive.
+- **Schema skew.** An entry whose `schema_version` is newer than this build stops the apply before it, keeps `last_applied_seq` short of it, and tells the user to update. Older entries are read through the migrations' mapping.
+- **Sync cannot be turned off** once set up, as today. If switching accounts on one install is ever allowed, the record is wiped or kept in one file per account; owner columns are never added to rows.
+
+### What never syncs
+
+The `settings`, `onboarding` and `device` stores; the outbox itself; Android's channel ids; iOS's reminder plan; the timer notification's state.
+
+## 9. Platform differences
+
+| Concern | Android | iOS |
+|---|---|---|
+| Record database | Room (KSP), entities and DAOs; schema exported to `android/schemas/` | GRDB `DatabaseQueue` with a `DatabaseMigrator`; same tables, held to Android's schema by the parity test |
+| Where the record lives | App data | App group container, so the widget and the Live Activity read it (read-only) |
+| Key-value stores | DataStore Preferences, one file per store | UserDefaults suites, one per store; the Keychain for `device_id` and `auth_token` |
+| Secrets | `auth_token` sealed under an Android Keystore key | Keychain items, `ThisDeviceOnly`, so they never reach a backup or another device |
+| Backup | `data_extraction_rules.xml`: the record and `settings` travel; `onboarding` in device transfer only; `device` never | The record and `settings` travel; `onboarding`, `device` and the reminder plan are excluded (`isExcludedFromBackup`) |
+| Notification channels | Derived per habit; never stored in the record | None |
+| Reminder rings | Posted as they come by one checkpoint alarm; Android syncs before each ring decides | Planned ahead as notification requests (the reminder plan); the server's silent push prompts a sync |
+
+## 10. Migration from today
+
+Shipped today: Android `_app` **version 2** (`main`). Version 3 (the session `uuid`) and all of sync exist only on the unreleased v5.0 branch, so no user holds them, and version 3 can be redefined as this schema.
+
+### Android `_app` 2 → 3
+
+Build the new tables beside the old, copy, drop the old, in one migration:
+
+| Today | Target |
+|---|---|
+| `habits.uuid` | `habits.id` (the integer id goes) |
+| `habits.archived` | `status`: `archived` when 1, else `active` |
+| `reminder_prefs` minute and snooze, keyed by uuid | `reminder_minute`, `snooze_minutes` (defaults where unset) |
+| `habits.created_at` | `created_at`; `updated_at` = `created_at` |
+| `habits.channel_id` | dropped; the seed's value goes to `settings.seed_channel_id` |
+| `sessions` (a v2 row has no uuid) | `sessions.id` = a new UUIDv7 per row, its time taken from `started_at` so ids sort by start; `habit_id` = the habit's uuid |
+| `stopped_at` | `ended_at` |
+| `duration`, `date_key` | dropped (derived) |
+| `session_zone_prefs` (the open session only) | `time_zone` of the open session |
+| Closed sessions' zone (never recorded) | `time_zone` = the device's zone at migration. **Lossy**: a session recorded in another zone keeps its `date_key` today but would derive a different day. See open question 1. |
+| `closed_by` `in_app`, `widget`, `timer_notification`, `reminder_notification` | `end_reason` `checked_out`, `end_channel` the same value |
+| `closed_by` `day_boundary` | `end_reason` `day_boundary`, `end_channel` null |
+| `closed_by` null on a closed row (before the column) | `end_reason` `checked_out`, `end_channel` null |
+| (nothing) | `start_channel`, `start_device_id`, `end_device_id` null |
+| `app_state.selected_habit_id` | `settings.selected_habit_id` (by uuid); the table is dropped |
+
+### The other stores
+
+- **`nudges.db`** is not migrated: deleted, the way `engagement.db` was retired. It is scheduler state; the cost is that today's ladder restarts once and the wording rotation starts fresh.
+- **`sync.db`** exists on no user's device; deleted.
+- **SharedPreferences** move to DataStore: `prompt_prefs` → `onboarding`, `checkin_timer_prefs` → `device`, `reminder_prefs` → `habits`, `session_zone_prefs` → `sessions.time_zone`. Each old file is deleted after its copy commits.
+- **`data_extraction_rules.xml` and `backup_rules.xml`** are rewritten for the new files, and `ShippedBackupRulesTest` with them.
+
+### iOS
+
+The same steps as a `DatabaseMigrator` migration on `record.sqlite`, then `nudges.sqlite`'s synced tables and `sync.sqlite` removed; `planned` and the plan's cut move to the reminder plan file.
+
+### Proving it
+
+No gate catches a broken migration. Install the build `main` ships, seed it (habits, archived habits, closed sessions of every `closed_by`, one open session, reminder times), install the new build over it, and check every row and pref against the tables above. The schema test holds the migration SQL and the triggers; the parity test holds iOS to it.
+
+## Naming
+
+| Rule | Example |
+|---|---|
+| Tables: plural `snake_case` nouns | `habits`, `sessions`, `nudges` |
+| Meta: `<entity>_meta`, one row per row | `session_meta` |
+| Append-only: `<entity>_events` | `nudge_events` |
+| Primary key `id`, lowercase UUID text | UUIDv7 when new; UUIDv5 when it must be deterministic (`nudges`) |
+| References `<entity>_id` | `habit_id`, `device_id` |
+| Instants `<verb>_at`, epoch ms UTC | `started_at`, `occurred_at`, never a bare `at` |
+| Quantities name their unit | `snooze_minutes`, `reminder_minute` |
+| Enums: lowercase `snake_case` text, frozen once shipped | `checked_out`, `day_boundary` |
+| No booleans where a state can grow | `status` rather than `archived` |
+| Key-value keys follow the same rules; the store's name does the grouping | `selected_habit_id`, `last_applied_seq` |
+
+## Open for review
+
+1. **Closed sessions' zone at migration.** Every closed session gets the device's current zone, which changes the derived day of a session recorded while travelling. The alternative is to back-solve a zone from the stored `date_key` (pick a zone in which `started_at` falls on that date), which keeps every day but is a guess at the zone itself.
+2. **Deferred foreign keys.** Recommended now that the tables are fresh; the cost is that a bug writing an orphan fails the whole transaction instead of passing quietly.
+3. **Nudge id across zones.** Two devices in different zones around midnight can write two nudges for one ring. Accepted here as rare.
+4. **The `nudge` start channel** is new information; it needs the gate to carry where the check-in began.
+5. **iOS `onboarding` never travels**, so a restored iPhone sees the tour again (as today).
