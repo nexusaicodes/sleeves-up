@@ -25,7 +25,7 @@
 
 - **File names do not change.** Renaming a database moves nothing on disk, so Android keeps `_app` and iOS keeps `record.sqlite`. "The record database" is the name everywhere else.
 - **Today's `nudges.db` and `sync.db` disappear** (Android). On iOS, `sync.sqlite` disappears, and `nudges.sqlite`'s `shown` and `responses` tables give way to the record's `nudges` and `nudge_events`; its `planned` table and the plan's cut move to the reminder plan file. Nudges are now part of the record; sync's shadow copy is replaced by the outbox and the server's `oplog`.
-- **iOS's plan is not the record.** iOS schedules a habit's reminder rings ahead as notification requests; which requests are pending is this device's scheduling state, and only what was shown or answered syncs.
+- **iOS's reminder plan is not the record.** iOS hands a habit's coming rings to the system ahead of time as notification requests. Which requests are pending is this device's scheduling state and never syncs. Once a planned ring's time has passed, the next time the app runs it records the ring as a `nudges` row and a `shown` event, and those sync like Android's ([§9](#9-platform-differences)).
 
 ## 3. Local key-value stores
 
@@ -405,6 +405,7 @@ The `settings`, `onboarding` and `device` stores; the outbox itself; Android's c
 | Backup | `data_extraction_rules.xml`: the record and `settings` travel; `onboarding` in device transfer only; `device` never | The record and `settings` travel; `onboarding`, `device` and the reminder plan are excluded (`isExcludedFromBackup`) |
 | Notification channels | Derived per habit; never stored in the record | None |
 | Reminder rings | Posted as they come by one checkpoint alarm; Android syncs before each ring decides | Planned ahead as notification requests (the reminder plan); the server's silent push prompts a sync |
+| A ring's `shown` event | Observed: the dispatcher writes it as it posts the ring, or writes `refused` when the system refuses the post | Inferred: when code next runs, every planned ring whose time has passed is recorded as `shown` with its planned wording. It can reach other devices hours after the ring, and it is recorded even when iOS did not deliver it (notifications turned off after planning). The app never sees a refused post, so iOS writes no `refused` |
 
 ## 10. Migration from today
 
