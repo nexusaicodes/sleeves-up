@@ -47,7 +47,7 @@
 | `bad_request` | 400 | A malformed body. A client bug; logged, not shown. |
 | `bad_code` | 400 | The sign-in code is wrong. Ask again. |
 | `code_expired` | 400 | The code is too old, used up, or replaced. Ask for a new one. |
-| `signed_out` | 401 | The token is revoked or unknown, on any call. Forget the account, keep the local record, offer sign-in. |
+| `signed_out` | 401 | The token is revoked or unknown, on any call. Forget the account ([`app-data.md`](app-data.md#setup-joining-leaving)), keep the local record, offer sign-in. |
 | `not_entitled` | 403 | The call needs the purchase. |
 | `purchase_invalid` | 403 | The store did not confirm the purchase. |
 | `not_found` | 404 | No such device, or no snapshot yet. |
@@ -72,7 +72,7 @@
 | `PUT /v2/snapshot` | yes | yes | Upload a snapshot |
 | `PUT /v2/lease` | yes | yes | Ask for the open session's lease |
 | `DELETE /v2/lease/{session_id}` | yes | yes | Release it |
-| `GET /v2/entitlement` | yes | — | Whether the user is entitled (Restore purchase) |
+| `GET /v2/entitlement` | yes | — | Whether the user is entitled, and whether the account holds a record (Restore purchase; resuming setup) |
 | `POST /v2/purchases` | yes | — | Register a store purchase (designed with purchases) |
 
 ### Accounts
@@ -91,14 +91,14 @@
 {
   "email": "someone@example.com",
   "code": "482913",
-  "device": { "id": "0193f1d2-…", "platform": "android", "model": "Pixel 9" }
+  "device": { "id": "019bf1d2-…", "platform": "android", "model": "Pixel 9" }
 }
 ```
 
 ```json
 {
   "token": "…",
-  "user_id": "7c1e…",
+  "user_id": "019b2a7e-…",
   "entitled": true,
   "has_record": true,
   "latest_seq": 1842
@@ -118,9 +118,9 @@ One transaction: consume the code, create the user on first use, record the devi
 ```json
 {
   "devices": [
-    { "id": "0193f1d2-…", "platform": "android", "model": "Pixel 9",
+    { "id": "019bf1d2-…", "platform": "android", "model": "Pixel 9",
       "enrolled_at": 1766300000000, "last_active_at": 1766310000000, "current": true },
-    { "id": "0193a0b4-…", "platform": "ios", "model": "iPhone",
+    { "id": "019ba0b4-…", "platform": "ios", "model": "iPhone",
       "enrolled_at": 1766000000000, "last_active_at": 1766309000000, "current": false }
   ]
 }
@@ -147,7 +147,7 @@ Enrolled devices only, the calling one marked `current`.
 ```json
 {
   "entries": [
-    { "entry_id": "0193f1e0-…", "schema_version": 3,
+    { "entry_id": "019bf1e0-…", "schema_version": 3,
       "payload": "{\"sessions\":[{…}],\"session_meta\":[{…}]}" }
   ]
 }
@@ -155,7 +155,7 @@ Enrolled devices only, the calling one marked `current`.
 
 ```json
 {
-  "entries": [ { "entry_id": "0193f1e0-…", "seq": 1843 } ],
+  "entries": [ { "entry_id": "019bf1e0-…", "seq": 1843 } ],
   "latest_seq": 1843,
   "snapshot_wanted": false
 }
@@ -173,7 +173,7 @@ Enrolled devices only, the calling one marked `current`.
 ```json
 {
   "entries": [
-    { "seq": 1843, "entry_id": "0193f1e0-…", "device_id": "0193f1d2-…",
+    { "seq": 1843, "entry_id": "019bf1e0-…", "device_id": "019bf1d2-…",
       "schema_version": 3, "payload": "{…}", "created_at": 1766310000123 }
   ],
   "more": false,
@@ -190,7 +190,7 @@ A device whose `last_applied_seq` exceeds `latest_seq` is looking at a server re
 #### `GET /v2/snapshot`
 
 ```json
-{ "seq": 1500, "device_id": "0193a0b4-…", "schema_version": 3,
+{ "seq": 1500, "device_id": "019ba0b4-…", "schema_version": 3,
   "payload": "{…}", "created_at": 1766200000000 }
 ```
 
@@ -202,7 +202,7 @@ The latest snapshot. Refusal: `not_found` when none exists yet; the device then 
 { "seq": 1843, "schema_version": 3, "payload": "{…}" }
 ```
 
-`204`. `seq` is the log position the snapshot covers through: the uploading device's `last_applied_seq`, with its outbox empty, so the snapshot holds exactly the log up to `seq`. Accepted when `seq` is newer than the latest snapshot and not beyond `latest_seq`; otherwise `bad_request`. A device's first setup on an account with no record uploads its whole record this way instead of pushing every row.
+`204`. `seq` is the log position the snapshot covers through: the uploading device's `last_applied_seq`, with its outbox empty, so the snapshot holds exactly the log up to `seq`. Accepted when `seq` is newer than the latest snapshot and not beyond `latest_seq`; otherwise `bad_request`. A device's first setup on an account with no record uploads its whole record this way instead of pushing every row. If that upload is refused, another device set the account up meanwhile: the device checks the account again and joins it as a device with a record.
 
 ### Leases
 
@@ -211,12 +211,12 @@ How one session stays open across a user's devices.
 #### `PUT /v2/lease`
 
 ```json
-{ "session_id": "0193f1df-…", "expires_at": 1766361600000, "replacing": null }
+{ "session_id": "019bf1df-…", "expires_at": 1766361600000, "replacing": null }
 ```
 
 ```json
 { "granted": false,
-  "held": { "session_id": "0193e7aa-…", "device_id": "0193a0b4-…", "expires_at": 1766361600000 } }
+  "held": { "session_id": "019be7aa-…", "device_id": "019ba0b4-…", "expires_at": 1766361600000 } }
 ```
 
 - **`expires_at`** is the session's own midnight, in the zone it was checked in under. The lease is live while `now < expires_at`.
@@ -235,7 +235,7 @@ How one session stays open across a user's devices.
 
 ### Entitlement and purchases
 
-`GET /v2/entitlement` answers `{ "entitled": true }`. `POST /v2/purchases` takes `{ store: "play" | "app_store", product_id, proof }`, verifies `proof` with the store, checks it is tied to this user (Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `user_id`) and answers `{ "entitled": true }`, or refuses with `purchase_invalid`. The rest is designed with purchases.
+`GET /v2/entitlement` answers `{ "entitled": true, "has_record": true, "latest_seq": 1843 }`: `has_record` as in the sign-in reply, so a setup resumed after the app was closed can pick its next step without signing in again ([`app-data.md`](app-data.md#setup-joining-leaving)). `POST /v2/purchases` takes `{ store: "play" | "app_store", product_id, proof }`, verifies `proof` with the store, checks it is tied to this user (Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `user_id`) and answers `{ "entitled": true }`, or refuses with `purchase_invalid`. The rest is designed with purchases.
 
 ## Change sets
 
@@ -248,12 +248,12 @@ A device applies a change set in one transaction, each row by its table's merge 
 ```json
 {
   "sessions": [
-    { "id": "0193f1df-…", "habit_id": "0193c4…",
+    { "id": "019bf1df-…", "habit_id": "019bc4…",
       "started_at": 1766303000000, "ended_at": 1766306600000, "time_zone": "Asia/Dubai" }
   ],
   "session_meta": [
-    { "session_id": "0193f1df-…", "start_channel": "widget", "start_device_id": "0193f1d2-…",
-      "end_reason": "checked_out", "end_channel": "timer_notification", "end_device_id": "0193a0b4-…" }
+    { "session_id": "019bf1df-…", "start_channel": "widget", "start_device_id": "019bf1d2-…",
+      "end_reason": "checked_out", "end_channel": "timer_notification", "end_device_id": "019ba0b4-…" }
   ]
 }
 ```
@@ -265,7 +265,7 @@ Every transaction that writes a session writes its meta, so the two always arriv
 ```json
 {
   "habits": [
-    { "id": "0193c4…", "name": "Guitar", "status": "active",
+    { "id": "019bc4…", "name": "Guitar", "status": "active",
       "reminder_time": "18:30", "snooze_duration": "PT30M",
       "created_at": 1765000000000, "updated_at": 1766300000000 }
   ]
@@ -276,11 +276,11 @@ Every transaction that writes a session writes its meta, so the two always arriv
 
 ```json
 {
-  "nudges": [ { "habit_id": "0193c4…", "day": "2025-12-21", "step": 0, "due_at": 1766300400000 } ],
+  "nudges": [ { "habit_id": "019bc4…", "day": "2025-12-21", "step": 0, "due_at": 1766300400000 } ],
   "nudge_events": [
-    { "id": "0193f209-…", "habit_id": "0193c4…", "day": "2025-12-21", "step": 0,
+    { "id": "019bf209-…", "habit_id": "019bc4…", "day": "2025-12-21", "step": 0,
       "type": "shown", "occurred_at": 1766300401000,
-      "device_id": "0193f1d2-…", "title_key": "not_checked_in_title_3", "body_key": "not_checked_in_body_7" }
+      "device_id": "019bf1d2-…", "title_key": "not_checked_in_title_3", "body_key": "not_checked_in_body_7" }
   ]
 }
 ```
@@ -288,9 +288,9 @@ Every transaction that writes a session writes its meta, so the two always arriv
 ```json
 {
   "nudge_events": [
-    { "id": "0193f20a-…", "habit_id": "0193c4…", "day": "2025-12-21", "step": 0,
+    { "id": "019bf20a-…", "habit_id": "019bc4…", "day": "2025-12-21", "step": 0,
       "type": "snoozed", "occurred_at": 1766300460000,
-      "device_id": "0193f1d2-…", "title_key": null, "body_key": null }
+      "device_id": "019bf1d2-…", "title_key": null, "body_key": null }
   ]
 }
 ```

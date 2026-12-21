@@ -306,7 +306,7 @@ A device with no record calls `GET /v2/snapshot`, applies it, then pulls the log
 
 ### Device removal
 
-From the device list, a user removes another device: its enrolment becomes `removed`, its tokens are revoked and its push token is dropped. The removed device's next call gets `signed_out`; it forgets the account and keeps its local record. A lease it holds lasts until its expiry.
+From the device list, a user removes another device: its enrolment becomes `removed`, its tokens are revoked and its push token is dropped. The removed device's next call gets `signed_out`; it forgets the account ([`app-data.md`](app-data.md#setup-joining-leaving)) and keeps its local record. A lease it holds lasts until its expiry.
 
 ## 5. Lifecycles
 
@@ -358,4 +358,4 @@ From the device list, a user removes another device: its enrolment becomes `remo
 3. **Account deletion.** Google Play requires an app that creates accounts to offer deletion in the app and on the web. It needs an endpoint, a web page, and a rule for the devices that still hold the record locally.
 4. **Device removal's effect on the removed device.** It keeps its local record and stops syncing. Should it also be told why, or offered to sign in again?
 5. **Code lifetime and limits.** Ten minutes, five guesses, 5 per email and 20 per IP per hour are starting values.
-6. **Recovery after a server restore.** A device that sees `latest_seq` below its own position holds rows the server lost. The simplest repair: it re-sends every row it holds as new entries (the merge rules make duplicates harmless), and the server asks for a fresh snapshot.
+6. **Recovery after a server restore.** A device that sees `latest_seq` below its own position holds rows the server lost. The simplest repair: it re-sends every row it holds as new entries, and the server asks for a fresh snapshot. The merge rules make duplicate sessions and nudges harmless, but not habits: they are whole-row last-writer-wins, so a device re-sending an older copy of a habit after another device's newer one would undo that edit. The repair has to avoid that, for example by re-sending only habits the restored log no longer holds.
