@@ -45,7 +45,8 @@ Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, notific
 
 | Key | Type | Holds |
 |---|---|---|
-| `device_id` | string, UUIDv7 | This install's identity to the server and in `*_meta`. Minted on first need; survives sign-out. iOS: a Keychain item. |
+| `device_id` | string, UUIDv7 | This install's identity to the server and in `*_meta`. Minted on first need; survives sign-out, never a reinstall. iOS: a Keychain item, guarded by `install_marker`. |
+| `install_marker` | boolean | iOS only: written beside the Keychain items, in this store's file, which is removed with the app. |
 | `account_id` | string, UUID | The signed-in user. Its presence is what makes this file the user's record ([§8](#8-sync-on-the-device)). |
 | `auth_token` | string | The server's bearer token. Android: sealed under a Keystore key. iOS: a Keychain item. |
 | `last_applied_seq` | integer | The server log position this device has applied through. |
@@ -57,6 +58,8 @@ Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, notific
 | `timer_session_id`, `timer_alarm_at`, `timer_reminder_count`… | — | Android only: what the timer notification and its alarms need to redraw after a restart (today's `checkin_timer_prefs`). None of it is true on another device. |
 
 `device_id` and `auth_token` must never be copied: two installs holding one device id would look like one device to every other device's merge.
+
+**A reinstall is a new device, on iOS too.** Keychain items outlive the app's deletion, so a reinstalled iPhone would find its old `device_id` and `auth_token`. It would then skip, as its own, the log entries its previous install wrote after the latest snapshot, and never apply those rows ([§8](#a-round)). So at launch, when `install_marker` is missing, the app deletes both Keychain items before anything reads them, writes the marker, and mints a fresh id on first need. An erase-and-restore onto the same iPhone takes the same path, since this store is excluded from backup. Verify the Keychain's survival on a device before building on it.
 
 ## 4. The record schema
 
@@ -172,7 +175,7 @@ One row per session, inserted with it and updated with its end, in the same tran
 
 ### `nudges`
 
-One row per reminder ring, as the reminder schedule (the ladder) defines it. Written once, by the dispatcher, and never updated. Every column is worked out from the habit's settings and the day, so every device's copy of a ring is identical and keeping the first copy loses nothing.
+One row per reminder ring, as the reminder schedule (the ladder) defines it. Written once, by the dispatcher on Android and by settling the reminder plan on iOS ([§9](#9-platform-differences)), and never updated. Every column is worked out from the habit's settings and the day, so every device's copy of a ring is identical and keeping the first copy loses nothing.
 
 | Column | Type | Null | Rules |
 |---|---|---|---|
@@ -202,7 +205,7 @@ Append-only: what happened to a nudge.
 - Nothing updates or deletes an event except the retention prune ([§7](#7-invariants)).
 - **The wording rotation reads `shown` events**: every device's, over the last 60 days.
 - **A nudge's state** is the latest of its events, read with the record ([§5](#5-derived-values)). Neither the dispatcher nor the worker writes a state.
-- **Writers:** the dispatcher (`shown`, `refused`), the response receiver (`snoozed`, `skipped`, `dismissed`), a tap (`tapped`). The hourly worker runs the dispatcher's pass and the prune; it records nothing of its own.
+- **Writers:** the dispatcher (`shown`, `refused`) on Android, settling the reminder plan (`shown`) on iOS, the response receiver (`snoozed`, `skipped`, `dismissed`), a tap (`tapped`). The hourly worker runs the dispatcher's pass and the prune; it records nothing of its own.
 
 ### `outbox`
 
@@ -332,7 +335,7 @@ Every write is one transaction. While sync is on, it also writes **one outbox en
 | **Check out** | The gate passed. The session is open. | `sessions.ended_at` where still null; `session_meta` end fields (`checked_out`, channel, device) | `sessions`, `session_meta` |
 | **Day boundary** | The open session's midnight has passed. | `ended_at` = its midnight; `end_reason` `day_boundary` | `sessions`, `session_meta` |
 | **Create, edit, archive, restore a habit** | Name and reminder rules (`HabitRules`, the clash rule) | `habits` whole row, `updated_at` = now | `habits` |
-| **Ring a nudge** | The ladder says ring. | `nudges` insert, ignored if the id exists; `nudge_events` `shown` or `refused` | `nudges` (when inserted), `nudge_events` |
+| **Ring a nudge** | Android: the ladder says ring. iOS: a planned ring's time has passed, found when code next runs. | `nudges` insert, ignored if the id exists; `nudge_events` `shown`, or on Android `refused` | `nudges` (when inserted), `nudge_events` |
 | **Answer a nudge** | — | `nudge_events` `snoozed`, `skipped`, `tapped` or `dismissed` | `nudge_events` |
 | **Select a habit** | Not locked by an open session of another habit | `settings.selected_habit_id` only | none |
 | **Apply a pulled page** | — | Rows as the merge rules decide ([§8](#8-sync-on-the-device)) | none |
@@ -382,7 +385,7 @@ With sync on, a check-in first asks the server for the lease on the new session 
 
 ### Setup, joining, leaving
 
-- **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then upload the record as a snapshot ([`api.md`](api.md#snapshots)) if the account has none, or, if it does, apply the account's snapshot and log first and then push this record, by writing its rows into outbox entries split to stay within the 160 KiB entry limit ([`api.md`](api.md#limits)); the merge rules make rows the account already has harmless.
+- **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then upload the record as a snapshot ([`api.md`](api.md#snapshots)) if the account has none, or, if it does, apply the account's snapshot and log first and then push this record, by writing its rows into outbox entries split to stay within the 160 KiB entry limit ([`api.md`](api.md#limits)). Sessions and nudges go in whole: their merge rules make copies the account already has harmless. **Habits go only if the account does not hold their `id`**, so an adopted habit is never pushed back: habits are whole-row last-writer-wins, and a copy pushed after another device's edit would undo that edit.
 - **A joining device's unused habits take the account's habits** instead of joining as duplicates (today's `SyncJoin` does this for the seed habit alone). "Unused" means an active habit with no sessions. After the account's snapshot and log are applied, and before this device pushes anything, each unused habit is matched in this order:
   1. **Named, and an active account habit has the same name** (trimmed, ignoring case, as the name rule compares): it takes that habit's `id` and every field (the oldest in shared order, should the account hold two of that name). The account's row wins because it is the record other devices already hold.
   2. **Unnamed** (the seed habit, owed a name because first run's join comes before the naming step): it takes the account's oldest active habit, in shared order (`created_at`, `id`), that this device does not hold and no other local habit has taken.
@@ -405,7 +408,7 @@ The `settings`, `onboarding` and `device` stores; the outbox itself; Android's c
 | Record database | Room (KSP), entities and DAOs; schema exported to `android/schemas/` | GRDB `DatabaseQueue` with a `DatabaseMigrator`; same tables, held to Android's schema by the parity test |
 | Where the record lives | App data | App group container, so the widget and the Live Activity read it (read-only) |
 | Key-value stores | DataStore Preferences, one file per store | UserDefaults suites, one per store; the Keychain for `device_id` and `auth_token` |
-| Secrets | `auth_token` sealed under an Android Keystore key | Keychain items, `ThisDeviceOnly`, so they never reach a backup or another device |
+| Secrets | `auth_token` sealed under an Android Keystore key | Keychain items, `ThisDeviceOnly`, so they never reach another device; discarded by a reinstall (`install_marker`, [§3](#device-never-leaves-this-install)) |
 | Backup | `data_extraction_rules.xml`: the record and `settings` travel; `onboarding` in device transfer only; `device` never | The record and `settings` travel; `onboarding`, `device` and the reminder plan are excluded (`isExcludedFromBackup`) |
 | Notification channels | Derived per habit; never stored in the record | None |
 | Reminder rings | Posted as they come by one checkpoint alarm; Android syncs before each ring decides | Planned ahead as notification requests (the reminder plan); the server's silent push prompts a sync |
