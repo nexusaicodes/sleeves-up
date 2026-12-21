@@ -33,3 +33,8 @@ Applied on every page; the [app page](app-data.md#naming) restates them with exa
 - A reference is `<entity>_id`. An instant is `<verb>_at`, epoch milliseconds UTC. A quantity names its unit (`snooze_minutes`).
 - Enums are lowercase `snake_case` text, frozen once shipped. A status enum replaces a boolean.
 - On the wire (JSON), the same names in `camelCase`.
+
+## Where the pages depart from the review's names
+
+- **`outbox.entity`** rather than `table_name`: a `session` entry carries a session and its meta together, so an entry names an entity, not a table.
+- **`log_entries`** rather than `oplog` on the server: a plural noun, like every other table.

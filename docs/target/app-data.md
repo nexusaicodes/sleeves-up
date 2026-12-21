@@ -351,7 +351,7 @@ Side effects (alarms, the service, notification channels, the widget, the remind
 | Active habits have unique names and reminder minutes | `HabitRules` and the clash rule, in code: a merge may break either for a moment, and the clash rule repairs the minute. Not an index, since a unique index would refuse the merge that has to happen first. |
 | Two devices ringing one reminder write one nudge | The deterministic nudge id |
 | A row is never orphaned | Deferred foreign keys |
-| **Retention** | Nudges older than the wording history (60 days, `NudgeVoice.HISTORY_MS`) and their events are pruned on each device by the hourly worker. A prune writes no outbox entry: every device prunes the same window itself, and the server drops them at compaction ([`platform.md`](platform.md#retention)). |
+| **Retention** | Nudges older than the wording history (60 days, `NudgeVoice.HISTORY_MS`) and their events are pruned on each device by the hourly worker. A prune writes no outbox entry: every device prunes the same window itself, and the server drops them at compaction ([`platform.md`](platform.md#7-retention)). |
 
 ## 8. Sync on the device
 
@@ -380,7 +380,7 @@ With sync on, a check-in first asks the server for the lease on the new session 
 
 ### Setup, joining, leaving
 
-- **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then upload the record as a snapshot ([`api.md`](api.md#snapshots)) if the account has none, or apply the account's snapshot and log first and push this record after, if it does. A joining device's unused seed habit takes the account's identity instead of adding a second unnamed habit (today's `SyncJoin`).
+- **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then upload the record as a snapshot ([`api.md`](api.md#snapshots)) if the account has none, or, if it does, apply the account's snapshot and log first and then push this record, by writing an outbox entry for every row it holds (the merge rules make rows the account already has harmless). A joining device's unused seed habit takes the account's identity instead of adding a second unnamed habit (today's `SyncJoin`).
 - **No rows change at sign-in.** The record belongs to the account because `device.account_id` says so; nothing is stamped on the rows.
 - **A new device** with no record applies the latest snapshot, then the log after it. It never needs another device to be alive.
 - **Schema skew.** An entry whose `schema_version` is newer than this build stops the apply before it, keeps `last_applied_seq` short of it, and tells the user to update. Older entries are read through the migrations' mapping.

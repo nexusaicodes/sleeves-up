@@ -325,7 +325,7 @@ From the device list, a user removes another device: its enrolment becomes `remo
 ## 8. Operations
 
 - **Idempotent by design:** a push is safe to repeat (entry ids), a lease request to repeat (same answer), a sign-out to repeat.
-- **Backups:** the platform database has point-in-time recovery. A restore can move `last_seq` backwards; devices detect a `latestSeq` below their own position and re-push their outbox, which entry ids make safe.
+- **Backups:** the platform database has point-in-time recovery. A restore can move `last_seq` backwards and lose entries devices have already applied and cleared from their outboxes; how devices refill the log then is [open question 7](#open-for-review).
 - **Health:** request rates, error rates by code, push and pull sizes, APNs outcomes, the age of the oldest unconsumed code. No payload is ever sampled.
 - **Schema skew:** the server does not care which record schema an entry carries. A minimum client version, sent by each app, lets it refuse a build too old to read the current log (`update_needed`).
 
@@ -337,3 +337,4 @@ From the device list, a user removes another device: its enrolment becomes `remo
 4. **Device removal's effect on the removed device.** It keeps its local record and stops syncing. Should it also be told why, or offered to sign in again?
 5. **Code lifetime and limits.** Ten minutes, five guesses, 5 per email and 20 per IP per hour are starting values.
 6. **`log_entries`, not `oplog`.** The review named the table `oplog`; it is `log_entries` here to follow the plural-noun rule every other table follows.
+7. **Recovery after a server restore.** A device that sees `latestSeq` below its own position holds rows the server lost. The simplest repair: it re-sends every row it holds as new entries (the merge rules make duplicates harmless), and the server asks for a fresh snapshot.

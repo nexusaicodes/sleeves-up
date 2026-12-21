@@ -1,0 +1,320 @@
+# Sync API (target)
+
+**Status: proposed, not built.** The HTTP contract between the apps and the sync platform, designed from scratch for the [record](app-data.md) and the [platform](platform.md) these pages describe. It replaces today's `/v1` contract ([`../sync-api.md`](../sync-api.md)); since no released build calls `/v1`, the new one could take that prefix instead ([open question 1](#open-for-review)). This page uses `/v2`.
+
+## Conventions
+
+| Concern | Rule |
+|---|---|
+| Base URL | The one every app build names (`SYNC_BASE_URL`); `https` only. |
+| Bodies | JSON, UTF-8. Request and response bodies may be gzip-compressed (`Content-Encoding: gzip`). |
+| Names | `camelCase` on the wire, the same words as the tables' `snake_case`. |
+| Ids | Lowercase UUID strings. |
+| Instants | Integers, epoch milliseconds UTC. |
+| Authentication | `Authorization: Bearer <token>` on every call but `POST /v2/otp` and `POST /v2/sign-in`. |
+| Client | `X-Client: <platform>/<build>` on every call (`android/2026122101`, `ios/2026122101`), for `update_needed` and for the logs. |
+| Activity | Every authenticated call stamps its device's `lastActiveAt`, at most once every five minutes. |
+| Success | `200` with a body, `202` or `204` without one. |
+| Refusal | `4xx` with `{"error": "<code>"}` ([Errors](#errors)). |
+| Unreachable | `5xx` or any network failure. The client retries later and says which: no network, no answer in time, a server failure. |
+
+## Errors
+
+| Code | Status | Meaning, and what the client does |
+|---|---|---|
+| `bad_request` | 400 | A malformed body. A client bug; logged, not shown. |
+| `bad_code` | 400 | The sign-in code is wrong. Ask again. |
+| `code_expired` | 400 | The code is too old, used up, or replaced. Ask for a new one. |
+| `signed_out` | 401 | The token is revoked or unknown, on any call. Forget the account, keep the local record, offer sign-in. |
+| `not_entitled` | 403 | The call needs the purchase. |
+| `purchase_invalid` | 403 | The store did not confirm the purchase. |
+| `not_found` | 404 | No such device, or no snapshot yet. |
+| `cursor_expired` | 410 | The pull's position predates the retained log. Start over from the snapshot. |
+| `too_large` | 413 | The body is over its limit. Split and resend. |
+| `update_needed` | 426 | This build is older than the server's minimum. Tell the user to update; sync pauses. |
+| `rate_limited` | 429 | Too many requests (codes: per email and IP). Hold the next one for a minute. A 429 with no code reads as this one. |
+
+## Endpoints
+
+| Method and path | Auth | Entitled | Purpose |
+|---|---|---|---|
+| `POST /v2/otp` | — | — | Email a sign-in code |
+| `POST /v2/sign-in` | — | — | Exchange the code for a token; create the user, enrol the device |
+| `POST /v2/sign-out` | yes | — | Revoke this token (an unfinished setup only) |
+| `GET /v2/devices` | yes | — | The user's enrolled devices |
+| `DELETE /v2/devices/{deviceId}` | yes | — | Remove another device |
+| `PUT /v2/devices/current/push-token` | yes | — | Where to ping this iPhone |
+| `POST /v2/log` | yes | yes | Push entries |
+| `GET /v2/log` | yes | yes | Pull entries |
+| `GET /v2/snapshot` | yes | yes | The latest snapshot |
+| `PUT /v2/snapshot` | yes | yes | Upload a snapshot |
+| `PUT /v2/lease` | yes | yes | Ask for the open session's lease |
+| `DELETE /v2/lease/{sessionId}` | yes | yes | Release it |
+| `GET /v2/entitlement` | yes | — | Whether the user is entitled (Restore purchase) |
+| `POST /v2/purchases` | yes | — | Register a store purchase (designed with purchases) |
+
+### Accounts
+
+#### `POST /v2/otp`
+
+```json
+{ "email": "someone@example.com" }
+```
+
+`202`, no body, whether or not the email has an account. Voids earlier unconsumed codes for the email. Refusal: `rate_limited`.
+
+#### `POST /v2/sign-in`
+
+```json
+{
+  "email": "someone@example.com",
+  "code": "482913",
+  "device": { "id": "0193f1d2-…", "platform": "android", "model": "Pixel 9" }
+}
+```
+
+```json
+{
+  "token": "…",
+  "userId": "7c1e…",
+  "entitled": true,
+  "hasRecord": true,
+  "latestSeq": 1842
+}
+```
+
+One transaction: consume the code, create the user on first use, record the device, enrol it (removing its enrolment with any other user), issue a token. `hasRecord` is true once the user's log or snapshots hold anything; a device with a record of its own then applies the account's first and pushes after ([`app-data.md`](app-data.md#setup-joining-leaving)). Refusals: `bad_code`, `code_expired`, `rate_limited`.
+
+#### `POST /v2/sign-out`
+
+`204`. Revokes the calling token. If the device has no other valid token for the user, its enrolment becomes `removed` and its push token is dropped. Called only to abandon an unfinished setup: once set up, sync cannot be turned off.
+
+### Devices
+
+#### `GET /v2/devices`
+
+```json
+{
+  "devices": [
+    { "id": "0193f1d2-…", "platform": "android", "model": "Pixel 9",
+      "enrolledAt": 1766300000000, "lastActiveAt": 1766310000000, "current": true },
+    { "id": "0193a0b4-…", "platform": "ios", "model": "iPhone",
+      "enrolledAt": 1766000000000, "lastActiveAt": 1766309000000, "current": false }
+  ]
+}
+```
+
+Enrolled devices only, the calling one marked `current`.
+
+#### `DELETE /v2/devices/{deviceId}`
+
+`204`. Removes another device: its enrolment becomes `removed`, its tokens are revoked, its push token dropped. Its next call gets `signed_out`. Refusals: `not_found`; `bad_request` for the calling device (sync cannot be turned off from the device itself).
+
+#### `PUT /v2/devices/current/push-token`
+
+```json
+{ "platform": "apns", "token": "a1b2c3…" }
+```
+
+`204`. Replaces the calling device's earlier token.
+
+### Log
+
+#### `POST /v2/log`
+
+```json
+{
+  "entries": [
+    { "entryId": "0193f1e0-…", "entity": "session", "rowId": "0193f1df-…",
+      "schemaVersion": 3, "payload": "{\"session\":{…},\"meta\":{…}}" }
+  ]
+}
+```
+
+```json
+{
+  "entries": [ { "entryId": "0193f1e0-…", "seq": 1843 } ],
+  "latestSeq": 1843,
+  "snapshotWanted": false
+}
+```
+
+- **Order.** Entries get consecutive `seq` numbers in the order sent. A device sends its outbox oldest first.
+- **Idempotent.** An `entryId` already stored for the user returns its stored `seq` and writes nothing, so a push whose answer was lost is simply sent again.
+- **`payload` is a string** holding the entity's JSON ([Entry payloads](#entry-payloads)). The server stores it as sent and never parses it.
+- **`snapshotWanted`** asks this device to upload a snapshot after its next pull ([Snapshots](#snapshots)).
+- After the commit, the server pings the user's other iPhones ([Pings](#pings)).
+- Refusals: `not_entitled`, `too_large`.
+
+#### `GET /v2/log?after={seq}&limit={n}`
+
+```json
+{
+  "entries": [
+    { "seq": 1843, "entryId": "0193f1e0-…", "deviceId": "0193f1d2-…",
+      "entity": "session", "rowId": "0193f1df-…", "schemaVersion": 3,
+      "payload": "{…}", "createdAt": 1766310000123 }
+  ],
+  "more": false,
+  "latestSeq": 1843
+}
+```
+
+Entries with `seq > after`, oldest first; `limit` defaults to 500 and is capped there. `more` is set when the page stopped short of `latestSeq`. A device applies each page in one transaction and moves its `last_applied_seq` with it. Refusals: `not_entitled`, `cursor_expired`.
+
+A device whose `last_applied_seq` exceeds `latestSeq` is looking at a server restored from a backup; the repair is [`platform.md`](platform.md#open-for-review)'s open question 7.
+
+### Snapshots
+
+#### `GET /v2/snapshot`
+
+```json
+{ "seq": 1500, "deviceId": "0193a0b4-…", "schemaVersion": 3,
+  "payload": "{…}", "createdAt": 1766200000000 }
+```
+
+The latest snapshot. Refusal: `not_found` when none exists yet; the device then pulls the log from 0.
+
+#### `PUT /v2/snapshot`
+
+```json
+{ "seq": 1843, "schemaVersion": 3, "payload": "{…}" }
+```
+
+`204`. `seq` is the log position the snapshot covers through: the uploading device's `last_applied_seq`, with its outbox empty, so the snapshot holds exactly the log up to `seq`. Accepted when `seq` is newer than the latest snapshot and not beyond `latestSeq`; otherwise `bad_request`. A device's first setup on an account with no record uploads its whole record this way instead of pushing every row.
+
+### Leases
+
+How one session stays open across a user's devices.
+
+#### `PUT /v2/lease`
+
+```json
+{ "sessionId": "0193f1df-…", "expiresAt": 1766361600000, "replacing": null }
+```
+
+```json
+{ "granted": false,
+  "held": { "sessionId": "0193e7aa-…", "deviceId": "0193a0b4-…", "expiresAt": 1766361600000 } }
+```
+
+- **`expiresAt`** is the session's own midnight, in the zone it was checked in under. The lease is live while `now < expiresAt`.
+- **Granted**, replacing what is held, when any of these holds:
+  - no lease is held;
+  - the held lease has expired;
+  - the held lease's device is the caller;
+  - the held lease's `sessionId` equals the request's `replacing`. A client sends `replacing` only for a session its own record shows closed, which happens when a release was lost.
+- **Refused** otherwise, with `held`. The client refuses the check-in and names the device to check out on.
+- **No answer is not a refusal.** An unreachable server never blocks a check-in; the device's first round that reaches it asks again, and two offline check-ins are settled by the merge's handover ([`app-data.md`](app-data.md#merge-rules-per-entity)).
+- **Check-out.** The device that checked in may check out offline. Any other device pushes its close first, then releases; a push whose answer was lost may have landed, so before refusing it pulls once to see whether the server holds its close.
+
+#### `DELETE /v2/lease/{sessionId}`
+
+`204`. Releases the lease if it names that session; anything else is a no-op.
+
+### Entitlement and purchases
+
+`GET /v2/entitlement` answers `{ "entitled": true }`. `POST /v2/purchases` takes `{ store: "play" | "app_store", productId, proof }`, verifies `proof` with the store, checks it is tied to this user (Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `userId`) and answers `{ "entitled": true }`, or refuses with `purchase_invalid`. The rest is designed with purchases.
+
+## Entry payloads
+
+What a `payload` string holds, per `entity`. The keys are the record's columns in `camelCase` ([`app-data.md`](app-data.md#4-the-record-schema)); a key that is null is sent as `null`, never left out. The server never reads these.
+
+### `habit`
+
+```json
+{
+  "id": "0193c4…", "name": "Guitar", "status": "active",
+  "reminderMinute": 1110, "snoozeMinutes": 30,
+  "createdAt": 1765000000000, "updatedAt": 1766300000000
+}
+```
+
+### `session`
+
+A session and its meta, always together.
+
+```json
+{
+  "session": {
+    "id": "0193f1df-…", "habitId": "0193c4…",
+    "startedAt": 1766303000000, "endedAt": 1766306600000, "timeZone": "Asia/Dubai"
+  },
+  "meta": {
+    "startChannel": "widget", "startDeviceId": "0193f1d2-…",
+    "endReason": "checked_out", "endChannel": "timer_notification", "endDeviceId": "0193a0b4-…"
+  }
+}
+```
+
+### `nudge`
+
+```json
+{
+  "id": "5b0c…", "habitId": "0193c4…", "step": 0,
+  "dueAt": 1766300400000, "titleKey": "not_checked_in_title_3", "bodyKey": "not_checked_in_body_7"
+}
+```
+
+### `nudge_event`
+
+```json
+{ "id": "0193f20a-…", "nudgeId": "5b0c…", "type": "snoozed", "occurredAt": 1766300460000, "deviceId": "0193f1d2-…" }
+```
+
+### Snapshot
+
+```json
+{
+  "schemaVersion": 3,
+  "habits": [ { "…": "habit payloads" } ],
+  "sessions": [ { "session": {}, "meta": {} } ],
+  "nudges": [ { "…": "nudge payloads" } ],
+  "nudgeEvents": [ { "…": "nudge_event payloads" } ]
+}
+```
+
+Habits first, so a device applying it in one transaction meets each habit before its sessions and nudges (the foreign keys are deferred anyway).
+
+### Schema versions
+
+Every entry and snapshot carries the writer's record schema version. A device applies entries at or below its own version, reading older ones through its migrations' mapping, and **stops** at the first newer one: it keeps its position short of it and tells the user to update. It never skips an entry it cannot read, since every later entry may depend on it. The server neither checks nor converts versions.
+
+## Pings
+
+After a `POST /v2/log` commits, the server pings each of the user's other enrolled devices that has an APNs token. The ping carries nothing; the device pulls as on any round.
+
+- An HTTP/2 request to Apple with the APNs auth key: `apns-push-type: background`, `apns-priority: 5`, `apns-topic: com.nexusai.sleevesup`, body `{"aps":{"content-available":1}}`, and one `apns-collapse-id` per user so pings Apple has not delivered collapse into one.
+- Sent to production; on `BadDeviceToken`, once to the sandbox, and the token's environment is remembered. A token both refuse, or one Apple answers `410 Unregistered`, is dropped.
+- Best effort: iOS rations background pushes. Nothing depends on a ping arriving; the device syncs when opened.
+- Android is never pinged. It syncs before each habit reminder decides whether to ring, and on its hourly reminder pass.
+
+## Limits
+
+| Limit | Value |
+|---|---|
+| `POST /v2/log` body | 256 KiB (after decompression); at most 500 entries |
+| `PUT /v2/snapshot` body | 8 MiB (after decompression) |
+| `GET /v2/log` page | 500 entries |
+| Codes | 5 per email per hour, 20 per IP per hour; 5 wrong guesses per code; 10 minutes each |
+| Authenticated calls | 120 per token per minute |
+
+## From `/v1` to this
+
+| `/v1` (today) | This contract |
+|---|---|
+| `POST /v1/code` | `POST /v2/otp` |
+| `POST /v1/sign-in` → `{token, accountId, entitled, accountHasRecord}` | `POST /v2/sign-in` → `{token, userId, entitled, hasRecord, latestSeq}`; the device is one object |
+| Batches: one record per batch, a whole `SyncCodec` record | Log entries: one row per entry, idempotent by `entryId` |
+| `GET /v1/batches?after=N` | `GET /v2/log?after=N` |
+| Compaction: not designed | Snapshots, device-built, `snapshotWanted` |
+| `POST /v1/lease`, `DELETE /v1/lease/{id}` | `PUT /v2/lease`, `DELETE /v2/lease/{id}`, same rules |
+| No device removal | `DELETE /v2/devices/{deviceId}` |
+| Update needed detected only from a newer record format | Also `426 update_needed` from the server's minimum build |
+
+## Open for review
+
+1. **`/v1` or `/v2`.** No released build calls `/v1`, so the new contract could reuse it.
+2. **Entries vs batches per request.** One entry per row makes idempotency and compaction exact; it costs a little more envelope per row than today's batches.
+3. **Removing the calling device** is refused here, matching "sync cannot be turned off". Account deletion ([`platform.md`](platform.md#open-for-review)) would be the only way out.
+4. **Rate limits and sizes** are starting values.
