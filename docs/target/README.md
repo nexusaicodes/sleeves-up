@@ -16,7 +16,7 @@ Each was settled in the review; the pages apply them and do not reopen them.
 2. **Derived values are derived, never stored.** A session's duration and its day (`date_key` today) go; so do totals, counts and a nudge's state.
 3. **A habit holds everything its Edit dialog holds**: name, reminder time, snooze length and status, with `created_at` and `updated_at`. An edit replaces the whole row and the latest edit wins. No version column, no audit table.
 4. **Habit status is `active` or `archived`**, stored as text so a later value needs no migration.
-5. **A session belongs to a habit** and carries its start, its end and the IANA time zone it was checked in under. It reaches its user through its habit; there is no user column and no user-to-habit mapping table on the device.
+5. **A session belongs to a habit; the whole record belongs to the account the device is signed into** (none before sign-up), recorded once in the device's key-value store, never on a row. A session carries its start, its end and the IANA time zone it was checked in under.
 6. **Provenance is meta, in `*_meta` tables**: the channel a session started and ended through, the devices, and why it ended. Meta is first-class: it is written in the same transaction as its core row, and a failed meta write fails the whole write. The core rows stay valid whatever the sync algorithm does.
 7. **Nudges sync**, so no two devices contradict each other. A nudge is written once by the dispatcher and never updated; what happens to it is appended as events, and its state is derived from them.
 8. **Local-only state lives in key-value stores** (DataStore, UserDefaults, the Keychain), split by who may receive them in a backup.
