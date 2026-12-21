@@ -19,7 +19,7 @@
 |---|---|---|---|---|---|
 | **Record database** | Room, file `_app` | GRDB, file `record.sqlite` in the app group container (the widget reads it read-only) | `habits`, `sessions`, `session_meta`, `nudges`, `nudge_events`, `outbox` | yes, all but `outbox` | yes |
 | **`settings`** | DataStore | UserDefaults suite in the app group | the stored selection | no | yes |
-| **`onboarding`** | DataStore | UserDefaults suite, excluded from backup | one-time prompts already raised | no | Android: device transfer only. iOS: never ([§3](#3-local-key-value-stores)) |
+| **`onboarding`** | DataStore | UserDefaults suite, excluded from backup | one-time prompts already raised | no | never ([§3](#onboarding-the-prompts-this-device-has-raised)) |
 | **`device`** | DataStore + Android Keystore | Keychain (`ThisDeviceOnly`) + a store excluded from backup | this install's identity, the account, sync's bookkeeping, the timer notification's state | no | never |
 | **Reminder plan** (iOS only) | — | GRDB, a file excluded from backup | the notification requests planned ahead (`planned`, the plan's cut) | no | never |
 
@@ -39,7 +39,7 @@ Android's backup rules apply per file, so each store is one file with one policy
 
 ### `onboarding`: the prompts this device has raised
 
-Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, notifications asked, the widget page shown, and the rest. A cloud restore carries no permission grants, so restoring "notifications asked" onto a new device would suppress the ask and leave every notification silent; Android therefore lets this store travel in a device-to-device transfer (which moves the grants too) and never in a cloud backup. iOS has no transfer-only class, so its store never travels and a restored iPhone sees the tour once more.
+Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, the camera disclosure seen, notifications asked, the widget page shown, the update last offered. **Never backed up or transferred, on either platform.** Each key says what this device has been shown, and a restore carries no permission grants: a restored "notifications asked" would suppress the ask and leave every notification silent, and a restored "camera disclosure seen" would skip the disclosure before the camera is asked for again. Without the store, a restored or transferred install shows the tour and the widget page once more; the naming step is still skipped, since it reads `name IS NULL` from the restored habits. Today Android lets `prompt_prefs` travel in a device-to-device transfer, on the claim that a transfer moves the grants too; nothing here depends on that claim.
 
 ### `device`: never leaves this install
 
@@ -409,7 +409,7 @@ The `settings`, `onboarding` and `device` stores; the outbox itself; Android's c
 | Where the record lives | App data | App group container, so the widget and the Live Activity read it (read-only) |
 | Key-value stores | DataStore Preferences, one file per store | UserDefaults suites, one per store; the Keychain for `device_id` and `auth_token` |
 | Secrets | `auth_token` sealed under an Android Keystore key | Keychain items, `ThisDeviceOnly`, so they never reach another device; discarded by a reinstall (`install_marker`, [§3](#device-never-leaves-this-install)) |
-| Backup | `data_extraction_rules.xml`: the record and `settings` travel; `onboarding` in device transfer only; `device` never | The record and `settings` travel; `onboarding`, `device` and the reminder plan are excluded (`isExcludedFromBackup`) |
+| Backup | `data_extraction_rules.xml`: the record and `settings` travel; `onboarding` and `device` never, in cloud backup or device transfer | The record and `settings` travel; `onboarding`, `device` and the reminder plan are excluded (`isExcludedFromBackup`) |
 | Notification channels | Derived per habit; never stored in the record | None |
 | Reminder rings | Posted as they come by one checkpoint alarm; Android syncs before each ring decides | Planned ahead as notification requests (the reminder plan); the server's silent push prompts a sync |
 | A ring's `shown` event | Observed: the dispatcher writes it as it posts the ring, or writes `refused` when the system refuses the post | Inferred: when code next runs, every planned ring whose time has passed is recorded as `shown` with its planned wording. It can reach other devices hours after the ring, and it is recorded even when iOS did not deliver it (notifications turned off after planning). The app never sees a refused post, so iOS writes no `refused` |
@@ -446,7 +446,7 @@ Build the new tables beside the old, copy, drop the old, in one migration:
 - **`sync.db`** exists on no user's device; deleted.
 - **The `nudge_channel` notification channel is retired.** Today the seed habit keeps the channel from before habits existed. After the migration commits, a one-time step deletes it, and the seed habit's reminders move to `nudge_h_<id>` like every other habit's. The id joins the retired channel ids and is never reused, since a deleted channel is tombstoned and a reused id would inherit its settings. **Lossy, accepted**: whatever a user set on the old channel (sound, importance, or turning it off) does not carry over, so a user who had silenced the seed habit's reminders hears them again until they mute the new channel. Fewer than five installs ran a build with that channel.
 - **SharedPreferences** move to DataStore: `prompt_prefs` → `onboarding`, `checkin_timer_prefs` → `device`, `reminder_prefs` → `habits`, `session_zone_prefs` → `sessions.time_zone`. Each old file is deleted after its copy commits.
-- **`data_extraction_rules.xml` and `backup_rules.xml`** are rewritten for the new files, and `ShippedBackupRulesTest` with them.
+- **`data_extraction_rules.xml` and `backup_rules.xml`** are rewritten for the new files, and `ShippedBackupRulesTest` with them. `onboarding` is excluded from device transfer as well as cloud backup, where `prompt_prefs` was excluded from cloud backup alone.
 
 ### iOS
 
@@ -478,5 +478,4 @@ No gate catches a broken migration. Install the build `main` ships, seed it (hab
 2. **Deferred foreign keys.** Recommended now that the tables are fresh; the cost is that a bug writing an orphan fails the whole transaction instead of passing quietly.
 3. **Nudge id across zones.** Two devices in different zones around midnight can write two nudges for one ring. Accepted here as rare.
 4. **The `nudge` start channel** is new information; it needs the gate to carry where the check-in began.
-5. **iOS `onboarding` never travels**, so a restored iPhone sees the tour again (as today).
-6. **The wording seed must match on both platforms.** `NudgeVoice.seedFor` uses `String.hashCode()`. Both apps run it from `:shared`, but Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, and an Android phone and an iPhone on one account now need to agree. A `:shared` test pinning the seed for a known uuid and date, run on both targets, would catch a difference; if one appears, the seed moves to a hash the code defines itself.
+5. **The wording seed must match on both platforms.** `NudgeVoice.seedFor` uses `String.hashCode()`. Both apps run it from `:shared`, but Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, and an Android phone and an iPhone on one account now need to agree. A `:shared` test pinning the seed for a known uuid and date, run on both targets, would catch a difference; if one appears, the seed moves to a hash the code defines itself.
