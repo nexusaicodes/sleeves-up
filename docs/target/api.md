@@ -251,16 +251,23 @@ A session and its meta, always together.
 
 ```json
 {
-  "id": "5b0c…", "habitId": "0193c4…", "step": 0,
-  "dueAt": 1766300400000, "titleKey": "not_checked_in_title_3", "bodyKey": "not_checked_in_body_7"
+  "id": "5b0c…", "habitId": "0193c4…", "step": 0, "dueAt": 1766300400000
 }
 ```
 
 ### `nudge_event`
 
 ```json
-{ "id": "0193f20a-…", "nudgeId": "5b0c…", "type": "snoozed", "occurredAt": 1766300460000, "deviceId": "0193f1d2-…" }
+{ "id": "0193f209-…", "nudgeId": "5b0c…", "type": "shown", "occurredAt": 1766300401000, "deviceId": "0193f1d2-…",
+  "titleKey": "not_checked_in_title_3", "bodyKey": "not_checked_in_body_7" }
 ```
+
+```json
+{ "id": "0193f20a-…", "nudgeId": "5b0c…", "type": "snoozed", "occurredAt": 1766300460000, "deviceId": "0193f1d2-…",
+  "titleKey": null, "bodyKey": null }
+```
+
+`titleKey` and `bodyKey` are the wording the device displayed, on `shown` events only.
 
 ### Snapshot
 

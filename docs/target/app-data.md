@@ -97,8 +97,6 @@ erDiagram
         TEXT habit_id FK
         INTEGER step
         INTEGER due_at
-        TEXT title_key
-        TEXT body_key
     }
     nudge_events {
         TEXT id PK "UUIDv7"
@@ -106,6 +104,8 @@ erDiagram
         TEXT type
         INTEGER occurred_at
         TEXT device_id
+        TEXT title_key "shown only"
+        TEXT body_key "shown only"
     }
     outbox {
         TEXT id PK "entry UUIDv7"
@@ -174,7 +174,7 @@ One row per session, inserted with it and updated with its end, in the same tran
 
 ### `nudges`
 
-One row per reminder ring, as the reminder schedule (the ladder) defines it. Written once, by the dispatcher, and never updated.
+One row per reminder ring, as the reminder schedule (the ladder) defines it. Written once, by the dispatcher, and never updated. Every column is worked out from the habit's settings and the day, so every device's copy of a ring is identical and keeping the first copy loses nothing.
 
 | Column | Type | Null | Rules |
 |---|---|---|---|
@@ -182,12 +182,10 @@ One row per reminder ring, as the reminder schedule (the ladder) defines it. Wri
 | `habit_id` | TEXT | no | References `habits.id`. |
 | `step` | INTEGER | no | 0 for the day's first ring, then 1, 2… for each re-ring. |
 | `due_at` | INTEGER | no | Instant the ladder made this ring due. |
-| `title_key` | TEXT | no | `NudgeCatalog` key of the title shown. |
-| `body_key` | TEXT | no | `NudgeCatalog` key of the body shown. |
 
 - **The local day in the id** is the day in the ringing device's zone when it rang. Two devices in different zones on one account can name the day differently around midnight and so write two rows; that edge is accepted.
 - **No kind column.** `Nudge` has one value (`NOT_CHECKED_IN`) today. A second kind adds the column.
-- **Wording is chosen from the synced history** (every device's shown nudges, by the existing rotation), so the devices rotate in step and two copies of one id carry the same keys.
+- **No wording here.** What a ring said is a fact about the device that showed it, so it is on that device's `shown` event. Wording is chosen deterministically (`NudgeVoice.word`: the voice from the habit's last session day, the least recently shown title and body over 60 days, ties broken by a seed of the habit's id and the date, one wording per day), so devices that are up to date pick the same words. A device behind on sync can pick different ones, and its `shown` event records what it really displayed.
 
 ### `nudge_events`
 
@@ -200,8 +198,11 @@ Append-only: what happened to a nudge.
 | `type` | TEXT | no | `shown` (reached the tray), `refused` (the system refused the post; ends the habit's ladder for the day), `snoozed`, `skipped` (Skip today), `tapped`, `dismissed` (swiped or cleared). |
 | `occurred_at` | INTEGER | no | Instant. |
 | `device_id` | TEXT | yes | The device it happened on. Kept on the event rather than in a meta table: this table is itself a log of what happened where. |
+| `title_key` | TEXT | yes | `NudgeCatalog` key of the title this device displayed. Set on `shown` only, null on every other type. |
+| `body_key` | TEXT | yes | `NudgeCatalog` key of the body this device displayed. Set on `shown` only, null on every other type. |
 
 - Nothing updates or deletes an event except the retention prune ([§7](#7-invariants)).
+- **The wording rotation reads `shown` events**: every device's, over the last 60 days.
 - **A nudge's state** is the latest of its events, read with the record ([§5](#5-derived-values)). Neither the dispatcher nor the worker writes a state.
 - **Writers:** the dispatcher (`shown`, `refused`), the response receiver (`snoozed`, `skipped`, `dismissed`), a tap (`tapped`). The hourly worker runs the dispatcher's pass and the prune; it records nothing of its own.
 
@@ -260,9 +261,7 @@ CREATE TABLE nudges (
   id TEXT NOT NULL PRIMARY KEY,
   habit_id TEXT NOT NULL REFERENCES habits(id) DEFERRABLE INITIALLY DEFERRED,
   step INTEGER NOT NULL,
-  due_at INTEGER NOT NULL,
-  title_key TEXT NOT NULL,
-  body_key TEXT NOT NULL
+  due_at INTEGER NOT NULL
 );
 CREATE INDEX index_nudges_habit_id_due_at ON nudges (habit_id, due_at);
 
@@ -271,7 +270,9 @@ CREATE TABLE nudge_events (
   nudge_id TEXT NOT NULL REFERENCES nudges(id) DEFERRABLE INITIALLY DEFERRED,
   type TEXT NOT NULL,
   occurred_at INTEGER NOT NULL,
-  device_id TEXT
+  device_id TEXT,
+  title_key TEXT,
+  body_key TEXT
 );
 CREATE INDEX index_nudge_events_nudge_id ON nudge_events (nudge_id);
 CREATE INDEX index_nudge_events_occurred_at ON nudge_events (occurred_at);
@@ -317,6 +318,7 @@ Computed in `:shared` where both apps need them; none is stored.
 | A habit **owed a name** | `name IS NULL`. |
 | The **selection shown** | The open session's habit if one is open; else `settings.selected_habit_id` if that habit is active; else the first active habit in shared order (`created_at`, `id`). |
 | A nudge's **state** | Its latest event. |
+| A habit's **wording history** (the rotation's input) | The keys on its nudges' `shown` events over the last 60 days, from every device. |
 | A habit's **reminder day** (Done, Skipped, Refused, Held, Ringing…) | Today's nudges and events with the habit's sessions, by the rules `NudgeDay` holds today. |
 | An Android habit's **channel id** | `settings.seed_channel_id` for the seed habit, else the channel prefix plus `id`. |
 
@@ -465,3 +467,4 @@ No gate catches a broken migration. Install the build `main` ships, seed it (hab
 3. **Nudge id across zones.** Two devices in different zones around midnight can write two nudges for one ring. Accepted here as rare.
 4. **The `nudge` start channel** is new information; it needs the gate to carry where the check-in began.
 5. **iOS `onboarding` never travels**, so a restored iPhone sees the tour again (as today).
+6. **The wording seed must match on both platforms.** `NudgeVoice.seedFor` uses `String.hashCode()`. Both apps run it from `:shared`, but Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, and an Android phone and an iPhone on one account now need to agree. A `:shared` test pinning the seed for a known uuid and date, run on both targets, would catch a difference; if one appears, the seed moves to a hash the code defines itself.
