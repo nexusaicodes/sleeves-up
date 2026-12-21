@@ -14,7 +14,7 @@ Each was settled in the review; the pages apply them and do not reopen them.
 
 1. **Three core entities: habits, sessions, nudges.** Everything else the apps show is derived from them by state or property transitions.
 2. **Derived values are derived, never stored.** A session's duration and its day (`date_key` today) go; so do totals, counts and a nudge's state.
-3. **A habit holds everything its Edit dialog holds**: name, reminder time, snooze length and status, with `created_at` and `updated_at`. An edit replaces the whole row and the latest edit wins. No version column, no audit table.
+3. **A habit holds everything its Edit dialog holds**: name, reminder time, snooze duration and status, with `created_at` and `updated_at`. An edit replaces the whole row and the latest edit wins. No version column, no audit table.
 4. **Habit status is `active` or `archived`**, stored as text so a later value needs no migration.
 5. **A session belongs to a habit; the whole record belongs to the account the device is signed into** (none before sign-up), recorded once in the device's key-value store, never on a row. A session carries its start, its end and the IANA time zone it was checked in under.
 6. **Provenance is meta, kept in `*_meta` tables so the core tables hold no field that exists for sync's sake**, and replacing the sync algorithm never changes their shape. Meta covers the channel a session started and ended through, the devices, and why it ended. It is first-class: written in the same transaction as its core row, and a failed meta write fails the whole write.
@@ -30,7 +30,7 @@ Applied on every page; the [app page](app-data.md#naming) restates them with exa
 
 - Tables are plural `snake_case` nouns. A meta table is `<entity>_meta`; an append-only table is `<entity>_events`.
 - The primary key is `id`, a lowercase UUID as text. New ids are UUIDv7; ids that exist today keep their v4 value.
-- A reference is `<entity>_id`. An instant is `<verb>_at`, epoch milliseconds UTC. A quantity names its unit (`snooze_minutes`).
+- A reference is `<entity>_id`. An instant is `<verb>_at`, epoch milliseconds UTC. A time of day or a duration is ISO 8601 text, named for what it measures (`reminder_time` `18:30`, `snooze_duration` `PT15M`).
 - Enums are lowercase `snake_case` text, frozen once shipped. A status enum replaces a boolean.
 - On the wire (JSON), the same names in `camelCase`.
 

@@ -225,7 +225,7 @@ What a `payload` string holds, per `entity`. The keys are the record's columns i
 ```json
 {
   "id": "0193c4…", "name": "Guitar", "status": "active",
-  "reminderMinute": 1110, "snoozeMinutes": 30,
+  "reminderTime": "18:30", "snoozeDuration": "PT30M",
   "createdAt": 1765000000000, "updatedAt": 1766300000000
 }
 ```

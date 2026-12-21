@@ -72,8 +72,8 @@ erDiagram
         TEXT id PK "UUID"
         TEXT name "null: not yet named"
         TEXT status "active | archived"
-        INTEGER reminder_minute "minute of the local day"
-        INTEGER snooze_minutes
+        TEXT reminder_time "HH:MM, local"
+        TEXT snooze_duration "ISO 8601, PT15M"
         INTEGER created_at
         INTEGER updated_at
     }
@@ -126,8 +126,8 @@ erDiagram
 | `id` | TEXT | no | Primary key. UUIDv7 for a new habit. |
 | `name` | TEXT | yes | Null means the habit is owed a name (the seed habit before the naming step). Stored trimmed; at most 16 code points when typed; unique, ignoring case, among active habits. |
 | `status` | TEXT | no | `active` or `archived`. Default `active`. |
-| `reminder_minute` | INTEGER | no | Minute of the local day, 0–1439. Unique among active habits (the scheduling rule; a merge can break it, and the existing clash rule then moves one habit). |
-| `snooze_minutes` | INTEGER | no | One of the snooze choices (`NudgeConfig`). |
+| `reminder_time` | TEXT | no | The local time of day the reminder rings, as ISO 8601 `HH:MM`: 24-hour, zero-padded, no seconds, no offset (`18:30`). Written only through `LocalTime`'s ISO format, never a locale formatter, so the digits are always Latin. Zero-padding makes text order time order. Unique among active habits (the scheduling rule; a merge can break it, and the existing clash rule then moves one habit a minute, with `LocalTime` arithmetic). |
+| `snooze_duration` | TEXT | no | The snooze length as an ISO 8601 duration (`PT15M`), one of the snooze choices (`NudgeConfig`). Written only through `Duration.toIsoString()`, which picks one spelling (`PT1H`, never `PT60M`); read with `Duration.parseIsoString()`, and compared as parsed values, never as text. |
 | `created_at` | INTEGER | no | Instant. With `id`, the order every device shares for the clash rule. |
 | `updated_at` | INTEGER | no | Instant of the last edit; equals `created_at` until one. |
 
@@ -135,6 +135,7 @@ erDiagram
 - **An edit writes the whole row.** The Edit dialog holds every field, so there is no partial update to merge.
 - **No `user_id`.** The whole file belongs to the account in `device.account_id`, or to nobody before sync; the column would hold one value forever.
 - **No channel id.** Android derives it: `seed_channel_id` for the seed habit, the channel prefix plus `id` for every other. It never syncs; iOS has no channels.
+- **Time values are standard text.** SQLite has no time or duration type, so both are TEXT in their ISO 8601 forms; `:shared` parses them for both apps (Foundation has no ISO 8601 duration parser).
 - **What leaves this table:** the integer `id` (the UUID becomes the key), `archived` (becomes `status`), `channel_id`.
 
 ### `sessions`
@@ -232,8 +233,8 @@ CREATE TABLE habits (
   id TEXT NOT NULL PRIMARY KEY,
   name TEXT,
   status TEXT NOT NULL DEFAULT 'active',
-  reminder_minute INTEGER NOT NULL,
-  snooze_minutes INTEGER NOT NULL,
+  reminder_time TEXT NOT NULL,
+  snooze_duration TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -350,7 +351,7 @@ Side effects (alarms, the service, notification channels, the widget, the remind
 | A session's end written once | The `WHERE ended_at IS NULL` guard; only the merge's restamp rewrites a closed end |
 | Habits never deleted | No delete in any DAO; the `habits_no_delete` trigger |
 | Every session has its meta, and they agree | The same transaction; one outbox entry carries both |
-| Active habits have unique names and reminder minutes | `HabitRules` and the clash rule, in code: a merge may break either for a moment, and the clash rule repairs the minute. Not an index, since a unique index would refuse the merge that has to happen first. |
+| Active habits have unique names and reminder times | `HabitRules` and the clash rule, in code: a merge may break either for a moment, and the clash rule repairs the time. Not an index, since a unique index would refuse the merge that has to happen first. |
 | Two devices ringing one reminder write one nudge | The deterministic nudge id |
 | A row is never orphaned | Deferred foreign keys |
 | **Retention** | Nudges older than the wording history (60 days, `NudgeVoice.HISTORY_MS`) and their events are pruned on each device by the hourly worker. A prune writes no outbox entry: every device prunes the same window itself, and the server drops them at compaction ([`platform.md`](platform.md#7-retention)). |
@@ -369,7 +370,7 @@ The server's side is in [`platform.md`](platform.md), the calls in [`api.md`](ap
 
 | Entity | Rule |
 |---|---|
-| `habit` | **The later entry in server order wins**, whole row. A pulled habit with a pending local entry for the same row is skipped: the local entry is pushed later and so wins everywhere. After applying, the clash rule separates reminder minutes, in shared order. |
+| `habit` | **The later entry in server order wins**, whole row. A pulled habit with a pending local entry for the same row is skipped: the local entry is pushed later and so wins everywhere. After applying, the clash rule separates reminder times, in shared order. |
 | `session` | **Order-free, as `SyncMerge` does today**, because a close's meaning outranks its arrival. Start fields are fixed by the first copy. A closed copy beats an open one. Two closes: a `checked_out` close beats `day_boundary`, which beats `handover`; then the close made on the device that checked in (it may close offline and so holds the veto); then the earlier end. A losing device rewrites its end and end meta (the restamp). Then, if two sessions are open, the earlier hands over: it closes at the later one's start as `handover`, or at its own midnight as `day_boundary` if that came first. |
 | `nudge` | **The first copy wins**: insert, ignored if the id exists. |
 | `nudge_event` | Insert, ignored if the id exists. |
@@ -416,7 +417,7 @@ Build the new tables beside the old, copy, drop the old, in one migration:
 |---|---|
 | `habits.uuid` | `habits.id` (the integer id goes) |
 | `habits.archived` | `status`: `archived` when 1, else `active` |
-| `reminder_prefs` minute and snooze, keyed by uuid | `reminder_minute`, `snooze_minutes` (defaults where unset) |
+| `reminder_prefs` minute of day and snooze minutes, keyed by uuid | `reminder_time` as `HH:MM`, `snooze_duration` as `PT…M` written by `toIsoString()` (defaults where unset) |
 | `habits.created_at` | `created_at`; `updated_at` = `created_at` |
 | `habits.channel_id` | dropped; the seed's value goes to `settings.seed_channel_id` |
 | `sessions` (a v2 row has no uuid) | `sessions.id` = a new UUIDv7 per row, its time taken from `started_at` so ids sort by start; `habit_id` = the habit's uuid |
@@ -455,7 +456,7 @@ No gate catches a broken migration. Install the build `main` ships, seed it (hab
 | Primary key `id`, lowercase UUID text | UUIDv7 when new; UUIDv5 when it must be deterministic (`nudges`) |
 | References `<entity>_id` | `habit_id`, `device_id` |
 | Instants `<verb>_at`, epoch ms UTC | `started_at`, `occurred_at`, never a bare `at` |
-| Quantities name their unit | `snooze_minutes`, `reminder_minute` |
+| Times of day and durations are ISO 8601 text, named for what they measure | `reminder_time` (`18:30`), `snooze_duration` (`PT15M`) |
 | Enums: lowercase `snake_case` text, frozen once shipped | `checked_out`, `day_boundary` |
 | No booleans where a state can grow | `status` rather than `archived` |
 | Key-value keys follow the same rules; the store's name does the grouping | `selected_habit_id`, `last_applied_seq` |
