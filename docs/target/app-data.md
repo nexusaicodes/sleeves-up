@@ -50,7 +50,7 @@ Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, the cam
 | `auth_token` | string | The server's bearer token. Android: sealed under a Keystore key. iOS: a Keychain item. |
 | `last_applied_seq` | integer | The server log position this device has applied through. First written as setup completes, so its presence is what says sync is on. |
 | `pending_otp_email` | string | The address a sign-in code was last sent to, so the code step survives the app being closed while the user reads their mail. Removed at sign-in and when setup is cancelled. Every other step of an unfinished setup is worked out, not stored ([§8](#setup-joining-leaving)). |
-| `leased_session_id` | string, UUIDv7 | The session this device last held the lease for. |
+| `lease_session_id` | string, UUIDv7 | The session this device was last granted the lease for. A note, not the lease: compared with the open session to know whether to ask again ([§8](#the-lease)). |
 | `last_synced_at` | integer, instant | When a round last succeeded, for the Sync screen. |
 | `last_sync_problem` | string | Why the last round failed; removed by the next success. |
 | `first_run_join` | boolean | First run is waiting for the account's record to arrive. |
@@ -387,7 +387,7 @@ The session rule reads `session_meta` (`end_reason`, the devices). Meta commits 
 
 ### The lease
 
-With sync on, a check-in first asks the server for the lease on the new session ([`api.md`](api.md#leases)). A refusal stops the check-in and says which habit is running on which device. **No answer is not a refusal**: an unreachable server never blocks a check-in, the first round that reaches it asks again, and if another device checked in meanwhile, the merge's handover settles it. A device that did not check in pushes its check-out before releasing the lease.
+With sync on, a check-in first asks the server for the lease on the new session ([`api.md`](api.md#leases)). A refusal stops the check-in and says which habit is running on which device. **No answer is not a refusal**: an unreachable server never blocks a check-in, the first round that reaches it asks again for an open session this device checked in, unless `lease_session_id` already names it, and if another device checked in meanwhile, the merge's handover settles it. A device that did not check in pushes its check-out before releasing the lease.
 
 ### Setup, joining, leaving
 
