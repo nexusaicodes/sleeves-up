@@ -6,7 +6,7 @@
 
 1. **Three core entities: habits, sessions, nudges.** Everything a screen, widget, notification or CSV shows is derived from them.
 2. **Nothing derived is stored.** A session's duration, a session's day, a day's total, the days counted, a nudge's state and the selection shown are computed when read ([§5](#5-derived-values)).
-3. **Identity is a UUID, the same on every device.** There is no local row number. Anything that names a row, from another table, another store or another device, names its `id`. An `id` never changes, with one exception: on joining an account, a device's unused habits can take the ids of the account's habits ([§8](#setup-joining-leaving)).
+3. **Identity is a UUIDv7, the same on every device** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)). There is no local row number. Anything that names a row, from another table, another store or another device, names its `id`. A nudge is the one row with a natural identity, a habit's ring on a day, so it is keyed by that, `(habit_id, day, step)`, and has no `id`. An `id` never changes once the record holds it (the migration from today mints every habit's afresh, before any leaves the device), with one exception: on joining an account, a device's unused habits can take the ids of the account's habits ([§8](#setup-joining-leaving)).
 4. **Meta is first-class but kept apart.** How and where something happened (channel, device, reason) lives in `*_meta` tables, so the core tables hold no field that exists for sync's sake, and replacing the sync algorithm never changes their shape. Meta is written in the same transaction as its core row, and a failed meta write fails the whole write, so the two never disagree.
 5. **The record is one database file.** Every synced table, and the outbox that carries their changes, commit together. Cross-file transactions do not exist in Room or GRDB, so the outbox pattern needs one file.
 6. **Local-only state is key-value**, split into stores by who may receive them in a backup ([§3](#3-local-key-value-stores)).
@@ -35,7 +35,7 @@ Android's backup rules apply per file, so each store is one file with one policy
 
 | Key | Type | Holds |
 |---|---|---|
-| `selected_habit_id` | string, UUID | The habit last chosen in the switcher or by a tap. A hint: what is shown is derived ([§5](#5-derived-values)). |
+| `selected_habit_id` | string, UUIDv7 | The habit last chosen in the switcher or by a tap. A hint: what is shown is derived ([§5](#5-derived-values)). |
 
 ### `onboarding`: the prompts this device has raised
 
@@ -47,11 +47,11 @@ Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, the cam
 |---|---|---|
 | `device_id` | string, UUIDv7 | This install's identity to the server and in `*_meta`. Minted on first need; survives sign-out, never a reinstall. iOS: a Keychain item, guarded by `install_marker`. |
 | `install_marker` | boolean | iOS only: written beside the Keychain items, in this store's file, which is removed with the app. |
-| `account_id` | string, UUID | The signed-in user. Its presence is what makes this file the user's record ([§8](#8-sync-on-the-device)). |
+| `account_id` | string, UUIDv7 | The signed-in user. Its presence is what makes this file the user's record ([§8](#8-sync-on-the-device)). |
 | `auth_token` | string | The server's bearer token. Android: sealed under a Keystore key. iOS: a Keychain item. |
 | `last_applied_seq` | integer | The server log position this device has applied through. |
 | `setup_step`, `setup_email` | string | Where an unfinished sync setup resumes. |
-| `leased_session_id` | string, UUID | The session this device last held the lease for. |
+| `leased_session_id` | string, UUIDv7 | The session this device last held the lease for. |
 | `last_synced_at` | integer, instant | When a round last succeeded, for the Sync screen. |
 | `last_sync_problem` | string | Why the last round failed; removed by the next success. |
 | `first_run_join` | boolean | First run is waiting for the account's record to arrive. |
@@ -68,10 +68,10 @@ erDiagram
     habits ||--o{ sessions : "habit_id"
     sessions ||--|| session_meta : "session_id"
     habits ||--o{ nudges : "habit_id"
-    nudges ||--o{ nudge_events : "nudge_id"
+    nudges ||--o{ nudge_events : "habit_id, day, step"
 
     habits {
-        TEXT id PK "UUID"
+        TEXT id PK "UUIDv7"
         TEXT name "null: not yet named"
         TEXT status "active | archived"
         TEXT reminder_time "HH:MM, local"
@@ -80,7 +80,7 @@ erDiagram
         INTEGER updated_at
     }
     sessions {
-        TEXT id PK "UUID"
+        TEXT id PK "UUIDv7"
         TEXT habit_id FK
         INTEGER started_at
         INTEGER ended_at "null: open"
@@ -95,14 +95,16 @@ erDiagram
         TEXT end_device_id
     }
     nudges {
-        TEXT id PK "UUIDv5, deterministic"
-        TEXT habit_id FK
-        INTEGER step
+        TEXT habit_id PK "and FK"
+        TEXT day PK "YYYY-MM-DD, local"
+        INTEGER step PK
         INTEGER due_at
     }
     nudge_events {
         TEXT id PK "UUIDv7"
-        TEXT nudge_id FK
+        TEXT habit_id FK "with day, step"
+        TEXT day FK
+        INTEGER step FK
         TEXT type
         INTEGER occurred_at
         TEXT device_id
@@ -123,7 +125,7 @@ erDiagram
 
 | Column | Type | Null | Rules |
 |---|---|---|---|
-| `id` | TEXT | no | Primary key. UUIDv7 for a new habit. |
+| `id` | TEXT | no | Primary key. UUIDv7, minted when the habit is created; a habit from before this schema gets one from the migration ([§10](#10-migration-from-today)). |
 | `name` | TEXT | yes | Null means the habit is owed a name (the seed habit before the naming step). Stored trimmed; at most 16 code points when typed; unique, ignoring case, among active habits. The same comparison is the key that matches a joining device's unused habits to the account's ([§8](#setup-joining-leaving)). |
 | `status` | TEXT | no | `active` or `archived`. Default `active`. |
 | `reminder_time` | TEXT | no | The local time of day the reminder rings, as ISO 8601 `HH:MM`: 24-hour, zero-padded, no seconds, no offset (`18:30`). Written only through `LocalTime`'s ISO format, never a locale formatter, so the digits are always Latin. Zero-padding makes text order time order. Unique among active habits (the scheduling rule; a merge can break it, and the existing clash rule then moves one habit a minute, with `LocalTime` arithmetic). |
@@ -136,7 +138,7 @@ erDiagram
 - **No `user_id`.** The whole file belongs to the account in `device.account_id`, or to nobody before sync; the column would hold one value forever.
 - **No channel id.** Android derives it from `id` for every habit, the channel prefix plus `id` (`nudge_h_<id>`), so when a joining device's unused habit takes an account habit's `id` ([§8](#setup-joining-leaving)), its reminders move to that id's channel and the old id's channel is deleted. It never syncs; iOS has no channels.
 - **Time values are standard text.** SQLite has no time or duration type, so both are TEXT in their ISO 8601 forms; `:shared` parses them for both apps (Foundation has no ISO 8601 duration parser).
-- **What leaves this table:** the integer `id` (the UUID becomes the key), `archived` (becomes `status`), `channel_id`.
+- **What leaves this table:** the integer `id` (a UUIDv7 becomes the key, replacing today's v4 `uuid`), `archived` (becomes `status`), `channel_id`.
 
 ### `sessions`
 
@@ -175,16 +177,17 @@ One row per session, inserted with it and updated with its end, in the same tran
 
 ### `nudges`
 
-One row per reminder ring, as the reminder schedule (the ladder) defines it. Written once, by the dispatcher on Android and by settling the reminder plan on iOS ([§9](#9-platform-differences)), and never updated. Every column is worked out from the habit's settings and the day, so every device's copy of a ring is identical and keeping the first copy loses nothing.
+One row per reminder ring, as the reminder schedule (the ladder) defines it. Written once, by the dispatcher on Android and by settling the reminder plan on iOS ([§9](#9-platform-differences)), and never updated. Every column is worked out from the habit's settings and the day, so every device's copy of a ring is identical and keeping the first copy loses nothing. **The key is the ring itself**, `(habit_id, day, step)`: two devices ringing the same reminder write the same key, so a merge holds one row, not two contradicting ones. No hash and no id stands in for it, so no two rings can collide.
 
 | Column | Type | Null | Rules |
 |---|---|---|---|
-| `id` | TEXT | no | Primary key. **UUIDv5** of the habit's id, the local day and the step. Two devices ringing the same reminder write the same id, so a merge holds one row, not two contradicting ones. |
-| `habit_id` | TEXT | no | References `habits.id`. |
+| `habit_id` | TEXT | no | Primary key with `day` and `step`. References `habits.id`. |
+| `day` | TEXT | no | The local date the ring belongs to, ISO 8601 `YYYY-MM-DD`, in the ringing device's zone. |
 | `step` | INTEGER | no | 0 for the day's first ring, then 1, 2… for each re-ring. |
 | `due_at` | INTEGER | no | Instant the ladder made this ring due. |
 
-- **The local day in the id** is the day in the ringing device's zone when it rang. Two devices in different zones on one account can name the day differently around midnight and so write two rows; that edge is accepted.
+- **`day` is stored, not derived.** It is the date in the ringing device's zone, and that zone is kept nowhere, so it cannot be worked out from `due_at` again; it is part of what the ring is. Two devices in different zones on one account can name the day differently around midnight and so write two rows; that edge is accepted.
+- **A day's rings are read by key**: `WHERE habit_id = ? AND day = ?`, through the primary key.
 - **No kind column.** `Nudge` has one value (`NOT_CHECKED_IN`) today. A second kind adds the column.
 - **No wording here.** What a ring said is a fact about the device that showed it, so it is on that device's `shown` event. Wording is chosen deterministically (`NudgeVoice.word`: the voice from the habit's last session day, the least recently shown title and body over 60 days, ties broken by a seed of the habit's id and the date, one wording per day), so devices that are up to date pick the same words. A device behind on sync can pick different ones, and its `shown` event records what it really displayed.
 
@@ -195,7 +198,7 @@ Append-only: what happened to a nudge.
 | Column | Type | Null | Values and rules |
 |---|---|---|---|
 | `id` | TEXT | no | Primary key, UUIDv7. |
-| `nudge_id` | TEXT | no | References `nudges.id`. |
+| `habit_id`, `day`, `step` | TEXT, TEXT, INTEGER | no | Together, the nudge it happened to: they reference `nudges`' key. |
 | `type` | TEXT | no | `shown` (reached the tray), `refused` (the system refused the post; ends the habit's ladder for the day), `snoozed`, `skipped` (Skip today), `tapped`, `dismissed` (swiped or cleared). |
 | `occurred_at` | INTEGER | no | Instant. |
 | `device_id` | TEXT | yes | The device it happened on. Kept on the event rather than in a meta table: this table is itself a log of what happened where. |
@@ -261,23 +264,27 @@ CREATE TABLE session_meta (
 );
 
 CREATE TABLE nudges (
-  id TEXT NOT NULL PRIMARY KEY,
   habit_id TEXT NOT NULL REFERENCES habits(id) DEFERRABLE INITIALLY DEFERRED,
+  day TEXT NOT NULL,
   step INTEGER NOT NULL,
-  due_at INTEGER NOT NULL
+  due_at INTEGER NOT NULL,
+  PRIMARY KEY (habit_id, day, step)
 );
-CREATE INDEX index_nudges_habit_id_due_at ON nudges (habit_id, due_at);
+CREATE INDEX index_nudges_due_at ON nudges (due_at);
 
 CREATE TABLE nudge_events (
   id TEXT NOT NULL PRIMARY KEY,
-  nudge_id TEXT NOT NULL REFERENCES nudges(id) DEFERRABLE INITIALLY DEFERRED,
+  habit_id TEXT NOT NULL,
+  day TEXT NOT NULL,
+  step INTEGER NOT NULL,
   type TEXT NOT NULL,
   occurred_at INTEGER NOT NULL,
   device_id TEXT,
   title_key TEXT,
-  body_key TEXT
+  body_key TEXT,
+  FOREIGN KEY (habit_id, day, step) REFERENCES nudges (habit_id, day, step) DEFERRABLE INITIALLY DEFERRED
 );
-CREATE INDEX index_nudge_events_nudge_id ON nudge_events (nudge_id);
+CREATE INDEX index_nudge_events_habit_id_day_step ON nudge_events (habit_id, day, step);
 CREATE INDEX index_nudge_events_occurred_at ON nudge_events (occurred_at);
 
 CREATE TABLE outbox (
@@ -320,7 +327,7 @@ Computed in `:shared` where both apps need them; none is stored.
 | The **selection shown** | The open session's habit if one is open; else `settings.selected_habit_id` if that habit is active; else the first active habit in shared order (`created_at`, `id`). |
 | A nudge's **state** | Its latest event. |
 | A habit's **wording history** (the rotation's input) | The keys on its nudges' `shown` events over the last 60 days, from every device. |
-| A habit's **reminder day** (Done, Skipped, Refused, Held, Ringing…) | Today's nudges and events with the habit's sessions, by the rules `NudgeDay` holds today. |
+| A habit's **reminder day** (Done, Skipped, Refused, Held, Ringing…) | The habit's nudges whose `day` is today, their events and the habit's sessions, by the rules `NudgeDay` holds today. |
 | An Android habit's **channel id** | The channel prefix plus `id` (`nudge_h_<id>`), for every habit. |
 
 **Reading by day without a stored day.** A habit's sessions for the local days D1 to D2 are read through the `(habit_id, started_at)` index over a window widened by the largest zone offsets, from D1's start at UTC+14 to the end of D2 at UTC−12, and then kept or dropped by their derived day. The day totals that SQL grouped by `date_key` until now are summed in `:shared` from those rows. A habit's record is small (one row per session), so the read stays cheap.
@@ -335,7 +342,7 @@ Every write is one transaction. While sync is on, it also writes **one outbox en
 | **Check out** | The gate passed. The session is open. | `sessions.ended_at` where still null; `session_meta` end fields (`checked_out`, channel, device) | `sessions`, `session_meta` |
 | **Day boundary** | The open session's midnight has passed. | `ended_at` = its midnight; `end_reason` `day_boundary` | `sessions`, `session_meta` |
 | **Create, edit, archive, restore a habit** | Name and reminder rules (`HabitRules`, the clash rule) | `habits` whole row, `updated_at` = now | `habits` |
-| **Ring a nudge** | Android: the ladder says ring. iOS: a planned ring's time has passed, found when code next runs. | `nudges` insert, ignored if the id exists; `nudge_events` `shown`, or on Android `refused` | `nudges` (when inserted), `nudge_events` |
+| **Ring a nudge** | Android: the ladder says ring. iOS: a planned ring's time has passed, found when code next runs. | `nudges` insert, ignored if the key exists; `nudge_events` `shown`, or on Android `refused` | `nudges` (when inserted), `nudge_events` |
 | **Answer a nudge** | — | `nudge_events` `snoozed`, `skipped`, `tapped` or `dismissed` | `nudge_events` |
 | **Select a habit** | Not locked by an open session of another habit | `settings.selected_habit_id` only | none |
 | **Apply a pulled page** | — | Rows as the merge rules decide ([§8](#8-sync-on-the-device)) | none |
@@ -352,7 +359,7 @@ Side effects (alarms, the service, notification channels, the widget, the remind
 | Habits never deleted | No delete in any DAO; the `habits_no_delete` trigger |
 | Every session has its meta, and they agree | The same transaction, and so the same outbox entry, which the receiving device applies in one transaction |
 | Active habits have unique names and reminder times | `HabitRules` and the clash rule, in code. A merge may break either. The clash rule repairs the time. A joining device's unused habits are folded into the account's by name ([§8](#setup-joining-leaving)); a habit with sessions cannot be, so two active habits with one name can remain, and the user renames or archives one. Not an index, since a unique index would refuse the merge that has to happen first. |
-| Two devices ringing one reminder write one nudge | The deterministic nudge id |
+| Two devices ringing one reminder write one nudge | The nudge's key, `(habit_id, day, step)` |
 | A row is never orphaned | Deferred foreign keys |
 | **Retention** | Nudges older than the wording history (60 days, `NudgeVoice.HISTORY_MS`) and their events are pruned on each device by the hourly worker. A prune writes no outbox entry: every device prunes the same window itself, and the server drops them at compaction ([`platform.md`](platform.md#7-retention)). Pulled rows already past the window are dropped on apply ([§8](#merge-rules-per-table)). |
 
@@ -372,7 +379,7 @@ The server's side is in [`platform.md`](platform.md), the calls in [`api.md`](ap
 |---|---|
 | `habits` | **The later entry in server order wins**, whole row. A pulled habit that also appears in a pending local outbox entry is skipped (the outbox is a handful of entries, so finding it means parsing their payloads): the local entry is pushed later and so wins everywhere. After applying, the clash rule separates reminder times, in shared order (`created_at`, `id`). **The repair writes no outbox entry and leaves `updated_at` alone**: it is a pure function of the merged habits, so every device makes the same one, and a device joining from a snapshot or the log makes it again. |
 | `sessions` with `session_meta` | Merged together per session id, since every entry that holds one holds the other. **Order-free, as `SyncMerge` does today**, because a close's meaning outranks its arrival. Start fields are fixed by the first copy. A closed copy beats an open one. Two closes: a `checked_out` close beats `day_boundary`, which beats `handover`; then the close made on the device that checked in (it may close offline and so holds the veto); then the earlier end. A losing device rewrites its end and end meta (the restamp). Then, if two sessions are open, the earlier hands over: it closes at the later one's start as `handover`, or at its own midnight as `day_boundary` if that came first. |
-| `nudges` | **The first copy wins**: insert, ignored if the id exists. A row whose `due_at` is already past the retention window is dropped, not inserted. |
+| `nudges` | **The first copy wins**: insert, ignored if the key exists. A row whose `due_at` is already past the retention window is dropped, not inserted. |
 | `nudge_events` | Insert, ignored if the id exists. A row whose `occurred_at` is already past the retention window is dropped, not inserted, and so is one whose nudge is neither on this device nor in the same entry: server order puts a nudge before any event that names it, so a missing nudge is one this device pruned. |
 
 **Why old reminder rows are dropped on apply.** Each device prunes nudges and events past the 60-day window, and the foreign keys hold. A device that was offline longer than that can push an event for a nudge every other device has pruned; inserting it would fail the foreign key and roll back the whole page, so no later entry could ever apply. Dropping rows past the window, which the prune would delete anyway, keeps every page applicable.
@@ -424,12 +431,12 @@ Build the new tables beside the old, copy, drop the old, in one migration:
 
 | Today | Target |
 |---|---|
-| `habits.uuid` | `habits.id` (the integer id goes) |
+| `habits.uuid` (v4) | `habits.id` = a new UUIDv7 per habit, its time taken from `created_at`, so every id in the record is a v7. Rewritten in place, in this migration, everywhere a habit is named: `sessions.habit_id`, `settings.selected_habit_id`, and the `reminder_prefs` lookup below (by the old uuid). Safe because sync never shipped, so no other device or server holds the old ids. The integer id goes. |
 | `habits.archived` | `status`: `archived` when 1, else `active` |
 | `reminder_prefs` minute of day and snooze minutes, keyed by uuid | `reminder_time` as `HH:MM`; `snooze_duration` as an ISO 8601 duration written by `toIsoString()` (30 minutes is `PT30M`, 60 is `PT1H`); defaults where unset |
 | `habits.created_at` | `created_at`; `updated_at` = `created_at` |
 | `habits.channel_id` | dropped; every habit's channel is derived from its id. The seed habit's `nudge_channel` is retired ([below](#the-other-stores)) |
-| `sessions` (a v2 row has no uuid) | `sessions.id` = a new UUIDv7 per row, its time taken from `started_at` so ids sort by start; `habit_id` = the habit's uuid |
+| `sessions` (a v2 row has no uuid) | `sessions.id` = a new UUIDv7 per row, its time taken from `started_at` so ids sort by start; `habit_id` = the habit's new id |
 | `stopped_at` | `ended_at` |
 | `duration`, `date_key` | dropped (derived) |
 | `session_zone_prefs` (the open session only) | `time_zone` of the open session |
@@ -438,13 +445,13 @@ Build the new tables beside the old, copy, drop the old, in one migration:
 | `closed_by` `day_boundary` | `end_reason` `day_boundary`, `end_channel` null |
 | `closed_by` null on a closed row (before the column) | `end_reason` `checked_out`, `end_channel` null |
 | (nothing) | `start_channel`, `start_device_id`, `end_device_id` null |
-| `app_state.selected_habit_id` | `settings.selected_habit_id` (by uuid); the table is dropped |
+| `app_state.selected_habit_id` | `settings.selected_habit_id`, the habit's new id; the table is dropped |
 
 ### The other stores
 
 - **`nudges.db`** is not migrated: deleted, the way `engagement.db` was retired. It is scheduler state; the cost is that today's ladder restarts once and the wording rotation starts fresh.
 - **`sync.db`** exists on no user's device; deleted.
-- **The `nudge_channel` notification channel is retired.** Today the seed habit keeps the channel from before habits existed. After the migration commits, a one-time step deletes it, and the seed habit's reminders move to `nudge_h_<id>` like every other habit's. The id joins the retired channel ids and is never reused, since a deleted channel is tombstoned and a reused id would inherit its settings. **Lossy, accepted**: whatever a user set on the old channel (sound, importance, or turning it off) does not carry over, so a user who had silenced the seed habit's reminders hears them again until they mute the new channel. Fewer than five installs ran a build with that channel.
+- **Every habit reminder channel is retired.** Today the seed habit keeps `nudge_channel`, the channel from before habits existed, and every other habit has `nudge_h_<uuid>` under its v4 uuid. New ids mean new channels, so after the migration commits, a one-time step deletes them all, and every habit's reminders move to `nudge_h_<id>` under its new id. The old ids join the retired channel ids and are never reused, since a deleted channel is tombstoned and a reused id would inherit its settings. **Lossy, accepted**: whatever a user set on an old channel (sound, importance, or turning it off) does not carry over, so a user who had silenced a habit's reminders hears them again until they mute its new channel. Fewer than five installs ran a build with those channels.
 - **SharedPreferences** move to DataStore: `prompt_prefs` → `onboarding`, `checkin_timer_prefs` → `device`, `reminder_prefs` → `habits`, `session_zone_prefs` → `sessions.time_zone`. Each old file is deleted after its copy commits.
 - **`data_extraction_rules.xml` and `backup_rules.xml`** are rewritten for the new files, and `ShippedBackupRulesTest` with them. `onboarding` is excluded from device transfer as well as cloud backup, where `prompt_prefs` was excluded from cloud backup alone.
 
@@ -464,7 +471,8 @@ No gate catches a broken migration. Install the build `main` ships, seed it (hab
 | Except the logs, named for the container | `outbox` here, `oplog` on the server |
 | Meta: `<entity>_meta`, one row per row | `session_meta` |
 | Append-only: `<entity>_events` | `nudge_events` |
-| Primary key `id`, lowercase UUID text | UUIDv7 when new; UUIDv5 when it must be deterministic (`nudges`) |
+| Primary key `id`, a lowercase UUIDv7 as text, minted by whoever creates the row | every table but `nudges`, whose key is the ring itself, `(habit_id, day, step)` |
+| Local dates: ISO 8601 `YYYY-MM-DD` text, named `day` | `nudges.day` |
 | References `<entity>_id` | `habit_id`, `device_id` |
 | Instants `<verb>_at`, epoch ms UTC | `started_at`, `occurred_at`, never a bare `at` |
 | Times of day and durations are ISO 8601 text, named for what they measure | `reminder_time` (`18:30`), `snooze_duration` (`PT15M`) |
@@ -476,6 +484,6 @@ No gate catches a broken migration. Install the build `main` ships, seed it (hab
 
 1. **Closed sessions' zone at migration.** Every closed session gets the device's current zone, which changes the derived day of a session recorded while travelling. The alternative is to back-solve a zone from the stored `date_key` (pick a zone in which `started_at` falls on that date), which keeps every day but is a guess at the zone itself.
 2. **Deferred foreign keys.** Recommended now that the tables are fresh; the cost is that a bug writing an orphan fails the whole transaction instead of passing quietly.
-3. **Nudge id across zones.** Two devices in different zones around midnight can write two nudges for one ring. Accepted here as rare.
+3. **Nudge key across zones.** Two devices in different zones around midnight can write two nudges for one ring. Accepted here as rare.
 4. **The `nudge` start channel** is new information; it needs the gate to carry where the check-in began.
 5. **The wording seed must match on both platforms.** `NudgeVoice.seedFor` uses `String.hashCode()`. Both apps run it from `:shared`, but Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, and an Android phone and an iPhone on one account now need to agree. A `:shared` test pinning the seed for a known uuid and date, run on both targets, would catch a difference; if one appears, the seed moves to a hash the code defines itself.

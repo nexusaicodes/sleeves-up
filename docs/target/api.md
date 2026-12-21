@@ -9,7 +9,7 @@
 | Base URL | The one every app build names (`SYNC_BASE_URL`); `https` only. |
 | Bodies | JSON, UTF-8. Request and response bodies may be gzip-compressed (`Content-Encoding: gzip`). |
 | Names | `snake_case`, exactly as the tables spell them, so a key is never renamed between the database and the wire. |
-| Ids | Lowercase UUID strings. |
+| Ids | Lowercase UUIDv7 strings ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)). A nudge has none: `habit_id`, `day` and `step` name it. |
 | Instants | Integers, epoch milliseconds UTC. |
 | Authentication | `Authorization: Bearer <token>` on every call but `POST /v2/otp` and `POST /v2/sign-in`. |
 | Client | `X-Client: <platform>/<build>` on every call (`android/2026122101`, `ios/2026122101`), for `update_needed` and for the logs. |
@@ -254,9 +254,10 @@ Every transaction that writes a session writes its meta, so the two always arriv
 
 ```json
 {
-  "nudges": [ { "id": "5b0c…", "habit_id": "0193c4…", "step": 0, "due_at": 1766300400000 } ],
+  "nudges": [ { "habit_id": "0193c4…", "day": "2025-12-21", "step": 0, "due_at": 1766300400000 } ],
   "nudge_events": [
-    { "id": "0193f209-…", "nudge_id": "5b0c…", "type": "shown", "occurred_at": 1766300401000,
+    { "id": "0193f209-…", "habit_id": "0193c4…", "day": "2025-12-21", "step": 0,
+      "type": "shown", "occurred_at": 1766300401000,
       "device_id": "0193f1d2-…", "title_key": "not_checked_in_title_3", "body_key": "not_checked_in_body_7" }
   ]
 }
@@ -265,7 +266,8 @@ Every transaction that writes a session writes its meta, so the two always arriv
 ```json
 {
   "nudge_events": [
-    { "id": "0193f20a-…", "nudge_id": "5b0c…", "type": "snoozed", "occurred_at": 1766300460000,
+    { "id": "0193f20a-…", "habit_id": "0193c4…", "day": "2025-12-21", "step": 0,
+      "type": "snoozed", "occurred_at": 1766300460000,
       "device_id": "0193f1d2-…", "title_key": null, "body_key": null }
   ]
 }

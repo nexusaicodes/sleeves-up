@@ -121,13 +121,13 @@ erDiagram
     }
 ```
 
-`otps` stands apart: a code is asked for by email, before any user exists. The diagram uses PostgreSQL types; the API carries instants as epoch milliseconds ([`api.md`](api.md#conventions)).
+`otps` stands apart: a code is asked for by email, before any user exists. **Every `uuid` is a UUIDv7** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): the server mints the ids of `users`, `otps` and `auth_tokens`; the apps mint device, entry and session ids. The diagram uses PostgreSQL types; the API carries instants as epoch milliseconds ([`api.md`](api.md#conventions)).
 
 ### `users`
 
 | Column | Type | Rules |
 |---|---|---|
-| `id` | uuid | Primary key; the `account_id` the apps store. Apple's `appAccountToken` and Play's `obfuscatedAccountId` carry it, which is why it is a UUID. |
+| `id` | uuid | Primary key, minted by the server at first sign-in; the `account_id` the apps store. Apple's `appAccountToken` and Play's `obfuscatedAccountId` carry it, which is why it is a UUID. |
 | `email` | text | Unique, compared case-insensitively. The only personal data the platform holds. |
 | `last_seq` | bigint | The highest sequence number assigned in this user's log. Incremented in the push's transaction. |
 | `created_at` | timestamptz | First successful sign-in. |
