@@ -46,7 +46,7 @@ erDiagram
     users ||--o{ auth_tokens : holds
     devices ||--o{ auth_tokens : "signed in on"
     devices ||--o| push_tokens : "pinged at"
-    users ||--o{ log_entries : owns
+    users ||--o{ oplog : owns
     users ||--o{ snapshots : owns
     users ||--o| leases : holds
     users ||--o{ purchases : "pays (later)"
@@ -95,7 +95,7 @@ erDiagram
         text environment "production | sandbox"
         timestamptz updated_at
     }
-    log_entries {
+    oplog {
         uuid user_id PK
         bigint seq PK
         uuid entry_id
@@ -196,7 +196,7 @@ Tokens do not expire on a clock: sync cannot be turned off, and a device that ha
 
 Dropped when Apple answers `410 Unregistered`, when both environments refuse it, and when the device is removed.
 
-### `log_entries`
+### `oplog`
 
 One row per entry a device pushed, in the order the server accepted them.
 
@@ -325,7 +325,7 @@ From the device list, a user removes another device: its enrolment becomes `remo
 ## 8. Operations
 
 - **Idempotent by design:** a push is safe to repeat (entry ids), a lease request to repeat (same answer), a sign-out to repeat.
-- **Backups:** the platform database has point-in-time recovery. A restore can move `last_seq` backwards and lose entries devices have already applied and cleared from their outboxes; how devices refill the log then is [open question 7](#open-for-review).
+- **Backups:** the platform database has point-in-time recovery. A restore can move `last_seq` backwards and lose entries devices have already applied and cleared from their outboxes; how devices refill the log then is [open question 6](#open-for-review).
 - **Health:** request rates, error rates by code, push and pull sizes, APNs outcomes, the age of the oldest unconsumed code. No payload is ever sampled.
 - **Schema skew:** the server does not care which record schema an entry carries. A minimum client version, sent by each app, lets it refuse a build too old to read the current log (`update_needed`).
 
@@ -336,5 +336,4 @@ From the device list, a user removes another device: its enrolment becomes `remo
 3. **Account deletion.** Google Play requires an app that creates accounts to offer deletion in the app and on the web. It needs an endpoint, a web page, and a rule for the devices that still hold the record locally.
 4. **Device removal's effect on the removed device.** It keeps its local record and stops syncing. Should it also be told why, or offered to sign in again?
 5. **Code lifetime and limits.** Ten minutes, five guesses, 5 per email and 20 per IP per hour are starting values.
-6. **`log_entries`, not `oplog`.** The review named the table `oplog`; it is `log_entries` here to follow the plural-noun rule every other table follows.
-7. **Recovery after a server restore.** A device that sees `latest_seq` below its own position holds rows the server lost. The simplest repair: it re-sends every row it holds as new entries (the merge rules make duplicates harmless), and the server asks for a fresh snapshot.
+6. **Recovery after a server restore.** A device that sees `latest_seq` below its own position holds rows the server lost. The simplest repair: it re-sends every row it holds as new entries (the merge rules make duplicates harmless), and the server asks for a fresh snapshot.

@@ -162,7 +162,7 @@ Enrolled devices only, the calling one marked `current`.
 
 Entries with `seq > after`, oldest first; `limit` defaults to 500 and is capped there. `more` is set when the page stopped short of `latest_seq`. A device applies each page in one transaction and moves its `last_applied_seq` with it. Refusals: `not_entitled`, `cursor_expired`.
 
-A device whose `last_applied_seq` exceeds `latest_seq` is looking at a server restored from a backup; the repair is [`platform.md`](platform.md#open-for-review)'s open question 7.
+A device whose `last_applied_seq` exceeds `latest_seq` is looking at a server restored from a backup; the repair is [`platform.md`](platform.md#open-for-review)'s open question 6.
 
 ### Snapshots
 

@@ -28,7 +28,7 @@ Each was settled in the review; the pages apply them and do not reopen them.
 
 Applied on every page; the [app page](app-data.md#naming) restates them with examples.
 
-- Tables are plural `snake_case` nouns. A meta table is `<entity>_meta`; an append-only table is `<entity>_events`.
+- Tables are plural `snake_case` nouns for their rows, except the two logs, `outbox` (device) and `oplog` (server), which are named for the container: the outbox drains into the oplog. A meta table is `<entity>_meta`; an append-only table is `<entity>_events`.
 - The primary key is `id`, a lowercase UUID as text. New ids are UUIDv7; ids that exist today keep their v4 value.
 - A reference is `<entity>_id`. An instant is `<verb>_at`, epoch milliseconds UTC. A time of day or a duration is ISO 8601 text, named for what it measures (`reminder_time` `18:30`, `snooze_duration` `PT15M`).
 - Enums are lowercase `snake_case` text, frozen once shipped. A status enum replaces a boolean.
@@ -37,4 +37,3 @@ Applied on every page; the [app page](app-data.md#naming) restates them with exa
 ## Where the pages depart from the review's names
 
 - **`outbox.entity`** rather than `table_name`: a `session` entry carries a session and its meta together, so an entry names an entity, not a table.
-- **`log_entries`** rather than `oplog` on the server: a plural noun, like every other table.

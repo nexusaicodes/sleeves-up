@@ -451,6 +451,7 @@ No gate catches a broken migration. Install the build `main` ships, seed it (hab
 | Rule | Example |
 |---|---|
 | Tables: plural `snake_case` nouns | `habits`, `sessions`, `nudges` |
+| Except the logs, named for the container | `outbox` here, `oplog` on the server |
 | Meta: `<entity>_meta`, one row per row | `session_meta` |
 | Append-only: `<entity>_events` | `nudge_events` |
 | Primary key `id`, lowercase UUID text | UUIDv7 when new; UUIDv5 when it must be deterministic (`nudges`) |
