@@ -6,8 +6,8 @@
 
 1. **Three core entities: habits, sessions, nudges.** Everything a screen, widget, notification or CSV shows is derived from them.
 2. **Nothing derived is stored.** A session's duration, a session's day, a day's total, the days counted, a nudge's state and the selection shown are computed when read ([§5](#5-derived-values)).
-3. **Identity is a UUID, the same on every device.** There is no local row number. Anything that names a row, from another table, another store or another device, names its `id`.
-4. **Meta is first-class but kept apart.** How and where something happened (channel, device, reason) lives in `*_meta` tables. Meta is written in the same transaction as its core row, and a failed meta write fails the whole write, so the two never disagree. Core tables carry nothing the sync algorithm needs, so replacing that algorithm never touches them.
+3. **Identity is a UUID, the same on every device.** There is no local row number. Anything that names a row, from another table, another store or another device, names its `id`. An `id` never changes, with one exception: a joining device's unused seed habit takes the account's habit id ([§8](#setup-joining-leaving)).
+4. **Meta is first-class but kept apart.** How and where something happened (channel, device, reason) lives in `*_meta` tables, so the core tables hold no field that exists for sync's sake, and replacing the sync algorithm never changes their shape. Meta is written in the same transaction as its core row, and a failed meta write fails the whole write, so the two never disagree.
 5. **The record is one database file.** Every synced table, and the outbox that carries their changes, commit together. Cross-file transactions do not exist in Room or GRDB, so the outbox pattern needs one file.
 6. **Local-only state is key-value**, split into stores by who may receive them in a backup ([§3](#3-local-key-value-stores)).
 7. **Both apps have the same schema**, table for table and column for column. Android is the reference; a parity test holds iOS to Android's exported schema, as `RecordSchemaParityTests` does today.
@@ -24,7 +24,7 @@
 | **Reminder plan** (iOS only) | — | GRDB, a file excluded from backup | the notification requests planned ahead (`planned`, the plan's cut) | no | never |
 
 - **File names do not change.** Renaming a database moves nothing on disk, so Android keeps `_app` and iOS keeps `record.sqlite`. "The record database" is the name everywhere else.
-- **Today's `nudges.db` and `sync.db` disappear** (Android); so do `nudges.sqlite`'s synced tables and `sync.sqlite` (iOS). Nudges are now part of the record; sync's shadow copy is replaced by the outbox and the server's log.
+- **Today's `nudges.db` and `sync.db` disappear** (Android). On iOS, `sync.sqlite` disappears, and `nudges.sqlite`'s `shown` and `responses` tables give way to the record's `nudges` and `nudge_events`; its `planned` table and the plan's cut move to the reminder plan file. Nudges are now part of the record; sync's shadow copy is replaced by the outbox and the server's `oplog`.
 - **iOS's plan is not the record.** iOS schedules a habit's reminder rings ahead as notification requests; which requests are pending is this device's scheduling state, and only what was shown or answered syncs.
 
 ## 3. Local key-value stores
@@ -220,7 +220,8 @@ The local changes not yet acknowledged by the server, written in the same transa
 - **Rows are whole, never diffs.** Two entries for one row each carry its full state at their moment.
 - **A receiving device applies an entry in one transaction**, so it replays exactly what the sending device committed: a session never arrives without its meta, a nudge never without its `shown` event.
 - Read oldest first (UUIDv7 sorts by time); deleted when the server confirms the entry.
-- **Written only while sync is on.** Before setup the record has no outbox entries; setup's first push sends a snapshot instead ([§8](#8-sync-on-the-device)).
+- **Written only while sync is on.** Before setup the record has no outbox entries. Setup sends the record as a snapshot when the account has none, or as outbox entries when it does ([§8](#setup-joining-leaving)).
+- **An entry's payload is at most 160 KiB** ([`api.md`](api.md#limits)). An ordinary transaction is far smaller; only setup's push of a whole record is split across entries.
 - Applying a change pulled from the server writes no outbox entry.
 
 ### Schema as SQL
@@ -351,7 +352,7 @@ Side effects (alarms, the service, notification channels, the widget, the remind
 | Active habits have unique names and reminder times | `HabitRules` and the clash rule, in code: a merge may break either for a moment, and the clash rule repairs the time. Not an index, since a unique index would refuse the merge that has to happen first. |
 | Two devices ringing one reminder write one nudge | The deterministic nudge id |
 | A row is never orphaned | Deferred foreign keys |
-| **Retention** | Nudges older than the wording history (60 days, `NudgeVoice.HISTORY_MS`) and their events are pruned on each device by the hourly worker. A prune writes no outbox entry: every device prunes the same window itself, and the server drops them at compaction ([`platform.md`](platform.md#7-retention)). |
+| **Retention** | Nudges older than the wording history (60 days, `NudgeVoice.HISTORY_MS`) and their events are pruned on each device by the hourly worker. A prune writes no outbox entry: every device prunes the same window itself, and the server drops them at compaction ([`platform.md`](platform.md#7-retention)). Pulled rows already past the window are dropped on apply ([§8](#merge-rules-per-table)). |
 
 ## 8. Sync on the device
 
@@ -367,10 +368,12 @@ The server's side is in [`platform.md`](platform.md), the calls in [`api.md`](ap
 
 | Table | Rule |
 |---|---|
-| `habits` | **The later entry in server order wins**, whole row. A pulled habit that also appears in a pending local outbox entry is skipped (the outbox is a handful of entries, so finding it means parsing their payloads): the local entry is pushed later and so wins everywhere. After applying, the clash rule separates reminder times, in shared order. |
+| `habits` | **The later entry in server order wins**, whole row. A pulled habit that also appears in a pending local outbox entry is skipped (the outbox is a handful of entries, so finding it means parsing their payloads): the local entry is pushed later and so wins everywhere. After applying, the clash rule separates reminder times, in shared order (`created_at`, `id`). **The repair writes no outbox entry and leaves `updated_at` alone**: it is a pure function of the merged habits, so every device makes the same one, and a device joining from a snapshot or the log makes it again. |
 | `sessions` with `session_meta` | Merged together per session id, since every entry that holds one holds the other. **Order-free, as `SyncMerge` does today**, because a close's meaning outranks its arrival. Start fields are fixed by the first copy. A closed copy beats an open one. Two closes: a `checked_out` close beats `day_boundary`, which beats `handover`; then the close made on the device that checked in (it may close offline and so holds the veto); then the earlier end. A losing device rewrites its end and end meta (the restamp). Then, if two sessions are open, the earlier hands over: it closes at the later one's start as `handover`, or at its own midnight as `day_boundary` if that came first. |
-| `nudges` | **The first copy wins**: insert, ignored if the id exists. |
-| `nudge_events` | Insert, ignored if the id exists. |
+| `nudges` | **The first copy wins**: insert, ignored if the id exists. A row whose `due_at` is already past the retention window is dropped, not inserted. |
+| `nudge_events` | Insert, ignored if the id exists. A row whose `occurred_at` is already past the retention window is dropped, not inserted, and so is one whose nudge is neither on this device nor in the same entry: server order puts a nudge before any event that names it, so a missing nudge is one this device pruned. |
+
+**Why old reminder rows are dropped on apply.** Each device prunes nudges and events past the 60-day window, and the foreign keys hold. A device that was offline longer than that can push an event for a nudge every other device has pruned; inserting it would fail the foreign key and roll back the whole page, so no later entry could ever apply. Dropping rows past the window, which the prune would delete anyway, keeps every page applicable.
 
 The session rule reads `session_meta` (`end_reason`, the devices). Meta commits in its core row's transaction and so travels in the same entry: a merge never sees a session without its meta.
 
@@ -380,7 +383,8 @@ With sync on, a check-in first asks the server for the lease on the new session 
 
 ### Setup, joining, leaving
 
-- **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then upload the record as a snapshot ([`api.md`](api.md#snapshots)) if the account has none, or, if it does, apply the account's snapshot and log first and then push this record, by writing its rows into outbox entries split to stay within the entry size limit (the merge rules make rows the account already has harmless). A joining device's unused seed habit takes the account's identity instead of adding a second unnamed habit (today's `SyncJoin`).
+- **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then upload the record as a snapshot ([`api.md`](api.md#snapshots)) if the account has none, or, if it does, apply the account's snapshot and log first and then push this record, by writing its rows into outbox entries split to stay within the 160 KiB entry limit ([`api.md`](api.md#limits)); the merge rules make rows the account already has harmless.
+- **A joining device's unused seed habit takes the account's habit** instead of adding a second unnamed habit (today's `SyncJoin`). "Unused" means it has no sessions. This is the one place an `id` changes (principle 3). In one transaction, the seed's nudges and their events are deleted first, since they are this device's reminder history for a habit about to become another one, and then the seed row takes the account habit's `id` and fields. With no sessions and no nudges pointing at the old id, the foreign keys hold.
 - **No rows change at sign-in.** The record belongs to the account because `device.account_id` says so; nothing is stamped on the rows.
 - **A new device** with no record applies the latest snapshot, then the log after it. It never needs another device to be alive.
 - **Schema skew.** An entry whose `schema_version` is newer than this build stops the apply before it, keeps `last_applied_seq` short of it, and tells the user to update. Older entries are read through the migrations' mapping.
@@ -414,7 +418,7 @@ Build the new tables beside the old, copy, drop the old, in one migration:
 |---|---|
 | `habits.uuid` | `habits.id` (the integer id goes) |
 | `habits.archived` | `status`: `archived` when 1, else `active` |
-| `reminder_prefs` minute of day and snooze minutes, keyed by uuid | `reminder_time` as `HH:MM`, `snooze_duration` as `PT…M` written by `toIsoString()` (defaults where unset) |
+| `reminder_prefs` minute of day and snooze minutes, keyed by uuid | `reminder_time` as `HH:MM`; `snooze_duration` as an ISO 8601 duration written by `toIsoString()` (30 minutes is `PT30M`, 60 is `PT1H`); defaults where unset |
 | `habits.created_at` | `created_at`; `updated_at` = `created_at` |
 | `habits.channel_id` | dropped; the seed's value goes to `settings.seed_channel_id` |
 | `sessions` (a v2 row has no uuid) | `sessions.id` = a new UUIDv7 per row, its time taken from `started_at` so ids sort by start; `habit_id` = the habit's uuid |
@@ -437,7 +441,7 @@ Build the new tables beside the old, copy, drop the old, in one migration:
 
 ### iOS
 
-The same steps as a `DatabaseMigrator` migration on `record.sqlite`, then `nudges.sqlite`'s synced tables and `sync.sqlite` removed; `planned` and the plan's cut move to the reminder plan file.
+The same steps as a `DatabaseMigrator` migration on `record.sqlite`. Then `nudges.sqlite`'s `shown` and `responses` are deleted, not migrated, for the reason `nudges.db` is; its `planned` table and the plan's cut move to the reminder plan file; and `sync.sqlite`, on no user's device, is deleted.
 
 ### Proving it
 
