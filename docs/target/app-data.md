@@ -46,10 +46,10 @@ Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, the cam
 | Key | Type | Holds |
 |---|---|---|
 | `device_id` | string, UUIDv7 | This install's identity to the server and in `*_meta`. Minted at first launch; survives sign-out, never a reinstall. Not a secret, so kept in this store's file on both platforms, never in the Keychain: the file is removed with the app. |
-| `account_id` | string, UUIDv7 | The signed-in user. Its presence is what makes this file the user's record ([§8](#8-sync-on-the-device)). |
+| `account_id` | string, UUIDv7 | The signed-in user, stored at sign-in: the purchase carries it (Play's `obfuscatedAccountId`, Apple's `appAccountToken`). This file is that user's record once setup completes ([§8](#setup-joining-leaving)). |
 | `auth_token` | string | The server's bearer token. Android: sealed under a Keystore key. iOS: a Keychain item. |
-| `last_applied_seq` | integer | The server log position this device has applied through. |
-| `setup_step`, `setup_email` | string | Where an unfinished sync setup resumes. |
+| `last_applied_seq` | integer | The server log position this device has applied through. First written as setup completes, so its presence is what says sync is on. |
+| `pending_otp_email` | string | The address a sign-in code was last sent to, so the code step survives the app being closed while the user reads their mail. Removed at sign-in and when setup is cancelled. Every other step of an unfinished setup is worked out, not stored ([§8](#setup-joining-leaving)). |
 | `leased_session_id` | string, UUIDv7 | The session this device last held the lease for. |
 | `last_synced_at` | integer, instant | When a round last succeeded, for the Sync screen. |
 | `last_sync_problem` | string | Why the last round failed; removed by the next success. |
@@ -134,7 +134,7 @@ erDiagram
 
 - **Never deleted.** Archiving is the only removal. A trigger refuses a `DELETE`.
 - **An edit writes the whole row.** The Edit dialog holds every field, so there is no partial update to merge.
-- **No `user_id`.** The whole file belongs to the account in `device.account_id`, or to nobody before sync; the column would hold one value forever.
+- **No `user_id`.** The whole file belongs to the account in `device.account_id` once setup completes, or to nobody before; the column would hold one value forever.
 - **No channel id.** Android derives it from `id` for every habit, the channel prefix plus `id` (`nudge_h_<id>`), so when a joining device's unused habit takes an account habit's `id` ([§8](#setup-joining-leaving)), its reminders move to that id's channel and the old id's channel is deleted. It never syncs; iOS has no channels.
 - **Time values are standard text.** SQLite has no time or duration type, so both are TEXT in their ISO 8601 forms; `:shared` parses them for both apps (Foundation has no ISO 8601 duration parser).
 - **What leaves this table:** the integer `id` (a UUIDv7 becomes the key, replacing today's v4 `uuid`), `archived` (becomes `status`), `channel_id`.
@@ -391,14 +391,26 @@ With sync on, a check-in first asks the server for the lease on the new session 
 
 ### Setup, joining, leaving
 
-- **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then upload the record as a snapshot ([`api.md`](api.md#snapshots)) if the account has none, or, if it does, apply the account's snapshot and log first and then push this record, by writing its rows into outbox entries split to stay within the 160 KiB entry limit ([`api.md`](api.md#limits)). Sessions and nudges go in whole: their merge rules make copies the account already has harmless. **Habits go only if the account does not hold their `id`**, so an adopted habit is never pushed back: habits are whole-row last-writer-wins, and a copy pushed after another device's edit would undo that edit.
+- **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then upload the record as a snapshot ([`api.md`](api.md#snapshots)) if the account has none, or, if it does, apply the account's snapshot and log first and then push this record, by writing its rows into outbox entries split to stay within the 160 KiB entry limit ([`api.md`](api.md#limits)). Sessions and nudges go in whole: their merge rules make copies the account already has harmless. **Habits go only if the account does not hold their `id`**, so an adopted habit is never pushed back: habits are whole-row last-writer-wins, and a copy pushed after another device's edit would undo that edit. **Setup completes when `last_applied_seq` is first written**: after applying the account's record, or as the seq the uploaded snapshot covers.
+- **An unfinished setup resumes at a step worked out from facts**, never a stored step that could disagree with them. Cancel discards it all: `pending_otp_email` and the token are removed, and the device is signed out.
+
+  | What the device holds | Step |
+  |---|---|
+  | No token, no `pending_otp_email` | Email |
+  | No token, `pending_otp_email` | Code, showing that address |
+  | A token; the server says not entitled (`GET /v2/entitlement`) | Purchase |
+  | A token, entitled; the account holds a record (a snapshot or any log entry) | Merge preview, until confirmed |
+  | A token, entitled; the account holds none | Finishes by itself: uploads the snapshot |
+  | `last_applied_seq` | Done: sync is on |
+
+  A purchase settled in the background (`PurchaseSettler` today) needs no step to catch up: the next resume reads "entitled".
 - **A joining device's unused habits take the account's habits** instead of joining as duplicates (today's `SyncJoin` does this for the seed habit alone). "Unused" means an active habit with no sessions. After the account's snapshot and log are applied, and before this device pushes anything, each unused habit is matched in this order:
   1. **Named, and an active account habit has the same name** (trimmed, ignoring case, as the name rule compares): it takes that habit's `id` and every field (the oldest in shared order, should the account hold two of that name). The account's row wins because it is the record other devices already hold.
   2. **Unnamed** (the seed habit, owed a name because first run's join comes before the naming step): it takes the account's oldest active habit, in shared order (`created_at`, `id`), that this device does not hold and no other local habit has taken.
   3. **Otherwise** it joins the account as its own habit.
 
   A habit with sessions is never matched: its sessions name its `id`, and a session's `habit_id` never changes. This is the one place an `id` changes (principle 3). All matches commit in one transaction: for each matched habit, its nudges and their events are deleted first, since they are this device's reminder history for a habit about to become another one, and then the row takes the account habit's `id` and fields. With no sessions and no nudges pointing at an old id, the foreign keys hold. After the commit, a `settings.selected_habit_id` naming an old id is rewritten to the new one (if the app stops first, the selection falls back as [§5](#5-derived-values) derives it), and Android deletes the old ids' channels.
-- **No rows change at sign-in.** The record belongs to the account because `device.account_id` says so; nothing is stamped on the rows.
+- **No rows change at sign-in.** The record belongs to the account because the `device` store says so (`account_id`, once setup completes); nothing is stamped on the rows.
 - **A new device** with no record applies the latest snapshot, then the log after it. It never needs another device to be alive.
 - **Schema skew.** An entry whose `schema_version` is newer than this build stops the apply before it, keeps `last_applied_seq` short of it, and tells the user to update. Older entries are read through the migrations' mapping.
 - **Sync cannot be turned off** once set up, as today. If switching accounts on one install is ever allowed, the record is wiped or kept in one file per account; owner columns are never added to rows.
