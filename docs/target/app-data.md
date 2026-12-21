@@ -20,7 +20,7 @@
 | **Record database** | Room, file `_app` | GRDB, file `record.sqlite` in the app group container (the widget reads it read-only) | `habits`, `sessions`, `session_meta`, `nudges`, `nudge_events`, `outbox` | yes, all but `outbox` | yes |
 | **`settings`** | DataStore | UserDefaults suite in the app group | the stored selection | no | yes |
 | **`onboarding`** | DataStore | UserDefaults suite, excluded from backup | one-time prompts already raised | no | never ([§3](#onboarding-the-prompts-this-device-has-raised)) |
-| **`device`** | DataStore + Android Keystore | Keychain (`ThisDeviceOnly`) + a store excluded from backup | this install's identity, the account, sync's bookkeeping, the timer notification's state | no | never |
+| **`device`** | DataStore + Android Keystore | A store excluded from backup + the Keychain (`ThisDeviceOnly`) for `auth_token` | this install's identity, the account, sync's bookkeeping, the timer notification's state | no | never |
 | **Reminder plan** (iOS only) | — | GRDB, a file excluded from backup | the notification requests planned ahead (`planned`, the plan's cut) | no | never |
 
 - **File names do not change.** Renaming a database moves nothing on disk, so Android keeps `_app` and iOS keeps `record.sqlite`. "The record database" is the name everywhere else.
@@ -45,8 +45,7 @@ Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, the cam
 
 | Key | Type | Holds |
 |---|---|---|
-| `device_id` | string, UUIDv7 | This install's identity to the server and in `*_meta`. Minted on first need; survives sign-out, never a reinstall. iOS: a Keychain item, guarded by `install_marker`. |
-| `install_marker` | boolean | iOS only: written beside the Keychain items, in this store's file, which is removed with the app. |
+| `device_id` | string, UUIDv7 | This install's identity to the server and in `*_meta`. Minted at first launch; survives sign-out, never a reinstall. Not a secret, so kept in this store's file on both platforms, never in the Keychain: the file is removed with the app. |
 | `account_id` | string, UUIDv7 | The signed-in user. Its presence is what makes this file the user's record ([§8](#8-sync-on-the-device)). |
 | `auth_token` | string | The server's bearer token. Android: sealed under a Keystore key. iOS: a Keychain item. |
 | `last_applied_seq` | integer | The server log position this device has applied through. |
@@ -59,7 +58,7 @@ Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, the cam
 
 `device_id` and `auth_token` must never be copied: two installs holding one device id would look like one device to every other device's merge.
 
-**A reinstall is a new device, on iOS too.** Keychain items outlive the app's deletion, so a reinstalled iPhone would find its old `device_id` and `auth_token`. It would then skip, as its own, the log entries its previous install wrote after the latest snapshot, and never apply those rows ([§8](#a-round)). So at launch, when `install_marker` is missing, the app deletes both Keychain items before anything reads them, writes the marker, and mints a fresh id on first need. An erase-and-restore onto the same iPhone takes the same path, since this store is excluded from backup. Verify the Keychain's survival on a device before building on it.
+**A reinstall is a new device, on iOS too.** `device_id` goes with the app's files, so a reinstall mints a new one on both platforms. The token needs one step more on iOS: Keychain items outlive the app's deletion, so a reinstalled iPhone could find its previous install's `auth_token` and come back signed in on an empty record. So at launch, a `device` store without `device_id` is a fresh install: the app removes any Keychain token before anything reads it, then mints the id, as today's `SyncStore` does. An erase-and-restore onto the same iPhone takes the same path, since this store is excluded from backup. Android needs no such step: the token's Keystore key is deleted with the app, so leftover sealed bytes could never be opened. Verify the Keychain's survival on a device before building on it.
 
 ## 4. The record schema
 
@@ -414,8 +413,8 @@ The `settings`, `onboarding` and `device` stores; the outbox itself; Android's c
 |---|---|---|
 | Record database | Room (KSP), entities and DAOs; schema exported to `android/schemas/` | GRDB `DatabaseQueue` with a `DatabaseMigrator`; same tables, held to Android's schema by the parity test |
 | Where the record lives | App data | App group container, so the widget and the Live Activity read it (read-only) |
-| Key-value stores | DataStore Preferences, one file per store | UserDefaults suites, one per store; the Keychain for `device_id` and `auth_token` |
-| Secrets | `auth_token` sealed under an Android Keystore key | Keychain items, `ThisDeviceOnly`, so they never reach another device; discarded by a reinstall (`install_marker`, [§3](#device-never-leaves-this-install)) |
+| Key-value stores | DataStore Preferences, one file per store | UserDefaults suites, one per store; the Keychain for `auth_token` |
+| Secrets | `auth_token` sealed under an Android Keystore key | `auth_token` a Keychain item, `ThisDeviceOnly`, so it never reaches another device; a token left by a previous install is removed at launch ([§3](#device-never-leaves-this-install)) |
 | Backup | `data_extraction_rules.xml`: the record and `settings` travel; `onboarding` and `device` never, in cloud backup or device transfer | The record and `settings` travel; `onboarding`, `device` and the reminder plan are excluded (`isExcludedFromBackup`) |
 | Notification channels | Derived per habit; never stored in the record | None |
 | Reminder rings | Posted as they come by one checkpoint alarm; Android syncs before each ring decides | Planned ahead as notification requests (the reminder plan); the server's silent push prompts a sync |

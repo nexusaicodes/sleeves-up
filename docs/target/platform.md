@@ -136,7 +136,7 @@ erDiagram
 
 | Column | Type | Rules |
 |---|---|---|
-| `id` | uuid | Primary key. Minted by the app (`device.device_id`), one per install: a reinstall is a new device, on iOS too, where the app discards the Keychain's copy left by a previous install ([`app-data.md`](app-data.md#device-never-leaves-this-install)). Never a hardware identifier. |
+| `id` | uuid | Primary key. Minted by the app (`device.device_id`), one per install: a reinstall is a new device, on iOS too, where the app also removes a sign-in token the Keychain kept from a previous install ([`app-data.md`](app-data.md#device-never-leaves-this-install)). Never a hardware identifier. |
 | `platform` | text | `android` or `ios`. |
 | `model` | text | As the system reports it (`Build.MODEL`, `UIDevice.model`), never a name the user gave the device. |
 | `created_at` | timestamptz | First sign-in from this install. |
