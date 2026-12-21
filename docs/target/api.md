@@ -8,12 +8,12 @@
 |---|---|
 | Base URL | The one every app build names (`SYNC_BASE_URL`); `https` only. |
 | Bodies | JSON, UTF-8. Request and response bodies may be gzip-compressed (`Content-Encoding: gzip`). |
-| Names | `camelCase` on the wire, the same words as the tables' `snake_case`. |
+| Names | `snake_case`, exactly as the tables spell them, so a key is never renamed between the database and the wire. |
 | Ids | Lowercase UUID strings. |
 | Instants | Integers, epoch milliseconds UTC. |
 | Authentication | `Authorization: Bearer <token>` on every call but `POST /v2/otp` and `POST /v2/sign-in`. |
 | Client | `X-Client: <platform>/<build>` on every call (`android/2026122101`, `ios/2026122101`), for `update_needed` and for the logs. |
-| Activity | Every authenticated call stamps its device's `lastActiveAt`, at most once every five minutes. |
+| Activity | Every authenticated call stamps its device's `last_active_at`, at most once every five minutes. |
 | Success | `200` with a body, `202` or `204` without one. |
 | Refusal | `4xx` with `{"error": "<code>"}` ([Errors](#errors)). |
 | Unreachable | `5xx` or any network failure. The client retries later and says which: no network, no answer in time, a server failure. |
@@ -42,14 +42,14 @@
 | `POST /v2/sign-in` | — | — | Exchange the code for a token; create the user, enrol the device |
 | `POST /v2/sign-out` | yes | — | Revoke this token (an unfinished setup only) |
 | `GET /v2/devices` | yes | — | The user's enrolled devices |
-| `DELETE /v2/devices/{deviceId}` | yes | — | Remove another device |
+| `DELETE /v2/devices/{device_id}` | yes | — | Remove another device |
 | `PUT /v2/devices/current/push-token` | yes | — | Where to ping this iPhone |
 | `POST /v2/log` | yes | yes | Push entries |
 | `GET /v2/log` | yes | yes | Pull entries |
 | `GET /v2/snapshot` | yes | yes | The latest snapshot |
 | `PUT /v2/snapshot` | yes | yes | Upload a snapshot |
 | `PUT /v2/lease` | yes | yes | Ask for the open session's lease |
-| `DELETE /v2/lease/{sessionId}` | yes | yes | Release it |
+| `DELETE /v2/lease/{session_id}` | yes | yes | Release it |
 | `GET /v2/entitlement` | yes | — | Whether the user is entitled (Restore purchase) |
 | `POST /v2/purchases` | yes | — | Register a store purchase (designed with purchases) |
 
@@ -76,14 +76,14 @@
 ```json
 {
   "token": "…",
-  "userId": "7c1e…",
+  "user_id": "7c1e…",
   "entitled": true,
-  "hasRecord": true,
-  "latestSeq": 1842
+  "has_record": true,
+  "latest_seq": 1842
 }
 ```
 
-One transaction: consume the code, create the user on first use, record the device, enrol it (removing its enrolment with any other user), issue a token. `hasRecord` is true once the user's log or snapshots hold anything; a device with a record of its own then applies the account's first and pushes after ([`app-data.md`](app-data.md#setup-joining-leaving)). Refusals: `bad_code`, `code_expired`, `rate_limited`.
+One transaction: consume the code, create the user on first use, record the device, enrol it (removing its enrolment with any other user), issue a token. `has_record` is true once the user's log or snapshots hold anything; a device with a record of its own then applies the account's first and pushes after ([`app-data.md`](app-data.md#setup-joining-leaving)). Refusals: `bad_code`, `code_expired`, `rate_limited`.
 
 #### `POST /v2/sign-out`
 
@@ -97,16 +97,16 @@ One transaction: consume the code, create the user on first use, record the devi
 {
   "devices": [
     { "id": "0193f1d2-…", "platform": "android", "model": "Pixel 9",
-      "enrolledAt": 1766300000000, "lastActiveAt": 1766310000000, "current": true },
+      "enrolled_at": 1766300000000, "last_active_at": 1766310000000, "current": true },
     { "id": "0193a0b4-…", "platform": "ios", "model": "iPhone",
-      "enrolledAt": 1766000000000, "lastActiveAt": 1766309000000, "current": false }
+      "enrolled_at": 1766000000000, "last_active_at": 1766309000000, "current": false }
   ]
 }
 ```
 
 Enrolled devices only, the calling one marked `current`.
 
-#### `DELETE /v2/devices/{deviceId}`
+#### `DELETE /v2/devices/{device_id}`
 
 `204`. Removes another device: its enrolment becomes `removed`, its tokens are revoked, its push token dropped. Its next call gets `signed_out`. Refusals: `not_found`; `bad_request` for the calling device (sync cannot be turned off from the device itself).
 
@@ -125,24 +125,24 @@ Enrolled devices only, the calling one marked `current`.
 ```json
 {
   "entries": [
-    { "entryId": "0193f1e0-…", "entity": "session", "rowId": "0193f1df-…",
-      "schemaVersion": 3, "payload": "{\"session\":{…},\"meta\":{…}}" }
+    { "entry_id": "0193f1e0-…", "entity": "session", "row_id": "0193f1df-…",
+      "schema_version": 3, "payload": "{\"session\":{…},\"meta\":{…}}" }
   ]
 }
 ```
 
 ```json
 {
-  "entries": [ { "entryId": "0193f1e0-…", "seq": 1843 } ],
-  "latestSeq": 1843,
-  "snapshotWanted": false
+  "entries": [ { "entry_id": "0193f1e0-…", "seq": 1843 } ],
+  "latest_seq": 1843,
+  "snapshot_wanted": false
 }
 ```
 
 - **Order.** Entries get consecutive `seq` numbers in the order sent. A device sends its outbox oldest first.
-- **Idempotent.** An `entryId` already stored for the user returns its stored `seq` and writes nothing, so a push whose answer was lost is simply sent again.
+- **Idempotent.** An `entry_id` already stored for the user returns its stored `seq` and writes nothing, so a push whose answer was lost is simply sent again.
 - **`payload` is a string** holding the entity's JSON ([Entry payloads](#entry-payloads)). The server stores it as sent and never parses it.
-- **`snapshotWanted`** asks this device to upload a snapshot after its next pull ([Snapshots](#snapshots)).
+- **`snapshot_wanted`** asks this device to upload a snapshot after its next pull ([Snapshots](#snapshots)).
 - After the commit, the server pings the user's other iPhones ([Pings](#pings)).
 - Refusals: `not_entitled`, `too_large`.
 
@@ -151,26 +151,26 @@ Enrolled devices only, the calling one marked `current`.
 ```json
 {
   "entries": [
-    { "seq": 1843, "entryId": "0193f1e0-…", "deviceId": "0193f1d2-…",
-      "entity": "session", "rowId": "0193f1df-…", "schemaVersion": 3,
-      "payload": "{…}", "createdAt": 1766310000123 }
+    { "seq": 1843, "entry_id": "0193f1e0-…", "device_id": "0193f1d2-…",
+      "entity": "session", "row_id": "0193f1df-…", "schema_version": 3,
+      "payload": "{…}", "created_at": 1766310000123 }
   ],
   "more": false,
-  "latestSeq": 1843
+  "latest_seq": 1843
 }
 ```
 
-Entries with `seq > after`, oldest first; `limit` defaults to 500 and is capped there. `more` is set when the page stopped short of `latestSeq`. A device applies each page in one transaction and moves its `last_applied_seq` with it. Refusals: `not_entitled`, `cursor_expired`.
+Entries with `seq > after`, oldest first; `limit` defaults to 500 and is capped there. `more` is set when the page stopped short of `latest_seq`. A device applies each page in one transaction and moves its `last_applied_seq` with it. Refusals: `not_entitled`, `cursor_expired`.
 
-A device whose `last_applied_seq` exceeds `latestSeq` is looking at a server restored from a backup; the repair is [`platform.md`](platform.md#open-for-review)'s open question 7.
+A device whose `last_applied_seq` exceeds `latest_seq` is looking at a server restored from a backup; the repair is [`platform.md`](platform.md#open-for-review)'s open question 7.
 
 ### Snapshots
 
 #### `GET /v2/snapshot`
 
 ```json
-{ "seq": 1500, "deviceId": "0193a0b4-…", "schemaVersion": 3,
-  "payload": "{…}", "createdAt": 1766200000000 }
+{ "seq": 1500, "device_id": "0193a0b4-…", "schema_version": 3,
+  "payload": "{…}", "created_at": 1766200000000 }
 ```
 
 The latest snapshot. Refusal: `not_found` when none exists yet; the device then pulls the log from 0.
@@ -178,10 +178,10 @@ The latest snapshot. Refusal: `not_found` when none exists yet; the device then 
 #### `PUT /v2/snapshot`
 
 ```json
-{ "seq": 1843, "schemaVersion": 3, "payload": "{…}" }
+{ "seq": 1843, "schema_version": 3, "payload": "{…}" }
 ```
 
-`204`. `seq` is the log position the snapshot covers through: the uploading device's `last_applied_seq`, with its outbox empty, so the snapshot holds exactly the log up to `seq`. Accepted when `seq` is newer than the latest snapshot and not beyond `latestSeq`; otherwise `bad_request`. A device's first setup on an account with no record uploads its whole record this way instead of pushing every row.
+`204`. `seq` is the log position the snapshot covers through: the uploading device's `last_applied_seq`, with its outbox empty, so the snapshot holds exactly the log up to `seq`. Accepted when `seq` is newer than the latest snapshot and not beyond `latest_seq`; otherwise `bad_request`. A device's first setup on an account with no record uploads its whole record this way instead of pushing every row.
 
 ### Leases
 
@@ -190,43 +190,43 @@ How one session stays open across a user's devices.
 #### `PUT /v2/lease`
 
 ```json
-{ "sessionId": "0193f1df-…", "expiresAt": 1766361600000, "replacing": null }
+{ "session_id": "0193f1df-…", "expires_at": 1766361600000, "replacing": null }
 ```
 
 ```json
 { "granted": false,
-  "held": { "sessionId": "0193e7aa-…", "deviceId": "0193a0b4-…", "expiresAt": 1766361600000 } }
+  "held": { "session_id": "0193e7aa-…", "device_id": "0193a0b4-…", "expires_at": 1766361600000 } }
 ```
 
-- **`expiresAt`** is the session's own midnight, in the zone it was checked in under. The lease is live while `now < expiresAt`.
+- **`expires_at`** is the session's own midnight, in the zone it was checked in under. The lease is live while `now < expires_at`.
 - **Granted**, replacing what is held, when any of these holds:
   - no lease is held;
   - the held lease has expired;
   - the held lease's device is the caller;
-  - the held lease's `sessionId` equals the request's `replacing`. A client sends `replacing` only for a session its own record shows closed, which happens when a release was lost.
+  - the held lease's `session_id` equals the request's `replacing`. A client sends `replacing` only for a session its own record shows closed, which happens when a release was lost.
 - **Refused** otherwise, with `held`. The client refuses the check-in and names the device to check out on.
 - **No answer is not a refusal.** An unreachable server never blocks a check-in; the device's first round that reaches it asks again, and two offline check-ins are settled by the merge's handover ([`app-data.md`](app-data.md#merge-rules-per-entity)).
 - **Check-out.** The device that checked in may check out offline. Any other device pushes its close first, then releases; a push whose answer was lost may have landed, so before refusing it pulls once to see whether the server holds its close.
 
-#### `DELETE /v2/lease/{sessionId}`
+#### `DELETE /v2/lease/{session_id}`
 
 `204`. Releases the lease if it names that session; anything else is a no-op.
 
 ### Entitlement and purchases
 
-`GET /v2/entitlement` answers `{ "entitled": true }`. `POST /v2/purchases` takes `{ store: "play" | "app_store", productId, proof }`, verifies `proof` with the store, checks it is tied to this user (Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `userId`) and answers `{ "entitled": true }`, or refuses with `purchase_invalid`. The rest is designed with purchases.
+`GET /v2/entitlement` answers `{ "entitled": true }`. `POST /v2/purchases` takes `{ store: "play" | "app_store", product_id, proof }`, verifies `proof` with the store, checks it is tied to this user (Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `user_id`) and answers `{ "entitled": true }`, or refuses with `purchase_invalid`. The rest is designed with purchases.
 
 ## Entry payloads
 
-What a `payload` string holds, per `entity`. The keys are the record's columns in `camelCase` ([`app-data.md`](app-data.md#4-the-record-schema)); a key that is null is sent as `null`, never left out. The server never reads these.
+What a `payload` string holds, per `entity`. The keys are the record's column names, unchanged ([`app-data.md`](app-data.md#4-the-record-schema)); a key that is null is sent as `null`, never left out. The server never reads these.
 
 ### `habit`
 
 ```json
 {
   "id": "0193c4…", "name": "Guitar", "status": "active",
-  "reminderTime": "18:30", "snoozeDuration": "PT30M",
-  "createdAt": 1765000000000, "updatedAt": 1766300000000
+  "reminder_time": "18:30", "snooze_duration": "PT30M",
+  "created_at": 1765000000000, "updated_at": 1766300000000
 }
 ```
 
@@ -237,12 +237,12 @@ A session and its meta, always together.
 ```json
 {
   "session": {
-    "id": "0193f1df-…", "habitId": "0193c4…",
-    "startedAt": 1766303000000, "endedAt": 1766306600000, "timeZone": "Asia/Dubai"
+    "id": "0193f1df-…", "habit_id": "0193c4…",
+    "started_at": 1766303000000, "ended_at": 1766306600000, "time_zone": "Asia/Dubai"
   },
   "meta": {
-    "startChannel": "widget", "startDeviceId": "0193f1d2-…",
-    "endReason": "checked_out", "endChannel": "timer_notification", "endDeviceId": "0193a0b4-…"
+    "start_channel": "widget", "start_device_id": "0193f1d2-…",
+    "end_reason": "checked_out", "end_channel": "timer_notification", "end_device_id": "0193a0b4-…"
   }
 }
 ```
@@ -251,33 +251,33 @@ A session and its meta, always together.
 
 ```json
 {
-  "id": "5b0c…", "habitId": "0193c4…", "step": 0, "dueAt": 1766300400000
+  "id": "5b0c…", "habit_id": "0193c4…", "step": 0, "due_at": 1766300400000
 }
 ```
 
 ### `nudge_event`
 
 ```json
-{ "id": "0193f209-…", "nudgeId": "5b0c…", "type": "shown", "occurredAt": 1766300401000, "deviceId": "0193f1d2-…",
-  "titleKey": "not_checked_in_title_3", "bodyKey": "not_checked_in_body_7" }
+{ "id": "0193f209-…", "nudge_id": "5b0c…", "type": "shown", "occurred_at": 1766300401000, "device_id": "0193f1d2-…",
+  "title_key": "not_checked_in_title_3", "body_key": "not_checked_in_body_7" }
 ```
 
 ```json
-{ "id": "0193f20a-…", "nudgeId": "5b0c…", "type": "snoozed", "occurredAt": 1766300460000, "deviceId": "0193f1d2-…",
-  "titleKey": null, "bodyKey": null }
+{ "id": "0193f20a-…", "nudge_id": "5b0c…", "type": "snoozed", "occurred_at": 1766300460000, "device_id": "0193f1d2-…",
+  "title_key": null, "body_key": null }
 ```
 
-`titleKey` and `bodyKey` are the wording the device displayed, on `shown` events only.
+`title_key` and `body_key` are the wording the device displayed, on `shown` events only.
 
 ### Snapshot
 
 ```json
 {
-  "schemaVersion": 3,
+  "schema_version": 3,
   "habits": [ { "…": "habit payloads" } ],
   "sessions": [ { "session": {}, "meta": {} } ],
   "nudges": [ { "…": "nudge payloads" } ],
-  "nudgeEvents": [ { "…": "nudge_event payloads" } ]
+  "nudge_events": [ { "…": "nudge_event payloads" } ]
 }
 ```
 
@@ -311,12 +311,12 @@ After a `POST /v2/log` commits, the server pings each of the user's other enroll
 | `/v1` (today) | This contract |
 |---|---|
 | `POST /v1/code` | `POST /v2/otp` |
-| `POST /v1/sign-in` → `{token, accountId, entitled, accountHasRecord}` | `POST /v2/sign-in` → `{token, userId, entitled, hasRecord, latestSeq}`; the device is one object |
-| Batches: one record per batch, a whole `SyncCodec` record | Log entries: one row per entry, idempotent by `entryId` |
+| `POST /v1/sign-in` → `{token, accountId, entitled, accountHasRecord}` | `POST /v2/sign-in` → `{token, user_id, entitled, has_record, latest_seq}`; the device is one object |
+| Batches: one record per batch, a whole `SyncCodec` record | Log entries: one row per entry, idempotent by `entry_id` |
 | `GET /v1/batches?after=N` | `GET /v2/log?after=N` |
-| Compaction: not designed | Snapshots, device-built, `snapshotWanted` |
+| Compaction: not designed | Snapshots, device-built, `snapshot_wanted` |
 | `POST /v1/lease`, `DELETE /v1/lease/{id}` | `PUT /v2/lease`, `DELETE /v2/lease/{id}`, same rules |
-| No device removal | `DELETE /v2/devices/{deviceId}` |
+| No device removal | `DELETE /v2/devices/{device_id}` |
 | Update needed detected only from a newer record format | Also `426 update_needed` from the server's minimum build |
 
 ## Open for review

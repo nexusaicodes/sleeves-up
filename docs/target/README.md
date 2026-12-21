@@ -32,7 +32,7 @@ Applied on every page; the [app page](app-data.md#naming) restates them with exa
 - The primary key is `id`, a lowercase UUID as text. New ids are UUIDv7; ids that exist today keep their v4 value.
 - A reference is `<entity>_id`. An instant is `<verb>_at`, epoch milliseconds UTC. A time of day or a duration is ISO 8601 text, named for what it measures (`reminder_time` `18:30`, `snooze_duration` `PT15M`).
 - Enums are lowercase `snake_case` text, frozen once shipped. A status enum replaces a boolean.
-- On the wire (JSON), the same names in `camelCase`.
+- On the wire (JSON), the same names, in the same `snake_case`: a key is spelled once, in the database and in every payload.
 
 ## Where the pages depart from the review's names
 

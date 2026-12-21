@@ -129,7 +129,7 @@ erDiagram
 
 | Column | Type | Rules |
 |---|---|---|
-| `id` | uuid | Primary key; the `accountId` the apps store. Apple's `appAccountToken` and Play's `obfuscatedAccountId` carry it, which is why it is a UUID. |
+| `id` | uuid | Primary key; the `account_id` the apps store. Apple's `appAccountToken` and Play's `obfuscatedAccountId` carry it, which is why it is a UUID. |
 | `email` | text | Unique, compared case-insensitively. The only personal data the platform holds. |
 | `last_seq` | bigint | The highest sequence number assigned in this user's log. Incremented in the push's transaction. |
 | `created_at` | timestamptz | First successful sign-in. |
@@ -255,7 +255,7 @@ sequenceDiagram
     S-->>D: 202
     D->>S: POST /v2/sign-in {email, code, device}
     Note over S: one transaction: consume the code,<br/>create the user on first use, upsert the device,<br/>enrol it (removing any other enrolment of it),<br/>issue a token
-    S-->>D: {token, userId, entitled, hasRecord, latestSeq}
+    S-->>D: {token, user_id, entitled, has_record, latest_seq}
 ```
 
 ### Push, pull and pings
@@ -267,10 +267,10 @@ sequenceDiagram
     participant B as Device B (iPhone)
     A->>S: POST /v2/log {entries}
     Note over S: one transaction: skip entry ids already stored,<br/>assign seqs from users.last_seq, insert, advance last_seq
-    S-->>A: {entries: [{entryId, seq}], latestSeq, snapshotWanted}
+    S-->>A: {entries: [{entry_id, seq}], latest_seq, snapshot_wanted}
     S--)B: APNs silent ping (best effort, collapsed per user)
     B->>S: GET /v2/log?after=N
-    S-->>B: {entries, more, latestSeq}
+    S-->>B: {entries, more, latest_seq}
 ```
 
 - **Ordering is the server's.** Entries in one push get consecutive numbers in the order sent. Two devices pushing at once are serialized by the update of `users.last_seq`.
@@ -280,7 +280,7 @@ sequenceDiagram
 
 A device with no record calls `GET /v2/snapshot`, applies it, then pulls the log after its `seq`. With no snapshot it pulls the log from the start. The server answers `cursor_expired` to a pull whose position predates the oldest retained entry; the device then starts over from the snapshot.
 
-**Who builds snapshots.** A device does: the push reply sets `snapshotWanted` when the log has grown by more than 1,000 entries or 1 MiB since the latest snapshot, and the device that sees it uploads its record as of its `last_applied_seq` after its next pull. The server never reads the record, so it cannot build one itself; the cost is that snapshots are made only while some device is active.
+**Who builds snapshots.** A device does: the push reply sets `snapshot_wanted` when the log has grown by more than 1,000 entries or 1 MiB since the latest snapshot, and the device that sees it uploads its record as of its `last_applied_seq` after its next pull. The server never reads the record, so it cannot build one itself; the cost is that snapshots are made only while some device is active.
 
 ### Device removal
 
@@ -337,4 +337,4 @@ From the device list, a user removes another device: its enrolment becomes `remo
 4. **Device removal's effect on the removed device.** It keeps its local record and stops syncing. Should it also be told why, or offered to sign in again?
 5. **Code lifetime and limits.** Ten minutes, five guesses, 5 per email and 20 per IP per hour are starting values.
 6. **`log_entries`, not `oplog`.** The review named the table `oplog`; it is `log_entries` here to follow the plural-noun rule every other table follows.
-7. **Recovery after a server restore.** A device that sees `latestSeq` below its own position holds rows the server lost. The simplest repair: it re-sends every row it holds as new entries (the merge rules make duplicates harmless), and the server asks for a fresh snapshot.
+7. **Recovery after a server restore.** A device that sees `latest_seq` below its own position holds rows the server lost. The simplest repair: it re-sends every row it holds as new entries (the merge rules make duplicates harmless), and the server asks for a fresh snapshot.
