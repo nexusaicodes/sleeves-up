@@ -2,6 +2,28 @@
 
 **Status: proposed, not built.** The HTTP contract between the apps and the sync platform, designed from scratch for the [record](app-data.md) and the [platform](platform.md) these pages describe. It replaces today's `/v1` contract ([`../sync-api.md`](../sync-api.md)); since no released build calls `/v1`, the new one could take that prefix instead ([open question 1](#open-for-review)). This page uses `/v2`.
 
+## Contents
+
+- [Conventions](#conventions)
+- [Errors](#errors)
+- [Endpoints](#endpoints)
+  - [Accounts](#accounts)
+  - [Devices](#devices)
+  - [Log](#log)
+  - [Snapshots](#snapshots)
+  - [Leases](#leases)
+  - [Entitlement and purchases](#entitlement-and-purchases)
+- [Change sets](#change-sets)
+  - [Check-out](#check-out)
+  - [Habit edit](#habit-edit)
+  - [Nudge ring, then a snooze](#nudge-ring-then-a-snooze)
+  - [Snapshot](#snapshot)
+  - [Schema versions](#schema-versions)
+- [Pings](#pings)
+- [Limits](#limits)
+- [From `/v1` to this](#from-v1-to-this)
+- [Open for review](#open-for-review)
+
 ## Conventions
 
 | Concern | Rule |

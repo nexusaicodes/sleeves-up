@@ -2,6 +2,32 @@
 
 **Status: proposed, not built.** The server side of paid sync, designed from scratch: what it is for, what it runs on, the one database that holds every customer, and how accounts, devices and the log live and die. The device side is [`app-data.md`](app-data.md); the calls between them are [`api.md`](api.md). Today's contract is [`../sync-api.md`](../sync-api.md), served by `sync-mock/`.
 
+## Contents
+
+- [1. Role](#1-role)
+- [2. Components](#2-components)
+- [3. Data model](#3-data-model)
+  - [`users`](#users)
+  - [`devices`](#devices)
+  - [`user_devices`](#user_devices)
+  - [`otps`](#otps)
+  - [`auth_tokens`](#auth_tokens)
+  - [`push_tokens`](#push_tokens)
+  - [`oplog`](#oplog)
+  - [`snapshots`](#snapshots)
+  - [`leases`](#leases)
+  - [`purchases`](#purchases)
+- [4. Flows](#4-flows)
+  - [Sign-in and enrolment](#sign-in-and-enrolment)
+  - [Push, pull and pings](#push-pull-and-pings)
+  - [Joining with a snapshot](#joining-with-a-snapshot)
+  - [Device removal](#device-removal)
+- [5. Lifecycles](#5-lifecycles)
+- [6. Security and privacy](#6-security-and-privacy)
+- [7. Retention](#7-retention)
+- [8. Operations](#8-operations)
+- [Open for review](#open-for-review)
+
 ## 1. Role
 
 **The devices are the actors; the server relays and orders.** Each device records changes in its own database and sends them as log entries. The server:

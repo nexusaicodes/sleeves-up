@@ -2,6 +2,40 @@
 
 **Status: proposed, not built.** The data layer of both apps, designed from scratch. The current one is in [`../room-architecture.md`](../room-architecture.md) (Android) and [`../grdb-architecture.md`](../grdb-architecture.md) (iOS); [§10](#10-migration-from-today) says how to get from there to here. The decisions behind this page are listed in [`README.md`](README.md).
 
+## Contents
+
+- [1. Principles](#1-principles)
+- [2. Stores](#2-stores)
+- [3. Local key-value stores](#3-local-key-value-stores)
+  - [`settings`: backed up with the record](#settings-backed-up-with-the-record)
+  - [`onboarding`: the prompts this device has raised](#onboarding-the-prompts-this-device-has-raised)
+  - [`device`: never leaves this install](#device-never-leaves-this-install)
+- [4. The record schema](#4-the-record-schema)
+  - [`habits`](#habits)
+  - [`sessions`](#sessions)
+  - [`session_meta`](#session_meta)
+  - [`nudges`](#nudges)
+  - [`nudge_events`](#nudge_events)
+  - [`outbox`](#outbox)
+  - [Schema as SQL](#schema-as-sql)
+- [5. Derived values](#5-derived-values)
+- [6. Writes](#6-writes)
+- [7. Invariants](#7-invariants)
+- [8. Sync on the device](#8-sync-on-the-device)
+  - [A round](#a-round)
+  - [Merge rules, per table](#merge-rules-per-table)
+  - [The lease](#the-lease)
+  - [Setup, joining, leaving](#setup-joining-leaving)
+  - [What never syncs](#what-never-syncs)
+- [9. Platform differences](#9-platform-differences)
+- [10. Migration from today](#10-migration-from-today)
+  - [Android `_app` 2 → 3](#android-_app-2--3)
+  - [The other stores](#the-other-stores)
+  - [iOS](#ios)
+  - [Proving it](#proving-it)
+- [Naming](#naming)
+- [Open for review](#open-for-review)
+
 ## 1. Principles
 
 1. **Three core entities: habits, sessions, nudges.** Everything a screen, widget, notification or CSV shows is derived from them.
