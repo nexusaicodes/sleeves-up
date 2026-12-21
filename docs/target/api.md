@@ -125,8 +125,8 @@ Enrolled devices only, the calling one marked `current`.
 ```json
 {
   "entries": [
-    { "entry_id": "0193f1e0-…", "entity": "session", "row_id": "0193f1df-…",
-      "schema_version": 3, "payload": "{\"session\":{…},\"meta\":{…}}" }
+    { "entry_id": "0193f1e0-…", "schema_version": 3,
+      "payload": "{\"sessions\":[{…}],\"session_meta\":[{…}]}" }
   ]
 }
 ```
@@ -141,7 +141,7 @@ Enrolled devices only, the calling one marked `current`.
 
 - **Order.** Entries get consecutive `seq` numbers in the order sent. A device sends its outbox oldest first.
 - **Idempotent.** An `entry_id` already stored for the user returns its stored `seq` and writes nothing, so a push whose answer was lost is simply sent again.
-- **`payload` is a string** holding the entity's JSON ([Entry payloads](#entry-payloads)). The server stores it as sent and never parses it.
+- **One entry is one local transaction**, and its `payload` is a string holding that transaction's change set ([Change sets](#change-sets)). The server stores it as sent and never parses it, so it learns neither which tables nor which rows an entry touches.
 - **`snapshot_wanted`** asks this device to upload a snapshot after its next pull ([Snapshots](#snapshots)).
 - After the commit, the server pings the user's other iPhones ([Pings](#pings)).
 - Refusals: `not_entitled`, `too_large`.
@@ -152,15 +152,14 @@ Enrolled devices only, the calling one marked `current`.
 {
   "entries": [
     { "seq": 1843, "entry_id": "0193f1e0-…", "device_id": "0193f1d2-…",
-      "entity": "session", "row_id": "0193f1df-…", "schema_version": 3,
-      "payload": "{…}", "created_at": 1766310000123 }
+      "schema_version": 3, "payload": "{…}", "created_at": 1766310000123 }
   ],
   "more": false,
   "latest_seq": 1843
 }
 ```
 
-Entries with `seq > after`, oldest first; `limit` defaults to 500 and is capped there. `more` is set when the page stopped short of `latest_seq`. A device applies each page in one transaction and moves its `last_applied_seq` with it. Refusals: `not_entitled`, `cursor_expired`.
+Entries with `seq > after`, oldest first; `limit` defaults to 500 and is capped there. `more` is set when the page stopped short of `latest_seq`. A device applies each page in one transaction and moves its `last_applied_seq` with it; an entry never spans two pages, so a transaction is never split. Refusals: `not_entitled`, `cursor_expired`.
 
 A device whose `last_applied_seq` exceeds `latest_seq` is looking at a server restored from a backup; the repair is [`platform.md`](platform.md#open-for-review)'s open question 6.
 
@@ -205,7 +204,7 @@ How one session stays open across a user's devices.
   - the held lease's device is the caller;
   - the held lease's `session_id` equals the request's `replacing`. A client sends `replacing` only for a session its own record shows closed, which happens when a release was lost.
 - **Refused** otherwise, with `held`. The client refuses the check-in and names the device to check out on.
-- **No answer is not a refusal.** An unreachable server never blocks a check-in; the device's first round that reaches it asks again, and two offline check-ins are settled by the merge's handover ([`app-data.md`](app-data.md#merge-rules-per-entity)).
+- **No answer is not a refusal.** An unreachable server never blocks a check-in; the device's first round that reaches it asks again, and two offline check-ins are settled by the merge's handover ([`app-data.md`](app-data.md#merge-rules-per-table)).
 - **Check-out.** The device that checked in may check out offline. Any other device pushes its close first, then releases; a push whose answer was lost may have landed, so before refusing it pulls once to see whether the server holds its close.
 
 #### `DELETE /v2/lease/{session_id}`
@@ -216,72 +215,78 @@ How one session stays open across a user's devices.
 
 `GET /v2/entitlement` answers `{ "entitled": true }`. `POST /v2/purchases` takes `{ store: "play" | "app_store", product_id, proof }`, verifies `proof` with the store, checks it is tied to this user (Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `user_id`) and answers `{ "entitled": true }`, or refuses with `purchase_invalid`. The rest is designed with purchases.
 
-## Entry payloads
+## Change sets
 
-What a `payload` string holds, per `entity`. The keys are the record's column names, unchanged ([`app-data.md`](app-data.md#4-the-record-schema)); a key that is null is sent as `null`, never left out. The server never reads these.
+What a `payload` string holds: one local transaction's change set. It is an object keyed by table name, each key holding the full rows that transaction wrote to that table; a table it did not touch is left out. Row keys are the record's column names, unchanged ([`app-data.md`](app-data.md#4-the-record-schema)), and a column that is null is sent as `null`, never left out. Rows are whole, never diffs. The server never reads these.
 
-### `habit`
+A device applies a change set in one transaction, each row by its table's merge rule ([`app-data.md`](app-data.md#merge-rules-per-table)). The foreign keys are deferred, so the order of tables and rows inside it does not matter.
 
-```json
-{
-  "id": "0193c4…", "name": "Guitar", "status": "active",
-  "reminder_time": "18:30", "snooze_duration": "PT30M",
-  "created_at": 1765000000000, "updated_at": 1766300000000
-}
-```
-
-### `session`
-
-A session and its meta, always together.
+### Check-out
 
 ```json
 {
-  "session": {
-    "id": "0193f1df-…", "habit_id": "0193c4…",
-    "started_at": 1766303000000, "ended_at": 1766306600000, "time_zone": "Asia/Dubai"
-  },
-  "meta": {
-    "start_channel": "widget", "start_device_id": "0193f1d2-…",
-    "end_reason": "checked_out", "end_channel": "timer_notification", "end_device_id": "0193a0b4-…"
-  }
+  "sessions": [
+    { "id": "0193f1df-…", "habit_id": "0193c4…",
+      "started_at": 1766303000000, "ended_at": 1766306600000, "time_zone": "Asia/Dubai" }
+  ],
+  "session_meta": [
+    { "session_id": "0193f1df-…", "start_channel": "widget", "start_device_id": "0193f1d2-…",
+      "end_reason": "checked_out", "end_channel": "timer_notification", "end_device_id": "0193a0b4-…" }
+  ]
 }
 ```
 
-### `nudge`
+Every transaction that writes a session writes its meta, so the two always arrive together.
+
+### Habit edit
 
 ```json
 {
-  "id": "5b0c…", "habit_id": "0193c4…", "step": 0, "due_at": 1766300400000
+  "habits": [
+    { "id": "0193c4…", "name": "Guitar", "status": "active",
+      "reminder_time": "18:30", "snooze_duration": "PT30M",
+      "created_at": 1765000000000, "updated_at": 1766300000000 }
+  ]
 }
 ```
 
-### `nudge_event`
+### Nudge ring, then a snooze
 
 ```json
-{ "id": "0193f209-…", "nudge_id": "5b0c…", "type": "shown", "occurred_at": 1766300401000, "device_id": "0193f1d2-…",
-  "title_key": "not_checked_in_title_3", "body_key": "not_checked_in_body_7" }
+{
+  "nudges": [ { "id": "5b0c…", "habit_id": "0193c4…", "step": 0, "due_at": 1766300400000 } ],
+  "nudge_events": [
+    { "id": "0193f209-…", "nudge_id": "5b0c…", "type": "shown", "occurred_at": 1766300401000,
+      "device_id": "0193f1d2-…", "title_key": "not_checked_in_title_3", "body_key": "not_checked_in_body_7" }
+  ]
+}
 ```
 
 ```json
-{ "id": "0193f20a-…", "nudge_id": "5b0c…", "type": "snoozed", "occurred_at": 1766300460000, "device_id": "0193f1d2-…",
-  "title_key": null, "body_key": null }
+{
+  "nudge_events": [
+    { "id": "0193f20a-…", "nudge_id": "5b0c…", "type": "snoozed", "occurred_at": 1766300460000,
+      "device_id": "0193f1d2-…", "title_key": null, "body_key": null }
+  ]
+}
 ```
 
 `title_key` and `body_key` are the wording the device displayed, on `shown` events only.
 
 ### Snapshot
 
+A snapshot is the same shape: one change set holding every row of the record, with the schema version beside it.
+
 ```json
 {
   "schema_version": 3,
-  "habits": [ { "…": "habit payloads" } ],
-  "sessions": [ { "session": {}, "meta": {} } ],
-  "nudges": [ { "…": "nudge payloads" } ],
-  "nudge_events": [ { "…": "nudge_event payloads" } ]
+  "habits": [ "…every habit…" ],
+  "sessions": [ "…every session…" ],
+  "session_meta": [ "…every session's meta…" ],
+  "nudges": [ "…every retained nudge…" ],
+  "nudge_events": [ "…every retained event…" ]
 }
 ```
-
-Habits first, so a device applying it in one transaction meets each habit before its sessions and nudges (the foreign keys are deferred anyway).
 
 ### Schema versions
 
@@ -303,6 +308,7 @@ After a `POST /v2/log` commits, the server pings each of the user's other enroll
 | `POST /v2/log` body | 256 KiB (after decompression); at most 500 entries |
 | `PUT /v2/snapshot` body | 8 MiB (after decompression) |
 | `GET /v2/log` page | 500 entries |
+| One entry's `payload` | 160 KiB; a larger change (a device's whole record at setup) is split across entries, or sent as a snapshot |
 | Codes | 5 per email per hour, 20 per IP per hour; 5 wrong guesses per code; 10 minutes each |
 | Authenticated calls | 120 per token per minute |
 
@@ -312,7 +318,7 @@ After a `POST /v2/log` commits, the server pings each of the user's other enroll
 |---|---|
 | `POST /v1/code` | `POST /v2/otp` |
 | `POST /v1/sign-in` → `{token, accountId, entitled, accountHasRecord}` | `POST /v2/sign-in` → `{token, user_id, entitled, has_record, latest_seq}`; the device is one object |
-| Batches: one record per batch, a whole `SyncCodec` record | Log entries: one row per entry, idempotent by `entry_id` |
+| Batches: one record per batch, a whole `SyncCodec` record | Log entries: one local transaction's change set per entry, idempotent by `entry_id` |
 | `GET /v1/batches?after=N` | `GET /v2/log?after=N` |
 | Compaction: not designed | Snapshots, device-built, `snapshot_wanted` |
 | `POST /v1/lease`, `DELETE /v1/lease/{id}` | `PUT /v2/lease`, `DELETE /v2/lease/{id}`, same rules |
@@ -322,6 +328,6 @@ After a `POST /v2/log` commits, the server pings each of the user's other enroll
 ## Open for review
 
 1. **`/v1` or `/v2`.** No released build calls `/v1`, so the new contract could reuse it.
-2. **Entries vs batches per request.** One entry per row makes idempotency and compaction exact; it costs a little more envelope per row than today's batches.
+2. **Change sets in table names.** A change set names its tables, so table names become part of the sync contract; a later rename is read through `schema_version` and the migrations' mapping.
 3. **Removing the calling device** is refused here, matching "sync cannot be turned off". Account deletion ([`platform.md`](platform.md#open-for-review)) would be the only way out.
 4. **Rate limits and sizes** are starting values.

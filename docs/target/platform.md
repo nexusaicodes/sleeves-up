@@ -100,10 +100,8 @@ erDiagram
         bigint seq PK
         uuid entry_id
         uuid device_id
-        text entity
-        uuid row_id
         int schema_version
-        text payload "opaque"
+        text payload "opaque change set"
         timestamptz created_at
     }
     snapshots {
@@ -198,15 +196,13 @@ Dropped when Apple answers `410 Unregistered`, when both environments refuse it,
 
 ### `oplog`
 
-One row per entry a device pushed, in the order the server accepted them.
+One row per entry a device pushed, in the order the server accepted them. An entry is one local transaction's change set; the server sees only its envelope (who, when, which order) and never what tables or rows it touches.
 
 | Column | Type | Rules |
 |---|---|---|
 | `user_id`, `seq` | uuid, bigint | Primary key together. `seq` is strictly increasing per user, with no gaps inside one push. |
 | `entry_id` | uuid | Unique per user: the device's outbox id. A second push of the same entry returns the stored `seq` and writes nothing. |
 | `device_id` | uuid | The device that pushed it. |
-| `entity` | text | `habit`, `session`, `nudge`, `nudge_event`. Envelope, readable, so compaction can work without reading payloads. |
-| `row_id` | uuid | The row the entry carries. Envelope, like `entity`. |
 | `schema_version` | int | The writer's record schema version. |
 | `payload` | text | Opaque. Stored and returned exactly as sent. |
 | `created_at` | timestamptz | Accepted at. |

@@ -109,9 +109,7 @@ erDiagram
     }
     outbox {
         TEXT id PK "entry UUIDv7"
-        TEXT entity
-        TEXT row_id
-        TEXT payload "JSON"
+        TEXT payload "change set, JSON"
         INTEGER schema_version
         INTEGER created_at
     }
@@ -209,17 +207,18 @@ Append-only: what happened to a nudge.
 
 ### `outbox`
 
-The local changes not yet acknowledged by the server, written in the same transaction as the change they carry (the outbox pattern).
+The local changes not yet acknowledged by the server, written in the same transaction as the change they carry (the outbox pattern). **One entry is one local transaction**: its payload is the change set, every row that transaction wrote, from any table.
 
 | Column | Type | Null | Rules |
 |---|---|---|---|
 | `id` | TEXT | no | Primary key: the entry's UUIDv7. Makes a replayed push harmless. |
-| `entity` | TEXT | no | `habit`, `session`, `nudge`, `nudge_event`. |
-| `row_id` | TEXT | no | The `id` of the row the entry carries. |
-| `payload` | TEXT | no | The row as JSON, whole ([`api.md`](api.md#entry-payloads) gives each shape). A `session` entry carries the session and its meta together, so no device ever holds one without the other. |
+| `payload` | TEXT | no | The change set as JSON, keyed by table, each holding the full rows the transaction wrote ([`api.md`](api.md#change-sets) gives the shape). Self-describing: nothing outside it says what it holds. |
 | `schema_version` | INTEGER | no | The record schema version of the writer. |
 | `created_at` | INTEGER | no | Instant. |
 
+- **Example.** A check-out writes one entry: `{"sessions": [ {…S1, ended…} ], "session_meta": [ {…S1's end…} ]}`. A nudge ring: `{"nudges": [ … ], "nudge_events": [ {…shown…} ]}`. A habit edit: `{"habits": [ … ]}`.
+- **Rows are whole, never diffs.** Two entries for one row each carry its full state at their moment.
+- **A receiving device applies an entry in one transaction**, so it replays exactly what the sending device committed: a session never arrives without its meta, a nudge never without its `shown` event.
 - Read oldest first (UUIDv7 sorts by time); deleted when the server confirms the entry.
 - **Written only while sync is on.** Before setup the record has no outbox entries; setup's first push sends a snapshot instead ([§8](#8-sync-on-the-device)).
 - Applying a change pulled from the server writes no outbox entry.
@@ -280,8 +279,6 @@ CREATE INDEX index_nudge_events_occurred_at ON nudge_events (occurred_at);
 
 CREATE TABLE outbox (
   id TEXT NOT NULL PRIMARY KEY,
-  entity TEXT NOT NULL,
-  row_id TEXT NOT NULL,
   payload TEXT NOT NULL,
   schema_version INTEGER NOT NULL,
   created_at INTEGER NOT NULL
@@ -327,16 +324,16 @@ Computed in `:shared` where both apps need them; none is stored.
 
 ## 6. Writes
 
-Every write is one transaction. "Outbox" means one entry per changed row, written only while sync is on.
+Every write is one transaction. While sync is on, it also writes **one outbox entry** holding every row it wrote; the last column lists the tables in that entry.
 
 | Operation | Precondition | Rows written | Outbox |
 |---|---|---|---|
-| **Check in** | The gate passed. No session open (repository lock, then the trigger). With sync on, the lease asked first ([§8](#8-sync-on-the-device)). | `sessions` insert (open); `session_meta` insert (`start_channel`, `start_device_id`) | `session` |
-| **Check out** | The gate passed. The session is open. | `sessions.ended_at` where still null; `session_meta` end fields (`checked_out`, channel, device) | `session` |
-| **Day boundary** | The open session's midnight has passed. | `ended_at` = its midnight; `end_reason` `day_boundary` | `session` |
-| **Create, edit, archive, restore a habit** | Name and reminder rules (`HabitRules`, the clash rule) | `habits` whole row, `updated_at` = now | `habit` |
-| **Ring a nudge** | The ladder says ring. | `nudges` insert, ignored if the id exists; `nudge_events` `shown` or `refused` | `nudge` (when inserted), `nudge_event` |
-| **Answer a nudge** | — | `nudge_events` `snoozed`, `skipped`, `tapped` or `dismissed` | `nudge_event` |
+| **Check in** | The gate passed. No session open (repository lock, then the trigger). With sync on, the lease asked first ([§8](#8-sync-on-the-device)). | `sessions` insert (open); `session_meta` insert (`start_channel`, `start_device_id`) | `sessions`, `session_meta` |
+| **Check out** | The gate passed. The session is open. | `sessions.ended_at` where still null; `session_meta` end fields (`checked_out`, channel, device) | `sessions`, `session_meta` |
+| **Day boundary** | The open session's midnight has passed. | `ended_at` = its midnight; `end_reason` `day_boundary` | `sessions`, `session_meta` |
+| **Create, edit, archive, restore a habit** | Name and reminder rules (`HabitRules`, the clash rule) | `habits` whole row, `updated_at` = now | `habits` |
+| **Ring a nudge** | The ladder says ring. | `nudges` insert, ignored if the id exists; `nudge_events` `shown` or `refused` | `nudges` (when inserted), `nudge_events` |
+| **Answer a nudge** | — | `nudge_events` `snoozed`, `skipped`, `tapped` or `dismissed` | `nudge_events` |
 | **Select a habit** | Not locked by an open session of another habit | `settings.selected_habit_id` only | none |
 | **Apply a pulled page** | — | Rows as the merge rules decide ([§8](#8-sync-on-the-device)) | none |
 
@@ -350,7 +347,7 @@ Side effects (alarms, the service, notification channels, the widget, the remind
 | Sessions never deleted; a session's start never changes | No delete in any DAO; the `sessions_no_delete` and `sessions_start_fixed` triggers |
 | A session's end written once | The `WHERE ended_at IS NULL` guard; only the merge's restamp rewrites a closed end |
 | Habits never deleted | No delete in any DAO; the `habits_no_delete` trigger |
-| Every session has its meta, and they agree | The same transaction; one outbox entry carries both |
+| Every session has its meta, and they agree | The same transaction, and so the same outbox entry, which the receiving device applies in one transaction |
 | Active habits have unique names and reminder times | `HabitRules` and the clash rule, in code: a merge may break either for a moment, and the clash rule repairs the time. Not an index, since a unique index would refuse the merge that has to happen first. |
 | Two devices ringing one reminder write one nudge | The deterministic nudge id |
 | A row is never orphaned | Deferred foreign keys |
@@ -363,19 +360,19 @@ The server's side is in [`platform.md`](platform.md), the calls in [`api.md`](ap
 ### A round
 
 1. **Push.** Send the outbox oldest first, in pages; delete each entry the server confirms. A push whose answer was lost is sent again; the entry id makes the second one a no-op.
-2. **Pull.** Fetch the log after `last_applied_seq`, apply each page in one transaction with the rules below, and move `last_applied_seq` in the same transaction. Entries this device wrote are skipped but still move the position.
+2. **Pull.** Fetch the log after `last_applied_seq`, apply each page in one transaction (each entry's rows by their table, with the rules below), and move `last_applied_seq` in the same transaction. Entries this device wrote are skipped but still move the position.
 3. **Side effects**, after each committed page: re-arm alarms for a session opened or closed, apply habit changes to channels and reminders, redraw the widget.
 
-### Merge rules, per entity
+### Merge rules, per table
 
-| Entity | Rule |
+| Table | Rule |
 |---|---|
-| `habit` | **The later entry in server order wins**, whole row. A pulled habit with a pending local entry for the same row is skipped: the local entry is pushed later and so wins everywhere. After applying, the clash rule separates reminder times, in shared order. |
-| `session` | **Order-free, as `SyncMerge` does today**, because a close's meaning outranks its arrival. Start fields are fixed by the first copy. A closed copy beats an open one. Two closes: a `checked_out` close beats `day_boundary`, which beats `handover`; then the close made on the device that checked in (it may close offline and so holds the veto); then the earlier end. A losing device rewrites its end and end meta (the restamp). Then, if two sessions are open, the earlier hands over: it closes at the later one's start as `handover`, or at its own midnight as `day_boundary` if that came first. |
-| `nudge` | **The first copy wins**: insert, ignored if the id exists. |
-| `nudge_event` | Insert, ignored if the id exists. |
+| `habits` | **The later entry in server order wins**, whole row. A pulled habit that also appears in a pending local outbox entry is skipped (the outbox is a handful of entries, so finding it means parsing their payloads): the local entry is pushed later and so wins everywhere. After applying, the clash rule separates reminder times, in shared order. |
+| `sessions` with `session_meta` | Merged together per session id, since every entry that holds one holds the other. **Order-free, as `SyncMerge` does today**, because a close's meaning outranks its arrival. Start fields are fixed by the first copy. A closed copy beats an open one. Two closes: a `checked_out` close beats `day_boundary`, which beats `handover`; then the close made on the device that checked in (it may close offline and so holds the veto); then the earlier end. A losing device rewrites its end and end meta (the restamp). Then, if two sessions are open, the earlier hands over: it closes at the later one's start as `handover`, or at its own midnight as `day_boundary` if that came first. |
+| `nudges` | **The first copy wins**: insert, ignored if the id exists. |
+| `nudge_events` | Insert, ignored if the id exists. |
 
-The session rule reads `session_meta` (`end_reason`, the devices). That is why meta commits with its core row and travels in one entry with it: a merge never sees a session without its meta.
+The session rule reads `session_meta` (`end_reason`, the devices). Meta commits in its core row's transaction and so travels in the same entry: a merge never sees a session without its meta.
 
 ### The lease
 
@@ -383,7 +380,7 @@ With sync on, a check-in first asks the server for the lease on the new session 
 
 ### Setup, joining, leaving
 
-- **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then upload the record as a snapshot ([`api.md`](api.md#snapshots)) if the account has none, or, if it does, apply the account's snapshot and log first and then push this record, by writing an outbox entry for every row it holds (the merge rules make rows the account already has harmless). A joining device's unused seed habit takes the account's identity instead of adding a second unnamed habit (today's `SyncJoin`).
+- **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then upload the record as a snapshot ([`api.md`](api.md#snapshots)) if the account has none, or, if it does, apply the account's snapshot and log first and then push this record, by writing its rows into outbox entries split to stay within the entry size limit (the merge rules make rows the account already has harmless). A joining device's unused seed habit takes the account's identity instead of adding a second unnamed habit (today's `SyncJoin`).
 - **No rows change at sign-in.** The record belongs to the account because `device.account_id` says so; nothing is stamped on the rows.
 - **A new device** with no record applies the latest snapshot, then the log after it. It never needs another device to be alive.
 - **Schema skew.** An entry whose `schema_version` is newer than this build stops the apply before it, keeps `last_applied_seq` short of it, and tells the user to update. Older entries are read through the migrations' mapping.

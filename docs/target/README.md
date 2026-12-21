@@ -20,7 +20,7 @@ Each was settled in the review; the pages apply them and do not reopen them.
 6. **Provenance is meta, kept in `*_meta` tables so the core tables hold no field that exists for sync's sake**, and replacing the sync algorithm never changes their shape. Meta covers the channel a session started and ended through, the devices, and why it ended. It is first-class: written in the same transaction as its core row, and a failed meta write fails the whole write.
 7. **Nudges sync**, so no two devices contradict each other. A nudge is written once by the dispatcher and never updated; what happens to it is appended as events, and its state is derived from them.
 8. **Local-only state lives in key-value stores** (DataStore, UserDefaults, the Keychain), split by who may receive them in a backup.
-9. **Sync is replication.** The devices are the actors; the server relays and orders their changes into one log per user, keeps device-built snapshots so a new device never depends on another one surviving, and interprets nothing but the lease.
+9. **Sync is replication.** The devices are the actors; the server relays and orders their changes into one log per user, keeps device-built snapshots so a new device never depends on another one surviving, and interprets nothing but the lease. One log entry is one local transaction's change set: every row it wrote, from any table, in a self-describing payload the server never reads.
 10. **One open session across devices is held by a server lease.** An offline check-in still goes ahead, so the merge's handover stays.
 11. **The server keeps all customers in one database**: users, devices, the user-to-device enrolment with its status, sign-in codes, auth tokens, push tokens, the log, snapshots and leases. Purchases are server-only, keyed by user, and are designed separately.
 
@@ -33,7 +33,3 @@ Applied on every page; the [app page](app-data.md#naming) restates them with exa
 - A reference is `<entity>_id`. An instant is `<verb>_at`, epoch milliseconds UTC. A time of day or a duration is ISO 8601 text, named for what it measures (`reminder_time` `18:30`, `snooze_duration` `PT15M`).
 - Enums are lowercase `snake_case` text, frozen once shipped. A status enum replaces a boolean.
 - On the wire (JSON), the same names, in the same `snake_case`: a key is spelled once, in the database and in every payload.
-
-## Where the pages depart from the review's names
-
-- **`outbox.entity`** rather than `table_name`: a `session` entry carries a session and its meta together, so an entry names an entity, not a table.
