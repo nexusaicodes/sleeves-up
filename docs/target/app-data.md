@@ -18,7 +18,7 @@
 | Store | Android | iOS | Holds | Synced | Travels in backup |
 |---|---|---|---|---|---|
 | **Record database** | Room, file `_app` | GRDB, file `record.sqlite` in the app group container (the widget reads it read-only) | `habits`, `sessions`, `session_meta`, `nudges`, `nudge_events`, `outbox` | yes, all but `outbox` | yes |
-| **`settings`** | DataStore | UserDefaults suite in the app group | the stored selection, the seed habit's channel | no | yes |
+| **`settings`** | DataStore | UserDefaults suite in the app group | the stored selection | no | yes |
 | **`onboarding`** | DataStore | UserDefaults suite, excluded from backup | one-time prompts already raised | no | Android: device transfer only. iOS: never ([§3](#3-local-key-value-stores)) |
 | **`device`** | DataStore + Android Keystore | Keychain (`ThisDeviceOnly`) + a store excluded from backup | this install's identity, the account, sync's bookkeeping, the timer notification's state | no | never |
 | **Reminder plan** (iOS only) | — | GRDB, a file excluded from backup | the notification requests planned ahead (`planned`, the plan's cut) | no | never |
@@ -36,7 +36,6 @@ Android's backup rules apply per file, so each store is one file with one policy
 | Key | Type | Holds |
 |---|---|---|
 | `selected_habit_id` | string, UUID | The habit last chosen in the switcher or by a tap. A hint: what is shown is derived ([§5](#5-derived-values)). |
-| `seed_channel_id` | string | Android only: the notification channel the seed habit keeps from before habits existed (today's `Habit.SEED_CHANNEL_ID`). Every other habit's channel is derived from its id. |
 
 ### `onboarding`: the prompts this device has raised
 
@@ -132,7 +131,7 @@ erDiagram
 - **Never deleted.** Archiving is the only removal. A trigger refuses a `DELETE`.
 - **An edit writes the whole row.** The Edit dialog holds every field, so there is no partial update to merge.
 - **No `user_id`.** The whole file belongs to the account in `device.account_id`, or to nobody before sync; the column would hold one value forever.
-- **No channel id.** Android derives it: `seed_channel_id` for the seed habit, the channel prefix plus `id` for every other. It never syncs; iOS has no channels.
+- **No channel id.** Android derives it from `id` for every habit, the channel prefix plus `id` (`nudge_h_<id>`), so when a joining device's seed habit takes the account's `id` ([§8](#setup-joining-leaving)), its reminders move to that id's channel and the old id's channel is deleted. It never syncs; iOS has no channels.
 - **Time values are standard text.** SQLite has no time or duration type, so both are TEXT in their ISO 8601 forms; `:shared` parses them for both apps (Foundation has no ISO 8601 duration parser).
 - **What leaves this table:** the integer `id` (the UUID becomes the key), `archived` (becomes `status`), `channel_id`.
 
@@ -319,7 +318,7 @@ Computed in `:shared` where both apps need them; none is stored.
 | A nudge's **state** | Its latest event. |
 | A habit's **wording history** (the rotation's input) | The keys on its nudges' `shown` events over the last 60 days, from every device. |
 | A habit's **reminder day** (Done, Skipped, Refused, Held, Ringing…) | Today's nudges and events with the habit's sessions, by the rules `NudgeDay` holds today. |
-| An Android habit's **channel id** | `settings.seed_channel_id` for the seed habit, else the channel prefix plus `id`. |
+| An Android habit's **channel id** | The channel prefix plus `id` (`nudge_h_<id>`), for every habit. |
 
 **Reading by day without a stored day.** A habit's sessions for the local days D1 to D2 are read through the `(habit_id, started_at)` index over a window widened by the largest zone offsets, from D1's start at UTC+14 to the end of D2 at UTC−12, and then kept or dropped by their derived day. The day totals that SQL grouped by `date_key` until now are summed in `:shared` from those rows. A habit's record is small (one row per session), so the read stays cheap.
 
@@ -421,7 +420,7 @@ Build the new tables beside the old, copy, drop the old, in one migration:
 | `habits.archived` | `status`: `archived` when 1, else `active` |
 | `reminder_prefs` minute of day and snooze minutes, keyed by uuid | `reminder_time` as `HH:MM`; `snooze_duration` as an ISO 8601 duration written by `toIsoString()` (30 minutes is `PT30M`, 60 is `PT1H`); defaults where unset |
 | `habits.created_at` | `created_at`; `updated_at` = `created_at` |
-| `habits.channel_id` | dropped; the seed's value goes to `settings.seed_channel_id` |
+| `habits.channel_id` | dropped; every habit's channel is derived from its id. The seed habit's `nudge_channel` is retired ([below](#the-other-stores)) |
 | `sessions` (a v2 row has no uuid) | `sessions.id` = a new UUIDv7 per row, its time taken from `started_at` so ids sort by start; `habit_id` = the habit's uuid |
 | `stopped_at` | `ended_at` |
 | `duration`, `date_key` | dropped (derived) |
@@ -437,6 +436,7 @@ Build the new tables beside the old, copy, drop the old, in one migration:
 
 - **`nudges.db`** is not migrated: deleted, the way `engagement.db` was retired. It is scheduler state; the cost is that today's ladder restarts once and the wording rotation starts fresh.
 - **`sync.db`** exists on no user's device; deleted.
+- **The `nudge_channel` notification channel is retired.** Today the seed habit keeps the channel from before habits existed. After the migration commits, a one-time step deletes it, and the seed habit's reminders move to `nudge_h_<id>` like every other habit's. The id joins the retired channel ids and is never reused, since a deleted channel is tombstoned and a reused id would inherit its settings. **Lossy, accepted**: whatever a user set on the old channel (sound, importance, or turning it off) does not carry over, so a user who had silenced the seed habit's reminders hears them again until they mute the new channel. Fewer than five installs ran a build with that channel.
 - **SharedPreferences** move to DataStore: `prompt_prefs` → `onboarding`, `checkin_timer_prefs` → `device`, `reminder_prefs` → `habits`, `session_zone_prefs` → `sessions.time_zone`. Each old file is deleted after its copy commits.
 - **`data_extraction_rules.xml` and `backup_rules.xml`** are rewritten for the new files, and `ShippedBackupRulesTest` with them.
 
