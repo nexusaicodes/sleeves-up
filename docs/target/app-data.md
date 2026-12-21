@@ -126,7 +126,7 @@ erDiagram
         TEXT time_zone "IANA id"
     }
     session_meta {
-        TEXT session_id PK "and FK"
+        TEXT session_id PK, FK
         TEXT start_channel
         TEXT start_device_id
         TEXT end_reason
@@ -134,7 +134,7 @@ erDiagram
         TEXT end_device_id
     }
     nudges {
-        TEXT habit_id PK "and FK"
+        TEXT habit_id PK, FK
         TEXT day PK "YYYY-MM-DD, local"
         INTEGER step PK
         INTEGER due_at
