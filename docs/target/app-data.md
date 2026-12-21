@@ -52,7 +52,7 @@
 | Store | Android | iOS | Holds | Synced | Travels in backup |
 |---|---|---|---|---|---|
 | **Record database** | Room, file `_app` | GRDB, file `record.sqlite` in the app group container (the widget reads it read-only) | `habits`, `sessions`, `session_meta`, `nudges`, `nudge_events`, `outbox` | yes, all but `outbox` | yes |
-| **`settings`** | DataStore | UserDefaults suite in the app group | the stored selection | no | yes |
+| **`settings`** | DataStore | UserDefaults suite in the app group | the stored selection; on iOS, the habits whose reminders are off | no | yes |
 | **`onboarding`** | DataStore | A file in Application Support marked `isExcludedFromBackup` (UserDefaults is always backed up, so it cannot hold this store) | one-time prompts already raised | no | never ([§3](#onboarding-the-prompts-this-device-has-raised)) |
 | **`device`** | DataStore + Android Keystore | A file in Application Support marked `isExcludedFromBackup` + the Keychain (`ThisDeviceOnly`) for `auth_token` | this install's identity, the account, sync's bookkeeping, the timer notification's state | no | never |
 | **Reminder plan** (iOS only) | — | GRDB, a file excluded from backup | the notification requests planned ahead (`planned`, each with its nudge key and wording; the plan's cut) | no | never |
@@ -70,6 +70,9 @@ Android's backup rules apply per file, so each store is one file with one policy
 | Key | Type | Holds |
 |---|---|---|
 | `selected_habit_id` | string, UUIDv7 | The habit last chosen in the switcher or by a tap. A hint: what is shown is derived ([§5](#5-derived-values)). |
+| `reminders_off_habit_ids` | set of strings, UUIDv7 | iOS only: the habits whose reminders the user turned off in the habit's editor on this iPhone (iOS rule 1). Absent means on. A choice of this device, not of the habit, as Android's per-habit channel is: it never syncs, so another iPhone or iPad on the account keeps its own, and an Android device keeps ringing until its channel is muted. Backed up with the record, so a restore keeps it. A habit with its reminders off still holds its reminder minute, so turning them back on never lands on another habit's. An id naming no habit is ignored. |
+
+Both keys name habits, so both are rewritten wherever a habit's `id` changes: the migration ([§10](#10-migration-from-today)) and joining ([§8](#setup-joining-leaving)).
 
 ### `onboarding`: the prompts this device has raised
 
@@ -172,6 +175,7 @@ erDiagram
 - **Never deleted.** Archiving is the only removal. A trigger refuses a `DELETE`.
 - **An edit writes the whole row.** The Edit dialog holds every field, so there is no partial update to merge.
 - **No `user_id`.** The whole file belongs to the account in `device.account_id` once setup completes, or to nobody before; the column would hold one value forever.
+- **No reminders on/off.** iOS's per-habit switch is this device's choice, kept in `settings.reminders_off_habit_ids` ([§3](#settings-backed-up-with-the-record)); Android's is the habit's channel, in system settings. Neither belongs to the habit, so the row holds neither, and no field exists for one platform's sake.
 - **No channel id.** Android derives it from `id` for every habit, the channel prefix plus `id` (`nudge_h_<id>`), so when a habit's `id` changes (the migration, [§10](#the-other-stores); joining, [§8](#setup-joining-leaving)), its reminders move to the new id's channel. **The channel reconcile deletes every habit reminder channel that is not a current active habit's**, read from the channels the system holds, so a channel left under an old id goes without anyone keeping the old id. It never syncs; iOS has no channels.
 - **Time values are standard text.** SQLite has no time or duration type, so both are TEXT in their ISO 8601 forms; `:shared` parses them for both apps (Foundation has no ISO 8601 duration parser).
 - **What leaves this table:** the integer `id` (a UUIDv7 becomes the key, replacing today's v4 `uuid`), `archived` (becomes `status`), `channel_id`.
@@ -366,6 +370,7 @@ Computed in `:shared` where both apps need them; none is stored.
 | A habit's **wording history** (the rotation's input) | The keys on its nudges' `shown` events over the last 60 days, from every device. |
 | A habit's **reminder day** (Done, Skipped, Refused, Held, Ringing…) | The habit's nudges whose `day` is today, their events and the habit's sessions, by the rules `NudgeDay` holds today. |
 | An Android habit's **channel id** | The channel prefix plus `id` (`nudge_h_<id>`), for every habit. |
+| An iOS habit's **reminders on** | Its `id` is not in `settings.reminders_off_habit_ids`. |
 
 **Reading by day without a stored day.** A habit's sessions for the local days D1 to D2 are read through the `(habit_id, started_at)` index over a window widened by the largest zone offsets, from D1's start at UTC+14 to the end of D2 at UTC−12, and then kept or dropped by their derived day. The day totals that SQL grouped by `date_key` until now are summed in `:shared` from those rows. A habit's record is small (one row per session), so the read stays cheap.
 
@@ -382,6 +387,7 @@ Every write is one transaction. While sync is on, it also writes **one outbox en
 | **Ring a nudge** | Android: the ladder says ring. iOS: a planned ring's time has passed, found when code next runs. | `nudges` insert, ignored if the key exists; `nudge_events` `shown`, or on Android `refused` | `nudges` (when inserted), `nudge_events` |
 | **Answer a nudge** | The ring's key, carried by the notification | `nudge_events` `snoozed`, `skipped`, `tapped` or `dismissed`; on iOS, first the ring's `nudges` row and `shown` event if it is not yet settled | `nudge_events` (and `nudges` when settled here) |
 | **Select a habit** | Not locked by an open session of another habit | `settings.selected_habit_id` only | none |
+| **Turn a habit's reminders off or on** (iOS) | — | `settings.reminders_off_habit_ids` only; the plan is redone | none |
 | **Apply a pulled page** | — | Rows as the merge rules decide ([§8](#8-sync-on-the-device)) | none |
 
 Side effects (alarms, the service, notification channels, the widget, the reminder pass) follow the committed write, as `SessionActions` and `HabitSync` order them today.
@@ -452,7 +458,7 @@ With sync on, a check-in first asks the server for the lease on the new session 
   2. **Unnamed** (the seed habit, owed a name because first run's join comes before the naming step): it takes the account's oldest active habit, in shared order (`created_at`, `id`), that this device does not hold and no other local habit has taken.
   3. **Otherwise** it joins the account as its own habit.
 
-  A habit with sessions is never matched: its sessions name its `id`, and a session's `habit_id` never changes. This is the one place an `id` changes (principle 3). The matches commit in setup's one transaction, ahead of the downloaded rows: for each matched habit, its nudges and their events are deleted first, since they are this device's reminder history for a habit about to become another one, and then the row takes the account habit's `id` and fields, so the downloaded copy of that habit applies over it as the same row. With no sessions and no nudges pointing at an old id, the foreign keys hold. After the commit, a `settings.selected_habit_id` naming an old id is rewritten to the new one (if the app stops first, the selection falls back as [§5](#5-derived-values) derives it), and Android's channel reconcile drops the old ids' channels ([`habits`](#habits)).
+  A habit with sessions is never matched: its sessions name its `id`, and a session's `habit_id` never changes. This is the one place an `id` changes (principle 3). The matches commit in setup's one transaction, ahead of the downloaded rows: for each matched habit, its nudges and their events are deleted first, since they are this device's reminder history for a habit about to become another one, and then the row takes the account habit's `id` and fields, so the downloaded copy of that habit applies over it as the same row. With no sessions and no nudges pointing at an old id, the foreign keys hold. After the commit, the `settings` keys naming an old id are rewritten to the new one: `selected_habit_id`, and on iOS `reminders_off_habit_ids` (an adopted habit keeps the choice this iPhone made for it). If the app stops first, the selection falls back as [§5](#5-derived-values) derives it and the reminders read as on, and Android's channel reconcile drops the old ids' channels ([`habits`](#habits)).
 - **Forgetting the account**, on `signed_out` (the device was removed, or its token revoked) or on Cancel, removes `auth_token`, `account_id`, `last_applied_seq`, `lease_session_id`, `last_synced_at`, `last_sync_problem` and `pending_otp_email`, and empties the outbox. Removing `last_applied_seq` is what makes the device read as not set up. It keeps `device_id` and the whole record. Signing in again later is a new setup on a device with a record. Habits the account already holds are not pushed then, so an edit made to one while signed out gives way to the account's copy.
 - **No rows change at sign-in.** The record belongs to the account because the `device` store says so (`account_id`, once setup completes); nothing is stamped on the rows.
 - **A new device** with no record applies the latest snapshot, then the log after it. It never needs another device to be alive.
@@ -461,7 +467,7 @@ With sync on, a check-in first asks the server for the lease on the new session 
 
 ### What never syncs
 
-The `settings`, `onboarding` and `device` stores; the outbox itself; Android's channel ids; iOS's reminder plan; the timer notification's state.
+The `settings`, `onboarding` and `device` stores, so the selection and iOS's per-habit reminders on/off stay with each device; the outbox itself; Android's channel ids; iOS's reminder plan; the timer notification's state.
 
 ## 9. Platform differences
 
@@ -473,6 +479,7 @@ The `settings`, `onboarding` and `device` stores; the outbox itself; Android's c
 | Secrets | `auth_token` sealed under an Android Keystore key | `auth_token` a Keychain item, `ThisDeviceOnly`, so it never reaches another device; a token left by a previous install is removed at launch ([§3](#device-never-leaves-this-install)) |
 | Backup | `data_extraction_rules.xml`: the record and `settings` travel; `onboarding` and `device` never, in cloud backup or device transfer | The record and `settings` travel; `onboarding`, `device` and the reminder plan are excluded (`isExcludedFromBackup`) |
 | Notification channels | Derived per habit; never stored in the record | None |
+| A habit's reminders off | Its channel, turned off in system settings; no in-app switch | The switch in the habit's editor, kept in `settings.reminders_off_habit_ids`; the planner plans no ring for a habit in it. Both are per device and never sync |
 | Reminder rings | Posted as they come by one checkpoint alarm; Android syncs before each ring decides | Planned ahead as notification requests (the reminder plan); the server's silent push prompts a sync |
 | A ring's `shown` event | Observed: the dispatcher writes it as it posts the ring, or writes `refused` when the system refuses the post | Inferred: when code next runs, every planned ring whose time has passed is recorded as `shown` with its planned wording. It can reach other devices hours after the ring, and it is recorded even when iOS did not deliver it (notifications turned off after planning). The app never sees a refused post, so iOS writes no `refused` |
 
@@ -486,7 +493,7 @@ Build the new tables beside the old, copy, drop the old, in one migration:
 
 | Today | Target |
 |---|---|
-| `habits.uuid` (v4) | `habits.id` = a new UUIDv7 per habit, its time taken from `created_at`, so every id in the record is a v7. Rewritten in place, in this migration, everywhere a habit is named: `sessions.habit_id`, `settings.selected_habit_id`, and the `reminder_prefs` lookup below (by the old uuid). Safe because sync never shipped, so no other device or server holds the old ids. The integer id goes. |
+| `habits.uuid` (v4) | `habits.id` = a new UUIDv7 per habit, its time taken from `created_at`, so every id in the record is a v7. Rewritten in place, in this migration, everywhere a habit is named: `sessions.habit_id`, `settings.selected_habit_id` (and on iOS `reminders_off_habit_ids`), and the `reminder_prefs` lookup below (by the old uuid). Safe because sync never shipped, so no other device or server holds the old ids. The integer id goes. |
 | `habits.archived` | `status`: `archived` when 1, else `active` |
 | `reminder_prefs` minute of day and snooze minutes, keyed by uuid | `reminder_time` as `HH:MM`; `snooze_duration` as an ISO 8601 duration written by `toIsoString()` (30 minutes is `PT30M`, 60 is `PT1H`); defaults where unset |
 | `habits.created_at` | `created_at`; `updated_at` = `created_at` |
@@ -514,7 +521,7 @@ Build the new tables beside the old, copy, drop the old, in one migration:
 
 iOS 1.0 (`ios/v1.0`) shipped `record.sqlite` with v4 habit uuids and no sync, so iOS takes the same steps as a `DatabaseMigrator` migration, habit ids re-minted as on Android. What names a habit or a session outside `record.sqlite` moves with it:
 
-- `ReminderSettings` (`UserDefaults.standard`, keyed by the old uuid): the minute and snooze length go into the `habits` columns; the per-habit reminders on/off has no home yet ([open question 7](#open-for-review)).
+- `ReminderSettings` (`UserDefaults.standard`, keyed by the old uuid): the minute and snooze length go into the `habits` columns, and each habit whose reminders are off goes into `settings.reminders_off_habit_ids` under its new id, written from inside the migration as Android's selection is.
 - `SessionZones`: the open session's zone goes into its `time_zone`.
 - `SeenPrompts`: the flags move to the `onboarding` file.
 - `nudges.sqlite` is deleted, not migrated, for the reason `nudges.db` is. Pending and delivered notifications name the old uuids (`nudge-<uuid>-<fireAtMs>`, the `habit-<uuid>` thread), so they are removed and the reminder plan is rebuilt the first time code runs.
@@ -534,7 +541,7 @@ No gate catches a broken migration. Install the build `main` ships, seed it (hab
 | Append-only: `<entity>_events` | `nudge_events` |
 | Primary key `id`, a lowercase UUIDv7 as text, minted by whoever creates the row | every table but `nudges`, whose key is the ring itself, `(habit_id, day, step)` |
 | Local dates: ISO 8601 `YYYY-MM-DD` text, named `day` | `nudges.day` |
-| References `<entity>_id` | `habit_id`, `device_id` |
+| References `<entity>_id`; a set of them `<entity>_ids` | `habit_id`, `device_id`; `reminders_off_habit_ids` |
 | Instants `<verb>_at`, epoch ms UTC | `started_at`, `occurred_at`, never a bare `at` |
 | Times of day and durations are ISO 8601 text, named for what they measure | `reminder_time` (`18:30`), `snooze_duration` (`PT15M`) |
 | Enums: lowercase `snake_case` text, frozen once shipped | `checked_out`, `day_boundary` |
@@ -549,4 +556,3 @@ No gate catches a broken migration. Install the build `main` ships, seed it (hab
 4. **The `nudge` start channel** is new information; it needs the gate to carry where the check-in began.
 5. **The wording seed must match on both platforms.** `NudgeVoice.seedFor` uses `String.hashCode()`. Both apps run it from `:shared`, but Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, and an Android phone and an iPhone on one account now need to agree. A `:shared` test pinning the seed for a known uuid and date, run on both targets, would catch a difference; if one appears, the seed moves to a hash the code defines itself.
 6. **Fixed session reminder slots on Android.** Android arms each "Still checked in?" reminder two hours after the last one fired, so it stores the next instant and a count. iOS schedules fixed slots from check-in (check-in + 2 h, + 4 h… before midnight, `SessionSchedule.remindersAhead`) and tells the first apart by its instant. Adopting iOS's rule would derive both from `started_at` and drop `session_reminder_count` and `session_reminder_at`. The behaviour changes slightly: a late reminder no longer shifts the ones after it, and if the first post is refused, a later reminder does not alert. A product decision.
-7. **iOS's per-habit reminders on/off** (iOS rule 1, `ReminderSettings.isOn`) has no place in this schema. It cannot be a `habits` column, since Android must not have an in-app switch and both apps share one schema, and a synced value would carry an iPhone's choice to Android, where the channel is the only opt-out. The likely home is a `settings` key holding the habit ids whose reminders are off on this iPhone, rewritten with the id when a habit is re-minted or adopted. It is local, so another iPhone on the account keeps its own choice.
