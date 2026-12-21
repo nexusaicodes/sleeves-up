@@ -217,7 +217,7 @@ One row per session, inserted with it and updated with its end, in the same tran
 
 ### `nudges`
 
-One row per reminder ring, as the reminder schedule (the ladder) defines it. Written once, by the dispatcher on Android and by settling the reminder plan on iOS ([§9](#9-platform-differences)), and never updated. Every column is worked out from the habit's settings and the day, so every device's copy of a ring is identical and keeping the first copy loses nothing. **The key is the ring itself**, `(habit_id, day, step)`: two devices ringing the same reminder write the same key, so a merge holds one row, not two contradicting ones. No hash and no id stands in for it, so no two rings can collide.
+One row per reminder ring, as the reminder schedule (the ladder) defines it. Written once, by the dispatcher on Android and by settling the reminder plan on iOS ([§9](#9-platform-differences)), and never updated. **The key is the ring itself**, `(habit_id, day, step)`: two devices ringing the same reminder write the same key, so a merge holds one row, not two contradicting ones. No hash and no id stands in for it, so no two rings can collide. The key is all two devices must agree on: `due_at` is worked out from the habit's settings, the day and the ring's answers as the writing device knew them, so a device behind on sync (not yet holding a reminder-time edit or another device's snooze) can work out a different one. The first copy wins and the other is dropped; only retention reads `due_at` (the prune, and the drop on apply), and the ladder reads events, so that loses nothing.
 
 | Column | Type | Null | Rules |
 |---|---|---|---|
@@ -233,7 +233,7 @@ One row per reminder ring, as the reminder schedule (the ladder) defines it. Wri
 
 ### `nudge_events`
 
-Append-only: what happened to a nudge.
+Append-only: what happened to a nudge. **Each event has one author**: the device it happened on, which writes it once; every other device only copies it. So a ring shown on two devices holds two `shown` events, one per device, both true, and the minted `id` is all that keeps a copy from being inserted twice. Contrast `nudges`, where two devices write the same fact and need the natural key to land on one row.
 
 | Column | Type | Null | Values and rules |
 |---|---|---|---|
@@ -247,7 +247,8 @@ Append-only: what happened to a nudge.
 
 - Nothing updates or deletes an event except the retention prune ([§7](#7-invariants)).
 - **The wording rotation reads `shown` events**: every device's, over the last 60 days.
-- **A nudge's state** is the latest of its events, read with the record ([§5](#5-derived-values)). Neither the dispatcher nor the worker writes a state.
+- **A nudge's state** is the latest of its events, from every device, read with the record ([§5](#5-derived-values)). Neither the dispatcher nor the worker writes a state.
+- **A ring answered on another device leaves this device's tray.** Every device rings on its own, so one ring can be posted on several. Applying a pulled page clears, from this device's tray, each posted ring whose habit's reminder day is no longer ringing: the ring was snoozed, skipped, tapped or dismissed anywhere, or the habit was checked into today. Android cancels the notification; iOS removes the delivered notification by the ring's key and redoes the plan. Clearing writes no event, since the answer is already recorded on the device that gave it. A ring answered on this device is cleared by the answer itself, as today.
 - **Writers:** the dispatcher (`shown`, `refused`) on Android, settling the reminder plan (`shown`) on iOS, the response receiver (`snoozed`, `skipped`, `dismissed`), a tap (`tapped`). The hourly worker runs the dispatcher's pass and the prune; it records nothing of its own.
 - **An answer names its nudge by the key.** Every posted ring carries `habit_id`, `day` and `step`: Android in its tap and response intents (today's carry the habit and the day, not the step), iOS in the request's `userInfo`. On iOS an answer can come before the ring is settled, so answering settles that ring in the same transaction, and the event's nudge exists at commit.
 
@@ -388,7 +389,7 @@ Every write is one transaction. While sync is on, it also writes **one outbox en
 | **Answer a nudge** | The ring's key, carried by the notification | `nudge_events` `snoozed`, `skipped`, `tapped` or `dismissed`; on iOS, first the ring's `nudges` row and `shown` event if it is not yet settled | `nudge_events` (and `nudges` when settled here) |
 | **Select a habit** | Not locked by an open session of another habit | `settings.selected_habit_id` only | none |
 | **Turn a habit's reminders off or on** (iOS) | — | `settings.reminders_off_habit_ids` only; the plan is redone | none |
-| **Apply a pulled page** | — | Rows as the merge rules decide ([§8](#8-sync-on-the-device)) | none |
+| **Apply a pulled page** | — | Rows as the merge rules decide ([§8](#8-sync-on-the-device)); then posted rings answered elsewhere leave the tray ([`nudge_events`](#nudge_events)) | none |
 
 Side effects (alarms, the service, notification channels, the widget, the reminder pass) follow the committed write, as `SessionActions` and `HabitSync` order them today.
 
