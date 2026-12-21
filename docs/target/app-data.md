@@ -53,7 +53,6 @@ Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, the cam
 | `lease_session_id` | string, UUIDv7 | The session this device was last granted the lease for. A note, not the lease: compared with the open session to know whether to ask again ([§8](#the-lease)). |
 | `last_synced_at` | integer, instant | When a round last succeeded, for the Sync screen. |
 | `last_sync_problem` | string | Why the last round failed; removed by the next success. |
-| `first_run_join` | boolean | First run is waiting for the account's record to arrive. |
 | `timer_session_id`, `timer_alarm_at`, `timer_reminder_count`… | — | Android only: what the timer notification and its alarms need to redraw after a restart (today's `checkin_timer_prefs`). None of it is true on another device. |
 
 `device_id` and `auth_token` must never be copied: two installs holding one device id would look like one device to every other device's merge.
@@ -404,6 +403,7 @@ With sync on, a check-in first asks the server for the lease on the new session 
   | `last_applied_seq` | Done: sync is on |
 
   A purchase settled in the background (`PurchaseSettler` today) needs no step to catch up: the next resume reads "entitled".
+- **First run's join is worked out the same way** (today's `first_run_join` flag goes). On a fresh install the naming page offers "Sign in to sync" ([`../first-run.md`](../first-run.md)). First run shows the join screen in place of naming **while a habit is owed a name and a setup is unfinished** (`pending_otp_email` or a token, and no `last_applied_seq`). First run puts naming ahead of every other screen, so no setup can start from Settings while a habit is unnamed, and these two facts can only mean a join begun from the naming page. Back cancels the setup, so naming returns. A completed join writes `last_applied_seq` and gives the seed habit an account habit's name ([joining](#setup-joining-leaving)), so naming is not owed either. An account with no record completes setup by uploading the snapshot, and naming is still owed.
 - **A joining device's unused habits take the account's habits** instead of joining as duplicates (today's `SyncJoin` does this for the seed habit alone). "Unused" means an active habit with no sessions. After the account's snapshot and log are applied, and before this device pushes anything, each unused habit is matched in this order:
   1. **Named, and an active account habit has the same name** (trimmed, ignoring case, as the name rule compares): it takes that habit's `id` and every field (the oldest in shared order, should the account hold two of that name). The account's row wins because it is the record other devices already hold.
   2. **Unnamed** (the seed habit, owed a name because first run's join comes before the naming step): it takes the account's oldest active habit, in shared order (`created_at`, `id`), that this device does not hold and no other local habit has taken.
