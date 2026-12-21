@@ -31,7 +31,7 @@
 
 Android's backup rules apply per file, so each store is one file with one policy. Key names follow [the naming rules](#naming).
 
-### `settings`: travels with the record
+### `settings`: backed up with the record
 
 | Key | Type | Holds |
 |---|---|---|
