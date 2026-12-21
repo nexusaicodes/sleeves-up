@@ -6,7 +6,7 @@
 
 1. **Three core entities: habits, sessions, nudges.** Everything a screen, widget, notification or CSV shows is derived from them.
 2. **Nothing derived is stored.** A session's duration, a session's day, a day's total, the days counted, a nudge's state and the selection shown are computed when read ([§5](#5-derived-values)).
-3. **Identity is a UUID, the same on every device.** There is no local row number. Anything that names a row, from another table, another store or another device, names its `id`. An `id` never changes, with one exception: a joining device's unused seed habit takes the account's habit id ([§8](#setup-joining-leaving)).
+3. **Identity is a UUID, the same on every device.** There is no local row number. Anything that names a row, from another table, another store or another device, names its `id`. An `id` never changes, with one exception: on joining an account, a device's unused habits can take the ids of the account's habits ([§8](#setup-joining-leaving)).
 4. **Meta is first-class but kept apart.** How and where something happened (channel, device, reason) lives in `*_meta` tables, so the core tables hold no field that exists for sync's sake, and replacing the sync algorithm never changes their shape. Meta is written in the same transaction as its core row, and a failed meta write fails the whole write, so the two never disagree.
 5. **The record is one database file.** Every synced table, and the outbox that carries their changes, commit together. Cross-file transactions do not exist in Room or GRDB, so the outbox pattern needs one file.
 6. **Local-only state is key-value**, split into stores by who may receive them in a backup ([§3](#3-local-key-value-stores)).
@@ -121,7 +121,7 @@ erDiagram
 | Column | Type | Null | Rules |
 |---|---|---|---|
 | `id` | TEXT | no | Primary key. UUIDv7 for a new habit. |
-| `name` | TEXT | yes | Null means the habit is owed a name (the seed habit before the naming step). Stored trimmed; at most 16 code points when typed; unique, ignoring case, among active habits. |
+| `name` | TEXT | yes | Null means the habit is owed a name (the seed habit before the naming step). Stored trimmed; at most 16 code points when typed; unique, ignoring case, among active habits. The same comparison is the key that matches a joining device's unused habits to the account's ([§8](#setup-joining-leaving)). |
 | `status` | TEXT | no | `active` or `archived`. Default `active`. |
 | `reminder_time` | TEXT | no | The local time of day the reminder rings, as ISO 8601 `HH:MM`: 24-hour, zero-padded, no seconds, no offset (`18:30`). Written only through `LocalTime`'s ISO format, never a locale formatter, so the digits are always Latin. Zero-padding makes text order time order. Unique among active habits (the scheduling rule; a merge can break it, and the existing clash rule then moves one habit a minute, with `LocalTime` arithmetic). |
 | `snooze_duration` | TEXT | no | The snooze length as an ISO 8601 duration (`PT15M`), one of the snooze choices (`NudgeConfig`). Written only through `Duration.toIsoString()`, which picks one spelling (`PT1H`, never `PT60M`); read with `Duration.parseIsoString()`, and compared as parsed values, never as text. |
@@ -131,7 +131,7 @@ erDiagram
 - **Never deleted.** Archiving is the only removal. A trigger refuses a `DELETE`.
 - **An edit writes the whole row.** The Edit dialog holds every field, so there is no partial update to merge.
 - **No `user_id`.** The whole file belongs to the account in `device.account_id`, or to nobody before sync; the column would hold one value forever.
-- **No channel id.** Android derives it from `id` for every habit, the channel prefix plus `id` (`nudge_h_<id>`), so when a joining device's seed habit takes the account's `id` ([§8](#setup-joining-leaving)), its reminders move to that id's channel and the old id's channel is deleted. It never syncs; iOS has no channels.
+- **No channel id.** Android derives it from `id` for every habit, the channel prefix plus `id` (`nudge_h_<id>`), so when a joining device's unused habit takes an account habit's `id` ([§8](#setup-joining-leaving)), its reminders move to that id's channel and the old id's channel is deleted. It never syncs; iOS has no channels.
 - **Time values are standard text.** SQLite has no time or duration type, so both are TEXT in their ISO 8601 forms; `:shared` parses them for both apps (Foundation has no ISO 8601 duration parser).
 - **What leaves this table:** the integer `id` (the UUID becomes the key), `archived` (becomes `status`), `channel_id`.
 
@@ -348,7 +348,7 @@ Side effects (alarms, the service, notification channels, the widget, the remind
 | A session's end written once | The `WHERE ended_at IS NULL` guard; only the merge's restamp rewrites a closed end |
 | Habits never deleted | No delete in any DAO; the `habits_no_delete` trigger |
 | Every session has its meta, and they agree | The same transaction, and so the same outbox entry, which the receiving device applies in one transaction |
-| Active habits have unique names and reminder times | `HabitRules` and the clash rule, in code: a merge may break either for a moment, and the clash rule repairs the time. Not an index, since a unique index would refuse the merge that has to happen first. |
+| Active habits have unique names and reminder times | `HabitRules` and the clash rule, in code. A merge may break either. The clash rule repairs the time. A joining device's unused habits are folded into the account's by name ([§8](#setup-joining-leaving)); a habit with sessions cannot be, so two active habits with one name can remain, and the user renames or archives one. Not an index, since a unique index would refuse the merge that has to happen first. |
 | Two devices ringing one reminder write one nudge | The deterministic nudge id |
 | A row is never orphaned | Deferred foreign keys |
 | **Retention** | Nudges older than the wording history (60 days, `NudgeVoice.HISTORY_MS`) and their events are pruned on each device by the hourly worker. A prune writes no outbox entry: every device prunes the same window itself, and the server drops them at compaction ([`platform.md`](platform.md#7-retention)). Pulled rows already past the window are dropped on apply ([§8](#merge-rules-per-table)). |
@@ -383,7 +383,12 @@ With sync on, a check-in first asks the server for the lease on the new session 
 ### Setup, joining, leaving
 
 - **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then upload the record as a snapshot ([`api.md`](api.md#snapshots)) if the account has none, or, if it does, apply the account's snapshot and log first and then push this record, by writing its rows into outbox entries split to stay within the 160 KiB entry limit ([`api.md`](api.md#limits)); the merge rules make rows the account already has harmless.
-- **A joining device's unused seed habit takes the account's habit** instead of adding a second unnamed habit (today's `SyncJoin`). "Unused" means it has no sessions. This is the one place an `id` changes (principle 3). In one transaction, the seed's nudges and their events are deleted first, since they are this device's reminder history for a habit about to become another one, and then the seed row takes the account habit's `id` and fields. With no sessions and no nudges pointing at the old id, the foreign keys hold.
+- **A joining device's unused habits take the account's habits** instead of joining as duplicates (today's `SyncJoin` does this for the seed habit alone). "Unused" means an active habit with no sessions. After the account's snapshot and log are applied, and before this device pushes anything, each unused habit is matched in this order:
+  1. **Named, and an active account habit has the same name** (trimmed, ignoring case, as the name rule compares): it takes that habit's `id` and every field (the oldest in shared order, should the account hold two of that name). The account's row wins because it is the record other devices already hold.
+  2. **Unnamed** (the seed habit, owed a name because first run's join comes before the naming step): it takes the account's oldest active habit, in shared order (`created_at`, `id`), that this device does not hold and no other local habit has taken.
+  3. **Otherwise** it joins the account as its own habit.
+
+  A habit with sessions is never matched: its sessions name its `id`, and a session's `habit_id` never changes. This is the one place an `id` changes (principle 3). All matches commit in one transaction: for each matched habit, its nudges and their events are deleted first, since they are this device's reminder history for a habit about to become another one, and then the row takes the account habit's `id` and fields. With no sessions and no nudges pointing at an old id, the foreign keys hold. After the commit, a `settings.selected_habit_id` naming an old id is rewritten to the new one (if the app stops first, the selection falls back as [§5](#5-derived-values) derives it), and Android deletes the old ids' channels.
 - **No rows change at sign-in.** The record belongs to the account because `device.account_id` says so; nothing is stamped on the rows.
 - **A new device** with no record applies the latest snapshot, then the log after it. It never needs another device to be alive.
 - **Schema skew.** An entry whose `schema_version` is newer than this build stops the apply before it, keeps `last_applied_seq` short of it, and tells the user to update. Older entries are read through the migrations' mapping.
