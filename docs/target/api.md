@@ -4,27 +4,27 @@
 
 ## Contents
 
-- [Conventions](#conventions)
-- [Errors](#errors)
-- [Endpoints](#endpoints)
+- [1. Conventions](#1-conventions)
+- [2. Errors](#2-errors)
+- [3. Limits](#3-limits)
+- [4. Endpoints](#4-endpoints)
   - [Accounts](#accounts)
   - [Devices](#devices)
   - [Log](#log)
   - [Snapshots](#snapshots)
   - [Leases](#leases)
   - [Entitlement and purchases](#entitlement-and-purchases)
-- [Change sets](#change-sets)
+- [5. Change sets](#5-change-sets)
   - [Check-out](#check-out)
   - [Habit edit](#habit-edit)
   - [Nudge ring, then a snooze](#nudge-ring-then-a-snooze)
   - [Snapshot](#snapshot)
   - [Schema versions](#schema-versions)
-- [Pings](#pings)
-- [Limits](#limits)
-- [From `/v1` to this](#from-v1-to-this)
+- [6. Pings](#6-pings)
+- [7. From `/v1` to this](#7-from-v1-to-this)
 - [Open for review](#open-for-review)
 
-## Conventions
+## 1. Conventions
 
 | Concern | Rule |
 |---|---|
@@ -37,10 +37,10 @@
 | Client | `X-Client: <platform>/<build>` on every call (`android/2026122101`, `ios/2026122101`), for `update_needed` and for the logs. |
 | Activity | Every authenticated call stamps its device's `last_active_at`, at most once every five minutes. |
 | Success | `200` with a body, `202` or `204` without one. |
-| Refusal | `4xx` with `{"error": "<code>"}` ([Errors](#errors)). |
+| Refusal | `4xx` with `{"error": "<code>"}` ([Errors](#2-errors)). |
 | Unreachable | `5xx` or any network failure. The client retries later and says which: no network, no answer in time, a server failure. |
 
-## Errors
+## 2. Errors
 
 | Code | Status | Meaning, and what the client does |
 |---|---|---|
@@ -57,7 +57,18 @@
 | `update_needed` | 426 | This build is older than the server's minimum. Tell the user to update; sync pauses. |
 | `rate_limited` | 429 | Too many requests (codes: per email and IP). Hold the next one for a minute. A 429 with no code reads as this one. |
 
-## Endpoints
+## 3. Limits
+
+| Limit | Value |
+|---|---|
+| `POST /v2/log` body | 256 KiB (after decompression); at most 500 entries |
+| `PUT /v2/snapshot` body | 8 MiB (after decompression) |
+| `GET /v2/log` page | 500 entries, or 1 MiB of payloads; at least one entry |
+| One entry's `payload` | 160 KiB; a larger change (a device's whole record at setup) is split across entries, or sent as a snapshot |
+| Codes | 5 per email per hour, 20 per IP per hour; 5 wrong guesses per code; 10 minutes each |
+| Authenticated calls | 120 per token per minute |
+
+## 4. Endpoints
 
 | Method and path | Auth | Entitled | Purpose |
 |---|---|---|---|
@@ -164,9 +175,9 @@ Enrolled devices only, the calling one marked `current`.
 
 - **Order.** Entries get consecutive `seq` numbers in the order sent. A device sends its outbox oldest first.
 - **Idempotent.** An `entry_id` already stored for the user returns its stored `seq` and writes nothing, so a push whose answer was lost is simply sent again.
-- **One entry is one local transaction**, and its `payload` is a string holding that transaction's change set ([Change sets](#change-sets)). The server stores it as sent and never parses it, so it learns neither which tables nor which rows an entry touches.
+- **One entry is one local transaction**, and its `payload` is a string holding that transaction's change set ([Change sets](#5-change-sets)). The server stores it as sent and never parses it, so it learns neither which tables nor which rows an entry touches.
 - **`snapshot_wanted`** asks this device to upload a snapshot after its next pull ([Snapshots](#snapshots)).
-- After the commit, the server pings the user's other iPhones ([Pings](#pings)).
+- After the commit, the server pings the user's other iPhones ([Pings](#6-pings)).
 - Refusals: `not_entitled`, `too_large`.
 
 #### `GET /v2/log?after={seq}&limit={n}`
@@ -236,9 +247,23 @@ How one session stays open across a user's devices.
 
 ### Entitlement and purchases
 
-`GET /v2/entitlement` answers `{ "entitled": true, "has_record": true, "latest_seq": 1843 }`: `has_record` as in the sign-in reply, so a setup resumed after the app was closed can pick its next step without signing in again ([`app-data.md`](app-data.md#setup)). `POST /v2/purchases` takes `{ store: "play" | "app_store", product_id, proof }`, verifies `proof` with the store, checks it is tied to this user (Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `user_id`) and answers `{ "entitled": true }`, or refuses with `purchase_invalid`. The rest is designed with purchases.
+#### `GET /v2/entitlement`
 
-## Change sets
+```json
+{ "entitled": true, "has_record": true, "latest_seq": 1843 }
+```
+
+`has_record` as in the sign-in reply, so a setup resumed after the app was closed can pick its next step without signing in again ([`app-data.md`](app-data.md#setup)).
+
+#### `POST /v2/purchases`
+
+```json
+{ "store": "play", "product_id": "…", "proof": "…" }
+```
+
+`store` is `play` or `app_store`. Verifies `proof` with the store, checks it is tied to this user (Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `user_id`) and answers `{ "entitled": true }`, or refuses with `purchase_invalid`. The rest is designed with purchases.
+
+## 5. Change sets
 
 What a `payload` string holds: one local transaction's change set. It is an object keyed by table name, each key holding the full rows that transaction wrote to that table; a table it did not touch is left out. Row keys are the record's column names, unchanged ([`app-data.md`](app-data.md#4-the-record-schema)), and a column that is null is sent as `null`, never left out. Rows are whole, never diffs. Every value has the type and format its column gives ([`app-data.md`](app-data.md#types-and-formats)); a device refuses to write a change set that breaks one, and stops at a pulled entry that does, never skipping it, as for a newer schema version ([Schema versions](#schema-versions)). The server never reads these.
 
@@ -316,7 +341,7 @@ A snapshot is the same shape: one change set holding every row of the record. It
 
 Every entry and snapshot carries the writer's record schema version. A device applies entries at or below its own version, reading older ones through its migrations' mapping, and **stops** at the first newer one: it keeps its position short of it and tells the user to update. It never skips an entry it cannot read, since every later entry may depend on it. The server neither checks nor converts versions.
 
-## Pings
+## 6. Pings
 
 After a `POST /v2/log` commits, the server pings each of the user's other enrolled devices that has an APNs token. The ping carries nothing; the device pulls as on any round.
 
@@ -325,18 +350,7 @@ After a `POST /v2/log` commits, the server pings each of the user's other enroll
 - Best effort: iOS rations background pushes. Nothing depends on a ping arriving; the device syncs when opened.
 - Android is never pinged. It syncs before each habit reminder decides whether to ring, and on its hourly reminder pass.
 
-## Limits
-
-| Limit | Value |
-|---|---|
-| `POST /v2/log` body | 256 KiB (after decompression); at most 500 entries |
-| `PUT /v2/snapshot` body | 8 MiB (after decompression) |
-| `GET /v2/log` page | 500 entries, or 1 MiB of payloads; at least one entry |
-| One entry's `payload` | 160 KiB; a larger change (a device's whole record at setup) is split across entries, or sent as a snapshot |
-| Codes | 5 per email per hour, 20 per IP per hour; 5 wrong guesses per code; 10 minutes each |
-| Authenticated calls | 120 per token per minute |
-
-## From `/v1` to this
+## 7. From `/v1` to this
 
 | `/v1` (today) | This contract |
 |---|---|

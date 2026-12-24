@@ -241,7 +241,7 @@ Append-only: what happened to a nudge. **Each event has one author**: the device
 
 ### Retention
 
-Nudges older than the wording history (60 days, `NudgeVoice.HISTORY_MS`) and their events are pruned on each device by the hourly worker. A prune writes no outbox entry: every device prunes the same window itself, and the server drops them at compaction ([`platform.md`](platform.md#7-retention)). Pulled rows already past the window are dropped on apply ([§9](#merge-rules-per-table)).
+Nudges older than the wording history (60 days, `NudgeVoice.HISTORY_MS`) and their events are pruned on each device by the hourly worker. A prune writes no outbox entry: every device prunes the same window itself, and the server drops them at compaction ([`platform.md`](platform.md#retention)). Pulled rows already past the window are dropped on apply ([§9](#merge-rules-per-table)).
 
 ## 5. Integrity
 
@@ -483,7 +483,7 @@ The local changes not yet acknowledged by the server, written in the same transa
 | Column | Type | Null | Rules |
 |---|---|---|---|
 | `id` | TEXT | no | Primary key: the entry's UUIDv7. Makes a replayed push harmless. |
-| `payload` | TEXT | no | The change set as JSON, keyed by table, each holding the full rows the transaction wrote ([`api.md`](api.md#change-sets) gives the shape). Self-describing: nothing outside it says what it holds. |
+| `payload` | TEXT | no | The change set as JSON, keyed by table, each holding the full rows the transaction wrote ([`api.md`](api.md#5-change-sets) gives the shape). Self-describing: nothing outside it says what it holds. |
 | `schema_version` | INTEGER | no | The record schema version of the writer. |
 
 - **Example.** A check-out writes one entry: `{"sessions": [ {…S1, ended…} ], "session_meta": [ {…S1's end…} ]}`. A nudge ring: `{"nudges": [ … ], "nudge_events": [ {…shown…} ]}`. A habit edit: `{"habits": [ … ]}`.
@@ -491,7 +491,7 @@ The local changes not yet acknowledged by the server, written in the same transa
 - **A receiving device applies an entry in one transaction**, so it replays exactly what the sending device committed: a session never arrives without its meta, a nudge never without its `shown` event.
 - Read oldest first (UUIDv7 sorts by time, so the id's own time is the entry's creation and no `created_at` repeats it); deleted when the server confirms the entry.
 - **Written only while sync is on.** Before setup the record has no outbox entries. **At open, an outbox with no `last_applied_seq` is emptied**: the record file, outbox and all, travels in a backup and a device transfer while the `device` store does not, so a restored install can hold another install's unsent entries, and pushing them at its setup could put old habit copies after other devices' edits. Setup sends the record as a snapshot when the account has none, or as outbox entries when it does ([§9](#setup)).
-- **An entry's payload is at most 160 KiB** ([`api.md`](api.md#limits)). An ordinary transaction is far smaller; only setup's push of a whole record is split across entries, never between rows that apply together ([§9](#setup)).
+- **An entry's payload is at most 160 KiB** ([`api.md`](api.md#3-limits)). An ordinary transaction is far smaller; only setup's push of a whole record is split across entries, never between rows that apply together ([§9](#setup)).
 - Applying a change pulled from the server writes no outbox entry.
 
 ### A round
@@ -523,7 +523,7 @@ With sync on, a check-in first asks the server for the lease on the new session 
 
 - **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then one of two paths, by whether the account holds a record:
   - **The account holds none**: upload this record as a snapshot ([`api.md`](api.md#snapshots)) and write `last_applied_seq` as the seq it covers. If the upload is refused as stale (`snapshot_stale`), another device set the account up meanwhile: the device checks the account again and takes the other path.
-  - **The account holds one**: first download the account's snapshot and the log after it, without applying anything. The download is bounded, since a snapshot is asked for every 1,000 entries or 1 MiB ([`platform.md`](platform.md#joining-with-a-snapshot)). Match this device's unused habits against the downloaded habits ([Joining](#joining)). Then **one local transaction** rewrites the matched habits, applies the downloaded rows by the merge rules, writes this record's rows into outbox entries split to stay within the 160 KiB entry limit ([`api.md`](api.md#limits)), and writes `last_applied_seq`. **The split never separates rows that apply together**: each session stays with its meta and each nudge with its events, and habits come in the first entries, since a receiving device drops an event whose nudge is in neither its record nor the same entry. A crash before the commit leaves nothing done, and setup resumes at the download.
+  - **The account holds one**: first download the account's snapshot and the log after it, without applying anything. The download is bounded, since a snapshot is asked for every 1,000 entries or 1 MiB ([`platform.md`](platform.md#joining-with-a-snapshot)). Match this device's unused habits against the downloaded habits ([Joining](#joining)). Then **one local transaction** rewrites the matched habits, applies the downloaded rows by the merge rules, writes this record's rows into outbox entries split to stay within the 160 KiB entry limit ([`api.md`](api.md#3-limits)), and writes `last_applied_seq`. **The split never separates rows that apply together**: each session stays with its meta and each nudge with its events, and habits come in the first entries, since a receiving device drops an event whose nudge is in neither its record nor the same entry. A crash before the commit leaves nothing done, and setup resumes at the download.
 
   Sessions and nudges go into the outbox whole: their merge rules make copies the account already has harmless. **Habits go only if the account does not hold their `id`**, so an adopted habit is never pushed back: habits are whole-row last-writer-wins, and a copy pushed after another device's edit would undo that edit. **Setup completes when `last_applied_seq` is first written**, by that transaction or with the uploaded snapshot; until then no round runs and the outbox stays empty, and nothing this device holds is lost by an interrupted setup.
 - **An unfinished setup resumes at a step worked out from facts**, never a stored step that could disagree with them. Cancel signs the device out and forgets the account ([Leaving](#leaving)).

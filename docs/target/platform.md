@@ -6,6 +6,7 @@
 
 - [1. Role](#1-role)
 - [2. Components](#2-components)
+  - [Hosting](#hosting)
 - [3. Data model](#3-data-model)
   - [`users`](#users)
   - [`devices`](#devices)
@@ -22,10 +23,11 @@
   - [Push, pull and pings](#push-pull-and-pings)
   - [Joining with a snapshot](#joining-with-a-snapshot)
   - [Device removal](#device-removal)
-- [5. Lifecycles](#5-lifecycles)
+- [5. Lifecycles and retention](#5-lifecycles-and-retention)
+  - [Lifecycles](#lifecycles)
+  - [Retention](#retention)
 - [6. Security and privacy](#6-security-and-privacy)
-- [7. Retention](#7-retention)
-- [8. Operations](#8-operations)
+- [7. Operations](#7-operations)
 - [Open for review](#open-for-review)
 
 ## 1. Role
@@ -61,7 +63,9 @@ flowchart LR
 | **Store verification** | Confirms a purchase and ties it to the user | Play Developer API, App Store Server API. Designed with purchases. |
 | **Scheduled jobs** | Expire codes and tokens, enforce retention, drop log entries a snapshot covers | Idempotent; safe to run twice. |
 
-**Hosting.** The logical model here is engine-neutral. The recommendation is a relational database (PostgreSQL): the sequence number, the enrolment rule and the lease each want a transaction and a constraint, which it gives directly. `sync-mock/` runs on AWS (API Gateway, Lambda, DynamoDB, one table keyed `PK`/`SK`); the same model maps onto it with a per-user counter item and conditional writes. Which engine production uses is [open question 1](#open-for-review).
+### Hosting
+
+The logical model here is engine-neutral. The recommendation is a relational database (PostgreSQL): the sequence number, the enrolment rule and the lease each want a transaction and a constraint, which it gives directly. `sync-mock/` runs on AWS (API Gateway, Lambda, DynamoDB, one table keyed `PK`/`SK`); the same model maps onto it with a per-user counter item and conditional writes. Which engine production uses is [open question 1](#open-for-review).
 
 ## 3. Data model
 
@@ -147,7 +151,7 @@ erDiagram
     }
 ```
 
-`otps` stands apart: a code is asked for by email, before any user exists. **Every `uuid` is a UUIDv7** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): the server mints the ids of `users`, `otps` and `auth_tokens`; the apps mint device, entry and session ids. The diagram uses PostgreSQL types; the API carries instants as epoch milliseconds ([`api.md`](api.md#conventions)).
+The tables fall into four groups, described in this order: who the user is and where (`users`, `devices`, `user_devices`), signing in (`otps`, `auth_tokens`), reaching a device (`push_tokens`), and the record's relay (`oplog`, `snapshots`, `leases`); `purchases` is designed separately. `otps` stands apart: a code is asked for by email, before any user exists. **Every `uuid` is a UUIDv7** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): the server mints the ids of `users`, `otps` and `auth_tokens`; the apps mint device, entry and session ids. The diagram uses PostgreSQL types; the API carries instants as epoch milliseconds ([`api.md`](api.md#1-conventions)).
 
 ### `users`
 
@@ -308,7 +312,11 @@ A device with no record calls `GET /v2/snapshot`, applies it, then pulls the log
 
 From the device list, a user removes another device: its enrolment becomes `removed`, its tokens are revoked and its push token is dropped. The removed device's next call gets `signed_out`; it forgets the account ([`app-data.md`](app-data.md#leaving)) and keeps its local record. A lease it holds lasts until its expiry.
 
-## 5. Lifecycles
+## 5. Lifecycles and retention
+
+How each thing the platform holds is born, changes and ends, and how long it is kept after.
+
+### Lifecycles
 
 | Thing | Born | Changes | Ends |
 |---|---|---|---|
@@ -318,21 +326,11 @@ From the device list, a user removes another device: its enrolment becomes `remo
 | Code | `POST /v2/otp` | `attempts` | Consumed, five wrong guesses, a newer code, or ten minutes |
 | Token | Sign-in | — | Revoked: by sign-out, device removal, signing the install into another user, or account deletion |
 | Push token | `PUT /v2/devices/current/push-token` | Replaced by a newer one | Refused by Apple, or the device removed |
-| Log entry | A push | Never | Dropped once two snapshots cover it ([§7](#7-retention)) |
+| Log entry | A push | Never | Dropped once two snapshots cover it ([below](#retention)) |
 | Snapshot | A device's upload | Never | Dropped once two newer ones exist |
 | Lease | A granted request | Replaced by a granted request | Expiry, or release |
 
-## 6. Security and privacy
-
-- **What the platform holds:** an email, the user's id, its devices (platform, model, activity times), its purchases, the log and snapshots (opaque payloads it does not read), push tokens and the lease. No name, no phone number, no hardware id, no location.
-- **Transport:** HTTPS only. The apps refuse a base URL that is not `https`.
-- **Secrets at rest:** codes are kept as HMACs, tokens as SHA-256 hashes; neither can be recovered from the database. The APNs key and the HMAC secret live in the host's secret store, never in the database.
-- **Rate limits:** codes, 5 per email per hour and 20 per IP per hour (a `rate_limited` refusal); sign-in, 5 wrong codes per code. Authenticated calls are limited per token to stop a broken client looping.
-- **No account enumeration:** `POST /v2/otp` answers the same whether or not the email has an account.
-- **Logs** record request ids, user ids, status codes and timings, never payloads, emails in full, codes or tokens.
-- **Tenant isolation:** every query on a user-owned table filters by the authenticated `user_id`; no endpoint takes a user id from the request body.
-
-## 7. Retention
+### Retention
 
 | Data | Kept |
 |---|---|
@@ -344,7 +342,17 @@ From the device list, a user removes another device: its enrolment becomes `remo
 | Removed enrolments, devices | Kept, so the log can name them; deleted with the account |
 | Everything of a user | Until account deletion |
 
-## 8. Operations
+## 6. Security and privacy
+
+- **What the platform holds:** an email, the user's id, its devices (platform, model, activity times), its purchases, the log and snapshots (opaque payloads it does not read), push tokens and the lease. No name, no phone number, no hardware id, no location.
+- **Transport:** HTTPS only. The apps refuse a base URL that is not `https`.
+- **Secrets at rest:** codes are kept as HMACs, tokens as SHA-256 hashes; neither can be recovered from the database. The APNs key and the HMAC secret live in the host's secret store, never in the database.
+- **Rate limits:** codes, 5 per email per hour and 20 per IP per hour (a `rate_limited` refusal); sign-in, 5 wrong codes per code. Authenticated calls are limited per token to stop a broken client looping.
+- **No account enumeration:** `POST /v2/otp` answers the same whether or not the email has an account.
+- **Logs** record request ids, user ids, status codes and timings, never payloads, emails in full, codes or tokens.
+- **Tenant isolation:** every query on a user-owned table filters by the authenticated `user_id`; no endpoint takes a user id from the request body.
+
+## 7. Operations
 
 - **Idempotent by design:** a push is safe to repeat (entry ids), a lease request to repeat (same answer), a sign-out to repeat.
 - **Backups:** the platform database has point-in-time recovery. A restore can move `last_seq` backwards and lose entries devices have already applied and cleared from their outboxes; how devices refill the log then is [open question 5](#open-for-review).
