@@ -36,7 +36,7 @@
   - [What never syncs](#what-never-syncs)
 - [10. Platform differences](#10-platform-differences)
 - [11. Migration from today](#11-migration-from-today)
-  - [Android `_app` 2 → 3](#android-_app-2--3)
+  - [Android record 2 → 3](#android-record-2--3)
   - [The other stores](#the-other-stores)
   - [iOS](#ios)
   - [Proving it](#proving-it)
@@ -49,7 +49,7 @@
 4. **Meta is first-class but kept apart.** How and where something happened (channel, device, reason) lives in `*_meta` tables, so the core tables hold no field that exists for sync's sake, and replacing the sync algorithm never changes their shape. Meta is written in the same transaction as its core row, and a failed meta write fails the whole write, so the two never disagree. One exception: `nudge_events` keeps the device on each event, since that table is itself a log of what happened where.
 5. **The record is one database file.** Every synced table, and the outbox that carries their changes, commit together. Cross-file transactions do not exist in Room or GRDB, so the outbox pattern needs one file.
 6. **Local-only state is key-value**, split into stores by who may receive them in a backup ([§8](#8-local-key-value-stores)).
-7. **Both apps have the same schema**, table for table and column for column. Android is the reference; a parity test holds iOS to Android's exported schema, as `RecordSchemaParityTests` does today.
+7. **Both apps have the same schema**, table for table and column for column. Android is the reference; a parity test holds iOS to Android's exported schema, as `RecordSchemaParityTests` does today. The triggers, which Room's exported schema does not hold, come from one text in `:shared` that both apps run ([§5](#schema-as-sql)).
 8. **The record is immutable where the product says so.** Sessions and habits are never deleted; a session's start never changes; its end is written once, and rewritten only by a sync merge ([§9](#9-sync-on-the-device)).
 
 ## 2. Naming
@@ -75,13 +75,13 @@ The rules every table, column and key on this page follows, with examples; [`REA
 
 | Store | Android | iOS | Holds | Synced | Travels in backup |
 |---|---|---|---|---|---|
-| **Record database** | Room, file `_app` | GRDB, file `record.sqlite` in the app group container (the widget reads it read-only) | `habits`, `sessions`, `session_meta`, `nudges`, `nudge_events`, `outbox` | yes, all but `outbox` | yes |
+| **Record database** | Room, file `record.sqlite` | GRDB, file `record.sqlite` in the app group container (the widget reads it read-only) | `habits`, `sessions`, `session_meta`, `nudges`, `nudge_events`, `outbox` | yes, all but `outbox` | yes |
 | **`settings`** | DataStore | UserDefaults suite in the app group | the stored selection; on iOS, the habits whose reminders are off | no | yes |
 | **`onboarding`** | DataStore | A file in Application Support marked `isExcludedFromBackup` (UserDefaults is always backed up, so it cannot hold this store) | one-time prompts already raised | no | never ([§8](#onboarding-the-prompts-this-device-has-raised)) |
 | **`device`** | DataStore + Android Keystore | A file in Application Support marked `isExcludedFromBackup` + the Keychain (`ThisDeviceOnly`) for `auth_token` | this install's identity, the account, sync's bookkeeping, the timer notification's state | no | never |
 | **Reminder plan** (iOS only) | — | GRDB, a file excluded from backup | the notification requests planned ahead (`planned`, each with its nudge key and wording; the plan's cut) | no | never |
 
-- **File names do not change.** Renaming a database moves nothing on disk, so Android keeps `_app` and iOS keeps `record.sqlite`. "The record database" is the name everywhere else.
+- **One file name on both platforms: `record.sqlite`.** iOS already uses it. Android's file is `_app` today, and Room opens only the name it is given, so without a move it would create an empty record beside the old one. So once, before Room first opens the record, Android renames `_app`, with nothing holding it open, together with any `-wal`, `-shm` or `-journal` file beside it ([§11](#the-other-stores)). "The record database" is the name everywhere else.
 - **Today's `nudges.db` and `sync.db` disappear** (Android). On iOS, `sync.sqlite` disappears, and `nudges.sqlite`'s `shown` and `responses` tables give way to the record's `nudges` and `nudge_events`; its `planned` table and the plan's cut are dropped, and the plan is rebuilt in the reminder plan file the first time code runs. Nudges are now part of the record; sync's shadow copy is replaced by the outbox and the server's `oplog`.
 - **iOS's reminder plan is not the record.** iOS hands a habit's coming rings to the system ahead of time as notification requests. Which requests are pending is this device's scheduling state and never syncs. Each planned ring stores its nudge key, `habit_id`, `day` and `step`, as the planner computed them, so settling writes the key Android would. Once a planned ring's time has passed, the next time the app runs it records the ring as a `nudges` row and a `shown` event, and those sync like Android's ([§10](#10-platform-differences)).
 
@@ -256,7 +256,7 @@ What holds the record's rules: each invariant and what keeps it, the schema as S
 | Habits never deleted | No delete in any DAO; the `habits_no_delete` trigger |
 | Nudges and events never updated | No update in any DAO; the `nudges_no_update` and `nudge_events_no_update` triggers |
 | Every session has its meta, and they agree | The same transaction, and so the same outbox entry, which the receiving device applies in one transaction |
-| Active habits have unique names and reminder times | `HabitRules` and the clash rule, in code. A merge may break either. The clash rule repairs the time. A joining device's unused habits are folded into the account's by name ([§9](#joining)); a habit with sessions cannot be, so two active habits with one name can remain, and the user renames or archives one. Not an index, since a unique index would refuse the merge that has to happen first. |
+| Active habits have unique names and reminder times | `HabitRules` and the clash rule, in code. A save reads the active habits from the record, checks the name and time, and writes, in one transaction, so two saves landing together cannot both pass the check (today's repository reads and writes in two steps). A merge may break either. The clash rule repairs the time. A joining device's unused habits are folded into the account's by name ([§9](#joining)); a habit with sessions cannot be, so two active habits with one name can remain, and the user renames or archives one. Not an index, since a unique index would refuse the merge that has to happen first. |
 | Two devices ringing one reminder write one nudge | The nudge's key, `(habit_id, day, step)` |
 | A row is never orphaned | Deferred foreign keys |
 | Every value has its column's type and format | Typed code, strict decoding both ways, and the validation triggers ([§5](#types-and-formats)) |
@@ -344,7 +344,7 @@ CREATE TRIGGER nudge_events_no_update BEFORE UPDATE ON nudge_events
 ```
 
 - **Foreign keys are declared now** because every table is created fresh. Today's tables leave them out because adding one to an existing table means rebuilding it; that reason goes away here. They are **deferred**: checked at commit, so a page of pulled entries applies in one transaction whatever order its rows arrive in. A row still orphaned at commit fails the commit, and Room and GRDB roll the whole transaction back, so nothing from it is stored: an orphan is refused, never kept, and a pulled page holding one stops sync at that entry, as a bad format does. Both platforms turn enforcement on when they open the file (`PRAGMA foreign_keys = ON`).
-- **Triggers are not part of Room's schema validation**, so Room tolerates them. They are created in the migration and in the open callback, and the schema test holds their SQL.
+- **Triggers are not part of Room's schema validation**, so Room tolerates them, and its exported schema does not hold them either, so the parity test cannot compare them. **Their SQL is defined once, as text in `:shared`**, and both apps run that same text: Android in its migration and its open callback, iOS through GRDB in its migrator and at open. The two platforms' triggers are identical by construction, and the schema test holds the text against the migration.
 - **`sessions_start_fixed` fires only on a real change** (`OLD … IS NOT NEW …`): Room's `@Update` and GRDB's `update` write every column, so a whole-row write of a session's end names the start columns too.
 - **Triggers are not deferred.** Unlike the foreign keys, each runs at its statement, so a write that passes through a refused state between statements fails. The one place this matters is a second open session arriving by sync; the merge orders its writes for it ([§9](#merge-rules-per-table)).
 - **No stored day.** `date_key` is gone ([§6](#6-derived-values)); the `(habit_id, started_at)` index serves the day-range reads.
@@ -385,7 +385,7 @@ CREATE TRIGGER nudges_valid_insert BEFORE INSERT ON nudges
 
 - **Why triggers, not `CHECK` or `STRICT`.** Room cannot declare a `CHECK` constraint or a `STRICT` table on an entity, so a fresh install, whose tables Room creates from its entities, would get neither; and changing a `CHECK` means rebuilding the table. `STRICT` needs SQLite 3.37, and Android 12, the minimum, ships 3.32; even `STRICT` converts `'5'` to 5 and checks no format, so the formats would still need triggers. Triggers are created in the migration and in the open callback, like the invariant triggers, on the platform's own SQLite.
 - **A new enum value** drops and recreates its table's triggers in the migration that adds it. That migration bumps the record schema version, so a device that has not updated stops at the first entry carrying the value rather than failing on it.
-- **Tested on both platforms.** For each rule, a test writes one row that breaks it and expects the abort. The schema and parity tests hold the triggers' SQL. The migration's install-over check ([§11](#proving-it)) fails if a migrated row breaks a rule. Shared fixtures of valid and invalid change sets run through `SyncCodec` on the JVM and on iOS.
+- **Tested on both platforms.** For each rule, a test writes one row that breaks it and expects the abort. The triggers' SQL is the one text in `:shared`; the parity test also compares foreign keys, each table's `PRAGMA foreign_key_list` against the `foreignKeys` Room exports. The migration's install-over check ([§11](#proving-it)) fails if a migrated row breaks a rule. Shared fixtures of valid and invalid change sets run through `SyncCodec` on the JVM and on iOS.
 
 **Not the server.** It never reads the record ([`platform.md`](platform.md#1-role)), so it checks no entry and no snapshot: validating would mean parsing every payload and would close the door to end-to-end encryption. Guard 2 on the writing device is the last check before the log, and it runs the same decoder every receiving device runs, so an entry it accepts, every device on that schema version accepts. What slips past it stops the other devices at that entry until a release that reads it ships, or an operator removes it.
 
@@ -569,7 +569,7 @@ The `settings`, `onboarding` and `device` stores, so the selection and iOS's per
 
 | Concern | Android | iOS |
 |---|---|---|
-| Record database | Room (KSP), entities and DAOs; schema exported to `android/schemas/` | GRDB `DatabaseQueue` with a `DatabaseMigrator`; same tables, held to Android's schema by the parity test |
+| Record database | Room (KSP), entities and DAOs; schema exported to `android/schemas/` | GRDB `DatabaseQueue` with a `DatabaseMigrator`; same tables, held to Android's schema by the parity test, and the same triggers, from the text in `:shared` |
 | Where the record lives | App data | App group container, so the widget and the Live Activity read it (read-only) |
 | Key-value stores | DataStore Preferences, one file per store | `settings`: a UserDefaults suite in the app group. `onboarding` and `device`: files in Application Support marked `isExcludedFromBackup`, since UserDefaults is always backed up. The Keychain for `auth_token` |
 | Secrets | `auth_token` sealed under an Android Keystore key | `auth_token` a Keychain item, `ThisDeviceOnly`, so it never reaches another device; a token left by a previous install is removed at launch ([§8](#device-never-leaves-this-install)) |
@@ -582,9 +582,9 @@ The `settings`, `onboarding` and `device` stores, so the selection and iOS's per
 
 ## 11. Migration from today
 
-Shipped today: Android `_app` **version 2** (`main`) and iOS 1.0's `record.sqlite`. Version 3 (the session `uuid`) and all of sync exist only on the unreleased v5.0 branch, so no user holds them, and version 3 can be redefined as this schema.
+Shipped today: Android's record (`_app`) at **version 2** (`main`) and iOS 1.0's `record.sqlite`. Version 3 (the session `uuid`) and all of sync exist only on the unreleased v5.0 branch, so no user holds them, and version 3 can be redefined as this schema.
 
-### Android `_app` 2 → 3
+### Android record 2 → 3
 
 Build the new tables beside the old, copy, drop the old, in one migration:
 
@@ -607,14 +607,15 @@ Build the new tables beside the old, copy, drop the old, in one migration:
 | (nothing) | `start_channel`, `start_device_id`, `end_device_id` null |
 | `app_state.selected_habit_id` | `settings.selected_habit_id`, the habit's new id; the table is dropped. `settings` is outside the migration's transaction, so the migration writes it from inside, while it still knows the new ids: if the migration has to run again, it mints new ids, and the stale selection falls back as [§6](#6-derived-values) derives it |
 
-**The migration never refuses today's data.** `_app` has no destructive fallback, so an abort leaves the app unable to open. A value the validation triggers would refuse is mapped, never carried: an end before its start, a snooze length that is not a choice, a blank name, as the rows above say.
+**The migration never refuses today's data.** The record has no destructive fallback, so an abort leaves the app unable to open. A value the validation triggers would refuse is mapped, never carried: an end before its start, a snooze length that is not a choice, a blank name, as the rows above say.
 ### The other stores
 
 - **`nudges.db`** is not migrated: deleted, the way `engagement.db` was retired. It is scheduler state; the cost is that today's ladder restarts once and the wording rotation starts fresh.
 - **`sync.db`** exists on no user's device; deleted.
 - **Every habit reminder channel is retired.** Today the seed habit keeps `nudge_channel`, the channel from before habits existed, and every other habit has `nudge_h_<uuid>` under its v4 uuid. New ids mean new channels, so after the migration commits, every habit's reminders move to `nudge_h_<id>` under its new id, and the channel reconcile ([`habits`](#habits)) deletes the old channels: it lists the channels the system holds and drops every habit reminder channel that is not a current active habit's, so it needs none of the old uuids, which went with the old tables. The old ids join the retired channel ids and are never reused, since a deleted channel is tombstoned and a reused id would inherit its settings. **Lossy, accepted**: whatever a user set on an old channel (sound, importance, or turning it off) does not carry over, so a user who had silenced a habit's reminders hears them again until they mute its new channel. Fewer than five installs ran a build with those channels.
 - **SharedPreferences** move to DataStore: `prompt_prefs` → `onboarding`, `checkin_timer_prefs` → `device` (`reminders_sent` and `next_reminder_at` become the session reminder keys; the notification's cache is not copied, since the service rewrites it from the record; `day_boundary_at` is dropped, now derived from the session's `time_zone`), `reminder_prefs` → `habits`, `session_zone_prefs` → `sessions.time_zone`. Each old file is deleted after its copy commits.
-- **`data_extraction_rules.xml` and `backup_rules.xml`** are rewritten for the new files, and `ShippedBackupRulesTest` with them. `onboarding` is excluded from device transfer as well as cloud backup, where `prompt_prefs` was excluded from cloud backup alone.
+- **`_app` becomes `record.sqlite`** before Room first opens it, and Room then migrates the renamed file from version 2 to 3. The step renames the main file and any `-wal`, `-shm` or `-journal` file together, with nothing holding them open, and only when `_app` exists and `record.sqlite` does not, so a second run does nothing.
+- **`data_extraction_rules.xml` and `backup_rules.xml`** are rewritten for the new files, naming `_app` as well as `record.sqlite` so a backup taken before the update still restores: the restored `_app` is renamed by the same step. `ShippedBackupRulesTest` is rewritten with them. `onboarding` is excluded from device transfer as well as cloud backup, where `prompt_prefs` was excluded from cloud backup alone.
 
 ### iOS
 
