@@ -279,8 +279,8 @@ Every transaction that writes a session writes its meta, so the two always arriv
   "nudges": [ { "habit_id": "019bc4…", "day": "2025-12-21", "step": 0, "due_at": 1766300400000 } ],
   "nudge_events": [
     { "id": "019bf209-…", "habit_id": "019bc4…", "day": "2025-12-21", "step": 0,
-      "type": "shown", "occurred_at": 1766300401000,
-      "device_id": "019bf1d2-…", "title_key": "not_checked_in_title_3", "body_key": "not_checked_in_body_7" }
+      "type": "shown", "device_id": "019bf1d2-…",
+      "title_key": "not_checked_in_title_3", "body_key": "not_checked_in_body_7", "occurred_at": 1766300401000 }
   ]
 }
 ```
@@ -289,8 +289,8 @@ Every transaction that writes a session writes its meta, so the two always arriv
 {
   "nudge_events": [
     { "id": "019bf20a-…", "habit_id": "019bc4…", "day": "2025-12-21", "step": 0,
-      "type": "snoozed", "occurred_at": 1766300460000,
-      "device_id": "019bf1d2-…", "title_key": null, "body_key": null }
+      "type": "snoozed", "device_id": "019bf1d2-…",
+      "title_key": null, "body_key": null, "occurred_at": 1766300460000 }
   ]
 }
 ```

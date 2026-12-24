@@ -145,10 +145,10 @@ erDiagram
         TEXT day FK
         INTEGER step FK
         TEXT type
-        INTEGER occurred_at
         TEXT device_id
         TEXT title_key "shown only"
         TEXT body_key "shown only"
+        INTEGER occurred_at
     }
     outbox {
         TEXT id PK "entry UUIDv7"
@@ -240,10 +240,10 @@ Append-only: what happened to a nudge. **Each event has one author**: the device
 | `id` | TEXT | no | Primary key, UUIDv7. |
 | `habit_id`, `day`, `step` | TEXT, TEXT, INTEGER | no | Together, the nudge it happened to: they reference `nudges`' key. |
 | `type` | TEXT | no | `shown` (reached the tray), `refused` (the system refused the post; ends the habit's ladder for the day), `snoozed` (Snooze), `skipped` (Skip today; ends the habit's ladder for the day), `tapped` (the ring or its Check In opened the presence gate; the ladder reads it as a snooze). |
-| `occurred_at` | INTEGER | no | Instant. |
 | `device_id` | TEXT | yes | The device it happened on. Kept on the event rather than in a meta table: this table is itself a log of what happened where. |
 | `title_key` | TEXT | yes | `NudgeCatalog` key of the title this device displayed. Set on `shown` only, null on every other type. |
 | `body_key` | TEXT | yes | `NudgeCatalog` key of the body this device displayed. Set on `shown` only, null on every other type. |
+| `occurred_at` | INTEGER | no | Instant. |
 
 - Nothing updates or deletes an event except the retention prune ([§7](#7-invariants)).
 - **The wording rotation reads `shown` events**: every device's, over the last 60 days.
@@ -322,10 +322,10 @@ CREATE TABLE nudge_events (
   day TEXT NOT NULL,
   step INTEGER NOT NULL,
   type TEXT NOT NULL,
-  occurred_at INTEGER NOT NULL,
   device_id TEXT,
   title_key TEXT,
   body_key TEXT,
+  occurred_at INTEGER NOT NULL,
   FOREIGN KEY (habit_id, day, step) REFERENCES nudges (habit_id, day, step) DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX index_nudge_events_habit_id_day_step ON nudge_events (habit_id, day, step);
