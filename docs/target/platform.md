@@ -38,7 +38,7 @@
 - **identifies** users by email and devices by the id each install mints, and tells a user's other devices when something changed;
 - **verifies purchases** with the stores and answers whether a user is entitled (designed separately).
 
-It **never merges, validates or reads** the record. An entry's payload is text it stores and returns as sent. That keeps the merge in one place (`:shared`, run identically on every device), keeps the server simple, and leaves the door open to end-to-end encryption later: the payload could become ciphertext without the server changing.
+It **never merges, validates or reads** the record. An entry's payload is text it stores and returns as sent; each value's type and format is checked by the devices, on writing and on applying ([`app-data.md`](app-data.md#types-and-formats)). That keeps the merge in one place (`:shared`, run identically on every device), keeps the server simple, and leaves the door open to end-to-end encryption later: the payload could become ciphertext without the server changing.
 
 ## 2. Components
 
