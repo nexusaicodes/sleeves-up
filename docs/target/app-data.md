@@ -344,7 +344,7 @@ CREATE TRIGGER nudge_events_no_update BEFORE UPDATE ON nudge_events
   BEGIN SELECT RAISE(ABORT, 'events are never updated'); END;
 ```
 
-- **Foreign keys are declared now** because every table is created fresh. Today's tables leave them out because adding one to an existing table means rebuilding it; that reason goes away here. They are **deferred**: checked at commit, so a page of pulled entries applies in one transaction whatever order its rows arrive in. Both platforms turn enforcement on when they open the file (`PRAGMA foreign_keys = ON`).
+- **Foreign keys are declared now** because every table is created fresh. Today's tables leave them out because adding one to an existing table means rebuilding it; that reason goes away here. They are **deferred**: checked at commit, so a page of pulled entries applies in one transaction whatever order its rows arrive in. A row still orphaned at commit fails the commit, and Room and GRDB roll the whole transaction back, so nothing from it is stored: an orphan is refused, never kept, and a pulled page holding one stops sync at that entry, as a bad format does. Both platforms turn enforcement on when they open the file (`PRAGMA foreign_keys = ON`).
 - **Triggers are not part of Room's schema validation**, so Room tolerates them. They are created in the migration and in the open callback, and the schema test holds their SQL.
 - **`sessions_start_fixed` fires only on a real change** (`OLD … IS NOT NEW …`): Room's `@Update` and GRDB's `update` write every column, so a whole-row write of a session's end names the start columns too.
 - **Triggers are not deferred.** Unlike the foreign keys, each runs at its statement, so a write that passes through a refused state between statements fails. The one place this matters is a second open session arriving by sync; the merge orders its writes for it ([§9](#merge-rules-per-table)).
@@ -633,5 +633,4 @@ No gate catches a broken migration. On each platform, install the build that shi
 
 ## Open for review
 
-1. **Deferred foreign keys.** Recommended now that the tables are fresh; the cost is that a bug writing an orphan fails the whole transaction instead of passing quietly.
-2. **The wording seed must match on both platforms.** `NudgeVoice.seedFor` uses `String.hashCode()`. Both apps run it from `:shared`, but Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, and an Android phone and an iPhone on one account now need to agree. A `:shared` test pinning the seed for a known uuid and date, run on both targets, would catch a difference; if one appears, the seed moves to a hash the code defines itself.
+1. **The wording seed must match on both platforms.** `NudgeVoice.seedFor` uses `String.hashCode()`. Both apps run it from `:shared`, but Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, and an Android phone and an iPhone on one account now need to agree. A `:shared` test pinning the seed for a known uuid and date, run on both targets, would catch a difference; if one appears, the seed moves to a hash the code defines itself.
