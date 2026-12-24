@@ -18,6 +18,7 @@
   - [`nudge_events`](#nudge_events)
   - [`outbox`](#outbox)
   - [Schema as SQL](#schema-as-sql)
+  - [Types and formats](#types-and-formats)
 - [5. Derived values](#5-derived-values)
 - [6. Writes](#6-writes)
 - [7. Invariants](#7-invariants)
@@ -354,6 +355,45 @@ CREATE TRIGGER habits_no_delete BEFORE DELETE ON habits
 - **Triggers are not part of Room's schema validation**, so Room tolerates them. They are created in the migration and in the open callback, and the schema test holds their SQL.
 - **No stored day.** `date_key` is gone ([§5](#5-derived-values)); the `(habit_id, started_at)` index serves the day-range reads.
 
+### Types and formats
+
+**SQLite enforces no column type.** A declared type is only an affinity: an `INTEGER` column stores `'abc'` as text, and a `TEXT` column takes any text, so nothing in the schema above stops a `day` of `2025-2-1` or a `due_at` that is not a number. Every type and format in this section is held by four guards, each catching what the one before misses.
+
+1. **Typed code.** No raw string reaches a DAO or a GRDB record for a column with a format. `day` is a `LocalDate`, `reminder_time` a `LocalTime`, `snooze_duration` a `Duration`, every id a UUID type, every instant an integer, every enum its frozen key. One converter per type turns it into text, in `:shared`, so both apps write the same spelling (`LocalDate.toString()` is always ISO with Latin digits). A DAO parameter for a formatted column is never a `String`.
+2. **Strict decoding, both ways.** `SyncCodec` parses every field of a change set into its type: `LocalDate.parse`, a UUID with its version checked, an enum by its key, an integer only where one is expected. A pulled entry that fails is not applied: the device keeps `last_applied_seq` short of it, writes `last_sync_problem` and stops, as it does for a newer schema version ([`api.md`](api.md#schema-versions)), and never skips it. The writing device runs the same check on each change set before writing it to the outbox, so a bad one fails the local transaction instead of reaching the log.
+3. **The server.** Whether it checks each entry before ordering it is open ([Open for review](#open-for-review), item 7).
+4. **Triggers in the database.** A `BEFORE INSERT` and a `BEFORE UPDATE` trigger on each table abort a row that breaks a rule below, inside the transaction that tried to write it. This is the only guard that covers what never passes through sync: the free app's whole record, both platforms' migrations, and iOS's own Swift converters.
+
+| Columns | Rule, in SQL |
+|---|---|
+| Every `INTEGER` column | `typeof(x) = 'integer'` |
+| Every id: `habits.id`, `sessions.id` and `habit_id`, `session_meta.session_id` and both device ids, `nudges.habit_id`, `nudge_events.id`, `habit_id` and `device_id`, `outbox.id` | A lowercase UUIDv7: `x GLOB` eight, four, `7` and three, `[89ab]` and three, then twelve of `[0-9a-f]`, joined by `-` |
+| `nudges.day`, `nudge_events.day` | `date(x) IS x`, which refuses `2025-02-30` (SQLite rolls it to `2025-03-02`), `2025-13-01`, `2025-2-1` and `20251221` |
+| `habits.reminder_time` | `time(x) IS x \|\| ':00' AND x < '24'`: `HH:MM`, zero-padded, a real time |
+| `habits.snooze_duration` | `IN ('PT10M', 'PT15M', 'PT20M', 'PT30M', 'PT45M')`, the snooze choices (`NudgeConfig`) as `toIsoString()` spells them |
+| `habits.status`, `session_meta.start_channel`, `end_reason`, `end_channel`, `nudge_events.type` | `IN` the column's values, as its table lists them |
+| `habits.name` | Null, or not empty |
+| `sessions.time_zone` | Not empty. Whether it names a real IANA zone is checked by decoding, since SQL holds no zone list |
+| `sessions.ended_at` | Null, or not before `started_at` |
+| `nudge_events.title_key`, `body_key` | Null unless `type` is `shown` |
+
+A nullable column passes when null (`x IS NULL OR …`). One table's pair, in full:
+
+```sql
+CREATE TRIGGER nudges_valid_insert BEFORE INSERT ON nudges
+  WHEN NOT (
+    NEW.habit_id GLOB '[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-7[0-9a-f][0-9a-f][0-9a-f]-[89ab][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'
+    AND date(NEW.day) IS NEW.day
+    AND typeof(NEW.step) = 'integer' AND NEW.step >= 0
+    AND typeof(NEW.due_at) = 'integer')
+  BEGIN SELECT RAISE(ABORT, 'nudges: a value breaks its format'); END;
+-- nudges_valid_update: the same, BEFORE UPDATE ON nudges.
+```
+
+- **Why triggers, not `CHECK` or `STRICT`.** Room cannot declare a `CHECK` constraint or a `STRICT` table on an entity, so a fresh install, whose tables Room creates from its entities, would get neither; and changing a `CHECK` means rebuilding the table. `STRICT` needs SQLite 3.37, and Android 12, the minimum, ships 3.32; even `STRICT` converts `'5'` to 5 and checks no format, so the formats would still need triggers. Triggers are created in the migration and in the open callback, like the invariant triggers, on the platform's own SQLite.
+- **A new enum value** drops and recreates its table's triggers in the migration that adds it. That migration bumps the record schema version, so a device that has not updated stops at the first entry carrying the value rather than failing on it.
+- **Tested on both platforms.** For each rule, a test writes one row that breaks it and expects the abort. The schema and parity tests hold the triggers' SQL. The migration's install-over check ([§10](#proving-it)) fails if a migrated row breaks a rule. Shared fixtures of valid and invalid change sets run through `SyncCodec` on the JVM and on iOS.
+
 ## 5. Derived values
 
 Computed in `:shared` where both apps need them; none is stored.
@@ -407,6 +447,7 @@ Side effects (alarms, the service, notification channels, the widget, the remind
 | Active habits have unique names and reminder times | `HabitRules` and the clash rule, in code. A merge may break either. The clash rule repairs the time. A joining device's unused habits are folded into the account's by name ([§8](#setup-joining-leaving)); a habit with sessions cannot be, so two active habits with one name can remain, and the user renames or archives one. Not an index, since a unique index would refuse the merge that has to happen first. |
 | Two devices ringing one reminder write one nudge | The nudge's key, `(habit_id, day, step)` |
 | A row is never orphaned | Deferred foreign keys |
+| Every value has its column's type and format | Typed code, strict decoding both ways, and the validation triggers ([§4](#types-and-formats)) |
 | **Retention** | Nudges older than the wording history (60 days, `NudgeVoice.HISTORY_MS`) and their events are pruned on each device by the hourly worker. A prune writes no outbox entry: every device prunes the same window itself, and the server drops them at compaction ([`platform.md`](platform.md#7-retention)). Pulled rows already past the window are dropped on apply ([§8](#merge-rules-per-table)). |
 
 ## 8. Sync on the device
@@ -532,7 +573,7 @@ iOS 1.0 (`ios/v1.0`) shipped `record.sqlite` with v4 habit uuids and no sync, so
 
 ### Proving it
 
-No gate catches a broken migration. Install the build `main` ships, seed it (habits, archived habits, closed sessions of every `closed_by`, one open session, reminder times), install the new build over it, and check every row and pref against the tables above. The schema test holds the migration SQL and the triggers; the parity test holds iOS to it.
+No gate catches a broken migration. Install the build `main` ships, seed it (habits, archived habits, closed sessions of every `closed_by`, one open session, reminder times), install the new build over it, and check every row and pref against the tables above. The validation triggers ([§4](#types-and-formats)) abort the migration if it writes a value in the wrong format, so a format bug fails this check instead of reaching a user. The schema test holds the migration SQL and the triggers; the parity test holds iOS to it.
 
 ## Naming
 
@@ -559,3 +600,4 @@ No gate catches a broken migration. Install the build `main` ships, seed it (hab
 4. **The `nudge` start channel** is new information; it needs the gate to carry where the check-in began.
 5. **The wording seed must match on both platforms.** `NudgeVoice.seedFor` uses `String.hashCode()`. Both apps run it from `:shared`, but Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, and an Android phone and an iPhone on one account now need to agree. A `:shared` test pinning the seed for a known uuid and date, run on both targets, would catch a difference; if one appears, the seed moves to a hash the code defines itself.
 6. **Fixed session reminder slots on Android.** Android arms each "Still checked in?" reminder two hours after the last one fired, so it stores the next instant and a count. iOS schedules fixed slots from check-in (check-in + 2 h, + 4 h… before midnight, `SessionSchedule.remindersAhead`) and tells the first apart by its instant. Adopting iOS's rule would derive both from `started_at` and drop `session_reminder_count` and `session_reminder_at`. The behaviour changes slightly: a late reminder no longer shifts the ones after it, and if the first post is refused, a later reminder does not alert. A product decision.
+7. **Does the server check entries?** Guard 3 of [Types and formats](#types-and-formats). If the server validated every pushed entry and snapshot against the change-set formats before ordering it (`bad_request`), an encoding bug on one device could never put an entry in the log at which every other device then stops. The cost is the rule that the server never reads the record ([`platform.md`](platform.md#1-role)): it would parse every payload, and the door to end-to-end encryption that the rule keeps open would close. Without it, the writing device's own check (guard 2) is the last before the log; it runs the same decoder the receiving devices do, so an entry it accepts, every device on that schema version accepts. What slips past both stops the other devices at that entry until a release that reads it ships, or an operator removes it. Recommended: keep the server blind.

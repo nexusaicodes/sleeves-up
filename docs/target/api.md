@@ -239,7 +239,7 @@ How one session stays open across a user's devices.
 
 ## Change sets
 
-What a `payload` string holds: one local transaction's change set. It is an object keyed by table name, each key holding the full rows that transaction wrote to that table; a table it did not touch is left out. Row keys are the record's column names, unchanged ([`app-data.md`](app-data.md#4-the-record-schema)), and a column that is null is sent as `null`, never left out. Rows are whole, never diffs. The server never reads these.
+What a `payload` string holds: one local transaction's change set. It is an object keyed by table name, each key holding the full rows that transaction wrote to that table; a table it did not touch is left out. Row keys are the record's column names, unchanged ([`app-data.md`](app-data.md#4-the-record-schema)), and a column that is null is sent as `null`, never left out. Rows are whole, never diffs. Every value has the type and format its column gives ([`app-data.md`](app-data.md#types-and-formats)); a device refuses to write a change set that breaks one, and stops at a pulled entry that does, never skipping it, as for a newer schema version ([Schema versions](#schema-versions)). The server never reads these.
 
 A device applies a change set in one transaction, each row by its table's merge rule ([`app-data.md`](app-data.md#merge-rules-per-table)). The foreign keys are deferred, so the order of tables and rows inside it does not matter.
 
