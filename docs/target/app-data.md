@@ -239,7 +239,7 @@ Append-only: what happened to a nudge. **Each event has one author**: the device
 |---|---|---|---|
 | `id` | TEXT | no | Primary key, UUIDv7. |
 | `habit_id`, `day`, `step` | TEXT, TEXT, INTEGER | no | Together, the nudge it happened to: they reference `nudges`' key. |
-| `type` | TEXT | no | `shown` (reached the tray), `refused` (the system refused the post; ends the habit's ladder for the day), `snoozed`, `skipped` (Skip today), `tapped`, `dismissed` (swiped or cleared). |
+| `type` | TEXT | no | `shown` (reached the tray), `refused` (the system refused the post; ends the habit's ladder for the day), `snoozed` (Snooze), `skipped` (Skip today; ends the habit's ladder for the day), `tapped` (the ring or its Check In opened the presence gate; the ladder reads it as a snooze). |
 | `occurred_at` | INTEGER | no | Instant. |
 | `device_id` | TEXT | yes | The device it happened on. Kept on the event rather than in a meta table: this table is itself a log of what happened where. |
 | `title_key` | TEXT | yes | `NudgeCatalog` key of the title this device displayed. Set on `shown` only, null on every other type. |
@@ -247,9 +247,11 @@ Append-only: what happened to a nudge. **Each event has one author**: the device
 
 - Nothing updates or deletes an event except the retention prune ([§7](#7-invariants)).
 - **The wording rotation reads `shown` events**: every device's, over the last 60 days.
+- **`tapped` counts as a snooze until a check-in.** A tap opens the gate; it checks nothing in. If the gate passes, the session records it (`start_channel` `nudge`) and the day is Done, which outranks every event. If the gate is abandoned, no session is written, and the ladder rings again one snooze length after the tap, as today, rather than over the gate or wherever its backoff falls. The tap is recorded because it is the one moment the app reliably sees: an abandoned gate can end with the process killed, writing nothing. It stays its own type, not `snoozed`, so the record never says Snooze when the user did not press it.
+- **No `dismissed`.** A swipe or Clear all runs no code on either platform (Android sets no delete intent on a reminder; iOS leaves out `.customDismissAction`), so the ladder reads it as a ring left alone and keeps backing off, as today. Recording one would need a rule for what a swipe does to the ladder, a product decision.
 - **A nudge's state** is the latest of its events, from every device, read with the record ([§5](#5-derived-values)). Neither the dispatcher nor the worker writes a state.
-- **A ring answered on another device leaves this device's tray.** Every device rings on its own, so one ring can be posted on several. Applying a pulled page clears, from this device's tray, each posted ring whose habit's reminder day is no longer ringing: the ring was snoozed, skipped, tapped or dismissed anywhere, or the habit was checked into today. Android cancels the notification; iOS removes the delivered notification by the ring's key and redoes the plan. Clearing writes no event, since the answer is already recorded on the device that gave it. A ring answered on this device is cleared by the answer itself, as today.
-- **Writers:** the dispatcher (`shown`, `refused`) on Android, settling the reminder plan (`shown`) on iOS, the response receiver (`snoozed`, `skipped`, `dismissed`), a tap (`tapped`). The hourly worker runs the dispatcher's pass and the prune; it records nothing of its own.
+- **A ring answered on another device leaves this device's tray.** Every device rings on its own, so one ring can be posted on several. Applying a pulled page clears, from this device's tray, each posted ring whose habit's reminder day is no longer ringing: the ring was snoozed, skipped or tapped anywhere, or the habit was checked into today. Android cancels the notification; iOS removes the delivered notification by the ring's key and redoes the plan. Clearing writes no event, since the answer is already recorded on the device that gave it. A ring answered on this device is cleared by the answer itself, as today.
+- **Writers:** the dispatcher (`shown`, `refused`) on Android, settling the reminder plan (`shown`) on iOS, the response receiver (`snoozed`, `skipped`), a tap or its Check In (`tapped`). The hourly worker runs the dispatcher's pass and the prune; it records nothing of its own.
 - **An answer names its nudge by the key.** Every posted ring carries `habit_id`, `day` and `step`: Android in its tap and response intents (today's carry the habit and the day, not the step), iOS in the request's `userInfo`. On iOS an answer can come before the ring is settled, so answering settles that ring in the same transaction, and the event's nudge exists at commit.
 
 ### `outbox`
@@ -386,7 +388,7 @@ Every write is one transaction. While sync is on, it also writes **one outbox en
 | **Day boundary** | The open session's midnight has passed. | `ended_at` = its midnight; `end_reason` `day_boundary` | `sessions`, `session_meta` |
 | **Create, edit, archive, restore a habit** | Name and reminder rules (`HabitRules`, the clash rule) | `habits` whole row, `updated_at` = now | `habits` |
 | **Ring a nudge** | Android: the ladder says ring. iOS: a planned ring's time has passed, found when code next runs. | `nudges` insert, ignored if the key exists; `nudge_events` `shown`, or on Android `refused` | `nudges` (when inserted), `nudge_events` |
-| **Answer a nudge** | The ring's key, carried by the notification | `nudge_events` `snoozed`, `skipped`, `tapped` or `dismissed`; on iOS, first the ring's `nudges` row and `shown` event if it is not yet settled | `nudge_events` (and `nudges` when settled here) |
+| **Answer a nudge** | The ring's key, carried by the notification | `nudge_events` `snoozed`, `skipped` or `tapped`; on iOS, first the ring's `nudges` row and `shown` event if it is not yet settled | `nudge_events` (and `nudges` when settled here) |
 | **Select a habit** | Not locked by an open session of another habit | `settings.selected_habit_id` only | none |
 | **Turn a habit's reminders off or on** (iOS) | — | `settings.reminders_off_habit_ids` only; the plan is redone | none |
 | **Apply a pulled page** | — | Rows as the merge rules decide ([§8](#8-sync-on-the-device)); then posted rings answered elsewhere leave the tray ([`nudge_events`](#nudge_events)) | none |
