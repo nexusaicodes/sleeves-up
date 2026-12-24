@@ -124,7 +124,7 @@ erDiagram
     oplog {
         uuid user_id PK
         bigint seq PK
-        uuid entry_id
+        uuid entry_id UK "per user"
         uuid device_id
         int schema_version
         text payload "opaque change set"
@@ -179,7 +179,7 @@ The enrolment: which installs a user has signed in on.
 | `enrolled_at` | timestamptz | The latest sign-in that enrolled it. |
 | `removed_at` | timestamptz | Null while enrolled. |
 
-- **A device is enrolled with at most one user at a time** (a partial unique index on `device_id` where `status = 'enrolled'`), because an install's record belongs to one account. Signing that install into another user removes its old enrolment in the same transaction.
+- **A device is enrolled with at most one user at a time** (a partial unique index on `device_id` where `status = 'enrolled'`), because an install's record belongs to one account. Signing that install into another user removes its old enrolment and revokes its tokens for the old user, in the same transaction.
 - A user's devices are the rows with `status = 'enrolled'`.
 
 ### `otps`
@@ -206,7 +206,7 @@ A new code for an email voids the earlier unconsumed ones.
 | `created_at` | timestamptz | — |
 | `revoked_at` | timestamptz | Null while valid. A revoked or unknown token gets `signed_out` on any call. |
 
-Tokens do not expire on a clock: sync cannot be turned off, and a device that has not synced in months must still be able to. They end by revocation (sign-out of an unfinished setup, device removal, account deletion).
+Tokens do not expire on a clock: sync cannot be turned off, and a device that has not synced in months must still be able to. They end by revocation (sign-out of an unfinished setup, device removal, signing the install into another user, account deletion).
 
 ### `push_tokens`
 
@@ -312,14 +312,14 @@ From the device list, a user removes another device: its enrolment becomes `remo
 
 | Thing | Born | Changes | Ends |
 |---|---|---|---|
-| User | First successful sign-in with an email | Never, except deletion | Account deletion ([open question 3](#open-for-review)) |
+| User | First successful sign-in with an email | Never, except deletion | Account deletion ([open question 2](#open-for-review)) |
 | Device | First sign-in from an install | `last_active_at` | Never deleted; a reinstall is a new device |
 | Enrolment | Sign-in | Re-enrolled by a later sign-in | `removed` by device removal, by signing the install into another user, or by sign-out of an unfinished setup |
 | Code | `POST /v2/otp` | `attempts` | Consumed, five wrong guesses, a newer code, or ten minutes |
-| Token | Sign-in | — | Revoked |
+| Token | Sign-in | — | Revoked: by sign-out, device removal, signing the install into another user, or account deletion |
 | Push token | `PUT /v2/devices/current/push-token` | Replaced by a newer one | Refused by Apple, or the device removed |
 | Log entry | A push | Never | Dropped once two snapshots cover it ([§7](#7-retention)) |
-| Snapshot | A device's upload | Never | Replaced by the third newer one |
+| Snapshot | A device's upload | Never | Dropped once two newer ones exist |
 | Lease | A granted request | Replaced by a granted request | Expiry, or release |
 
 ## 6. Security and privacy
@@ -347,15 +347,14 @@ From the device list, a user removes another device: its enrolment becomes `remo
 ## 8. Operations
 
 - **Idempotent by design:** a push is safe to repeat (entry ids), a lease request to repeat (same answer), a sign-out to repeat.
-- **Backups:** the platform database has point-in-time recovery. A restore can move `last_seq` backwards and lose entries devices have already applied and cleared from their outboxes; how devices refill the log then is [open question 6](#open-for-review).
+- **Backups:** the platform database has point-in-time recovery. A restore can move `last_seq` backwards and lose entries devices have already applied and cleared from their outboxes; how devices refill the log then is [open question 5](#open-for-review).
 - **Health:** request rates, error rates by code, push and pull sizes, APNs outcomes, the age of the oldest unconsumed code. No payload is ever sampled.
 - **Schema skew:** the server does not care which record schema an entry carries. A minimum client version, sent by each app, lets it refuse a build too old to read the current log (`update_needed`).
 
 ## Open for review
 
 1. **Engine.** PostgreSQL is recommended for the transactions and constraints; `sync-mock/` is DynamoDB. Pick one before production.
-2. **Snapshot builder.** Device-built keeps the server a relay; a server-built snapshot would need the server to read payloads.
-3. **Account deletion.** Google Play requires an app that creates accounts to offer deletion in the app and on the web. It needs an endpoint, a web page, and a rule for the devices that still hold the record locally.
-4. **Device removal's effect on the removed device.** It keeps its local record and stops syncing. Should it also be told why, or offered to sign in again?
-5. **Code lifetime and limits.** Ten minutes, five guesses, 5 per email and 20 per IP per hour are starting values.
-6. **Recovery after a server restore.** A device that sees `latest_seq` below its own position holds rows the server lost. The simplest repair: it re-sends every row it holds as new entries, and the server asks for a fresh snapshot. The merge rules make duplicate sessions and nudges harmless, but not habits: they are whole-row last-writer-wins, so a device re-sending an older copy of a habit after another device's newer one would undo that edit. The repair has to avoid that, for example by re-sending only habits the restored log no longer holds.
+2. **Account deletion.** Google Play requires an app that creates accounts to offer deletion in the app and on the web. It needs an endpoint, a web page, and a rule for the devices that still hold the record locally.
+3. **Device removal's effect on the removed device.** It keeps its local record and stops syncing. Should it also be told why, or offered to sign in again?
+4. **Code lifetime and limits.** Ten minutes, five guesses, 5 per email and 20 per IP per hour are starting values.
+5. **Recovery after a server restore.** A device that sees `latest_seq` below its own position holds rows the server lost. The simplest repair: it re-sends every row it holds as new entries, and the server asks for a fresh snapshot. The merge rules make duplicate sessions and nudges harmless, but not habits: they are whole-row last-writer-wins, so a device re-sending an older copy of a habit after another device's newer one would undo that edit. The repair has to avoid that, for example by re-sending only habits the restored log no longer holds.

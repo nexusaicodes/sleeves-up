@@ -48,9 +48,10 @@
 | `bad_code` | 400 | The sign-in code is wrong. Ask again. |
 | `code_expired` | 400 | The code is too old, used up, or replaced. Ask for a new one. |
 | `signed_out` | 401 | The token is revoked or unknown, on any call. Forget the account ([`app-data.md`](app-data.md#setup-joining-leaving)), keep the local record, offer sign-in. |
-| `not_entitled` | 403 | The call needs the purchase. |
+| `not_entitled` | 403 | The call needs the purchase. During sync (a refund, say), rounds pause, the outbox is kept, and the Sync screen shows the purchase step; the next entitled round resumes. |
 | `purchase_invalid` | 403 | The store did not confirm the purchase. |
 | `not_found` | 404 | No such device, or no snapshot yet. |
+| `snapshot_stale` | 409 | A snapshot upload whose `seq` is not newer than the latest snapshot. At setup, another device set the account up meanwhile: check the account again. Otherwise drop the upload; the next `snapshot_wanted` asks again. |
 | `cursor_expired` | 410 | The pull's position predates the retained log. Start over from the snapshot. |
 | `too_large` | 413 | The body is over its limit. Split and resend. |
 | `update_needed` | 426 | This build is older than the server's minimum. Tell the user to update; sync pauses. |
@@ -105,7 +106,7 @@
 }
 ```
 
-One transaction: consume the code, create the user on first use, record the device, enrol it (removing its enrolment with any other user), issue a token. `has_record` is true once the user's log or snapshots hold anything; a device with a record of its own then applies the account's first and pushes after ([`app-data.md`](app-data.md#setup-joining-leaving)). Refusals: `bad_code`, `code_expired`, `rate_limited`.
+One transaction: consume the code, create the user on first use, record the device, enrol it (removing its enrolment with any other user and revoking its tokens there), issue a token. `has_record` is true once the user's log or snapshots hold anything; a device with a record of its own then applies the account's first and pushes after ([`app-data.md`](app-data.md#setup-joining-leaving)). Refusals: `bad_code`, `code_expired`, `rate_limited`.
 
 #### `POST /v2/sign-out`
 
@@ -181,9 +182,9 @@ Enrolled devices only, the calling one marked `current`.
 }
 ```
 
-Entries with `seq > after`, oldest first; `limit` defaults to 500 and is capped there. `more` is set when the page stopped short of `latest_seq`. A device applies each page in one transaction and moves its `last_applied_seq` with it; an entry never spans two pages, so a transaction is never split. Refusals: `not_entitled`, `cursor_expired`.
+Entries with `seq > after`, oldest first; `limit` defaults to 500 and is capped there, and a page also stops before passing 1 MiB of payloads, always holding at least one entry. `more` is set when the page stopped short of `latest_seq`. A device applies each page in one transaction and moves its `last_applied_seq` with it; an entry never spans two pages, so a transaction is never split. Refusals: `not_entitled`, `cursor_expired`.
 
-A device whose `last_applied_seq` exceeds `latest_seq` is looking at a server restored from a backup; the repair is [`platform.md`](platform.md#open-for-review)'s open question 6.
+A device whose `last_applied_seq` exceeds `latest_seq` is looking at a server restored from a backup; the repair is [`platform.md`](platform.md#open-for-review)'s open question 5.
 
 ### Snapshots
 
@@ -202,7 +203,7 @@ The latest snapshot. Refusal: `not_found` when none exists yet; the device then 
 { "seq": 1843, "schema_version": 3, "payload": "{…}" }
 ```
 
-`204`. `seq` is the log position the snapshot covers through: the uploading device's `last_applied_seq`, with its outbox empty, so the snapshot holds exactly the log up to `seq`. Accepted when `seq` is newer than the latest snapshot and not beyond `latest_seq`; otherwise `bad_request`. A device's first setup on an account with no record uploads its whole record this way instead of pushing every row. If that upload is refused, another device set the account up meanwhile: the device checks the account again and joins it as a device with a record.
+`204`. `seq` is the log position the snapshot covers through: the uploading device's `last_applied_seq`, with its outbox empty, so the snapshot holds exactly the log up to `seq`. Accepted when `seq` is newer than the latest snapshot and not beyond `latest_seq`. Not newer: `snapshot_stale`. Beyond `latest_seq`: `bad_request`, a client bug. A device's first setup on an account with no record uploads its whole record this way instead of pushing every row. If that upload gets `snapshot_stale`, another device set the account up meanwhile: the device checks the account again and joins it as a device with a record.
 
 ### Leases
 
@@ -241,7 +242,7 @@ How one session stays open across a user's devices.
 
 What a `payload` string holds: one local transaction's change set. It is an object keyed by table name, each key holding the full rows that transaction wrote to that table; a table it did not touch is left out. Row keys are the record's column names, unchanged ([`app-data.md`](app-data.md#4-the-record-schema)), and a column that is null is sent as `null`, never left out. Rows are whole, never diffs. Every value has the type and format its column gives ([`app-data.md`](app-data.md#types-and-formats)); a device refuses to write a change set that breaks one, and stops at a pulled entry that does, never skipping it, as for a newer schema version ([Schema versions](#schema-versions)). The server never reads these.
 
-A device applies a change set in one transaction, each row by its table's merge rule ([`app-data.md`](app-data.md#merge-rules-per-table)). The foreign keys are deferred, so the order of tables and rows inside it does not matter.
+A device applies a change set in one transaction, each row by its table's merge rule ([`app-data.md`](app-data.md#merge-rules-per-table)). The foreign keys are deferred, so the order of tables and rows inside it does not matter to them. The one-open-session trigger is not deferred, so the apply orders its own writes, closes before inserts ([`app-data.md`](app-data.md#merge-rules-per-table)).
 
 ### Check-out
 
@@ -299,11 +300,10 @@ Every transaction that writes a session writes its meta, so the two always arriv
 
 ### Snapshot
 
-A snapshot is the same shape: one change set holding every row of the record, with the schema version beside it.
+A snapshot is the same shape: one change set holding every row of the record. Its schema version travels in the envelope beside the payload, as an entry's does, never inside it.
 
 ```json
 {
-  "schema_version": 3,
   "habits": [ "…every habit…" ],
   "sessions": [ "…every session…" ],
   "session_meta": [ "…every session's meta…" ],
@@ -331,7 +331,7 @@ After a `POST /v2/log` commits, the server pings each of the user's other enroll
 |---|---|
 | `POST /v2/log` body | 256 KiB (after decompression); at most 500 entries |
 | `PUT /v2/snapshot` body | 8 MiB (after decompression) |
-| `GET /v2/log` page | 500 entries |
+| `GET /v2/log` page | 500 entries, or 1 MiB of payloads; at least one entry |
 | One entry's `payload` | 160 KiB; a larger change (a device's whole record at setup) is split across entries, or sent as a snapshot |
 | Codes | 5 per email per hour, 20 per IP per hour; 5 wrong guesses per code; 10 minutes each |
 | Authenticated calls | 120 per token per minute |
