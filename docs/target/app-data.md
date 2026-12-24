@@ -194,7 +194,7 @@ One row per session, inserted with it and updated with its end, in the same tran
 | `end_device_id` | TEXT | yes | The device that wrote the end; null for a close the merge derived (`handover`, or a `day_boundary` written while applying a merge). |
 
 - **`widget`** covers every door outside the app: the home-screen widget, the Quick Settings tile, iOS's Control Center control. Product rules record them as one.
-- **`nudge`** is new: a check-in that began from a habit reminder's tap. Nothing records it today.
+- **`nudge`** is new: a check-in that began from a habit reminder's tap. Nothing records it today, so the presence gate now carries where the check-in began, and the check-in's write records it.
 - **`end_reason`** says *why* a session ended and **`end_channel`** *which control* ended it; today's `closed_by` held both in one value.
   - `checked_out`: the user passed the gate and checked out.
   - `day_boundary`: the session reached its own midnight, in `time_zone`, still open.
@@ -211,7 +211,7 @@ One row per reminder ring, as the reminder schedule (the ladder) defines it. Wri
 | `step` | INTEGER | no | 0 for the day's first ring, then 1, 2… for each re-ring. |
 | `due_at` | INTEGER | no | Instant the ladder made this ring due. |
 
-- **`day` is stored, not derived.** It is the date in the ringing device's zone, and that zone is kept nowhere, so it cannot be worked out from `due_at` again; it is part of what the ring is. Two devices in different zones on one account can name the day differently around midnight and so write two rows; that edge is accepted.
+- **`day` is stored, not derived.** It is the date in the ringing device's zone, and that zone is kept nowhere, so it cannot be worked out from `due_at` again; it is part of what the ring is. Two devices in different zones on one account can name the day differently around midnight and so write two rows; that edge is accepted as rare.
 - **A day's rings are read by key**: `WHERE habit_id = ? AND day = ?`, through the primary key.
 - **No kind column.** `Nudge` has one value (`NOT_CHECKED_IN`) today. A second kind adds the column.
 - **No wording here.** What a ring said is a fact about the device that showed it, so it is on that device's `shown` event. Wording is chosen deterministically (`NudgeVoice.word`: the voice from the habit's last session day, the least recently shown title and body over 60 days, ties broken by a seed of the habit's id and the date, one wording per day), so devices that are up to date pick the same words. A device behind on sync can pick different ones, and its `shown` event records what it really displayed.
@@ -464,7 +464,7 @@ Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, the cam
 | `last_sync_problem` | string | Why the last round failed, as a stable code (`no_network`, `server_failure`, `undecodable_entry`, `update_needed`…), never words: the Sync screen words it. Removed by the next success. |
 | `timer_session_id`, `timer_started_at`, `timer_habit_name` | string UUIDv7, integer instant, string | Android only: the timer notification's cache. When Android restarts the killed foreground service, it must post within the platform's deadline, so it posts from these at once and then overwrites them from the record, which is authoritative. |
 | `session_reminder_count` | integer | Android only: "Still checked in?" reminders posted for the open session. Only the first alerts; a refused post is not counted, so the reminders resume once notifications are allowed again. |
-| `session_reminder_at` | integer, instant | Android only: when the next session reminder is armed. `AlarmManager` cannot say what is armed, so a repair puts back this instant rather than re-deriving one, which would push the reminder a full interval later. Both session reminder keys go if Android adopts fixed reminder slots ([open question 6](#open-for-review)). |
+| `session_reminder_at` | integer, instant | Android only: when the next session reminder is armed. `AlarmManager` cannot say what is armed, so a repair puts back this instant rather than re-deriving one, which would push the reminder a full interval later. Android keeps this rule and iOS its fixed slots ([§10](#10-platform-differences)), so both session reminder keys stay. |
 
 The day-boundary alarm needs no key: its instant is the open session's midnight, derived from `started_at` and `time_zone` ([§6](#6-derived-values)), so a repair re-arms it exactly.
 
@@ -577,6 +577,7 @@ The `settings`, `onboarding` and `device` stores, so the selection and iOS's per
 | Backup | `data_extraction_rules.xml`: the record and `settings` travel; `onboarding` and `device` never, in cloud backup or device transfer | The record and `settings` travel; `onboarding`, `device` and the reminder plan are excluded (`isExcludedFromBackup`) |
 | Notification channels | Derived per habit; never stored in the record | None |
 | A habit's reminders off | Its channel, turned off in system settings; no in-app switch | The switch in the habit's editor, kept in `settings.reminders_off_habit_ids`; the planner plans no ring for a habit in it. Both are per device and never sync |
+| Session reminders ("Still checked in?") | Each armed two hours after the last one fired; the next instant and a count kept in the `device` store | Fixed slots from check-in (+2 h, +4 h… before midnight, `SessionSchedule.remindersAhead`), derived from `started_at`; the first is told apart by its instant. Each platform keeps its own rule |
 | Reminder rings | Posted as they come by one checkpoint alarm; Android syncs before each ring decides | Planned ahead as notification requests (the reminder plan); the server's silent push prompts a sync |
 | A ring's `shown` event | Observed: the dispatcher writes it as it posts the ring, or writes `refused` when the system refuses the post | Inferred: when code next runs, every planned ring whose time has passed is recorded as `shown` with its planned wording. It can reach other devices hours after the ring, and it is recorded even when iOS did not deliver it (notifications turned off after planning). The app never sees a refused post, so iOS writes no `refused` |
 
@@ -600,7 +601,7 @@ Build the new tables beside the old, copy, drop the old, in one migration:
 | `stopped_at` | `ended_at`; one before `started_at` (a changed clock) becomes `started_at`, the zero duration today's row already holds |
 | `duration`, `date_key` | dropped (derived) |
 | `session_zone_prefs` (the open session only) | `time_zone` of the open session |
-| Closed sessions' zone (never recorded) | `time_zone` = the device's zone at migration. **Lossy**: a session recorded in another zone keeps its `date_key` today but would derive a different day. See open question 1. |
+| Closed sessions' zone (never recorded) | `time_zone` = the device's zone at migration. **Lossy, accepted**: a session recorded in another zone keeps its `date_key` today but derives a different day. Working a zone out from `date_key` was the alternative, and it would only be a guess at the zone. |
 | `closed_by` `in_app`, `widget`, `timer_notification`, `reminder_notification` | `end_reason` `checked_out`, `end_channel` the same value |
 | `closed_by` `day_boundary` | `end_reason` `day_boundary`, `end_channel` null |
 | `closed_by` null on a closed row (before the column) | `end_reason` `checked_out`, `end_channel` null |
@@ -632,9 +633,5 @@ No gate catches a broken migration. On each platform, install the build that shi
 
 ## Open for review
 
-1. **Closed sessions' zone at migration.** Every closed session gets the device's current zone, which changes the derived day of a session recorded while travelling. The alternative is to back-solve a zone from the stored `date_key` (pick a zone in which `started_at` falls on that date), which keeps every day but is a guess at the zone itself.
-2. **Deferred foreign keys.** Recommended now that the tables are fresh; the cost is that a bug writing an orphan fails the whole transaction instead of passing quietly.
-3. **Nudge key across zones.** Two devices in different zones around midnight can write two nudges for one ring. Accepted here as rare.
-4. **The `nudge` start channel** is new information; it needs the gate to carry where the check-in began.
-5. **The wording seed must match on both platforms.** `NudgeVoice.seedFor` uses `String.hashCode()`. Both apps run it from `:shared`, but Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, and an Android phone and an iPhone on one account now need to agree. A `:shared` test pinning the seed for a known uuid and date, run on both targets, would catch a difference; if one appears, the seed moves to a hash the code defines itself.
-6. **Fixed session reminder slots on Android.** Android arms each "Still checked in?" reminder two hours after the last one fired, so it stores the next instant and a count. iOS schedules fixed slots from check-in (check-in + 2 h, + 4 h… before midnight, `SessionSchedule.remindersAhead`) and tells the first apart by its instant. Adopting iOS's rule would derive both from `started_at` and drop `session_reminder_count` and `session_reminder_at`. The behaviour changes slightly: a late reminder no longer shifts the ones after it, and if the first post is refused, a later reminder does not alert. A product decision.
+1. **Deferred foreign keys.** Recommended now that the tables are fresh; the cost is that a bug writing an orphan fails the whole transaction instead of passing quietly.
+2. **The wording seed must match on both platforms.** `NudgeVoice.seedFor` uses `String.hashCode()`. Both apps run it from `:shared`, but Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, and an Android phone and an iPhone on one account now need to agree. A `:shared` test pinning the seed for a known uuid and date, run on both targets, would catch a difference; if one appears, the seed moves to a hash the code defines itself.
