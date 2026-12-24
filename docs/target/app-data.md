@@ -40,7 +40,6 @@
   - [The other stores](#the-other-stores)
   - [iOS](#ios)
   - [Proving it](#proving-it)
-- [Open for review](#open-for-review)
 
 ## 1. Principles
 
@@ -214,7 +213,7 @@ One row per reminder ring, as the reminder schedule (the ladder) defines it. Wri
 - **`day` is stored, not derived.** It is the date in the ringing device's zone, and that zone is kept nowhere, so it cannot be worked out from `due_at` again; it is part of what the ring is. Two devices in different zones on one account can name the day differently around midnight and so write two rows; that edge is accepted as rare.
 - **A day's rings are read by key**: `WHERE habit_id = ? AND day = ?`, through the primary key.
 - **No kind column.** `Nudge` has one value (`NOT_CHECKED_IN`) today. A second kind adds the column.
-- **No wording here.** What a ring said is a fact about the device that showed it, so it is on that device's `shown` event. Wording is chosen deterministically (`NudgeVoice.word`: the voice from the habit's last session day, the least recently shown title and body over 60 days, ties broken by a seed of the habit's id and the date, one wording per day), so devices that are up to date pick the same words. A device behind on sync can pick different ones, and its `shown` event records what it really displayed.
+- **No wording here.** What a ring said is a fact about the device that showed it, so it is on that device's `shown` event. Wording is chosen deterministically (`NudgeVoice.word`: the voice from the habit's last session day, the least recently shown title and body over 60 days, ties broken by a seed of the habit's id and the date, one wording per day), so devices that are up to date pick the same words. A device behind on sync can pick different ones, and its `shown` event records what it really displayed. The tie-break seed is the habit id's `String.hashCode()` folded with the day (`NudgeVoice.seedFor`). Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, so `NudgeVoiceTest` pins its value for a known id and day, and runs on the JVM in the required CI check and on an iOS simulator in the macOS job: a platform that hashed differently fails that test.
 
 ### `nudge_events`
 
@@ -630,7 +629,3 @@ iOS 1.0 (`ios/v1.0`) shipped `record.sqlite` with v4 habit uuids and no sync, so
 ### Proving it
 
 No gate catches a broken migration. On each platform, install the build that ships today (Android from `main`, iOS from `ios/v1.0`), seed it (habits, archived habits, closed sessions of every `closed_by`, one open session, reminder times), install the new build over it, and check every row and pref against the tables above. The validation triggers ([§5](#types-and-formats)) abort the migration if it writes a value in the wrong format, so a format bug fails this check instead of reaching a user. The schema test holds the migration SQL and the triggers; the parity test holds iOS to it.
-
-## Open for review
-
-1. **The wording seed must match on both platforms.** `NudgeVoice.seedFor` uses `String.hashCode()`. Both apps run it from `:shared`, but Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, and an Android phone and an iPhone on one account now need to agree. A `:shared` test pinning the seed for a known uuid and date, run on both targets, would catch a difference; if one appears, the seed moves to a hash the code defines itself.
