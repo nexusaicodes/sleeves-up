@@ -47,7 +47,7 @@
 | `bad_request` | 400 | A malformed body. A client bug; logged, not shown. |
 | `bad_code` | 400 | The sign-in code is wrong. Ask again. |
 | `code_expired` | 400 | The code is too old, used up, or replaced. Ask for a new one. |
-| `signed_out` | 401 | The token is revoked or unknown, on any call. Forget the account ([`app-data.md`](app-data.md#setup-joining-leaving)), keep the local record, offer sign-in. |
+| `signed_out` | 401 | The token is revoked or unknown, on any call. Forget the account ([`app-data.md`](app-data.md#leaving)), keep the local record, offer sign-in. |
 | `not_entitled` | 403 | The call needs the purchase. During sync (a refund, say), rounds pause, the outbox is kept, and the Sync screen shows the purchase step; the next entitled round resumes. |
 | `purchase_invalid` | 403 | The store did not confirm the purchase. |
 | `not_found` | 404 | No such device, or no snapshot yet. |
@@ -106,7 +106,7 @@
 }
 ```
 
-One transaction: consume the code, create the user on first use, record the device, enrol it (removing its enrolment with any other user and revoking its tokens there), issue a token. `has_record` is true once the user's log or snapshots hold anything; a device with a record of its own then applies the account's first and pushes after ([`app-data.md`](app-data.md#setup-joining-leaving)). Refusals: `bad_code`, `code_expired`, `rate_limited`.
+One transaction: consume the code, create the user on first use, record the device, enrol it (removing its enrolment with any other user and revoking its tokens there), issue a token. `has_record` is true once the user's log or snapshots hold anything; a device with a record of its own then applies the account's first and pushes after ([`app-data.md`](app-data.md#setup)). Refusals: `bad_code`, `code_expired`, `rate_limited`.
 
 #### `POST /v2/sign-out`
 
@@ -236,7 +236,7 @@ How one session stays open across a user's devices.
 
 ### Entitlement and purchases
 
-`GET /v2/entitlement` answers `{ "entitled": true, "has_record": true, "latest_seq": 1843 }`: `has_record` as in the sign-in reply, so a setup resumed after the app was closed can pick its next step without signing in again ([`app-data.md`](app-data.md#setup-joining-leaving)). `POST /v2/purchases` takes `{ store: "play" | "app_store", product_id, proof }`, verifies `proof` with the store, checks it is tied to this user (Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `user_id`) and answers `{ "entitled": true }`, or refuses with `purchase_invalid`. The rest is designed with purchases.
+`GET /v2/entitlement` answers `{ "entitled": true, "has_record": true, "latest_seq": 1843 }`: `has_record` as in the sign-in reply, so a setup resumed after the app was closed can pick its next step without signing in again ([`app-data.md`](app-data.md#setup)). `POST /v2/purchases` takes `{ store: "play" | "app_store", product_id, proof }`, verifies `proof` with the store, checks it is tied to this user (Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `user_id`) and answers `{ "entitled": true }`, or refuses with `purchase_invalid`. The rest is designed with purchases.
 
 ## Change sets
 

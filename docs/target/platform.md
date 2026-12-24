@@ -306,7 +306,7 @@ A device with no record calls `GET /v2/snapshot`, applies it, then pulls the log
 
 ### Device removal
 
-From the device list, a user removes another device: its enrolment becomes `removed`, its tokens are revoked and its push token is dropped. The removed device's next call gets `signed_out`; it forgets the account ([`app-data.md`](app-data.md#setup-joining-leaving)) and keeps its local record. A lease it holds lasts until its expiry.
+From the device list, a user removes another device: its enrolment becomes `removed`, its tokens are revoked and its push token is dropped. The removed device's next call gets `signed_out`; it forgets the account ([`app-data.md`](app-data.md#leaving)) and keeps its local record. A lease it holds lasts until its expiry.
 
 ## 5. Lifecycles
 
