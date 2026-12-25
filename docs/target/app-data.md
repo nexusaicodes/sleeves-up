@@ -538,8 +538,6 @@ stateDiagram-v2
     Sent --> [*]: signed_out, the account forgotten, emptied
 ```
 
-At open, an outbox without this install's `sync_position` row is emptied the same way, before anything reads it.
-
 ### Sync position
 
 Where this device stands in the server's log: one row, in the record database, so it commits in the same transaction as the rows a page or setup writes and the outbox entries a push confirms. A crash can never leave the position ahead of or behind the rows.
