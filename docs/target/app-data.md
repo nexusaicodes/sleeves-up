@@ -484,7 +484,7 @@ Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, the cam
 | `pending_otp_email` | string | The address a sign-in code was last sent to, so the code step survives the app being closed while the user reads their mail. Removed at sign-in and when setup is cancelled. Every other step of an unfinished setup is worked out, not stored ([§9](#setup)). |
 | `lease_session_id` | string, UUIDv7 | The session this device was last granted the lease for. A note, not the lease: compared with the open session to know whether to ask again ([§9](#the-lease)). |
 | `last_synced_at` | integer, instant | When a round last succeeded, for the Sync screen. |
-| `last_sync_problem` | string | Why the last round failed, as a stable code (`no_network`, `server_failure`, `undecodable_entry`, `update_needed`…), never words: the Sync screen words it. Removed by the next success. |
+| `last_sync_problem` | string | Why the last round failed, as a stable code (`no_network`, `server_failure`, `rate_limited`, `client_error`, `undecodable_entry`, `update_needed`…), never words: the Sync screen words it. Removed by the next success. |
 | `timer_session_id`, `timer_started_at`, `timer_habit_name` | string UUIDv7, integer instant, string | Android only: the timer notification's cache. When Android restarts the killed foreground service, it must post within the platform's deadline, so it posts from these at once and then overwrites them from the record, which is authoritative. |
 | `session_reminder_count` | integer | Android only: "Still checked in?" reminders posted for the open session. Only the first alerts; a refused post is not counted, so the reminders resume once notifications are allowed again. |
 | `session_reminder_at` | integer, instant | Android only: when the next session reminder is armed. `AlarmManager` cannot say what is armed, so a repair puts back this instant rather than re-deriving one, which would push the reminder a full interval later. Android keeps this rule and iOS its fixed slots ([§10](#10-platform-differences)), so both session reminder keys stay. |
@@ -584,7 +584,10 @@ flowchart TD
 | Unreachable, or a server failure | Push or pull | Stops; the next trigger retries. An unsent entry stays in the outbox |
 | `signed_out` | Push or pull | Forgets the account ([Leaving](#leaving)) |
 | `not_entitled` | Push or pull | Pauses rounds; the Sync screen shows the purchase step. The outbox keeps filling and goes once entitled again |
-| `update_needed` | Push or pull | Pauses rounds and asks for an update |
+| `update_needed` | Push or pull | Pauses rounds and asks for an update. Rounds resume on the first launch of a newer build |
+| `rate_limited` | Push or pull | Stops as if unreachable, and holds the next round for a minute. The outbox is kept. Catching up and rejoining make many calls, so a busy device can meet it |
+| `too_large` | Push | Splits the page and sends again; a single entry never exceeds the limit, since the outbox caps each at 160 KiB |
+| `bad_request` | Push or pull | A client bug: stops, records `client_error` and keeps the outbox. The next trigger tries again, but the round never loops on it within itself |
 | `cursor_expired` | Pull | Catches up from the snapshot ([Catching up](#catching-up)) |
 | An entry newer than this build, or one it cannot decode | Pull | Stops short of it ([Catching up](#catching-up)) |
 | `log_diverged` | Push or pull | The server no longer holds this device's last known position: it was restored from a backup. Rejoins ([Rejoining](#rejoining-after-a-server-restore)); a push refused this way stored nothing, so the outbox is kept |
@@ -716,6 +719,16 @@ flowchart TD
   A purchase settled in the background (`PurchaseSettler` today) needs no step to catch up: the next resume reads "entitled".
 - **First run's join is worked out the same way** (today's `first_run_join` flag goes). On a fresh install the naming page offers "Sign in to sync" ([`../first-run.md`](../first-run.md)). First run shows the join screen in place of naming **while a habit is owed a name and a setup is unfinished** (`pending_otp_email` or a token, and no `sync_position` row). First run puts naming ahead of every other screen, so no setup can start from Settings while a habit is unnamed, and these two facts can only mean a join begun from the naming page. Back cancels the setup, so naming returns. A completed join inserts `sync_position`, and the seed habit takes an account habit's name ([joining](#joining)), so naming is not owed either. When the account has no active habit to give, or no record at all (setup then completes by uploading the snapshot), naming is still owed and comes next.
 - **Decided: declining the merge preview is Cancel.** The device signs out, forgets the account and keeps its record ([Leaving](#leaving)).
+- **A refusal at one of setup's steps** keeps the device on that step ([`api.md`](api.md#codes) words each code):
+
+  | Step | Refusal | What the device does |
+  |---|---|---|
+  | Email (asking for a code) | `rate_limited` | Says to wait a minute before asking again |
+  | Code | `bad_code` | Asks for the code again |
+  | Code | `code_expired` | Offers to send a new code to the same address; `pending_otp_email` is kept |
+  | Purchase | `purchase_invalid` | Says the purchase was not confirmed, and stays on the purchase step |
+  | Any step | `update_needed` | Asks for an update; setup resumes from its facts on the newer build |
+  | Any step | Unreachable | Says so and stays; the step is retried when the user tries again |
 - **No rows change at sign-in.** The record belongs to the account because the `device` store says so (`account_id`, once setup completes); nothing is stamped on the rows.
 
 ### Joining
@@ -741,6 +754,7 @@ A habit with sessions is never matched: its sessions name its `id`, and a sessio
 
 - **Forgetting the account**, on `signed_out` (the device was removed, or its token revoked) or on Cancel, deletes `sync_position` and empties the outbox in one transaction, then removes `auth_token`, `account_id`, `lease_session_id`, `last_synced_at`, `last_sync_problem` and `pending_otp_email`. Deleting `sync_position` is what makes the device read as not set up. It keeps `device_id` and the whole record. Signing in again later is a new setup on a device with a record.
 - **Unsent entries are dropped with the outbox.** At the next setup, sessions and nudges are sent again whole, so none is lost. A habit edit that never reached the server is lost when the account holds that habit, since setup pushes only habits the account lacks; so is an edit made while signed out.
+- **Removing another device** from the Sync screen's device list: `not_found` means it was already removed, so the list refreshes. The app never offers removing the device it runs on, so it never sends the `bad_request` that would refuse it.
 - **Sync cannot be turned off** once set up, as today. If switching accounts on one install is ever allowed, the record is wiped or kept in one file per account; owner columns are never added to rows.
 
 | Trigger | During setup | Once set up |
@@ -753,7 +767,7 @@ A habit with sessions is never matched: its sessions name its `id`, and a sessio
 
 | Situation | Seen as | What the device does |
 |---|---|---|
-| A new device, no record of its own | Setup on an account that holds a record, no sessions here | Applies the latest snapshot, then the log after it. It never needs another device to be alive |
+| A new device, no record of its own | Setup on an account that holds a record, no sessions here | Applies the latest snapshot, then the log after it; with no snapshot yet (`not_found`), it pulls the log from 0. It never needs another device to be alive |
 | Behind the retained log, after a long time offline | `cursor_expired` | Pushes its outbox, applies the latest snapshot by the merge rules, as it would a long page, never replacing its record, and pulls the log after the snapshot's `seq`. The applying transaction moves `sync_position`: `last_applied_seq` to the snapshot's `seq`, and the last known position to the snapshot's `seq` and `snapshot_id` when that is newer |
 | An entry or a snapshot newer than this build | Its `schema_version` above this build's | Stops before it, keeps `last_applied_seq` short of it, and tells the user to update. Older ones are read through the migrations' mapping |
 | An entry it cannot decode | Strict decoding fails ([§5](#types-and-formats)) | Stops before it, keeps `last_applied_seq` short of it, and records `undecodable_entry`; never skips it |
