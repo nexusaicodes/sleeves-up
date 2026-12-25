@@ -9,12 +9,14 @@
 - [3. Components](#3-components)
   - [Hosting](#hosting)
   - [Environments and deploys](#environments-and-deploys)
+  - [Mail](#mail)
 - [4. Data model](#4-data-model)
   - [`accounts`](#accounts)
   - [`devices`](#devices)
   - [`enrolments`](#enrolments)
   - [`sign_in_codes`](#sign_in_codes)
   - [`auth_tokens`](#auth_tokens)
+  - [`rate_counters`](#rate_counters)
   - [`push_registrations`](#push_registrations)
   - [`oplog`](#oplog)
   - [`snapshots`](#snapshots)
@@ -43,6 +45,13 @@
   - [Scheduled jobs](#scheduled-jobs)
   - [Backups and restores](#backups-and-restores)
   - [Health and schema skew](#health-and-schema-skew)
+  - [Logging](#logging)
+  - [Runbooks](#runbooks)
+- [11. Building the server](#11-building-the-server)
+  - [Code layout](#code-layout)
+  - [Libraries](#libraries)
+  - [Local development](#local-development)
+  - [Tests](#tests)
 
 ## 1. Principles
 
@@ -56,7 +65,7 @@
 2. **It never merges, validates or reads the record.** A change set is text it stores and returns as sent; it reads only the envelope (ids, positions, the writer's schema version). Each value's type and format is checked by the devices, on writing and on applying ([`app-data.md`](app-data.md#types-and-formats)). That keeps the merge in one place (`:shared`, run identically on every device), keeps the server simple, and leaves the door open to end-to-end encryption: a change set could become ciphertext without the server changing.
 3. **One database for every customer.** Every row of an account-owned table carries `account_id`, its primary key leads with it, and every query filters by the authenticated account. Three keys do not lead with it, because they are read across accounts on purpose: `auth_tokens.token_hash`, which finds the account; `enrolments_one_live`, which keeps a device in one account; and `purchases`' store key, which keeps a purchase with one account.
 4. **Whoever creates a row mints its id**, a UUIDv7 ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): the server mints the ids of `accounts`, `sign_in_codes` and `auth_tokens`; the apps mint device, entry, snapshot and session ids. A device-minted id is what makes a repeated request harmless and a restore detectable.
-5. **One request, one transaction, after every check.** A refusal stores nothing ([`api.md`](api.md#order-of-checks)); the one exception is a wrong sign-in code, whose guess is counted.
+5. **One request, one transaction, after every check.** A refusal stores nothing ([`api.md`](api.md#order-of-checks)); the two exceptions are counts: a wrong sign-in code's guess, and the rate counters every request adds to.
 6. **A restore must be detectable and repairable.** Every entry's and snapshot's position and id outlive their change sets, so the restore check keeps working; the writes a restore would undo are each recorded as an audit event, which the runbook reads from the database being replaced and replays ([§10](#backups-and-restores)).
 7. **The least personal data that works.** An email is the only personal datum; no name, phone number, hardware id or location.
 
@@ -135,6 +144,22 @@ flowchart LR
 - **Schema migrations** run before the code that needs them. A deploy updates the job function to the new build, invokes it in migration mode, and only then updates the API function. Each migration works with the code already running (add first, drop in a later release), so a deploy never needs downtime.
 - **Three database users**, each logging in by IAM database authentication: the API's and the jobs' read and write rows, and cannot change the schema; the migration user owns the schema, and only the migration step logs in as it. The jobs' user alone may delete an account's rows wholesale, as deletion's phases do.
 
+### Mail
+
+**Decided: four mails, each in the user's language, sent from one address.** The platform mails nothing else: no newsletter, no reminder, no marketing.
+
+| Mail | Sent | Must say | Language from |
+|---|---|---|---|
+| **Sign-in code** | After `POST sync:sign-in-codes` answers | The six digits, large; that the code works once, for ten minutes; that someone who did not ask can ignore it | The request's `Accept-Language` |
+| **Deletion receipt** | When a deletion is requested | The date and time it will be carried out, in UTC; that the account works until then; how to cancel: open the app on any of the account's devices, then Sync; what goes (the server's copy and the account) and what stays (each device's record, and the purchase, which a new account can claim) | The request's `Accept-Language`; a mailed request's, as the operator records it |
+| **Cancellation notice** | When a pending deletion is cancelled | That nothing will be deleted, and that it was cancelled from one of the account's devices | The request's `Accept-Language` |
+| **Deletion confirmation** | When the deletion job finishes | That the account and the server's copy are deleted; that backups age out within 14 days; that each device keeps its record and can set up again; that the purchase can be claimed by a new account | `account_deletions.language`, kept from the request |
+
+- **Languages:** English (UK) and Arabic, the app's two ([`../conventions.md`](../conventions.md#languages-and-digits)). The server reads `Accept-Language` and picks Arabic when Arabic comes before English in it, English otherwise ([`api.md`](api.md#wire-format)). Arabic mail is right to left. Every number is in Latin digits, as in the app.
+- **From** `Sleeves Up <sync@<domain>>`, with `Reply-To` the support mailbox. The domain is verified in SES, with DKIM, SPF and DMARC ([Hosting](#hosting)).
+- **Form:** plain text and a simple HTML part with the same words. No image, no tracking pixel, no link: a code is typed, and a deletion is cancelled in the app. Never the other platform's name; "your devices" covers them all.
+- **Templates** live in the server code, one file per mail and language ([Code layout](#code-layout)); a new mail or a changed one is reviewed in both languages before it ships.
+
 ## 4. Data model
 
 ```mermaid
@@ -172,6 +197,11 @@ erDiagram
         text status "enrolled | removed"
         timestamptz enrolled_at
         timestamptz removed_at
+    }
+    rate_counters {
+        text key PK "limit and subject"
+        timestamptz window_started_at PK
+        int request_count
     }
     sign_in_codes {
         uuid id PK
@@ -250,6 +280,7 @@ erDiagram
         text status "pending | started"
         uuid requested_by_device_id
         text email "copied in at the start"
+        text language "en | ar"
         timestamptz requested_at
         timestamptz due_at
         timestamptz started_at
@@ -263,7 +294,7 @@ erDiagram
     }
 ```
 
-The tables fall into six groups, described in this order: who the account is and where (`accounts`, `devices`, `enrolments`), signing in (`sign_in_codes`, `auth_tokens`), reaching a device (`push_registrations`), the record's relay (`oplog`, `snapshots`, `snapshot_parts`, `leases`), what entitles the account (`purchases`), and what must outlive an account (`account_deletions`, `audit_events`). `sign_in_codes` stands apart: a code is asked for by email, before any account exists.
+The tables fall into six groups, described in this order: who the account is and where (`accounts`, `devices`, `enrolments`), signing in and its limits (`sign_in_codes`, `auth_tokens`, `rate_counters`), reaching a device (`push_registrations`), the record's relay (`oplog`, `snapshots`, `snapshot_parts`, `leases`), what entitles the account (`purchases`), and what must outlive an account (`account_deletions`, `audit_events`). `sign_in_codes` stands apart: a code is asked for by email, before any account exists.
 
 ### `accounts`
 
@@ -327,6 +358,17 @@ A code is live while unconsumed, unexpired and under five wrong guesses. A sign-
 | `revoked_at` | timestamptz | yes | Null while valid. A revoked or unknown token gets `signed_out` on any request. |
 
 Tokens do not expire on a clock: sync cannot be turned off, and a device that has not synced in months must still be able to. They end by revocation: sign-out of an unfinished setup, device removal, signing the install into another account, account deletion.
+
+### `rate_counters`
+
+The counts behind the rate limits ([`api.md`](api.md#sizes-and-rates)), since a function keeps no state between requests and the gateway cannot limit per token. One row per limit, subject and fixed window.
+
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `key`, `window_started_at` | text, timestamptz | no | Primary key together. `key` is the limit and its subject: `codes_per_ip:` and the HMAC of the address under the code key, so the table holds no address; `requests_per_token:` and the token's id. `window_started_at` is the start of the hour or minute the count is for. |
+| `request_count` | int | no | Requests counted in the window, from 1. |
+
+A request adds 1 with one upsert, as its own statement before the request's transaction, and is refused `rate_limited` once the count passes the limit; `Retry-After` is the time left in the window. Codes per email need no counter: `sign_in_codes` holds them, with their `created_at`. Windows over a day old are deleted by the cleanup job, so an address's HMAC is kept a day at most.
 
 ### `push_registrations`
 
@@ -428,6 +470,7 @@ The deletion queue: one row per account whose deletion is pending or under way. 
 | `status` | text | no | `pending` through the grace period, `started` once the deletion job has locked the account out. Cancelling a `pending` row deletes it; a `started` one cannot be cancelled. |
 | `requested_by_device_id` | uuid | yes | The device that asked; null when the operator queued it from a mailed request. |
 | `email` | text | yes | The account's address, copied in when the deletion starts, so the confirmation can be mailed after `accounts.email` is cleared. Null exactly while `pending`. |
+| `language` | text | no | `en` or `ar`: the language of the request, for the confirmation mailed when the deletion finishes ([Mail](#mail)). |
 | `requested_at` | timestamptz | no | When it was asked for. |
 | `due_at` | timestamptz | no | `requested_at` plus seven days: when the job may start it. |
 | `started_at` | timestamptz | yes | When the job locked the account out. Null exactly while `pending`. |
@@ -524,6 +567,13 @@ CREATE TABLE auth_tokens (
 );
 CREATE INDEX auth_tokens_live ON auth_tokens (account_id, device_id) WHERE revoked_at IS NULL;
 
+CREATE TABLE rate_counters (
+  key                text NOT NULL,
+  window_started_at  timestamptz NOT NULL,
+  request_count      int NOT NULL,
+  PRIMARY KEY (key, window_started_at)
+);
+
 CREATE TABLE push_registrations (
   device_id    uuid PRIMARY KEY REFERENCES devices,
   service      text NOT NULL CHECK (service IN ('apns')),
@@ -600,6 +650,7 @@ CREATE TABLE account_deletions (
   status                  text NOT NULL CHECK (status IN ('pending', 'started')),
   requested_by_device_id  uuid,
   email                   text,
+  language                text NOT NULL CHECK (language IN ('en', 'ar')),
   requested_at            timestamptz NOT NULL,
   due_at                  timestamptz NOT NULL,
   started_at              timestamptz,
@@ -624,7 +675,7 @@ Every API operation, with what it checks and what its one transaction writes, so
 
 | Operation | Checks | Rows written, in one transaction | After the commit |
 |---|---|---|---|
-| **Ask for a code** (`POST sync:sign-in-codes`) | Rate limits per email (hour and day) and per IP | `sign_in_codes` insert; the email's earlier live codes get `expires_at` = now | The code is mailed |
+| **Ask for a code** (`POST sync:sign-in-codes`) | Rate limits per email (hour and day, counted from `sign_in_codes`) and per IP (`rate_counters`) | `sign_in_codes` insert; the email's earlier live codes get `expires_at` = now | The code is mailed |
 | **Sign in** (`POST sync:tokens`) | The email's newest code: live, and its hash matches | Wrong: `attempts` + 1, the one write a refusal makes. Right: the code's `consumed_at`; an `accounts` insert on a new email; a `devices` upsert (`platform`, `model`); any `enrolled` row of this device with another account becomes `removed`, with its tokens there revoked; this account's row `enrolled`, `enrolled_at` = now; an `auth_tokens` insert | — |
 | **Sign out** (`DELETE sync:current-token`) | — | The token's `revoked_at`; with no other valid token for the account, the enrolment becomes `removed` and the push registration is deleted; an `audit_events` row | — |
 | **Remove a device** (`DELETE sync:remove`) | Enrolled with the account, and not the caller | The enrolment becomes `removed`; the device's tokens for the account revoked; its push registration deleted; an `audit_events` row | — |
@@ -841,6 +892,8 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 | Data | Kept |
 |---|---|
 | Sign-in codes | Deleted a day after they end |
+| Rate counters | Deleted a day after their window |
+| Logs | 30 days in CloudWatch Logs ([Logging](#logging)) |
 | Revoked tokens | Deleted 30 days after revocation |
 | Log entries | Change sets until the older of the two kept snapshots covers them; then cleared by the cleanup job. Until a first snapshot exists, all are kept. Each row's `seq` and `entry_id` stay until account deletion, for the restore check |
 | Snapshots | Parts of the latest two; every row's `through_seq` and `snapshot_id` until account deletion. Parts no snapshot row names are deleted a day after they were sent |
@@ -858,12 +911,12 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 | What the platform holds | An email, the account's id, its devices (platform, model, activity times), its purchases (store ids, product, times, environment; no price, no payment details, no store account), the log and snapshots (opaque change sets it does not read), push registrations and the lease; outside the database, the audit trail (times, account ids and device ids, no email and no change set). No name, no phone number, no hardware id, no location |
 | Transport | HTTPS only. The apps refuse a root that is not `https` |
 | Secrets at rest | Codes as HMACs, tokens as SHA-256 hashes; neither can be recovered from the database. Every key (the code HMAC key, the APNs key, the stores' keys) lives in SSM Parameter Store, encrypted with KMS, never in the database |
-| Rate limits | Codes: 5 per email an hour and 10 a day, 20 per IP an hour; 5 wrong guesses per code ([§4](#sign_in_codes) gives the sum). Authenticated requests: 120 per token a minute, to stop a broken client looping ([`api.md`](api.md#4-limits)). A refusal is `rate_limited`, with `Retry-After` |
+| Rate limits | Codes: 5 per email an hour and 10 a day, 20 per IP an hour; 5 wrong guesses per code ([§4](#sign_in_codes) gives the sum). Authenticated requests: 120 per token a minute, to stop a broken client looping ([`api.md`](api.md#4-limits)). Counted in [`rate_counters`](#rate_counters). A refusal is `rate_limited`, with `Retry-After` |
 | No account enumeration | Asking for a code answers the same whether or not the email has an account |
 | No existence leaks | An id in a path that is not the caller's answers `not_found`, never `403` ([`api.md`](api.md#9-reference-layout)) |
 | Tenant isolation | Every query on an account-owned table filters by the authenticated `account_id`; no request takes an account id from its body |
 | Store notifications | Play's arrive by Pub/Sub push, checked by the Google-signed OIDC token on each request; Apple's are signed payloads, checked against Apple's certificate chain. Either way the server then reads the purchase from the store's API itself |
-| Logs | Request ids, account ids, status codes and timings; never change sets, emails in full, codes or tokens |
+| Logs | Request ids, account ids, status codes and timings; never an email, an IP address, a code, a token, a change set or a store proof ([Logging](#logging)) |
 
 ## 10. Operations
 
@@ -877,6 +930,7 @@ Each is idempotent: running it twice, or after a missed run, leaves the same row
 | Play acknowledgements | Hourly | Acknowledges each `active` Play row whose `acknowledged_at` is null, well inside Play's three days |
 | Play voided purchases | Daily | Lists Play's voided purchases since the last run (Play keeps 30 days) and marks each matching row `revoked` |
 | Apple notification history | Daily | Reads App Store Server Notifications sent since the last run, and handles any the endpoint missed. Apple keeps one history per environment: production reads both, since it holds sandbox purchases too; staging reads the sandbox one only. A notification for a purchase the server holds no row for changes nothing |
+| Rate counters | Hourly | Deletes windows that started more than a day ago |
 | Codes | Daily | Deletes sign-in codes that ended more than a day ago |
 | Tokens | Daily | Deletes tokens revoked more than 30 days ago |
 | Change sets | Hourly | Clears `oplog.change_set` for entries the older of an account's two latest snapshots covers. For every snapshot older than the latest two, marks the row `cleared` and deletes its parts, in one transaction |
@@ -916,3 +970,86 @@ The platform database has point-in-time recovery for 14 days. A restore loses ev
 - **Health:** request rates, error rates by code, push and pull sizes, APNs outcomes, the age of the oldest unconsumed code, deletions past their `due_at` by more than a day, `started` deletions not finished within a day, each job's failures, the database's connections and storage, and the NAT instance's health. Each has a CloudWatch alarm that mails the operator ([Hosting](#hosting)). No change set is ever sampled.
 - **Deletion switch:** an SSM parameter pauses the deletion job during an incident; requests and cancellations still work, and the queue catches up when it is turned back on.
 - **Schema skew:** the server does not care which record schema an entry carries. A minimum build per app, an SSM parameter checked against the build each app names in `User-Agent`, lets it refuse a build too old to read the current log (`update_needed`).
+
+### Logging
+
+**One JSON line per request**, written to CloudWatch Logs by the API function, and one per job run. The health metrics in [Health and schema skew](#health-and-schema-skew) come from these lines, in CloudWatch's embedded metric format, so no second pipeline exists.
+
+| Field | Holds |
+|---|---|
+| `time`, `request_id` | When, and the gateway's request id, which the problem document's log line and any error share |
+| `route` | The reference path's pattern (`/accounts/{a}/log`), never the path with its ids filled |
+| `account_id`, `device_id` | Who, once the token is checked; absent before |
+| `status`, `code` | The HTTP status, and the problem's `code` when refused |
+| `duration_ms`, `request_bytes`, `reply_bytes` | Cost |
+| `build` | The `User-Agent` build |
+| `job`, `processed` | For a job run: its name and how many rows it handled; a deletion's phase and account id |
+
+- **Never logged:** an email, an IP address, a sign-in code, a token, a change set or a snapshot part, a push token, a store proof. A field that could hold one is left out, not masked. The gateway's access log is configured without the source address.
+- **Errors** add the error's message and a stack trace, never the request body.
+- **Kept 30 days**, then deleted by the log group's retention. The audit trail, not the logs, is what outlives them ([`audit_events`](#audit_events)).
+
+### Runbooks
+
+Each is a page in `infra/runbooks/`, and each action it takes runs through the job function's admin mode (`aws lambda invoke`), so it uses the same code and database user as the jobs, and logs as they do.
+
+| Runbook | Steps |
+|---|---|
+| **Restore the database** | The five steps in [Backups and restores](#backups-and-restores) |
+| **Queue a mailed deletion request** | Check the mail came to the support mailbox from the address it names. Run `deletion-request --email <address> --language <en or ar>`: it writes what `PUT sync:deletion-request` writes, with no device, and mails the receipt to the account's address. Reply to the sender in either case, saying only whether a deletion was queued ([Account deletion](#account-deletion)) |
+| **Pause deletions** | Set the deletion switch parameter to `paused`; the job skips every phase on its next run. The past-due alarm fires while paused, as expected. Set it back to `running`; the job catches up within the hour |
+| **Raise a minimum build** | Once a release that every device must have is live in its store, set that app's minimum build parameter; older builds meet `update_needed` within a minute |
+| **Rotate the code key** | Write the new key as the parameter's current value and keep the old one as its previous value for 15 minutes: codes are checked against both, so a code mailed just before still works. Rate counters keyed under the old key simply start again |
+| **Rotate the APNs key** | Create a key in Apple's developer account, write it with its key id, wait a minute for the functions to pick it up, then revoke the old key |
+| **Rotate a store key** | Create a new Play service account key or App Store Server API key, write it, wait a minute, then delete the old one in Google Cloud or App Store Connect |
+| **Revoke every token** | After a breach of the database: set every `auth_tokens` row's `revoked_at`. Every device meets `signed_out` and signs in again; nothing in a record is lost |
+| **Rotate the master password** | Change the OpenTofu variable and apply; no function uses it |
+
+## 11. Building the server
+
+The order the server is built in, and the tools, so that everyone building it builds the same thing. Nothing here changes the contract: [`api.md`](api.md) and sections 4 to 10 above are what the code must do.
+
+### Code layout
+
+One Go module in `server/`, one binary, its mode set by the function's configuration.
+
+| Path | Holds |
+|---|---|
+| `cmd/sync/` | `main`: reads the mode (`api`, `jobs`, `migrate`, `admin`), loads configuration, and starts it |
+| `internal/api/` | The HTTP handlers, one file per resource in [`api.md`](api.md#5-resources); HAL rendering; problem documents; the order of checks as one middleware chain, so no handler can reorder it |
+| `internal/db/` | Every SQL statement and transaction, against the schema in [§5](#schema-as-sql); nothing else imports the driver |
+| `internal/jobs/` | One file per job in [Scheduled jobs](#scheduled-jobs), the deletion job's phases among them, and the admin commands of [Runbooks](#runbooks) |
+| `internal/purchases/` | The Play and App Store clients, the notification handlers, the claim rule |
+| `internal/apns/` | Pings over HTTP/2 with the auth key |
+| `internal/mail/` | SES sending, and the templates per mail and language ([Mail](#mail)) |
+| `internal/config/` | SSM parameters, refreshed every minute, kept on a failed refresh |
+| `migrations/` | Numbered SQL files, embedded in the binary |
+
+### Libraries
+
+| Need | Choice |
+|---|---|
+| HTTP routing | The standard library's `net/http` and its method-and-pattern `ServeMux`; no framework |
+| Lambda | `aws-lambda-go`, with an adapter from the gateway's events to `net/http`, so the same handlers serve locally |
+| PostgreSQL | `pgx` v5, one connection per function instance |
+| Migrations | `goose`, reading the embedded SQL files |
+| AWS | The AWS SDK for Go v2: SSM, SES, and its RDS IAM token signer |
+| Play | Google's `androidpublisher/v3` client, and `idtoken` to check Pub/Sub's OIDC token |
+| App Store | Apple publishes no Go library: signed transactions and notifications are checked against Apple's root certificate by the standard library's `crypto/x509`, and the App Store Server API is called over `net/http` with a signed JWT |
+
+### Local development
+
+`docker compose up` starts PostgreSQL 17 with the migrations applied; the binary in `api` mode serves on `localhost` over plain HTTP, mail goes to the console, and APNs and the stores are interfaces with fakes. The apps never point at it, since they refuse a root that is not `https`: debug builds use staging.
+
+### Tests
+
+| Layer | How |
+|---|---|
+| **Invariants** | Each row of [Invariants](#invariants) is at least one test against a real PostgreSQL, the compose one locally and a service container in CI |
+| **Writes** | Each row of [§6](#6-writes): its checks refuse, its rows are written, nothing is written on a refusal |
+| **The contract** | Every example and every cases table in [`api.md`](api.md) is a table-driven test through the HTTP handlers, the order of checks included |
+| **Concurrency** | Parallel pushes keep `seq` gapless; two devices race for the lease; two job runs never take the same deletion |
+| **Deletion** | Each phase stopped at every step, then run again, ends with the account gone and the queue row deleted |
+| **Migrations** | From an empty database to the latest, in CI, on every change to `migrations/` |
+
+CI runs `go vet`, `staticcheck` and the tests on every pull request that touches `server/`, beside `tofu plan` ([Environments and deploys](#environments-and-deploys)).

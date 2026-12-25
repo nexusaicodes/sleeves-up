@@ -74,6 +74,7 @@
 | Instants | On the platform's own resources, [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) strings in UTC with milliseconds (`2025-12-21T09:40:00.123Z`). Inside a change set, the record's own format, epoch milliseconds ([`app-data.md`](app-data.md#types-and-formats)), since a change set is the record, not the API |
 | Authentication | `Authorization: Bearer <token>` ([RFC 6750](https://www.rfc-editor.org/rfc/rfc6750)) on every request but those to the root, sign-in codes and tokens' creation |
 | Client | `User-Agent: SleevesUp-Android/2026122101` or `SleevesUp-iOS/2026122101`, the product token's version being the build ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#field.user-agent) §10.1.5), for `update_needed` and for the logs |
+| Language | `Accept-Language` on every request: the app's display language, `en` or `ar`, as the app resolved it. The server uses it only for the mail a request sends ([`platform.md`](platform.md#mail)); no reply is localized, since the apps show their own text for every code |
 | Activity | Every authenticated request stamps its device's `last_active_at`, at most once every five minutes |
 | Caching | Every authenticated response is `Cache-Control: private`, so no shared cache keeps it ([RFC 9111](https://www.rfc-editor.org/rfc/rfc9111#section-3.5) §3.5). The account carries an `ETag` and `no-cache`, so a client revalidates it cheaply. A snapshot and its parts never change once stored, and are `max-age=31536000, immutable` |
 | Success | `200` with a body, `201` for a created resource, `202` for accepted work, `204` without a body |
@@ -132,7 +133,7 @@ A request that could fail several ways gets the first refusal in this order, the
 8. `log_diverged`: the anchor, where the request carries one ([Restore check](#restore-check)).
 9. The target's own rules, as its section gives them.
 
-A refusal stores nothing: every write a request makes commits in one transaction, after every check has passed. The one exception is a wrong sign-in code, whose guess is counted so the code dies at five.
+A refusal stores nothing: every write a request makes commits in one transaction, after every check has passed. The two exceptions are counts: a wrong sign-in code's guess, so the code dies at five, and the rate counters, which every request adds to at step 3 ([`platform.md`](platform.md#rate_counters)).
 
 ## 4. Limits
 
@@ -165,6 +166,7 @@ What the server accepts in each field a client sends. A value outside its rule i
 | Authenticated requests | The bearer token | Opaque to the client: a string of at most 64 characters from the base64url alphabet, sent as given. Anything else reads as an unknown token: `signed_out` |
 | `sync:sign-in-codes`, `sync:tokens` | `email` | 3 to 254 characters, with no whitespace and exactly one `@` that has characters on both sides. Nothing more is checked: the code mailed to it is the real test. Compared case-insensitively, stored as sent |
 | `sync:tokens` | `code` | Exactly six ASCII digits |
+| `sync:sign-in-codes`, `sync:deletion-request` | `Accept-Language` | Any well-formed header; the mail is in Arabic when `ar` comes before `en` in it, in English otherwise, including when it is missing |
 | `sync:tokens` | `device.id` | An id |
 | `sync:tokens` | `device.platform` | `android` or `ios` |
 | `sync:tokens` | `device.model` | 1 to 100 characters |
@@ -262,6 +264,7 @@ A 6-digit code emailed to an address, alive for ten minutes.
 
 - A new code voids the email's earlier unconsumed codes.
 - Limited to 5 codes per email an hour and 10 a day, and 20 per IP an hour ([Limits](#4-limits)).
+- The mail is in the request's language ([Wire format](#wire-format)).
 
 ### Tokens
 
@@ -642,7 +645,7 @@ One per account, like the lease: the account's pending deletion, from its reques
 { "requested_at": "2025-12-21T09:40:00.000Z", "due_at": "2025-12-28T09:40:00.000Z" }
 ```
 
-`due_at` is seven days after `requested_at`. Within the hour after it, the account is locked out and every device gets `signed_out`; once that has begun, nothing here is reachable, since the account's tokens are revoked. The account's address gets a receipt on a request, a notice on a cancellation, and a confirmation once the deletion is done.
+`due_at` is seven days after `requested_at`. Within the hour after it, the account is locked out and every device gets `signed_out`; once that has begun, nothing here is reachable, since the account's tokens are revoked. The account's address gets a receipt on a request, a notice on a cancellation, and a confirmation once the deletion is done, each in the language of the request that asked for the deletion or cancelled it ([`platform.md`](platform.md#mail)).
 
 #### Request: `PUT` to `sync:deletion-request`
 
@@ -791,7 +794,7 @@ No HAL client library is worth adopting: the one current Kotlin Multiplatform li
 | `SyncRelations` | `:shared`, `sync/` | The relation URIs, the profile, and the problem type base, each once |
 | `SyncProblem` | `:shared`, `sync/` | Decodes a problem document: `code`, and `held` on the lease's refusals |
 | `SyncLinks` | `:shared`, `sync/` | The root's and the account's links as last read, which the device keeps (`sync_links`, [`app-data.md`](app-data.md#device-never-leaves-this-install)), so a background round needs no request to find its targets. Refreshed at each launch, and replaced from every account representation the device receives (the account read, the one embedded in a new token, a purchase's reply), so a purchase's links take effect at once. Never holds `sync:latest-snapshot`: that link names one snapshot and goes stale with every upload, so a device reads the account just before following it |
-| Requests | Each app: `HttpSyncApi` (Android), `SyncAPI.swift` (iOS) | Resolve an `href` against the URI of the response it came in (RFC 3986 §5), send the request with the token, `User-Agent`, `If-Match` and `Accept-Encoding`, and hand the status, the headers it needs (`ETag`, `Location`, `Retry-After`) and the body to `:shared` |
+| Requests | Each app: `HttpSyncApi` (Android), `SyncAPI.swift` (iOS) | Resolve an `href` against the URI of the response it came in (RFC 3986 §5), send the request with the token, `User-Agent`, `Accept-Language`, `If-Match` and `Accept-Encoding`, and hand the status, the headers it needs (`ETag`, `Location`, `Retry-After`) and the body to `:shared` |
 
 - **From today's code**, in the `sync/` packages:
 
