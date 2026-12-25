@@ -1,13 +1,14 @@
 # Sync platform architecture (target)
 
-**Status: proposed, not built.** The server side of paid sync, designed from scratch: what it is for, what it runs on, the one database that holds every customer, and how accounts, devices and the log live and die. The device side is [`app-data.md`](app-data.md); the calls between them are [`api.md`](api.md). Today's draft contract is [`../sync-api.md`](../sync-api.md), deployed from `sync-mock/` only as a scaffold with no logic, so this design is greenfield.
+**Status: proposed, not built.** The server side of paid sync, designed from scratch: what it is for, what it runs on, the one database that holds every customer, what each request writes, and how accounts, devices and the log live and die. The device side is [`app-data.md`](app-data.md); the contract between them is [`api.md`](api.md). Today's draft contract is [`../sync-api.md`](../sync-api.md), deployed from `sync-mock/` only as a scaffold with no logic, so this design is greenfield, and the backend is built from these pages alone.
 
 ## Contents
 
-- [1. Role](#1-role)
-- [2. Components](#2-components)
+- [1. Principles](#1-principles)
+- [2. Naming](#2-naming)
+- [3. Components](#3-components)
   - [Hosting](#hosting)
-- [3. Data model](#3-data-model)
+- [4. Data model](#4-data-model)
   - [`accounts`](#accounts)
   - [`devices`](#devices)
   - [`enrolments`](#enrolments)
@@ -18,57 +19,82 @@
   - [`snapshots`](#snapshots)
   - [`leases`](#leases)
   - [`purchases`](#purchases)
-- [4. Flows](#4-flows)
+- [5. Integrity](#5-integrity)
+  - [Invariants](#invariants)
+  - [Schema as SQL](#schema-as-sql)
+- [6. Writes](#6-writes)
+- [7. Flows](#7-flows)
   - [Sign-in and enrolment](#sign-in-and-enrolment)
   - [Push, pull and pings](#push-pull-and-pings)
   - [Joining with a snapshot](#joining-with-a-snapshot)
+  - [The lease across devices](#the-lease-across-devices)
   - [Device removal](#device-removal)
-- [5. Lifecycles and retention](#5-lifecycles-and-retention)
+- [8. Lifecycles and retention](#8-lifecycles-and-retention)
   - [Lifecycles](#lifecycles)
   - [Retention](#retention)
-- [6. Security and privacy](#6-security-and-privacy)
-- [7. Operations](#7-operations)
+- [9. Security and privacy](#9-security-and-privacy)
+- [10. Operations](#10-operations)
+  - [Scheduled jobs](#scheduled-jobs)
+  - [Backups and restores](#backups-and-restores)
+  - [Health and schema skew](#health-and-schema-skew)
 - [Open for review](#open-for-review)
 
-## 1. Role
+## 1. Principles
 
-**The devices are the actors; the server relays and orders.** Each device records changes in its own database and sends them as log entries. The server:
+1. **The devices are the actors; the server relays and orders.** Each device records changes in its own database and sends them as log entries. The server:
+   - **orders** every device's entries into one log per account, by assigning each a sequence number;
+   - **stores** the log, and snapshots that devices build, so a new device can rebuild the record even when every other device is lost or broken;
+   - **holds the lease**, the one piece of the record it interprets, so only one session is open across an account's devices;
+   - **checks each device's anchor** against the log on every push, pull and snapshot upload, so a device learns when a restore lost entries it holds ([`api.md`](api.md#restore-check));
+   - **identifies** accounts by email and devices by the id each install mints, and tells an account's other devices when something changed;
+   - **verifies purchases** with the stores and answers an account's entitlement (designed separately).
+2. **It never merges, validates or reads the record.** A change set is text it stores and returns as sent; it reads only the envelope (ids, positions, the writer's schema version). Each value's type and format is checked by the devices, on writing and on applying ([`app-data.md`](app-data.md#types-and-formats)). That keeps the merge in one place (`:shared`, run identically on every device), keeps the server simple, and leaves the door open to end-to-end encryption: a change set could become ciphertext without the server changing.
+3. **One database for every customer.** Every row of an account-owned table carries `account_id`, its primary key leads with it, and every query filters by the authenticated account. Two indexes do not lead with it, because they are read across accounts on purpose: `auth_tokens.token_hash`, which finds the account, and `enrolments_one_live`, which keeps a device in one account.
+4. **Whoever creates a row mints its id**, a UUIDv7 ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): the server mints the ids of `accounts`, `sign_in_codes` and `auth_tokens`; the apps mint device, entry, snapshot and session ids. A device-minted id is what makes a repeated request harmless and a restore detectable.
+5. **One request, one transaction, after every check.** A refusal stores nothing ([`api.md`](api.md#order-of-checks)); the one exception is a wrong sign-in code, whose guess is counted.
+6. **A restore must be detectable and repairable.** Every entry's and snapshot's position and id outlive their change sets, so the restore check keeps working; the writes a restore would undo are also kept outside the database, so the runbook can replay them ([§10](#backups-and-restores)).
+7. **The least personal data that works.** An email is the only personal datum; no name, phone number, hardware id or location.
 
-- **orders** every device's entries into one log per account, by assigning each a sequence number;
-- **stores** the log, and snapshots that devices build, so a new device can rebuild the record even when every other device is lost or broken;
-- **holds the lease**, the one piece of the record it interprets, so only one session is open across an account's devices;
-- **checks each device's anchor** against the log on every push, pull and snapshot upload, so a device learns when a restore lost entries it holds ([`api.md`](api.md#restore-check)); it reads only the envelope's ids for this;
-- **identifies** accounts by email and devices by the id each install mints, and tells an account's other devices when something changed;
-- **verifies purchases** with the stores and answers an account's entitlement (designed separately).
+## 2. Naming
 
-It **never merges, validates or reads** the record. An entry's change set is text it stores and returns as sent; each value's type and format is checked by the devices, on writing and on applying ([`app-data.md`](app-data.md#types-and-formats)). That keeps the merge in one place (`:shared`, run identically on every device), keeps the server simple, and leaves the door open to end-to-end encryption later: the change set could become ciphertext without the server changing.
+The rules of [`README.md`](README.md#naming-conventions) apply, its vocabulary table included. What only the server adds:
 
-## 2. Components
+| Rule | Example |
+|---|---|
+| The log is named for the container, as the device's outbox is | `oplog` (the device's `outbox` drains into it) |
+| Instants are `timestamptz` in the database; the API carries them as RFC 3339 strings, and the record's, inside change sets, as epoch milliseconds ([`api.md`](api.md#wire-format)) | `enrolled_at`, `expires_at` |
+| A row that ends but is kept has a status and the instant it ended | `enrolments.status` `enrolled` or `removed`, with `removed_at` |
+| A secret is stored only as its hash, and the column says so | `code_hash`, `token_hash` |
+| A column the device also has keeps the device's name | `change_set`, `record_schema_version`, `entry_id`, `snapshot_id`, `through_seq` |
+
+## 3. Components
 
 ```mermaid
 flowchart LR
-    A[Android app] & I[iOS app] -->|HTTPS JSON| API[API service<br/>stateless]
+    A[Android app] & I[iOS app] -->|HTTPS, HAL JSON| API[API service<br/>stateless]
     API --> DB[(Platform database<br/>one, all customers)]
     API --> MAIL[Mail sender<br/>sign-in codes]
     API --> APNS[APNs<br/>silent pings to iPhones]
     API --> STORES[Play Developer API<br/>App Store Server API]
+    API --> AUDIT[(Audit trail<br/>host's log service)]
     JOBS[Scheduled jobs<br/>cleanup, retention] --> DB
 ```
 
 | Component | Does | Notes |
 |---|---|---|
-| **API service** | Every resource in [`api.md`](api.md) | Stateless; any instance serves any request. Authenticates by bearer token, stamps device activity, assigns sequence numbers inside a transaction. |
-| **Platform database** | Every table in [§3](#3-data-model) | One database for all customers; every row of every account-owned table carries `account_id`, and every index on such a table leads with it. Encrypted at rest; point-in-time recovery on. |
-| **Mail sender** | Sends the 6-digit sign-in code | A transactional mail service. The code is the only mail. |
-| **APNs** | Silent pings to an account's iPhones after a push | No SDK in the app: an HTTP/2 request with the APNs auth key. Android gets no ping. |
-| **Store verification** | Confirms a purchase and ties it to the account | Play Developer API, App Store Server API. Designed with purchases. |
-| **Scheduled jobs** | Expire codes and tokens, enforce retention, clear the change sets of log entries and snapshots retention no longer keeps | Idempotent; safe to run twice. |
+| **API service** | Every resource in [`api.md`](api.md) | Stateless; any instance serves any request. Authenticates by bearer token, stamps device activity, runs each request's writes in one transaction ([§6](#6-writes)) |
+| **Platform database** | Every table in [§4](#4-data-model) | One database for all customers. Encrypted at rest; point-in-time recovery on |
+| **Mail sender** | Sends the 6-digit sign-in code | A transactional mail service. The code is the only mail |
+| **APNs** | Silent pings to an account's iPhones after a push | No SDK in the app: an HTTP/2 request with the APNs auth key ([`api.md`](api.md#7-pings)). Android gets no ping |
+| **Store verification** | Confirms a purchase and ties it to the account | Play Developer API, App Store Server API. Designed with purchases |
+| **Audit trail** | Keeps the writes a restore would undo: device removals, sign-outs, account deletions | Outside the platform database, so a restore cannot erase it ([§10](#backups-and-restores)) |
+| **Scheduled jobs** | Delete ended codes and revoked tokens, clear change sets retention no longer keeps, delete expired leases | Idempotent; safe to run twice ([§10](#scheduled-jobs)) |
 
 ### Hosting
 
-The logical model here is engine-neutral. The recommendation is a relational database (PostgreSQL): the sequence number, the enrolment rule and the lease each want a transaction and a constraint, which it gives directly. `sync-mock/` runs on AWS (API Gateway, Lambda, DynamoDB, one table keyed `PK`/`SK`); the same model maps onto it with a per-account counter item and conditional writes. Which engine production uses is [open question 1](#open-for-review).
+The logical model here is engine-neutral. The recommendation is a relational database (PostgreSQL): the sequence number, the enrolment rule and the lease each want a transaction and a constraint, which it gives directly, and [§5](#schema-as-sql) writes the schema in its dialect. `sync-mock/` runs on AWS (API Gateway, Lambda, DynamoDB, one table keyed `PK`/`SK`); the same model maps onto it with a per-account counter item and conditional writes. Which engine production uses is [open question 1](#open-for-review).
 
-## 3. Data model
+## 4. Data model
 
 ```mermaid
 erDiagram
@@ -132,7 +158,7 @@ erDiagram
         uuid entry_id UK "per account"
         uuid device_id
         int record_schema_version
-        text change_set "opaque change set; null once cleared"
+        text change_set "opaque; null once cleared"
         timestamptz created_at
     }
     snapshots {
@@ -153,124 +179,262 @@ erDiagram
     }
 ```
 
-The tables fall into four groups, described in this order: who the account is and where (`accounts`, `devices`, `enrolments`), signing in (`sign_in_codes`, `auth_tokens`), reaching a device (`push_registrations`), and the record's relay (`oplog`, `snapshots`, `leases`); `purchases` is designed separately. `sign_in_codes` stands apart: a code is asked for by email, before any account exists. **Every `uuid` is a UUIDv7** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): the server mints the ids of `accounts`, `sign_in_codes` and `auth_tokens`; the apps mint device, entry, snapshot and session ids. The diagram uses PostgreSQL types; the API carries the platform's instants as RFC 3339 strings, and the record's, inside change sets, as epoch milliseconds ([`api.md`](api.md#wire-format)).
+The tables fall into four groups, described in this order: who the account is and where (`accounts`, `devices`, `enrolments`), signing in (`sign_in_codes`, `auth_tokens`), reaching a device (`push_registrations`), and the record's relay (`oplog`, `snapshots`, `leases`); `purchases` is designed separately. `sign_in_codes` stands apart: a code is asked for by email, before any account exists.
 
 ### `accounts`
 
-| Column | Type | Rules |
-|---|---|---|
-| `id` | uuid | Primary key, minted by the server at first sign-in; the `account_id` the apps store. Apple's `appAccountToken` and Play's `obfuscatedAccountId` carry it, which is why it is a UUID. |
-| `email` | text | Unique, compared case-insensitively. The only personal data the platform holds. |
-| `last_seq` | bigint | The highest sequence number assigned in this account's log. Incremented in the push's transaction. |
-| `created_at` | timestamptz | First successful sign-in. |
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `id` | uuid | no | Primary key, minted by the server at first sign-in; the `account_id` the apps store. Apple's `appAccountToken` and Play's `obfuscatedAccountId` carry it, which is why it is a UUID. |
+| `email` | text | no | Unique, compared case-insensitively. The only personal data the platform holds. |
+| `last_seq` | bigint | no | The highest sequence number assigned in this account's log; 0 before the first push. Advanced in the push's transaction, under the row's lock. The API's `latest_seq`. |
+| `created_at` | timestamptz | no | First successful sign-in. |
 
 ### `devices`
 
-| Column | Type | Rules |
-|---|---|---|
-| `id` | uuid | Primary key. Minted by the app (`device.device_id`), one per install: a reinstall is a new device, on iOS too, where the app also removes a sign-in token the Keychain kept from a previous install ([`app-data.md`](app-data.md#device-never-leaves-this-install)). Never a hardware identifier. |
-| `platform` | text | `android` or `ios`. |
-| `model` | text | As the system reports it (`Build.MODEL`, `UIDevice.model`), never a name the user gave the device. |
-| `created_at` | timestamptz | First sign-in from this install. |
-| `last_active_at` | timestamptz | Stamped by authenticated calls, **at most once every five minutes per device**, so the row is not rewritten on every request. |
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `id` | uuid | no | Primary key. Minted by the app (`device.device_id`), one per install: a reinstall is a new device, on iOS too, where the app also removes a sign-in token the Keychain kept from a previous install ([`app-data.md`](app-data.md#device-never-leaves-this-install)). Never a hardware identifier. |
+| `platform` | text | no | `android` or `ios`. |
+| `model` | text | no | As the system reports it (`Build.MODEL`, `UIDevice.model`), never a name the user gave the device. Updated at each sign-in. |
+| `created_at` | timestamptz | no | First sign-in from this install. |
+| `last_active_at` | timestamptz | no | Stamped by authenticated requests, **at most once every five minutes per device**, so the row is not rewritten on every request. |
+
+Not account-owned: an install can be enrolled with one account, removed, and signed into another, and both accounts' logs still name it.
 
 ### `enrolments`
 
-The enrolment: which installs an account has been signed in on.
+Which installs an account has been signed in on.
 
-| Column | Type | Rules |
-|---|---|---|
-| `account_id`, `device_id` | uuid | Primary key together. |
-| `status` | text | `enrolled` or `removed`. A removed row is kept, so the device list and the log can still name the device. |
-| `enrolled_at` | timestamptz | The latest sign-in that enrolled it. |
-| `removed_at` | timestamptz | Null while enrolled. |
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `account_id`, `device_id` | uuid | no | Primary key together; each references its table. |
+| `status` | text | no | `enrolled` or `removed`. A removed row is kept, so the device list and the log can still name the device. |
+| `enrolled_at` | timestamptz | no | The latest sign-in that enrolled it. |
+| `removed_at` | timestamptz | yes | Null exactly while enrolled. |
 
 - **A device is enrolled with at most one account at a time** (a partial unique index on `device_id` where `status = 'enrolled'`), because an install's record belongs to one account. Signing that install into another account removes its old enrolment and revokes its tokens for the old account, in the same transaction.
 - An account's devices are the rows with `status = 'enrolled'`.
 
 ### `sign_in_codes`
 
-| Column | Type | Rules |
-|---|---|---|
-| `id` | uuid | Primary key. |
-| `email` | text | The address the code was sent to. No account may exist yet. |
-| `code_hash` | text | HMAC-SHA-256 of the code under a server secret. The code itself is never stored. |
-| `attempts` | int | Wrong guesses so far; the code dies at five. |
-| `expires_at` | timestamptz | Ten minutes after creation. |
-| `consumed_at` | timestamptz | Set by the sign-in that used it; a code works once. |
-| `created_at` | timestamptz | For the rate limits ([§6](#6-security-and-privacy)). |
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `id` | uuid | no | Primary key. |
+| `email` | text | no | The address the code was sent to. No account may exist yet. |
+| `code_hash` | text | no | HMAC-SHA-256 of the code under a server secret. The code itself is never stored. |
+| `attempts` | int | no | Wrong guesses so far, from 0; the code dies at five. |
+| `expires_at` | timestamptz | no | Ten minutes after creation; set to now when a newer code for the email voids it. |
+| `consumed_at` | timestamptz | yes | Set by the sign-in that used it; a code works once. |
+| `created_at` | timestamptz | no | For the rate limits ([§9](#9-security-and-privacy)). |
 
-A new code for an email voids the earlier unconsumed ones.
+A code is live while unconsumed, unexpired and under five wrong guesses. A sign-in checks the email's newest code only.
 
 ### `auth_tokens`
 
-| Column | Type | Rules |
-|---|---|---|
-| `id` | uuid | Primary key. |
-| `account_id`, `device_id` | uuid | Whose token, signed in where. |
-| `token_hash` | text | Unique. SHA-256 of the token, which is 256 random bits; the token itself is shown once, in the reply that creates it (`POST sync:tokens`). |
-| `created_at` | timestamptz | — |
-| `revoked_at` | timestamptz | Null while valid. A revoked or unknown token gets `signed_out` on any call. |
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `id` | uuid | no | Primary key. Never shown to a client: the API names the calling token `sync:current-token` ([`api.md`](api.md#tokens)). |
+| `account_id`, `device_id` | uuid | no | Whose token, signed in where. |
+| `token_hash` | text | no | Unique. SHA-256 of the token, which is 256 random bits; the token itself is shown once, in the reply that creates it (`POST sync:tokens`). |
+| `created_at` | timestamptz | no | — |
+| `revoked_at` | timestamptz | yes | Null while valid. A revoked or unknown token gets `signed_out` on any request. |
 
-Tokens do not expire on a clock: sync cannot be turned off, and a device that has not synced in months must still be able to. They end by revocation (sign-out of an unfinished setup, device removal, signing the install into another account, account deletion).
+Tokens do not expire on a clock: sync cannot be turned off, and a device that has not synced in months must still be able to. They end by revocation: sign-out of an unfinished setup, device removal, signing the install into another account, account deletion.
 
 ### `push_registrations`
 
-| Column | Type | Rules |
-|---|---|---|
-| `device_id` | uuid | Primary key: one registration per device; a new one replaces it. |
-| `service` | text | The push service: `apns`. Android registers none. |
-| `token` | text | The APNs device token, hex. |
-| `environment` | text | `production`, or `sandbox` once production refused it and the sandbox took it (a development build). |
-| `updated_at` | timestamptz | — |
+Where to ping a device: its push service, its token there, and which environment took it.
 
-Dropped when Apple answers `410 Unregistered`, when both environments refuse it, and when the device is removed.
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `device_id` | uuid | no | Primary key: one registration per device; a new one replaces it. |
+| `service` | text | no | The push service: `apns`. Android registers none. |
+| `token` | text | no | The APNs device token, hex. |
+| `environment` | text | no | `production`, or `sandbox` once production refused the token and the sandbox took it (a development build). A new token starts at `production`. |
+| `updated_at` | timestamptz | no | — |
+
+Deleted when Apple answers `410 Unregistered`, when both environments refuse the token, and when the device is removed or signs out.
 
 ### `oplog`
 
-One row per entry a device pushed, in the order the server accepted them. An entry is one local transaction's change set; the server sees only its envelope (who, when, which order) and never what tables or rows it touches.
+One row per entry a device pushed, in the order the server accepted them. An entry is one local transaction's change set; the server sees only its envelope (who, when, which order, which schema) and never what tables or rows it touches.
 
-| Column | Type | Rules |
-|---|---|---|
-| `account_id`, `seq` | uuid, bigint | Primary key together. `seq` is strictly increasing per account, with no gaps inside one push. |
-| `entry_id` | uuid | Unique per account: the device's outbox id. A second push of the same entry returns the stored `seq` and writes nothing. |
-| `device_id` | uuid | The device that pushed it. |
-| `record_schema_version` | int | The writer's record schema version. |
-| `change_set` | text | Opaque. Stored and returned exactly as sent. Cleared (null) once retention no longer keeps it; the row stays, so a device's anchor can still be checked against `seq` and `entry_id` ([`api.md`](api.md#restore-check)). About 24 bytes a row remain: a heavy user's year of entries is under 200 KB. |
-| `created_at` | timestamptz | Accepted at. |
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `account_id`, `seq` | uuid, bigint | no | Primary key together. `seq` is strictly increasing per account, with no gaps inside one push. |
+| `entry_id` | uuid | no | Unique per account: the device's outbox id. A second push of the same entry returns the stored `seq` and writes nothing. |
+| `device_id` | uuid | no | The device that pushed it. |
+| `record_schema_version` | int | no | The writer's record schema version. |
+| `change_set` | text | yes | Opaque. Stored and returned exactly as sent. Cleared (null) once retention no longer keeps it; the row stays, so a device's anchor can still be checked against `seq` and `entry_id` ([`api.md`](api.md#restore-check)). About 24 bytes a row remain: a heavy user's year of entries is under 200 KB. |
+| `created_at` | timestamptz | no | Accepted at. |
 
 ### `snapshots`
 
 A device-built copy of an account's whole record as of one log position.
 
-| Column | Type | Rules |
-|---|---|---|
-| `account_id`, `through_seq` | uuid, bigint | Primary key together. `through_seq` is the log position the snapshot covers through. |
-| `snapshot_id` | uuid | Unique per account: minted by the uploading device. Checked like an entry's `entry_id` when a device's anchor is one only this snapshot covers. |
-| `device_id` | uuid | The device that built it. |
-| `record_schema_version` | int | The builder's record schema version. |
-| `change_set` | text | Opaque. Cleared (null) once two newer snapshots exist; the row stays, for the restore check. |
-| `created_at` | timestamptz | — |
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `account_id`, `through_seq` | uuid, bigint | no | Primary key together. `through_seq` is the log position the snapshot covers through, never beyond `accounts.last_seq`. |
+| `snapshot_id` | uuid | no | Unique per account: minted by the uploading device. A second upload of the same snapshot returns the stored one and writes nothing. Checked like an entry's `entry_id` when a device's anchor is a position only this snapshot covers. |
+| `device_id` | uuid | no | The device that built it. |
+| `record_schema_version` | int | no | The builder's record schema version. |
+| `change_set` | text | yes | Opaque, stored decompressed. Cleared (null) once two newer snapshots exist; the row stays, for the restore check. |
+| `created_at` | timestamptz | no | — |
 
 The latest two keep their change sets, so a snapshot being replaced never leaves a joining device with nothing.
 
 ### `leases`
 
-| Column | Type | Rules |
-|---|---|---|
-| `account_id` | uuid | Primary key: one lease per account. |
-| `session_id` | uuid | The open session it holds. |
-| `device_id` | uuid | The holder: the device that checked in. |
-| `expires_at` | timestamptz | The session's own midnight in its check-in zone, as the client computes it. Live while `now < expires_at`. |
-| `updated_at` | timestamptz | — |
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `account_id` | uuid | no | Primary key: one lease per account. |
+| `session_id` | uuid | no | The open session it holds; quoted, the lease's entity tag ([`api.md`](api.md#leases)). |
+| `device_id` | uuid | no | The holder: the device that checked in. |
+| `expires_at` | timestamptz | no | The session's own midnight in its check-in zone, as the client computes it. Live while `now < expires_at`. |
+| `updated_at` | timestamptz | no | — |
 
-The grant rules are in [`api.md`](api.md#leases).
+A release deletes the row. An expired row is treated as no lease, replaced by the next grant, and deleted by the cleanup job.
 
 ### `purchases`
 
-Designed separately. What is fixed: it is server-only, keyed by `account_id`, and the apps keep its state in a ViewModel only, caching nothing.
+Designed separately. What is fixed: it is server-only, keyed by `account_id`, the source of the account's `entitlement`, and the apps keep its state in a ViewModel only, caching nothing.
 
-## 4. Flows
+## 5. Integrity
+
+### Invariants
+
+Each rule the platform must never break, and what keeps it.
+
+| Invariant | Kept by |
+|---|---|
+| A device is enrolled with at most one account | The partial unique index `enrolments_one_live`; sign-in removes the old enrolment in its transaction |
+| An account's log has one order: `seq` strictly increasing, no gaps inside a push | `seq` assigned from `accounts.last_seq` under the account row's lock, in the push's transaction; the primary key `(account_id, seq)` |
+| An entry is stored once | The unique key `(account_id, entry_id)`; a push skips ids already stored |
+| A snapshot is stored once, and only forward | The unique key `(account_id, snapshot_id)`; the upload checks `through_seq` newer than the latest and not beyond `last_seq`, in its transaction |
+| One lease per account, granted by one rule | The primary key `account_id`; each grant reads and writes the row under its lock ([`api.md`](api.md#leases) gives the cases) |
+| The restore check outlives retention | Clearing sets `change_set` to null and never deletes the row; rows go only with the account |
+| No secret can be read from the database | Codes as HMACs and tokens as hashes; the HMAC secret and the APNs key in the host's secret store |
+| One account never reads another's rows | Every account-owned key leads with `account_id`; every query filters by the authenticated account; a path's account id is checked against it ([`api.md`](api.md#9-reference-layout)) |
+| A refusal stores nothing | Every check runs before the request's one transaction ([`api.md`](api.md#order-of-checks)) |
+
+### Schema as SQL
+
+The reference schema, in PostgreSQL. `purchases` is designed separately.
+
+```sql
+CREATE TABLE accounts (
+  id          uuid PRIMARY KEY,
+  email       text NOT NULL,
+  last_seq    bigint NOT NULL DEFAULT 0,
+  created_at  timestamptz NOT NULL
+);
+CREATE UNIQUE INDEX accounts_email ON accounts (lower(email));
+
+CREATE TABLE devices (
+  id              uuid PRIMARY KEY,
+  platform        text NOT NULL CHECK (platform IN ('android', 'ios')),
+  model           text NOT NULL,
+  created_at      timestamptz NOT NULL,
+  last_active_at  timestamptz NOT NULL
+);
+
+CREATE TABLE enrolments (
+  account_id   uuid NOT NULL REFERENCES accounts,
+  device_id    uuid NOT NULL REFERENCES devices,
+  status       text NOT NULL CHECK (status IN ('enrolled', 'removed')),
+  enrolled_at  timestamptz NOT NULL,
+  removed_at   timestamptz,
+  PRIMARY KEY (account_id, device_id),
+  CHECK ((status = 'enrolled') = (removed_at IS NULL))
+);
+CREATE UNIQUE INDEX enrolments_one_live ON enrolments (device_id) WHERE status = 'enrolled';
+
+CREATE TABLE sign_in_codes (
+  id           uuid PRIMARY KEY,
+  email        text NOT NULL,
+  code_hash    text NOT NULL,
+  attempts     int NOT NULL DEFAULT 0,
+  expires_at   timestamptz NOT NULL,
+  consumed_at  timestamptz,
+  created_at   timestamptz NOT NULL
+);
+CREATE INDEX sign_in_codes_email ON sign_in_codes (lower(email), created_at);
+
+CREATE TABLE auth_tokens (
+  id          uuid PRIMARY KEY,
+  account_id  uuid NOT NULL REFERENCES accounts,
+  device_id   uuid NOT NULL REFERENCES devices,
+  token_hash  text NOT NULL UNIQUE,
+  created_at  timestamptz NOT NULL,
+  revoked_at  timestamptz
+);
+CREATE INDEX auth_tokens_live ON auth_tokens (account_id, device_id) WHERE revoked_at IS NULL;
+
+CREATE TABLE push_registrations (
+  device_id    uuid PRIMARY KEY REFERENCES devices,
+  service      text NOT NULL CHECK (service IN ('apns')),
+  token        text NOT NULL,
+  environment  text NOT NULL CHECK (environment IN ('production', 'sandbox')),
+  updated_at   timestamptz NOT NULL
+);
+
+CREATE TABLE oplog (
+  account_id             uuid NOT NULL REFERENCES accounts,
+  seq                    bigint NOT NULL,
+  entry_id               uuid NOT NULL,
+  device_id              uuid NOT NULL REFERENCES devices,
+  record_schema_version  int NOT NULL,
+  change_set             text,
+  created_at             timestamptz NOT NULL,
+  PRIMARY KEY (account_id, seq),
+  UNIQUE (account_id, entry_id)
+);
+
+CREATE TABLE snapshots (
+  account_id             uuid NOT NULL REFERENCES accounts,
+  through_seq            bigint NOT NULL,
+  snapshot_id            uuid NOT NULL,
+  device_id              uuid NOT NULL REFERENCES devices,
+  record_schema_version  int NOT NULL,
+  change_set             text,
+  created_at             timestamptz NOT NULL,
+  PRIMARY KEY (account_id, through_seq),
+  UNIQUE (account_id, snapshot_id)
+);
+
+CREATE TABLE leases (
+  account_id  uuid PRIMARY KEY REFERENCES accounts,
+  session_id  uuid NOT NULL,
+  device_id   uuid NOT NULL REFERENCES devices,
+  expires_at  timestamptz NOT NULL,
+  updated_at  timestamptz NOT NULL
+);
+```
+
+## 6. Writes
+
+Every API operation, with what it checks and what its one transaction writes, so each table's writers are listed in one place. The checks run first, in the API's order ([`api.md`](api.md#order-of-checks)); the cases each operation answers are in [`api.md`](api.md#5-resources).
+
+| Operation | Checks | Rows written, in one transaction | After the commit |
+|---|---|---|---|
+| **Ask for a code** (`POST sync:sign-in-codes`) | Rate limits per email and IP | `sign_in_codes` insert; the email's earlier live codes get `expires_at` = now | The code is mailed |
+| **Sign in** (`POST sync:tokens`) | The email's newest code: live, and its hash matches | Wrong: `attempts` + 1, the one write a refusal makes. Right: the code's `consumed_at`; an `accounts` insert on a new email; a `devices` upsert (`platform`, `model`); any `enrolled` row of this device with another account becomes `removed`, with its tokens there revoked; this account's row `enrolled`, `enrolled_at` = now; an `auth_tokens` insert | — |
+| **Sign out** (`DELETE sync:current-token`) | — | The token's `revoked_at`; with no other valid token for the account, the enrolment becomes `removed` and the push registration is deleted | Appended to the audit trail |
+| **Remove a device** (`DELETE sync:remove`) | Enrolled with the account, and not the caller | The enrolment becomes `removed`; the device's tokens for the account revoked; its push registration deleted | Appended to the audit trail |
+| **Register for pings** (`PUT sync:push-registration`) | The caller's own device | `push_registrations` upsert; a changed token resets `environment` to `production` | — |
+| **Push** (`POST sync:log`) | The anchor; sizes; without an anchor, the account holds no record | The account row locked; in order, an `entry_id` already stored is skipped and a new one inserted at `last_seq` + 1; `accounts.last_seq` advanced | Pings to the account's other iPhones. The reply links `sync:snapshot-due` when the log after the latest snapshot holds more than 1,000 entries or 1 MiB |
+| **Pull** (`GET sync:log`) | The anchor; no cleared change set after `after` | Nothing | — |
+| **Download a snapshot** (`GET sync:latest-snapshot`) | The snapshot's change set not yet cleared | Nothing | — |
+| **Upload a snapshot** (`POST sync:snapshots`) | The anchor; size; without an anchor, the account holds no record; `snapshot_id` not stored; `through_seq` newer than the latest and not beyond `last_seq` | A `snapshots` insert | Change sets it makes unneeded are cleared by the next cleanup ([§10](#scheduled-jobs)) |
+| **Take the lease** (`PUT sync:lease`) | The lease row locked; the grant cases, `If-Match` against `session_id` | `leases` upsert: `session_id`, `device_id`, `expires_at`, `updated_at` | — |
+| **Release the lease** (`DELETE sync:lease`) | `If-Match` against a live lease's `session_id` | `leases` delete | — |
+| **Register a purchase** (`POST sync:purchases`) | The store confirms the proof, tied to this account | Designed with purchases | — |
+| **Any authenticated request** | The token | `devices.last_active_at`, at most once every five minutes, apart from the request's transaction | — |
+
+Account deletion is not designed yet ([open question 2](#open-for-review)).
+
+## 7. Flows
 
 ### Sign-in and enrolment
 
@@ -302,20 +466,45 @@ sequenceDiagram
     S-->>B: {entries, latest_seq, next?}
 ```
 
-- **Ordering is the server's.** Entries in one push get consecutive numbers in the order sent. Two devices pushing at once are serialized by the update of `accounts.last_seq`.
-- **Pings** go to every other enrolled device with a push registration. The ping carries nothing; the device pulls as on any round. Android is not pinged: it syncs before each reminder decides whether to ring, and on its hourly pass.
+- **Ordering is the server's.** Entries in one push get consecutive numbers in the order sent. Two devices pushing at once are serialized by the lock on the account row.
+- **Pings** go to every other enrolled device with a push registration. The ping carries nothing; the device pulls as on any round. Android is not pinged: it syncs before each habit reminder decides whether to ring, and on its hourly pass.
 
 ### Joining with a snapshot
 
-A device with no record follows the account's `sync:latest-snapshot` link, applies the snapshot, then pulls the log after its `through_seq`. With no snapshot it pulls the log from the start. The server answers `log_trimmed` to a pull whose position predates the oldest entry still holding its change set; the device then starts over from the snapshot.
+A device with no record reads the account, follows its `sync:latest-snapshot` link, applies the snapshot, then pulls the log after its `through_seq`. With no snapshot it pulls the log from the start. The server answers `log_trimmed` to a pull whose position predates the oldest entry still holding its change set; the device then starts over from the snapshot.
 
 **Who builds snapshots.** A device does: the push reply carries a `sync:snapshot-due` link when the log has grown by more than 1,000 entries or 1 MiB since the latest snapshot, and the device that sees it uploads its record as of its `applied_seq` after its next pull. The server never reads the record, so it cannot build one itself; the cost is that snapshots are made only while some device is active.
 
+### The lease across devices
+
+A check-in on device A, a refused check-in on device B while A's session is open, and B checking A's session out for it.
+
+```mermaid
+sequenceDiagram
+    participant A as Device A
+    participant S as Server
+    participant B as Device B
+    A->>S: PUT sync:lease {session S1}
+    S-->>A: 200, ETag "S1"
+    B->>S: PUT sync:lease {session S2}
+    S-->>B: 409 lease_held {held: S1 on A}
+    Note over B: check-in refused, naming A
+    B->>S: POST sync:log {S1's close}
+    S-->>B: 200 {seq}
+    Note over B: commits the close here
+    B->>S: DELETE sync:lease, If-Match "S1"
+    S-->>B: 204
+    B->>S: PUT sync:lease {session S2}
+    S-->>B: 200, ETag "S2"
+```
+
+The device that checked in may also check out offline; its next round pushes the close and releases. The cases, takeover included, are in [`api.md`](api.md#leases), and what each device does in [`app-data.md`](app-data.md#the-lease).
+
 ### Device removal
 
-From the device list, the user removes another of the account's devices: its enrolment becomes `removed`, its tokens are revoked and its push registration is dropped. The removed device's next call gets `signed_out`; it forgets the account ([`app-data.md`](app-data.md#leaving)) and keeps its local record. A lease it holds lasts until its expiry.
+From the device list, the user removes another of the account's devices: its enrolment becomes `removed`, its tokens are revoked and its push registration is deleted. The removed device's next request gets `signed_out`; it forgets the account ([`app-data.md`](app-data.md#leaving)) and keeps its local record. A lease it holds lasts until its expiry, and another device can still check that session out and release it.
 
-## 5. Lifecycles and retention
+## 8. Lifecycles and retention
 
 How each thing the platform holds is born, changes and ends, and how long it is kept after.
 
@@ -323,50 +512,82 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 
 | Thing | Born | Changes | Ends |
 |---|---|---|---|
-| Account | First successful sign-in with an email | Never, except deletion | Account deletion ([open question 2](#open-for-review)) |
-| Device | First sign-in from an install | `last_active_at` | Never deleted; a reinstall is a new device |
+| Account | First successful sign-in with an email | `last_seq` with every push | Account deletion ([open question 2](#open-for-review)) |
+| Device | First sign-in from an install | `model` at each sign-in; `last_active_at` | Never deleted while an account's log names it; a reinstall is a new device |
 | Enrolment | Sign-in | Re-enrolled by a later sign-in | `removed` by device removal, by signing the install into another account, or by sign-out of an unfinished setup |
-| Code | `POST sync:sign-in-codes` | `attempts` | Consumed, five wrong guesses, a newer code, or ten minutes |
+| Sign-in code | `POST sync:sign-in-codes` | `attempts` | Consumed, five wrong guesses, a newer code, or ten minutes |
 | Token | `POST sync:tokens` | — | Revoked: by sign-out, device removal, signing the install into another account, or account deletion |
-| Push registration | `PUT sync:push-registration` | Replaced by a newer one | Refused by Apple, or the device removed |
+| Push registration | `PUT sync:push-registration` | Replaced by a newer one; `environment` once production refuses | Refused by Apple, or the device removed or signed out |
 | Log entry | A push | Its change set cleared once two snapshots cover it ([below](#retention)) | Account deletion |
 | Snapshot | A device's upload | Its change set cleared once two newer ones exist | Account deletion |
-| Lease | A granted request | Replaced by a granted request | Expiry, or release |
+| Lease | A granted request | Replaced by a granted request | Release, or expiry and then the cleanup job |
 
 ### Retention
 
 | Data | Kept |
 |---|---|
-| Codes | Deleted a day after they end |
+| Sign-in codes | Deleted a day after they end |
 | Revoked tokens | Deleted 30 days after revocation |
-| Log entries | Change sets until the older of the two kept snapshots covers them; then cleared by the cleanup job. Until a first snapshot exists, all are kept. Each row's `seq` and `entry_id` stay until account deletion, for the restore check. |
+| Log entries | Change sets until the older of the two kept snapshots covers them; then cleared by the cleanup job. Until a first snapshot exists, all are kept. Each row's `seq` and `entry_id` stay until account deletion, for the restore check |
 | Snapshots | Change sets of the latest two; every row's `through_seq` and `snapshot_id` until account deletion |
 | Nudge entries | The apps prune nudges past the 60-day wording history; snapshots therefore stop carrying them, and the log clears their change sets with everything a snapshot covers |
-| Audit trail | At least the point-in-time recovery window, then deleted ([§7](#7-operations)) |
+| Expired leases | Deleted by the cleanup job |
+| Audit trail | At least the point-in-time recovery window, then deleted ([§10](#backups-and-restores)) |
 | Removed enrolments, devices | Kept, so the log can name them; deleted with the account |
 | Everything of an account | Until account deletion |
 
-## 6. Security and privacy
+## 9. Security and privacy
 
-- **What the platform holds:** an email, the account's id, its devices (platform, model, activity times), its purchases, the log and snapshots (opaque change sets it does not read), push registrations and the lease; outside the database, the audit trail of removals, sign-outs and account deletions (times, account ids and device ids, no email and no change set). No name, no phone number, no hardware id, no location.
-- **Transport:** HTTPS only. The apps refuse a base URL that is not `https`.
-- **Secrets at rest:** codes are kept as HMACs, tokens as SHA-256 hashes; neither can be recovered from the database. The APNs key and the HMAC secret live in the host's secret store, never in the database.
-- **Rate limits:** codes, 5 per email per hour and 20 per IP per hour (a `rate_limited` refusal); sign-in, 5 wrong codes per code. Authenticated calls are limited per token to stop a broken client looping.
-- **No account enumeration:** asking for a code (`POST sync:sign-in-codes`) answers the same whether or not the email has an account.
-- **Logs** record request ids, account ids, status codes and timings, never change sets, emails in full, codes or tokens. The audit trail of removals, sign-outs and deletions is kept with them, outside the database ([§7](#7-operations)).
-- **Tenant isolation:** every query on an account-owned table filters by the authenticated `account_id`; an account id in a path is checked against it, answering `not_found` for any other ([`api.md`](api.md#9-reference-layout)), and no request takes an account id from its body.
+| Concern | Rule |
+|---|---|
+| What the platform holds | An email, the account's id, its devices (platform, model, activity times), its purchases, the log and snapshots (opaque change sets it does not read), push registrations and the lease; outside the database, the audit trail (times, account ids and device ids, no email and no change set). No name, no phone number, no hardware id, no location |
+| Transport | HTTPS only. The apps refuse a root that is not `https` |
+| Secrets at rest | Codes as HMACs, tokens as SHA-256 hashes; neither can be recovered from the database. The APNs key and the HMAC secret live in the host's secret store, never in the database |
+| Rate limits | Codes: 5 per email and 20 per IP an hour; 5 wrong guesses per code. Authenticated requests: 120 per token a minute, to stop a broken client looping ([`api.md`](api.md#4-limits)). A refusal is `rate_limited`, with `Retry-After` |
+| No account enumeration | Asking for a code answers the same whether or not the email has an account |
+| No existence leaks | An id in a path that is not the caller's answers `not_found`, never `403` ([`api.md`](api.md#9-reference-layout)) |
+| Tenant isolation | Every query on an account-owned table filters by the authenticated `account_id`; no request takes an account id from its body |
+| Logs | Request ids, account ids, status codes and timings; never change sets, emails in full, codes or tokens |
 
-## 7. Operations
+## 10. Operations
 
-- **Idempotent by design:** a push (entry ids), a snapshot upload (snapshot ids) and a plain lease request from the device that holds it are safe to repeat; a sign-out repeated after a lost answer gets `signed_out`, which the client reads as done.
-- **Backups:** the platform database has point-in-time recovery. A restore loses everything written after its restore point, and new entries then take the lost `seq` numbers. Devices that hold rows the server lost find out on their next push or pull, which the server answers `log_diverged` because it no longer holds their anchor ([`api.md`](api.md#restore-check)), and they rejoin, sending those rows again ([`app-data.md`](app-data.md#rejoining-after-a-server-restore)). Nothing in the restore needs to set a value for that to work. **The runbook re-applies every device removal, sign-out and account deletion made after the restore point**, which the restore undid, so a removed device stays removed and a deleted account stays deleted. It replays them from the **audit trail**: each of those three writes is also appended, with its time, account id and device id, to a store outside the platform database (the host's log service), kept at least as long as the point-in-time recovery window, so a restore cannot erase it. It holds no email and no change set.
+### Scheduled jobs
+
+Each is idempotent: running it twice, or after a missed run, leaves the same rows.
+
+| Job | When | Does |
+|---|---|---|
+| Codes | Daily | Deletes sign-in codes that ended more than a day ago |
+| Tokens | Daily | Deletes tokens revoked more than 30 days ago |
+| Change sets | Hourly | Clears `oplog.change_set` for entries the older of an account's two latest snapshots covers, and `snapshots.change_set` for every snapshot older than the latest two |
+| Leases | Hourly | Deletes leases past `expires_at` |
+| Audit trail | By the log service's retention | Keeps entries at least the point-in-time recovery window |
+
+### Backups and restores
+
+The platform database has point-in-time recovery. A restore loses everything written after its restore point, and new entries then take the lost `seq` numbers.
+
+| What the restore lost | How it is repaired |
+|---|---|
+| Log entries and snapshots | Devices holding their rows meet `log_diverged` on their next push or pull, because the server no longer holds their anchor ([`api.md`](api.md#restore-check)), and rejoin, sending those rows again ([`app-data.md`](app-data.md#rejoining-after-a-server-restore)). Nothing in the restore needs to set a value for that to work |
+| Enrolments and tokens made after the restore point | The device gets `signed_out` and signs in again, which is a setup |
+| Push registrations | Each iPhone registers again at its next launch |
+| Purchases | Restore purchase sends the store's proof again ([`api.md`](api.md#purchases)) |
+| Leases | The next round of a device with an open session asks again |
+| Device removals, sign-outs, account deletions | **The runbook replays them from the audit trail**, so a removed device stays removed and a deleted account stays deleted |
+
+**The audit trail.** Each device removal, sign-out and account deletion is also appended, with its time, account id and device id, to a store outside the platform database (the host's log service), kept at least as long as the point-in-time recovery window, so a restore cannot erase it. It holds no email and no change set.
+
+**Idempotent by design.** A push (entry ids), a snapshot upload (snapshot ids) and a plain lease request from the device that holds it are safe to repeat; a sign-out repeated after a lost answer gets `signed_out`, which the client reads as done.
+
+### Health and schema skew
+
 - **Health:** request rates, error rates by code, push and pull sizes, APNs outcomes, the age of the oldest unconsumed code. No change set is ever sampled.
 - **Schema skew:** the server does not care which record schema an entry carries. A minimum build, checked against the one each app names in `User-Agent`, lets it refuse a build too old to read the current log (`update_needed`).
 
 ## Open for review
 
-1. **Engine.** PostgreSQL is recommended for the transactions and constraints; `sync-mock/` is DynamoDB. Pick one before production.
+1. **Engine.** PostgreSQL is recommended for the transactions and constraints, and [§5](#schema-as-sql) is written in it; `sync-mock/` is DynamoDB. Pick one before production.
 2. **Account deletion.** Google Play requires an app that creates accounts to offer deletion in the app and on the web. It needs an API operation, a web page, and a rule for the devices that still hold the record locally.
 3. **Device removal's effect on the removed device.** It keeps its local record and stops syncing. Should it also be told why, or offered to sign in again?
 4. **Code lifetime and limits.** Ten minutes, five guesses, 5 per email and 20 per IP per hour are starting values.
-

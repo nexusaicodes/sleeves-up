@@ -408,7 +408,7 @@ CREATE TRIGGER nudges_valid_insert BEFORE INSERT ON nudges
 - **A new enum value** drops and recreates its table's triggers in the migration that adds it. That migration bumps the record schema version, so a device that has not updated stops at the first entry carrying the value rather than failing on it.
 - **Tested on both platforms.** For each rule, a test writes one row that breaks it and expects the abort. The triggers' SQL is the one text in `:shared`; the parity test also compares foreign keys, each table's `PRAGMA foreign_key_list` against the `foreignKeys` Room exports. The migration's install-over check ([§11](#proving-it)) fails if a migrated row breaks a rule. Shared fixtures of valid and invalid change sets run through `SyncCodec` on the JVM and on iOS.
 
-**Not the server.** It never reads the record ([`platform.md`](platform.md#1-role)), so it checks no entry and no snapshot: validating would mean parsing every change set and would close the door to end-to-end encryption. Guard 2 on the writing device is the last check before the log, and it runs the same decoder every receiving device runs, so an entry it accepts, every device on that schema version accepts. What slips past it stops the other devices at that entry until a release that reads it ships, or an operator removes it.
+**Not the server.** It never reads the record ([`platform.md`](platform.md#1-principles)), so it checks no entry and no snapshot: validating would mean parsing every change set and would close the door to end-to-end encryption. Guard 2 on the writing device is the last check before the log, and it runs the same decoder every receiving device runs, so an entry it accepts, every device on that schema version accepts. What slips past it stops the other devices at that entry until a release that reads it ships, or an operator removes it.
 
 ## 6. Derived values
 
@@ -780,7 +780,7 @@ A habit with sessions is never matched: its sessions name its `id`, and a sessio
 
 ### Rejoining after a server restore
 
-The platform database can be restored to an earlier point in time ([`platform.md`](platform.md#7-operations)). Everything the server wrote after that point is gone: log entries, snapshots, leases, enrolments, purchases. Devices still hold the rows from the lost entries, and the server will hand the lost `seq` numbers to new entries.
+The platform database can be restored to an earlier point in time ([`platform.md`](platform.md#backups-and-restores)). Everything the server wrote after that point is gone: log entries, snapshots, leases, enrolments, purchases. Devices still hold the rows from the lost entries, and the server will hand the lost `seq` numbers to new entries.
 
 **How a device notices.** Every push, pull and snapshot upload carries the anchor, as the `anchor_seq` and `anchor_id` of its URI. The server checks that its entry at that position has that `entry_id`, or its snapshot there that `snapshot_id`; when neither does, or the position is past `latest_seq`, it answers `log_diverged` and stores nothing. Ids are minted by devices and never reused, so the check holds however many new entries took the lost numbers, and the server keeps every entry's position and id after its change set is cleared ([`platform.md`](platform.md#retention)). A device whose anchor predates the restore point holds nothing the server lost; its check passes and it carries on.
 

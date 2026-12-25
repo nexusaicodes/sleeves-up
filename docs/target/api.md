@@ -45,7 +45,7 @@
 | 3 | **The server builds URIs; the client only fills templates.** Where a request needs values in its URI (a position, a page size), the server's link is a URI template and the client fills its variables | [RFC 6570](https://www.rfc-editor.org/rfc/rfc6570); Fielding: "allow servers to instruct clients on how to construct appropriate URIs" |
 | 4 | **A link means the operation is allowed now.** State shows as the links a representation carries: an unentitled account has no log link, the current device has no removal link, a snapshot is asked for by a link in the push's reply | Fielding: transitions are "client selection of server-provided choices" |
 | 5 | **HTTP's own mechanisms before new ones.** Conditional requests for the lease, `Retry-After` for rate limits, `User-Agent` for the build, problem details for refusals, caching directives for what never changes. The contract adds no header | [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110), [RFC 9111](https://www.rfc-editor.org/rfc/rfc9111), [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) |
-| 6 | **The server never reads the record.** Change sets travel as opaque strings it stores and returns unchanged ([`platform.md`](platform.md#1-role)) | — |
+| 6 | **The server never reads the record.** Change sets travel as opaque strings it stores and returns unchanged ([`platform.md`](platform.md#1-principles)) | — |
 
 ## 2. Conventions
 
@@ -722,5 +722,5 @@ No HAL client library is worth adopting: the one current Kotlin Multiplatform li
 | `sync:lease` | `/accounts/{a}/lease` |
 | `sync:purchases` | `/accounts/{a}/purchases` |
 
-- **Every path under `/accounts/{a}` checks `{a}` against the token's account**, and every `{device_id}` and `{snapshot_id}` against that account's own, answering `not_found` for any other, never `403`, so a request never learns that another account or device exists. The path carries the id so that each resource has one URI whoever asks, and so that the logs and the audit trail name the account in every line ([`platform.md`](platform.md#7-operations)).
+- **Every path under `/accounts/{a}` checks `{a}` against the token's account**, and every `{device_id}` and `{snapshot_id}` against that account's own, answering `not_found` for any other, never `403`, so a request never learns that another account or device exists. The path carries the id so that each resource has one URI whoever asks, and so that the logs and the audit trail name the account in every line ([`platform.md`](platform.md#backups-and-restores)).
 - **`/tokens/current`** means the calling token: tokens have no id a client sees.
