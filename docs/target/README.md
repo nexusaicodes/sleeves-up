@@ -28,11 +28,11 @@ Each was settled in the review; the pages apply them and do not reopen them.
 
 ### On each device
 
-8. **Local-only state lives in key-value stores** (DataStore, UserDefaults, the Keychain), split by who may receive them in a backup.
+8. **Local-only state lives in key-value stores** (DataStore, UserDefaults, the Keychain), split by who may receive them in a backup. The one exception is sync's position in the server's log, a one-row table in the record database, since it must commit with the rows it describes.
 
 ### Sync
 
-9. **Sync is replication.** The devices are the actors; the server relays and orders their changes into one log per user, keeps device-built snapshots so a new device never depends on another one surviving, and interprets nothing but the lease. One log entry is one local transaction's change set: every row it wrote, from any table, in a self-describing payload the server never reads.
+9. **Sync is replication.** The devices are the actors; the server relays and orders their changes into one log per user, keeps device-built snapshots so a new device never depends on another one surviving, and interprets nothing of the record but the lease. One log entry is one local transaction's change set: every row it wrote, from any table, in a self-describing payload the server never reads.
 10. **One open session across devices is held by a server lease.** An offline check-in still goes ahead, so the merge's handover stays.
 
 ### The server
@@ -44,8 +44,8 @@ Each was settled in the review; the pages apply them and do not reopen them.
 Applied on every page; the [app page](app-data.md#2-naming) restates them with examples.
 
 - **Ids.** Every id is a lowercase UUIDv7 as text ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)), minted by whoever creates the row, in the apps and on the server alike; today's v4 habit ids are re-minted as v7 by the migration.
-- **Tables** are plural `snake_case` nouns for their rows, except the two logs, `outbox` (device) and `oplog` (server), which are named for the container: the outbox drains into the oplog. A meta table is `<entity>_meta`; an append-only table is `<entity>_events`.
-- **Keys.** Every record table's primary key is `id` except `session_meta`, keyed by its session's `session_id`, and `nudges`, keyed by the ring itself, `(habit_id, day, step)`. Server tables are keyed by what they hold: `users`, `devices`, `otps` and `auth_tokens` by `id`, the others by the ids they join (`user_devices`, `push_tokens`, `leases`) or by user and log position (`oplog`, `snapshots`).
+- **Tables** are plural `snake_case` nouns for their rows, except the two logs, `outbox` (device) and `oplog` (server), which are named for the container: the outbox drains into the oplog. A one-row table is named in the singular for what its row holds (`sync_position`). A meta table is `<entity>_meta`; an append-only table is `<entity>_events`.
+- **Keys.** Every record table's primary key is `id`, with three exceptions: `session_meta` is keyed by its session's `session_id`; `nudges` by the ring itself, `(habit_id, day, step)`; `sync_position` by the `device_id` that wrote it. Server tables are keyed by what they hold: `users`, `devices`, `otps` and `auth_tokens` by `id`, the others by the ids they join (`user_devices`, `push_tokens`, `leases`) or by user and log position (`oplog`, `snapshots`).
 - **Columns.** A reference is `<entity>_id`, and a set of them `<entity>_ids`. An instant is `<verb>_at`, epoch milliseconds UTC. A local date is ISO 8601 `YYYY-MM-DD` text. A time of day or a duration is ISO 8601 text, named for what it measures (`reminder_time` `18:30`, `snooze_duration` `PT15M`).
 - **Enums** are lowercase `snake_case` text, frozen once shipped. A status enum replaces a boolean.
 - **On the wire** (JSON), the same names, in the same `snake_case`: a key is spelled once, in the database and in every payload.

@@ -37,6 +37,7 @@
 - **orders** every device's entries into one log per user, by assigning each a sequence number;
 - **stores** the log, and snapshots that devices build, so a new device can rebuild the record even when every other device is lost or broken;
 - **holds the lease**, the one piece of the record it interprets, so only one session is open across a user's devices;
+- **checks each device's last known position** against the log on every push, pull and snapshot upload, so a device learns when a restore lost entries it holds ([`api.md`](api.md#restore-check)); it reads only the envelope's ids for this;
 - **identifies** users by email and devices by the id each install mints, and tells a user's other devices when something changed;
 - **verifies purchases** with the stores and answers whether a user is entitled (designed separately).
 
@@ -152,7 +153,7 @@ erDiagram
     }
 ```
 
-The tables fall into four groups, described in this order: who the user is and where (`users`, `devices`, `user_devices`), signing in (`otps`, `auth_tokens`), reaching a device (`push_tokens`), and the record's relay (`oplog`, `snapshots`, `leases`); `purchases` is designed separately. `otps` stands apart: a code is asked for by email, before any user exists. **Every `uuid` is a UUIDv7** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): the server mints the ids of `users`, `otps` and `auth_tokens`; the apps mint device, entry and session ids. The diagram uses PostgreSQL types; the API carries instants as epoch milliseconds ([`api.md`](api.md#1-conventions)).
+The tables fall into four groups, described in this order: who the user is and where (`users`, `devices`, `user_devices`), signing in (`otps`, `auth_tokens`), reaching a device (`push_tokens`), and the record's relay (`oplog`, `snapshots`, `leases`); `purchases` is designed separately. `otps` stands apart: a code is asked for by email, before any user exists. **Every `uuid` is a UUIDv7** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): the server mints the ids of `users`, `otps` and `auth_tokens`; the apps mint device, entry, snapshot and session ids. The diagram uses PostgreSQL types; the API carries instants as epoch milliseconds ([`api.md`](api.md#1-conventions)).
 
 ### `users`
 
@@ -293,11 +294,11 @@ sequenceDiagram
     participant A as Device A
     participant S as Server
     participant B as Device B (iPhone)
-    A->>S: POST /v2/log {entries}
-    Note over S: one transaction: skip entry ids already stored,<br/>assign seqs from users.last_seq, insert, advance last_seq
+    A->>S: POST /v2/log {known, entries}
+    Note over S: one transaction: check the known position,<br/>skip entry ids already stored,<br/>assign seqs from users.last_seq, insert, advance last_seq
     S-->>A: {entries: [{entry_id, seq}], latest_seq, snapshot_wanted}
     S--)B: APNs silent ping (best effort, collapsed per user)
-    B->>S: GET /v2/log?after=N
+    B->>S: GET /v2/log?after=N&known_seq&known_id
     S-->>B: {entries, more, latest_seq}
 ```
 
@@ -340,7 +341,7 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 | Revoked tokens | Deleted 30 days after revocation |
 | Log entries | Payloads until the older of the two kept snapshots covers them; then cleared by the cleanup job. Until a first snapshot exists, all are kept. Each row's `seq` and `entry_id` stay until account deletion, for the restore check. |
 | Snapshots | Payloads of the latest two; every row's `seq` and `snapshot_id` until account deletion |
-| Nudge entries | The apps prune nudges past the 60-day wording history; snapshots therefore stop carrying them, and the log drops them with everything a snapshot covers |
+| Nudge entries | The apps prune nudges past the 60-day wording history; snapshots therefore stop carrying them, and the log clears their payloads with everything a snapshot covers |
 | Removed enrolments, devices | Kept, so the log can name them; deleted with the account |
 | Everything of a user | Until account deletion |
 
@@ -351,13 +352,13 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 - **Secrets at rest:** codes are kept as HMACs, tokens as SHA-256 hashes; neither can be recovered from the database. The APNs key and the HMAC secret live in the host's secret store, never in the database.
 - **Rate limits:** codes, 5 per email per hour and 20 per IP per hour (a `rate_limited` refusal); sign-in, 5 wrong codes per code. Authenticated calls are limited per token to stop a broken client looping.
 - **No account enumeration:** `POST /v2/otp` answers the same whether or not the email has an account.
-- **Logs** record request ids, user ids, status codes and timings, never payloads, emails in full, codes or tokens.
+- **Logs** record request ids, user ids, status codes and timings, never payloads, emails in full, codes or tokens. The audit trail of removals, sign-outs and deletions is kept with them, outside the database ([§7](#7-operations)).
 - **Tenant isolation:** every query on a user-owned table filters by the authenticated `user_id`; no endpoint takes a user id from the request body.
 
 ## 7. Operations
 
 - **Idempotent by design:** a push is safe to repeat (entry ids), a lease request to repeat (same answer), a sign-out to repeat.
-- **Backups:** the platform database has point-in-time recovery. A restore loses everything written after its restore point, and new entries then take the lost `seq` numbers. Devices that hold rows the server lost find out on their next push or pull, which the server answers `log_diverged` because it no longer holds their last known position ([`api.md`](api.md#restore-check)), and they rejoin, sending those rows again ([`app-data.md`](app-data.md#rejoining-after-a-server-restore)). Nothing in the restore needs to set a value for that to work. **The runbook re-applies every device removal and sign-out made after the restore point**, which the restore undid, so a removed device stays removed.
+- **Backups:** the platform database has point-in-time recovery. A restore loses everything written after its restore point, and new entries then take the lost `seq` numbers. Devices that hold rows the server lost find out on their next push or pull, which the server answers `log_diverged` because it no longer holds their last known position ([`api.md`](api.md#restore-check)), and they rejoin, sending those rows again ([`app-data.md`](app-data.md#rejoining-after-a-server-restore)). Nothing in the restore needs to set a value for that to work. **The runbook re-applies every device removal, sign-out and account deletion made after the restore point**, which the restore undid, so a removed device stays removed and a deleted account stays deleted. It replays them from the **audit trail**: each of those three writes is also appended, with its time, user id and device id, to a store outside the platform database (the host's log service), kept at least as long as the point-in-time recovery window, so a restore cannot erase it. It holds no email and no payload.
 - **Health:** request rates, error rates by code, push and pull sizes, APNs outcomes, the age of the oldest unconsumed code. No payload is ever sampled.
 - **Schema skew:** the server does not care which record schema an entry carries. A minimum client version, sent by each app, lets it refuse a build too old to read the current log (`update_needed`).
 

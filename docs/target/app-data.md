@@ -439,7 +439,7 @@ Every write is one transaction. While sync is on, it also writes **one outbox en
 | Operation | Precondition | Rows written | Outbox |
 |---|---|---|---|
 | **Check in** | The gate passed. No session open (repository lock, then the trigger). With sync on, the lease asked first ([§9](#9-sync-on-the-device)). | `sessions` insert (open); `session_meta` insert (`start_channel`, `start_device_id`) | `sessions`, `session_meta` |
-| **Check out** | The gate passed. The session is open. | `sessions.ended_at` = now, or `started_at` if a changed clock reads earlier, where still null; `session_meta` end fields (`checked_out`, channel, device) | `sessions`, `session_meta` |
+| **Check out** | The gate passed. The session is open. With sync on and the session checked in on another device, the close is pushed first and committed only once confirmed, with no outbox entry ([§9](#the-lease)). | `sessions.ended_at` = now, or `started_at` if a changed clock reads earlier, where still null; `session_meta` end fields (`checked_out`, channel, device) | `sessions`, `session_meta` |
 | **Day boundary** | The open session's midnight has passed. | `ended_at` = its midnight; `end_reason` `day_boundary`, `end_device_id` this device | `sessions`, `session_meta` |
 | **Create, edit, archive, restore a habit** | Name and reminder rules (`HabitRules`, the clash rule) | `habits` whole row, `updated_at` = now | `habits` |
 | **Ring a nudge** | Android: the ladder says ring. iOS: a planned ring's time has passed, found when code next runs. | `nudges` insert, ignored if the key exists; `nudge_events` `shown`, or on Android `refused` | `nudges` (when inserted), `nudge_events` |
@@ -447,8 +447,13 @@ Every write is one transaction. While sync is on, it also writes **one outbox en
 | **Select a habit** | Not locked by an open session of another habit | `settings.selected_habit_id` only | none |
 | **Turn a habit's reminders off or on** (iOS) | — | `settings.reminders_off_habit_ids` only; the plan is redone | none |
 | **Prune old reminders** | The hourly worker; past the 60-day window ([§4](#retention)) | `nudges` and their `nudge_events` deleted | none |
-| **Join an account** | Setup's transaction ([§9](#setup)) | Matched habits' nudges and events deleted, then the habit takes the account habit's `id` and fields; the downloaded rows applied | this record's rows, as setup splits them |
-| **Apply a pulled page** | — | Rows as the merge rules decide ([§9](#9-sync-on-the-device)); then posted rings answered elsewhere leave the tray ([`nudge_events`](#nudge_events)) | none |
+| **Join an account** | Setup's transaction ([§9](#setup)) | Matched habits' nudges and events deleted, then the habit takes the account habit's `id` and fields; the downloaded rows applied; `sync_position` inserted | this record's rows, as setup splits them |
+| **Set up an account with no record** | The snapshot upload accepted ([§9](#setup)) | `sync_position` inserted | none |
+| **Apply a pulled page** | — | Rows as the merge rules decide ([§9](#9-sync-on-the-device)); `sync_position` moved. Then posted rings answered elsewhere leave the tray ([`nudge_events`](#nudge_events)) | none |
+| **Confirm a push** | The server returned each entry's `seq` | The confirmed `outbox` entries deleted; `sync_position`'s last known position moved | none |
+| **Rejoin after a server restore** | `log_diverged` ([§9](#rejoining-after-a-server-restore)) | The downloaded rows applied; `sync_position` rewritten | this record's sessions and nudges, and its habits the server lacks or holds older |
+| **Forget the account** | `signed_out`, or Cancel ([§9](#leaving)) | `sync_position` deleted; `outbox` emptied | none |
+| **Open check** | Every open of the record | A `sync_position` row another install wrote deleted; the `outbox` emptied when no row is left ([§9](#sync-position)) | none |
 
 Side effects (alarms, the service, notification channels, the widget, the reminder pass) follow the committed write, as `SessionActions` and `HabitSync` order them today.
 
@@ -522,6 +527,7 @@ stateDiagram-v2
     Sent --> Pending: no answer, sent again (the id makes a repeat a no-op)
     Sent --> Pending: too_large, the page is split and sent again
     Sent --> Held: not_entitled or update_needed
+    Sent --> Pending: log_diverged, kept until the rejoin commits
     Held --> Pending: entitled again, or the app updated
     Pending --> [*]: the account forgotten, emptied
     Held --> [*]: the account forgotten, emptied
@@ -550,9 +556,9 @@ Where this device stands in the server's log: one row, in the record database, s
 **When.** A round runs when the app comes to the foreground, after a local write that wrote an outbox entry, on Android before each habit reminder decides whether to ring and on the hourly pass, and on iOS when the server's silent ping arrives. **One round at a time**: a trigger that comes while a round runs marks one more round to follow it, so triggers never stack.
 
 1. **Push.** Send the outbox oldest first, in pages, each with `last_known_seq` and `last_known_id`; in one transaction, delete the entries the server confirms and move the last known position to the newest one. A push whose answer was lost is sent again; the entry id makes the second one a no-op.
-2. **Pull.** Fetch the log after `sync_position.last_applied_seq`, apply each page in one transaction (each entry's rows by their table, with the rules below), and move `last_applied_seq`, and the last known position to the page's last entry, in the same transaction, as `sync_position`'s row. Each pull also sends the last known position. Entries this device wrote are skipped but still move the position.
+2. **Pull.** Fetch the log after `sync_position.last_applied_seq`, apply each page in one transaction (each entry's rows by their table, with the rules below), and move `last_applied_seq`, and the last known position to the page's last entry, in the same transaction, as `sync_position`'s row. Each pull also sends the last known position. **Entries this device wrote are applied like any other, except their habits**: this device already holds those copies or newer ones, and habits are the one order-sensitive rule. Their sessions, nudges and events go through order-free rules, so applying them is a no-op unless this device never committed them, as when a check-out's push lost its answer ([The lease](#the-lease)).
 3. **Side effects**, after each committed page: re-arm alarms for a session opened or closed, apply habit changes to channels and reminders, clear reminders answered on another device, redraw the widget.
-4. **Snapshot.** When a push reply asked for one (`snapshot_wanted`) and the outbox is now empty, upload the record as of `last_applied_seq`. A `snapshot_stale` refusal means another device uploaded first; the upload is dropped.
+4. **Snapshot.** When a push reply asked for one (`snapshot_wanted`) and the outbox is now empty, upload the record as of `last_applied_seq`, with the last known position, which the server checks as on a push. A `snapshot_stale` refusal means another device uploaded first; the upload is dropped.
 
 A refusal or a stop ends the round where it happens, and `last_sync_problem` records it; nothing already committed is undone.
 
@@ -599,7 +605,7 @@ Each rule as a matrix, so every combination has an answer.
 | No copy | The incoming row is inserted |
 | A copy, no edit of its own waiting | Replaced, whole row: anything pulled is later in server order than what this device applied |
 | A copy with an edit still in its outbox | The incoming row is skipped; the local edit is pushed later and wins everywhere |
-| Its own entry, coming back | Skipped; the position still moves |
+| Its own entry, coming back | Skipped: this device already holds that copy or a newer one. The position still moves |
 | A copy whose habit has the open session here, and the incoming row archives it | **Decided: the archive applies.** The open session stays open and checks out normally, the switcher stays locked to it until then, and the habit leaves the list once the session closes. `HabitWrites` refuses to archive the running habit on the device running it; another device, offline, cannot see that session |
 
 After the rows apply, the clash rule separates reminder times. Two active habits can end up with one name (two devices renamed different habits alike offline); they stay, and the user renames or archives one.
@@ -649,13 +655,13 @@ The session rule reads `session_meta` (`end_reason`, the devices). Meta commits 
 
 ### The lease
 
-With sync on, a check-in first asks the server for the lease on the new session ([`api.md`](api.md#leases)). A refusal stops the check-in and says which habit is running on which device. **No answer is not a refusal**: an unreachable server never blocks a check-in, the first round that reaches it asks again for an open session this device checked in, unless `lease_session_id` already names it, and if another device checked in meanwhile, the merge's handover settles it. A device that did not check in pushes its check-out before releasing the lease. A session restored from a backup onto a new install keeps the old install's `start_device_id`, so once sync is set up, the new install checks it out through the server, never offline.
+With sync on, a check-in first asks the server for the lease on the new session ([`api.md`](api.md#leases)). A refusal stops the check-in and says which habit is running on which device. **No answer is not a refusal**: an unreachable server never blocks a check-in, the first round that reaches it asks again for an open session this device checked in, unless `lease_session_id` already names it, and if another device checked in meanwhile, the merge's handover settles it. A device that did not check in pushes its check-out before committing it, then releases the lease (below). A session restored from a backup onto a new install keeps the old install's `start_device_id`, so once sync is set up, the new install checks it out through the server, never offline.
 
 | Action | Device | Online | Offline |
 |---|---|---|---|
 | Check in | Any | Asks for the lease. Granted: checks in. Refused: the check-in is refused, naming the habit and the device it runs on | Checks in. The first round that reaches the server asks for the lease. Refused then, the session stays open, and the handover settles it once the other device's session arrives |
 | Check out | The one that checked in | Checks out, pushes the close, releases the lease | Checks out; the next round pushes the close and releases |
-| Check out | Any other, including a new install holding a restored session | Pushes its close first, then releases. A push whose answer was lost may have landed, so before refusing it pulls once to see whether the server holds its close | **Decided: refused**, saying to connect to check out here, or to check out on the device that checked in |
+| Check out | Any other, including a new install holding a restored session | Builds its close as an entry and pushes it before writing anything. With no answer, it sends the same entry once more: if the first landed, the server returns its stored `seq`. Confirmed: commits the close here in one transaction with no outbox entry, moving the last known position, then releases. Still no answer: refused, as offline; should the push have landed after all, the next pull brings the close back and commits it here | **Decided: refused**, saying to connect to check out here, or to check out on the device that checked in |
 
 The lease expires at the session's own midnight, when the day boundary closes the session anyway.
 
@@ -733,13 +739,12 @@ A habit with sessions is never matched: its sessions name its `id`, and a sessio
 | `signed_out`: the token revoked, or the device removed from another device | Forgets the account | Forgets the account; unsent entries are dropped |
 | The device removed while it holds the lease | — | The lease lasts until its expiry. Another device can still check the session out (it pushes the close, then releases) and then check in |
 
-
 ### Catching up
 
 | Situation | Seen as | What the device does |
 |---|---|---|
 | A new device, no record of its own | Setup on an account that holds a record, no sessions here | Applies the latest snapshot, then the log after it. It never needs another device to be alive |
-| Behind the retained log, after a long time offline | `cursor_expired` | Pushes its outbox, applies the latest snapshot by the merge rules, as it would a long page, never replacing its record, and pulls the log after the snapshot's `seq` |
+| Behind the retained log, after a long time offline | `cursor_expired` | Pushes its outbox, applies the latest snapshot by the merge rules, as it would a long page, never replacing its record, and pulls the log after the snapshot's `seq`. The applying transaction moves `sync_position`: `last_applied_seq` to the snapshot's `seq`, and the last known position to the snapshot's `seq` and `snapshot_id` when that is newer |
 | An entry or a snapshot newer than this build | Its `schema_version` above this build's | Stops before it, keeps `last_applied_seq` short of it, and tells the user to update. Older ones are read through the migrations' mapping |
 | An entry it cannot decode | Strict decoding fails ([§5](#types-and-formats)) | Stops before it, keeps `last_applied_seq` short of it, and records `undecodable_entry`; never skips it |
 | The server restored from a backup | `log_diverged` on a push or a pull | Rejoins, below |
@@ -764,7 +769,6 @@ The platform database can be restored to an earlier point in time ([`platform.md
 - **A habit edit after the restore point survives**, because the rejoin pushes a habit whose copy here is newer than the server's, which setup does not. Two devices that each edited the same habit in the lost window without seeing the other's edit both push their copy, and the one pushed last wins, whichever edit is newer. Accepted as rare: it needs a restore, and two unsynced edits of one habit inside the lost window.
 - **What no device holds is lost**, such as rows only a device that never returns had pulled.
 - **The rest of the server's loss shows up on its own**: a device enrolled after the restore point gets `signed_out` and signs in again, which is a setup; a purchase recorded after it gets `not_entitled` and is restored from the store.
-
 
 ### What never syncs
 
@@ -813,6 +817,9 @@ Build the new tables beside the old, copy, drop the old, in one migration:
 | `app_state.selected_habit_id` | `settings.selected_habit_id`, the habit's new id; the table is dropped. `settings` is outside the migration's transaction, so the migration writes it from inside, while it still knows the new ids: if the migration has to run again, it mints new ids, and the stale selection falls back as [§6](#6-derived-values) derives it |
 
 **The migration never refuses today's data.** The record has no destructive fallback, so an abort leaves the app unable to open. A value the validation triggers would refuse is mapped, never carried: an end before its start, a snooze length that is not a choice, a blank name, as the rows above say.
+
+`outbox` and `sync_position` are created empty: sync never shipped, so nothing carries over, and sync is off until a setup completes.
+
 ### The other stores
 
 - **`nudges.db`** is not migrated: deleted, the way `engagement.db` was retired. It is scheduler state; the cost is that today's ladder restarts once and the wording rotation starts fresh.

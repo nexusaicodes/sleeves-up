@@ -216,10 +216,11 @@ The latest snapshot. Refusal: `not_found` when none exists yet; the device then 
 #### `PUT /v2/snapshot`
 
 ```json
-{ "seq": 1843, "snapshot_id": "019bf1e2-…", "schema_version": 3, "payload": "{…}" }
+{ "known": { "seq": 1843, "id": "019bf1e0-…" },
+  "seq": 1843, "snapshot_id": "019bf1e2-…", "schema_version": 3, "payload": "{…}" }
 ```
 
-`204`. `snapshot_id` is a UUIDv7 the uploading device mints; a device that set the account up with this upload keeps it as its last known id. `seq` is the log position the snapshot covers through: the uploading device's `last_applied_seq`, with its outbox empty, so the snapshot holds exactly the log up to `seq`. Accepted when `seq` is newer than the latest snapshot and not beyond `latest_seq`. Not newer: `snapshot_stale`. Beyond `latest_seq`: `bad_request`, a client bug. A device's first setup on an account with no record uploads its whole record this way instead of pushing every row. If that upload gets `snapshot_stale`, another device set the account up meanwhile: the device checks the account again and joins it as a device with a record.
+`204`. `snapshot_id` is a UUIDv7 the uploading device mints; a device that set the account up with this upload keeps it as its last known id. `seq` is the log position the snapshot covers through: the uploading device's `last_applied_seq`, with its outbox empty, so the snapshot holds exactly the log up to `seq`. Accepted when `seq` is newer than the latest snapshot and not beyond `latest_seq`. Not newer: `snapshot_stale`. Beyond `latest_seq`: `bad_request`, a client bug. `known` is checked as on a push, before anything else, so a device that has not yet seen a restore cannot label a snapshot with a `seq` that now names other entries: `log_diverged`. It is left out only by an upload to an account with no record, at setup or a rejoin, which holds no position yet. A device's first setup on an account with no record uploads its whole record this way instead of pushing every row. If that upload gets `snapshot_stale`, another device set the account up meanwhile: the device checks the account again and joins it as a device with a record.
 
 ### Leases
 
@@ -244,7 +245,7 @@ How one session stays open across a user's devices.
   - the held lease's `session_id` equals the request's `replacing`. A client sends `replacing` only for a session its own record shows closed, which happens when a release was lost.
 - **Refused** otherwise, with `held`. The client refuses the check-in and names the device to check out on.
 - **No answer is not a refusal.** An unreachable server never blocks a check-in; the device's first round that reaches it asks again, and two offline check-ins are settled by the merge's handover ([`app-data.md`](app-data.md#merge-rules-per-table)).
-- **Check-out.** The device that checked in may check out offline. Any other device pushes its close first, then releases; a push whose answer was lost may have landed, so before refusing it pulls once to see whether the server holds its close.
+- **Check-out.** The device that checked in may check out offline. Any other device pushes its close as an entry before committing it, then releases. A push with no answer is sent once more with the same `entry_id`, which returns the stored `seq` if the first landed; with still no answer the check-out is refused ([`app-data.md`](app-data.md#the-lease)).
 
 #### `DELETE /v2/lease/{session_id}`
 
@@ -367,6 +368,7 @@ After a `POST /v2/log` commits, the server pings each of the user's other enroll
 | `POST /v1/lease`, `DELETE /v1/lease/{id}` | `PUT /v2/lease`, `DELETE /v2/lease/{id}`, same rules |
 | No device removal | `DELETE /v2/devices/{device_id}` |
 | Update needed detected only from a newer record format | Also `426 update_needed` from the server's minimum build |
+| A server restore: not designed | Every push, pull and snapshot upload carries the device's last known position; a restored server answers `log_diverged` |
 
 ## Open for review
 
