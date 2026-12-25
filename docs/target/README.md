@@ -37,7 +37,8 @@ Each was settled in the review; the pages apply them and do not reopen them.
 
 ### The server
 
-11. **The server keeps all customers in one database**: accounts, devices, the account-to-device enrolment with its status, sign-in codes, auth tokens, push registrations, the log, snapshots, leases, purchases, the queue of account deletions, and the outbox of the audit trail that outlives a restore. Purchases are server-only: each store purchase entitles one account, on every platform, and the apps cache none of it ([`platform.md`](platform.md#purchases-and-entitlement)).
+11. **The server keeps all customers in one database**: accounts, devices, the account-to-device enrolment with its status, sign-in codes, auth tokens, push registrations, the log, snapshot rows, leases, purchases, the queue of account deletions, and the audit trail a restore is repaired from. Purchases are server-only: each store purchase entitles one account, on every platform, and the apps cache none of it ([`platform.md`](platform.md#purchases-and-entitlement)).
+12. **It runs on AWS in `ap-south-1`, declared in OpenTofu**: Go on Lambda behind an API Gateway HTTP API, RDS for PostgreSQL, S3 for snapshot content (moved by presigned URLs, since a Lambda request is at most 6 MB), SES for mail, SSM Parameter Store for secrets and switches. Staging and production share one account and are deployed from GitHub Actions ([`platform.md`](platform.md#hosting)).
 
 ## Naming conventions
 
@@ -62,5 +63,6 @@ Applied on every page; the [app page](app-data.md#2-naming) restates them with e
   | The log position a snapshot covers | `through_seq` | `seq`, which is an entry's own position |
   | The push service a token belongs to | `service` | `platform`, which is a device's OS |
   | Ending an account and erasing its data, after a grace period | account deletion (`account_deletions`, `sync:deletion-request`) | removal, which is a device leaving an account; closure |
+  | Where a snapshot's content is kept, apart from the database | snapshot store | bucket, blob, file store |
   | Where to ping a device: service, token, environment | push registration (`push_registrations`, `sync:push-registration`) | push token, which is only the token inside it |
 - **On the wire** (JSON), the same names, in the same `snake_case`: a key is spelled once, in the database and in every change set.

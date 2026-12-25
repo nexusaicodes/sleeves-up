@@ -8,6 +8,7 @@
 - [2. Naming](#2-naming)
 - [3. Components](#3-components)
   - [Hosting](#hosting)
+  - [Environments and deploys](#environments-and-deploys)
 - [4. Data model](#4-data-model)
   - [`accounts`](#accounts)
   - [`devices`](#devices)
@@ -55,7 +56,7 @@
 3. **One database for every customer.** Every row of an account-owned table carries `account_id`, its primary key leads with it, and every query filters by the authenticated account. Three keys do not lead with it, because they are read across accounts on purpose: `auth_tokens.token_hash`, which finds the account; `enrolments_one_live`, which keeps a device in one account; and `purchases`' store key, which keeps a purchase with one account.
 4. **Whoever creates a row mints its id**, a UUIDv7 ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): the server mints the ids of `accounts`, `sign_in_codes` and `auth_tokens`; the apps mint device, entry, snapshot and session ids. A device-minted id is what makes a repeated request harmless and a restore detectable.
 5. **One request, one transaction, after every check.** A refusal stores nothing ([`api.md`](api.md#order-of-checks)); the one exception is a wrong sign-in code, whose guess is counted.
-6. **A restore must be detectable and repairable.** Every entry's and snapshot's position and id outlive their change sets, so the restore check keeps working; the writes a restore would undo are also kept outside the database, so the runbook can replay them ([§10](#backups-and-restores)).
+6. **A restore must be detectable and repairable.** Every entry's and snapshot's position and id outlive their change sets, so the restore check keeps working; the writes a restore would undo are each recorded as an audit event, which the runbook reads from the database being replaced and replays ([§10](#backups-and-restores)).
 7. **The least personal data that works.** An email is the only personal datum; no name, phone number, hardware id or location.
 
 ## 2. Naming
@@ -75,30 +76,68 @@ The rules of [`README.md`](README.md#naming-conventions) apply, its vocabulary t
 ```mermaid
 flowchart LR
     A[Android app] & I[iOS app] -->|HTTPS, HAL JSON| API[API service<br/>stateless]
+    A & I -->|snapshot content, presigned URLs| SNAP[(Snapshot store)]
     API --> DB[(Platform database<br/>one, all customers)]
+    API --> SNAP
     API --> MAIL[Mail sender<br/>sign-in codes, deletion mail]
-    JOBS --> MAIL
     API --> APNS[APNs<br/>silent pings to iPhones]
     API --> STORES[Play Developer API<br/>App Store Server API]
     STORES -.->|notifications| API
-    API --> AUDIT[(Audit trail<br/>host's log service)]
-    JOBS[Scheduled jobs<br/>cleanup, retention] --> DB
+    JOBS[Scheduled jobs<br/>deletion, cleanup, reconciliation] --> DB
+    JOBS --> SNAP
+    JOBS --> MAIL
 ```
 
 | Component | Does | Notes |
 |---|---|---|
 | **API service** | Every resource in [`api.md`](api.md) | Stateless; any instance serves any request. Authenticates by bearer token, stamps device activity, runs each request's writes in one transaction ([§6](#6-writes)) |
-| **Platform database** | Every table in [§4](#4-data-model) | One database for all customers. Encrypted at rest; point-in-time recovery on |
+| **Platform database** | Every table in [§4](#4-data-model) | One database for all customers. Encrypted at rest; point-in-time recovery for 14 days |
+| **Snapshot store** | Each snapshot's content: the whole record, gzip-compressed | An object store. Devices upload and download it through short-lived presigned URLs the API hands out, so no snapshot passes through the API service ([`api.md`](api.md#snapshots)); the database keeps each snapshot's row |
 | **Mail sender** | Sends the 6-digit sign-in code, and a deletion's receipt, cancellation notice and confirmation | A transactional mail service. Those four are the only mail |
 | **APNs** | Silent pings to an account's iPhones after a push | No SDK in the app: an HTTP/2 request with the APNs auth key ([`api.md`](api.md#7-pings)). Android gets no ping |
 | **Store verification** | Reads a purchase from its store, acknowledges it to Play, re-ties it on Apple | Play Developer API, App Store Server API ([§7](#purchases-and-entitlement)) |
 | **Store notifications** | Two endpoints the stores call when a purchase completes, is refunded or is revoked | Play's real-time developer notifications (through Pub/Sub push) and App Store Server Notifications V2. Not part of the client contract: no client follows them |
-| **Audit trail** | Keeps the writes a restore would undo: device removals, sign-outs, and each deletion's request, cancellation and start | Outside the platform database, so a restore cannot erase it; fed from `audit_events` by a job ([§10](#backups-and-restores)) |
-| **Scheduled jobs** | Carry out due account deletions, ship audit events, reconcile purchases with the stores, delete ended codes and revoked tokens, clear change sets retention no longer keeps, delete expired leases | Idempotent; safe to run twice ([§10](#scheduled-jobs)) |
+| **Audit trail** | Keeps the writes a restore would undo: device removals, sign-outs, and each deletion's request, cancellation and start | The `audit_events` table. A restore leaves the database it replaces readable, and the runbook replays that database's events after the restore point ([§10](#backups-and-restores)) |
+| **Scheduled jobs** | Carry out due account deletions, reconcile purchases with the stores, delete ended codes, revoked tokens and old audit events, clear change sets and snapshot content retention no longer keeps, delete expired leases | Idempotent; safe to run twice ([§10](#scheduled-jobs)) |
 
 ### Hosting
 
-**Decided: PostgreSQL.** The sequence number, the enrolment rule and the lease each want a transaction and a constraint, which it gives directly; [§5](#schema-as-sql) is the schema in its dialect. `sync-mock/` (API Gateway, Lambda, DynamoDB) stays what it is, a scaffold for builds on real devices, and is not the production design.
+**Decided: AWS, in `ap-south-1` (Mumbai), every resource declared in OpenTofu.** One region holds the database, the snapshot store and every service, so an account's data stays in India. Outside it are only what the platform calls or cannot host: APNs, the stores' APIs, and a Google Cloud Pub/Sub topic that carries Play's notifications to the API. A CloudFront certificate is issued in `us-east-1`, as CloudFront requires; it holds no data.
+
+**Decided: PostgreSQL.** The sequence number, the enrolment rule and the lease each want a transaction and a constraint, which it gives directly; [§5](#schema-as-sql) is the schema in its dialect. **Decided: Go** for the server, one binary for the API and the jobs. `sync-mock/` (API Gateway, Lambda, DynamoDB) stays what it is, a scaffold for builds on real devices, and is not the production design.
+
+| Component | On AWS | Configuration |
+|---|---|---|
+| **API service** | An API Gateway HTTP API in front of one Lambda function | Go on `provided.al2023`, arm64. One function serves every route. Reserved concurrency 40, and each instance holds one database connection, so connections stay bounded without a proxy. The stage's throttle answers `429` before that cap is reached, which the apps read as `rate_limited` ([`api.md`](api.md#codes)). A Lambda request or reply is at most 6 MB, which is why snapshots go through the snapshot store |
+| **Scheduled jobs** | EventBridge Scheduler, invoking the same binary in a second function | One schedule per job ([§10](#scheduled-jobs)); reserved concurrency 2, so jobs never take the API's connections. A run starts no new work after 10 minutes, inside Lambda's 15, and the next run picks up |
+| **Platform database** | RDS for PostgreSQL 17, single-AZ | `db.t4g.small` to start, gp3 storage that grows on its own, encrypted with KMS. Point-in-time recovery for 14 days, deletion protection on, no public endpoint. A zone outage stops sync until RDS recovers it; the apps work offline meanwhile |
+| **Snapshot store** | One S3 bucket | Private, public access blocked, encrypted, unversioned, so deleted content is gone. Stored content at `snapshots/{account_id}/{snapshot_id}`; uploads land at `uploads/{account_id}/{snapshot_id}`, which a lifecycle rule expires after a day |
+| **Mail sender** | SES | The domain verified with DKIM, SPF and DMARC; out of SES's sandbox before launch. Bounces and complaints go to SES's suppression list |
+| **Store notifications** | Two routes on the HTTP API; for Play, a Google Cloud Pub/Sub topic and push subscription | The Google Cloud project, topic and subscription are declared in the same OpenTofu configuration, with the Google provider |
+| **Secrets and switches** | SSM Parameter Store | Secrets as `SecureString` parameters, encrypted with KMS: the sign-in code HMAC key, the upload signing key ([`api.md`](api.md#snapshots)), the APNs auth key, Play's service account key, Apple's API key. Switches as plain parameters: each app's minimum build and the deletion switch ([§10](#health-and-schema-skew)). The functions read them at start and cache them for a minute |
+| **Network** | One VPC, private subnets in two zones, a NAT instance | The functions and RDS in private subnets. Outbound calls (APNs, the stores, SES, SSM) leave through one `t4g.nano` NAT instance (fck-nat) in an auto scaling group of one, replaced if it fails. Snapshot traffic takes a free S3 gateway endpoint. While the NAT instance is replaced, outbound calls fail and are retried; database work goes on |
+| **Alerts** | CloudWatch alarms, an SNS topic, email | The functions publish the health figures in [§10](#health-and-schema-skew) as metrics. Each alarm notifies the topic, which mails the operator |
+| **Web deletion page** | S3 and CloudFront | A static page calling two platform-only routes on the HTTP API ([Account deletion](#account-deletion)) |
+| **DNS and certificates** | Route 53, ACM | The product's own domain, not yet bought; written `<domain>` here |
+
+### Environments and deploys
+
+**Decided: staging and production in one AWS account**, built from the same OpenTofu modules. Every resource name starts with the environment (`sleeves-up-stag-…`, `sleeves-up-prod-…`), and each environment's IAM roles reach only that environment's resources.
+
+| | Staging | Production |
+|---|---|---|
+| **API root** (`SYNC_BASE_URL`) | `https://api-stag.<domain>/` | `https://api-prod.<domain>/` |
+| **Web deletion page** | `https://delete-stag.<domain>/` | `https://delete.<domain>/`, the link Play's Data safety form gives |
+| **Builds that use it** | Debug builds of both apps | Every release build, including TestFlight and Play's testing tracks, since they are the binaries that ship |
+| **Database** | `db.t4g.micro`, point-in-time recovery for 1 day | As in [Hosting](#hosting) |
+| **Purchases** | Sandbox and Play test purchases | Production and sandbox purchases ([Purchases and entitlement](#purchases-and-entitlement)) |
+| **Data** | Never copied from production | Never copied anywhere |
+
+- **Where the code lives:** the Go server in `server/`, and the OpenTofu configuration in `infra/`, beside the apps, so a contract change and its server change land in one pull request.
+- **OpenTofu state** lives in one versioned, encrypted S3 bucket, a state file per environment, with OpenTofu's S3 lockfile in place of a lock table. A small `infra/bootstrap/` configuration creates that bucket and the deploy roles, and is applied once by hand.
+- **Deploys run from GitHub Actions.** A workflow takes an environment's deploy role through GitHub's OIDC provider, so no AWS key is stored. Every pull request that touches `server/` or `infra/` gets `tofu plan` for both environments. A merge applies to staging. Production applies the same commit's plan and build only after an approval in the repository's `production` environment.
+- **One build, promoted.** CI builds the Go binary once per commit; staging and production run the same zip.
+- **Schema migrations** run before the code that needs them, as a step of the deploy that invokes the job function in migration mode. Each migration works with the code already running (add first, drop in a later release), so a deploy never needs downtime.
 
 ## 4. Data model
 
@@ -175,8 +214,10 @@ erDiagram
         uuid snapshot_id UK "per account"
         uuid device_id
         int record_schema_version
-        text change_set "opaque; null once cleared"
+        text status "stored | cleared"
+        bigint size_bytes
         timestamptz created_at
+        timestamptz cleared_at
     }
     leases {
         uuid account_id PK
@@ -317,10 +358,12 @@ A device-built copy of an account's whole record as of one log position.
 | `snapshot_id` | uuid | no | Unique per account: minted by the uploading device. A second upload of the same snapshot returns the stored one and writes nothing. Checked like an entry's `entry_id` when a device's anchor is a position only this snapshot covers. |
 | `device_id` | uuid | no | The device that built it. |
 | `record_schema_version` | int | no | The builder's record schema version. |
-| `change_set` | text | yes | Opaque, stored decompressed. Cleared (null) once two newer snapshots exist; the row stays, for the restore check. |
-| `created_at` | timestamptz | no | — |
+| `status` | text | no | `stored` while its content is in the snapshot store; `cleared` once two newer snapshots exist and the cleanup job has deleted the content. The row stays, for the restore check. |
+| `size_bytes` | bigint | no | The content's size as uploaded, gzip-compressed. |
+| `created_at` | timestamptz | no | When the upload was finished. |
+| `cleared_at` | timestamptz | yes | When the content was deleted. Null exactly while `stored`. |
 
-The latest two keep their change sets, so a snapshot being replaced never leaves a joining device with nothing.
+The content is never in the database: it is the object `snapshots/{account_id}/{snapshot_id}` in the snapshot store, opaque to the server. The latest two keep their content, so a snapshot being replaced never leaves a joining device with nothing.
 
 ### `leases`
 
@@ -372,11 +415,11 @@ A second request while one is pending keeps the first, so `due_at` never moves l
 
 ### `audit_events`
 
-The outbox of the audit trail: each device removal, sign-out, and each deletion's request, cancellation and start, written in the same transaction as the change it records, so the change and its audit event commit or fail together. A job ships each row to the audit trail and deletes it ([§10](#scheduled-jobs)).
+The audit trail: each device removal, sign-out, and each deletion's request, cancellation and start, written in the same transaction as the change it records, so the change and its audit event commit or fail together. Kept 90 days; a restore is repaired from the replaced database's rows ([§10](#backups-and-restores)).
 
 | Column | Type | Null | Rules |
 |---|---|---|---|
-| `id` | uuid | no | Primary key, minted by the server. Sent with the event, so the audit trail can tell a row shipped twice. |
+| `id` | uuid | no | Primary key, minted by the server. A replay skips an id the restored database already holds. |
 | `kind` | text | no | `device_removed`, `signed_out`, `deletion_requested`, `deletion_cancelled` or `deletion_started`. |
 | `account_id` | uuid | no | The account it concerns. No foreign key: a deletion's events outlive the account row. |
 | `device_id` | uuid | yes | The device removed, signed out, or asking for or cancelling a deletion; null for a request from the web page, and for `deletion_started`. |
@@ -397,14 +440,15 @@ Each rule the platform must never break, and what keeps it.
 | An entry is stored once | The unique key `(account_id, entry_id)`; a push skips ids already stored |
 | A snapshot is stored once, and only forward | The unique key `(account_id, snapshot_id)`; the upload checks `through_seq` newer than the latest and not beyond `last_seq`, in its transaction |
 | One lease per account, granted by one rule | The primary key `account_id`; each grant reads and writes the row under its lock ([`api.md`](api.md#leases) gives the cases) |
-| The restore check outlives retention | Clearing sets `change_set` to null and never deletes the row; rows go only with the account |
-| No secret can be read from the database | Codes as HMACs and tokens as hashes; the HMAC secret and the APNs key in the host's secret store |
+| The restore check outlives retention | Clearing sets a log entry's `change_set` to null, and a snapshot's `status` to `cleared`, and never deletes the row; rows go only with the account |
+| A stored snapshot's content exists | The upload is finished only after the server has seen the uploaded object at its size; the cleanup job deletes content only after marking its row `cleared`, in that order, so a crash leaves content with no use, never a `stored` row without content |
+| No secret can be read from the database | Codes as HMACs and tokens as hashes; every key in SSM Parameter Store, encrypted ([Hosting](#hosting)) |
 | One account never reads another's rows | Every account-owned key leads with `account_id`; every query filters by the authenticated account; a path's account id is checked against it ([`api.md`](api.md#9-reference-layout)) |
 | A store purchase entitles one account | The primary key `(store, store_purchase_id)`; registration checks the row before the store's tie ([§7](#purchases-and-entitlement)) |
 | A refusal stores nothing | Every check runs before the request's one transaction ([`api.md`](api.md#order-of-checks)) |
-| A deleted account never comes back, and a cancelled deletion never runs | A deletion's request, cancellation and start each write an audit event in their own transaction; a restore replays them in order ([§10](#backups-and-restores)) |
+| A deleted account never comes back, and a cancelled deletion never runs | A deletion's request, cancellation and start each write an audit event in their own transaction; after a restore, the runbook replays them in order from the database it replaced ([§10](#backups-and-restores)) |
 | A deletion is never left half done | Each of the job's phases can be repeated and picks up where a crash left it; the job runs hourly until the queue row is gone ([§7](#account-deletion)) |
-| Every removal, sign-out and deletion step reaches the audit trail | Its `audit_events` row commits in the same transaction; the shipping job retries until the audit trail takes it, and the event's `id` makes a second delivery harmless |
+| Every removal, sign-out and deletion step reaches the audit trail | Its `audit_events` row commits in the same transaction, or neither does |
 
 ### Schema as SQL
 
@@ -485,8 +529,11 @@ CREATE TABLE snapshots (
   snapshot_id            uuid NOT NULL,
   device_id              uuid NOT NULL REFERENCES devices,
   record_schema_version  int NOT NULL,
-  change_set             text,
+  status                 text NOT NULL CHECK (status IN ('stored', 'cleared')),
+  size_bytes             bigint NOT NULL,
   created_at             timestamptz NOT NULL,
+  cleared_at             timestamptz,
+  CHECK ((status = 'stored') = (cleared_at IS NULL)),
   PRIMARY KEY (account_id, through_seq),
   UNIQUE (account_id, snapshot_id)
 );
@@ -535,6 +582,7 @@ CREATE TABLE audit_events (
   device_id   uuid,
   created_at  timestamptz NOT NULL
 );
+CREATE INDEX audit_events_created ON audit_events (created_at);
 ```
 
 ## 6. Writes
@@ -553,8 +601,9 @@ Every API operation, with what it checks and what its one transaction writes, so
 | **Register for pings** (`PUT sync:push-registration`) | The caller's own device | `push_registrations` upsert; a changed token resets `environment` to `production` | — |
 | **Push** (`POST sync:log`) | The anchor; sizes; without an anchor, the account holds no record | The account row locked; in order, an `entry_id` already stored is skipped and a new one inserted at `last_seq` + 1; `accounts.last_seq` advanced | Pings to the account's other iPhones. The reply links `sync:snapshot-due` when the log after the latest snapshot holds more than 1,000 entries or 1 MiB |
 | **Pull** (`GET sync:log`) | The anchor; no cleared change set after `after` | Nothing | — |
-| **Download a snapshot** (`GET sync:latest-snapshot`) | The snapshot's change set not yet cleared | Nothing | — |
-| **Upload a snapshot** (`POST sync:snapshots`) | The anchor; size; without an anchor, the account holds no record; `snapshot_id` not stored; `through_seq` newer than the latest and not beyond `last_seq` | A `snapshots` insert | Change sets it makes unneeded are cleared by the next cleanup ([§10](#scheduled-jobs)) |
+| **Download a snapshot** (`GET sync:latest-snapshot`) | The snapshot `stored` | Nothing | The reply links its content by a presigned URL |
+| **Begin a snapshot upload** (`POST sync:snapshots`) | The anchor; `size_bytes`; without an anchor, the account holds no record; `snapshot_id` not stored; `through_seq` newer than the latest and not beyond `last_seq` | Nothing | The reply links a presigned upload URL and a signed finish link |
+| **Finish a snapshot upload** (`POST sync:finish`) | The finish link's signature and expiry; then every check of the beginning again; the uploaded object present at `size_bytes` | The object copied to its stored key; a `snapshots` insert, `stored` | Change sets and content it makes unneeded are cleared by the next cleanup ([§10](#scheduled-jobs)) |
 | **Take the lease** (`PUT sync:lease`) | The lease row locked; the grant cases, `If-Match` against `session_id` | `leases` upsert: `session_id`, `device_id`, `expires_at`, `updated_at` | — |
 | **Release the lease** (`DELETE sync:lease`) | `If-Match` against a live lease's `session_id` | `leases` delete | — |
 | **Register a purchase** (`POST sync:purchases`) | The store's own answer for the purchase, then the claim rule ([§7](#purchases-and-entitlement)) | A `purchases` insert, or an existing row of this account made `active` again | Play: acknowledged to Play, setting `acknowledged_at`. Apple: the tie set to this account when it named none or an account that no longer exists |
@@ -566,7 +615,7 @@ The deletion job's writes, each phase repeatable ([Account deletion](#account-de
 | Phase | Checks | Rows written | After |
 |---|---|---|---|
 | **1. Lock out** | The `account_deletions` row is `pending` and due, taken `FOR UPDATE SKIP LOCKED` | One transaction: the row `started`, `started_at`, `email` copied in; `accounts.email` null; the address's `sign_in_codes` deleted; every `auth_tokens` row revoked; `enrolments` `removed`; `push_registrations` and `leases` deleted; an `audit_events` row (`deletion_started`) | — |
-| **2. Erase** | The row is `started` | `oplog` deleted in batches of about 5,000 rows, a transaction each; then `snapshots` and `purchases` | — |
+| **2. Erase** | The row is `started` | `oplog` deleted in batches of about 5,000 rows, a transaction each; then the account's objects in the snapshot store, its `snapshots` rows, and `purchases` | — |
 | **3. Finish** | Phase 2 found nothing left | One transaction, after the mail: `auth_tokens`, `enrolments`, any new `purchases` row, the `accounts` row, `devices` rows no enrolment names, the `account_deletions` row | The confirmation mailed first, from the row's `email` |
 
 ## 7. Flows
@@ -707,12 +756,12 @@ stateDiagram-v2
 | Step | What happens |
 |---|---|
 | **Request, in the app** | "Delete account" on the Sync screen, whenever the device holds a token, mid-setup too, since the account exists from sign-in. After saying what goes and what each device keeps, the app asks for device unlock, then sends `PUT sync:deletion-request` ([`api.md`](api.md#account)) |
-| **Request, on the web** | A page on the product site, which Play's Data safety form names. It mails a sign-in code to the address and takes it back, then queues the deletion as the app does. An address with no account gets the same answer, so the page never tells whether an account exists |
+| **Request, on the web** | A static page at `delete.<domain>` ([Environments and deploys](#environments-and-deploys)), which Play's Data safety form names. It mails a sign-in code to the address and takes it back, then queues the deletion as the app does. An address with no account gets the same answer, so the page never tells whether an account exists |
 | **Pending** | Seven days. The account works as before: sync, sign-in on a new device, purchases. Every device shows the date and Cancel, from the deletion embedded in the account. The receipt mail gives the date and says to open the app on any device to cancel; it carries no cancel link, so no page with signed tokens needs securing |
 | **Phase 1: lock out** | One transaction, once `due_at` has passed: the row `started`, with `started_at` and the address copied in; `accounts.email` cleared and the address's sign-in codes deleted, together, so no later sign-in's code is touched; every token revoked; enrolments `removed`; push registrations and the lease deleted; an `audit_events` row (`deletion_started`). From here every device gets `signed_out`, and the address can sign up again as a new account |
-| **Phase 2: erase** | The log in batches of about 5,000 rows, one transaction each; then snapshots and purchases. No lock is held long, however big the account; a rerun goes on where it stopped |
+| **Phase 2: erase** | The log in batches of about 5,000 rows, one transaction each; then the snapshots' content in the snapshot store, their rows, and purchases. No lock is held long, however big the account; a rerun goes on where it stopped |
 | **Phase 3: finish** | Mail the confirmation; then, in one transaction, delete the tokens, enrolments, any purchases row registered since phase 2, the `accounts` row, device rows no other enrolment names, and the `account_deletions` row. A crash between the mail and the commit mails it twice, which is harmless |
-| **Afterwards** | A device that last saw the deletion pending says the sync account was deleted; it keeps its record, and can set up again under any address ([`app-data.md`](app-data.md#leaving)). Backups hold the deleted rows until the point-in-time recovery window ages them out; a restore inside it deletes the account again from the audit trail ([§10](#backups-and-restores)) |
+| **Afterwards** | A device that last saw the deletion pending says the sync account was deleted; it keeps its record, and can set up again under any address ([`app-data.md`](app-data.md#leaving)). Backups hold the deleted rows until the point-in-time recovery window, 14 days, ages them out; snapshot content is gone at once; a restore inside it deletes the account again from the audit trail ([§10](#backups-and-restores)) |
 | **Disclosed** | The privacy policy states the seven days and how long deleted data stays in backups, for both stores. Play's Data safety form declares account deletion, with the web page's link |
 
 The job takes due rows one account at a time with `FOR UPDATE SKIP LOCKED`, so two runs never take the same account, and a phase that finds its work done moves on. The store purchase outlives the account: its tie names an account that no longer exists, so the claim rule registers it to whichever account sends it next ([Purchases and entitlement](#purchases-and-entitlement)).
@@ -747,10 +796,10 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 | Token | `POST sync:tokens` | — | Revoked: by sign-out, device removal, signing the install into another account, or account deletion |
 | Push registration | `PUT sync:push-registration` | Replaced by a newer one; `environment` once production refuses | Refused by Apple, or the device removed or signed out |
 | Log entry | A push | Its change set cleared once two snapshots cover it ([below](#retention)) | Account deletion |
-| Snapshot | A device's upload | Its change set cleared once two newer ones exist | Account deletion |
+| Snapshot | A finished upload | `cleared`, its content deleted, once two newer ones exist | Account deletion |
 | Lease | A granted request | Replaced by a granted request | Release, or expiry and then the cleanup job |
 | Purchase | Registration, from the app or a store notification | `revoked` by a refund or revocation; `active` again by a reversed refund; `acknowledged_at` once Play has it | Account deletion, which frees it for another account |
-| Audit event | A removal, sign-out, or a deletion's request, cancellation or start, in its transaction | — | Deleted once shipped to the audit trail |
+| Audit event | A removal, sign-out, or a deletion's request, cancellation or start, in its transaction | — | Deleted after 90 days by the cleanup job |
 
 ### Retention
 
@@ -759,11 +808,11 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 | Sign-in codes | Deleted a day after they end |
 | Revoked tokens | Deleted 30 days after revocation |
 | Log entries | Change sets until the older of the two kept snapshots covers them; then cleared by the cleanup job. Until a first snapshot exists, all are kept. Each row's `seq` and `entry_id` stay until account deletion, for the restore check |
-| Snapshots | Change sets of the latest two; every row's `through_seq` and `snapshot_id` until account deletion |
+| Snapshots | Content of the latest two; every row's `through_seq` and `snapshot_id` until account deletion. An upload never finished expires from the snapshot store after a day |
 | Nudge entries | The apps prune nudges past the 60-day wording history; snapshots therefore stop carrying them, and the log clears their change sets with everything a snapshot covers |
 | Expired leases | Deleted by the cleanup job |
 | A deleted account's email | Kept in `account_deletions` from the deletion's start until the confirmation is mailed, then deleted with the row: usually within the hour |
-| Audit trail | At least the point-in-time recovery window, then deleted ([§10](#backups-and-restores)) |
+| Audit events | 90 days, well past the 14-day point-in-time recovery window a replay needs, then deleted by the cleanup job |
 | Removed enrolments, devices | Kept, so the log can name them; deleted with the account |
 | Everything of an account | Until account deletion |
 
@@ -773,7 +822,7 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 |---|---|
 | What the platform holds | An email, the account's id, its devices (platform, model, activity times), its purchases (store ids, product, times, environment; no price, no payment details, no store account), the log and snapshots (opaque change sets it does not read), push registrations and the lease; outside the database, the audit trail (times, account ids and device ids, no email and no change set). No name, no phone number, no hardware id, no location |
 | Transport | HTTPS only. The apps refuse a root that is not `https` |
-| Secrets at rest | Codes as HMACs, tokens as SHA-256 hashes; neither can be recovered from the database. The APNs key and the HMAC secret live in the host's secret store, never in the database |
+| Secrets at rest | Codes as HMACs, tokens as SHA-256 hashes; neither can be recovered from the database. Every key (the code HMAC key, the upload signing key, the APNs key, the stores' keys) lives in SSM Parameter Store, encrypted with KMS, never in the database |
 | Rate limits | Codes: 5 per email an hour and 10 a day, 20 per IP an hour; 5 wrong guesses per code ([§4](#sign_in_codes) gives the sum). Authenticated requests: 120 per token a minute, to stop a broken client looping ([`api.md`](api.md#4-limits)). A refusal is `rate_limited`, with `Retry-After` |
 | No account enumeration | Asking for a code answers the same whether or not the email has an account |
 | No existence leaks | An id in a path that is not the caller's answers `not_found`, never `403` ([`api.md`](api.md#9-reference-layout)) |
@@ -790,19 +839,18 @@ Each is idempotent: running it twice, or after a missed run, leaves the same row
 | Job | When | Does |
 |---|---|---|
 | Account deletions | Hourly | Carries out each deletion whose `due_at` has passed, or that has `started` and not finished ([§7](#account-deletion)) |
-| Audit events | Every minute | Sends each `audit_events` row, with its `id`, to the audit trail, and deletes it once taken; a failed send is retried by the next run |
 | Play acknowledgements | Hourly | Acknowledges each `active` Play row whose `acknowledged_at` is null, well inside Play's three days |
 | Play voided purchases | Daily | Lists Play's voided purchases since the last run (Play keeps 30 days) and marks each matching row `revoked` |
 | Apple notification history | Daily | Reads App Store Server Notifications sent since the last run, and handles any the endpoint missed |
 | Codes | Daily | Deletes sign-in codes that ended more than a day ago |
 | Tokens | Daily | Deletes tokens revoked more than 30 days ago |
-| Change sets | Hourly | Clears `oplog.change_set` for entries the older of an account's two latest snapshots covers, and `snapshots.change_set` for every snapshot older than the latest two |
+| Change sets | Hourly | Clears `oplog.change_set` for entries the older of an account's two latest snapshots covers. For every snapshot older than the latest two, marks the row `cleared`, then deletes its content |
 | Leases | Hourly | Deletes leases past `expires_at` |
-| Audit trail | By the log service's retention | Keeps entries at least the point-in-time recovery window |
+| Audit events | Daily | Deletes events older than 90 days |
 
 ### Backups and restores
 
-The platform database has point-in-time recovery. A restore loses everything written after its restore point, and new entries then take the lost `seq` numbers.
+The platform database has point-in-time recovery for 14 days. A restore builds a new instance as of the restore point, and the API is pointed at it; the instance it replaces is kept, stopped from taking writes, until the runbook has read what it needs. The restore loses everything written after its restore point, and new entries then take the lost `seq` numbers.
 
 | What the restore lost | How it is repaired |
 |---|---|
@@ -812,15 +860,18 @@ The platform database has point-in-time recovery. A restore loses everything wri
 | Purchases registered after the restore point | Restore purchase sends the store's proof again ([`api.md`](api.md#purchases)) |
 | Refunds and revocations after the restore point | The reconciliation jobs re-run from the restore point: Play's voided list and Apple's notification history |
 | Leases | The next round of a device with an open session asks again |
-| Device removals, sign-outs, deletion requests and cancellations | **The runbook replays them from the audit trail**, in order, so a removed device stays removed, and a deletion stays requested or cancelled as it last was |
+| Snapshot content, which no restore touches | The runbook marks `cleared` each `stored` row whose content is gone, and deletes content no row names |
+| Device removals, sign-outs, deletion requests and cancellations | **The runbook replays them from the replaced instance's audit events**, in order, so a removed device stays removed, and a deletion stays requested or cancelled as it last was |
 | Deletions started after the restore point | Replayed by running phase 1 at once for that account, without a new grace period; phases 2 and 3 follow on the job's next run |
 
-**The audit trail.** Each device removal, sign-out, and each deletion's request, cancellation and start writes an `audit_events` row in its own transaction, and a job ships it within a minute to a store outside the platform database (the host's log service), kept at least as long as the point-in-time recovery window, so a restore cannot erase it. It holds the event's id, kind, time, account id and device id; no email and no change set. A restore loses no event the audit trail needs: an event committed before the restore point is in the restored table and ships, and one committed after it shipped within a minute of committing. The runbook replays, by `created_at`, the events after the restore point; replaying one twice changes nothing.
+**The audit trail.** Each device removal, sign-out, and each deletion's request, cancellation and start writes an `audit_events` row in the same transaction as the change. The table is in the platform database, so a restore rolls it back with everything else; what keeps the events is the instance being replaced. The runbook reads that instance's events after the restore point, by `created_at`, and replays them; replaying one twice changes nothing, and an id the restored database already holds is skipped. An event holds the id, kind, time, account id and device id; no email and no change set.
+
+**The gap accepted:** when the replaced instance cannot be read, its events after the restore point are lost with it. Then a device removed or signed out in that window syncs again until it is removed again, and a deletion requested, cancelled or started in it is undone. RDS restores to within about five minutes of a failure, so the window is short when it is not a chosen earlier point, and a chosen earlier point leaves the replaced instance readable.
 
 **Idempotent by design.** A push (entry ids), a snapshot upload (snapshot ids) and a plain lease request from the device that holds it are safe to repeat; a sign-out repeated after a lost answer gets `signed_out`, which the client reads as done.
 
 ### Health and schema skew
 
-- **Health:** request rates, error rates by code, push and pull sizes, APNs outcomes, the age of the oldest unconsumed code, deletions past their `due_at` by more than a day, `started` deletions not finished within a day, and the job's failures. No change set is ever sampled.
-- **Deletion switch:** a configuration flag pauses the deletion job during an incident; requests and cancellations still work, and the queue catches up when it is turned back on.
-- **Schema skew:** the server does not care which record schema an entry carries. A minimum build, checked against the one each app names in `User-Agent`, lets it refuse a build too old to read the current log (`update_needed`).
+- **Health:** request rates, error rates by code, push and pull sizes, APNs outcomes, the age of the oldest unconsumed code, deletions past their `due_at` by more than a day, `started` deletions not finished within a day, each job's failures, the database's connections and storage, and the NAT instance's health. Each has a CloudWatch alarm that mails the operator ([Hosting](#hosting)). No change set is ever sampled.
+- **Deletion switch:** an SSM parameter pauses the deletion job during an incident; requests and cancellations still work, and the queue catches up when it is turned back on.
+- **Schema skew:** the server does not care which record schema an entry carries. A minimum build per app, an SSM parameter checked against the build each app names in `User-Agent`, lets it refuse a build too old to read the current log (`update_needed`).
