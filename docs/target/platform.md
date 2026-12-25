@@ -119,7 +119,7 @@ flowchart LR
 | **Platform database** | RDS for PostgreSQL 17, single-AZ | `db.t4g.small` to start, gp3 storage that grows on its own, encrypted with KMS. Point-in-time recovery for 14 days, deletion protection on, no public endpoint. The database's host is an SSM parameter the functions read, which is how a restore points them at the new instance ([§10](#backups-and-restores)). The master password, for emergencies only, is a `SecureString` parameter that no function can read. Snapshot parts are its largest data, the latest two snapshots of each account: some 60 GB at 10,000 accounts of 3 MiB each. A zone outage stops sync until RDS recovers it; the apps work offline meanwhile |
 | **Mail sender** | SES | The domain verified with DKIM, SPF and DMARC; out of SES's sandbox before launch. Bounces and complaints go to SES's suppression list |
 | **Store notifications** | Two routes on the HTTP API; for Play, a Google Cloud Pub/Sub topic and push subscription | The Google Cloud project, topic and subscription are declared in the same OpenTofu configuration, with the Google provider. Each store gives an app one target, so all of them go to production ([Environments and deploys](#environments-and-deploys)) |
-| **Secrets and switches** | SSM Parameter Store | Secrets as `SecureString` parameters, encrypted with KMS: the sign-in code HMAC key, the APNs auth key, Play's service account key, Apple's API key. Switches as plain parameters: each app's minimum build and the deletion switch ([§10](#health-and-schema-skew)). The functions read them at start and refresh them every minute; a refresh that fails keeps the last values |
+| **Secrets and switches** | SSM Parameter Store | Secrets as `SecureString` parameters, encrypted with KMS: the sign-in code HMAC key, with a current and a previous value so a code mailed before a rotation still works ([Runbooks](#runbooks)), the APNs auth key, Play's service account key, Apple's API key. Switches as plain parameters: each app's minimum build and the deletion switch ([§10](#health-and-schema-skew)). The functions read them at start and refresh them every minute; a refresh that fails keeps the last values |
 | **Network** | One VPC, private subnets in two zones, a NAT instance | The functions and RDS in private subnets. Outbound calls (APNs, the stores, SES, SSM) leave through one `t4g.nano` NAT instance (fck-nat) in an auto scaling group of one, replaced if it fails. While the NAT instance is replaced, a few minutes: running functions keep serving, since database logins need no network call and they keep their last parameters; a function starting then cannot read its parameters and answers `5xx`, which the apps retry; mail, pings and store calls fail and are retried by the next round or run |
 | **Alerts** | CloudWatch alarms, an SNS topic, email | The functions publish the health figures in [§10](#health-and-schema-skew) as metrics. Each alarm notifies the topic, which mails the operator |
 | **DNS and certificates** | Route 53, ACM | The product's own domain, not yet bought; written `<domain>` here. The platform takes only the `api-` hosts: the domain itself serves the marketing site, which is not part of the platform |
@@ -700,7 +700,7 @@ The deletion job's writes, each phase repeatable ([Account deletion](#account-de
 |---|---|---|---|
 | **1. Lock out** | The `account_deletions` row is `pending` and due, taken `FOR UPDATE SKIP LOCKED` | One transaction: the row `started`, `started_at`, `email` copied in; `accounts.email` null; the address's `sign_in_codes` deleted; every `auth_tokens` row revoked; `enrolments` `removed`; `push_registrations` and `leases` deleted; an `audit_events` row (`deletion_started`) | — |
 | **2. Erase** | The row is `started` | `oplog` deleted in batches of about 5,000 rows, a transaction each; then `snapshot_parts`, `snapshots` and `purchases` | — |
-| **3. Finish** | Phase 2 found nothing left | One transaction, after the mail: `auth_tokens`, `enrolments`, any new `purchases` row, the `accounts` row, `devices` rows no enrolment names, the `account_deletions` row | The confirmation mailed first, from the row's `email` |
+| **3. Finish** | Phase 2 found nothing left | One transaction, after the mail: `auth_tokens`, `enrolments`, any new `purchases` row, the `accounts` row, `devices` rows no enrolment names, the `account_deletions` row | The confirmation mailed first, to the row's `email`, in its `language` |
 
 ## 7. Flows
 
@@ -844,7 +844,7 @@ stateDiagram-v2
 | **Pending** | Seven days. The account works as before: sync, sign-in on a new device, purchases. Every device shows the date and Cancel, from the deletion embedded in the account. The receipt mail gives the date and says to open the app on any device to cancel; it carries no cancel link, so no page with signed tokens needs securing |
 | **Phase 1: lock out** | One transaction, once `due_at` has passed: the row `started`, with `started_at` and the address copied in; `accounts.email` cleared and the address's sign-in codes deleted, together, so no later sign-in's code is touched; every token revoked; enrolments `removed`; push registrations and the lease deleted; an `audit_events` row (`deletion_started`). From here every device gets `signed_out`, and the address can sign up again as a new account |
 | **Phase 2: erase** | The log in batches of about 5,000 rows, one transaction each; then snapshots with their parts, and purchases. No lock is held long, however big the account; a rerun goes on where it stopped |
-| **Phase 3: finish** | Mail the confirmation; then, in one transaction, delete the tokens, enrolments, any purchases row registered since phase 2, the `accounts` row, device rows no other enrolment names, and the `account_deletions` row. A crash between the mail and the commit mails it twice, which is harmless |
+| **Phase 3: finish** | Mail the confirmation, in the row's `language`; then, in one transaction, delete the tokens, enrolments, any purchases row registered since phase 2, the `accounts` row, device rows no other enrolment names, and the `account_deletions` row. A crash between the mail and the commit mails it twice, which is harmless |
 | **Afterwards** | A device that last saw the deletion pending says the sync account was deleted; it keeps its record, and can set up again under any address ([`app-data.md`](app-data.md#leaving)). Backups hold the deleted rows until the point-in-time recovery window, 14 days, ages them out; a restore inside it deletes the account again from the audit trail ([§10](#backups-and-restores)) |
 | **Disclosed** | The privacy policy states the seven days and how long deleted data stays in backups, for both stores. Play's Data safety form declares account deletion, with the static page's link |
 
@@ -863,7 +863,7 @@ The job takes due rows one account at a time with `FOR UPDATE SKIP LOCKED`, so t
 | A crash or a mail outage mid-deletion | The next run picks up the phase it stopped in; health flags a deletion not finished within a day |
 | The server restored after a request, a cancel or a start | Replayed from the audit trail, in order ([§10](#backups-and-restores)) |
 | Requested mid-setup, then the setup cancelled | Cancelling revokes the token, so this device forgets the account; the deletion stays pending and runs on day seven. Signing in again shows it with Cancel |
-| The deletion switch turned off | Requests and cancellations still work; due deletions wait, and run once it is back on |
+| The deletion switch set to `paused` | Requests and cancellations still work; due deletions wait, and run once it is `running` again |
 
 ## 8. Lifecycles and retention
 
@@ -968,7 +968,7 @@ The platform database has point-in-time recovery for 14 days. A restore loses ev
 ### Health and schema skew
 
 - **Health:** request rates, error rates by code, push and pull sizes, APNs outcomes, the age of the oldest unconsumed code, deletions past their `due_at` by more than a day, `started` deletions not finished within a day, each job's failures, the database's connections and storage, and the NAT instance's health. Each has a CloudWatch alarm that mails the operator ([Hosting](#hosting)). No change set is ever sampled.
-- **Deletion switch:** an SSM parameter pauses the deletion job during an incident; requests and cancellations still work, and the queue catches up when it is turned back on.
+- **Deletion switch:** an SSM parameter, `running` or `paused`, that pauses the deletion job during an incident; requests and cancellations still work, and the queue catches up once it is `running` again ([Runbooks](#runbooks)).
 - **Schema skew:** the server does not care which record schema an entry carries. A minimum build per app, an SSM parameter checked against the build each app names in `User-Agent`, lets it refuse a build too old to read the current log (`update_needed`).
 
 ### Logging
@@ -977,7 +977,7 @@ The platform database has point-in-time recovery for 14 days. A restore loses ev
 
 | Field | Holds |
 |---|---|
-| `time`, `request_id` | When, and the gateway's request id, which the problem document's log line and any error share |
+| `time`, `request_id` | When, and the gateway's request id, carried by every line the request writes |
 | `route` | The reference path's pattern (`/accounts/{a}/log`), never the path with its ids filled |
 | `account_id`, `device_id` | Who, once the token is checked; absent before |
 | `status`, `code` | The HTTP status, and the problem's `code` when refused |
