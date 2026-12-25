@@ -1,6 +1,6 @@
 # Sync API (target)
 
-**Status: proposed, not built.** The HTTP contract between the apps and the sync platform, designed from scratch for the [record](app-data.md) and the [platform](platform.md) these pages describe. It replaces today's `/v1` contract ([`../sync-api.md`](../sync-api.md)); since no released build calls `/v1`, the new one could take that prefix instead ([open question 1](#open-for-review)). This page uses `/v2`.
+**Status: proposed, not built.** The HTTP contract between the apps and the sync platform, designed from scratch for the [record](app-data.md) and the [platform](platform.md) these pages describe. **Greenfield, under `/v1`.** Today's draft ([`../sync-api.md`](../sync-api.md)) is deployed only as a scaffold with no logic, and no released build calls it, so this contract takes the `/v1` prefix and replaces the draft outright; nothing is migrated.
 
 ## Contents
 
@@ -21,8 +21,7 @@
   - [Snapshot](#snapshot)
   - [Schema versions](#schema-versions)
 - [6. Pings](#6-pings)
-- [7. From `/v1` to this](#7-from-v1-to-this)
-- [Open for review](#open-for-review)
+- [7. From today's draft](#7-from-todays-draft)
 
 ## 1. Conventions
 
@@ -30,10 +29,10 @@
 |---|---|
 | Base URL | The one every app build names (`SYNC_BASE_URL`); `https` only. |
 | Bodies | JSON, UTF-8. Request and response bodies may be gzip-compressed (`Content-Encoding: gzip`). |
-| Names | `snake_case`, exactly as the tables spell them, so a key is never renamed between the database and the wire. |
+| Names | `snake_case`, exactly as the tables spell them, so a key is never renamed between the database and the wire. **Table and column names are frozen once shipped**, like enum values: a change set names them, so a rename would change the contract, and one is made only with a record schema version and the migrations' mapping ([Schema versions](#schema-versions)). |
 | Ids | Lowercase UUIDv7 strings ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)). A nudge has none: `habit_id`, `day` and `step` name it. |
 | Instants | Integers, epoch milliseconds UTC. |
-| Authentication | `Authorization: Bearer <token>` on every call but `POST /v2/otp` and `POST /v2/sign-in`. |
+| Authentication | `Authorization: Bearer <token>` on every call but `POST /v1/otp` and `POST /v1/sign-in`. |
 | Client | `X-Client: <platform>/<build>` on every call (`android/2026122101`, `ios/2026122101`), for `update_needed` and for the logs. |
 | Activity | Every authenticated call stamps its device's `last_active_at`, at most once every five minutes. |
 | Success | `200` with a body, `202` or `204` without one. |
@@ -62,9 +61,9 @@
 
 | Limit | Value |
 |---|---|
-| `POST /v2/log` body | 256 KiB (after decompression); at most 500 entries |
-| `PUT /v2/snapshot` body | 8 MiB (after decompression) |
-| `GET /v2/log` page | 500 entries, or 1 MiB of payloads; at least one entry |
+| `POST /v1/log` body | 256 KiB (after decompression); at most 500 entries |
+| `PUT /v1/snapshot` body | 64 MiB after decompression; sent gzip-compressed. A session with its meta is about 430 bytes of JSON, so 64 MiB holds some 150,000 sessions, decades at 10 a day; JSON compresses roughly tenfold, so the upload is a few MiB on the wire. Redo this sum before changing the cap: sessions are never deleted, so a record only grows, and a record too big for one snapshot would stop compaction |
+| `GET /v1/log` page | 500 entries, or 1 MiB of payloads; at least one entry |
 | One entry's `payload` | 160 KiB; a larger change (a device's whole record at setup) is split across entries, or sent as a snapshot |
 | Codes | 5 per email per hour, 20 per IP per hour; 5 wrong guesses per code; 10 minutes each |
 | Authenticated calls | 120 per token per minute |
@@ -73,24 +72,24 @@
 
 | Method and path | Auth | Entitled | Purpose |
 |---|---|---|---|
-| `POST /v2/otp` | — | — | Email a sign-in code |
-| `POST /v2/sign-in` | — | — | Exchange the code for a token; create the user, enrol the device |
-| `POST /v2/sign-out` | yes | — | Revoke this token (an unfinished setup only) |
-| `GET /v2/devices` | yes | — | The user's enrolled devices |
-| `DELETE /v2/devices/{device_id}` | yes | — | Remove another device |
-| `PUT /v2/devices/current/push-token` | yes | — | Where to ping this iPhone |
-| `POST /v2/log` | yes | yes | Push entries |
-| `GET /v2/log` | yes | yes | Pull entries |
-| `GET /v2/snapshot` | yes | yes | The latest snapshot |
-| `PUT /v2/snapshot` | yes | yes | Upload a snapshot |
-| `PUT /v2/lease` | yes | yes | Ask for the open session's lease |
-| `DELETE /v2/lease/{session_id}` | yes | yes | Release it |
-| `GET /v2/entitlement` | yes | — | Whether the user is entitled, and whether the account holds a record (Restore purchase; resuming setup) |
-| `POST /v2/purchases` | yes | — | Register a store purchase (designed with purchases) |
+| `POST /v1/otp` | — | — | Email a sign-in code |
+| `POST /v1/sign-in` | — | — | Exchange the code for a token; create the user, enrol the device |
+| `POST /v1/sign-out` | yes | — | Revoke this token (an unfinished setup only) |
+| `GET /v1/devices` | yes | — | The user's enrolled devices |
+| `DELETE /v1/devices/{device_id}` | yes | — | Remove another device |
+| `PUT /v1/devices/current/push-token` | yes | — | Where to ping this iPhone |
+| `POST /v1/log` | yes | yes | Push entries |
+| `GET /v1/log` | yes | yes | Pull entries |
+| `GET /v1/snapshot` | yes | yes | The latest snapshot |
+| `PUT /v1/snapshot` | yes | yes | Upload a snapshot |
+| `PUT /v1/lease` | yes | yes | Ask for the open session's lease |
+| `DELETE /v1/lease/{session_id}` | yes | yes | Release it |
+| `GET /v1/entitlement` | yes | — | Whether the user is entitled, and whether the account holds a record (Restore purchase; resuming setup) |
+| `POST /v1/purchases` | yes | — | Register a store purchase (designed with purchases) |
 
 ### Accounts
 
-#### `POST /v2/otp`
+#### `POST /v1/otp`
 
 ```json
 { "email": "someone@example.com" }
@@ -98,7 +97,7 @@
 
 `202`, no body, whether or not the email has an account. Voids earlier unconsumed codes for the email. Refusal: `rate_limited`.
 
-#### `POST /v2/sign-in`
+#### `POST /v1/sign-in`
 
 ```json
 {
@@ -120,13 +119,13 @@
 
 One transaction: consume the code, create the user on first use, record the device, enrol it (removing its enrolment with any other user and revoking its tokens there), issue a token. `has_record` is true once the user's log or snapshots hold anything; a device with a record of its own then applies the account's first and pushes after ([`app-data.md`](app-data.md#setup)). Refusals: `bad_code`, `code_expired`, `rate_limited`.
 
-#### `POST /v2/sign-out`
+#### `POST /v1/sign-out`
 
 `204`. Revokes the calling token. If the device has no other valid token for the user, its enrolment becomes `removed` and its push token is dropped. Called only to abandon an unfinished setup: once set up, sync cannot be turned off.
 
 ### Devices
 
-#### `GET /v2/devices`
+#### `GET /v1/devices`
 
 ```json
 {
@@ -141,11 +140,11 @@ One transaction: consume the code, create the user on first use, record the devi
 
 Enrolled devices only, the calling one marked `current`.
 
-#### `DELETE /v2/devices/{device_id}`
+#### `DELETE /v1/devices/{device_id}`
 
-`204`. Removes another device: its enrolment becomes `removed`, its tokens are revoked, its push token dropped. Its next call gets `signed_out`. Refusals: `not_found`; `bad_request` for the calling device (sync cannot be turned off from the device itself).
+`204`. Removes another device: its enrolment becomes `removed`, its tokens are revoked, its push token dropped. Its next call gets `signed_out`. Refusals: `not_found`; `bad_request` for the calling device, since sync cannot be turned off from the device itself. A device leaves an account by being removed from another of its devices, by uninstalling (the stale entry stays in the list, harmless, until removed), or with the account's deletion ([`platform.md`](platform.md#open-for-review), question 2).
 
-#### `PUT /v2/devices/current/push-token`
+#### `PUT /v1/devices/current/push-token`
 
 ```json
 { "platform": "apns", "token": "a1b2c3…" }
@@ -155,7 +154,7 @@ Enrolled devices only, the calling one marked `current`.
 
 ### Log
 
-#### `POST /v2/log`
+#### `POST /v1/log`
 
 ```json
 {
@@ -183,7 +182,7 @@ Enrolled devices only, the calling one marked `current`.
 - **`known`** is the newest position the device knows the server holds, and the id of what holds it: an entry's `entry_id`, or, at a position only a snapshot covers, the snapshot's `snapshot_id`. Checked before anything is stored: a position the server no longer holds, or one past `latest_seq`, is refused as `log_diverged` ([Restore check](#restore-check)).
 - Refusals: `not_entitled`, `log_diverged`, `too_large`.
 
-#### `GET /v2/log?after={seq}&known_seq={s}&known_id={id}&limit={n}`
+#### `GET /v1/log?after={seq}&known_seq={s}&known_id={id}&limit={n}`
 
 ```json
 {
@@ -204,7 +203,7 @@ A server restored from a backup has lost the entries after its restore point, an
 
 ### Snapshots
 
-#### `GET /v2/snapshot`
+#### `GET /v1/snapshot`
 
 ```json
 { "seq": 1500, "snapshot_id": "019bd3a1-…", "device_id": "019ba0b4-…",
@@ -213,7 +212,7 @@ A server restored from a backup has lost the entries after its restore point, an
 
 The latest snapshot. Refusal: `not_found` when none exists yet; the device then pulls the log from 0.
 
-#### `PUT /v2/snapshot`
+#### `PUT /v1/snapshot`
 
 ```json
 { "known": { "seq": 1843, "id": "019bf1e0-…" },
@@ -226,7 +225,7 @@ The latest snapshot. Refusal: `not_found` when none exists yet; the device then 
 
 How one session stays open across a user's devices.
 
-#### `PUT /v2/lease`
+#### `PUT /v1/lease`
 
 ```json
 { "session_id": "019bf1df-…", "expires_at": 1766361600000, "replacing": null }
@@ -247,13 +246,13 @@ How one session stays open across a user's devices.
 - **No answer is not a refusal.** An unreachable server never blocks a check-in; the device's first round that reaches it asks again, and two offline check-ins are settled by the merge's handover ([`app-data.md`](app-data.md#merge-rules-per-table)).
 - **Check-out.** The device that checked in may check out offline. Any other device pushes its close as an entry before committing it, then releases. A push with no answer is sent once more with the same `entry_id`, which returns the stored `seq` if the first landed; with still no answer the check-out is refused ([`app-data.md`](app-data.md#the-lease)).
 
-#### `DELETE /v2/lease/{session_id}`
+#### `DELETE /v1/lease/{session_id}`
 
 `204`. Releases the lease if it names that session; anything else is a no-op.
 
 ### Entitlement and purchases
 
-#### `GET /v2/entitlement`
+#### `GET /v1/entitlement`
 
 ```json
 { "entitled": true, "has_record": true, "latest_seq": 1843 }
@@ -261,7 +260,7 @@ How one session stays open across a user's devices.
 
 `has_record` as in the sign-in reply, so a setup resumed after the app was closed can pick its next step without signing in again ([`app-data.md`](app-data.md#setup)).
 
-#### `POST /v2/purchases`
+#### `POST /v1/purchases`
 
 ```json
 { "store": "play", "product_id": "…", "proof": "…" }
@@ -349,30 +348,25 @@ Every entry and snapshot carries the writer's record schema version. A device ap
 
 ## 6. Pings
 
-After a `POST /v2/log` commits, the server pings each of the user's other enrolled devices that has an APNs token. The ping carries nothing; the device pulls as on any round.
+After a `POST /v1/log` commits, the server pings each of the user's other enrolled devices that has an APNs token. The ping carries nothing; the device pulls as on any round.
 
 - An HTTP/2 request to Apple with the APNs auth key: `apns-push-type: background`, `apns-priority: 5`, `apns-topic: com.nexusai.sleevesup`, body `{"aps":{"content-available":1}}`, and one `apns-collapse-id` per user so pings Apple has not delivered collapse into one.
 - Sent to production; on `BadDeviceToken`, once to the sandbox, and the token's environment is remembered. A token both refuse, or one Apple answers `410 Unregistered`, is dropped.
 - Best effort: iOS rations background pushes. Nothing depends on a ping arriving; the device syncs when opened.
 - Android is never pinged. It syncs before each habit reminder decides whether to ring, and on its hourly reminder pass.
 
-## 7. From `/v1` to this
+## 7. From today's draft
 
-| `/v1` (today) | This contract |
+What changes for the code written against [`../sync-api.md`](../sync-api.md), on the v5.0 branch and in `sync-mock/`.
+
+| Today's draft | This contract |
 |---|---|
-| `POST /v1/code` | `POST /v2/otp` |
-| `POST /v1/sign-in` → `{token, accountId, entitled, accountHasRecord}` | `POST /v2/sign-in` → `{token, user_id, entitled, has_record, latest_seq}`; the device is one object |
+| `POST /v1/code` | `POST /v1/otp` |
+| `POST /v1/sign-in` → `{token, accountId, entitled, accountHasRecord}` | `POST /v1/sign-in` → `{token, user_id, entitled, has_record, latest_seq}`; the device is one object |
 | Batches: one record per batch, a whole `SyncCodec` record | Log entries: one local transaction's change set per entry, idempotent by `entry_id` |
-| `GET /v1/batches?after=N` | `GET /v2/log?after=N` |
+| `GET /v1/batches?after=N` | `GET /v1/log?after=N` |
 | Compaction: not designed | Snapshots, device-built, `snapshot_wanted` |
-| `POST /v1/lease`, `DELETE /v1/lease/{id}` | `PUT /v2/lease`, `DELETE /v2/lease/{session_id}`, same rules |
-| No device removal | `DELETE /v2/devices/{device_id}` |
+| `POST /v1/lease`, `DELETE /v1/lease/{id}` | `PUT /v1/lease`, `DELETE /v1/lease/{session_id}`, same rules |
+| No device removal | `DELETE /v1/devices/{device_id}` |
 | Update needed detected only from a newer record format | Also `426 update_needed` from the server's minimum build |
 | A server restore: not designed | Every push, pull and snapshot upload carries the device's last known position; a restored server answers `log_diverged` |
-
-## Open for review
-
-1. **`/v1` or `/v2`.** No released build calls `/v1`, so the new contract could reuse it.
-2. **Change sets in table names.** A change set names its tables, so table names become part of the sync contract; a later rename is read through `schema_version` and the migrations' mapping.
-3. **Removing the calling device** is refused here, matching "sync cannot be turned off". Account deletion ([`platform.md`](platform.md#open-for-review)) would be the only way out.
-4. **Rate limits and sizes** are starting values.

@@ -708,7 +708,7 @@ flowchart TD
   |---|---|
   | No token, no `pending_otp_email` | Email |
   | No token, `pending_otp_email` | Code, showing that address |
-  | A token; the server says not entitled (`GET /v2/entitlement`, which also answers `has_record`) | Purchase |
+  | A token; the server says not entitled (`GET /v1/entitlement`, which also answers `has_record`) | Purchase |
   | A token, entitled; the account holds a record | The download, then the merge preview until confirmed, then setup's transaction. The preview is skipped when this device's record holds no sessions, as on first run's join: there is nothing of its own to merge. It is skipped too when the account's snapshot is this device's own and the log after it is empty: an upload accepted just before a crash, which the record already holds |
   | A token, entitled; the account holds none | Finishes by itself: uploads the snapshot |
   | This install's `sync_position` row | Done: sync is on |
