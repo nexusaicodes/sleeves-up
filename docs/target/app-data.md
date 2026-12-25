@@ -544,7 +544,7 @@ Where this device stands in the server's log: one row, in the record database, s
 |---|---|---|---|
 | `device_id` | TEXT | no | Primary key: the `device_id` of the install that wrote the row. |
 | `last_applied_seq` | INTEGER | no | The log position this device has applied through. |
-| `last_known_seq` | INTEGER | no | The newest log position this device knows the server holds: moved by every confirmed push and every applied page. |
+| `last_known_seq` | INTEGER | no | The newest log position this device knows the server holds: moved by every confirmed push and every applied page. **It only moves forward**: a write that would set an older position keeps the row as it is, since a check-out's push and a round's push confirm separately and can commit in either order. |
 | `last_known_id` | TEXT | no | The id of what holds `last_known_seq`: the entry's `entry_id`, or, at a position only a snapshot covers, the snapshot's `snapshot_id`. Sent with `last_known_seq` on every push and pull, so the server can say whether it still holds that position ([Rejoining](#rejoining-after-a-server-restore)). |
 
 - **Sync is on when the row is this install's.** Setup's transaction inserts it, or setup's snapshot upload is followed by its insert; until then no round runs and the outbox stays empty. Forgetting the account deletes it and empties the outbox in one transaction.
@@ -665,6 +665,14 @@ With sync on, a check-in first asks the server for the lease on the new session 
 
 The lease expires at the session's own midnight, when the day boundary closes the session anyway.
 
+**A refusal during a gated write.** The lease request at check-in and the push before another device's check-out can meet the refusals a round meets. **A failure of sync never traps a session**: a refusal that ends sync lets the write go ahead locally, and any other is read as no answer.
+
+| Refusal | Check in | Check out on a device that did not check in |
+|---|---|---|
+| `signed_out` | Forgets the account, then checks in with sync off | Forgets the account, then checks out here with sync off |
+| `not_entitled`, `update_needed` | Goes ahead as if offline; the lease is asked for once sync resumes | Refused, as if offline: check out on the device that checked in |
+| `log_diverged` | Goes ahead as if offline; the round rejoins | Refused, as if offline; the round rejoins, and the user can try again |
+
 ### Setup
 
 ```mermaid
@@ -699,7 +707,7 @@ Cancel is open at every step before `sync_position` is written, and leads where 
   | No token, no `pending_otp_email` | Email |
   | No token, `pending_otp_email` | Code, showing that address |
   | A token; the server says not entitled (`GET /v2/entitlement`, which also answers `has_record`) | Purchase |
-  | A token, entitled; the account holds a record | The download, then the merge preview until confirmed, then setup's transaction. Skipped when this device's record holds no sessions, as on first run's join: there is nothing of its own to merge |
+  | A token, entitled; the account holds a record | The download, then the merge preview until confirmed, then setup's transaction. The preview is skipped when this device's record holds no sessions, as on first run's join: there is nothing of its own to merge. It is skipped too when the account's snapshot is this device's own and the log after it is empty: an upload accepted just before a crash, which the record already holds |
   | A token, entitled; the account holds none | Finishes by itself: uploads the snapshot |
   | This install's `sync_position` row | Done: sync is on |
 
