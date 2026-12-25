@@ -68,7 +68,7 @@
 | Concern | Rule |
 |---|---|
 | Transport | `https` only. The apps refuse a root that is not |
-| Bodies | JSON, UTF-8. Request and response bodies may be gzip-compressed (`Content-Encoding: gzip`); a client sends `Accept-Encoding: gzip` |
+| Bodies | JSON, UTF-8. Request and response bodies may be gzip-compressed (`Content-Encoding: gzip`); a client sends `Accept-Encoding: gzip`. The one exception is a snapshot part: bytes, `application/octet-stream`, already compressed and never gzip-encoded again ([Snapshots](#snapshots)) |
 | Names | `snake_case`, exactly as the tables spell them, so a key is never renamed between the database and the wire. **Table and column names are frozen once shipped**, like enum values: a change set names them, so a rename would change the contract, and one is made only with a record schema version and the migrations' mapping ([Schema versions](#schema-versions)) |
 | Ids | Lowercase UUIDv7 strings ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)). A nudge has none: `habit_id`, `day` and `step` name it |
 | Instants | On the platform's own resources, [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) strings in UTC with milliseconds (`2025-12-21T09:40:00.123Z`). Inside a change set, the record's own format, epoch milliseconds ([`app-data.md`](app-data.md#types-and-formats)), since a change set is the record, not the API |
@@ -127,7 +127,7 @@ A request that could fail several ways gets the first refusal in this order, the
 3. `rate_limited`.
 4. `not_found`: the target does not exist for this account.
 5. `not_entitled`: on a target that needs the purchase.
-6. `too_large`: the body's size, before it is parsed.
+6. `too_large`: the body's size, before it is parsed, or a snapshot part numbered past the cap.
 7. `bad_request`: the body's and the URI's shape.
 8. `log_diverged`: the anchor, where the request carries one ([Restore check](#restore-check)).
 9. The target's own rules, as its section gives them.
