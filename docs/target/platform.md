@@ -105,11 +105,11 @@ flowchart LR
 
 | Component | On AWS | Configuration |
 |---|---|---|
-| **API service** | An API Gateway HTTP API in front of one Lambda function | Go on `provided.al2023`, arm64. One function serves every route. Reserved concurrency 40, and each instance holds one database connection, so connections stay bounded without a proxy. It connects with RDS's IAM database authentication: the function's role may connect as its database user, and the login token is signed inside the function, with no network call and no stored password. The stage's throttle answers `429` before that cap is reached, which the apps read as `rate_limited` ([`api.md`](api.md#codes)). A Lambda request or reply is at most 6 MB, which is why snapshots travel in parts of at most 2 MiB ([`api.md`](api.md#snapshots)) |
+| **API service** | An API Gateway HTTP API in front of one Lambda function | Go on `provided.al2023`, arm64. One function serves every route. Reserved concurrency 40, and each instance holds one database connection, so connections stay bounded without a proxy. It connects with RDS's IAM database authentication: the function's role may connect as its own database user ([Environments and deploys](#environments-and-deploys)), and the login token is signed inside the function, with no network call and no stored password. The stage's throttle answers `429` before that cap is reached, which the apps read as `rate_limited` ([`api.md`](api.md#codes)). A Lambda request or reply is at most 6 MB, which is why snapshots travel in parts of at most 2 MiB ([`api.md`](api.md#snapshots)) |
 | **Scheduled jobs** | EventBridge Scheduler, invoking the same binary in a second function | One schedule per job ([§10](#scheduled-jobs)); reserved concurrency 2, so jobs never take the API's connections. A run starts no new work after 10 minutes, inside Lambda's 15, and the next run picks up |
 | **Platform database** | RDS for PostgreSQL 17, single-AZ | `db.t4g.small` to start, gp3 storage that grows on its own, encrypted with KMS. Point-in-time recovery for 14 days, deletion protection on, no public endpoint. The database's host is an SSM parameter the functions read, which is how a restore points them at the new instance ([§10](#backups-and-restores)). The master password, for emergencies only, is a `SecureString` parameter that no function can read. Snapshot parts are its largest data, the latest two snapshots of each account: some 60 GB at 10,000 accounts of 3 MiB each. A zone outage stops sync until RDS recovers it; the apps work offline meanwhile |
 | **Mail sender** | SES | The domain verified with DKIM, SPF and DMARC; out of SES's sandbox before launch. Bounces and complaints go to SES's suppression list |
-| **Store notifications** | Two routes on the HTTP API; for Play, a Google Cloud Pub/Sub topic and push subscription | The Google Cloud project, topic and subscription are declared in the same OpenTofu configuration, with the Google provider |
+| **Store notifications** | Two routes on the HTTP API; for Play, a Google Cloud Pub/Sub topic and push subscription | The Google Cloud project, topic and subscription are declared in the same OpenTofu configuration, with the Google provider. Each store gives an app one target, so all of them go to production ([Environments and deploys](#environments-and-deploys)) |
 | **Secrets and switches** | SSM Parameter Store | Secrets as `SecureString` parameters, encrypted with KMS: the sign-in code HMAC key, the APNs auth key, Play's service account key, Apple's API key. Switches as plain parameters: each app's minimum build and the deletion switch ([§10](#health-and-schema-skew)). The functions read them at start and refresh them every minute; a refresh that fails keeps the last values |
 | **Network** | One VPC, private subnets in two zones, a NAT instance | The functions and RDS in private subnets. Outbound calls (APNs, the stores, SES, SSM) leave through one `t4g.nano` NAT instance (fck-nat) in an auto scaling group of one, replaced if it fails. While the NAT instance is replaced, a few minutes: running functions keep serving, since database logins need no network call and they keep their last parameters; a function starting then cannot read its parameters and answers `5xx`, which the apps retry; mail, pings and store calls fail and are retried by the next round or run |
 | **Alerts** | CloudWatch alarms, an SNS topic, email | The functions publish the health figures in [§10](#health-and-schema-skew) as metrics. Each alarm notifies the topic, which mails the operator |
@@ -125,13 +125,15 @@ flowchart LR
 | **Builds that use it** | Debug builds of both apps | Every release build, including TestFlight and Play's testing tracks, since they are the binaries that ship |
 | **Database** | `db.t4g.micro`, point-in-time recovery for 1 day | As in [Hosting](#hosting) |
 | **Purchases** | Sandbox and Play test purchases | Production and sandbox purchases ([Purchases and entitlement](#purchases-and-entitlement)) |
+| **Store notifications** | None: it learns of a purchase when the app registers it, and of a refund from the daily reconciliation jobs | All of them: Play's one topic, and Apple's production and sandbox URLs alike, since TestFlight and App Review purchases are sandbox purchases registered here. One whose tie names an account production does not hold, such as a staging account, changes nothing |
 | **Data** | Never copied from production | Never copied anywhere |
 
 - **Where the code lives:** the Go server in `server/`, and the OpenTofu configuration in `infra/`, beside the apps, so a contract change and its server change land in one pull request.
 - **OpenTofu state** lives in one versioned, encrypted S3 bucket, a state file per environment, with OpenTofu's S3 lockfile in place of a lock table. A small `infra/bootstrap/` configuration creates that bucket and the deploy roles, and is applied once by hand.
 - **Deploys run from GitHub Actions.** A workflow takes an environment's deploy role through GitHub's OIDC provider, so no AWS key is stored. Every pull request that touches `server/` or `infra/` gets `tofu plan` for both environments. A merge applies to staging. Production applies the same commit's plan and build only after an approval in the repository's `production` environment.
 - **One build, promoted.** CI builds the Go binary once per commit; staging and production run the same zip.
-- **Schema migrations** run before the code that needs them, as a step of the deploy that invokes the job function in migration mode. Each migration works with the code already running (add first, drop in a later release), so a deploy never needs downtime.
+- **Schema migrations** run before the code that needs them. A deploy updates the job function to the new build, invokes it in migration mode, and only then updates the API function. Each migration works with the code already running (add first, drop in a later release), so a deploy never needs downtime.
+- **Three database users**, each logging in by IAM database authentication: the API's and the jobs' read and write rows, and cannot change the schema; the migration user owns the schema, and only the migration step logs in as it. The jobs' user alone may delete an account's rows wholesale, as deletion's phases do.
 
 ## 4. Data model
 
@@ -884,7 +886,13 @@ Each is idempotent: running it twice, or after a missed run, leaves the same row
 
 ### Backups and restores
 
-The platform database has point-in-time recovery for 14 days. A restore builds a new instance as of the restore point, and the database host parameter is changed to it, which the functions pick up within a minute; the instance it replaces is kept, stopped from taking writes, until the runbook has read what it needs. The restore loses everything written after its restore point, and new entries then take the lost `seq` numbers.
+The platform database has point-in-time recovery for 14 days. A restore loses everything written after its restore point, and new entries then take the lost `seq` numbers. The runbook goes in this order, so the old instance takes no write once the restore begins, and no device syncs before the replay:
+
+1. **Pause** the API and the jobs: both functions' reserved concurrency set to 0. The apps meet `5xx` and retry later.
+2. **Restore** to a new instance, as of the restore point.
+3. **Replay** the old instance's audit events after the restore point into the new one (below).
+4. **Point** the database host parameter at the new instance.
+5. **Resume** both functions. The old instance is kept, read-only, until the restore is reviewed.
 
 | What the restore lost | How it is repaired |
 |---|---|
@@ -892,12 +900,12 @@ The platform database has point-in-time recovery for 14 days. A restore builds a
 | Enrolments and tokens made after the restore point | The device gets `signed_out` and signs in again, which is a setup |
 | Push registrations | Each iPhone registers again at its next launch |
 | Purchases registered after the restore point | Restore purchase sends the store's proof again ([`api.md`](api.md#purchases)) |
-| Refunds and revocations after the restore point | The reconciliation jobs re-run from the restore point: Play's voided list and Apple's notification history |
+| Refunds and revocations after the restore point | The reconciliation jobs re-run from the restore point, after step 5: Play's voided list and Apple's notification history |
 | Leases | The next round of a device with an open session asks again |
-| Device removals, sign-outs, deletion requests and cancellations | **The runbook replays them from the replaced instance's audit events**, in order, so a removed device stays removed, and a deletion stays requested or cancelled as it last was |
-| Deletions started after the restore point | Replayed by running phase 1 at once for that account, without a new grace period; phases 2 and 3 follow on the job's next run |
+| Device removals, sign-outs, deletion requests and cancellations | **Step 3 replays them from the old instance's audit events**, in order, so a removed device stays removed, and a deletion stays requested or cancelled as it last was |
+| Deletions started after the restore point | Step 3 runs phase 1 for that account, without a new grace period; phases 2 and 3 follow on the job's first run after step 5 |
 
-**The audit trail.** Each device removal, sign-out, and each deletion's request, cancellation and start writes an `audit_events` row in the same transaction as the change. The table is in the platform database, so a restore rolls it back with everything else; what keeps the events is the instance being replaced. The runbook reads that instance's events after the restore point, by `created_at`, and replays them; replaying one twice changes nothing, and an id the restored database already holds is skipped. An event holds the id, kind, time, account id and device id; no email and no change set.
+**The audit trail.** Each device removal, sign-out, and each deletion's request, cancellation and start writes an `audit_events` row in the same transaction as the change. The table is in the platform database, so a restore rolls it back with everything else; what keeps the events is the old instance, which the pause keeps from changing. Step 3 reads its events after the restore point, by `created_at`, and replays them; replaying one twice changes nothing, and an id the restored database already holds is skipped. An event holds the id, kind, time, account id and device id; no email and no change set.
 
 **The gap accepted:** when the replaced instance cannot be read, its events after the restore point are lost with it. Then a device removed or signed out in that window syncs again until it is removed again, and a deletion requested, cancelled or started in it is undone. RDS restores to within about five minutes of a failure, so the window is short when it is not a chosen earlier point, and a chosen earlier point leaves the replaced instance readable.
 
