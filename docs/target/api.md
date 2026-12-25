@@ -60,7 +60,7 @@
 | Relations | Registered relations where one fits ([IANA](https://www.iana.org/assignments/link-relations/)): `self`, `next`, `profile`. The rest are extension relations ([RFC 8288](https://www.rfc-editor.org/rfc/rfc8288) §2.1.2), URIs under `https://nexusai.world/sleeves-up/sync/rels/`, the same in every deployment and frozen once shipped. Every representation declares that namespace as HAL's `sync` CURIE, and this page writes them `sync:account`. A client matches the expanded relation URI, never the prefix |
 | Templates | A link with `"templated": true` is a URI template (RFC 6570). The client fills the variables this page lists for the relation, and leaves the others undefined, which drops them |
 | Methods | Each relation lists the methods its target accepts ([Relations](#relations)). A method this page does not list for a relation is not sent |
-| Stored links | A client may keep any URI or template it was given and use it again, but never builds one. The exception is a link that expires (`sync:snapshot-content`, `sync:finish`): used at once, never kept. It reads the root, then the account, at each launch and after signing in. The server never moves a resource without answering its old URI with `308 Permanent Redirect`, so a kept link stays usable |
+| Stored links | A client may keep any URI or template it was given and use it again, but never builds one. It reads the root, then the account, at each launch and after signing in. The server never moves a resource without answering its old URI with `308 Permanent Redirect`, so a kept link stays usable |
 | Version | The root's `profile` link names the contract's version (`https://nexusai.world/sleeves-up/sync/profiles/1`). A change that would break a shipped client takes a new profile at a new root, which new builds name; the old root keeps answering while builds that use it are supported |
 
 ### Wire format
@@ -72,10 +72,10 @@
 | Names | `snake_case`, exactly as the tables spell them, so a key is never renamed between the database and the wire. **Table and column names are frozen once shipped**, like enum values: a change set names them, so a rename would change the contract, and one is made only with a record schema version and the migrations' mapping ([Schema versions](#schema-versions)) |
 | Ids | Lowercase UUIDv7 strings ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)). A nudge has none: `habit_id`, `day` and `step` name it |
 | Instants | On the platform's own resources, [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) strings in UTC with milliseconds (`2025-12-21T09:40:00.123Z`). Inside a change set, the record's own format, epoch milliseconds ([`app-data.md`](app-data.md#types-and-formats)), since a change set is the record, not the API |
-| Authentication | `Authorization: Bearer <token>` ([RFC 6750](https://www.rfc-editor.org/rfc/rfc6750)) on every request but those to the root, sign-in codes and tokens' creation, and `sync:snapshot-content`. That link is a presigned URL on the snapshot store's host, the only link to another host than the root's: it carries its own signature, and the store refuses a second credential |
+| Authentication | `Authorization: Bearer <token>` ([RFC 6750](https://www.rfc-editor.org/rfc/rfc6750)) on every request but those to the root, sign-in codes and tokens' creation |
 | Client | `User-Agent: SleevesUp-Android/2026122101` or `SleevesUp-iOS/2026122101`, the product token's version being the build ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#field.user-agent) §10.1.5), for `update_needed` and for the logs |
 | Activity | Every authenticated request stamps its device's `last_active_at`, at most once every five minutes |
-| Caching | Every authenticated response is `Cache-Control: private`, so no shared cache keeps it ([RFC 9111](https://www.rfc-editor.org/rfc/rfc9111#section-3.5) §3.5). The account carries an `ETag` and `no-cache`, so a client revalidates it cheaply. A snapshot never changes once stored, but its representation carries a link that expires, so it is `no-store` |
+| Caching | Every authenticated response is `Cache-Control: private`, so no shared cache keeps it ([RFC 9111](https://www.rfc-editor.org/rfc/rfc9111#section-3.5) §3.5). The account carries an `ETag` and `no-cache`, so a client revalidates it cheaply. A snapshot and its parts never change once stored, and are `max-age=31536000, immutable` |
 | Success | `200` with a body, `201` for a created resource, `202` for accepted work, `204` without a body |
 | Refusal | `4xx` with a problem document, `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)): `type` is `https://nexusai.world/sleeves-up/sync/problems/<code>`, and the extension member `code` holds the stable code a client switches on ([Codes](#codes)) |
 | Unreachable | `5xx` or any network failure. The client retries later and says which: no network, no answer in time, a server failure |
@@ -107,15 +107,15 @@ A refusal's body:
 | `not_entitled` | 403 | The target needs the purchase, and the account holds none (a refund, say) | Pauses rounds and keeps the outbox; the Sync screen shows the purchase step, and the next entitled round resumes |
 | `purchase_invalid` | 403 | The store does not call it a purchase of this product for this app: pending, cancelled, refunded, revoked, or family-shared | Shows the purchase as not confirmed |
 | `purchase_claimed` | 409 | The purchase already entitles another account, or the store ties it to another account that exists and is not being deleted | Says the purchase belongs to another sync account, made with another email, and offers to sign in with that one. The server never names the account |
-| `not_found` | 404 | The target does not exist for this account: a device no longer enrolled, a snapshot whose content was cleared, a link the server did not sign | Re-reads the account and follows its links afresh |
+| `not_found` | 404 | The target does not exist for this account: a device no longer enrolled, a snapshot whose parts were cleared | Re-reads the account and follows its links afresh |
 | `log_diverged` | 409 | The server no longer holds the device's anchor: it was restored from a backup ([Restore check](#restore-check)). Nothing was stored | Rejoins ([`app-data.md`](app-data.md#rejoining-after-a-server-restore)); its outbox is kept |
 | `snapshot_stale` | 409 | A snapshot whose `through_seq` is not newer than the latest | Drops the upload; the next due snapshot asks again |
-| `upload_incomplete` | 409 | A snapshot upload finished after its links expired, or without its content in the snapshot store at its size | Begins the upload again |
+| `upload_incomplete` | 409 | A snapshot stored before all its parts arrived: parts 1 to `part_count` are not all there, or do not sum to `size_bytes` | Sends its parts again, then the snapshot |
 | `account_has_record` | 409 | A snapshot or push sent without an anchor, as only a first setup or a rejoin sends one, to an account that already holds a record | Another device set the account up meanwhile: checks the account again and joins it as a device with a record |
 | `lease_held` | 409 | Another device holds a live lease on another session. Adds `held`, the lease ([Leases](#leases)) | Refuses the check-in, naming the device in `held`, unless its own record shows that session closed: then takes the lease over |
 | `log_trimmed` | 410 | The pull's position predates the retained log | Starts over from the snapshot, merging, never replacing its record |
 | `lease_changed` | 412 | The lease's entity tag no longer matches `If-Match`. Adds `held`, the live lease, or nothing when none is live | On a takeover, decides again from `held`; on a release, treats the lease as released |
-| `too_large` | 413 | The body, or a snapshot's `size_bytes`, is over its limit ([Limits](#4-limits)) | Splits and sends again |
+| `too_large` | 413 | The body is over its limit, or a snapshot's parts would be ([Limits](#4-limits)) | Splits and sends again |
 | `rate_limited` | 429 | Too many requests: codes per email or IP, or requests per token. Carries `Retry-After` | Holds its next request for the time `Retry-After` gives, a minute when it gives none. A 429 without a problem document reads as this one |
 
 ### Order of checks
@@ -141,7 +141,7 @@ A refusal stores nothing: every write a request makes commits in one transaction
 | Limit | Value |
 |---|---|
 | A push's body | 256 KiB after decompression; at most 500 entries |
-| A snapshot's content | 16 MiB as uploaded, gzip-compressed, the size the upload URL is signed for; and 64 MiB decompressed, which the apps keep to, since the server never opens it. A session with its meta is about 430 bytes of JSON, so 64 MiB holds some 150,000 sessions, decades at 10 a day; JSON compresses roughly tenfold, so the upload is a few MiB on the wire. Redo this sum before changing the cap: sessions are never deleted, so a record only grows, and a record too big for one snapshot would stop compaction |
+| A snapshot's content | 16 MiB gzip-compressed, in at most 8 parts of at most 2 MiB, which keeps each request well inside the API host's 6 MB ([`platform.md`](platform.md#hosting)); an account's parts not yet in a stored snapshot are held to the same 16 MiB. And 64 MiB decompressed, which the apps keep to, since the server never opens it. A session with its meta is about 430 bytes of JSON, so 64 MiB holds some 150,000 sessions, decades at 10 a day; JSON compresses roughly tenfold, so the upload is a few MiB on the wire. Redo this sum before changing the cap: sessions are never deleted, so a record only grows, and a record too big for one snapshot would stop compaction |
 | A page of the log | 500 entries, or 1 MiB of change sets; at least one entry when any follows `after` |
 | One entry's `change_set` | 160 KiB; a larger change (a device's whole record at setup) is split across entries, or sent as a snapshot |
 | Codes | 5 per email per hour and 10 per day, 20 per IP per hour; 5 wrong guesses per code; 10 minutes each ([`platform.md`](platform.md#sign_in_codes) gives the reasoning) |
@@ -180,14 +180,16 @@ What the server accepts in each field a client sends. A value outside its rule i
 | `sync:snapshots` | `snapshot_id` | An id |
 | `sync:snapshots` | `through_seq` | An integer, 0 or more |
 | `sync:snapshots` | `size_bytes` | An integer from 1 to 16,777,216 |
-| `sync:snapshot-content` (upload) | The body | Exactly `size_bytes` bytes, `Content-Type: application/gzip`; the store refuses any other length |
+| `sync:snapshots` | `part_count` | An integer from 1 to 8 |
+| `sync:snapshot-part` (send) | `snapshot_id`, `part_no` | An id, and an integer from 1 to 8 |
+| `sync:snapshot-part` (send) | The body | 1 byte to 2 MiB (2,097,152 bytes), `Content-Type: application/octet-stream`, sent as it is, never gzip-encoded again |
 | `sync:lease` (take) | `session_id` | An id |
 | `sync:lease` (take) | `expires_at` | An instant no more than 48 hours after the server's clock, since a session's midnight is at most a day and its zone's offset away. One already past is stored, and is simply not live |
 | `sync:lease` (take, release) | `If-Match` | One quoted id, as the lease's `ETag` gives it |
 | `sync:purchases` | `store` | `play` or `app_store` |
 | `sync:purchases` | `product_id` | 1 to 100 characters. Another product than `sync_lifetime` is well-formed, and answered `purchase_invalid` |
 | `sync:purchases` | `proof` | 1 to 16,384 characters: a Play purchase token, or an App Store signed transaction |
-| `sync:deletion-request`, `sync:current-token`, `sync:remove`, `sync:finish` | The body | None; one sent is ignored |
+| `sync:deletion-request`, `sync:current-token`, `sync:remove` | The body | None; one sent is ignored |
 
 ## 5. Resources
 
@@ -208,10 +210,9 @@ The whole surface a client codes against. "Entitled" marks a target that refuses
 | `sync:log` | Account | GET, POST | yes | Pulls the log a page at a time; pushes entries |
 | `next` | A page of the log | GET | yes | The page after it |
 | `sync:latest-snapshot` | Account, once one exists | GET | yes | The latest snapshot |
-| `sync:snapshots` | Account | POST | yes | Begins a snapshot upload |
+| `sync:snapshots` | Account | POST | yes | Stores a snapshot whose parts have been sent |
 | `sync:snapshot-due` | A push's reply, when one is due | POST | yes | The same target as `sync:snapshots`, linked to ask this device for one |
-| `sync:snapshot-content` | A snapshot; an upload | GET on a snapshot, PUT on an upload | yes | The content in the snapshot store: a presigned URL, valid 15 minutes, sent without `Authorization` |
-| `sync:finish` | An upload | POST | yes | Finishes the upload, storing the snapshot |
+| `sync:snapshot-part` | Account; a snapshot | PUT from the account's, GET from a snapshot's | yes | One part of a snapshot's content |
 | `sync:lease` | Account | PUT, DELETE | yes | The open session's hold across devices |
 | `sync:purchases` | Account, while not entitled | POST | — | Registers a store purchase |
 | `sync:deletion-request` | Account | PUT, DELETE | — | The account's pending deletion: requested, or cancelled during its seven days |
@@ -337,6 +338,7 @@ The signed-in account: its entitlement, whether the account holds a record, and 
     "sync:log": { "href": "/accounts/019b2a7e-…/log{?after,anchor_seq,anchor_id,limit}", "templated": true },
     "sync:latest-snapshot": { "href": "/accounts/019b2a7e-…/snapshots/019bd3a1-…" },
     "sync:snapshots": { "href": "/accounts/019b2a7e-…/snapshots{?anchor_seq,anchor_id}", "templated": true },
+    "sync:snapshot-part": { "href": "/accounts/019b2a7e-…/snapshots/{snapshot_id}/parts/{part_no}", "templated": true },
     "sync:lease": { "href": "/accounts/019b2a7e-…/lease" },
     "sync:deletion-request": { "href": "/accounts/019b2a7e-…/deletion-request" }
   }
@@ -353,7 +355,7 @@ The signed-in account: its entitlement, whether the account holds a record, and 
 | Link | Present when |
 |---|---|
 | `sync:current-token`, `sync:devices`, `sync:current-device` | Always |
-| `sync:log`, `sync:snapshots`, `sync:lease` | `entitlement` is not `none` |
+| `sync:log`, `sync:snapshots`, `sync:snapshot-part`, `sync:lease` | `entitlement` is not `none` |
 | `sync:latest-snapshot` | `entitlement` is not `none`, and a snapshot exists |
 | `sync:purchases` | `entitlement` is `none` |
 | `sync:deletion-request` | Always |
@@ -511,11 +513,11 @@ A server restored from a backup has lost the entries after its restore point, an
 
 A device-built copy of the whole record as of a log position, so a joining device need not pull the log from its start. A snapshot never changes once stored.
 
-**Its content never passes through the API.** The content is the snapshot's change set ([Snapshot](#snapshot)), gzip-compressed, `application/gzip`, and the server never opens it. A device moves it straight to and from the snapshot store, through presigned URLs the API hands out as `sync:snapshot-content` links, since the API's host takes no request or reply over 6 MB ([`platform.md`](platform.md#hosting)). The store sends the content with no `Content-Encoding`, so no HTTP layer unpacks it on the way: the device decompresses it, and stops past 64 MiB as a snapshot no build writes.
+**Its content travels in parts.** The content is the snapshot's change set ([Snapshot](#snapshot)), gzip-compressed, and the server never opens it. The API's host takes no request or reply over 6 MB ([`platform.md`](platform.md#hosting)), so the device cuts the content into parts of at most 2 MiB, in order, and joins them on download. Parts are sent and read as `application/octet-stream`, with no `Content-Encoding`, so no HTTP layer unpacks them on the way: the device decompresses the joined content, and stops past 64 MiB as a snapshot no build writes.
 
-#### Download: `GET` to `sync:latest-snapshot`
+#### Download: `GET` to `sync:latest-snapshot`, then to each part
 
-**Reply:** `200`, `Cache-Control: private, no-store`:
+**Reply:** `200`:
 
 ```json
 {
@@ -523,16 +525,17 @@ A device-built copy of the whole record as of a log position, so a joining devic
   "through_seq": 1500,
   "device_id": "019ba0b4-…",
   "record_schema_version": 3,
+  "part_count": 1,
   "size_bytes": 412380,
   "created_at": "2025-12-20T03:06:40.000Z",
   "_links": {
     "self": { "href": "/accounts/019b2a7e-…/snapshots/019bd3a1-…" },
-    "sync:snapshot-content": { "href": "https://…/snapshots/019b2a7e-…/019bd3a1-…?X-Amz-Signature=…" }
+    "sync:snapshot-part": { "href": "/accounts/019b2a7e-…/snapshots/019bd3a1-…/parts/{part_no}", "templated": true }
   }
 }
 ```
 
-Then **`GET`** to its `sync:snapshot-content`, without `Authorization`, within 15 minutes. **Reply:** the store's `200`, the content, `size_bytes` long.
+Then **`GET`** to `sync:snapshot-part` for each `part_no` from 1 to `part_count`. **Reply:** `200`, the part, `application/octet-stream`.
 
 **Cases**
 
@@ -540,58 +543,44 @@ Then **`GET`** to its `sync:snapshot-content`, without `Authorization`, within 1
 |---|---|
 | No snapshot yet | No `sync:latest-snapshot` link: the device pulls the log from 0 |
 | A snapshot | The account links the latest one |
-| A kept link to a snapshot whose content has since been cleared | `not_found`: the device re-reads the account. The two latest keep their content ([`platform.md`](platform.md#retention)), so this needs two newer uploads in between |
-| A content link past its 15 minutes, or cleared since it was issued | The store's `403` or `404`: the device reads `sync:latest-snapshot` again for a fresh link |
+| A kept link to a snapshot whose parts have since been cleared, or a part of one | `not_found`: the device re-reads the account. The two latest keep their parts ([`platform.md`](platform.md#retention)), so this needs two newer snapshots in between |
+| Joined parts that do not sum to `size_bytes` | The device drops them and downloads again: a part was cut short on the way |
 
-#### Upload: begin, send the content, finish
+#### Upload: send the parts, then store the snapshot
 
-Three requests: a `POST` to `sync:snapshots`, or to the push reply's `sync:snapshot-due`, which begins it; a `PUT` of the content to the store; and a `POST` to `sync:finish`, which stores the snapshot.
+**1. Send each part:** `PUT` to the account's `sync:snapshot-part`, with `snapshot_id` the new snapshot's and `part_no` from 1. The body: the part, `application/octet-stream`. **Reply:** `204`.
 
-**1. Begin:** `POST` to `sync:snapshots` or `sync:snapshot-due`. The template's variables: `anchor_seq` and `anchor_id`, as on a push.
-
-```json
-{ "snapshot_id": "019bf1e2-…", "through_seq": 1843, "record_schema_version": 3, "size_bytes": 398112 }
-```
-
-**Reply:** `200`, the upload:
+**2. Store:** `POST` to `sync:snapshots`, or to the push reply's `sync:snapshot-due`. The template's variables: `anchor_seq` and `anchor_id`, as on a push.
 
 ```json
-{
-  "expires_at": "2025-12-21T09:55:00.000Z",
-  "_links": {
-    "sync:snapshot-content": { "href": "https://…/uploads/019b2a7e-…/019bf1e2-…?X-Amz-Signature=…" },
-    "sync:finish": { "href": "/accounts/019b2a7e-…/snapshots/019bf1e2-…/finish?through_seq=1843&…&signature=…" }
-  }
-}
+{ "snapshot_id": "019bf1e2-…", "through_seq": 1843, "record_schema_version": 3, "part_count": 1, "size_bytes": 398112 }
 ```
 
-**2. Send the content:** `PUT` to the upload's `sync:snapshot-content`, without `Authorization`: the content, `Content-Type: application/gzip`, exactly `size_bytes` long, since the URL is signed for that length. **Reply:** the store's `200`.
-
-**3. Finish:** `POST` to the upload's `sync:finish`, no body. **Reply:** `201`, with `Location` the new snapshot, no body.
+**Reply:** `201`, with `Location` the new snapshot, no body.
 
 **Rules**
 
 - **`through_seq`** is the log position the snapshot covers through: the uploading device's `applied_seq`, with its outbox empty, so the snapshot holds exactly the log up to it.
-- **`snapshot_id`** is a UUIDv7 the uploading device mints; a device that set the account up with this upload keeps it as its `anchor_id`.
+- **`snapshot_id`** is a UUIDv7 the uploading device mints; a device that set the account up with this upload keeps it as its `anchor_id`. Its parts are kept under the token's account, so another account's id reaches nothing.
 - **The anchor** is checked as on a push, so a device that has not yet seen a restore cannot label a snapshot with a `through_seq` that now names other entries. It is left out only by an upload to an account with no record, at setup or a rejoin, which holds no anchor yet.
-- **The finish link carries the upload**: the beginning's fields and anchor, signed with the server's upload signing key. Finishing needs no body, and the server keeps no row for an upload in progress. Both links expire at `expires_at`, 15 minutes on.
-- **Finishing checks everything again**, since the log may have moved meanwhile, then that the content is in the store at `size_bytes`.
+- **Every rule is checked when the snapshot is stored**, not when a part is sent, so a device can send its parts and then hear that another device stored a snapshot first. That costs one upload, only when two devices race.
+- **A part sent again** replaces the earlier one, so a lost answer is simply sent again. A part's snapshot that is never stored is deleted a day later.
 - **A device's first setup** on an account with no record uploads its whole record this way instead of pushing every row.
 
 **Cases**
 
 | Step | The upload | Result |
 |---|---|---|
-| Begin or finish | The anchor fails the restore check | `log_diverged` |
-| Begin | `size_bytes` over 16 MiB | `too_large` |
-| Begin or finish | `snapshot_id` already stored for the account | `201` with the stored snapshot's `Location`; nothing to send. An upload whose answer was lost is simply finished, or begun, again |
-| Begin or finish | `through_seq` is not newer than the latest snapshot | `snapshot_stale` |
-| Begin or finish | No anchor, and the account holds a record | `account_has_record`: at setup or a rejoin, another device set the account up meanwhile |
-| Begin | `through_seq` is beyond `latest_seq` | `bad_request`, a client bug |
-| Send | Past `expires_at`, or another length | The store's `403`: the device begins again |
-| Finish | A signature that does not verify | `not_found`, as for any URI the server did not hand out |
-| Finish | Past `expires_at`, or the content missing or of another size | `upload_incomplete`: the device begins again |
-| Finish | Otherwise | Stored. The two latest snapshots keep their content ([`platform.md`](platform.md#retention)) |
+| Send | Past 2 MiB, or `part_no` outside 1 to 8 | `too_large`, or `bad_request` |
+| Send | The account's parts not yet in a stored snapshot would pass 16 MiB | `too_large` |
+| Send | The snapshot is already stored | `204`; nothing written |
+| Store | The anchor fails the restore check | `log_diverged` |
+| Store | `snapshot_id` already stored for the account | `201` with the stored snapshot's `Location`; nothing written. A snapshot whose answer was lost is simply stored again |
+| Store | `through_seq` is not newer than the latest snapshot | `snapshot_stale` |
+| Store | No anchor, and the account holds a record | `account_has_record`: at setup or a rejoin, another device set the account up meanwhile |
+| Store | `through_seq` is beyond `latest_seq` | `bad_request`, a client bug |
+| Store | Parts 1 to `part_count` not all there, or not summing to `size_bytes` | `upload_incomplete`: the device sends its parts again, then stores again |
+| Store | Otherwise | Stored, and any part beyond `part_count` deleted. The two latest snapshots keep their parts ([`platform.md`](platform.md#retention)) |
 
 ### Leases
 
@@ -801,7 +790,7 @@ No HAL client library is worth adopting: the one current Kotlin Multiplatform li
 | `SyncRelations` | `:shared`, `sync/` | The relation URIs, the profile, and the problem type base, each once |
 | `SyncProblem` | `:shared`, `sync/` | Decodes a problem document: `code`, and `held` on the lease's refusals |
 | `SyncLinks` | `:shared`, `sync/` | The root's and the account's links as last read, which the device keeps (`sync_links`, [`app-data.md`](app-data.md#device-never-leaves-this-install)), so a background round needs no request to find its targets. Refreshed at each launch, and replaced from every account representation the device receives (the account read, the one embedded in a new token, a purchase's reply), so a purchase's links take effect at once. Never holds `sync:latest-snapshot`: that link names one snapshot and goes stale with every upload, so a device reads the account just before following it |
-| Requests | Each app: `HttpSyncApi` (Android), `SyncAPI.swift` (iOS) | Resolve an `href` against the URI of the response it came in (RFC 3986 §5), send the request with the token (never to `sync:snapshot-content`, which is presigned), `User-Agent`, `If-Match` and `Accept-Encoding`, and hand the status, the headers it needs (`ETag`, `Location`, `Retry-After`) and the body to `:shared` |
+| Requests | Each app: `HttpSyncApi` (Android), `SyncAPI.swift` (iOS) | Resolve an `href` against the URI of the response it came in (RFC 3986 §5), send the request with the token, `User-Agent`, `If-Match` and `Accept-Encoding`, and hand the status, the headers it needs (`ETag`, `Location`, `Retry-After`) and the body to `:shared` |
 
 - **From today's code**, in the `sync/` packages:
 
@@ -837,12 +826,11 @@ No HAL client library is worth adopting: the one current Kotlin Multiplatform li
 | `sync:log`, `next` | `/accounts/{a}/log{?after,anchor_seq,anchor_id,limit}` |
 | `sync:snapshots`, `sync:snapshot-due` | `/accounts/{a}/snapshots{?anchor_seq,anchor_id}` |
 | `sync:latest-snapshot` | `/accounts/{a}/snapshots/{snapshot_id}` |
-| `sync:finish` | `/accounts/{a}/snapshots/{snapshot_id}/finish?…`, the upload's fields and a signature in the query |
-| `sync:snapshot-content` | A presigned URL on the snapshot store's host, not the API's ([`platform.md`](platform.md#hosting)) |
+| `sync:snapshot-part` | `/accounts/{a}/snapshots/{snapshot_id}/parts/{part_no}` |
 | `sync:lease` | `/accounts/{a}/lease` |
 | `sync:purchases` | `/accounts/{a}/purchases` |
 | `sync:deletion-request` | `/accounts/{a}/deletion-request` |
 
-- **Every path under `/accounts/{a}` checks `{a}` against the token's account**, and every `{device_id}` and `{snapshot_id}` against that account's own, answering `not_found` for any other, never `403`, so a request never learns that another account or device exists. The path carries the id so that each resource has one URI whoever asks, and so that the logs and the audit trail name the account in every line ([`platform.md`](platform.md#backups-and-restores)).
+- **Every path under `/accounts/{a}` checks `{a}` against the token's account**, and every `{device_id}` and `{snapshot_id}` against that account's own (but for sending a part, whose snapshot is not stored yet and whose parts are kept under the token's account), answering `not_found` for any other, never `403`, so a request never learns that another account or device exists. The path carries the id so that each resource has one URI whoever asks, and so that the logs and the audit trail name the account in every line ([`platform.md`](platform.md#backups-and-restores)).
 - **`/tokens/current`** means the calling token: tokens have no id a client sees.
 - **The store notification endpoints** the platform serves to Play and Apple, and the web deletion page's, are not part of this contract: no client follows them ([`platform.md`](platform.md#purchases-and-entitlement)).
