@@ -365,7 +365,7 @@ After a `POST /v2/log` commits, the server pings each of the user's other enroll
 | Batches: one record per batch, a whole `SyncCodec` record | Log entries: one local transaction's change set per entry, idempotent by `entry_id` |
 | `GET /v1/batches?after=N` | `GET /v2/log?after=N` |
 | Compaction: not designed | Snapshots, device-built, `snapshot_wanted` |
-| `POST /v1/lease`, `DELETE /v1/lease/{id}` | `PUT /v2/lease`, `DELETE /v2/lease/{id}`, same rules |
+| `POST /v1/lease`, `DELETE /v1/lease/{id}` | `PUT /v2/lease`, `DELETE /v2/lease/{session_id}`, same rules |
 | No device removal | `DELETE /v2/devices/{device_id}` |
 | Update needed detected only from a newer record format | Also `426 update_needed` from the server's minimum build |
 | A server restore: not designed | Every push, pull and snapshot upload carries the device's last known position; a restored server answers `log_diverged` |
