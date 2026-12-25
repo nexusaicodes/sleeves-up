@@ -40,7 +40,6 @@
   - [Scheduled jobs](#scheduled-jobs)
   - [Backups and restores](#backups-and-restores)
   - [Health and schema skew](#health-and-schema-skew)
-- [Open for review](#open-for-review)
 
 ## 1. Principles
 
@@ -602,7 +601,7 @@ sequenceDiagram
     D->>S: POST sync:purchases {store, product_id, proof}
     S->>St: read the purchase
     St-->>S: state, product, tie, environment
-    Note over S: the claim rule; insert the row
+    Note over S: the claim rule, then insert the row
     S-->>D: 200, the account, entitlement lifetime
     S->>St: Play: acknowledge. Apple: set the tie if it differs
     D->>St: Play: acknowledge. Apple: finish the transaction
@@ -731,7 +730,3 @@ The platform database has point-in-time recovery. A restore loses everything wri
 
 - **Health:** request rates, error rates by code, push and pull sizes, APNs outcomes, the age of the oldest unconsumed code. No change set is ever sampled.
 - **Schema skew:** the server does not care which record schema an entry carries. A minimum build, checked against the one each app names in `User-Agent`, lets it refuse a build too old to read the current log (`update_needed`).
-
-## Open for review
-
-Nothing is open. Decided, and recorded where each applies: the engine ([Hosting](#hosting)), account deletion ([§7](#account-deletion)), purchases ([§7](#purchases-and-entitlement)), what a removed device tells its user ([Device removal](#device-removal)), the sign-in code's values ([`sign_in_codes`](#sign_in_codes)), and the audit trail's outbox ([`audit_events`](#audit_events)).
