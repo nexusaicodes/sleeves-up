@@ -70,6 +70,7 @@ The rules every table, column and key on this page follows, with examples; [`REA
 | References `<entity>_id`; a set of them `<entity>_ids` | `habit_id`, `device_id`; `reminders_off_habit_ids` |
 | Instants `<verb>_at`, epoch ms UTC | `started_at`, `occurred_at`, never a bare `at` |
 | Times of day and durations are ISO 8601 text, named for what they measure | `reminder_time` (`18:30`), `snooze_duration` (`PT15M`) |
+| Counts `<thing>_count`, sizes in bytes `<thing>_bytes` | `session_reminder_count` |
 | Enums: lowercase `snake_case` text, frozen once shipped | `checked_out`, `day_boundary` |
 | No booleans where a state can grow | `status` rather than `archived` |
 | Key-value keys follow the same rules; the store's name does the grouping | `selected_habit_id`, `pending_sign_in_email` |
