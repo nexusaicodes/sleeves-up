@@ -2,7 +2,7 @@
 
 **Status: proposed, not built.** The HTTP contract between the apps and the sync platform, designed from scratch for the [record](app-data.md) and the [platform](platform.md) these pages describe. **Greenfield.** Today's draft ([`../sync-api.md`](../sync-api.md)) is deployed only as a scaffold with no logic, and no released build calls it, so this contract replaces it outright; nothing is migrated. **The backend is built from this page alone**: the draft and the scaffold are not a starting point, and nothing in them binds it.
 
-**What the contract is.** A client knows one URI, the root, and finds everything else by following links. So the contract is the representations, the link relations and what each relation's target does; **no path is part of it**. The paths the reference server uses are listed apart, for the people building it ([§8](#8-reference-layout)), and the server may change them.
+**What the contract is.** A client knows one URI, the root, and finds everything else by following links. So the contract is the representations, the link relations and what each relation's target does; **no path is part of it**. The paths the reference server uses are listed apart, for the people building it ([§9](#9-reference-layout)), and the server may change them.
 
 ## Contents
 
@@ -33,7 +33,8 @@
   - [Snapshot](#snapshot)
   - [Schema versions](#schema-versions)
 - [7. Pings](#7-pings)
-- [8. Reference layout](#8-reference-layout)
+- [8. Client side](#8-client-side)
+- [9. Reference layout](#9-reference-layout)
 
 ## 1. Principles
 
@@ -163,7 +164,7 @@ The whole surface a client codes against. "Entitled" marks a target that refuses
 | `sync:purchases` | Account, while not entitled | POST | — | Registers a store purchase |
 | `profile` | Root | — | — | Names the contract's version; never fetched |
 
-Each resource below gives, in this order: what it is, its representation, the links it carries and when, then each method with its request, reply, rules, and its cases as a table where the outcome depends on what the server holds. Every representation also carries `self` and the `sync` CURIE; the examples leave the CURIE out after the root. The `href` values are the reference layout's ([§8](#8-reference-layout)), shown for readability only.
+Each resource below gives, in this order: what it is, its representation, the links it carries and when, then each method with its request, reply, rules, and its cases as a table where the outcome depends on what the server holds. Every representation also carries `self` and the `sync` CURIE; the examples leave the CURIE out after the root. The `href` values are the reference layout's ([§9](#9-reference-layout)), shown for readability only.
 
 ### Root
 
@@ -661,7 +662,24 @@ After a push commits, the server pings each of the user's other enrolled devices
 - Best effort: iOS rations background pushes. Nothing depends on a ping arriving; the device syncs when opened.
 - Android is never pinged. It syncs before each habit reminder decides whether to ring, and on its hourly reminder pass.
 
-## 8. Reference layout
+## 8. Client side
+
+No HAL client library is worth adopting: the one current Kotlin Multiplatform library brings its own HTTP stack (Ktor) with YAML and XML libraries, and the Swift ones are unmaintained. The contract uses little of each spec, so the client's hypermedia layer is written once, in `:shared`'s `sync/` package, and used by both apps; each app keeps its own HTTP.
+
+| Piece | Where | What it does |
+|---|---|---|
+| `HalDocument` | `:shared`, `sync/` | Decodes a representation's `_links` (relation to `href` and `templated`, a single link or an array) and `_embedded`, expands `sync:` relations through the CURIE, and answers whether a relation is present |
+| `UriTemplate` | `:shared`, `sync/` | Expands the three template forms the contract uses: `{var}`, `{?a,b}` and `{&a,b}` (RFC 6570 levels 1 and 3, with the RFC's encoding). Any other operator is a contract breach: the request is not sent, and the round records `client_error`. Tested against the RFC's own examples for those forms |
+| `SyncRelations` | `:shared`, `sync/` | The relation URIs, the profile, and the problem type base, each once |
+| `SyncProblem` | `:shared`, `sync/` | Decodes a problem document: `code`, and `held` on the lease's refusals |
+| `SyncLinks` | `:shared`, `sync/` | The root's and the account's links as last read, which the device keeps ([`app-data.md`](app-data.md#8-local-key-value-stores)): read at each launch and after signing in, so a background round needs no request to find its targets |
+| Requests | Each app: `HttpSyncApi` (Android), `SyncAPI.swift` (iOS) | Resolve an `href` against the URI of the response it came in (RFC 3986 §5), send the request with the token, `User-Agent`, `If-Match` and `Accept-Encoding`, and hand the status, the headers it needs (`ETag`, `Location`, `Retry-After`) and the body to `:shared` |
+
+- **Redirects.** On `308`, the app repeats the request at the new URI with the same method and body, then replaces the kept link, whatever its HTTP stack does with redirects on its own.
+- **Dependencies.** None new: `:shared` already uses kotlinx-serialization-json in `sync/`, the only place `commonMain` may use it.
+- **Fallback.** Should the template code ever prove a burden, std-uritemplate (a Java library and a Swift package, no dependencies) replaces `UriTemplate` on each platform, at the cost of two implementations.
+
+## 9. Reference layout
 
 **Informative.** The paths the reference server serves, for the people building it. No client depends on them: each reaches a client only as a link, so the server may change any of them, answering the old path with `308 Permanent Redirect` ([Links and relations](#links-and-relations)). Paths are relative to the root; `{a}` is the account's `id`, the user's id.
 

@@ -354,7 +354,7 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 - **Rate limits:** codes, 5 per email per hour and 20 per IP per hour (a `rate_limited` refusal); sign-in, 5 wrong codes per code. Authenticated calls are limited per token to stop a broken client looping.
 - **No account enumeration:** asking for a code (`POST sync:sign-in-challenges`) answers the same whether or not the email has an account.
 - **Logs** record request ids, user ids, status codes and timings, never payloads, emails in full, codes or tokens. The audit trail of removals, sign-outs and deletions is kept with them, outside the database ([§7](#7-operations)).
-- **Tenant isolation:** every query on a user-owned table filters by the authenticated `user_id`; an account id in a path is checked against it, answering `not_found` for any other ([`api.md`](api.md#8-reference-layout)), and no request takes a user id from its body.
+- **Tenant isolation:** every query on a user-owned table filters by the authenticated `user_id`; an account id in a path is checked against it, answering `not_found` for any other ([`api.md`](api.md#9-reference-layout)), and no request takes a user id from its body.
 
 ## 7. Operations
 

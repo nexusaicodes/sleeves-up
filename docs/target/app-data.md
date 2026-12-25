@@ -483,6 +483,7 @@ Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, the cam
 | `auth_token` | string | The server's bearer token. Android: sealed under a Keystore key. iOS: a Keychain item. |
 | `pending_otp_email` | string | The address a sign-in code was last sent to, so the code step survives the app being closed while the user reads their mail. Removed at sign-in and when setup is cancelled. Every other step of an unfinished setup is worked out, not stored ([§9](#setup)). |
 | `lease_session_id` | string, UUIDv7 | The session this device was last granted the lease for. A note, not the lease: compared with the open session to know whether to ask again ([§9](#the-lease)). |
+| `sync_links` | string, JSON | The root's and the account's links as last read: relation URI to `href` and `templated`. Refreshed at each launch and after signing in, and replaced when a kept link answers `308`; rounds started in the background use it as it stands ([`api.md`](api.md#8-client-side)). |
 | `last_synced_at` | integer, instant | When a round last succeeded, for the Sync screen. |
 | `last_sync_problem` | string | Why the last round failed, as a stable code (`no_network`, `server_failure`, `rate_limited`, `client_error`, `snapshot_too_large`, `undecodable_entry`, `update_needed`…), never words: the Sync screen words it. Removed by the next success. |
 | `timer_session_id`, `timer_started_at`, `timer_habit_name` | string UUIDv7, integer instant, string | Android only: the timer notification's cache. When Android restarts the killed foreground service, it must post within the platform's deadline, so it posts from these at once and then overwrites them from the record, which is authoritative. |
@@ -499,7 +500,7 @@ The day-boundary alarm needs no key: its instant is the open session's midnight,
 
 ## 9. Sync on the device
 
-The server's side is in [`platform.md`](platform.md), the calls in [`api.md`](api.md).
+The server's side is in [`platform.md`](platform.md), the calls in [`api.md`](api.md). The device finds every target by following the API's links, decoded and expanded by `:shared`'s hypermedia layer ([`api.md`](api.md#8-client-side)); it never builds a path.
 
 ### The outbox
 
@@ -753,7 +754,7 @@ A habit with sessions is never matched: its sessions name its `id`, and a sessio
 
 ### Leaving
 
-- **Forgetting the account**, on `signed_out` (the device was removed, or its token revoked) or on Cancel, deletes `sync_position` and empties the outbox in one transaction, then removes `auth_token`, `account_id`, `lease_session_id`, `last_synced_at`, `last_sync_problem` and `pending_otp_email`. Deleting `sync_position` is what makes the device read as not set up. It keeps `device_id` and the whole record. Signing in again later is a new setup on a device with a record.
+- **Forgetting the account**, on `signed_out` (the device was removed, or its token revoked) or on Cancel, deletes `sync_position` and empties the outbox in one transaction, then removes `auth_token`, `account_id`, `lease_session_id`, `last_synced_at`, `last_sync_problem`, `pending_otp_email` and `sync_links`. Deleting `sync_position` is what makes the device read as not set up. It keeps `device_id` and the whole record. Signing in again later is a new setup on a device with a record.
 - **Unsent entries are dropped with the outbox.** At the next setup, sessions and nudges are sent again whole, so none is lost. A habit edit that never reached the server is lost when the account holds that habit, since setup pushes only habits the account lacks; so is an edit made while signed out.
 - **Removing another device** from the Sync screen's device list: `not_found` means it was already removed, so the list refreshes. The app never offers removing the device it runs on, so it never sends the `bad_request` that would refuse it.
 - **Sync cannot be turned off** once set up, as today. If switching accounts on one install is ever allowed, the record is wiped or kept in one file per account; owner columns are never added to rows.
