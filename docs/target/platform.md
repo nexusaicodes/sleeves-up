@@ -677,7 +677,7 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 | Snapshot | A device's upload | Its change set cleared once two newer ones exist | Account deletion |
 | Lease | A granted request | Replaced by a granted request | Release, or expiry and then the cleanup job |
 | Purchase | Registration, from the app or a store notification | `revoked` by a refund or revocation; `active` again by a reversed refund; `acknowledged_at` once Play has it | Account deletion, which frees it for another account |
-| Audit event | A removal, sign-out or account deletion, in its transaction | — | Deleted once shipped to the audit trail |
+| Audit event | A removal, sign-out, deletion request or account deletion, in its transaction | — | Deleted once shipped to the audit trail |
 
 ### Retention
 
@@ -745,5 +745,6 @@ The platform database has point-in-time recovery. A restore loses everything wri
 
 ### Health and schema skew
 
-- **Health:** request rates, error rates by code, push and pull sizes, APNs outcomes, the age of the oldest unconsumed code. No change set is ever sampled.
+- **Health:** request rates, error rates by code, push and pull sizes, APNs outcomes, the age of the oldest unconsumed code, and the age of the oldest pending deletion request, which must stay well under 30 days. No change set is ever sampled.
+- **Deletion queue:** the accounts whose `deletion_requested_at` is set are the operator's queue, oldest first ([Account deletion](#account-deletion)).
 - **Schema skew:** the server does not care which record schema an entry carries. A minimum build, checked against the one each app names in `User-Agent`, lets it refuse a build too old to read the current log (`update_needed`).

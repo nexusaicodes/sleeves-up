@@ -308,7 +308,16 @@ The signed-in account: its entitlement, whether the account holds a record, and 
 | `sync:purchases` | `entitlement` is `none` |
 | `sync:deletion-request` | `deletion_requested_at` is null |
 
-**`POST`** to `sync:deletion-request`: no body. **Reply:** `202`, the account, with `deletion_requested_at` set, and `Content-Location` its URI. The deletion itself is carried out by hand within 30 days, and the account's address is mailed a receipt now and a confirmation then ([`platform.md`](platform.md#account-deletion)). A request sent again answers the same, keeping the first time. Needs no entitlement: a signed-in account mid-setup can be deleted too.
+**`POST`** to `sync:deletion-request`: no body.
+
+**Reply:** `202`, the account, with `deletion_requested_at` set, and `Content-Location` its URI.
+
+**Rules**
+
+- **Accepted, not done.** The deletion is carried out by hand within 30 days of `deletion_requested_at`; until then the account works as before ([`platform.md`](platform.md#account-deletion)).
+- **Mail.** The account's address gets a receipt now, saying how to stop the deletion, and a confirmation once it is done.
+- **Sent again**, it answers the same and keeps the first time.
+- **No entitlement needed**: a signed-in account mid-setup can be deleted too.
 
 ### Devices
 
