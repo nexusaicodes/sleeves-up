@@ -399,7 +399,7 @@ The account's enrolled installs. A removed device is left out.
 | The calling device | `bad_request`: no link offers it |
 | No device enrolled with the account | `not_found` |
 
-A device leaves an account by being removed from another of its devices, by uninstalling (the stale entry stays in the list, harmless, until removed), or with the account's deletion, requested through `sync:deletion-request` or the web page and carried out automatically seven days later ([`platform.md`](platform.md#account-deletion)).
+A device leaves an account by being removed from another of its devices, by uninstalling (the stale entry stays in the list, harmless, until removed), or with the account's deletion, requested through `sync:deletion-request`, or by mail for someone without the app, and carried out automatically seven days later ([`platform.md`](platform.md#account-deletion)).
 
 **`PUT`** to `sync:push-registration`:
 
@@ -833,4 +833,4 @@ No HAL client library is worth adopting: the one current Kotlin Multiplatform li
 
 - **Every path under `/accounts/{a}` checks `{a}` against the token's account**, and every `{device_id}` and `{snapshot_id}` against that account's own (but for sending a part, whose snapshot is not stored yet and whose parts are kept under the token's account), answering `not_found` for any other, never `403`, so a request never learns that another account or device exists. The path carries the id so that each resource has one URI whoever asks, and so that the logs and the audit trail name the account in every line ([`platform.md`](platform.md#backups-and-restores)).
 - **`/tokens/current`** means the calling token: tokens have no id a client sees.
-- **The store notification endpoints** the platform serves to Play and Apple, and the web deletion page's, are not part of this contract: no client follows them ([`platform.md`](platform.md#purchases-and-entitlement)).
+- **The store notification endpoints** the platform serves to Play and Apple are not part of this contract: no client follows them ([`platform.md`](platform.md#purchases-and-entitlement)).
