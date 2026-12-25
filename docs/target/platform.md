@@ -105,13 +105,13 @@ flowchart LR
 
 | Component | On AWS | Configuration |
 |---|---|---|
-| **API service** | An API Gateway HTTP API in front of one Lambda function | Go on `provided.al2023`, arm64. One function serves every route. Reserved concurrency 40, and each instance holds one database connection, so connections stay bounded without a proxy. The stage's throttle answers `429` before that cap is reached, which the apps read as `rate_limited` ([`api.md`](api.md#codes)). A Lambda request or reply is at most 6 MB, which is why snapshots travel in parts of at most 2 MiB ([`api.md`](api.md#snapshots)) |
+| **API service** | An API Gateway HTTP API in front of one Lambda function | Go on `provided.al2023`, arm64. One function serves every route. Reserved concurrency 40, and each instance holds one database connection, so connections stay bounded without a proxy. It connects with RDS's IAM database authentication: the function's role may connect as its database user, and the login token is signed inside the function, with no network call and no stored password. The stage's throttle answers `429` before that cap is reached, which the apps read as `rate_limited` ([`api.md`](api.md#codes)). A Lambda request or reply is at most 6 MB, which is why snapshots travel in parts of at most 2 MiB ([`api.md`](api.md#snapshots)) |
 | **Scheduled jobs** | EventBridge Scheduler, invoking the same binary in a second function | One schedule per job ([§10](#scheduled-jobs)); reserved concurrency 2, so jobs never take the API's connections. A run starts no new work after 10 minutes, inside Lambda's 15, and the next run picks up |
-| **Platform database** | RDS for PostgreSQL 17, single-AZ | `db.t4g.small` to start, gp3 storage that grows on its own, encrypted with KMS. Point-in-time recovery for 14 days, deletion protection on, no public endpoint. Snapshot parts are its largest data, the latest two snapshots of each account: some 60 GB at 10,000 accounts of 3 MiB each. A zone outage stops sync until RDS recovers it; the apps work offline meanwhile |
+| **Platform database** | RDS for PostgreSQL 17, single-AZ | `db.t4g.small` to start, gp3 storage that grows on its own, encrypted with KMS. Point-in-time recovery for 14 days, deletion protection on, no public endpoint. The database's host is an SSM parameter the functions read, which is how a restore points them at the new instance ([§10](#backups-and-restores)). The master password, for emergencies only, is a `SecureString` parameter that no function can read. Snapshot parts are its largest data, the latest two snapshots of each account: some 60 GB at 10,000 accounts of 3 MiB each. A zone outage stops sync until RDS recovers it; the apps work offline meanwhile |
 | **Mail sender** | SES | The domain verified with DKIM, SPF and DMARC; out of SES's sandbox before launch. Bounces and complaints go to SES's suppression list |
 | **Store notifications** | Two routes on the HTTP API; for Play, a Google Cloud Pub/Sub topic and push subscription | The Google Cloud project, topic and subscription are declared in the same OpenTofu configuration, with the Google provider |
-| **Secrets and switches** | SSM Parameter Store | Secrets as `SecureString` parameters, encrypted with KMS: the sign-in code HMAC key, the APNs auth key, Play's service account key, Apple's API key. Switches as plain parameters: each app's minimum build and the deletion switch ([§10](#health-and-schema-skew)). The functions read them at start and cache them for a minute |
-| **Network** | One VPC, private subnets in two zones, a NAT instance | The functions and RDS in private subnets. Outbound calls (APNs, the stores, SES, SSM) leave through one `t4g.nano` NAT instance (fck-nat) in an auto scaling group of one, replaced if it fails. While the NAT instance is replaced, outbound calls fail and are retried; database work goes on |
+| **Secrets and switches** | SSM Parameter Store | Secrets as `SecureString` parameters, encrypted with KMS: the sign-in code HMAC key, the APNs auth key, Play's service account key, Apple's API key. Switches as plain parameters: each app's minimum build and the deletion switch ([§10](#health-and-schema-skew)). The functions read them at start and refresh them every minute; a refresh that fails keeps the last values |
+| **Network** | One VPC, private subnets in two zones, a NAT instance | The functions and RDS in private subnets. Outbound calls (APNs, the stores, SES, SSM) leave through one `t4g.nano` NAT instance (fck-nat) in an auto scaling group of one, replaced if it fails. While the NAT instance is replaced, a few minutes: running functions keep serving, since database logins need no network call and they keep their last parameters; a function starting then cannot read its parameters and answers `5xx`, which the apps retry; mail, pings and store calls fail and are retried by the next round or run |
 | **Alerts** | CloudWatch alarms, an SNS topic, email | The functions publish the health figures in [§10](#health-and-schema-skew) as metrics. Each alarm notifies the topic, which mails the operator |
 | **DNS and certificates** | Route 53, ACM | The product's own domain, not yet bought; written `<domain>` here. The platform takes only the `api-` hosts: the domain itself serves the marketing site, which is not part of the platform |
 
@@ -220,6 +220,7 @@ erDiagram
         uuid account_id PK
         uuid snapshot_id PK
         int part_no PK
+        uuid device_id
         bytea content "opaque, at most 2 MiB"
         timestamptz created_at
     }
@@ -365,7 +366,7 @@ A device-built copy of an account's whole record as of one log position.
 | `status` | text | no | `stored` while its parts are kept; `cleared` once two newer snapshots exist and the cleanup job has deleted its parts. The row stays, for the restore check. |
 | `part_count` | int | no | How many parts hold its content, 1 to 8. |
 | `size_bytes` | bigint | no | The content's size, gzip-compressed: the parts' sizes summed. |
-| `created_at` | timestamptz | no | When the upload was finished. |
+| `created_at` | timestamptz | no | When it was stored. |
 | `cleared_at` | timestamptz | yes | When its parts were deleted. Null exactly while `stored`. |
 
 The latest two keep their parts, so a snapshot being replaced never leaves a joining device with nothing.
@@ -377,10 +378,11 @@ A snapshot's content, the gzip-compressed record, in pieces small enough for one
 | Column | Type | Null | Rules |
 |---|---|---|---|
 | `account_id`, `snapshot_id`, `part_no` | uuid, uuid, int | no | Primary key together. `part_no` runs from 1 to the snapshot's `part_count`, at most 8. No foreign key to `snapshots`, since the parts come first. |
+| `device_id` | uuid | no | The device sending it. |
 | `content` | bytea | no | 1 byte to 2 MiB, opaque. Already compressed, so PostgreSQL's own compression gains nothing. |
 | `created_at` | timestamptz | no | When it was sent. |
 
-A part sent again replaces the earlier one until its snapshot is stored; after that, it is never written again. Parts no snapshot row names are deleted a day after they were sent, and an account's unfinished parts never total more than 16 MiB.
+A part sent again replaces the earlier one until its snapshot is stored; after that, it is never written again. **One upload in progress per device:** a part for a new snapshot deletes the sending device's parts of any other snapshot not stored, in the same transaction. So a device that gave up an upload, or crashed in one, never has its old parts counted against its next, and a device's unstored parts never pass one snapshot's 16 MiB. Parts no snapshot row names are deleted a day after they were sent.
 
 ### `leases`
 
@@ -560,6 +562,7 @@ CREATE TABLE snapshot_parts (
   account_id   uuid NOT NULL REFERENCES accounts,
   snapshot_id  uuid NOT NULL,
   part_no      int NOT NULL CHECK (part_no BETWEEN 1 AND 8),
+  device_id    uuid NOT NULL REFERENCES devices,
   content      bytea NOT NULL CHECK (octet_length(content) BETWEEN 1 AND 2097152),
   created_at   timestamptz NOT NULL,
   PRIMARY KEY (account_id, snapshot_id, part_no)
@@ -630,7 +633,7 @@ Every API operation, with what it checks and what its one transaction writes, so
 | **Push** (`POST sync:log`) | The anchor; sizes; without an anchor, the account holds no record | The account row locked; in order, an `entry_id` already stored is skipped and a new one inserted at `last_seq` + 1; `accounts.last_seq` advanced | Pings to the account's other iPhones. The reply links `sync:snapshot-due` when the log after the latest snapshot holds more than 1,000 entries or 1 MiB |
 | **Pull** (`GET sync:log`) | The anchor; no cleared change set after `after` | Nothing | — |
 | **Download a snapshot** (`GET sync:latest-snapshot`, then each `GET sync:snapshot-part`) | The snapshot `stored` | Nothing | — |
-| **Send a snapshot part** (`PUT sync:snapshot-part`) | `part_no` from 1 to 8; the part's size; its snapshot not stored; the account's unfinished parts within 16 MiB with this one | A `snapshot_parts` upsert | — |
+| **Send a snapshot part** (`PUT sync:snapshot-part`) | `part_no` from 1 to 8; the part's size; its snapshot not stored | The device's parts of any other unstored snapshot deleted; a `snapshot_parts` upsert | — |
 | **Store a snapshot** (`POST sync:snapshots`) | The anchor; without an anchor, the account holds no record; `snapshot_id` not stored; `through_seq` newer than the latest and not beyond `last_seq`; parts 1 to `part_count` present, summing to `size_bytes` | A `snapshots` insert, `stored`; any part beyond `part_count` deleted | Change sets and parts it makes unneeded are cleared by the next cleanup ([§10](#scheduled-jobs)) |
 | **Take the lease** (`PUT sync:lease`) | The lease row locked; the grant cases, `If-Match` against `session_id` | `leases` upsert: `session_id`, `device_id`, `expires_at`, `updated_at` | — |
 | **Release the lease** (`DELETE sync:lease`) | `If-Match` against a live lease's `session_id` | `leases` delete | — |
@@ -881,7 +884,7 @@ Each is idempotent: running it twice, or after a missed run, leaves the same row
 
 ### Backups and restores
 
-The platform database has point-in-time recovery for 14 days. A restore builds a new instance as of the restore point, and the API is pointed at it; the instance it replaces is kept, stopped from taking writes, until the runbook has read what it needs. The restore loses everything written after its restore point, and new entries then take the lost `seq` numbers.
+The platform database has point-in-time recovery for 14 days. A restore builds a new instance as of the restore point, and the database host parameter is changed to it, which the functions pick up within a minute; the instance it replaces is kept, stopped from taking writes, until the runbook has read what it needs. The restore loses everything written after its restore point, and new entries then take the lost `seq` numbers.
 
 | What the restore lost | How it is repaired |
 |---|---|

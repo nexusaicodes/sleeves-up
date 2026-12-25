@@ -115,7 +115,7 @@ A refusal's body:
 | `lease_held` | 409 | Another device holds a live lease on another session. Adds `held`, the lease ([Leases](#leases)) | Refuses the check-in, naming the device in `held`, unless its own record shows that session closed: then takes the lease over |
 | `log_trimmed` | 410 | The pull's position predates the retained log | Starts over from the snapshot, merging, never replacing its record |
 | `lease_changed` | 412 | The lease's entity tag no longer matches `If-Match`. Adds `held`, the live lease, or nothing when none is live | On a takeover, decides again from `held`; on a release, treats the lease as released |
-| `too_large` | 413 | The body is over its limit, or a snapshot's parts would be ([Limits](#4-limits)) | Splits and sends again |
+| `too_large` | 413 | The body is over its limit ([Limits](#4-limits)) | Splits and sends again |
 | `rate_limited` | 429 | Too many requests: codes per email or IP, or requests per token. Carries `Retry-After` | Holds its next request for the time `Retry-After` gives, a minute when it gives none. A 429 without a problem document reads as this one |
 
 ### Order of checks
@@ -141,7 +141,7 @@ A refusal stores nothing: every write a request makes commits in one transaction
 | Limit | Value |
 |---|---|
 | A push's body | 256 KiB after decompression; at most 500 entries |
-| A snapshot's content | 16 MiB gzip-compressed, in at most 8 parts of at most 2 MiB, which keeps each request well inside the API host's 6 MB ([`platform.md`](platform.md#hosting)); an account's parts not yet in a stored snapshot are held to the same 16 MiB. And 64 MiB decompressed, which the apps keep to, since the server never opens it. A session with its meta is about 430 bytes of JSON, so 64 MiB holds some 150,000 sessions, decades at 10 a day; JSON compresses roughly tenfold, so the upload is a few MiB on the wire. Redo this sum before changing the cap: sessions are never deleted, so a record only grows, and a record too big for one snapshot would stop compaction |
+| A snapshot's content | 16 MiB gzip-compressed, in at most 8 parts of at most 2 MiB, which keeps each request well inside the API host's 6 MB ([`platform.md`](platform.md#hosting)); a device has one upload in progress at a time, so its unstored parts never pass one snapshot. And 64 MiB decompressed, which the apps keep to, since the server never opens it. A session with its meta is about 430 bytes of JSON, so 64 MiB holds some 150,000 sessions, decades at 10 a day; JSON compresses roughly tenfold, so the upload is a few MiB on the wire. Redo this sum before changing the cap: sessions are never deleted, so a record only grows, and a record too big for one snapshot would stop compaction |
 | A page of the log | 500 entries, or 1 MiB of change sets; at least one entry when any follows `after` |
 | One entry's `change_set` | 160 KiB; a larger change (a device's whole record at setup) is split across entries, or sent as a snapshot |
 | Codes | 5 per email per hour and 10 per day, 20 per IP per hour; 5 wrong guesses per code; 10 minutes each ([`platform.md`](platform.md#sign_in_codes) gives the reasoning) |
@@ -181,7 +181,7 @@ What the server accepts in each field a client sends. A value outside its rule i
 | `sync:snapshots` | `through_seq` | An integer, 0 or more |
 | `sync:snapshots` | `size_bytes` | An integer from 1 to 16,777,216 |
 | `sync:snapshots` | `part_count` | An integer from 1 to 8 |
-| `sync:snapshot-part` (send) | `snapshot_id`, `part_no` | An id, and an integer from 1 to 8 |
+| `sync:snapshot-part` (send) | `snapshot_id`, `part_no` | An id, and an integer of 1 or more; above 8 is `too_large`, a snapshot past its cap, not a malformed request |
 | `sync:snapshot-part` (send) | The body | 1 byte to 2 MiB (2,097,152 bytes), `Content-Type: application/octet-stream`, sent as it is, never gzip-encoded again |
 | `sync:lease` (take) | `session_id` | An id |
 | `sync:lease` (take) | `expires_at` | An instant no more than 48 hours after the server's clock, since a session's midnight is at most a day and its zone's offset away. One already past is stored, and is simply not live |
@@ -564,15 +564,16 @@ Then **`GET`** to `sync:snapshot-part` for each `part_no` from 1 to `part_count`
 - **`snapshot_id`** is a UUIDv7 the uploading device mints; a device that set the account up with this upload keeps it as its `anchor_id`. Its parts are kept under the token's account, so another account's id reaches nothing.
 - **The anchor** is checked as on a push, so a device that has not yet seen a restore cannot label a snapshot with a `through_seq` that now names other entries. It is left out only by an upload to an account with no record, at setup or a rejoin, which holds no anchor yet.
 - **Every rule is checked when the snapshot is stored**, not when a part is sent, so a device can send its parts and then hear that another device stored a snapshot first. That costs one upload, only when two devices race.
-- **A part sent again** replaces the earlier one, so a lost answer is simply sent again. A part's snapshot that is never stored is deleted a day later.
+- **A part sent again** replaces the earlier one, so a lost answer is simply sent again.
+- **One upload at a time per device.** The first part of a new snapshot deletes this device's parts of any other snapshot it never stored, so an upload given up never counts against the next. Parts never stored are deleted a day later.
 - **A device's first setup** on an account with no record uploads its whole record this way instead of pushing every row.
 
 **Cases**
 
 | Step | The upload | Result |
 |---|---|---|
-| Send | Past 2 MiB, or `part_no` outside 1 to 8 | `too_large`, or `bad_request` |
-| Send | The account's parts not yet in a stored snapshot would pass 16 MiB | `too_large` |
+| Send | Past 2 MiB, or `part_no` above 8: the snapshot is past its cap | `too_large` |
+| Read | A part whose snapshot is not stored | `not_found`, so a part is cached only once it can no longer change |
 | Send | The snapshot is already stored | `204`; nothing written |
 | Store | The anchor fails the restore check | `log_diverged` |
 | Store | `snapshot_id` already stored for the account | `201` with the stored snapshot's `Location`; nothing written. A snapshot whose answer was lost is simply stored again |
