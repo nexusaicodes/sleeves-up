@@ -263,7 +263,7 @@ A device's credential. Created by exchanging a code, the way an OAuth token endp
 
 ### Account
 
-The signed-in user: whether they are entitled, whether the account holds a record, and the links to everything else. The resource every round, setup step and Restore purchase starts from.
+The signed-in user: whether they are entitled, whether the account holds a record, and the links to everything else. The resource every setup step, catch-up and Restore purchase starts from.
 
 **`GET`** to `sync:account`, `200`:
 
@@ -348,7 +348,7 @@ A device leaves an account by being removed from another of its devices, by unin
 { "platform": "apns", "token": "a1b2c3…" }
 ```
 
-**Reply:** `204`. It replaces the device's earlier registration.
+**Reply:** `204`. It replaces the device's earlier registration; a repeat with the same token changes nothing. An iPhone sends it when setup completes, whenever iOS hands it a new token, and at each launch, which also restores a registration a server restore lost.
 
 ### Log
 
@@ -560,7 +560,7 @@ One per account: the server's hold on the one open session across a user's devic
 
 ### Purchases
 
-A store purchase to verify. Its link is present only while the user is not entitled; Restore purchase reads the account's `entitled`. The rest is designed with purchases.
+A store purchase to verify. Its link is present only while the user is not entitled. A new purchase and Restore purchase both send the store's proof here; Restore purchase reads the account first, and sends the proof only when `entitled` is false, as after a server restore that lost the purchase. The rest is designed with purchases.
 
 **`POST`** to `sync:purchases`:
 
@@ -573,7 +573,17 @@ A store purchase to verify. Its link is present only while the user is not entit
 **Rules**
 
 - `store` is `play` or `app_store`.
-- The server verifies `proof` with the store, and checks it is tied to this user: Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals the account's `id`. Either check failing is `purchase_invalid`.
+- The server verifies `proof` with the store, and checks it is tied to this user: Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals the account's `id`.
+
+**Cases**
+
+| The proof | Result |
+|---|---|
+| Not confirmed by the store, or refunded | `purchase_invalid` |
+| Tied to another user | `purchase_invalid` |
+| Confirmed, tied to this user, not yet registered | Registered; the account answered, entitled |
+| Confirmed, tied to this user, already registered | The account answered, entitled; nothing new written |
+| Confirmed, tied to this user, its registration lost to a server restore | Registered again; the account answered, entitled |
 
 ## 6. Change sets
 
@@ -672,7 +682,7 @@ No HAL client library is worth adopting: the one current Kotlin Multiplatform li
 | `UriTemplate` | `:shared`, `sync/` | Expands the three template forms the contract uses: `{var}`, `{?a,b}` and `{&a,b}` (RFC 6570 levels 1 and 3, with the RFC's encoding). Any other operator is a contract breach: the request is not sent, and the round records `client_error`. Tested against the RFC's own examples for those forms |
 | `SyncRelations` | `:shared`, `sync/` | The relation URIs, the profile, and the problem type base, each once |
 | `SyncProblem` | `:shared`, `sync/` | Decodes a problem document: `code`, and `held` on the lease's refusals |
-| `SyncLinks` | `:shared`, `sync/` | The root's and the account's links as last read, which the device keeps ([`app-data.md`](app-data.md#8-local-key-value-stores)): read at each launch, and replaced from every account representation the device receives (the account read, the one embedded in a new token, a purchase's reply), so a background round needs no request to find its targets and a purchase's links take effect at once |
+| `SyncLinks` | `:shared`, `sync/` | The root's and the account's links as last read, all but `sync:latest-snapshot`, which names one snapshot and goes stale with every upload, so a device reads the account just before following it; which the device keeps ([`app-data.md`](app-data.md#8-local-key-value-stores)): read at each launch, and replaced from every account representation the device receives (the account read, the one embedded in a new token, a purchase's reply), so a background round needs no request to find its targets and a purchase's links take effect at once |
 | Requests | Each app: `HttpSyncApi` (Android), `SyncAPI.swift` (iOS) | Resolve an `href` against the URI of the response it came in (RFC 3986 §5), send the request with the token, `User-Agent`, `If-Match` and `Accept-Encoding`, and hand the status, the headers it needs (`ETag`, `Location`, `Retry-After`) and the body to `:shared` |
 
 - **Redirects.** On `308`, the app repeats the request at the new URI with the same method and body, then replaces the kept link, whatever its HTTP stack does with redirects on its own.
