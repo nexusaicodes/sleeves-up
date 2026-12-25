@@ -342,12 +342,13 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 | Log entries | Payloads until the older of the two kept snapshots covers them; then cleared by the cleanup job. Until a first snapshot exists, all are kept. Each row's `seq` and `entry_id` stay until account deletion, for the restore check. |
 | Snapshots | Payloads of the latest two; every row's `seq` and `snapshot_id` until account deletion |
 | Nudge entries | The apps prune nudges past the 60-day wording history; snapshots therefore stop carrying them, and the log clears their payloads with everything a snapshot covers |
+| Audit trail | At least the point-in-time recovery window, then deleted ([§7](#7-operations)) |
 | Removed enrolments, devices | Kept, so the log can name them; deleted with the account |
 | Everything of a user | Until account deletion |
 
 ## 6. Security and privacy
 
-- **What the platform holds:** an email, the user's id, its devices (platform, model, activity times), its purchases, the log and snapshots (opaque payloads it does not read), push tokens and the lease. No name, no phone number, no hardware id, no location.
+- **What the platform holds:** an email, the user's id, its devices (platform, model, activity times), its purchases, the log and snapshots (opaque payloads it does not read), push tokens and the lease; outside the database, the audit trail of removals, sign-outs and account deletions (times, user ids and device ids, no email and no payload). No name, no phone number, no hardware id, no location.
 - **Transport:** HTTPS only. The apps refuse a base URL that is not `https`.
 - **Secrets at rest:** codes are kept as HMACs, tokens as SHA-256 hashes; neither can be recovered from the database. The APNs key and the HMAC secret live in the host's secret store, never in the database.
 - **Rate limits:** codes, 5 per email per hour and 20 per IP per hour (a `rate_limited` refusal); sign-in, 5 wrong codes per code. Authenticated calls are limited per token to stop a broken client looping.

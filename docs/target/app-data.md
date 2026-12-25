@@ -451,7 +451,7 @@ Every write is one transaction. While sync is on, it also writes **one outbox en
 | **Set up an account with no record** | The snapshot upload accepted ([§9](#setup)) | `sync_position` inserted | none |
 | **Apply a pulled page** | — | Rows as the merge rules decide ([§9](#9-sync-on-the-device)); `sync_position` moved. Then posted rings answered elsewhere leave the tray ([`nudge_events`](#nudge_events)) | none |
 | **Confirm a push** | The server returned each entry's `seq` | The confirmed `outbox` entries deleted; `sync_position`'s last known position moved | none |
-| **Rejoin after a server restore** | `log_diverged` ([§9](#rejoining-after-a-server-restore)) | The downloaded rows applied; `sync_position` rewritten | this record's sessions and nudges, and its habits the server lacks or holds older |
+| **Rejoin after a server restore** | `log_diverged` ([§9](#rejoining-after-a-server-restore)) | The downloaded rows applied; `sync_position` replaced whole, even with a lower position | this record's sessions and nudges, and its habits the server lacks or holds older |
 | **Forget the account** | `signed_out`, or Cancel ([§9](#leaving)) | `sync_position` deleted; `outbox` emptied | none |
 | **Open check** | Every open of the record | A `sync_position` row another install wrote deleted; the `outbox` emptied when no row is left ([§9](#sync-position)) | none |
 
@@ -544,7 +544,7 @@ Where this device stands in the server's log: one row, in the record database, s
 |---|---|---|---|
 | `device_id` | TEXT | no | Primary key: the `device_id` of the install that wrote the row. |
 | `last_applied_seq` | INTEGER | no | The log position this device has applied through. |
-| `last_known_seq` | INTEGER | no | The newest log position this device knows the server holds: moved by every confirmed push and every applied page. **It only moves forward**: a write that would set an older position keeps the row as it is, since a check-out's push and a round's push confirm separately and can commit in either order. |
+| `last_known_seq` | INTEGER | no | The newest log position this device knows the server holds: moved by every confirmed push and every applied page. **It only moves forward** within one history of the log: a write that would set an older position keeps the row as it is, since a check-out's push and a round's push confirm separately and can commit in either order. The one exception is the rejoin, which replaces the whole row, since it starts the device on a restored server's history, where the right position is usually lower ([Rejoining](#rejoining-after-a-server-restore)). |
 | `last_known_id` | TEXT | no | The id of what holds `last_known_seq`: the entry's `entry_id`, or, at a position only a snapshot covers, the snapshot's `snapshot_id`. Sent with `last_known_seq` on every push and pull, so the server can say whether it still holds that position ([Rejoining](#rejoining-after-a-server-restore)). |
 
 - **Sync is on when the row is this install's.** Setup's transaction inserts it, or setup's snapshot upload is followed by its insert; until then no round runs and the outbox stays empty. Forgetting the account deletes it and empties the outbox in one transaction.
@@ -661,7 +661,7 @@ With sync on, a check-in first asks the server for the lease on the new session 
 |---|---|---|---|
 | Check in | Any | Asks for the lease. Granted: checks in. Refused: the check-in is refused, naming the habit and the device it runs on | Checks in. The first round that reaches the server asks for the lease. Refused then, the session stays open, and the handover settles it once the other device's session arrives |
 | Check out | The one that checked in | Checks out, pushes the close, releases the lease | Checks out; the next round pushes the close and releases |
-| Check out | Any other, including a new install holding a restored session | Builds its close as an entry and pushes it before writing anything. With no answer, it sends the same entry once more: if the first landed, the server returns its stored `seq`. Confirmed: commits the close here in one transaction with no outbox entry, moving the last known position, then releases. Still no answer: refused, as offline; should the push have landed after all, the next pull brings the close back and commits it here | **Decided: refused**, saying to connect to check out here, or to check out on the device that checked in |
+| Check out | Any other, including a new install holding a restored session | Builds its close as an entry and pushes it before writing anything. With no answer, it sends the same entry once more: if the first landed, the server returns its stored `seq`. Confirmed: commits the close here in one transaction with no outbox entry, moving the last known position, then releases. The close is committed through the session merge rule, not the open-row guard, so a close that arrived while the push waited is ranked against it, as every device ranks them. Still no answer: refused, as offline; should the push have landed after all, the next pull brings the close back and commits it here | **Decided: refused**, saying to connect to check out here, or to check out on the device that checked in |
 
 The lease expires at the session's own midnight, when the day boundary closes the session anyway.
 
@@ -684,7 +684,7 @@ flowchart TD
     UP -->|accepted| DONE(["sync_position written: sync is on"])
     UP -->|snapshot_stale| H
     H -->|yes| DL["Download the snapshot and the log after it; apply nothing"]
-    DL --> SE{"Does this record hold sessions?"}
+    DL --> SE{"Anything of its own to merge?"}
     SE -->|yes| PV["Merge preview"]
     SE -->|no| TX
     PV -->|confirmed| TX["One transaction: match habits, apply the rows, write the outbox entries, insert sync_position"]
@@ -693,7 +693,7 @@ flowchart TD
     TX -.->|"a crash before the commit"| DL
 ```
 
-Cancel is open at every step before `sync_position` is written, and leads where a declined preview does.
+"Anything of its own to merge" is no when this record holds no sessions, as on first run's join, or when the account's snapshot is this device's own with nothing after it in the log. Cancel is open at every step before `sync_position` is written, and leads where a declined preview does.
 
 - **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then one of two paths, by whether the account holds a record:
   - **The account holds none**: upload this record as a snapshot ([`api.md`](api.md#snapshots)) and insert `sync_position`: `last_applied_seq` and `last_known_seq` the seq the snapshot covers, `last_known_id` the `snapshot_id` this device minted for the upload. A crash between the accepted upload and the insert leaves the device not set up; it resumes, finds the account holding a record (its own snapshot), and joins it. If the upload is refused as stale (`snapshot_stale`), another device set the account up meanwhile: the device checks the account again and takes the other path.
@@ -770,7 +770,7 @@ The platform database can be restored to an earlier point in time ([`platform.md
 | Pushed an entry the restore lost, and had not pulled since | Its own entry, gone | `log_diverged` |
 | Uploaded the account's first snapshot, which the restore lost | That snapshot, gone | `log_diverged` |
 
-**The rejoin** is setup's path for an account that holds a record ([Setup](#setup)), without signing in and without the merge preview: download the snapshot and the log after it, sending no last known position; then **one transaction** applies the downloaded rows by the merge rules, writes outbox entries holding every session with its meta and every nudge with its events, and each habit the server lacks or holds with an earlier `updated_at` than this device's copy, rewrites `sync_position` from the download, and removes `lease_session_id`, so the next round asks again for the lease of a session open here. Entries already waiting in the outbox stay ahead of the new ones. When the account holds no record at all, the device uploads its record as a snapshot instead, as setup does; `snapshot_stale` then means another device rejoined first, and it takes the other path.
+**The rejoin** is setup's path for an account that holds a record ([Setup](#setup)), without signing in and without the merge preview: download the snapshot and the log after it, sending no last known position; then **one transaction** applies the downloaded rows by the merge rules, writes outbox entries holding every session with its meta and every nudge with its events, and each habit the server lacks or holds with an earlier `updated_at` than this device's copy, replaces `sync_position` whole from the download, even where that moves the last known position back, and removes `lease_session_id`, so the next round asks again for the lease of a session open here. Entries already waiting in the outbox stay ahead of the new ones. When the account holds no record at all, the device uploads its record as a snapshot instead, as setup does; `snapshot_stale` then means another device rejoined first, and it takes the other path.
 
 - **Nothing marks a rejoin in progress.** Until its transaction commits, every push and pull meets `log_diverged` again, so an interrupted rejoin starts over.
 - **Copies the server already holds are harmless**: the merge rules ignore duplicate sessions and nudges.
