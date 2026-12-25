@@ -25,6 +25,7 @@
   - [Restore check](#restore-check)
   - [Snapshots](#snapshots)
   - [Leases](#leases)
+  - [Deletion request](#deletion-request)
   - [Purchases](#purchases)
 - [6. Change sets](#6-change-sets)
   - [Check-out](#check-out)
@@ -298,7 +299,7 @@ The signed-in account: its entitlement, whether the account holds a record, and 
 | `entitlement` | `none`, or `lifetime` once the purchase is held. An enum, not a boolean, so a trial or a subscription can be added; values are frozen once shipped, and a new one comes with a new profile |
 | `has_record` | The account's log or snapshots hold anything. A setup resumed after the app was closed reads it to pick its next step without signing in again ([`app-data.md`](app-data.md#setup)) |
 | `latest_seq` | The log's newest position; 0 for an empty log |
-| `_embedded` `sync:deletion-request` | The pending deletion, when there is one ([below](#deletion-request)). Every device shows its `due_at` with Cancel; the account works as before until then |
+| `_embedded` `sync:deletion-request` | The pending deletion, when there is one ([Deletion request](#deletion-request)). Every device shows its `due_at` with Cancel; the account works as before until then |
 
 | Link | Present when |
 |---|---|
@@ -307,36 +308,6 @@ The signed-in account: its entitlement, whether the account holds a record, and 
 | `sync:latest-snapshot` | `entitlement` is not `none`, and a snapshot exists |
 | `sync:purchases` | `entitlement` is `none` |
 | `sync:deletion-request` | Always |
-
-#### Deletion request
-
-One per account, like the lease: the account's pending deletion. It needs no entitlement, since a signed-in account mid-setup can be deleted too. How the server carries it out is in [`platform.md`](platform.md#account-deletion).
-
-**Representation**, embedded in the account while pending:
-
-```json
-{ "requested_at": "2025-12-21T09:40:00.000Z", "due_at": "2025-12-28T09:40:00.000Z" }
-```
-
-**`PUT`** to `sync:deletion-request`: no body. **Reply:** `200`, the deletion request.
-
-**`DELETE`** to `sync:deletion-request`: no body. **Reply:** `204`.
-
-**Rules**
-
-- **Asked for in the app only after device unlock** ([`app-data.md`](app-data.md#leaving)); the server sees only the token.
-- **Seven days, then automatic.** `due_at` is seven days after `requested_at`; within the hour after it, the account is locked out and every device gets `signed_out`.
-- **Mail.** The account's address gets a receipt on a request, a notice on a cancellation, and a confirmation once the deletion is done.
-
-**Cases**
-
-| The request | The deletion the server holds | Result |
-|---|---|---|
-| `PUT` | None | Created, `due_at` seven days on |
-| `PUT` | One pending | The pending one, unchanged: `due_at` never moves later |
-| `DELETE` | One pending | Cancelled |
-| `DELETE` | None | `not_found`: the device re-reads the account |
-| Either | One started | Not reached: the account's tokens are revoked, so `signed_out` |
 
 ### Devices
 
@@ -594,6 +565,36 @@ One per account: the server's hold on the one open session across an account's d
 | A live one whose tag matches | Released |
 | None live, or one whose tag differs | `lease_changed`; the client treats its lease as released, since nothing of its own is held |
 | No `If-Match` | `bad_request` |
+
+### Deletion request
+
+One per account, like the lease: the account's pending deletion, from its request until the server carries it out seven days later or a device cancels it. It needs no entitlement, since a signed-in account mid-setup can be deleted too. How the server carries it out is in [`platform.md`](platform.md#account-deletion).
+
+**Representation**, embedded in the account while pending:
+
+```json
+{ "requested_at": "2025-12-21T09:40:00.000Z", "due_at": "2025-12-28T09:40:00.000Z" }
+```
+
+`due_at` is seven days after `requested_at`. Within the hour after it, the account is locked out and every device gets `signed_out`; once that has begun, nothing here is reachable, since the account's tokens are revoked. The account's address gets a receipt on a request, a notice on a cancellation, and a confirmation once the deletion is done.
+
+#### Request: `PUT` to `sync:deletion-request`
+
+**Request:** no body. The app sends it only after device unlock ([`app-data.md`](app-data.md#leaving)); the server sees only the token. **Reply:** `200`, the deletion request.
+
+| The deletion the server holds | Result |
+|---|---|
+| None | Created, `due_at` seven days on; the receipt mailed |
+| One pending | The pending one, unchanged: `due_at` never moves later |
+
+#### Cancel: `DELETE` to `sync:deletion-request`
+
+**Request:** no body; any device of the account may cancel, not only the one that asked. **Reply:** `204`.
+
+| The deletion the server holds | Result |
+|---|---|
+| One pending | Cancelled; the notice mailed |
+| None | `not_found`: the device re-reads the account |
 
 ### Purchases
 
