@@ -164,7 +164,7 @@ The whole surface a client codes against. "Entitled" marks a target that refuses
 | `sync:snapshot-due` | A push's reply, when one is due | POST | yes | The same target as `sync:snapshots`, linked to ask this device for one |
 | `sync:lease` | Account | PUT, DELETE | yes | The open session's hold across devices |
 | `sync:purchases` | Account, while not entitled | POST | — | Registers a store purchase |
-| `sync:deletion-request` | Account, until deletion is requested | POST | — | Asks for the account's deletion, carried out by hand within 30 days |
+| `sync:deletion-request` | Account | PUT, DELETE | — | The account's pending deletion: requested, or cancelled during its seven days |
 | `profile` | Root | — | — | Names the contract's version; never fetched |
 
 Each resource below gives, in this order: what it is, its representation, the links it carries and when, then each method with its request, reply, rules, and its cases as a table where the outcome depends on what the server holds. Every resource's representation (the root, the account, devices, a page of the log, a snapshot) also carries `self` and the `sync` CURIE; any other reply declares the CURIE only when it carries an extension relation, as a push's reply does. The examples leave the CURIE out after the root. The `href` values are the reference layout's ([§9](#9-reference-layout)), shown for readability only.
@@ -253,7 +253,8 @@ A device's credential. Created by exchanging a code, the way an OAuth token endp
 | The code is wrong, fewer than five wrong guesses so far | `bad_code`; the guess is counted |
 | The code is past ten minutes, consumed, replaced, or has had five wrong guesses | `code_expired` |
 | Right code, a new email | The account is created; the device recorded and enrolled; a token issued |
-| Right code, a known email | The device recorded and enrolled with that account; a token issued |
+| Right code, a known email | The device recorded and enrolled with that account; a token issued. A pending deletion stays pending, and shows in the embedded account |
+| Right code, an email whose account's deletion has started | A new, empty account: the deletion freed the address |
 | The install is enrolled with another account | That enrolment becomes `removed` and its tokens there are revoked, in the same transaction |
 | The install is already enrolled with this account | Re-enrolled (`enrolled_at` moves); a new token is issued |
 
@@ -277,7 +278,6 @@ The signed-in account: its entitlement, whether the account holds a record, and 
   "entitlement": "lifetime",
   "has_record": true,
   "latest_seq": 1843,
-  "deletion_requested_at": null,
   "created_at": "2025-12-17T19:33:20.000Z",
   "_links": {
     "self": { "href": "/accounts/019b2a7e-…" },
@@ -298,7 +298,7 @@ The signed-in account: its entitlement, whether the account holds a record, and 
 | `entitlement` | `none`, or `lifetime` once the purchase is held. An enum, not a boolean, so a trial or a subscription can be added; values are frozen once shipped, and a new one comes with a new profile |
 | `has_record` | The account's log or snapshots hold anything. A setup resumed after the app was closed reads it to pick its next step without signing in again ([`app-data.md`](app-data.md#setup)) |
 | `latest_seq` | The log's newest position; 0 for an empty log |
-| `deletion_requested_at` | When deletion was requested, or null. Every device shows it as "Deletion requested: completed within 30 days"; the account works as before until the deletion is carried out |
+| `_embedded` `sync:deletion-request` | The pending deletion, when there is one ([below](#deletion-request)). Every device shows its `due_at` with Cancel; the account works as before until then |
 
 | Link | Present when |
 |---|---|
@@ -306,18 +306,37 @@ The signed-in account: its entitlement, whether the account holds a record, and 
 | `sync:log`, `sync:snapshots`, `sync:lease` | `entitlement` is not `none` |
 | `sync:latest-snapshot` | `entitlement` is not `none`, and a snapshot exists |
 | `sync:purchases` | `entitlement` is `none` |
-| `sync:deletion-request` | `deletion_requested_at` is null |
+| `sync:deletion-request` | Always |
 
-**`POST`** to `sync:deletion-request`: no body.
+#### Deletion request
 
-**Reply:** `202`, the account, with `deletion_requested_at` set, and `Content-Location` its URI.
+One per account, like the lease: the account's pending deletion. It needs no entitlement, since a signed-in account mid-setup can be deleted too. How the server carries it out is in [`platform.md`](platform.md#account-deletion).
+
+**Representation**, embedded in the account while pending:
+
+```json
+{ "requested_at": "2025-12-21T09:40:00.000Z", "due_at": "2025-12-28T09:40:00.000Z" }
+```
+
+**`PUT`** to `sync:deletion-request`: no body. **Reply:** `200`, the deletion request.
+
+**`DELETE`** to `sync:deletion-request`: no body. **Reply:** `204`.
 
 **Rules**
 
-- **Accepted, not done.** The deletion is carried out by hand within 30 days of `deletion_requested_at`; until then the account works as before ([`platform.md`](platform.md#account-deletion)).
-- **Mail.** The account's address gets a receipt now, saying how to stop the deletion, and a confirmation once it is done.
-- **Sent again**, it answers the same and keeps the first time.
-- **No entitlement needed**: a signed-in account mid-setup can be deleted too.
+- **Asked for in the app only after device unlock** ([`app-data.md`](app-data.md#leaving)); the server sees only the token.
+- **Seven days, then automatic.** `due_at` is seven days after `requested_at`; within the hour after it, the account is locked out and every device gets `signed_out`.
+- **Mail.** The account's address gets a receipt on a request, a notice on a cancellation, and a confirmation once the deletion is done.
+
+**Cases**
+
+| The request | The deletion the server holds | Result |
+|---|---|---|
+| `PUT` | None | Created, `due_at` seven days on |
+| `PUT` | One pending | The pending one, unchanged: `due_at` never moves later |
+| `DELETE` | One pending | Cancelled |
+| `DELETE` | None | `not_found`: the device re-reads the account |
+| Either | One started | Not reached: the account's tokens are revoked, so `signed_out` |
 
 ### Devices
 
@@ -358,7 +377,7 @@ The account's enrolled installs. A removed device is left out.
 | The calling device | `bad_request`: no link offers it |
 | No device enrolled with the account | `not_found` |
 
-A device leaves an account by being removed from another of its devices, by uninstalling (the stale entry stays in the list, harmless, until removed), or with the account's deletion, requested through `sync:deletion-request` or a web form and carried out by hand ([`platform.md`](platform.md#account-deletion)).
+A device leaves an account by being removed from another of its devices, by uninstalling (the stale entry stays in the list, harmless, until removed), or with the account's deletion, requested through `sync:deletion-request` or the web page and carried out automatically seven days later ([`platform.md`](platform.md#account-deletion)).
 
 **`PUT`** to `sync:push-registration`:
 
@@ -747,4 +766,4 @@ No HAL client library is worth adopting: the one current Kotlin Multiplatform li
 
 - **Every path under `/accounts/{a}` checks `{a}` against the token's account**, and every `{device_id}` and `{snapshot_id}` against that account's own, answering `not_found` for any other, never `403`, so a request never learns that another account or device exists. The path carries the id so that each resource has one URI whoever asks, and so that the logs and the audit trail name the account in every line ([`platform.md`](platform.md#backups-and-restores)).
 - **`/tokens/current`** means the calling token: tokens have no id a client sees.
-- **The store notification endpoints** the platform serves to Play and Apple are not part of this contract: no client follows them ([`platform.md`](platform.md#purchases-and-entitlement)).
+- **The store notification endpoints** the platform serves to Play and Apple, and the web deletion page's, are not part of this contract: no client follows them ([`platform.md`](platform.md#purchases-and-entitlement)).
