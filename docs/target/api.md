@@ -17,7 +17,7 @@
 - [5. Resources](#5-resources)
   - [Relations](#relations)
   - [Root](#root)
-  - [Sign-in challenges](#sign-in-challenges)
+  - [Sign-in codes](#sign-in-codes)
   - [Tokens](#tokens)
   - [Account](#account)
   - [Devices](#devices)
@@ -69,7 +69,7 @@
 | Names | `snake_case`, exactly as the tables spell them, so a key is never renamed between the database and the wire. **Table and column names are frozen once shipped**, like enum values: a change set names them, so a rename would change the contract, and one is made only with a record schema version and the migrations' mapping ([Schema versions](#schema-versions)) |
 | Ids | Lowercase UUIDv7 strings ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)). A nudge has none: `habit_id`, `day` and `step` name it |
 | Instants | On the platform's own resources, [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) strings in UTC with milliseconds (`2025-12-21T09:40:00.123Z`). Inside a change set, the record's own format, epoch milliseconds ([`app-data.md`](app-data.md#types-and-formats)), since a change set is the record, not the API |
-| Authentication | `Authorization: Bearer <token>` ([RFC 6750](https://www.rfc-editor.org/rfc/rfc6750)) on every request but those to the root, sign-in challenges and tokens' creation |
+| Authentication | `Authorization: Bearer <token>` ([RFC 6750](https://www.rfc-editor.org/rfc/rfc6750)) on every request but those to the root, sign-in codes and tokens' creation |
 | Client | `User-Agent: SleevesUp-Android/2026122101` or `SleevesUp-iOS/2026122101`, the product token's version being the build ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#field.user-agent) §10.1.5), for `update_needed` and for the logs |
 | Activity | Every authenticated request stamps its device's `last_active_at`, at most once every five minutes |
 | Caching | Every authenticated response is `Cache-Control: private`, so no shared cache keeps it ([RFC 9111](https://www.rfc-editor.org/rfc/rfc9111#section-3.5) §3.5). The account carries an `ETag` and `no-cache`, so a client revalidates it cheaply; a snapshot never changes once stored and is `max-age=31536000, immutable` |
@@ -86,7 +86,7 @@ A refusal's body:
 ```json
 {
   "type": "https://nexusai.world/sleeves-up/sync/problems/log_diverged",
-  "title": "The server no longer holds this device's last known position",
+  "title": "The server no longer holds this device's anchor",
   "status": 409,
   "code": "log_diverged"
 }
@@ -101,13 +101,14 @@ A refusal's body:
 | `code_expired` | 400 | The code is past ten minutes, consumed, replaced by a newer one, or at five wrong guesses | Asks for a new code |
 | `signed_out` | 401 | The token is revoked or unknown, on any authenticated request. Carries `WWW-Authenticate: Bearer` | Forgets the account ([`app-data.md`](app-data.md#leaving)), keeps the local record, offers sign-in |
 | `update_needed` | 403 | The `User-Agent` build is older than the server's minimum | Pauses sync and asks the user to update |
-| `not_entitled` | 403 | The target needs the purchase, and the user holds none (a refund, say) | Pauses rounds and keeps the outbox; the Sync screen shows the purchase step, and the next entitled round resumes |
-| `purchase_invalid` | 403 | The store did not confirm the purchase, or it is tied to another user | Shows the purchase as not confirmed |
-| `not_found` | 404 | The target does not exist for this user: a device no longer enrolled, a snapshot whose payload was cleared | Re-reads the account and follows its links afresh |
-| `log_diverged` | 409 | The server no longer holds the device's last known position: it was restored from a backup ([Restore check](#restore-check)). Nothing was stored | Rejoins ([`app-data.md`](app-data.md#rejoining-after-a-server-restore)); its outbox is kept |
-| `snapshot_stale` | 409 | A snapshot whose `seq` is not newer than the latest; or a snapshot or push sent without a position to an account that already holds a record | At setup or a rejoin: another device set the account up meanwhile, so checks the account again. Otherwise drops the upload; the next due snapshot asks again |
+| `not_entitled` | 403 | The target needs the purchase, and the account holds none (a refund, say) | Pauses rounds and keeps the outbox; the Sync screen shows the purchase step, and the next entitled round resumes |
+| `purchase_invalid` | 403 | The store did not confirm the purchase, or it is tied to another account | Shows the purchase as not confirmed |
+| `not_found` | 404 | The target does not exist for this account: a device no longer enrolled, a snapshot whose change set was cleared | Re-reads the account and follows its links afresh |
+| `log_diverged` | 409 | The server no longer holds the device's anchor: it was restored from a backup ([Restore check](#restore-check)). Nothing was stored | Rejoins ([`app-data.md`](app-data.md#rejoining-after-a-server-restore)); its outbox is kept |
+| `snapshot_stale` | 409 | A snapshot whose `through_seq` is not newer than the latest | Drops the upload; the next due snapshot asks again |
+| `account_has_record` | 409 | A snapshot or push sent without an anchor, as only a first setup or a rejoin sends one, to an account that already holds a record | Another device set the account up meanwhile: checks the account again and joins it as a device with a record |
 | `lease_held` | 409 | Another device holds a live lease on another session. Adds `held`, the lease ([Leases](#leases)) | Refuses the check-in, naming the device in `held`, unless its own record shows that session closed: then takes the lease over |
-| `cursor_expired` | 410 | The read's position predates the retained log | Starts over from the snapshot, merging, never replacing its record |
+| `log_trimmed` | 410 | The read's position predates the retained log | Starts over from the snapshot, merging, never replacing its record |
 | `lease_changed` | 412 | The lease's entity tag no longer matches `If-Match`. Adds `held`, the live lease, or nothing when none is live | On a takeover, decides again from `held`; on a release, treats the lease as released |
 | `too_large` | 413 | The body is over its limit ([Limits](#4-limits)) | Splits and sends again |
 | `rate_limited` | 429 | Too many requests: codes per email or IP, or requests per token. Carries `Retry-After` | Holds its next request for the time `Retry-After` gives, a minute when it gives none. A 429 without a problem document reads as this one |
@@ -119,11 +120,11 @@ A request that could fail several ways gets the first refusal in this order, the
 1. `update_needed`: the `User-Agent` build is below the minimum.
 2. `signed_out`: on an authenticated request, the token.
 3. `rate_limited`.
-4. `not_found`: the target does not exist for this user.
+4. `not_found`: the target does not exist for this account.
 5. `not_entitled`: on a target that needs the purchase.
 6. `too_large`: the body's size, before it is parsed.
 7. `bad_request`: the body's and the URI's shape.
-8. `log_diverged`: the position, where the request carries one ([Restore check](#restore-check)).
+8. `log_diverged`: the anchor, where the request carries one ([Restore check](#restore-check)).
 9. The target's own rules, as its section gives them.
 
 A refusal stores nothing: every write a request makes commits in one transaction, after every check has passed. The one exception is a wrong sign-in code, whose guess is counted so the code dies at five.
@@ -134,8 +135,8 @@ A refusal stores nothing: every write a request makes commits in one transaction
 |---|---|
 | A push's body | 256 KiB after decompression; at most 500 entries |
 | A snapshot's body | 64 MiB after decompression; sent gzip-compressed. A session with its meta is about 430 bytes of JSON, so 64 MiB holds some 150,000 sessions, decades at 10 a day; JSON compresses roughly tenfold, so the upload is a few MiB on the wire. Redo this sum before changing the cap: sessions are never deleted, so a record only grows, and a record too big for one snapshot would stop compaction |
-| A page of the log | 500 entries, or 1 MiB of payloads; at least one entry when any follows `after` |
-| One entry's `payload` | 160 KiB; a larger change (a device's whole record at setup) is split across entries, or sent as a snapshot |
+| A page of the log | 500 entries, or 1 MiB of change sets; at least one entry when any follows `after` |
+| One entry's `change_set` | 160 KiB; a larger change (a device's whole record at setup) is split across entries, or sent as a snapshot |
 | Codes | 5 per email per hour, 20 per IP per hour; 5 wrong guesses per code; 10 minutes each |
 | Authenticated requests | 120 per token per minute |
 
@@ -143,15 +144,15 @@ A refusal stores nothing: every write a request makes commits in one transaction
 
 ### Relations
 
-The whole surface a client codes against. "Entitled" marks a target that refuses `not_entitled` without the purchase; its link is left out of the account until the user holds one.
+The whole surface a client codes against. "Entitled" marks a target that refuses `not_entitled` without the purchase; its link is left out of the account until the account holds one.
 
 | Relation | Found in | Methods | Entitled | The target |
 |---|---|---|---|---|
-| `sync:sign-in-challenges` | Root | POST | — | Emails a sign-in code |
-| `sync:tokens` | Root | POST | — | Exchanges a code for a token, creating the user and enrolling the device |
-| `sync:account` | Root (authenticated), a new token | GET | — | The signed-in user, and the links to everything else |
+| `sync:sign-in-codes` | Root | POST | — | Emails a sign-in code |
+| `sync:tokens` | Root | POST | — | Exchanges a code for a token, creating the account and enrolling the device |
+| `sync:account` | Root (authenticated), a new token | GET | — | The signed-in account, and the links to everything else |
 | `sync:current-token` | Account | DELETE | — | The calling token: revoked to abandon an unfinished setup |
-| `sync:devices` | Account | GET | — | The user's enrolled devices |
+| `sync:devices` | Account | GET | — | The account's enrolled devices |
 | `sync:current-device` | Account | GET | — | The calling device |
 | `sync:remove` | Each device but the current one | DELETE | — | Removes that device |
 | `sync:push-registration` | The current device, on iOS | PUT | — | Where to ping this iPhone |
@@ -178,7 +179,7 @@ The entry point, at `SYNC_BASE_URL`. Answers with or without a token.
     "self": { "href": "/" },
     "curies": [ { "name": "sync", "href": "https://nexusai.world/sleeves-up/sync/rels/{rel}", "templated": true } ],
     "profile": { "href": "https://nexusai.world/sleeves-up/sync/profiles/1" },
-    "sync:sign-in-challenges": { "href": "/sign-in-challenges" },
+    "sync:sign-in-codes": { "href": "/sign-in-codes" },
     "sync:tokens": { "href": "/tokens" },
     "sync:account": { "href": "/accounts/019b2a7e-…" }
   }
@@ -187,16 +188,16 @@ The entry point, at `SYNC_BASE_URL`. Answers with or without a token.
 
 | Link | Present when |
 |---|---|
-| `sync:sign-in-challenges`, `sync:tokens`, `profile` | Always |
+| `sync:sign-in-codes`, `sync:tokens`, `profile` | Always |
 | `sync:account` | The request carries a valid token |
 
 `Cache-Control: private, max-age=86400` with `Vary: Authorization`: the links rarely change, and a kept link survives a move anyway, but they differ with and without a token, so a copy cached before signing in is never reused after.
 
-### Sign-in challenges
+### Sign-in codes
 
 A 6-digit code emailed to an address, alive for ten minutes.
 
-**`POST`** to `sync:sign-in-challenges`:
+**`POST`** to `sync:sign-in-codes`:
 
 ```json
 { "email": "someone@example.com" }
@@ -233,14 +234,14 @@ A device's credential. Created by exchanging a code, the way an OAuth token endp
     "sync:account": { "href": "/accounts/019b2a7e-…" }
   },
   "_embedded": {
-    "sync:account": { "id": "019b2a7e-…", "entitled": true, "has_record": true, "latest_seq": 1842, "…": "as in Account" }
+    "sync:account": { "id": "019b2a7e-…", "entitlement": "lifetime", "has_record": true, "latest_seq": 1842, "…": "as in Account" }
   }
 }
 ```
 
 **Rules**
 
-- **One transaction**: consume the code, create the user on first use, record the device, enrol it, issue the token.
+- **One transaction**: consume the code, create the account on first use, record the device, enrol it, issue the token.
 - A device with a record of its own on an account that holds one applies the account's first and pushes after ([`app-data.md`](app-data.md#setup)).
 
 **Cases**
@@ -249,21 +250,21 @@ A device's credential. Created by exchanging a code, the way an OAuth token endp
 |---|---|
 | The code is wrong, fewer than five wrong guesses so far | `bad_code`; the guess is counted |
 | The code is past ten minutes, consumed, replaced, or has had five wrong guesses | `code_expired` |
-| Right code, a new email | The user is created; the device recorded and enrolled; a token issued |
-| Right code, a known email | The device recorded and enrolled with that user; a token issued |
-| The install is enrolled with another user | That enrolment becomes `removed` and its tokens there are revoked, in the same transaction |
-| The install is already enrolled with this user | Re-enrolled (`enrolled_at` moves); a new token is issued |
+| Right code, a new email | The account is created; the device recorded and enrolled; a token issued |
+| Right code, a known email | The device recorded and enrolled with that account; a token issued |
+| The install is enrolled with another account | That enrolment becomes `removed` and its tokens there are revoked, in the same transaction |
+| The install is already enrolled with this account | Re-enrolled (`enrolled_at` moves); a new token is issued |
 
 **`DELETE`** to `sync:current-token`: no body, `204`. Called only to abandon an unfinished setup: once set up, sync cannot be turned off.
 
 | The device holds | Result |
 |---|---|
-| Another valid token for the user | Only the calling token is revoked |
-| No other valid token for the user | The token is revoked, the enrolment becomes `removed`, the push token is dropped |
+| Another valid token for the account | Only the calling token is revoked |
+| No other valid token for the account | The token is revoked, the enrolment becomes `removed`, the push token is dropped |
 
 ### Account
 
-The signed-in user: whether they are entitled, whether the account holds a record, and the links to everything else. The resource every setup step, catch-up and Restore purchase starts from.
+The signed-in account: its entitlement, whether the account holds a record, and the links to everything else. The resource every setup step, catch-up and Restore purchase starts from.
 
 **`GET`** to `sync:account`, `200`:
 
@@ -271,7 +272,7 @@ The signed-in user: whether they are entitled, whether the account holds a recor
 {
   "id": "019b2a7e-…",
   "email": "someone@example.com",
-  "entitled": true,
+  "entitlement": "lifetime",
   "has_record": true,
   "latest_seq": 1843,
   "created_at": "2025-12-17T19:33:20.000Z",
@@ -280,9 +281,9 @@ The signed-in user: whether they are entitled, whether the account holds a recor
     "sync:current-token": { "href": "/tokens/current" },
     "sync:devices": { "href": "/accounts/019b2a7e-…/devices" },
     "sync:current-device": { "href": "/accounts/019b2a7e-…/devices/019bf1d2-…" },
-    "sync:log": { "href": "/accounts/019b2a7e-…/log{?after,known_seq,known_id,limit}", "templated": true },
+    "sync:log": { "href": "/accounts/019b2a7e-…/log{?after,anchor_seq,anchor_id,limit}", "templated": true },
     "sync:latest-snapshot": { "href": "/accounts/019b2a7e-…/snapshots/019bd3a1-…" },
-    "sync:snapshots": { "href": "/accounts/019b2a7e-…/snapshots{?known_seq,known_id}", "templated": true },
+    "sync:snapshots": { "href": "/accounts/019b2a7e-…/snapshots{?anchor_seq,anchor_id}", "templated": true },
     "sync:lease": { "href": "/accounts/019b2a7e-…/lease" }
   }
 }
@@ -290,20 +291,20 @@ The signed-in user: whether they are entitled, whether the account holds a recor
 
 | Field | Meaning |
 |---|---|
-| `entitled` | The user holds the purchase |
+| `entitlement` | `none`, or `lifetime` once the purchase is held. An enum, not a boolean, so a trial or a subscription can be added; values are frozen once shipped, and a new one comes with a new profile |
 | `has_record` | The account's log or snapshots hold anything. A setup resumed after the app was closed reads it to pick its next step without signing in again ([`app-data.md`](app-data.md#setup)) |
 | `latest_seq` | The log's newest position; 0 for an empty log |
 
 | Link | Present when |
 |---|---|
 | `sync:current-token`, `sync:devices`, `sync:current-device` | Always |
-| `sync:log`, `sync:snapshots`, `sync:lease` | The user is entitled |
-| `sync:latest-snapshot` | The user is entitled, and a snapshot exists |
-| `sync:purchases` | The user is not entitled |
+| `sync:log`, `sync:snapshots`, `sync:lease` | `entitlement` is not `none` |
+| `sync:latest-snapshot` | `entitlement` is not `none`, and a snapshot exists |
+| `sync:purchases` | `entitlement` is `none` |
 
 ### Devices
 
-The user's enrolled installs. A removed device is left out.
+The account's enrolled installs. A removed device is left out.
 
 **`GET`** to `sync:devices`, `200`:
 
@@ -336,16 +337,16 @@ The user's enrolled installs. A removed device is left out.
 
 | The target | Result |
 |---|---|
-| Another device enrolled with the user | Its enrolment becomes `removed`, its tokens are revoked, its push token is dropped; its next request gets `signed_out` |
+| Another device enrolled with the account | Its enrolment becomes `removed`, its tokens are revoked, its push token is dropped; its next request gets `signed_out` |
 | The calling device | `bad_request`: no link offers it |
-| No device enrolled with the user | `not_found` |
+| No device enrolled with the account | `not_found` |
 
 A device leaves an account by being removed from another of its devices, by uninstalling (the stale entry stays in the list, harmless, until removed), or with the account's deletion ([`platform.md`](platform.md#open-for-review), question 2).
 
 **`PUT`** to `sync:push-registration`:
 
 ```json
-{ "platform": "apns", "token": "a1b2c3…" }
+{ "service": "apns", "token": "a1b2c3…" }
 ```
 
 **Reply:** `204`. It replaces the device's earlier registration; a repeat with the same token changes nothing. An iPhone sends it when setup completes, whenever iOS hands it a new token, and at each launch, which also restores a registration a server restore lost.
@@ -356,15 +357,15 @@ The account's ordered entries. Each entry is one local transaction of one device
 
 #### Push: `POST` to `sync:log`
 
-The template's variables: `known_seq` and `known_id`, the device's last known position ([Restore check](#restore-check)).
+The template's variables: `anchor_seq` and `anchor_id`, the device's anchor ([Restore check](#restore-check)).
 
 **Request**
 
 ```json
 {
   "entries": [
-    { "entry_id": "019bf1e0-…", "schema_version": 3,
-      "payload": "{\"sessions\":[{…}],\"session_meta\":[{…}]}" }
+    { "entry_id": "019bf1e0-…", "record_schema_version": 3,
+      "change_set": "{\"sessions\":[{…}],\"session_meta\":[{…}]}" }
   ]
 }
 ```
@@ -376,33 +377,33 @@ The template's variables: `known_seq` and `known_id`, the device's last known po
   "entries": [ { "entry_id": "019bf1e0-…", "seq": 1843 } ],
   "latest_seq": 1843,
   "_links": {
-    "sync:snapshot-due": { "href": "/accounts/019b2a7e-…/snapshots{?known_seq,known_id}", "templated": true }
+    "sync:snapshot-due": { "href": "/accounts/019b2a7e-…/snapshots{?anchor_seq,anchor_id}", "templated": true }
   }
 }
 ```
 
 **Rules**
 
-- **One entry is one local transaction**, and its `payload` is a string holding that transaction's change set ([Change sets](#6-change-sets)). The server stores it as sent and never parses it, so it learns neither which tables nor which rows an entry touches.
-- **The position** is the newest the device knows the server holds, and the id of what holds it: an entry's `entry_id`, or, at a position only a snapshot covers, the snapshot's `snapshot_id`. It is left out only by the first push of setup's fallback, when a snapshot of the whole record was refused as `too_large` and the account holds no record yet ([`app-data.md`](app-data.md#setup)); every later push carries the last entry already confirmed.
+- **One entry is one local transaction**, and its `change_set` is a string holding that transaction's change set ([Change sets](#6-change-sets)). The server stores it as sent and never parses it, so it learns neither which tables nor which rows an entry touches.
+- **The anchor** is the newest position the device knows the server holds, and the id of what holds it: an entry's `entry_id`, or, at a position only a snapshot covers, the snapshot's `snapshot_id`. It is left out only by the first push of setup's fallback, when a snapshot of the whole record was refused as `too_large` and the account holds no record yet ([`app-data.md`](app-data.md#setup)); every later push carries the last entry already confirmed.
 - **Order.** A device sends its outbox oldest first, and entries get consecutive `seq` numbers in the order sent.
 - **`sync:snapshot-due`** is present when the log has grown by more than 1,000 entries or 1 MiB since the latest snapshot, and asks this device to upload one after its next read ([Snapshots](#snapshots)).
-- After the commit, the server pings the user's other iPhones ([Pings](#7-pings)).
+- After the commit, the server pings the account's other iPhones ([Pings](#7-pings)).
 
 **Cases**
 
 | The push | Result |
 |---|---|
-| The position fails the restore check | `log_diverged`; nothing stored |
-| No position, and the account already holds a record | `snapshot_stale`; nothing stored. Another device set the account up meanwhile |
+| The anchor fails the restore check | `log_diverged`; nothing stored |
+| No anchor, and the account already holds a record | `account_has_record`; nothing stored. Another device set the account up meanwhile |
 | Over 256 KiB or 500 entries | `too_large`; nothing stored |
-| An `entry_id` not yet stored for the user | Stored, with the next `seq` |
+| An `entry_id` not yet stored for the account | Stored, with the next `seq` |
 | An `entry_id` already stored | Its stored `seq` returned; nothing written. A push whose answer was lost is simply sent again |
 | Some of each | Each as above, in one transaction; the new ones take consecutive `seq` numbers in the order sent |
 
 #### Read: `GET` to `sync:log`
 
-The template's variables: `after`, the last position the device applied; `known_seq` and `known_id`, its last known position; `limit`, a page size up to 500 (the default).
+The template's variables: `after`, the last position the device applied; `anchor_seq` and `anchor_id`, its anchor; `limit`, a page size up to 500 (the default).
 
 **Reply:** `200`, entries after `after`, oldest first:
 
@@ -411,12 +412,12 @@ The template's variables: `after`, the last position the device applied; `known_
   "latest_seq": 1843,
   "_links": {
     "self": { "href": "/accounts/019b2a7e-…/log?after=1842" },
-    "next": { "href": "/accounts/019b2a7e-…/log?after=1843{&known_seq,known_id}", "templated": true }
+    "next": { "href": "/accounts/019b2a7e-…/log?after=1843{&anchor_seq,anchor_id}", "templated": true }
   },
   "_embedded": {
     "sync:entries": [
       { "seq": 1843, "entry_id": "019bf1e0-…", "device_id": "019bf1d2-…",
-        "schema_version": 3, "payload": "{…}", "created_at": "2025-12-21T09:40:00.123Z" }
+        "record_schema_version": 3, "change_set": "{…}", "created_at": "2025-12-21T09:40:00.123Z" }
     ]
   }
 }
@@ -424,31 +425,31 @@ The template's variables: `after`, the last position the device applied; `known_
 
 **Rules**
 
-- **A page** holds up to `limit` entries and stops before passing 1 MiB of payloads, always holding at least one entry when any follows `after`.
+- **A page** holds up to `limit` entries and stops before passing 1 MiB of change sets, always holding at least one entry when any follows `after`.
 - **`next`** is present when the page stopped short of `latest_seq`. It is a template, so the device fills in the position it holds after applying this page, never the one it held before.
-- **An entry never spans two pages**, so a device that applies each page in one transaction, moving its `last_applied_seq` with it, never splits a transaction.
-- **The position is left out** only by the download of setup and of a rejoin, which hold none yet.
+- **An entry never spans two pages**, so a device that applies each page in one transaction, moving its `applied_seq` with it, never splits a transaction.
+- **The anchor is left out** only by the download of setup and of a rejoin, which hold none yet.
 
 **Cases**
 
 | The read | Result |
 |---|---|
-| The position fails the restore check | `log_diverged` |
-| An entry after `after` has had its payload cleared | `cursor_expired`: the position predates the retained log |
+| The anchor fails the restore check | `log_diverged` |
+| An entry after `after` has had its change set cleared | `log_trimmed`: the position predates the retained log |
 | `after` is at or past `latest_seq` | No entries, no `next` |
 | Otherwise | The next page |
 
 ### Restore check
 
-A server restored from a backup has lost the entries after its restore point, and hands their `seq` numbers to new entries. A position alone cannot show that; a position and the id a device minted for it can, since no id is reused. So the server keeps every entry's `seq` and `entry_id`, and every snapshot's `seq` and `snapshot_id`, after their payloads are cleared ([`platform.md`](platform.md#retention)), and checks the position (`known_seq`, `known_id`) a push, a read or a snapshot upload carries in its URI.
+A server restored from a backup has lost the entries after its restore point, and hands their `seq` numbers to new entries. A position alone cannot show that; a position and the id a device minted for it can, since no id is reused. So the server keeps every entry's `seq` and `entry_id`, and every snapshot's `through_seq` and `snapshot_id`, after their change sets are cleared ([`platform.md`](platform.md#retention)), and checks the anchor (`anchor_seq`, `anchor_id`) a push, a read or a snapshot upload carries in its URI: the newest position the device knows the server holds, with the id of the entry or snapshot that holds it.
 
-| At `known_seq` the server holds | Answer |
+| At `anchor_seq` the server holds | Answer |
 |---|---|
-| An entry whose `entry_id` is `known_id` | Passes |
-| A snapshot whose `snapshot_id` is `known_id` | Passes |
+| An entry whose `entry_id` is `anchor_id` | Passes |
+| A snapshot whose `snapshot_id` is `anchor_id`, at its `through_seq` | Passes |
 | An entry or a snapshot with another id | `log_diverged` |
-| Nothing, or `known_seq` is past `latest_seq` | `log_diverged` |
-| No position (a download at setup or a rejoin; an upload, or the first push of setup's fallback, to an account with no record) | Not checked; an upload or push without one to an account that holds a record is `snapshot_stale` |
+| Nothing, or `anchor_seq` is past `latest_seq` | `log_diverged` |
+| No anchor (a download at setup or a rejoin; an upload, or the first push of setup's fallback, to an account with no record) | Not checked; an upload or push without one to an account that holds a record is `account_has_record` |
 
 ### Snapshots
 
@@ -461,10 +462,10 @@ A device-built copy of the whole record as of a log position, so a joining devic
 ```json
 {
   "snapshot_id": "019bd3a1-…",
-  "seq": 1500,
+  "through_seq": 1500,
   "device_id": "019ba0b4-…",
-  "schema_version": 3,
-  "payload": "{…}",
+  "record_schema_version": 3,
+  "change_set": "{…}",
   "created_at": "2025-12-20T03:06:40.000Z",
   "_links": { "self": { "href": "/accounts/019b2a7e-…/snapshots/019bd3a1-…" } }
 }
@@ -476,42 +477,42 @@ A device-built copy of the whole record as of a log position, so a joining devic
 |---|---|
 | No snapshot yet | No `sync:latest-snapshot` link: the device reads the log from 0 |
 | A snapshot | The account links the latest one |
-| A kept link to a snapshot whose payload has since been cleared | `not_found`: the device re-reads the account. The two latest keep their payloads ([`platform.md`](platform.md#retention)), so this needs two newer uploads in between |
+| A kept link to a snapshot whose change set has since been cleared | `not_found`: the device re-reads the account. The two latest keep their change sets ([`platform.md`](platform.md#retention)), so this needs two newer uploads in between |
 
 #### Upload: `POST` to `sync:snapshots` or `sync:snapshot-due`
 
-The template's variables: `known_seq` and `known_id`, as on a push.
+The template's variables: `anchor_seq` and `anchor_id`, as on a push.
 
 **Request**, gzip-compressed:
 
 ```json
-{ "snapshot_id": "019bf1e2-…", "seq": 1843, "schema_version": 3, "payload": "{…}" }
+{ "snapshot_id": "019bf1e2-…", "through_seq": 1843, "record_schema_version": 3, "change_set": "{…}" }
 ```
 
 **Reply:** `201`, with `Location` the new snapshot, no body.
 
 **Rules**
 
-- **`seq`** is the log position the snapshot covers through: the uploading device's `last_applied_seq`, with its outbox empty, so the snapshot holds exactly the log up to `seq`.
-- **`snapshot_id`** is a UUIDv7 the uploading device mints; a device that set the account up with this upload keeps it as its last known id.
-- **The position** is checked as on a push, so a device that has not yet seen a restore cannot label a snapshot with a `seq` that now names other entries. It is left out only by an upload to an account with no record, at setup or a rejoin, which holds no position yet.
+- **`through_seq`** is the log position the snapshot covers through: the uploading device's `applied_seq`, with its outbox empty, so the snapshot holds exactly the log up to it.
+- **`snapshot_id`** is a UUIDv7 the uploading device mints; a device that set the account up with this upload keeps it as its `anchor_id`.
+- **The anchor** is checked as on a push, so a device that has not yet seen a restore cannot label a snapshot with a `through_seq` that now names other entries. It is left out only by an upload to an account with no record, at setup or a rejoin, which holds no anchor yet.
 - **A device's first setup** on an account with no record uploads its whole record this way instead of pushing every row.
 
 **Cases**
 
 | The upload | Result |
 |---|---|
-| The position fails the restore check | `log_diverged` |
+| The anchor fails the restore check | `log_diverged` |
 | Over 64 MiB after decompression | `too_large` |
-| `snapshot_id` already stored for the user | `201` with the stored snapshot's `Location`; nothing written. An upload whose answer was lost is simply sent again |
-| `seq` is not newer than the latest snapshot | `snapshot_stale`. At setup, another device set the account up meanwhile: the device checks the account again and joins it as a device with a record |
-| No position, and the account holds a record | `snapshot_stale`, as above |
-| `seq` is beyond `latest_seq` | `bad_request`, a client bug |
-| Otherwise | Stored. The two latest snapshots keep their payloads ([`platform.md`](platform.md#retention)) |
+| `snapshot_id` already stored for the account | `201` with the stored snapshot's `Location`; nothing written. An upload whose answer was lost is simply sent again |
+| `through_seq` is not newer than the latest snapshot | `snapshot_stale` |
+| No anchor, and the account holds a record | `account_has_record`: at setup or a rejoin, another device set the account up meanwhile |
+| `through_seq` is beyond `latest_seq` | `bad_request`, a client bug |
+| Otherwise | Stored. The two latest snapshots keep their change sets ([`platform.md`](platform.md#retention)) |
 
 ### Leases
 
-One per account: the server's hold on the one open session across a user's devices. Its entity tag is the session id it names, quoted (`"019bf1df-…"`).
+One per account: the server's hold on the one open session across an account's devices. Its entity tag is the session id it names, quoted (`"019bf1df-…"`).
 
 **Representation**
 
@@ -560,7 +561,7 @@ One per account: the server's hold on the one open session across a user's devic
 
 ### Purchases
 
-A store purchase to verify. Its link is present only while the user is not entitled. A new purchase and Restore purchase both send the store's proof here; Restore purchase reads the account first, and sends the proof only when `entitled` is false, as after a server restore that lost the purchase. The rest is designed with purchases.
+A store purchase to verify. Its link is present only while the account's `entitlement` is `none`. A new purchase and Restore purchase both send the store's proof here; Restore purchase reads the account first, and sends the proof only when `entitlement` is `none`, as after a server restore that lost the purchase. The rest is designed with purchases.
 
 **`POST`** to `sync:purchases`:
 
@@ -568,26 +569,26 @@ A store purchase to verify. Its link is present only while the user is not entit
 { "store": "play", "product_id": "…", "proof": "…" }
 ```
 
-**Reply:** `200`, the account, now entitled, with `Content-Location` its URI.
+**Reply:** `200`, the account, now with an `entitlement`, with `Content-Location` its URI.
 
 **Rules**
 
 - `store` is `play` or `app_store`.
-- The server verifies `proof` with the store, and checks it is tied to this user: Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals the account's `id`.
+- The server verifies `proof` with the store, and checks it is tied to this account: Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals the account's `id`.
 
 **Cases**
 
 | The proof | Result |
 |---|---|
 | Not confirmed by the store, or refunded | `purchase_invalid` |
-| Tied to another user | `purchase_invalid` |
-| Confirmed, tied to this user, not yet registered | Registered; the account answered, entitled |
-| Confirmed, tied to this user, already registered | The account answered, entitled; nothing new written |
-| Confirmed, tied to this user, its registration lost to a server restore | Registered again; the account answered, entitled |
+| Tied to another account | `purchase_invalid` |
+| Confirmed, tied to this account, not yet registered | Registered; the account answered, entitled |
+| Confirmed, tied to this account, already registered | The account answered, entitled; nothing new written |
+| Confirmed, tied to this account, its registration lost to a server restore | Registered again; the account answered, entitled |
 
 ## 6. Change sets
 
-What a `payload` string holds: one local transaction's change set. It is an object keyed by table name, each key holding the full rows that transaction wrote to that table; a table it did not touch is left out. Row keys are the record's column names, unchanged ([`app-data.md`](app-data.md#4-the-record-schema)), and a column that is null is sent as `null`, never left out. Rows are whole, never diffs. Every value has the type and format its column gives ([`app-data.md`](app-data.md#types-and-formats)); a device refuses to write a change set that breaks one, and stops at a pulled entry that does, never skipping it, as for a newer schema version ([Schema versions](#schema-versions)). The server never reads these.
+What a `change_set` string holds: one local transaction's change set. It is an object keyed by table name, each key holding the full rows that transaction wrote to that table; a table it did not touch is left out. Row keys are the record's column names, unchanged ([`app-data.md`](app-data.md#4-the-record-schema)), and a column that is null is sent as `null`, never left out. Rows are whole, never diffs. Every value has the type and format its column gives ([`app-data.md`](app-data.md#types-and-formats)); a device refuses to write a change set that breaks one, and stops at a pulled entry that does, never skipping it, as for a newer schema version ([Schema versions](#schema-versions)). The server never reads these.
 
 A device applies a change set in one transaction, each row by its table's merge rule ([`app-data.md`](app-data.md#merge-rules-per-table)). The foreign keys are deferred, so the order of tables and rows inside it does not matter to them. The one-open-session trigger is not deferred, so the apply orders its own writes, closes before inserts ([`app-data.md`](app-data.md#merge-rules-per-table)).
 
@@ -600,8 +601,8 @@ A device applies a change set in one transaction, each row by its table's merge 
       "started_at": 1766303000000, "ended_at": 1766306600000, "time_zone": "Asia/Dubai" }
   ],
   "session_meta": [
-    { "session_id": "019bf1df-…", "start_channel": "widget", "start_device_id": "019bf1d2-…",
-      "end_reason": "checked_out", "end_channel": "timer_notification", "end_device_id": "019ba0b4-…" }
+    { "session_id": "019bf1df-…", "start_source": "widget", "start_device_id": "019bf1d2-…",
+      "end_reason": "checked_out", "end_source": "timer_notification", "end_device_id": "019ba0b4-…" }
   ]
 }
 ```
@@ -627,7 +628,7 @@ Every transaction that writes a session writes its meta, so the two always arriv
   "nudges": [ { "habit_id": "019bc4…", "day": "2025-12-21", "step": 0, "due_at": 1766300400000 } ],
   "nudge_events": [
     { "id": "019bf209-…", "habit_id": "019bc4…", "day": "2025-12-21", "step": 0,
-      "type": "shown", "device_id": "019bf1d2-…",
+      "kind": "shown", "device_id": "019bf1d2-…",
       "title_key": "not_checked_in_title_3", "body_key": "not_checked_in_body_7", "occurred_at": 1766300401000 }
   ]
 }
@@ -637,7 +638,7 @@ Every transaction that writes a session writes its meta, so the two always arriv
 {
   "nudge_events": [
     { "id": "019bf20a-…", "habit_id": "019bc4…", "day": "2025-12-21", "step": 0,
-      "type": "snoozed", "device_id": "019bf1d2-…",
+      "kind": "snoozed", "device_id": "019bf1d2-…",
       "title_key": null, "body_key": null, "occurred_at": 1766300460000 }
   ]
 }
@@ -647,7 +648,7 @@ Every transaction that writes a session writes its meta, so the two always arriv
 
 ### Snapshot
 
-A snapshot's `payload` is the same shape: one change set holding every row of the record. Its schema version travels beside the payload, as an entry's does, never inside it.
+A snapshot's `change_set` is the same shape: one change set holding every row of the record. Its schema version travels beside the change set, as an entry's does, never inside it.
 
 ```json
 {
@@ -665,9 +666,9 @@ Every entry and snapshot carries the writer's record schema version. A device ap
 
 ## 7. Pings
 
-After a push commits, the server pings each of the user's other enrolled devices that has an APNs token. The ping carries nothing; the device pulls as on any round.
+After a push commits, the server pings each of the account's other enrolled devices that has an APNs token. The ping carries nothing; the device pulls as on any round.
 
-- An HTTP/2 request to Apple with the APNs auth key: `apns-push-type: background`, `apns-priority: 5`, `apns-topic: com.nexusai.sleevesup`, body `{"aps":{"content-available":1}}`, and one `apns-collapse-id` per user so pings Apple has not delivered collapse into one.
+- An HTTP/2 request to Apple with the APNs auth key: `apns-push-type: background`, `apns-priority: 5`, `apns-topic: com.nexusai.sleevesup`, body `{"aps":{"content-available":1}}`, and one `apns-collapse-id` per account so pings Apple has not delivered collapse into one.
 - Sent to production; on `BadDeviceToken`, once to the sandbox, and the token's environment is remembered. A token both refuse, or one Apple answers `410 Unregistered`, is dropped.
 - Best effort: iOS rations background pushes. Nothing depends on a ping arriving; the device syncs when opened.
 - Android is never pinged. It syncs before each habit reminder decides whether to ring, and on its hourly reminder pass.
@@ -691,23 +692,23 @@ No HAL client library is worth adopting: the one current Kotlin Multiplatform li
 
 ## 9. Reference layout
 
-**Informative.** The paths the reference server serves, for the people building it. No client depends on them: each reaches a client only as a link, so the server may change any of them, answering the old path with `308 Permanent Redirect` ([Links and relations](#links-and-relations)). Paths are relative to the root; `{a}` is the account's `id`, the user's id.
+**Informative.** The paths the reference server serves, for the people building it. No client depends on them: each reaches a client only as a link, so the server may change any of them, answering the old path with `308 Permanent Redirect` ([Links and relations](#links-and-relations)). Paths are relative to the root; `{a}` is the account's `id`.
 
 | Relation | Reference path |
 |---|---|
 | (root) | `/` |
-| `sync:sign-in-challenges` | `/sign-in-challenges` |
+| `sync:sign-in-codes` | `/sign-in-codes` |
 | `sync:tokens` | `/tokens` |
 | `sync:current-token` | `/tokens/current` |
 | `sync:account` | `/accounts/{a}` |
 | `sync:devices` | `/accounts/{a}/devices` |
 | `sync:current-device`, `sync:remove` | `/accounts/{a}/devices/{device_id}` |
 | `sync:push-registration` | `/accounts/{a}/devices/{device_id}/push-registration` |
-| `sync:log`, `next` | `/accounts/{a}/log{?after,known_seq,known_id,limit}` |
-| `sync:snapshots`, `sync:snapshot-due` | `/accounts/{a}/snapshots{?known_seq,known_id}` |
+| `sync:log`, `next` | `/accounts/{a}/log{?after,anchor_seq,anchor_id,limit}` |
+| `sync:snapshots`, `sync:snapshot-due` | `/accounts/{a}/snapshots{?anchor_seq,anchor_id}` |
 | `sync:latest-snapshot` | `/accounts/{a}/snapshots/{snapshot_id}` |
 | `sync:lease` | `/accounts/{a}/lease` |
 | `sync:purchases` | `/accounts/{a}/purchases` |
 
-- **Every path under `/accounts/{a}` checks `{a}` against the token's user**, and every `{device_id}` and `{snapshot_id}` against that user's own, answering `not_found` for any other, never `403`, so a request never learns that another account or device exists. The path carries the id so that each resource has one URI whoever asks, and so that the logs and the audit trail name the account in every line ([`platform.md`](platform.md#7-operations)).
+- **Every path under `/accounts/{a}` checks `{a}` against the token's account**, and every `{device_id}` and `{snapshot_id}` against that account's own, answering `not_found` for any other, never `403`, so a request never learns that another account or device exists. The path carries the id so that each resource has one URI whoever asks, and so that the logs and the audit trail name the account in every line ([`platform.md`](platform.md#7-operations)).
 - **`/tokens/current`** means the calling token: tokens have no id a client sees.
