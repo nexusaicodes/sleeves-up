@@ -274,7 +274,7 @@ A code is live while unconsumed, unexpired and under five wrong guesses. A sign-
 |---|---|---|---|
 | `id` | uuid | no | Primary key. Never shown to a client: the API names the calling token `sync:current-token` ([`api.md`](api.md#tokens)). |
 | `account_id`, `device_id` | uuid | no | Whose token, signed in where. |
-| `token_hash` | text | no | Unique. SHA-256 of the token, which is 256 random bits; the token itself is shown once, in the reply that creates it (`POST sync:tokens`). |
+| `token_hash` | text | no | Unique. SHA-256 of the token, which is 256 random bits sent as 43 base64url characters (the API allows up to 64, room to change); the token itself is shown once, in the reply that creates it (`POST sync:tokens`). |
 | `created_at` | timestamptz | no | — |
 | `revoked_at` | timestamptz | yes | Null while valid. A revoked or unknown token gets `signed_out` on any request. |
 

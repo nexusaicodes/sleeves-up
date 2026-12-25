@@ -14,6 +14,8 @@
   - [Codes](#codes)
   - [Order of checks](#order-of-checks)
 - [4. Limits](#4-limits)
+  - [Sizes and rates](#sizes-and-rates)
+  - [Fields](#fields)
 - [5. Resources](#5-resources)
   - [Relations](#relations)
   - [Root](#root)
@@ -133,6 +135,8 @@ A refusal stores nothing: every write a request makes commits in one transaction
 
 ## 4. Limits
 
+### Sizes and rates
+
 | Limit | Value |
 |---|---|
 | A push's body | 256 KiB after decompression; at most 500 entries |
@@ -141,6 +145,46 @@ A refusal stores nothing: every write a request makes commits in one transaction
 | One entry's `change_set` | 160 KiB; a larger change (a device's whole record at setup) is split across entries, or sent as a snapshot |
 | Codes | 5 per email per hour and 10 per day, 20 per IP per hour; 5 wrong guesses per code; 10 minutes each ([`platform.md`](platform.md#sign_in_codes) gives the reasoning) |
 | Authenticated requests | 120 per token per minute |
+
+### Fields
+
+What the server accepts in each field a client sends. A value outside its rule is `bad_request`, checked before the target's own rules ([Order of checks](#order-of-checks)), so the cases tables never meet a malformed value. The apps check the same rules before sending, so a user sees the problem as they type rather than as a refusal.
+
+**General rules.**
+
+- **Strings** are UTF-8, and hold no control characters (U+0000 to U+001F, U+007F). Lengths count Unicode code points.
+- **Unknown members.** The server ignores a request member this page does not list, and a client ignores a response member it does not know, so the server can add a field within a profile without breaking a shipped build. Removing or changing a field takes a new profile ([Links and relations](#links-and-relations)).
+- **Ids** are lowercase UUIDv7 strings, 36 characters, the version and variant checked.
+- **Instants** are RFC 3339 strings in UTC with milliseconds, as the server sends them.
+- **Integers** in a URI or a body are decimal, with no sign, no leading zero and no fraction.
+
+| Where | Field | Rule |
+|---|---|---|
+| Every request | `User-Agent` | `SleevesUp-Android/<build>` or `SleevesUp-iOS/<build>`, the build being 8 or 10 digits (`YYYYMMDD` or `YYYYMMDDNN`). One the server cannot read is treated as below the minimum: `update_needed` |
+| Authenticated requests | The bearer token | Opaque to the client: a string of at most 64 characters from the base64url alphabet, sent as given. Anything else reads as an unknown token: `signed_out` |
+| `sync:sign-in-codes`, `sync:tokens` | `email` | 3 to 254 characters, with no whitespace and exactly one `@` that has characters on both sides. Nothing more is checked: the code mailed to it is the real test. Compared case-insensitively, stored as sent |
+| `sync:tokens` | `code` | Exactly six ASCII digits |
+| `sync:tokens` | `device.id` | An id |
+| `sync:tokens` | `device.platform` | `android` or `ios` |
+| `sync:tokens` | `device.model` | 1 to 100 characters |
+| `sync:push-registration` | `service` | `apns` |
+| `sync:push-registration` | `token` | Lowercase hexadecimal, an even number of digits, 64 to 200. APNs tokens are 64 digits today, but Apple does not promise their length |
+| `sync:log` (push) | `entries` | 1 to 500 items |
+| `sync:log` (push) | `entry_id` | An id |
+| `sync:log` (push), `sync:snapshots` | `record_schema_version` | An integer from 1 to 2,147,483,647 |
+| `sync:log` (push), `sync:snapshots` | `change_set` | A string, its size bounded by [Sizes and rates](#sizes-and-rates); never parsed |
+| `sync:log` (pull) | `after` | An integer, 0 or more |
+| `sync:log` (pull) | `limit` | An integer from 1 to 500 |
+| `sync:log`, `sync:snapshots` | `anchor_seq`, `anchor_id` | An integer, 0 or more (a first snapshot of an empty log covers position 0), and an id; both or neither |
+| `sync:snapshots` | `snapshot_id` | An id |
+| `sync:snapshots` | `through_seq` | An integer, 0 or more |
+| `sync:lease` (take) | `session_id` | An id |
+| `sync:lease` (take) | `expires_at` | An instant no more than 48 hours after the server's clock, since a session's midnight is at most a day and its zone's offset away. One already past is stored, and is simply not live |
+| `sync:lease` (take, release) | `If-Match` | One quoted id, as the lease's `ETag` gives it |
+| `sync:purchases` | `store` | `play` or `app_store` |
+| `sync:purchases` | `product_id` | 1 to 100 characters. Another product than `sync_lifetime` is well-formed, and answered `purchase_invalid` |
+| `sync:purchases` | `proof` | 1 to 16,384 characters: a Play purchase token, or an App Store signed transaction |
+| `sync:deletion-request`, `sync:current-token`, `sync:remove` | The body | None; one sent is ignored |
 
 ## 5. Resources
 
