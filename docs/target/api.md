@@ -84,7 +84,7 @@ A refusal stores nothing: every write an endpoint makes commits in one transacti
 |---|---|
 | `POST /v1/log` body | 256 KiB (after decompression); at most 500 entries |
 | `PUT /v1/snapshot` body | 64 MiB after decompression; sent gzip-compressed. A session with its meta is about 430 bytes of JSON, so 64 MiB holds some 150,000 sessions, decades at 10 a day; JSON compresses roughly tenfold, so the upload is a few MiB on the wire. Redo this sum before changing the cap: sessions are never deleted, so a record only grows, and a record too big for one snapshot would stop compaction |
-| `GET /v1/log` page | 500 entries, or 1 MiB of payloads; at least one entry |
+| `GET /v1/log` page | 500 entries, or 1 MiB of payloads; at least one entry when any follows `after` |
 | One entry's `payload` | 160 KiB; a larger change (a device's whole record at setup) is split across entries, or sent as a snapshot |
 | Codes | 5 per email per hour, 20 per IP per hour; 5 wrong guesses per code; 10 minutes each |
 | Authenticated calls | 120 per token per minute |
@@ -300,7 +300,7 @@ Pulls the entries after `after`, oldest first.
 
 **Rules**
 
-- **A page** holds up to `limit` entries (default 500, capped there) and stops before passing 1 MiB of payloads, always holding at least one entry. `more` is set when it stopped short of `latest_seq`.
+- **A page** holds up to `limit` entries (default 500, capped there) and stops before passing 1 MiB of payloads, always holding at least one entry when any follows `after`. `more` is set when it stopped short of `latest_seq`.
 - **An entry never spans two pages**, so a device that applies each page in one transaction, moving its `last_applied_seq` with it, never splits a transaction.
 - **`known_seq` and `known_id`** are the device's last known position, checked as a push's `known` is. Both are left out by the download of setup and of a rejoin, which hold no position yet.
 

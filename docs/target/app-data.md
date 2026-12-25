@@ -673,7 +673,7 @@ The lease expires at the session's own midnight, when the day boundary closes th
 |---|---|---|
 | `signed_out` | Forgets the account, then checks in with sync off | Forgets the account, then checks out here with sync off |
 | `not_entitled`, `update_needed` | Goes ahead as if offline; the lease is asked for once sync resumes | Refused, as if offline: check out on the device that checked in |
-| `log_diverged` | Goes ahead as if offline; the round rejoins | Refused, as if offline; the round rejoins, and the user can try again |
+| `log_diverged` | Not returned: the lease request carries no position. The next round's push or pull meets the restore and rejoins | Refused, as if offline; the round rejoins, and the user can try again |
 
 ### Setup
 
