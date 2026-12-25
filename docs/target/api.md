@@ -671,7 +671,7 @@ Every entry and snapshot carries the writer's record schema version. A device ap
 
 ## 7. Pings
 
-After a push commits, the server pings each of the account's other enrolled devices that has an APNs token. The ping carries nothing; the device pulls as on any round.
+After a push commits, the server pings each of the account's other enrolled devices that has a push registration. The ping carries nothing; the device pulls as on any round.
 
 - An HTTP/2 request to Apple with the APNs auth key: `apns-push-type: background`, `apns-priority: 5`, `apns-topic: com.nexusai.sleevesup`, body `{"aps":{"content-available":1}}`, and one `apns-collapse-id` per account so pings Apple has not delivered collapse into one.
 - Sent to production; on `BadDeviceToken`, once to the sandbox, and the token's environment is remembered. A token both refuse, or one Apple answers `410 Unregistered`, is dropped.

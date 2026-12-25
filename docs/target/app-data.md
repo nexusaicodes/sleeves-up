@@ -486,7 +486,7 @@ Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, the cam
 | `lease_session_id` | string, UUIDv7 | The session this device was last granted the lease for. A note, not the lease: compared with the open session to know whether to ask again ([§9](#the-lease)). |
 | `sync_links` | string, JSON | The root's and the account's links as last read: relation URI to `href` and `templated`. Refreshed at each launch, replaced from every account representation the device receives (the account read, the one embedded in a new token, a purchase's reply), and updated when a kept link answers `308`; rounds started in the background use it as it stands ([`api.md`](api.md#8-client-side)). Never the source of `sync:latest-snapshot`, which names one snapshot and goes stale with every new one: a device reads the account just before following it. |
 | `last_synced_at` | integer, instant | When a round last succeeded, for the Sync screen. |
-| `last_sync_problem` | string | Why the last round failed, as a stable code (`no_network`, `server_failure`, `rate_limited`, `client_error`, `snapshot_too_large`, `undecodable_entry`, `update_needed`, `signed_out`…), never words: the Sync screen words it. `signed_out` alone outlives the account it came from ([Leaving](#leaving)). Removed by the next success. |
+| `last_sync_problem` | string | Why the last round failed, as a stable code (`no_network`, `server_failure`, `rate_limited`, `client_error`, `snapshot_too_large`, `undecodable_entry`, `update_needed`, `not_entitled`, `signed_out`…), never words: the Sync screen words it. `signed_out` alone outlives the account it came from ([Leaving](#leaving)). Removed by the next success. |
 | `timer_session_id`, `timer_started_at`, `timer_habit_name` | string UUIDv7, integer instant, string | Android only: the timer notification's cache. When Android restarts the killed foreground service, it must post within the platform's deadline, so it posts from these at once and then overwrites them from the record, which is authoritative. |
 | `session_reminder_count` | integer | Android only: "Still checked in?" reminders posted for the open session. Only the first alerts; a refused post is not counted, so the reminders resume once notifications are allowed again. |
 | `session_reminder_due_at` | integer, instant | Android only: when the next session reminder is armed. `AlarmManager` cannot say what is armed, so a repair puts back this instant rather than re-deriving one, which would push the reminder a full interval later. Android keeps this rule and iOS its fixed slots ([§10](#10-platform-differences)), so both session reminder keys stay. |
@@ -585,17 +585,17 @@ flowchart TD
 
 | Cause | Where | What the device does |
 |---|---|---|
-| Unreachable, or a server failure | Push or pull | Stops; the next trigger retries. An unsent entry stays in the outbox |
-| `signed_out` | Push or pull | Forgets the account ([Leaving](#leaving)) |
-| `not_entitled` | Push or pull | Pauses rounds; the Sync screen shows the purchase step. The outbox keeps filling and goes once entitled again |
-| `update_needed` | Push or pull | Pauses rounds and asks for an update. Rounds resume on the first launch of a newer build |
-| `rate_limited` | Push or pull | Stops as if unreachable, and holds the next round for the time the refusal's `Retry-After` gives. The outbox is kept. Catching up and rejoining make many calls, so a busy device can meet it |
+| Unreachable, or a server failure | Any request | Stops; the next trigger retries. An unsent entry stays in the outbox |
+| `signed_out` | Any request | Forgets the account ([Leaving](#leaving)) |
+| `not_entitled` | Any request | Pauses rounds and records `not_entitled`; the Sync screen shows the purchase step. The outbox keeps filling. Rounds resume once an account read shows `entitlement` other than `none`: the read at each launch, or the account a purchase's reply carries |
+| `update_needed` | Any request | Pauses rounds and asks for an update. Rounds resume on the first launch of a newer build |
+| `rate_limited` | Any request | Stops as if unreachable, and holds the next round for the time the refusal's `Retry-After` gives. The outbox is kept. Catching up and rejoining make many calls, so a busy device can meet it |
 | `too_large` | Push | Splits the page and sends again; a single entry never exceeds the limit, since the outbox caps each at 160 KiB |
 | `too_large` | Snapshot upload | The record is past the snapshot cap ([`api.md`](api.md#4-limits)): drops the upload and records `snapshot_too_large`, and uploads no snapshot again until it runs a newer build, however often a push reply asks, since the same record would only be refused again. Sync carries on; compaction stops until a release raises the cap |
-| `bad_request` | Push or pull | A client bug: stops, records `client_error` and keeps the outbox. The next trigger tries again, but the round never loops on it within itself |
+| `bad_request` | Any request | A client bug: stops, records `client_error` and keeps the outbox. The next trigger tries again, but the round never loops on it within itself |
 | `log_trimmed` | Pull | Catches up from the snapshot ([Catching up](#catching-up)) |
 | An entry newer than this build, or one it cannot decode | Pull | Stops short of it ([Catching up](#catching-up)) |
-| `log_diverged` | Push or pull | The server no longer holds this device's anchor: it was restored from a backup. Rejoins ([Rejoining](#rejoining-after-a-server-restore)); a push refused this way stored nothing, so the outbox is kept |
+| `log_diverged` | Any request | The server no longer holds this device's anchor: it was restored from a backup. Rejoins ([Rejoining](#rejoining-after-a-server-restore)); a push refused this way stored nothing, so the outbox is kept |
 
 ### Merge rules, per table
 
