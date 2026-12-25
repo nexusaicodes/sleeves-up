@@ -617,7 +617,7 @@ sequenceDiagram
 | This account's | Any | The account, entitled. A `revoked` row the store now calls purchased becomes `active` |
 | Another account's | Any | `purchase_claimed` |
 | None | Another account that exists | `purchase_claimed` |
-| None | This account, none (a promo code redeemed in the store), or an account that no longer exists | Registered to this account. On Apple, the tie is then set to this account (Set App Account Token), so the store's records agree; Play's cannot change, and the row is what counts |
+| None | This account, none (a promo code redeemed in the store), or an account that no longer exists | Registered to this account (decided: so a deleted account's purchase is never lost, and safe because only the store account that bought it holds the proof). On Apple, the tie is then set to this account (Set App Account Token), so the store's records agree; Play's cannot change, and the row is what counts |
 
 A store answer that is not purchased (pending, cancelled, refunded, revoked), another product or app, or a family-shared copy is `purchase_invalid`. A store that does not answer makes the request fail as a server failure (`503`), never `purchase_invalid`, so the device keeps the purchase and tries again.
 
@@ -627,7 +627,7 @@ A store answer that is not purchased (pending, cancelled, refunded, revoked), an
 
 **Refunds and revocations.** A store notification (Play's voided-purchase notification, Apple's `REFUND` or `REVOKE`) makes the server read the purchase again and mark the row `revoked`; Apple's `REFUND_REVERSED` makes it `active` again. With no `active` row left, the account's `entitlement` is `none`: rounds get `not_entitled`, and the devices pause sync and keep their outboxes ([`app-data.md`](app-data.md#a-round)). A notification is only a prompt: the server acts on what the store's API then says, so a forged or replayed notification can change nothing. Missed notifications are caught by the reconciliation jobs ([§10](#scheduled-jobs)).
 
-**Environments.** Sandbox purchases are accepted and marked `sandbox`, because App Review buys with the sandbox against the production server. The cost: a TestFlight tester's purchase is free and entitles a real account, so TestFlight stays invite-only, and Play's license testers are only the team.
+**Decided: sandbox purchases are accepted.** They are marked `sandbox`, because App Review buys with the sandbox against the production server. The cost: a TestFlight tester's purchase is free and entitles a real account, so TestFlight stays invite-only, and Play's license testers are only the team.
 
 ### Account deletion
 
