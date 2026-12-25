@@ -52,6 +52,7 @@
 | `purchase_invalid` | 403 | The store did not confirm the purchase. |
 | `not_found` | 404 | No such device, or no snapshot yet. |
 | `snapshot_stale` | 409 | A snapshot upload whose `seq` is not newer than the latest snapshot. At setup, another device set the account up meanwhile: check the account again. Otherwise drop the upload; the next `snapshot_wanted` asks again. |
+| `log_diverged` | 409 | The server no longer holds the position the device last knew (`known_seq`, `known_id`): it was restored from a backup. Nothing was stored. Rejoin ([`app-data.md`](app-data.md#rejoining-after-a-server-restore)). |
 | `cursor_expired` | 410 | The pull's position predates the retained log. Start over from the snapshot. |
 | `too_large` | 413 | The body is over its limit. Split and resend. |
 | `update_needed` | 426 | This build is older than the server's minimum. Tell the user to update; sync pauses. |
@@ -158,6 +159,7 @@ Enrolled devices only, the calling one marked `current`.
 
 ```json
 {
+  "known": { "seq": 1842, "id": "019bf1d9-…" },
   "entries": [
     { "entry_id": "019bf1e0-…", "schema_version": 3,
       "payload": "{\"sessions\":[{…}],\"session_meta\":[{…}]}" }
@@ -178,9 +180,10 @@ Enrolled devices only, the calling one marked `current`.
 - **One entry is one local transaction**, and its `payload` is a string holding that transaction's change set ([Change sets](#5-change-sets)). The server stores it as sent and never parses it, so it learns neither which tables nor which rows an entry touches.
 - **`snapshot_wanted`** asks this device to upload a snapshot after its next pull ([Snapshots](#snapshots)).
 - After the commit, the server pings the user's other iPhones ([Pings](#6-pings)).
-- Refusals: `not_entitled`, `too_large`.
+- **`known`** is the newest position the device knows the server holds, and the id of what holds it: an entry's `entry_id`, or, at a position only a snapshot covers, the snapshot's `snapshot_id`. Checked before anything is stored: a position the server no longer holds, or one past `latest_seq`, is refused as `log_diverged` ([Restore check](#restore-check)).
+- Refusals: `not_entitled`, `log_diverged`, `too_large`.
 
-#### `GET /v2/log?after={seq}&limit={n}`
+#### `GET /v2/log?after={seq}&known_seq={s}&known_id={id}&limit={n}`
 
 ```json
 {
@@ -193,17 +196,19 @@ Enrolled devices only, the calling one marked `current`.
 }
 ```
 
-Entries with `seq > after`, oldest first; `limit` defaults to 500 and is capped there, and a page also stops before passing 1 MiB of payloads, always holding at least one entry. `more` is set when the page stopped short of `latest_seq`. A device applies each page in one transaction and moves its `last_applied_seq` with it; an entry never spans two pages, so a transaction is never split. Refusals: `not_entitled`, `cursor_expired`.
+Entries with `seq > after`, oldest first; `limit` defaults to 500 and is capped there, and a page also stops before passing 1 MiB of payloads, always holding at least one entry. `more` is set when the page stopped short of `latest_seq`. A device applies each page in one transaction and moves its `last_applied_seq` with it; an entry never spans two pages, so a transaction is never split. `known_seq` and `known_id` are checked as a push's `known` is, before `after`; both are left out by the download of setup and of a rejoin, which hold no position yet. Refusals: `not_entitled`, `log_diverged`, `cursor_expired`.
 
-A device whose `last_applied_seq` exceeds `latest_seq` is looking at a server restored from a backup; the repair is [`platform.md`](platform.md#open-for-review)'s open question 5.
+#### Restore check
+
+A server restored from a backup has lost the entries after its restore point, and hands their `seq` numbers to new entries. A position alone cannot show that; a position and the id a device minted for it can, since no id is reused. So the server keeps every entry's `seq` and `entry_id`, and every snapshot's `seq` and `snapshot_id`, after their payloads are cleared ([`platform.md`](platform.md#retention)), and refuses with `log_diverged` a push or pull whose `known` position holds a different id, or none.
 
 ### Snapshots
 
 #### `GET /v2/snapshot`
 
 ```json
-{ "seq": 1500, "device_id": "019ba0b4-…", "schema_version": 3,
-  "payload": "{…}", "created_at": 1766200000000 }
+{ "seq": 1500, "snapshot_id": "019bd3a1-…", "device_id": "019ba0b4-…",
+  "schema_version": 3, "payload": "{…}", "created_at": 1766200000000 }
 ```
 
 The latest snapshot. Refusal: `not_found` when none exists yet; the device then pulls the log from 0.
@@ -211,10 +216,10 @@ The latest snapshot. Refusal: `not_found` when none exists yet; the device then 
 #### `PUT /v2/snapshot`
 
 ```json
-{ "seq": 1843, "schema_version": 3, "payload": "{…}" }
+{ "seq": 1843, "snapshot_id": "019bf1e2-…", "schema_version": 3, "payload": "{…}" }
 ```
 
-`204`. `seq` is the log position the snapshot covers through: the uploading device's `last_applied_seq`, with its outbox empty, so the snapshot holds exactly the log up to `seq`. Accepted when `seq` is newer than the latest snapshot and not beyond `latest_seq`. Not newer: `snapshot_stale`. Beyond `latest_seq`: `bad_request`, a client bug. A device's first setup on an account with no record uploads its whole record this way instead of pushing every row. If that upload gets `snapshot_stale`, another device set the account up meanwhile: the device checks the account again and joins it as a device with a record.
+`204`. `snapshot_id` is a UUIDv7 the uploading device mints; a device that set the account up with this upload keeps it as its last known id. `seq` is the log position the snapshot covers through: the uploading device's `last_applied_seq`, with its outbox empty, so the snapshot holds exactly the log up to `seq`. Accepted when `seq` is newer than the latest snapshot and not beyond `latest_seq`. Not newer: `snapshot_stale`. Beyond `latest_seq`: `bad_request`, a client bug. A device's first setup on an account with no record uploads its whole record this way instead of pushing every row. If that upload gets `snapshot_stale`, another device set the account up meanwhile: the device checks the account again and joins it as a device with a record.
 
 ### Leases
 

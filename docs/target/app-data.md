@@ -33,6 +33,7 @@
   - [Joining](#joining)
   - [Leaving](#leaving)
   - [Catching up](#catching-up)
+  - [Rejoining after a server restore](#rejoining-after-a-server-restore)
   - [What never syncs](#what-never-syncs)
 - [10. Platform differences](#10-platform-differences)
 - [11. Migration from today](#11-migration-from-today)
@@ -457,6 +458,7 @@ Today's `prompt_prefs` keys, renamed to the naming rules: the tour seen, the cam
 | `account_id` | string, UUIDv7 | The signed-in user, stored at sign-in: the purchase carries it (Play's `obfuscatedAccountId`, Apple's `appAccountToken`). The record database is that user's record once setup completes ([§9](#setup)). |
 | `auth_token` | string | The server's bearer token. Android: sealed under a Keystore key. iOS: a Keychain item. |
 | `last_applied_seq` | integer | The server log position this device has applied through. First written as setup completes, so its presence is what says sync is on. |
+| `last_known_seq`, `last_known_id` | integer, string UUIDv7 | The newest log position this device knows the server holds, and the id of what holds it: the entry's `entry_id`, or, at a position only a snapshot covers, the snapshot's `snapshot_id`. Moved with every confirmed push and every applied page, and written by setup. Sent with every push and pull, so the server can say whether it still holds that position; a server restored from a backup no longer does ([§9](#rejoining-after-a-server-restore)). |
 | `pending_otp_email` | string | The address a sign-in code was last sent to, so the code step survives the app being closed while the user reads their mail. Removed at sign-in and when setup is cancelled. Every other step of an unfinished setup is worked out, not stored ([§9](#setup)). |
 | `lease_session_id` | string, UUIDv7 | The session this device was last granted the lease for. A note, not the lease: compared with the open session to know whether to ask again ([§9](#the-lease)). |
 | `last_synced_at` | integer, instant | When a round last succeeded, for the Sync screen. |
@@ -515,8 +517,8 @@ At open, an outbox with no `last_applied_seq` is emptied the same way, before an
 
 **When.** A round runs when the app comes to the foreground, after a local write that wrote an outbox entry, on Android before each habit reminder decides whether to ring and on the hourly pass, and on iOS when the server's silent ping arrives. **One round at a time**: a trigger that comes while a round runs marks one more round to follow it, so triggers never stack.
 
-1. **Push.** Send the outbox oldest first, in pages; delete each entry the server confirms. A push whose answer was lost is sent again; the entry id makes the second one a no-op.
-2. **Pull.** Fetch the log after `last_applied_seq`, apply each page in one transaction (each entry's rows by their table, with the rules below), and move `last_applied_seq` in the same transaction. Entries this device wrote are skipped but still move the position.
+1. **Push.** Send the outbox oldest first, in pages, each with `last_known_seq` and `last_known_id`; delete each entry the server confirms, and move the last known position to the newest one. A push whose answer was lost is sent again; the entry id makes the second one a no-op.
+2. **Pull.** Fetch the log after `last_applied_seq`, apply each page in one transaction (each entry's rows by their table, with the rules below), and move `last_applied_seq`, and the last known position to the page's last entry, in the same transaction. Each pull also sends the last known position. Entries this device wrote are skipped but still move the position.
 3. **Side effects**, after each committed page: re-arm alarms for a session opened or closed, apply habit changes to channels and reminders, clear reminders answered on another device, redraw the widget.
 4. **Snapshot.** When a push reply asked for one (`snapshot_wanted`) and the outbox is now empty, upload the record as of `last_applied_seq`. A `snapshot_stale` refusal means another device uploaded first; the upload is dropped.
 
@@ -545,7 +547,7 @@ flowchart TD
 | `update_needed` | Push or pull | Pauses rounds and asks for an update |
 | `cursor_expired` | Pull | Catches up from the snapshot ([Catching up](#catching-up)) |
 | An entry newer than this build, or one it cannot decode | Pull | Stops short of it ([Catching up](#catching-up)) |
-| `latest_seq` below `last_applied_seq` | Pull | Stops: the server was restored ([Catching up](#catching-up)) |
+| `log_diverged` | Push or pull | The server no longer holds this device's last known position: it was restored from a backup. Rejoins ([Rejoining](#rejoining-after-a-server-restore)); a push refused this way stored nothing, so the outbox is kept |
 
 ### Merge rules, per table
 
@@ -648,8 +650,8 @@ flowchart TD
 Cancel is open at every step before `last_applied_seq` is written, and leads where a declined preview does.
 
 - **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then one of two paths, by whether the account holds a record:
-  - **The account holds none**: upload this record as a snapshot ([`api.md`](api.md#snapshots)) and write `last_applied_seq` as the seq it covers. If the upload is refused as stale (`snapshot_stale`), another device set the account up meanwhile: the device checks the account again and takes the other path.
-  - **The account holds one**: first download the account's snapshot and the log after it, without applying anything. The download is bounded, since a snapshot is asked for every 1,000 entries or 1 MiB ([`platform.md`](platform.md#joining-with-a-snapshot)). Match this device's unused habits against the downloaded habits ([Joining](#joining)). Then **one local transaction** rewrites the matched habits, applies the downloaded rows by the merge rules, writes this record's rows into outbox entries split to stay within the 160 KiB entry limit ([`api.md`](api.md#3-limits)), and writes `last_applied_seq`. **The split never separates rows that apply together**: each session stays with its meta and each nudge with its events, and habits come in the first entries, since a receiving device drops an event whose nudge is in neither its record nor the same entry. A crash before the commit leaves nothing done, and setup resumes at the download.
+  - **The account holds none**: upload this record as a snapshot ([`api.md`](api.md#snapshots)) and write `last_applied_seq` as the seq it covers, and the last known position as that seq and the `snapshot_id` this device minted for the upload. If the upload is refused as stale (`snapshot_stale`), another device set the account up meanwhile: the device checks the account again and takes the other path.
+  - **The account holds one**: first download the account's snapshot and the log after it, without applying anything. The download is bounded, since a snapshot is asked for every 1,000 entries or 1 MiB ([`platform.md`](platform.md#joining-with-a-snapshot)). Match this device's unused habits against the downloaded habits ([Joining](#joining)). Then **one local transaction** rewrites the matched habits, applies the downloaded rows by the merge rules, writes this record's rows into outbox entries split to stay within the 160 KiB entry limit ([`api.md`](api.md#3-limits)), and writes `last_applied_seq` and the last known position: the last downloaded entry, or the snapshot when the log after it was empty. **The split never separates rows that apply together**: each session stays with its meta and each nudge with its events, and habits come in the first entries, since a receiving device drops an event whose nudge is in neither its record nor the same entry. A crash before the commit leaves nothing done, and setup resumes at the download.
 
   Sessions and nudges go into the outbox whole: their merge rules make copies the account already has harmless. **Habits go only if the account does not hold their `id`**, so an adopted habit is never pushed back: habits are whole-row last-writer-wins, and a copy pushed after another device's edit would undo that edit. **Setup completes when `last_applied_seq` is first written**, by that transaction or with the uploaded snapshot; until then no round runs and the outbox stays empty, and nothing this device holds is lost by an interrupted setup.
 - **An unfinished setup resumes at a step worked out from facts**, never a stored step that could disagree with them. Cancel signs the device out and forgets the account ([Leaving](#leaving)).
@@ -689,7 +691,7 @@ A habit with sessions is never matched: its sessions name its `id`, and a sessio
 
 ### Leaving
 
-- **Forgetting the account**, on `signed_out` (the device was removed, or its token revoked) or on Cancel, removes `auth_token`, `account_id`, `last_applied_seq`, `lease_session_id`, `last_synced_at`, `last_sync_problem` and `pending_otp_email`, and empties the outbox. Removing `last_applied_seq` is what makes the device read as not set up. It keeps `device_id` and the whole record. Signing in again later is a new setup on a device with a record.
+- **Forgetting the account**, on `signed_out` (the device was removed, or its token revoked) or on Cancel, removes `auth_token`, `account_id`, `last_applied_seq`, `last_known_seq`, `last_known_id`, `lease_session_id`, `last_synced_at`, `last_sync_problem` and `pending_otp_email`, and empties the outbox. Removing `last_applied_seq` is what makes the device read as not set up. It keeps `device_id` and the whole record. Signing in again later is a new setup on a device with a record.
 - **Unsent entries are dropped with the outbox.** At the next setup, sessions and nudges are sent again whole, so none is lost. A habit edit that never reached the server is lost when the account holds that habit, since setup pushes only habits the account lacks; so is an edit made while signed out.
 - **Sync cannot be turned off** once set up, as today. If switching accounts on one install is ever allowed, the record is wiped or kept in one file per account; owner columns are never added to rows.
 
@@ -708,7 +710,28 @@ A habit with sessions is never matched: its sessions name its `id`, and a sessio
 | Behind the retained log, after a long time offline | `cursor_expired` | Pushes its outbox, applies the latest snapshot by the merge rules, as it would a long page, never replacing its record, and pulls the log after the snapshot's `seq` |
 | An entry or a snapshot newer than this build | Its `schema_version` above this build's | Stops before it, keeps `last_applied_seq` short of it, and tells the user to update. Older ones are read through the migrations' mapping |
 | An entry it cannot decode | Strict decoding fails ([§5](#types-and-formats)) | Stops before it, keeps `last_applied_seq` short of it, and records `undecodable_entry`; never skips it |
-| The server restored from a backup | `latest_seq` below `last_applied_seq` | Stops and reports it. How devices refill the log is open ([`platform.md`](platform.md#open-for-review), question 5) |
+| The server restored from a backup | `log_diverged` on a push or a pull | Rejoins, below |
+
+### Rejoining after a server restore
+
+The platform database can be restored to an earlier point in time ([`platform.md`](platform.md#7-operations)). Everything the server wrote after that point is gone: log entries, snapshots, leases, enrolments, purchases. Devices still hold the rows from the lost entries, and the server will hand the lost `seq` numbers to new entries.
+
+**How a device notices.** Every push and pull carries `last_known_seq` and `last_known_id`. The server checks that its entry at that position has that `entry_id`, or its snapshot there that `snapshot_id`; when neither does, or the position is past `latest_seq`, it answers `log_diverged` and stores nothing. Ids are minted by devices and never reused, so the check holds however many new entries took the lost numbers, and the server keeps every entry's position and id after its payload is cleared ([`platform.md`](platform.md#retention)). A device whose last known position predates the restore point holds nothing the server lost; its check passes and it carries on.
+
+| Before the restore, the device | Its last known position after the restore | Answer |
+|---|---|---|
+| Applied or pushed nothing after the restore point | Still on the server | Passes |
+| Applied entries the restore lost | Past `latest_seq`, or a different entry there | `log_diverged` |
+| Pushed an entry the restore lost, and had not pulled since | Its own entry, gone | `log_diverged` |
+| Uploaded the account's first snapshot, which the restore lost | That snapshot, gone | `log_diverged` |
+
+**The rejoin** is setup's path for an account that holds a record ([Setup](#setup)), without signing in and without the merge preview: download the snapshot and the log after it, sending no last known position; then **one transaction** applies the downloaded rows by the merge rules, writes outbox entries holding every session with its meta and every nudge with its events, and each habit the server lacks or holds with an earlier `updated_at` than this device's copy, writes `last_applied_seq` and the last known position from the download, and removes `lease_session_id`, so the next round asks again for the lease of a session open here. Entries already waiting in the outbox stay ahead of the new ones. When the account holds no record at all, the device uploads its record as a snapshot instead, as setup does; `snapshot_stale` then means another device rejoined first, and it takes the other path.
+
+- **Nothing marks a rejoin in progress.** Until its transaction commits, every push and pull meets `log_diverged` again, so an interrupted rejoin starts over.
+- **Copies the server already holds are harmless**: the merge rules ignore duplicate sessions and nudges.
+- **A habit edit after the restore point survives**, because the rejoin pushes a habit whose copy here is newer than the server's, which setup does not. Two devices that each edited the same habit in the lost window without seeing the other's edit both push their copy, and the one pushed last wins, whichever edit is newer. Accepted as rare: it needs a restore, and two unsynced edits of one habit inside the lost window.
+- **What no device holds is lost**, such as rows only a device that never returns had pulled.
+- **The rest of the server's loss shows up on its own**: a device enrolled after the restore point gets `signed_out` and signs in again, which is a setup; a purchase recorded after it gets `not_entitled` and is restored from the store.
 
 
 ### What never syncs

@@ -61,7 +61,7 @@ flowchart LR
 | **Mail sender** | Sends the 6-digit sign-in code | A transactional mail service. The code is the only mail. |
 | **APNs** | Silent pings to a user's iPhones after a push | No SDK in the app: an HTTP/2 request with the APNs auth key. Android gets no ping. |
 | **Store verification** | Confirms a purchase and ties it to the user | Play Developer API, App Store Server API. Designed with purchases. |
-| **Scheduled jobs** | Expire codes and tokens, enforce retention, drop log entries a snapshot covers | Idempotent; safe to run twice. |
+| **Scheduled jobs** | Expire codes and tokens, enforce retention, clear the payloads of log entries and snapshots retention no longer keeps | Idempotent; safe to run twice. |
 
 ### Hosting
 
@@ -131,15 +131,16 @@ erDiagram
         uuid entry_id UK "per user"
         uuid device_id
         int schema_version
-        text payload "opaque change set"
+        text payload "opaque change set; null once cleared"
         timestamptz created_at
     }
     snapshots {
         uuid user_id PK
         bigint seq PK
+        uuid snapshot_id UK "per user"
         uuid device_id
         int schema_version
-        text payload "opaque"
+        text payload "opaque; null once cleared"
         timestamptz created_at
     }
     leases {
@@ -234,7 +235,7 @@ One row per entry a device pushed, in the order the server accepted them. An ent
 | `entry_id` | uuid | Unique per user: the device's outbox id. A second push of the same entry returns the stored `seq` and writes nothing. |
 | `device_id` | uuid | The device that pushed it. |
 | `schema_version` | int | The writer's record schema version. |
-| `payload` | text | Opaque. Stored and returned exactly as sent. |
+| `payload` | text | Opaque. Stored and returned exactly as sent. Cleared (null) once retention no longer keeps it; the row stays, so a device's last known position can still be checked against `seq` and `entry_id` ([`api.md`](api.md#restore-check)). About 24 bytes a row remain: a heavy user's year of entries is under 200 KB. |
 | `created_at` | timestamptz | Accepted at. |
 
 ### `snapshots`
@@ -244,12 +245,13 @@ A device-built copy of a user's whole record as of one log position.
 | Column | Type | Rules |
 |---|---|---|
 | `user_id`, `seq` | uuid, bigint | Primary key together. `seq` is the log position the snapshot covers through. |
+| `snapshot_id` | uuid | Unique per user: minted by the uploading device. Checked like an entry's `entry_id` when a device's last known position is one only this snapshot covers. |
 | `device_id` | uuid | The device that built it. |
 | `schema_version` | int | The builder's record schema version. |
-| `payload` | text | Opaque. |
+| `payload` | text | Opaque. Cleared (null) once two newer snapshots exist; the row stays, for the restore check. |
 | `created_at` | timestamptz | — |
 
-The latest two are kept, so a snapshot being replaced never leaves a joining device with nothing.
+The latest two keep their payloads, so a snapshot being replaced never leaves a joining device with nothing.
 
 ### `leases`
 
@@ -304,7 +306,7 @@ sequenceDiagram
 
 ### Joining with a snapshot
 
-A device with no record calls `GET /v2/snapshot`, applies it, then pulls the log after its `seq`. With no snapshot it pulls the log from the start. The server answers `cursor_expired` to a pull whose position predates the oldest retained entry; the device then starts over from the snapshot.
+A device with no record calls `GET /v2/snapshot`, applies it, then pulls the log after its `seq`. With no snapshot it pulls the log from the start. The server answers `cursor_expired` to a pull whose position predates the oldest entry still holding its payload; the device then starts over from the snapshot.
 
 **Who builds snapshots.** A device does: the push reply sets `snapshot_wanted` when the log has grown by more than 1,000 entries or 1 MiB since the latest snapshot, and the device that sees it uploads its record as of its `last_applied_seq` after its next pull. The server never reads the record, so it cannot build one itself; the cost is that snapshots are made only while some device is active.
 
@@ -326,8 +328,8 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 | Code | `POST /v2/otp` | `attempts` | Consumed, five wrong guesses, a newer code, or ten minutes |
 | Token | Sign-in | — | Revoked: by sign-out, device removal, signing the install into another user, or account deletion |
 | Push token | `PUT /v2/devices/current/push-token` | Replaced by a newer one | Refused by Apple, or the device removed |
-| Log entry | A push | Never | Dropped once two snapshots cover it ([below](#retention)) |
-| Snapshot | A device's upload | Never | Dropped once two newer ones exist |
+| Log entry | A push | Its payload cleared once two snapshots cover it ([below](#retention)) | Account deletion |
+| Snapshot | A device's upload | Its payload cleared once two newer ones exist | Account deletion |
 | Lease | A granted request | Replaced by a granted request | Expiry, or release |
 
 ### Retention
@@ -336,8 +338,8 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 |---|---|
 | Codes | Deleted a day after they end |
 | Revoked tokens | Deleted 30 days after revocation |
-| Log entries | Until the older of the two kept snapshots covers them; then dropped by the cleanup job. Until a first snapshot exists, all are kept. |
-| Snapshots | The latest two |
+| Log entries | Payloads until the older of the two kept snapshots covers them; then cleared by the cleanup job. Until a first snapshot exists, all are kept. Each row's `seq` and `entry_id` stay until account deletion, for the restore check. |
+| Snapshots | Payloads of the latest two; every row's `seq` and `snapshot_id` until account deletion |
 | Nudge entries | The apps prune nudges past the 60-day wording history; snapshots therefore stop carrying them, and the log drops them with everything a snapshot covers |
 | Removed enrolments, devices | Kept, so the log can name them; deleted with the account |
 | Everything of a user | Until account deletion |
@@ -355,7 +357,7 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 ## 7. Operations
 
 - **Idempotent by design:** a push is safe to repeat (entry ids), a lease request to repeat (same answer), a sign-out to repeat.
-- **Backups:** the platform database has point-in-time recovery. A restore can move `last_seq` backwards and lose entries devices have already applied and cleared from their outboxes; how devices refill the log then is [open question 5](#open-for-review).
+- **Backups:** the platform database has point-in-time recovery. A restore loses everything written after its restore point, and new entries then take the lost `seq` numbers. Devices that hold rows the server lost find out on their next push or pull, which the server answers `log_diverged` because it no longer holds their last known position ([`api.md`](api.md#restore-check)), and they rejoin, sending those rows again ([`app-data.md`](app-data.md#rejoining-after-a-server-restore)). Nothing in the restore needs to set a value for that to work. **The runbook re-applies every device removal and sign-out made after the restore point**, which the restore undid, so a removed device stays removed.
 - **Health:** request rates, error rates by code, push and pull sizes, APNs outcomes, the age of the oldest unconsumed code. No payload is ever sampled.
 - **Schema skew:** the server does not care which record schema an entry carries. A minimum client version, sent by each app, lets it refuse a build too old to read the current log (`update_needed`).
 
@@ -365,4 +367,4 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 2. **Account deletion.** Google Play requires an app that creates accounts to offer deletion in the app and on the web. It needs an endpoint, a web page, and a rule for the devices that still hold the record locally.
 3. **Device removal's effect on the removed device.** It keeps its local record and stops syncing. Should it also be told why, or offered to sign in again?
 4. **Code lifetime and limits.** Ten minutes, five guesses, 5 per email and 20 per IP per hour are starting values.
-5. **Recovery after a server restore.** A device that sees `latest_seq` below its own position holds rows the server lost. The simplest repair: it re-sends every row it holds as new entries, and the server asks for a fresh snapshot. The merge rules make duplicate sessions and nudges harmless, but not habits: they are whole-row last-writer-wins, so a device re-sending an older copy of a habit after another device's newer one would undo that edit. The repair has to avoid that, for example by re-sending only habits the restored log no longer holds.
+
