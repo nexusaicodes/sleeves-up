@@ -37,7 +37,7 @@ Each was settled in the review; the pages apply them and do not reopen them.
 
 ### The server
 
-11. **The server keeps all customers in one database**: accounts, devices, the account-to-device enrolment with its status, sign-in codes, auth tokens, push registrations, the log, snapshots and leases. Purchases are server-only, keyed by user, and are designed separately.
+11. **The server keeps all customers in one database**: accounts, devices, the account-to-device enrolment with its status, sign-in codes, auth tokens, push registrations, the log, snapshots and leases. Purchases are server-only: each store purchase entitles one account, on every platform, and the apps cache none of it ([`platform.md`](platform.md#purchases-and-entitlement)).
 
 ## Naming conventions
 

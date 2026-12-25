@@ -30,6 +30,7 @@
   - [Joining with a snapshot](#joining-with-a-snapshot)
   - [The lease across devices](#the-lease-across-devices)
   - [Device removal](#device-removal)
+  - [Purchases and entitlement](#purchases-and-entitlement)
   - [Account deletion](#account-deletion)
 - [8. Lifecycles and retention](#8-lifecycles-and-retention)
   - [Lifecycles](#lifecycles)
@@ -49,9 +50,9 @@
    - **holds the lease**, the one piece of the record it interprets, so only one session is open across an account's devices;
    - **checks each device's anchor** against the log on every push, pull and snapshot upload, so a device learns when a restore lost entries it holds ([`api.md`](api.md#restore-check));
    - **identifies** accounts by email and devices by the id each install mints, and tells an account's other devices when something changed;
-   - **verifies purchases** with the stores and answers an account's entitlement (designed separately).
+   - **verifies purchases** with the stores, keeps which account each one entitles, and answers an account's entitlement.
 2. **It never merges, validates or reads the record.** A change set is text it stores and returns as sent; it reads only the envelope (ids, positions, the writer's schema version). Each value's type and format is checked by the devices, on writing and on applying ([`app-data.md`](app-data.md#types-and-formats)). That keeps the merge in one place (`:shared`, run identically on every device), keeps the server simple, and leaves the door open to end-to-end encryption: a change set could become ciphertext without the server changing.
-3. **One database for every customer.** Every row of an account-owned table carries `account_id`, its primary key leads with it, and every query filters by the authenticated account. Two indexes do not lead with it, because they are read across accounts on purpose: `auth_tokens.token_hash`, which finds the account, and `enrolments_one_live`, which keeps a device in one account.
+3. **One database for every customer.** Every row of an account-owned table carries `account_id`, its primary key leads with it, and every query filters by the authenticated account. Three keys do not lead with it, because they are read across accounts on purpose: `auth_tokens.token_hash`, which finds the account; `enrolments_one_live`, which keeps a device in one account; and `purchases`' store key, which keeps a purchase with one account.
 4. **Whoever creates a row mints its id**, a UUIDv7 ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): the server mints the ids of `accounts`, `sign_in_codes` and `auth_tokens`; the apps mint device, entry, snapshot and session ids. A device-minted id is what makes a repeated request harmless and a restore detectable.
 5. **One request, one transaction, after every check.** A refusal stores nothing ([`api.md`](api.md#order-of-checks)); the one exception is a wrong sign-in code, whose guess is counted.
 6. **A restore must be detectable and repairable.** Every entry's and snapshot's position and id outlive their change sets, so the restore check keeps working; the writes a restore would undo are also kept outside the database, so the runbook can replay them ([§10](#backups-and-restores)).
@@ -78,6 +79,7 @@ flowchart LR
     API --> MAIL[Mail sender<br/>sign-in codes]
     API --> APNS[APNs<br/>silent pings to iPhones]
     API --> STORES[Play Developer API<br/>App Store Server API]
+    STORES -.->|notifications| API
     API --> AUDIT[(Audit trail<br/>host's log service)]
     JOBS[Scheduled jobs<br/>cleanup, retention] --> DB
 ```
@@ -88,9 +90,10 @@ flowchart LR
 | **Platform database** | Every table in [§4](#4-data-model) | One database for all customers. Encrypted at rest; point-in-time recovery on |
 | **Mail sender** | Sends the 6-digit sign-in code | A transactional mail service. The code is the only mail |
 | **APNs** | Silent pings to an account's iPhones after a push | No SDK in the app: an HTTP/2 request with the APNs auth key ([`api.md`](api.md#7-pings)). Android gets no ping |
-| **Store verification** | Confirms a purchase and ties it to the account | Play Developer API, App Store Server API. Designed with purchases |
+| **Store verification** | Reads a purchase from its store, acknowledges it to Play, re-ties it on Apple | Play Developer API, App Store Server API ([§7](#purchases-and-entitlement)) |
+| **Store notifications** | Two endpoints the stores call when a purchase completes, is refunded or is revoked | Play's real-time developer notifications (through Pub/Sub push) and App Store Server Notifications V2. Not part of the client contract: no client follows them |
 | **Audit trail** | Keeps the writes a restore would undo: device removals, sign-outs, account deletions | Outside the platform database, so a restore cannot erase it; fed from `audit_events` by a job ([§10](#backups-and-restores)) |
-| **Scheduled jobs** | Ship audit events, delete ended codes and revoked tokens, clear change sets retention no longer keeps, delete expired leases | Idempotent; safe to run twice ([§10](#scheduled-jobs)) |
+| **Scheduled jobs** | Ship audit events, reconcile purchases with the stores, delete ended codes and revoked tokens, clear change sets retention no longer keeps, delete expired leases | Idempotent; safe to run twice ([§10](#scheduled-jobs)) |
 
 ### Hosting
 
@@ -108,7 +111,7 @@ erDiagram
     accounts ||--o{ oplog : owns
     accounts ||--o{ snapshots : owns
     accounts ||--o| leases : holds
-    accounts ||--o{ purchases : "pays (later)"
+    accounts ||--o{ purchases : "is entitled by"
     audit_events }o..o| accounts : "names (no key)"
 
     accounts {
@@ -180,6 +183,18 @@ erDiagram
         timestamptz expires_at
         timestamptz updated_at
     }
+    purchases {
+        text store PK "play | app_store"
+        text store_purchase_id PK
+        uuid account_id FK
+        text product_id
+        text environment "production | sandbox"
+        text status "active | revoked"
+        timestamptz purchased_at
+        timestamptz registered_at
+        timestamptz acknowledged_at
+        timestamptz revoked_at
+    }
     audit_events {
         uuid id PK
         text kind "device_removed | signed_out | account_deleted"
@@ -189,7 +204,7 @@ erDiagram
     }
 ```
 
-The tables fall into five groups, described in this order: who the account is and where (`accounts`, `devices`, `enrolments`), signing in (`sign_in_codes`, `auth_tokens`), reaching a device (`push_registrations`), the record's relay (`oplog`, `snapshots`, `leases`), and the audit outbox (`audit_events`); `purchases` is designed separately. `sign_in_codes` stands apart: a code is asked for by email, before any account exists.
+The tables fall into six groups, described in this order: who the account is and where (`accounts`, `devices`, `enrolments`), signing in (`sign_in_codes`, `auth_tokens`), reaching a device (`push_registrations`), the record's relay (`oplog`, `snapshots`, `leases`), what entitles the account (`purchases`), and the audit outbox (`audit_events`). `sign_in_codes` stands apart: a code is asked for by email, before any account exists.
 
 ### `accounts`
 
@@ -310,7 +325,23 @@ A release deletes the row. An expired row is treated as no lease, replaced by th
 
 ### `purchases`
 
-Designed separately. What is fixed: it is server-only, keyed by `account_id`, the source of the account's `entitlement`, and the apps keep its state in a ViewModel only, caching nothing.
+One row per store purchase registered to an account. **The row, not the store's tie, says which account a purchase entitles.** The tie (Play's `obfuscatedExternalAccountId`, Apple's `appAccountToken`, both the account's `id`) is the claim the app made at purchase time, and is checked only when a purchase is first registered ([§7](#purchases-and-entitlement)).
+
+| Column | Type | Null | Rules |
+|---|---|---|---|
+| `store`, `store_purchase_id` | text | no | Primary key together. `store` is `play` or `app_store`; `store_purchase_id` is Play's purchase token, or Apple's `originalTransactionId`. One purchase, one row, so one account. |
+| `account_id` | uuid | no | The account it entitles. |
+| `product_id` | text | no | `sync_lifetime`, the one product, a non-consumable on both stores. |
+| `environment` | text | no | `production`, or `sandbox`: a Play license tester's test purchase, or Apple's sandbox (TestFlight, App Review). |
+| `status` | text | no | `active`, or `revoked` once the store refunded, voided or revoked it. A reversed refund makes it `active` again. |
+| `purchased_at` | timestamptz | no | The store's purchase time. |
+| `registered_at` | timestamptz | no | When it was registered to this account. |
+| `acknowledged_at` | timestamptz | yes | Play only: when the server acknowledged it to Play. Null on Apple, and until the acknowledgement lands. |
+| `revoked_at` | timestamptz | yes | Null exactly while `active`. |
+
+- **The account's `entitlement`** is `lifetime` while it has an `active` row, otherwise `none`. It is worked out on each read, never stored.
+- The apps cache none of it: each reads `entitlement` from the account.
+- Rows go with the account; deleting it frees its purchases for a new account to claim.
 
 ### `audit_events`
 
@@ -342,12 +373,13 @@ Each rule the platform must never break, and what keeps it.
 | The restore check outlives retention | Clearing sets `change_set` to null and never deletes the row; rows go only with the account |
 | No secret can be read from the database | Codes as HMACs and tokens as hashes; the HMAC secret and the APNs key in the host's secret store |
 | One account never reads another's rows | Every account-owned key leads with `account_id`; every query filters by the authenticated account; a path's account id is checked against it ([`api.md`](api.md#9-reference-layout)) |
+| A store purchase entitles one account | The primary key `(store, store_purchase_id)`; registration checks the row before the store's tie ([§7](#purchases-and-entitlement)) |
 | A refusal stores nothing | Every check runs before the request's one transaction ([`api.md`](api.md#order-of-checks)) |
 | Every removal, sign-out and account deletion reaches the audit trail | Its `audit_events` row commits in the same transaction; the shipping job retries until the audit trail takes it, and the event's `id` makes a second delivery harmless |
 
 ### Schema as SQL
 
-The reference schema, in PostgreSQL. `purchases` is designed separately.
+The reference schema, in PostgreSQL.
 
 ```sql
 CREATE TABLE accounts (
@@ -438,6 +470,22 @@ CREATE TABLE leases (
   updated_at  timestamptz NOT NULL
 );
 
+CREATE TABLE purchases (
+  store              text NOT NULL CHECK (store IN ('play', 'app_store')),
+  store_purchase_id  text NOT NULL,
+  account_id         uuid NOT NULL REFERENCES accounts,
+  product_id         text NOT NULL,
+  environment        text NOT NULL CHECK (environment IN ('production', 'sandbox')),
+  status             text NOT NULL CHECK (status IN ('active', 'revoked')),
+  purchased_at       timestamptz NOT NULL,
+  registered_at      timestamptz NOT NULL,
+  acknowledged_at    timestamptz,
+  revoked_at         timestamptz,
+  PRIMARY KEY (store, store_purchase_id),
+  CHECK ((status = 'active') = (revoked_at IS NULL))
+);
+CREATE INDEX purchases_account ON purchases (account_id) WHERE status = 'active';
+
 CREATE TABLE audit_events (
   id          uuid PRIMARY KEY,
   kind        text NOT NULL CHECK (kind IN ('device_removed', 'signed_out', 'account_deleted')),
@@ -464,7 +512,8 @@ Every API operation, with what it checks and what its one transaction writes, so
 | **Upload a snapshot** (`POST sync:snapshots`) | The anchor; size; without an anchor, the account holds no record; `snapshot_id` not stored; `through_seq` newer than the latest and not beyond `last_seq` | A `snapshots` insert | Change sets it makes unneeded are cleared by the next cleanup ([§10](#scheduled-jobs)) |
 | **Take the lease** (`PUT sync:lease`) | The lease row locked; the grant cases, `If-Match` against `session_id` | `leases` upsert: `session_id`, `device_id`, `expires_at`, `updated_at` | — |
 | **Release the lease** (`DELETE sync:lease`) | `If-Match` against a live lease's `session_id` | `leases` delete | — |
-| **Register a purchase** (`POST sync:purchases`) | The store confirms the proof, tied to this account | Designed with purchases | — |
+| **Register a purchase** (`POST sync:purchases`) | The store's own answer for the purchase, then the claim rule ([§7](#purchases-and-entitlement)) | A `purchases` insert, or an existing row of this account made `active` again | Play: acknowledged to Play, setting `acknowledged_at`. Apple: the tie set to this account when it named none or another |
+| **A store notification** | Its signature or token | Read the purchase from the store's API; then as a registration if the purchase is new and its tie names a live account, or its row's `status` and `revoked_at` set from the store's answer | As a registration |
 | **Any authenticated request** | The token | `devices.last_active_at`, at most once every five minutes, apart from the request's transaction | — |
 
 Account deletion is no API operation: an operator runs it by hand ([Account deletion](#account-deletion)).
@@ -539,19 +588,60 @@ The device that checked in may also check out offline; its next round pushes the
 
 From the device list, the user removes another of the account's devices: its enrolment becomes `removed`, its tokens are revoked and its push registration is deleted. The removed device's next request gets `signed_out`; it forgets the account, keeps its local record, and its Sync screen says sync stopped on it and offers to sign in again ([`app-data.md`](app-data.md#leaving)). A lease it holds lasts until its expiry, and another device can still check that session out and release it.
 
+### Purchases and entitlement
+
+**One product, one entitlement, any store.** `sync_lifetime` is a non-consumable on Play and on the App Store, sold in both apps. Bought on either, it entitles the account, so it unlocks sync on the account's Android and iOS devices alike, as both stores allow for a service used across platforms. Family Sharing stays off for the product, so Apple never hands over a family member's copy.
+
+```mermaid
+sequenceDiagram
+    participant D as Device
+    participant St as Store
+    participant S as Server
+    D->>St: buy, tied to account_id
+    St-->>D: proof (Play purchase token, Apple signed transaction)
+    D->>S: POST sync:purchases {store, product_id, proof}
+    S->>St: read the purchase
+    St-->>S: state, product, tie, environment
+    Note over S: the claim rule; insert the row
+    S-->>D: 200, the account, entitlement lifetime
+    S->>St: Play: acknowledge. Apple: set the tie if it differs
+    D->>St: Play: acknowledge. Apple: finish the transaction
+```
+
+**The server reads every purchase from its store**, by the id in the proof: Play's `purchases.productsv2.getproductpurchasev2` for the token, and for Apple the transaction id inside the signed transaction, read with Get Transaction Info. What the store answers is the only truth used; the proof the device sent is never trusted on its own.
+
+**The claim rule.** The store's answer must say purchased (Play: `PURCHASED`; Apple: no `revocationDate`), for `sync_lifetime`, for this app (package name, bundle id), and not family-shared. Then:
+
+| Our row for the purchase | The store's tie | Result |
+|---|---|---|
+| This account's | Any | The account, entitled. A `revoked` row the store now calls purchased becomes `active` |
+| Another account's | Any | `purchase_claimed` |
+| None | Another account that exists | `purchase_claimed` |
+| None | This account, none (a promo code redeemed in the store), or an account that no longer exists | Registered to this account. On Apple, the tie is then set to this account (Set App Account Token), so the store's records agree; Play's cannot change, and the row is what counts |
+
+A store answer that is not purchased (pending, cancelled, refunded, revoked), another product or app, or a family-shared copy is `purchase_invalid`. A store that does not answer makes the request fail as a server failure (`503`), never `purchase_invalid`, so the device keeps the purchase and tries again.
+
+**Acknowledgement.** Play refunds a purchase not acknowledged within three days. The server acknowledges after registering; the cleanup job retries any row whose `acknowledged_at` is still null; the Android app acknowledges too once the server holds it, as today. Apple needs no acknowledgement; the iOS app finishes the transaction once the server holds it.
+
+**Purchases nobody is waiting on.** A Play purchase paid by a slow method completes later, and so does an Apple purchase awaiting a parent's approval. The store notifies the server, which registers it from the tie when that names an account that exists; the app finds `entitlement` `lifetime` at its next read of the account. The app still sends any purchase it holds that the account lacks, as Restore purchase does (`PurchaseSettler` today), for a notification that never came.
+
+**Refunds and revocations.** A store notification (Play's voided-purchase notification, Apple's `REFUND` or `REVOKE`) makes the server read the purchase again and mark the row `revoked`; Apple's `REFUND_REVERSED` makes it `active` again. With no `active` row left, the account's `entitlement` is `none`: rounds get `not_entitled`, and the devices pause sync and keep their outboxes ([`app-data.md`](app-data.md#a-round)). A notification is only a prompt: the server acts on what the store's API then says, so a forged or replayed notification can change nothing. Missed notifications are caught by the reconciliation jobs ([§10](#scheduled-jobs)).
+
+**Environments.** Sandbox purchases are accepted and marked `sandbox`, because App Review buys with the sandbox against the production server. The cost: a TestFlight tester's purchase is free and entitles a real account, so TestFlight stays invite-only, and Play's license testers are only the team.
+
 ### Account deletion
 
 **Decided: requested offline, carried out by hand.** There is no API operation for it. Google Play asks an app that creates accounts for a way to request deletion from inside the app and on the web; a link in the app to a web form meets both.
 
 | Step | What happens |
 |---|---|
-| **Request** | A web form on the product site, or an email to the support address. The app's Sync screen links to the form (through `ExternalLinks`), and Play's Data safety form names its address. The form says what goes: the server's copy of the record and the account, and the entitlement with it. Each device keeps its own record |
+| **Request** | A web form on the product site, or an email to the support address. The app's Sync screen links to the form (through `ExternalLinks`), and Play's Data safety form names its address. The form says what goes: the server's copy of the record and the account. Each device keeps its own record, and the purchase is not lost: Restore purchase on a new account claims it |
 | **Confirm** | The operator mails the account's address and goes on only once that address confirms, so no one can delete an account whose mail they do not read |
-| **Delete** | A runbook script, in **one transaction**: an `audit_events` row (`account_deleted`); then the account's leases, snapshots, log, push registrations of its devices, tokens, enrolments and purchases, its email's sign-in codes, and the `accounts` row; then every device row no remaining enrolment names |
+| **Delete** | A runbook script, in **one transaction**: an `audit_events` row (`account_deleted`); then the account's leases, snapshots, log, push registrations of its devices, tokens, enrolments and purchases rows, its email's sign-in codes, and the `accounts` row; then every device row no remaining enrolment names |
 | **Reply** | The operator tells the address it is done, within 30 days of the confirmation |
 | **Afterwards** | Each device's next request gets `signed_out`: it forgets the account and keeps its record ([`app-data.md`](app-data.md#leaving)). The email can sign up again as a new, empty account. Backups hold the deleted rows until the point-in-time recovery window ages them out, which the form says; a restore inside it replays the deletion from the audit trail ([§10](#backups-and-restores)) |
 
-Whether the store purchase can be carried to a new account is part of the purchases design.
+The store purchase outlives the account: its tie now names an account that no longer exists, so the claim rule registers it to whichever account sends it next ([Purchases and entitlement](#purchases-and-entitlement)).
 
 ## 8. Lifecycles and retention
 
@@ -570,6 +660,7 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 | Log entry | A push | Its change set cleared once two snapshots cover it ([below](#retention)) | Account deletion |
 | Snapshot | A device's upload | Its change set cleared once two newer ones exist | Account deletion |
 | Lease | A granted request | Replaced by a granted request | Release, or expiry and then the cleanup job |
+| Purchase | Registration, from the app or a store notification | `revoked` by a refund or revocation; `active` again by a reversed refund; `acknowledged_at` once Play has it | Account deletion, which frees it for another account |
 | Audit event | A removal, sign-out or account deletion, in its transaction | — | Deleted once shipped to the audit trail |
 
 ### Retention
@@ -590,13 +681,14 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 
 | Concern | Rule |
 |---|---|
-| What the platform holds | An email, the account's id, its devices (platform, model, activity times), its purchases, the log and snapshots (opaque change sets it does not read), push registrations and the lease; outside the database, the audit trail (times, account ids and device ids, no email and no change set). No name, no phone number, no hardware id, no location |
+| What the platform holds | An email, the account's id, its devices (platform, model, activity times), its purchases (store ids, product, times, environment; no price, no payment details, no store account), the log and snapshots (opaque change sets it does not read), push registrations and the lease; outside the database, the audit trail (times, account ids and device ids, no email and no change set). No name, no phone number, no hardware id, no location |
 | Transport | HTTPS only. The apps refuse a root that is not `https` |
 | Secrets at rest | Codes as HMACs, tokens as SHA-256 hashes; neither can be recovered from the database. The APNs key and the HMAC secret live in the host's secret store, never in the database |
 | Rate limits | Codes: 5 per email an hour and 10 a day, 20 per IP an hour; 5 wrong guesses per code ([§4](#sign_in_codes) gives the sum). Authenticated requests: 120 per token a minute, to stop a broken client looping ([`api.md`](api.md#4-limits)). A refusal is `rate_limited`, with `Retry-After` |
 | No account enumeration | Asking for a code answers the same whether or not the email has an account |
 | No existence leaks | An id in a path that is not the caller's answers `not_found`, never `403` ([`api.md`](api.md#9-reference-layout)) |
 | Tenant isolation | Every query on an account-owned table filters by the authenticated `account_id`; no request takes an account id from its body |
+| Store notifications | Play's arrive by Pub/Sub push, checked by the Google-signed OIDC token on each request; Apple's are signed payloads, checked against Apple's certificate chain. Either way the server then reads the purchase from the store's API itself |
 | Logs | Request ids, account ids, status codes and timings; never change sets, emails in full, codes or tokens |
 
 ## 10. Operations
@@ -608,6 +700,9 @@ Each is idempotent: running it twice, or after a missed run, leaves the same row
 | Job | When | Does |
 |---|---|---|
 | Audit events | Every minute | Sends each `audit_events` row, with its `id`, to the audit trail, and deletes it once taken; a failed send is retried by the next run |
+| Play acknowledgements | Hourly | Acknowledges each `active` Play row whose `acknowledged_at` is null, well inside Play's three days |
+| Play voided purchases | Daily | Lists Play's voided purchases since the last run (Play keeps 30 days) and marks each matching row `revoked` |
+| Apple notification history | Daily | Reads App Store Server Notifications sent since the last run, and handles any the endpoint missed |
 | Codes | Daily | Deletes sign-in codes that ended more than a day ago |
 | Tokens | Daily | Deletes tokens revoked more than 30 days ago |
 | Change sets | Hourly | Clears `oplog.change_set` for entries the older of an account's two latest snapshots covers, and `snapshots.change_set` for every snapshot older than the latest two |
@@ -623,7 +718,8 @@ The platform database has point-in-time recovery. A restore loses everything wri
 | Log entries and snapshots | Devices holding their rows meet `log_diverged` on their next push or pull, because the server no longer holds their anchor ([`api.md`](api.md#restore-check)), and rejoin, sending those rows again ([`app-data.md`](app-data.md#rejoining-after-a-server-restore)). Nothing in the restore needs to set a value for that to work |
 | Enrolments and tokens made after the restore point | The device gets `signed_out` and signs in again, which is a setup |
 | Push registrations | Each iPhone registers again at its next launch |
-| Purchases | Restore purchase sends the store's proof again ([`api.md`](api.md#purchases)) |
+| Purchases registered after the restore point | Restore purchase sends the store's proof again ([`api.md`](api.md#purchases)) |
+| Refunds and revocations after the restore point | The reconciliation jobs re-run from the restore point: Play's voided list and Apple's notification history |
 | Leases | The next round of a device with an open session asks again |
 | Device removals, sign-outs, account deletions | **The runbook replays them from the audit trail**, so a removed device stays removed and a deleted account stays deleted |
 
@@ -638,6 +734,4 @@ The platform database has point-in-time recovery. A restore loses everything wri
 
 ## Open for review
 
-1. **Purchases.** The `purchases` table, the store checks behind `POST sync:purchases`, how the account's `entitlement` follows from them, and whether a purchase can move to a new account after a deletion. Designed separately; the other pages fix only what they rely on (`entitlement` `none` or `lifetime`, `purchase_invalid`, Restore purchase).
-
-Decided, and recorded where each applies: the engine ([Hosting](#hosting)), account deletion ([§7](#account-deletion)), what a removed device tells its user ([Device removal](#device-removal)), the sign-in code's values ([`sign_in_codes`](#sign_in_codes)), and the audit trail's outbox ([`audit_events`](#audit_events)).
+Nothing is open. Decided, and recorded where each applies: the engine ([Hosting](#hosting)), account deletion ([§7](#account-deletion)), purchases ([§7](#purchases-and-entitlement)), what a removed device tells its user ([Device removal](#device-removal)), the sign-in code's values ([`sign_in_codes`](#sign_in_codes)), and the audit trail's outbox ([`audit_events`](#audit_events)).

@@ -102,7 +102,8 @@ A refusal's body:
 | `signed_out` | 401 | The token is revoked or unknown, on any authenticated request. Carries `WWW-Authenticate: Bearer` | Forgets the account ([`app-data.md`](app-data.md#leaving)), keeps the local record, offers sign-in |
 | `update_needed` | 403 | The `User-Agent` build is older than the server's minimum | Pauses sync and asks the user to update |
 | `not_entitled` | 403 | The target needs the purchase, and the account holds none (a refund, say) | Pauses rounds and keeps the outbox; the Sync screen shows the purchase step, and the next entitled round resumes |
-| `purchase_invalid` | 403 | The store did not confirm the purchase, or it is tied to another account | Shows the purchase as not confirmed |
+| `purchase_invalid` | 403 | The store does not call it a purchase of this product for this app: pending, cancelled, refunded, revoked, or family-shared | Shows the purchase as not confirmed |
+| `purchase_claimed` | 409 | The purchase already entitles another account, or the store ties it to another account that exists | Says the purchase belongs to another sync account, made with another email, and offers to sign in with that one. The server never names the account |
 | `not_found` | 404 | The target does not exist for this account: a device no longer enrolled, a snapshot whose change set was cleared | Re-reads the account and follows its links afresh |
 | `log_diverged` | 409 | The server no longer holds the device's anchor: it was restored from a backup ([Restore check](#restore-check)). Nothing was stored | Rejoins ([`app-data.md`](app-data.md#rejoining-after-a-server-restore)); its outbox is kept |
 | `snapshot_stale` | 409 | A snapshot whose `through_seq` is not newer than the latest | Drops the upload; the next due snapshot asks again |
@@ -561,30 +562,34 @@ One per account: the server's hold on the one open session across an account's d
 
 ### Purchases
 
-A store purchase to verify. Its link is present only while the account's `entitlement` is `none`. A new purchase and Restore purchase both send the store's proof here; Restore purchase reads the account first, and sends the proof only when `entitlement` is `none`, as after a server restore that lost the purchase. The rest is designed with purchases.
+A store purchase to register to the account. Its link is present only while the account's `entitlement` is `none`. A new purchase and Restore purchase both send the store's proof here: Restore purchase reads the account first, and sends the proof of each `sync_lifetime` purchase the store holds for the device's store account only when `entitlement` is `none` (after a refund reversed, a server restore, or a sign-in with a new account). How the server verifies a purchase and keeps it with one account is in [`platform.md`](platform.md#purchases-and-entitlement).
 
 **`POST`** to `sync:purchases`:
 
 ```json
-{ "store": "play", "product_id": "…", "proof": "…" }
+{ "store": "play", "product_id": "sync_lifetime", "proof": "…" }
 ```
 
-**Reply:** `200`, the account, now with an `entitlement`, with `Content-Location` its URI.
+**Reply:** `200`, the account, now with an `entitlement`, with `Content-Location` its URI. A purchase's links take effect at once ([Client side](#8-client-side)).
 
 **Rules**
 
-- `store` is `play` or `app_store`.
-- The server verifies `proof` with the store, and checks it is tied to this account: Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals the account's `id`.
+- **`store`** is `play` or `app_store`; **`product_id`** is `sync_lifetime`, the one product on both stores.
+- **`proof`** is Play's purchase token, or the App Store's signed transaction (StoreKit 2's `jwsRepresentation`). The server reads the purchase from the store by the id in it and acts on the store's answer alone.
+- **A purchase entitles the account on every platform**: bought on Play, it unlocks the account's iPhones too, and the other way round.
+- **The device ties every purchase to the account** before buying: Play's `obfuscatedAccountId` and Apple's `appAccountToken` set to the account's `id`.
+- **Only once the server holds it** does the device acknowledge it (Play) or finish the transaction (Apple). The server acknowledges a Play purchase too, so one the device never returns to is not refunded.
+- **A pending purchase is not sent** (Play's slow payment methods, Apple's Ask to Buy). The store notifies the server when it completes, which registers it from the tie; the device also sends it once it completes.
 
 **Cases**
 
-| The proof | Result |
+| The purchase | Result |
 |---|---|
-| Not confirmed by the store, or refunded | `purchase_invalid` |
-| Tied to another account | `purchase_invalid` |
-| Confirmed, tied to this account, not yet registered | Registered; the account answered, entitled |
-| Confirmed, tied to this account, already registered | The account answered, entitled; nothing new written |
-| Confirmed, tied to this account, its registration lost to a server restore | Registered again; the account answered, entitled |
+| Not purchased in the store's answer (pending, cancelled, refunded, revoked), another product or app, or a family-shared copy | `purchase_invalid` |
+| Already registered to another account, or tied in the store to another account that exists | `purchase_claimed` |
+| Registered to this account | The account answered, entitled; nothing new written, unless a refund since reversed makes the row active again |
+| Not registered, tied to this account, to none (a promo code redeemed in the store), or to an account that no longer exists | Registered to this account; the account answered, entitled |
+| The store does not answer | `503`: a server failure, retried later; never `purchase_invalid` |
 
 ## 6. Change sets
 
@@ -724,3 +729,4 @@ No HAL client library is worth adopting: the one current Kotlin Multiplatform li
 
 - **Every path under `/accounts/{a}` checks `{a}` against the token's account**, and every `{device_id}` and `{snapshot_id}` against that account's own, answering `not_found` for any other, never `403`, so a request never learns that another account or device exists. The path carries the id so that each resource has one URI whoever asks, and so that the logs and the audit trail name the account in every line ([`platform.md`](platform.md#backups-and-restores)).
 - **`/tokens/current`** means the calling token: tokens have no id a client sees.
+- **The store notification endpoints** the platform serves to Play and Apple are not part of this contract: no client follows them ([`platform.md`](platform.md#purchases-and-entitlement)).

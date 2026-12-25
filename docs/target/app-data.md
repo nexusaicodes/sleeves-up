@@ -721,7 +721,7 @@ flowchart TD
   | A token, entitled; the account holds none | Finishes by itself: uploads the snapshot |
   | This install's `sync_position` row | Done: sync is on |
 
-  A purchase settled in the background (`PurchaseSettler` today) needs no step to catch up: the next resume reads an `entitlement` other than `none`.
+  A purchase settled in the background needs no step to catch up: the next resume reads an `entitlement` other than `none`. Settling happens in two places. The server registers a purchase that completes later (a slow Play payment, Apple's Ask to Buy) when the store notifies it. And the app, at each resume while `entitlement` is `none`, sends any `sync_lifetime` purchase its store holds (`PurchaseSettler` today), then acknowledges it (Play) or finishes it (Apple) once the server holds it ([`api.md`](api.md#purchases)).
 - **First run's join is worked out the same way** (today's `first_run_join` flag goes). On a fresh install the naming page offers "Sign in to sync" ([`../first-run.md`](../first-run.md)). First run shows the join screen in place of naming **while a habit is owed a name and a setup is unfinished** (`pending_sign_in_email` or a token, and no `sync_position` row). First run puts naming ahead of every other screen, so no setup can start from Settings while a habit is unnamed, and these two facts can only mean a join begun from the naming page. Back cancels the setup, so naming returns. A completed join inserts `sync_position`, and the seed habit takes an account habit's name ([joining](#joining)), so naming is not owed either. When the account has no active habit to give, or no record at all (setup then completes by uploading the snapshot), naming is still owed and comes next.
 - **Decided: declining the merge preview is Cancel.** The device signs out, forgets the account and keeps its record ([Leaving](#leaving)).
 - **A refusal at one of setup's steps** keeps the device on that step ([`api.md`](api.md#codes) words each code):
@@ -732,6 +732,8 @@ flowchart TD
   | Code | `bad_code` | Asks for the code again |
   | Code | `code_expired` | Offers to send a new code to the same address; `pending_sign_in_email` is kept |
   | Purchase | `purchase_invalid` | Says the purchase was not confirmed, and stays on the purchase step |
+  | Purchase | `purchase_claimed` | Says the purchase belongs to another sync account and offers to sign in with that email instead: Cancel, then setup from the email step |
+  | Purchase | Unreachable, or a server failure (the store did not answer) | Keeps the purchase unacknowledged and sends it again on the next try or resume; Play refunds only after three days, and the server acknowledges as soon as it holds it |
   | Any step | `update_needed` | Asks for an update; setup resumes from its facts on the newer build |
   | Any step | Unreachable | Says so and stays; the step is retried when the user tries again |
 - **No rows change at sign-in.** The record belongs to the account because the `device` store says so (`account_id`, once setup completes); nothing is stamped on the rows.
