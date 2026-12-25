@@ -1,6 +1,6 @@
 # Sync API (target)
 
-**Status: proposed, not built.** The HTTP contract between the apps and the sync platform, designed from scratch for the [record](app-data.md) and the [platform](platform.md) these pages describe. **Greenfield, under `/v1`.** Today's draft ([`../sync-api.md`](../sync-api.md)) is deployed only as a scaffold with no logic, and no released build calls it, so this contract takes the `/v1` prefix and replaces the draft outright; nothing is migrated.
+**Status: proposed, not built.** The HTTP contract between the apps and the sync platform, designed from scratch for the [record](app-data.md) and the [platform](platform.md) these pages describe. **Greenfield, under `/v1`.** Today's draft ([`../sync-api.md`](../sync-api.md)) is deployed only as a scaffold with no logic, and no released build calls it, so this contract takes the `/v1` prefix and replaces the draft outright; nothing is migrated. **The backend is built from this page alone**: the draft and the scaffold are not a starting point, and nothing in them binds it.
 
 ## Contents
 
@@ -25,7 +25,6 @@
   - [Snapshot](#snapshot)
   - [Schema versions](#schema-versions)
 - [6. Pings](#6-pings)
-- [7. From today's draft](#7-from-todays-draft)
 
 ## 1. Conventions
 
@@ -542,19 +541,3 @@ After a `POST /v1/log` commits, the server pings each of the user's other enroll
 - Sent to production; on `BadDeviceToken`, once to the sandbox, and the token's environment is remembered. A token both refuse, or one Apple answers `410 Unregistered`, is dropped.
 - Best effort: iOS rations background pushes. Nothing depends on a ping arriving; the device syncs when opened.
 - Android is never pinged. It syncs before each habit reminder decides whether to ring, and on its hourly reminder pass.
-
-## 7. From today's draft
-
-What changes for the code written against [`../sync-api.md`](../sync-api.md), on the v5.0 branch and in `sync-mock/`.
-
-| Today's draft | This contract |
-|---|---|
-| `POST /v1/code` | `POST /v1/otp` |
-| `POST /v1/sign-in` → `{token, accountId, entitled, accountHasRecord}` | `POST /v1/sign-in` → `{token, user_id, entitled, has_record, latest_seq}`; the device is one object |
-| Batches: one record per batch, a whole `SyncCodec` record | Log entries: one local transaction's change set per entry, idempotent by `entry_id` |
-| `GET /v1/batches?after=N` | `GET /v1/log?after=N` |
-| Compaction: not designed | Snapshots, device-built, `snapshot_wanted` |
-| `POST /v1/lease`, `DELETE /v1/lease/{id}` | `PUT /v1/lease`, `DELETE /v1/lease/{session_id}`, same rules |
-| No device removal | `DELETE /v1/devices/{device_id}` |
-| Update needed detected only from a newer record format | Also `426 update_needed` from the server's minimum build |
-| A server restore: not designed | Every push, pull and snapshot upload carries the device's last known position; a restored server answers `log_diverged` |
