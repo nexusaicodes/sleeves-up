@@ -508,7 +508,7 @@ The local changes not yet acknowledged by the server, written in the same transa
 | Column | Type | Null | Rules |
 |---|---|---|---|
 | `id` | TEXT | no | Primary key: the entry's UUIDv7. Makes a replayed push harmless. |
-| `payload` | TEXT | no | The change set as JSON, keyed by table, each holding the full rows the transaction wrote ([`api.md`](api.md#5-change-sets) gives the shape). Self-describing: nothing outside it says what it holds. |
+| `payload` | TEXT | no | The change set as JSON, keyed by table, each holding the full rows the transaction wrote ([`api.md`](api.md#6-change-sets) gives the shape). Self-describing: nothing outside it says what it holds. |
 | `schema_version` | INTEGER | no | The record schema version of the writer. |
 
 - **Example.** A check-out writes one entry: `{"sessions": [ {…S1, ended…} ], "session_meta": [ {…S1's end…} ]}`. A nudge ring: `{"nudges": [ … ], "nudge_events": [ {…shown…} ]}`. A habit edit: `{"habits": [ … ]}`.
@@ -516,7 +516,7 @@ The local changes not yet acknowledged by the server, written in the same transa
 - **A receiving device applies an entry in one transaction**, so it replays exactly what the sending device committed: a session never arrives without its meta, a nudge never without its `shown` event.
 - Read oldest first (UUIDv7 sorts by time, so the id's own time is the entry's creation and no `created_at` repeats it); deleted when the server confirms the entry.
 - **Written only while sync is on.** Before setup the record has no outbox entries. **At open, unless `sync_position` holds this install's row, the outbox is emptied** ([Sync position](#sync-position)): the record file, outbox and all, travels in a backup and a device transfer, so a restored install can hold another install's unsent entries, and pushing them at its setup could put old habit copies after other devices' edits. Setup sends the record as a snapshot when the account has none, or as outbox entries when it does ([§9](#setup)).
-- **An entry's payload is at most 160 KiB** ([`api.md`](api.md#3-limits)). An ordinary transaction is far smaller; only setup's push of a whole record is split across entries, never between rows that apply together ([§9](#setup)).
+- **An entry's payload is at most 160 KiB** ([`api.md`](api.md#4-limits)). An ordinary transaction is far smaller; only setup's push of a whole record is split across entries, never between rows that apply together ([§9](#setup)).
 - Applying a change pulled from the server writes no outbox entry.
 
 An entry's life:
@@ -560,7 +560,7 @@ Where this device stands in the server's log: one row, in the record database, s
 1. **Push.** Send the outbox oldest first, in pages, each with `last_known_seq` and `last_known_id`; in one transaction, delete the entries the server confirms and move the last known position to the newest one. A push whose answer was lost is sent again; the entry id makes the second one a no-op.
 2. **Pull.** Fetch the log after `sync_position.last_applied_seq`, apply each page in one transaction (each entry's rows by their table, with the rules below), and move `last_applied_seq`, and the last known position to the page's last entry, in the same transaction, as `sync_position`'s row. Each pull also sends the last known position. **Entries this device wrote are applied like any other, except their habits**: this device already holds those copies or newer ones, and habits are the one order-sensitive rule. Their sessions, nudges and events go through order-free rules, so applying them is a no-op unless this device never committed them, as when a check-out's push lost its answer ([The lease](#the-lease)).
 3. **Side effects**, after each committed page: re-arm alarms for a session opened or closed, apply habit changes to channels and reminders, clear reminders answered on another device, redraw the widget.
-4. **Snapshot.** When a push reply asked for one (`snapshot_wanted`) and the outbox is now empty, upload the record as of `last_applied_seq`, with the last known position, which the server checks as on a push. A `snapshot_stale` refusal means another device uploaded first; the upload is dropped.
+4. **Snapshot.** When a push reply asked for one (its `sync:snapshot-due` link, [`api.md`](api.md#log)) and the outbox is now empty, upload the record as of `last_applied_seq`, with the last known position, which the server checks as on a push. A `snapshot_stale` refusal means another device uploaded first; the upload is dropped.
 
 A refusal or a stop ends the round where it happens, and `last_sync_problem` records it; nothing already committed is undone.
 
@@ -572,7 +572,7 @@ flowchart TD
     P -->|too_large| SP["Split the page"] --> P
     P -->|all confirmed| L["Pull the next page after last_applied_seq"]
     L -->|a page| A["Apply it in one transaction, move last_applied_seq"] --> X["Side effects"] --> L
-    L -->|no more pages| W{"snapshot_wanted, and the outbox empty?"}
+    L -->|no more pages| W{"snapshot due, and the outbox empty?"}
     W -->|yes| UP["Upload a snapshot at last_applied_seq"] --> D
     W -->|no| D(["Done: last_synced_at written; run again if marked"])
     P -->|a refusal or a stop| S(["Stop, by its cause: table below"])
@@ -585,9 +585,9 @@ flowchart TD
 | `signed_out` | Push or pull | Forgets the account ([Leaving](#leaving)) |
 | `not_entitled` | Push or pull | Pauses rounds; the Sync screen shows the purchase step. The outbox keeps filling and goes once entitled again |
 | `update_needed` | Push or pull | Pauses rounds and asks for an update. Rounds resume on the first launch of a newer build |
-| `rate_limited` | Push or pull | Stops as if unreachable, and holds the next round for a minute. The outbox is kept. Catching up and rejoining make many calls, so a busy device can meet it |
+| `rate_limited` | Push or pull | Stops as if unreachable, and holds the next round for the time the refusal's `Retry-After` gives. The outbox is kept. Catching up and rejoining make many calls, so a busy device can meet it |
 | `too_large` | Push | Splits the page and sends again; a single entry never exceeds the limit, since the outbox caps each at 160 KiB |
-| `too_large` | Snapshot upload | The record is past the snapshot cap ([`api.md`](api.md#3-limits)): drops the upload and records `snapshot_too_large`, and uploads no snapshot again until it runs a newer build, however often `snapshot_wanted` asks, since the same record would only be refused again. Sync carries on; compaction stops until a release raises the cap |
+| `too_large` | Snapshot upload | The record is past the snapshot cap ([`api.md`](api.md#4-limits)): drops the upload and records `snapshot_too_large`, and uploads no snapshot again until it runs a newer build, however often a push reply asks, since the same record would only be refused again. Sync carries on; compaction stops until a release raises the cap |
 | `bad_request` | Push or pull | A client bug: stops, records `client_error` and keeps the outbox. The next trigger tries again, but the round never loops on it within itself |
 | `cursor_expired` | Pull | Catches up from the snapshot ([Catching up](#catching-up)) |
 | An entry newer than this build, or one it cannot decode | Pull | Stops short of it ([Catching up](#catching-up)) |
@@ -665,7 +665,7 @@ With sync on, a check-in first asks the server for the lease on the new session 
 
 | Action | Device | Online | Offline |
 |---|---|---|---|
-| Check in | Any | Asks for the lease. Granted: checks in. Refused: the check-in is refused, naming the habit and the device it runs on | Checks in. The first round that reaches the server asks for the lease. Refused then, the session stays open, and the handover settles it once the other device's session arrives |
+| Check in | Any | Asks for the lease. Granted: checks in. Refused (`lease_held`): the check-in is refused, naming the habit and the device it runs on, unless this device's record shows the held session closed, a release that was lost: it then takes the lease over ([`api.md`](api.md#leases)) and checks in | Checks in. The first round that reaches the server asks for the lease. Refused then, the session stays open, and the handover settles it once the other device's session arrives |
 | Check out | The one that checked in | Checks out, pushes the close, releases the lease | Checks out; the next round pushes the close and releases |
 | Check out | Any other, including a new install holding a restored session | Builds its close as an entry and pushes it before writing anything. With no answer, it sends the same entry once more: if the first landed, the server returns its stored `seq`. Confirmed: commits the close here in one transaction with no outbox entry, moving the last known position, then releases. The close is committed through the session merge rule, not the open-row guard, so a close that arrived while the push waited is ranked against it, as every device ranks them. Still no answer: refused, as offline; should the push have landed after all, the next pull brings the close back and commits it here | **Decided: refused**, saying to connect to check out here, or to check out on the device that checked in |
 
@@ -703,7 +703,7 @@ flowchart TD
 
 - **Setup on a device with a record**: sign in, store `account_id` and `auth_token`, then one of two paths, by whether the account holds a record:
   - **The account holds none**: upload this record as a snapshot ([`api.md`](api.md#snapshots)) and insert `sync_position`: `last_applied_seq` and `last_known_seq` the seq the snapshot covers, `last_known_id` the `snapshot_id` this device minted for the upload. A crash between the accepted upload and the insert leaves the device not set up; it resumes, finds the account holding a record (its own snapshot), and joins it. If the upload is refused as stale (`snapshot_stale`), another device set the account up meanwhile: the device checks the account again and takes the other path. **If it is refused as `too_large`** (a record past the snapshot cap), the device pushes the record instead, as entries split at 160 KiB the way the other path splits them, sent directly rather than through the outbox, which stays empty until setup completes. The first page goes without a known position and is accepted only while the account holds no record, so another device that set the account up meanwhile turns it into `snapshot_stale`, and the device takes the other path; each later page carries its last confirmed entry as the known position; once every push is confirmed, it inserts `sync_position` with `last_applied_seq` 0 and the last known position at its last confirmed entry, and its first round pulls its own entries back, which apply as no-ops. Interrupted, it resumes to find the account holding a record, its own partial push, and joins it by the other path, which pushes the rest.
-  - **The account holds one**: first download the account's snapshot and the log after it, without applying anything. The download is bounded, since a snapshot is asked for every 1,000 entries or 1 MiB ([`platform.md`](platform.md#joining-with-a-snapshot)). Match this device's unused habits against the downloaded habits ([Joining](#joining)). Then **one local transaction** rewrites the matched habits, applies the downloaded rows by the merge rules, writes this record's rows into outbox entries split to stay within the 160 KiB entry limit ([`api.md`](api.md#3-limits)), and inserts `sync_position`: `last_applied_seq` the last downloaded position, and the last known position the last downloaded entry, or the snapshot when the log after it was empty. **The split never separates rows that apply together**: each session stays with its meta and each nudge with its events, and habits come in the first entries, since a receiving device drops an event whose nudge is in neither its record nor the same entry. A crash before the commit leaves nothing done, and setup resumes at the download.
+  - **The account holds one**: first download the account's snapshot and the log after it, without applying anything. The download is bounded, since a snapshot is asked for every 1,000 entries or 1 MiB ([`platform.md`](platform.md#joining-with-a-snapshot)). Match this device's unused habits against the downloaded habits ([Joining](#joining)). Then **one local transaction** rewrites the matched habits, applies the downloaded rows by the merge rules, writes this record's rows into outbox entries split to stay within the 160 KiB entry limit ([`api.md`](api.md#4-limits)), and inserts `sync_position`: `last_applied_seq` the last downloaded position, and the last known position the last downloaded entry, or the snapshot when the log after it was empty. **The split never separates rows that apply together**: each session stays with its meta and each nudge with its events, and habits come in the first entries, since a receiving device drops an event whose nudge is in neither its record nor the same entry. A crash before the commit leaves nothing done, and setup resumes at the download.
 
   Sessions and nudges go into the outbox whole: their merge rules make copies the account already has harmless. **Habits go only if the account does not hold their `id`**, so an adopted habit is never pushed back: habits are whole-row last-writer-wins, and a copy pushed after another device's edit would undo that edit. **Setup completes when `sync_position` is inserted**, by that transaction or after the uploaded snapshot; until then no round runs and the outbox stays empty, and nothing this device holds is lost by an interrupted setup.
 - **An unfinished setup resumes at a step worked out from facts**, never a stored step that could disagree with them. Cancel signs the device out and forgets the account ([Leaving](#leaving)).
@@ -712,7 +712,7 @@ flowchart TD
   |---|---|
   | No token, no `pending_otp_email` | Email |
   | No token, `pending_otp_email` | Code, showing that address |
-  | A token; the server says not entitled (`GET /v1/entitlement`, which also answers `has_record`) | Purchase |
+  | A token; the server says not entitled (the account's `entitled`, beside its `has_record`) | Purchase |
   | A token, entitled; the account holds a record | The download, then the merge preview until confirmed, then setup's transaction. The preview is skipped when this device's record holds no sessions, as on first run's join: there is nothing of its own to merge. It is skipped too when the account's snapshot is this device's own and the log after it is empty: an upload accepted just before a crash, which the record already holds |
   | A token, entitled; the account holds none | Finishes by itself: uploads the snapshot |
   | This install's `sync_position` row | Done: sync is on |
@@ -724,7 +724,7 @@ flowchart TD
 
   | Step | Refusal | What the device does |
   |---|---|---|
-  | Email (asking for a code) | `rate_limited` | Says to wait a minute before asking again |
+  | Email (asking for a code) | `rate_limited` | Says how long to wait before asking again, from `Retry-After` |
   | Code | `bad_code` | Asks for the code again |
   | Code | `code_expired` | Offers to send a new code to the same address; `pending_otp_email` is kept |
   | Purchase | `purchase_invalid` | Says the purchase was not confirmed, and stays on the purchase step |

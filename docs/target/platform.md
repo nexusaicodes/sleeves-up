@@ -57,7 +57,7 @@ flowchart LR
 
 | Component | Does | Notes |
 |---|---|---|
-| **API service** | Every endpoint in [`api.md`](api.md) | Stateless; any instance serves any request. Authenticates by bearer token, stamps device activity, assigns sequence numbers inside a transaction. |
+| **API service** | Every resource in [`api.md`](api.md) | Stateless; any instance serves any request. Authenticates by bearer token, stamps device activity, assigns sequence numbers inside a transaction. |
 | **Platform database** | Every table in [§3](#3-data-model) | One database for all customers; every row of every user-owned table carries `user_id`, and every index on such a table leads with it. Encrypted at rest; point-in-time recovery on. |
 | **Mail sender** | Sends the 6-digit sign-in code | A transactional mail service. The code is the only mail. |
 | **APNs** | Silent pings to a user's iPhones after a push | No SDK in the app: an HTTP/2 request with the APNs auth key. Android gets no ping. |
@@ -153,7 +153,7 @@ erDiagram
     }
 ```
 
-The tables fall into four groups, described in this order: who the user is and where (`users`, `devices`, `user_devices`), signing in (`otps`, `auth_tokens`), reaching a device (`push_tokens`), and the record's relay (`oplog`, `snapshots`, `leases`); `purchases` is designed separately. `otps` stands apart: a code is asked for by email, before any user exists. **Every `uuid` is a UUIDv7** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): the server mints the ids of `users`, `otps` and `auth_tokens`; the apps mint device, entry, snapshot and session ids. The diagram uses PostgreSQL types; the API carries instants as epoch milliseconds ([`api.md`](api.md#1-conventions)).
+The tables fall into four groups, described in this order: who the user is and where (`users`, `devices`, `user_devices`), signing in (`otps`, `auth_tokens`), reaching a device (`push_tokens`), and the record's relay (`oplog`, `snapshots`, `leases`); `purchases` is designed separately. `otps` stands apart: a code is asked for by email, before any user exists. **Every `uuid` is a UUIDv7** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): the server mints the ids of `users`, `otps` and `auth_tokens`; the apps mint device, entry, snapshot and session ids. The diagram uses PostgreSQL types; the API carries the platform's instants as RFC 3339 strings, and the record's, inside change sets, as epoch milliseconds ([`api.md`](api.md#wire-format)).
 
 ### `users`
 
@@ -279,12 +279,12 @@ sequenceDiagram
     participant D as Device
     participant S as Server
     participant M as Mail
-    D->>S: POST /v1/otp {email}
+    D->>S: POST sync:sign-in-challenges {email}
     S->>M: 6-digit code
     S-->>D: 202
-    D->>S: POST /v1/sign-in {email, code, device}
+    D->>S: POST sync:tokens {email, code, device}
     Note over S: one transaction: consume the code,<br/>create the user on first use, upsert the device,<br/>enrol it (removing any other enrolment of it),<br/>issue a token
-    S-->>D: {token, user_id, entitled, has_record, latest_seq}
+    S-->>D: 201 {token, account: {id, entitled, has_record, latest_seq}}
 ```
 
 ### Push, pull and pings
@@ -294,12 +294,12 @@ sequenceDiagram
     participant A as Device A
     participant S as Server
     participant B as Device B (iPhone)
-    A->>S: POST /v1/log {known, entries}
+    A->>S: POST sync:log ?known_seq,known_id {entries}
     Note over S: one transaction: check the known position,<br/>skip entry ids already stored,<br/>assign seqs from users.last_seq, insert, advance last_seq
-    S-->>A: {entries: [{entry_id, seq}], latest_seq, snapshot_wanted}
+    S-->>A: {entries: [{entry_id, seq}], latest_seq, sync:snapshot-due?}
     S--)B: APNs silent ping (best effort, collapsed per user)
-    B->>S: GET /v1/log?after=N&known_seq&known_id
-    S-->>B: {entries, more, latest_seq}
+    B->>S: GET sync:log ?after,known_seq,known_id
+    S-->>B: {entries, latest_seq, next?}
 ```
 
 - **Ordering is the server's.** Entries in one push get consecutive numbers in the order sent. Two devices pushing at once are serialized by the update of `users.last_seq`.
@@ -307,9 +307,9 @@ sequenceDiagram
 
 ### Joining with a snapshot
 
-A device with no record calls `GET /v1/snapshot`, applies it, then pulls the log after its `seq`. With no snapshot it pulls the log from the start. The server answers `cursor_expired` to a pull whose position predates the oldest entry still holding its payload; the device then starts over from the snapshot.
+A device with no record follows the account's `sync:latest-snapshot` link, applies the snapshot, then pulls the log after its `seq`. With no snapshot it pulls the log from the start. The server answers `cursor_expired` to a pull whose position predates the oldest entry still holding its payload; the device then starts over from the snapshot.
 
-**Who builds snapshots.** A device does: the push reply sets `snapshot_wanted` when the log has grown by more than 1,000 entries or 1 MiB since the latest snapshot, and the device that sees it uploads its record as of its `last_applied_seq` after its next pull. The server never reads the record, so it cannot build one itself; the cost is that snapshots are made only while some device is active.
+**Who builds snapshots.** A device does: the push reply carries a `sync:snapshot-due` link when the log has grown by more than 1,000 entries or 1 MiB since the latest snapshot, and the device that sees it uploads its record as of its `last_applied_seq` after its next pull. The server never reads the record, so it cannot build one itself; the cost is that snapshots are made only while some device is active.
 
 ### Device removal
 
@@ -326,9 +326,9 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 | User | First successful sign-in with an email | Never, except deletion | Account deletion ([open question 2](#open-for-review)) |
 | Device | First sign-in from an install | `last_active_at` | Never deleted; a reinstall is a new device |
 | Enrolment | Sign-in | Re-enrolled by a later sign-in | `removed` by device removal, by signing the install into another user, or by sign-out of an unfinished setup |
-| Code | `POST /v1/otp` | `attempts` | Consumed, five wrong guesses, a newer code, or ten minutes |
+| Code | `POST sync:sign-in-challenges` | `attempts` | Consumed, five wrong guesses, a newer code, or ten minutes |
 | Token | Sign-in | — | Revoked: by sign-out, device removal, signing the install into another user, or account deletion |
-| Push token | `PUT /v1/devices/current/push-token` | Replaced by a newer one | Refused by Apple, or the device removed |
+| Push token | `PUT sync:push-registration` | Replaced by a newer one | Refused by Apple, or the device removed |
 | Log entry | A push | Its payload cleared once two snapshots cover it ([below](#retention)) | Account deletion |
 | Snapshot | A device's upload | Its payload cleared once two newer ones exist | Account deletion |
 | Lease | A granted request | Replaced by a granted request | Expiry, or release |
@@ -352,9 +352,9 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 - **Transport:** HTTPS only. The apps refuse a base URL that is not `https`.
 - **Secrets at rest:** codes are kept as HMACs, tokens as SHA-256 hashes; neither can be recovered from the database. The APNs key and the HMAC secret live in the host's secret store, never in the database.
 - **Rate limits:** codes, 5 per email per hour and 20 per IP per hour (a `rate_limited` refusal); sign-in, 5 wrong codes per code. Authenticated calls are limited per token to stop a broken client looping.
-- **No account enumeration:** `POST /v1/otp` answers the same whether or not the email has an account.
+- **No account enumeration:** asking for a code (`POST sync:sign-in-challenges`) answers the same whether or not the email has an account.
 - **Logs** record request ids, user ids, status codes and timings, never payloads, emails in full, codes or tokens. The audit trail of removals, sign-outs and deletions is kept with them, outside the database ([§7](#7-operations)).
-- **Tenant isolation:** every query on a user-owned table filters by the authenticated `user_id`; no endpoint takes a user id from the request body.
+- **Tenant isolation:** every query on a user-owned table filters by the authenticated `user_id`; an account id in a path is checked against it, answering `not_found` for any other ([`api.md`](api.md#8-reference-layout)), and no request takes a user id from its body.
 
 ## 7. Operations
 
@@ -366,7 +366,7 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 ## Open for review
 
 1. **Engine.** PostgreSQL is recommended for the transactions and constraints; `sync-mock/` is DynamoDB. Pick one before production.
-2. **Account deletion.** Google Play requires an app that creates accounts to offer deletion in the app and on the web. It needs an endpoint, a web page, and a rule for the devices that still hold the record locally.
+2. **Account deletion.** Google Play requires an app that creates accounts to offer deletion in the app and on the web. It needs an API operation, a web page, and a rule for the devices that still hold the record locally.
 3. **Device removal's effect on the removed device.** It keeps its local record and stops syncing. Should it also be told why, or offered to sign in again?
 4. **Code lifetime and limits.** Ten minutes, five guesses, 5 per email and 20 per IP per hour are starting values.
 

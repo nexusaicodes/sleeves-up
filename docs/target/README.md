@@ -10,7 +10,7 @@ Read them in this order: each builds on the one before.
 |---|---|
 | [`app-data.md`](app-data.md) | The apps (Android and iOS): the record database and its integrity rules, derived values, writes, the local key-value stores, sync on the device, the migration from today |
 | [`platform.md`](platform.md) | The sync platform: its role, components, the one multi-tenant database, flows, lifecycles, security, retention |
-| [`api.md`](api.md) | The HTTP API between the apps and the platform: conventions, endpoints, change sets, limits |
+| [`api.md`](api.md) | The HTTP API between the apps and the platform: principles, conventions, resources and their link relations, change sets, limits |
 
 ## Decisions this design rests on
 
