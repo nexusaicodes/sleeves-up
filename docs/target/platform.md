@@ -75,7 +75,7 @@ The rules of [`README.md`](README.md#naming-conventions) apply, its vocabulary t
 flowchart LR
     A[Android app] & I[iOS app] -->|HTTPS, HAL JSON| API[API service<br/>stateless]
     API --> DB[(Platform database<br/>one, all customers)]
-    API --> MAIL[Mail sender<br/>sign-in codes]
+    API --> MAIL[Mail sender<br/>sign-in codes, deletion mail]
     API --> APNS[APNs<br/>silent pings to iPhones]
     API --> STORES[Play Developer API<br/>App Store Server API]
     STORES -.->|notifications| API
@@ -87,11 +87,11 @@ flowchart LR
 |---|---|---|
 | **API service** | Every resource in [`api.md`](api.md) | Stateless; any instance serves any request. Authenticates by bearer token, stamps device activity, runs each request's writes in one transaction ([§6](#6-writes)) |
 | **Platform database** | Every table in [§4](#4-data-model) | One database for all customers. Encrypted at rest; point-in-time recovery on |
-| **Mail sender** | Sends the 6-digit sign-in code | A transactional mail service. The code is the only mail |
+| **Mail sender** | Sends the 6-digit sign-in code, and an account deletion's receipt | A transactional mail service. Those two are the only mail it sends; the operator mails a deletion's confirmation |
 | **APNs** | Silent pings to an account's iPhones after a push | No SDK in the app: an HTTP/2 request with the APNs auth key ([`api.md`](api.md#7-pings)). Android gets no ping |
 | **Store verification** | Reads a purchase from its store, acknowledges it to Play, re-ties it on Apple | Play Developer API, App Store Server API ([§7](#purchases-and-entitlement)) |
 | **Store notifications** | Two endpoints the stores call when a purchase completes, is refunded or is revoked | Play's real-time developer notifications (through Pub/Sub push) and App Store Server Notifications V2. Not part of the client contract: no client follows them |
-| **Audit trail** | Keeps the writes a restore would undo: device removals, sign-outs, account deletions | Outside the platform database, so a restore cannot erase it; fed from `audit_events` by a job ([§10](#backups-and-restores)) |
+| **Audit trail** | Keeps the writes a restore would undo: device removals, sign-outs, deletion requests, account deletions | Outside the platform database, so a restore cannot erase it; fed from `audit_events` by a job ([§10](#backups-and-restores)) |
 | **Scheduled jobs** | Ship audit events, reconcile purchases with the stores, delete ended codes and revoked tokens, clear change sets retention no longer keeps, delete expired leases | Idempotent; safe to run twice ([§10](#scheduled-jobs)) |
 
 ### Hosting
@@ -117,6 +117,7 @@ erDiagram
         uuid id PK
         text email UK
         bigint last_seq
+        timestamptz deletion_requested_at
         timestamptz created_at
     }
     devices {
@@ -196,7 +197,7 @@ erDiagram
     }
     audit_events {
         uuid id PK
-        text kind "device_removed | signed_out | account_deleted"
+        text kind "device_removed | signed_out | deletion_requested | account_deleted"
         uuid account_id
         uuid device_id
         timestamptz created_at
@@ -212,6 +213,7 @@ The tables fall into six groups, described in this order: who the account is and
 | `id` | uuid | no | Primary key, minted by the server at first sign-in; the `account_id` the apps store. Apple's `appAccountToken` and Play's `obfuscatedAccountId` carry it, which is why it is a UUID. |
 | `email` | text | no | Unique, compared case-insensitively. The only personal data the platform holds. |
 | `last_seq` | bigint | no | The highest sequence number assigned in this account's log; 0 before the first push. Advanced in the push's transaction, under the row's lock. The API's `latest_seq`. |
+| `deletion_requested_at` | timestamptz | yes | When the account's deletion was requested, in the app or by a confirmed web form; null otherwise. Set once: a second request keeps the first time. The account stays in use until the deletion is carried out ([§7](#account-deletion)). |
 | `created_at` | timestamptz | no | First successful sign-in. |
 
 ### `devices`
@@ -344,14 +346,14 @@ One row per store purchase registered to an account. **The row, not the store's 
 
 ### `audit_events`
 
-The outbox of the audit trail: each device removal, sign-out and account deletion, written in the same transaction as the change it records, so the change and its audit event commit or fail together. A job ships each row to the audit trail and deletes it ([§10](#scheduled-jobs)).
+The outbox of the audit trail: each device removal, sign-out, deletion request and account deletion, written in the same transaction as the change it records, so the change and its audit event commit or fail together. A job ships each row to the audit trail and deletes it ([§10](#scheduled-jobs)).
 
 | Column | Type | Null | Rules |
 |---|---|---|---|
 | `id` | uuid | no | Primary key, minted by the server. Sent with the event, so the audit trail can tell a row shipped twice. |
-| `kind` | text | no | `device_removed`, `signed_out` or `account_deleted`. |
+| `kind` | text | no | `device_removed`, `signed_out`, `deletion_requested` or `account_deleted`. |
 | `account_id` | uuid | no | The account it concerns. No foreign key: an account deletion's event outlives the account row. |
-| `device_id` | uuid | yes | The device removed or signed out; null for an account deletion. |
+| `device_id` | uuid | yes | The device removed or signed out, or the one that asked for deletion; null for a deletion asked by web form, and for the deletion itself. |
 | `created_at` | timestamptz | no | When the change committed: the time a replay goes by. |
 
 Not account-owned in the tenant sense: no request reads it.
@@ -374,7 +376,7 @@ Each rule the platform must never break, and what keeps it.
 | One account never reads another's rows | Every account-owned key leads with `account_id`; every query filters by the authenticated account; a path's account id is checked against it ([`api.md`](api.md#9-reference-layout)) |
 | A store purchase entitles one account | The primary key `(store, store_purchase_id)`; registration checks the row before the store's tie ([§7](#purchases-and-entitlement)) |
 | A refusal stores nothing | Every check runs before the request's one transaction ([`api.md`](api.md#order-of-checks)) |
-| Every removal, sign-out and account deletion reaches the audit trail | Its `audit_events` row commits in the same transaction; the shipping job retries until the audit trail takes it, and the event's `id` makes a second delivery harmless |
+| Every removal, sign-out, deletion request and account deletion reaches the audit trail | Its `audit_events` row commits in the same transaction; the shipping job retries until the audit trail takes it, and the event's `id` makes a second delivery harmless |
 
 ### Schema as SQL
 
@@ -385,6 +387,7 @@ CREATE TABLE accounts (
   id          uuid PRIMARY KEY,
   email       text NOT NULL,
   last_seq    bigint NOT NULL DEFAULT 0,
+  deletion_requested_at  timestamptz,
   created_at  timestamptz NOT NULL
 );
 CREATE UNIQUE INDEX accounts_email ON accounts (lower(email));
@@ -487,7 +490,7 @@ CREATE INDEX purchases_account ON purchases (account_id);
 
 CREATE TABLE audit_events (
   id          uuid PRIMARY KEY,
-  kind        text NOT NULL CHECK (kind IN ('device_removed', 'signed_out', 'account_deleted')),
+  kind        text NOT NULL CHECK (kind IN ('device_removed', 'signed_out', 'deletion_requested', 'account_deleted')),
   account_id  uuid NOT NULL,
   device_id   uuid,
   created_at  timestamptz NOT NULL
@@ -504,6 +507,7 @@ Every API operation, with what it checks and what its one transaction writes, so
 | **Sign in** (`POST sync:tokens`) | The email's newest code: live, and its hash matches | Wrong: `attempts` + 1, the one write a refusal makes. Right: the code's `consumed_at`; an `accounts` insert on a new email; a `devices` upsert (`platform`, `model`); any `enrolled` row of this device with another account becomes `removed`, with its tokens there revoked; this account's row `enrolled`, `enrolled_at` = now; an `auth_tokens` insert | — |
 | **Sign out** (`DELETE sync:current-token`) | — | The token's `revoked_at`; with no other valid token for the account, the enrolment becomes `removed` and the push registration is deleted; an `audit_events` row | — |
 | **Remove a device** (`DELETE sync:remove`) | Enrolled with the account, and not the caller | The enrolment becomes `removed`; the device's tokens for the account revoked; its push registration deleted; an `audit_events` row | — |
+| **Request deletion** (`POST sync:deletion-request`) | — | `accounts.deletion_requested_at` = now, unless already set; an `audit_events` row (`deletion_requested`) the first time | The receipt mailed to the account's address, the first time |
 | **Register for pings** (`PUT sync:push-registration`) | The caller's own device | `push_registrations` upsert; a changed token resets `environment` to `production` | — |
 | **Push** (`POST sync:log`) | The anchor; sizes; without an anchor, the account holds no record | The account row locked; in order, an `entry_id` already stored is skipped and a new one inserted at `last_seq` + 1; `accounts.last_seq` advanced | Pings to the account's other iPhones. The reply links `sync:snapshot-due` when the log after the latest snapshot holds more than 1,000 entries or 1 MiB |
 | **Pull** (`GET sync:log`) | The anchor; no cleared change set after `after` | Nothing | — |
@@ -515,7 +519,7 @@ Every API operation, with what it checks and what its one transaction writes, so
 | **A store notification** | Its signature or token | Read the purchase from the store's API; then as a registration if the purchase is new and its tie names a live account, or its row's `status` and `revoked_at` set from the store's answer | As a registration |
 | **Any authenticated request** | The token | `devices.last_active_at`, at most once every five minutes, apart from the request's transaction | — |
 
-Account deletion is no API operation: an operator runs it by hand ([Account deletion](#account-deletion)).
+Carrying out a deletion is no API operation: an operator runs it by hand ([Account deletion](#account-deletion)).
 
 ## 7. Flows
 
@@ -598,8 +602,9 @@ From the device list, the user removes another of the account's devices: its enr
 | Mention the other store, link to it, or compare its price ("cheaper on Android", "buy it on your iPhone") | The purchase step offers this app's own store, and nothing else |
 | Say where an entitled account's purchase was made | "Sync is on", whichever store it came from |
 | Hide the purchase behind sign-in on the other platform | The purchase step, and on iOS Restore purchase, wherever the account is not entitled |
+| Name the other platform (Android, Google Play, iPhone, App Store) in an app or its listing; Apple's 2.3.10 bars it on iOS, and both apps share the copy | "Your other devices" |
 
-App Review gets a test account in the review notes, so reviewers see StoreKit's sheet. Read both stores' current policy wording before each release that changes the purchase step: the rules on links to outside purchases have been changing by region.
+App Review gets two demo accounts in the review notes: one entitled, so reviewers see sync work, and one not, so they see StoreKit's sheet; the server stays up through review. Sign-in stays email-only, so Apple's login-services rule (4.8), which applies once a third-party login is offered, does not. Read both stores' current policy wording before each release that changes the purchase step: the rules on links to outside purchases have been changing by region.
 
 ```mermaid
 sequenceDiagram
@@ -640,15 +645,17 @@ A store answer that is not purchased (pending, cancelled, refunded, revoked), an
 
 ### Account deletion
 
-**Decided: requested offline, carried out by hand.** There is no API operation for it. Google Play asks an app that creates accounts for a way to request deletion from inside the app and on the web; a link in the app to a web form meets both.
+**Decided: requested in the app or on the web, carried out by hand.** Apple asks that deletion start inside the app, never by mail or a support flow (guideline 5.1.1(v)); Google Play asks for a way inside the app and one outside it. So both apps offer it in the app, and a web form serves those without the app. There is no mail route. Only carrying it out is manual, which both stores allow when the user is told how long it takes and when it is done.
 
 | Step | What happens |
 |---|---|
-| **Request** | A web form on the product site, or an email to the support address. The app's Sync screen links to the form (through `ExternalLinks`), and Play's Data safety form names its address. The form says what goes: the server's copy of the record and the account. Each device keeps its own record, and the purchase is not lost: Restore purchase on a new account claims it |
-| **Confirm** | The operator mails the account's address and goes on only once that address confirms, so no one can delete an account whose mail they do not read |
+| **Request, in the app** | "Delete account" on the Sync screen, whenever the device holds a token, mid-setup too, since the account exists from sign-in. It sends `POST sync:deletion-request` ([`api.md`](api.md#account)); the token proves who asks, so nothing more is confirmed |
+| **Request, on the web** | A form on the product site, which Play's Data safety form names. The operator mails the account's address and goes on only once that address confirms, so no one can delete an account whose mail they do not read; then sets `deletion_requested_at` and writes the audit event, as the API does |
+| **What the user is told** | Before sending: what goes (the server's copy of the record and the account), that each device keeps its own record, and that the purchase is not lost (Restore purchase on a new account claims it). After: "Deletion requested: completed within 30 days", on every device of the account, from `deletion_requested_at`, and in the receipt mailed to the address. No cancel in the app; the receipt says how to stop it |
 | **Delete** | A runbook script, in **one transaction**: an `audit_events` row (`account_deleted`); then the account's leases, snapshots, log, push registrations of its devices, tokens, enrolments and purchases rows, its email's sign-in codes, and the `accounts` row; then every device row no remaining enrolment names |
-| **Reply** | The operator tells the address it is done, within 30 days of the confirmation |
-| **Afterwards** | Each device's next request gets `signed_out`: it forgets the account and keeps its record ([`app-data.md`](app-data.md#leaving)). The email can sign up again as a new, empty account. Backups hold the deleted rows until the point-in-time recovery window ages them out, which the form says; a restore inside it replays the deletion from the audit trail ([§10](#backups-and-restores)) |
+| **Confirm it is done** | The operator mails the address that it is done, within 30 days of `deletion_requested_at` |
+| **Afterwards** | Each device's next request gets `signed_out`: it forgets the account and keeps its record ([`app-data.md`](app-data.md#leaving)). The email can sign up again as a new, empty account. Backups hold the deleted rows until the point-in-time recovery window ages them out; a restore inside it replays the deletion from the audit trail ([§10](#backups-and-restores)) |
+| **Disclosed** | The privacy policy states how long deleted data stays in backups (the point-in-time recovery window), for both stores. Play's Data safety form declares account deletion, with the web form's link |
 
 The store purchase outlives the account: its tie now names an account that no longer exists, so the claim rule registers it to whichever account sends it next ([Purchases and entitlement](#purchases-and-entitlement)).
 
@@ -660,7 +667,7 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 
 | Thing | Born | Changes | Ends |
 |---|---|---|---|
-| Account | First successful sign-in with an email | `last_seq` with every push | Account deletion, by hand ([§7](#account-deletion)) |
+| Account | First successful sign-in with an email | `last_seq` with every push; `deletion_requested_at` once | Account deletion, by hand ([§7](#account-deletion)) |
 | Device | First sign-in from an install | `model` at each sign-in; `last_active_at` | Never deleted while an account's log names it; a reinstall is a new device |
 | Enrolment | Sign-in | Re-enrolled by a later sign-in | `removed` by device removal, by signing the install into another account, or by sign-out of an unfinished setup |
 | Sign-in code | `POST sync:sign-in-codes` | `attempts` | Consumed, five wrong guesses, a newer code, or ten minutes |
@@ -730,9 +737,9 @@ The platform database has point-in-time recovery. A restore loses everything wri
 | Purchases registered after the restore point | Restore purchase sends the store's proof again ([`api.md`](api.md#purchases)) |
 | Refunds and revocations after the restore point | The reconciliation jobs re-run from the restore point: Play's voided list and Apple's notification history |
 | Leases | The next round of a device with an open session asks again |
-| Device removals, sign-outs, account deletions | **The runbook replays them from the audit trail**, so a removed device stays removed and a deleted account stays deleted |
+| Device removals, sign-outs, deletion requests, account deletions | **The runbook replays them from the audit trail**, so a removed device stays removed, a requested deletion stays requested, and a deleted account stays deleted |
 
-**The audit trail.** Each device removal, sign-out and account deletion writes an `audit_events` row in its own transaction, and a job ships it within a minute to a store outside the platform database (the host's log service), kept at least as long as the point-in-time recovery window, so a restore cannot erase it. It holds the event's id, kind, time, account id and device id; no email and no change set. A restore loses no event the audit trail needs: an event committed before the restore point is in the restored table and ships, and one committed after it shipped within a minute of committing. The runbook replays, by `created_at`, the events after the restore point; replaying one twice changes nothing.
+**The audit trail.** Each device removal, sign-out, deletion request and account deletion writes an `audit_events` row in its own transaction, and a job ships it within a minute to a store outside the platform database (the host's log service), kept at least as long as the point-in-time recovery window, so a restore cannot erase it. It holds the event's id, kind, time, account id and device id; no email and no change set. A restore loses no event the audit trail needs: an event committed before the restore point is in the restored table and ships, and one committed after it shipped within a minute of committing. The runbook replays, by `created_at`, the events after the restore point; replaying one twice changes nothing.
 
 **Idempotent by design.** A push (entry ids), a snapshot upload (snapshot ids) and a plain lease request from the device that holds it are safe to repeat; a sign-out repeated after a lost answer gets `signed_out`, which the client reads as done.
 
