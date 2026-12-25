@@ -1,6 +1,6 @@
 # Target architecture
 
-**Status: proposed, not built.** These pages describe how the data layer, the sync platform and its API should be laid out if they were designed today from scratch. They are the outcome of a design review of the three databases the apps ship now. Until a change implements them, the current system is the one described in [`../room-architecture.md`](../room-architecture.md), [`../grdb-architecture.md`](../grdb-architecture.md) and [`../sync-api.md`](../sync-api.md), and the rules in `CLAUDE.md` still bind the code.
+**Status: proposed, not built.** These pages describe how the data layer, the sync platform and its API should be laid out if they were designed today from scratch. They are the outcome of a design review of the three databases the apps ship now. Until a change implements them, the current system is the one described in [`../room-architecture.md`](../room-architecture.md), [`../grdb-architecture.md`](../grdb-architecture.md) and, for sync, [`../sync-api.md`](../sync-api.md), a draft deployed only as a scaffold, which this design replaces outright; the rules in `CLAUDE.md` still bind the code.
 
 ## The pages
 
