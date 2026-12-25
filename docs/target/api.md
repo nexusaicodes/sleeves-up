@@ -103,7 +103,7 @@ A refusal's body:
 | `update_needed` | 403 | The `User-Agent` build is older than the server's minimum | Pauses sync and asks the user to update |
 | `not_entitled` | 403 | The target needs the purchase, and the account holds none (a refund, say) | Pauses rounds and keeps the outbox; the Sync screen shows the purchase step, and the next entitled round resumes |
 | `purchase_invalid` | 403 | The store does not call it a purchase of this product for this app: pending, cancelled, refunded, revoked, or family-shared | Shows the purchase as not confirmed |
-| `purchase_claimed` | 409 | The purchase already entitles another account, or the store ties it to another account that exists | Says the purchase belongs to another sync account, made with another email, and offers to sign in with that one. The server never names the account |
+| `purchase_claimed` | 409 | The purchase already entitles another account, or the store ties it to another account that exists and is not being deleted | Says the purchase belongs to another sync account, made with another email, and offers to sign in with that one. The server never names the account |
 | `not_found` | 404 | The target does not exist for this account: a device no longer enrolled, a snapshot whose change set was cleared | Re-reads the account and follows its links afresh |
 | `log_diverged` | 409 | The server no longer holds the device's anchor: it was restored from a backup ([Restore check](#restore-check)). Nothing was stored | Rejoins ([`app-data.md`](app-data.md#rejoining-after-a-server-restore)); its outbox is kept |
 | `snapshot_stale` | 409 | A snapshot whose `through_seq` is not newer than the latest | Drops the upload; the next due snapshot asks again |
@@ -621,9 +621,9 @@ A store purchase to register to the account. Its link is present only while the 
 | The purchase | Result |
 |---|---|
 | Not purchased in the store's answer (pending, cancelled, refunded, revoked), another product or app, or a family-shared copy | `purchase_invalid` |
-| Already registered to another account, or tied in the store to another account that exists | `purchase_claimed` |
+| Already registered to another account, or tied in the store to another account that exists and is not being deleted | `purchase_claimed` |
 | Registered to this account | The account answered, entitled; nothing new written, unless a refund since reversed makes the row active again |
-| Not registered, tied to this account, to none (a promo code redeemed in the store), or to an account that no longer exists | Registered to this account; the account answered, entitled |
+| Not registered, tied to this account, to none (a promo code redeemed in the store), or to an account that no longer exists or is being deleted | Registered to this account; the account answered, entitled |
 | The store does not answer | `503`: a server failure, retried later; never `purchase_invalid` |
 
 ## 6. Change sets
