@@ -164,7 +164,7 @@ The whole surface a client codes against. "Entitled" marks a target that refuses
 | `sync:purchases` | Account, while not entitled | POST | — | Registers a store purchase |
 | `profile` | Root | — | — | Names the contract's version; never fetched |
 
-Each resource below gives, in this order: what it is, its representation, the links it carries and when, then each method with its request, reply, rules, and its cases as a table where the outcome depends on what the server holds. Every representation also carries `self` and the `sync` CURIE; the examples leave the CURIE out after the root. The `href` values are the reference layout's ([§9](#9-reference-layout)), shown for readability only.
+Each resource below gives, in this order: what it is, its representation, the links it carries and when, then each method with its request, reply, rules, and its cases as a table where the outcome depends on what the server holds. Every resource's representation (the root, the account, devices, a page of the log, a snapshot) also carries `self` and the `sync` CURIE; any other reply declares the CURIE only when it carries an extension relation, as a push's reply does. The examples leave the CURIE out after the root. The `href` values are the reference layout's ([§9](#9-reference-layout)), shown for readability only.
 
 ### Root
 
@@ -190,7 +190,7 @@ The entry point, at `SYNC_BASE_URL`. Answers with or without a token.
 | `sync:sign-in-challenges`, `sync:tokens`, `profile` | Always |
 | `sync:account` | The request carries a valid token |
 
-`Cache-Control: private, max-age=86400`: the links rarely change, and a kept link survives a move anyway.
+`Cache-Control: private, max-age=86400` with `Vary: Authorization`: the links rarely change, and a kept link survives a move anyway, but they differ with and without a token, so a copy cached before signing in is never reused after.
 
 ### Sign-in challenges
 
@@ -672,7 +672,7 @@ No HAL client library is worth adopting: the one current Kotlin Multiplatform li
 | `UriTemplate` | `:shared`, `sync/` | Expands the three template forms the contract uses: `{var}`, `{?a,b}` and `{&a,b}` (RFC 6570 levels 1 and 3, with the RFC's encoding). Any other operator is a contract breach: the request is not sent, and the round records `client_error`. Tested against the RFC's own examples for those forms |
 | `SyncRelations` | `:shared`, `sync/` | The relation URIs, the profile, and the problem type base, each once |
 | `SyncProblem` | `:shared`, `sync/` | Decodes a problem document: `code`, and `held` on the lease's refusals |
-| `SyncLinks` | `:shared`, `sync/` | The root's and the account's links as last read, which the device keeps ([`app-data.md`](app-data.md#8-local-key-value-stores)): read at each launch and after signing in, so a background round needs no request to find its targets |
+| `SyncLinks` | `:shared`, `sync/` | The root's and the account's links as last read, which the device keeps ([`app-data.md`](app-data.md#8-local-key-value-stores)): read at each launch, and replaced from every account representation the device receives (the account read, the one embedded in a new token, a purchase's reply), so a background round needs no request to find its targets and a purchase's links take effect at once |
 | Requests | Each app: `HttpSyncApi` (Android), `SyncAPI.swift` (iOS) | Resolve an `href` against the URI of the response it came in (RFC 3986 §5), send the request with the token, `User-Agent`, `If-Match` and `Accept-Encoding`, and hand the status, the headers it needs (`ETag`, `Location`, `Retry-After`) and the body to `:shared` |
 
 - **Redirects.** On `308`, the app repeats the request at the new URI with the same method and body, then replaces the kept link, whatever its HTTP stack does with redirects on its own.
