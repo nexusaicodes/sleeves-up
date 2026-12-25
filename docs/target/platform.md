@@ -591,6 +591,16 @@ From the device list, the user removes another of the account's devices: its enr
 
 **One product, one entitlement, any store.** `sync_lifetime` is a non-consumable on Play and on the App Store, sold in both apps. Bought on either, it entitles the account, so it unlocks sync on the account's Android and iOS devices alike, as both stores allow for a service used across platforms. Family Sharing stays off for the product, so Apple never hands over a family member's copy.
 
+**Decided: neither app steers to the other store.** Both stores allow a purchase made on one platform to unlock a service used across platforms, on two conditions: each app sells the product through its own store, and neither leads users to pay elsewhere (Apple's multiplatform-services rule, 3.1.3(b), and Play's Payments policy). So, in the apps and in their store listings:
+
+| Never | Instead |
+|---|---|
+| Mention the other store, link to it, or compare its price ("cheaper on Android", "buy it on your iPhone") | The purchase step offers this app's own store, and nothing else |
+| Say where an entitled account's purchase was made | "Sync is on", whichever store it came from |
+| Hide the purchase behind sign-in on the other platform | The purchase step, and on iOS Restore purchase, wherever the account is not entitled |
+
+App Review gets a test account in the review notes, so reviewers see StoreKit's sheet. Read both stores' current policy wording before each release that changes the purchase step: the rules on links to outside purchases have been changing by region.
+
 ```mermaid
 sequenceDiagram
     participant D as Device
