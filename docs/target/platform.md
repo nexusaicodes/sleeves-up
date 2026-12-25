@@ -876,7 +876,7 @@ Each is idempotent: running it twice, or after a missed run, leaves the same row
 | Account deletions | Hourly | Carries out each deletion whose `due_at` has passed, or that has `started` and not finished ([§7](#account-deletion)) |
 | Play acknowledgements | Hourly | Acknowledges each `active` Play row whose `acknowledged_at` is null, well inside Play's three days |
 | Play voided purchases | Daily | Lists Play's voided purchases since the last run (Play keeps 30 days) and marks each matching row `revoked` |
-| Apple notification history | Daily | Reads App Store Server Notifications sent since the last run, and handles any the endpoint missed |
+| Apple notification history | Daily | Reads App Store Server Notifications sent since the last run, and handles any the endpoint missed. Apple keeps one history per environment: production reads both, since it holds sandbox purchases too; staging reads the sandbox one only. A notification for a purchase the server holds no row for changes nothing |
 | Codes | Daily | Deletes sign-in codes that ended more than a day ago |
 | Tokens | Daily | Deletes tokens revoked more than 30 days ago |
 | Change sets | Hourly | Clears `oplog.change_set` for entries the older of an account's two latest snapshots covers. For every snapshot older than the latest two, marks the row `cleared` and deletes its parts, in one transaction |
