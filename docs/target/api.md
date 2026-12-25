@@ -157,7 +157,7 @@ The whole surface a client codes against. "Entitled" marks a target that refuses
 | `sync:current-device` | Account | GET | — | The calling device |
 | `sync:remove` | Each device but the current one | DELETE | — | Removes that device |
 | `sync:push-registration` | The current device, on iOS | PUT | — | Where to ping this iPhone |
-| `sync:log` | Account | GET, POST | yes | Reads the log a page at a time; pushes entries |
+| `sync:log` | Account | GET, POST | yes | Pulls the log a page at a time; pushes entries |
 | `next` | A page of the log | GET | yes | The page after it |
 | `sync:latest-snapshot` | Account, once one exists | GET | yes | The latest snapshot |
 | `sync:snapshots` | Account | POST | yes | Uploads a snapshot |
@@ -454,7 +454,7 @@ A server restored from a backup has lost the entries after its restore point, an
 
 ### Snapshots
 
-A device-built copy of the whole record as of a log position, so a joining device need not read the log from its start. A snapshot never changes once stored.
+A device-built copy of the whole record as of a log position, so a joining device need not pull the log from its start. A snapshot never changes once stored.
 
 #### Download: `GET` to `sync:latest-snapshot`
 
@@ -476,7 +476,7 @@ A device-built copy of the whole record as of a log position, so a joining devic
 
 | The account holds | Result |
 |---|---|
-| No snapshot yet | No `sync:latest-snapshot` link: the device reads the log from 0 |
+| No snapshot yet | No `sync:latest-snapshot` link: the device pulls the log from 0 |
 | A snapshot | The account links the latest one |
 | A kept link to a snapshot whose change set has since been cleared | `not_found`: the device re-reads the account. The two latest keep their change sets ([`platform.md`](platform.md#retention)), so this needs two newer uploads in between |
 
@@ -701,6 +701,7 @@ No HAL client library is worth adopting: the one current Kotlin Multiplatform li
   | `SessionLease` | Follows the lease cases: `lease_held`, `lease_changed`, the takeover ([Leases](#leases)) |
   | `SyncRunner` | The round ([`app-data.md`](app-data.md#a-round)) |
   | `SyncSetup` | Setup's steps worked out from facts ([`app-data.md`](app-data.md#setup)) |
+  | `SyncPurchases`, `PlayPurchases`, `PurchaseSettler` | Kept: tie each purchase to the account and send its proof; the settler, at each resume while `entitlement` is `none`, is the backstop to the store's notifications ([Purchases](#purchases)) |
   | `SyncStore`, `SyncDatabase` | Give way to the `device` store and the record's `outbox` and `sync_position` ([`app-data.md`](app-data.md#9-sync-on-the-device)) |
 
 - **Redirects.** On `308`, the app repeats the request at the new URI with the same method and body, then replaces the kept link, whatever its HTTP stack does with redirects on its own.

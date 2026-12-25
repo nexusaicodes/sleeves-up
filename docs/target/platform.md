@@ -484,7 +484,7 @@ CREATE TABLE purchases (
   PRIMARY KEY (store, store_purchase_id),
   CHECK ((status = 'active') = (revoked_at IS NULL))
 );
-CREATE INDEX purchases_account ON purchases (account_id) WHERE status = 'active';
+CREATE INDEX purchases_account ON purchases (account_id);
 
 CREATE TABLE audit_events (
   id          uuid PRIMARY KEY,
@@ -512,7 +512,7 @@ Every API operation, with what it checks and what its one transaction writes, so
 | **Upload a snapshot** (`POST sync:snapshots`) | The anchor; size; without an anchor, the account holds no record; `snapshot_id` not stored; `through_seq` newer than the latest and not beyond `last_seq` | A `snapshots` insert | Change sets it makes unneeded are cleared by the next cleanup ([§10](#scheduled-jobs)) |
 | **Take the lease** (`PUT sync:lease`) | The lease row locked; the grant cases, `If-Match` against `session_id` | `leases` upsert: `session_id`, `device_id`, `expires_at`, `updated_at` | — |
 | **Release the lease** (`DELETE sync:lease`) | `If-Match` against a live lease's `session_id` | `leases` delete | — |
-| **Register a purchase** (`POST sync:purchases`) | The store's own answer for the purchase, then the claim rule ([§7](#purchases-and-entitlement)) | A `purchases` insert, or an existing row of this account made `active` again | Play: acknowledged to Play, setting `acknowledged_at`. Apple: the tie set to this account when it named none or another |
+| **Register a purchase** (`POST sync:purchases`) | The store's own answer for the purchase, then the claim rule ([§7](#purchases-and-entitlement)) | A `purchases` insert, or an existing row of this account made `active` again | Play: acknowledged to Play, setting `acknowledged_at`. Apple: the tie set to this account when it named none or an account that no longer exists |
 | **A store notification** | Its signature or token | Read the purchase from the store's API; then as a registration if the purchase is new and its tie names a live account, or its row's `status` and `revoked_at` set from the store's answer | As a registration |
 | **Any authenticated request** | The token | `devices.last_active_at`, at most once every five minutes, apart from the request's transaction | — |
 
