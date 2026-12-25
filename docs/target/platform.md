@@ -13,7 +13,7 @@
   - [`enrolments`](#enrolments)
   - [`sign_in_codes`](#sign_in_codes)
   - [`auth_tokens`](#auth_tokens)
-  - [`push_tokens`](#push_tokens)
+  - [`push_registrations`](#push_registrations)
   - [`oplog`](#oplog)
   - [`snapshots`](#snapshots)
   - [`leases`](#leases)
@@ -66,7 +66,7 @@ flowchart LR
 
 ### Hosting
 
-The logical model here is engine-neutral. The recommendation is a relational database (PostgreSQL): the sequence number, the enrolment rule and the lease each want a transaction and a constraint, which it gives directly. `sync-mock/` runs on AWS (API Gateway, Lambda, DynamoDB, one table keyed `PK`/`SK`); the same model maps onto it with a per-user counter item and conditional writes. Which engine production uses is [open question 1](#open-for-review).
+The logical model here is engine-neutral. The recommendation is a relational database (PostgreSQL): the sequence number, the enrolment rule and the lease each want a transaction and a constraint, which it gives directly. `sync-mock/` runs on AWS (API Gateway, Lambda, DynamoDB, one table keyed `PK`/`SK`); the same model maps onto it with a per-account counter item and conditional writes. Which engine production uses is [open question 1](#open-for-review).
 
 ## 3. Data model
 
@@ -76,7 +76,7 @@ erDiagram
     devices ||--o{ enrolments : "is enrolled"
     accounts ||--o{ auth_tokens : holds
     devices ||--o{ auth_tokens : "signed in on"
-    devices ||--o| push_tokens : "pinged at"
+    devices ||--o| push_registrations : "pinged at"
     accounts ||--o{ oplog : owns
     accounts ||--o{ snapshots : owns
     accounts ||--o| leases : holds
@@ -119,7 +119,7 @@ erDiagram
         timestamptz created_at
         timestamptz revoked_at
     }
-    push_tokens {
+    push_registrations {
         uuid device_id PK
         text service "apns"
         text token
@@ -153,7 +153,7 @@ erDiagram
     }
 ```
 
-The tables fall into four groups, described in this order: who the account is and where (`accounts`, `devices`, `enrolments`), signing in (`sign_in_codes`, `auth_tokens`), reaching a device (`push_tokens`), and the record's relay (`oplog`, `snapshots`, `leases`); `purchases` is designed separately. `sign_in_codes` stands apart: a code is asked for by email, before any user exists. **Every `uuid` is a UUIDv7** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): the server mints the ids of `accounts`, `sign_in_codes` and `auth_tokens`; the apps mint device, entry, snapshot and session ids. The diagram uses PostgreSQL types; the API carries the platform's instants as RFC 3339 strings, and the record's, inside change sets, as epoch milliseconds ([`api.md`](api.md#wire-format)).
+The tables fall into four groups, described in this order: who the account is and where (`accounts`, `devices`, `enrolments`), signing in (`sign_in_codes`, `auth_tokens`), reaching a device (`push_registrations`), and the record's relay (`oplog`, `snapshots`, `leases`); `purchases` is designed separately. `sign_in_codes` stands apart: a code is asked for by email, before any account exists. **Every `uuid` is a UUIDv7** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)): the server mints the ids of `accounts`, `sign_in_codes` and `auth_tokens`; the apps mint device, entry, snapshot and session ids. The diagram uses PostgreSQL types; the API carries the platform's instants as RFC 3339 strings, and the record's, inside change sets, as epoch milliseconds ([`api.md`](api.md#wire-format)).
 
 ### `accounts`
 
@@ -185,7 +185,7 @@ The enrolment: which installs an account has been signed in on.
 | `enrolled_at` | timestamptz | The latest sign-in that enrolled it. |
 | `removed_at` | timestamptz | Null while enrolled. |
 
-- **A device is enrolled with at most one account at a time** (a partial unique index on `device_id` where `status = 'enrolled'`), because an install's record belongs to one account. Signing that install into another user removes its old enrolment and revokes its tokens for the old user, in the same transaction.
+- **A device is enrolled with at most one account at a time** (a partial unique index on `device_id` where `status = 'enrolled'`), because an install's record belongs to one account. Signing that install into another account removes its old enrolment and revokes its tokens for the old account, in the same transaction.
 - An account's devices are the rows with `status = 'enrolled'`.
 
 ### `sign_in_codes`
@@ -208,17 +208,17 @@ A new code for an email voids the earlier unconsumed ones.
 |---|---|---|
 | `id` | uuid | Primary key. |
 | `account_id`, `device_id` | uuid | Whose token, signed in where. |
-| `token_hash` | text | Unique. SHA-256 of the token, which is 256 random bits; the token itself is shown once, in the sign-in reply. |
+| `token_hash` | text | Unique. SHA-256 of the token, which is 256 random bits; the token itself is shown once, in the reply that creates it (`POST sync:tokens`). |
 | `created_at` | timestamptz | — |
 | `revoked_at` | timestamptz | Null while valid. A revoked or unknown token gets `signed_out` on any call. |
 
 Tokens do not expire on a clock: sync cannot be turned off, and a device that has not synced in months must still be able to. They end by revocation (sign-out of an unfinished setup, device removal, signing the install into another account, account deletion).
 
-### `push_tokens`
+### `push_registrations`
 
 | Column | Type | Rules |
 |---|---|---|
-| `device_id` | uuid | Primary key: one token per device; a new one replaces it. |
+| `device_id` | uuid | Primary key: one registration per device; a new one replaces it. |
 | `service` | text | The push service: `apns`. Android registers none. |
 | `token` | text | The APNs device token, hex. |
 | `environment` | text | `production`, or `sandbox` once production refused it and the sandbox took it (a development build). |
@@ -303,7 +303,7 @@ sequenceDiagram
 ```
 
 - **Ordering is the server's.** Entries in one push get consecutive numbers in the order sent. Two devices pushing at once are serialized by the update of `accounts.last_seq`.
-- **Pings** go to every other enrolled device with a push token. The ping carries nothing; the device pulls as on any round. Android is not pinged: it syncs before each reminder decides whether to ring, and on its hourly pass.
+- **Pings** go to every other enrolled device with a push registration. The ping carries nothing; the device pulls as on any round. Android is not pinged: it syncs before each reminder decides whether to ring, and on its hourly pass.
 
 ### Joining with a snapshot
 
@@ -313,7 +313,7 @@ A device with no record follows the account's `sync:latest-snapshot` link, appli
 
 ### Device removal
 
-From the device list, the user removes another of the account's devices: its enrolment becomes `removed`, its tokens are revoked and its push token is dropped. The removed device's next call gets `signed_out`; it forgets the account ([`app-data.md`](app-data.md#leaving)) and keeps its local record. A lease it holds lasts until its expiry.
+From the device list, the user removes another of the account's devices: its enrolment becomes `removed`, its tokens are revoked and its push registration is dropped. The removed device's next call gets `signed_out`; it forgets the account ([`app-data.md`](app-data.md#leaving)) and keeps its local record. A lease it holds lasts until its expiry.
 
 ## 5. Lifecycles and retention
 
@@ -323,12 +323,12 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 
 | Thing | Born | Changes | Ends |
 |---|---|---|---|
-| User | First successful sign-in with an email | Never, except deletion | Account deletion ([open question 2](#open-for-review)) |
+| Account | First successful sign-in with an email | Never, except deletion | Account deletion ([open question 2](#open-for-review)) |
 | Device | First sign-in from an install | `last_active_at` | Never deleted; a reinstall is a new device |
 | Enrolment | Sign-in | Re-enrolled by a later sign-in | `removed` by device removal, by signing the install into another account, or by sign-out of an unfinished setup |
 | Code | `POST sync:sign-in-codes` | `attempts` | Consumed, five wrong guesses, a newer code, or ten minutes |
-| Token | Sign-in | — | Revoked: by sign-out, device removal, signing the install into another account, or account deletion |
-| Push token | `PUT sync:push-registration` | Replaced by a newer one | Refused by Apple, or the device removed |
+| Token | `POST sync:tokens` | — | Revoked: by sign-out, device removal, signing the install into another account, or account deletion |
+| Push registration | `PUT sync:push-registration` | Replaced by a newer one | Refused by Apple, or the device removed |
 | Log entry | A push | Its change set cleared once two snapshots cover it ([below](#retention)) | Account deletion |
 | Snapshot | A device's upload | Its change set cleared once two newer ones exist | Account deletion |
 | Lease | A granted request | Replaced by a granted request | Expiry, or release |
@@ -348,20 +348,20 @@ How each thing the platform holds is born, changes and ends, and how long it is 
 
 ## 6. Security and privacy
 
-- **What the platform holds:** an email, the account's id, its devices (platform, model, activity times), its purchases, the log and snapshots (opaque change sets it does not read), push tokens and the lease; outside the database, the audit trail of removals, sign-outs and account deletions (times, account ids and device ids, no email and no change set). No name, no phone number, no hardware id, no location.
+- **What the platform holds:** an email, the account's id, its devices (platform, model, activity times), its purchases, the log and snapshots (opaque change sets it does not read), push registrations and the lease; outside the database, the audit trail of removals, sign-outs and account deletions (times, account ids and device ids, no email and no change set). No name, no phone number, no hardware id, no location.
 - **Transport:** HTTPS only. The apps refuse a base URL that is not `https`.
 - **Secrets at rest:** codes are kept as HMACs, tokens as SHA-256 hashes; neither can be recovered from the database. The APNs key and the HMAC secret live in the host's secret store, never in the database.
 - **Rate limits:** codes, 5 per email per hour and 20 per IP per hour (a `rate_limited` refusal); sign-in, 5 wrong codes per code. Authenticated calls are limited per token to stop a broken client looping.
 - **No account enumeration:** asking for a code (`POST sync:sign-in-codes`) answers the same whether or not the email has an account.
 - **Logs** record request ids, account ids, status codes and timings, never change sets, emails in full, codes or tokens. The audit trail of removals, sign-outs and deletions is kept with them, outside the database ([§7](#7-operations)).
-- **Tenant isolation:** every query on an account-owned table filters by the authenticated `account_id`; an account id in a path is checked against it, answering `not_found` for any other ([`api.md`](api.md#9-reference-layout)), and no request takes a user id from its body.
+- **Tenant isolation:** every query on an account-owned table filters by the authenticated `account_id`; an account id in a path is checked against it, answering `not_found` for any other ([`api.md`](api.md#9-reference-layout)), and no request takes an account id from its body.
 
 ## 7. Operations
 
-- **Idempotent by design:** a push is safe to repeat (entry ids), a lease request to repeat (same answer), a sign-out to repeat.
+- **Idempotent by design:** a push (entry ids), a snapshot upload (snapshot ids) and a plain lease request from the device that holds it are safe to repeat; a sign-out repeated after a lost answer gets `signed_out`, which the client reads as done.
 - **Backups:** the platform database has point-in-time recovery. A restore loses everything written after its restore point, and new entries then take the lost `seq` numbers. Devices that hold rows the server lost find out on their next push or pull, which the server answers `log_diverged` because it no longer holds their anchor ([`api.md`](api.md#restore-check)), and they rejoin, sending those rows again ([`app-data.md`](app-data.md#rejoining-after-a-server-restore)). Nothing in the restore needs to set a value for that to work. **The runbook re-applies every device removal, sign-out and account deletion made after the restore point**, which the restore undid, so a removed device stays removed and a deleted account stays deleted. It replays them from the **audit trail**: each of those three writes is also appended, with its time, account id and device id, to a store outside the platform database (the host's log service), kept at least as long as the point-in-time recovery window, so a restore cannot erase it. It holds no email and no change set.
 - **Health:** request rates, error rates by code, push and pull sizes, APNs outcomes, the age of the oldest unconsumed code. No change set is ever sampled.
-- **Schema skew:** the server does not care which record schema an entry carries. A minimum client version, sent by each app, lets it refuse a build too old to read the current log (`update_needed`).
+- **Schema skew:** the server does not care which record schema an entry carries. A minimum build, checked against the one each app names in `User-Agent`, lets it refuse a build too old to read the current log (`update_needed`).
 
 ## Open for review
 

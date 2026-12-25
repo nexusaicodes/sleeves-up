@@ -260,7 +260,7 @@ A device's credential. Created by exchanging a code, the way an OAuth token endp
 | The device holds | Result |
 |---|---|
 | Another valid token for the account | Only the calling token is revoked |
-| No other valid token for the account | The token is revoked, the enrolment becomes `removed`, the push token is dropped |
+| No other valid token for the account | The token is revoked, the enrolment becomes `removed`, the push registration is dropped |
 
 ### Account
 
@@ -337,7 +337,7 @@ The account's enrolled installs. A removed device is left out.
 
 | The target | Result |
 |---|---|
-| Another device enrolled with the account | Its enrolment becomes `removed`, its tokens are revoked, its push token is dropped; its next request gets `signed_out` |
+| Another device enrolled with the account | Its enrolment becomes `removed`, its tokens are revoked, its push registration is dropped; its next request gets `signed_out` |
 | The calling device | `bad_request`: no link offers it |
 | No device enrolled with the account | `not_found` |
 
