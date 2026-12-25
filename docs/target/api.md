@@ -48,7 +48,7 @@
 
 | Code | Status | When | The client |
 |---|---|---|---|
-| `bad_request` | 400 | A malformed body, or a value no client following this contract sends | Treats it as a client bug: logs it, shows nothing |
+| `bad_request` | 400 | A malformed body, or a value no client following this contract sends | Treats it as a client bug: logs it, records it as a sync problem, and does not retry it within the same flow |
 | `bad_code` | 400 | The sign-in code is wrong, with guesses left | Asks for the code again |
 | `code_expired` | 400 | The code is past ten minutes, consumed, replaced by a newer one, or at five wrong guesses | Asks for a new code |
 | `signed_out` | 401 | The token is revoked or unknown, on any authenticated call | Forgets the account ([`app-data.md`](app-data.md#leaving)), keeps the local record, offers sign-in |
