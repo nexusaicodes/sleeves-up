@@ -108,7 +108,7 @@ A refusal's body:
 | `snapshot_stale` | 409 | A snapshot whose `through_seq` is not newer than the latest | Drops the upload; the next due snapshot asks again |
 | `account_has_record` | 409 | A snapshot or push sent without an anchor, as only a first setup or a rejoin sends one, to an account that already holds a record | Another device set the account up meanwhile: checks the account again and joins it as a device with a record |
 | `lease_held` | 409 | Another device holds a live lease on another session. Adds `held`, the lease ([Leases](#leases)) | Refuses the check-in, naming the device in `held`, unless its own record shows that session closed: then takes the lease over |
-| `log_trimmed` | 410 | The read's position predates the retained log | Starts over from the snapshot, merging, never replacing its record |
+| `log_trimmed` | 410 | The pull's position predates the retained log | Starts over from the snapshot, merging, never replacing its record |
 | `lease_changed` | 412 | The lease's entity tag no longer matches `If-Match`. Adds `held`, the live lease, or nothing when none is live | On a takeover, decides again from `held`; on a release, treats the lease as released |
 | `too_large` | 413 | The body is over its limit ([Limits](#4-limits)) | Splits and sends again |
 | `rate_limited` | 429 | Too many requests: codes per email or IP, or requests per token. Carries `Retry-After` | Holds its next request for the time `Retry-After` gives, a minute when it gives none. A 429 without a problem document reads as this one |
@@ -387,7 +387,7 @@ The template's variables: `anchor_seq` and `anchor_id`, the device's anchor ([Re
 - **One entry is one local transaction**, and its `change_set` is a string holding that transaction's change set ([Change sets](#6-change-sets)). The server stores it as sent and never parses it, so it learns neither which tables nor which rows an entry touches.
 - **The anchor** is the newest position the device knows the server holds, and the id of what holds it: an entry's `entry_id`, or, at a position only a snapshot covers, the snapshot's `snapshot_id`. It is left out only by the first push of setup's fallback, when a snapshot of the whole record was refused as `too_large` and the account holds no record yet ([`app-data.md`](app-data.md#setup)); every later push carries the last entry already confirmed.
 - **Order.** A device sends its outbox oldest first, and entries get consecutive `seq` numbers in the order sent.
-- **`sync:snapshot-due`** is present when the log has grown by more than 1,000 entries or 1 MiB since the latest snapshot, and asks this device to upload one after its next read ([Snapshots](#snapshots)).
+- **`sync:snapshot-due`** is present when the log has grown by more than 1,000 entries or 1 MiB since the latest snapshot, and asks this device to upload one after its next pull ([Snapshots](#snapshots)).
 - After the commit, the server pings the account's other iPhones ([Pings](#7-pings)).
 
 **Cases**
@@ -401,7 +401,7 @@ The template's variables: `anchor_seq` and `anchor_id`, the device's anchor ([Re
 | An `entry_id` already stored | Its stored `seq` returned; nothing written. A push whose answer was lost is simply sent again |
 | Some of each | Each as above, in one transaction; the new ones take consecutive `seq` numbers in the order sent |
 
-#### Read: `GET` to `sync:log`
+#### Pull: `GET` to `sync:log`
 
 The template's variables: `after`, the last position the device applied; `anchor_seq` and `anchor_id`, its anchor; `limit`, a page size up to 500 (the default).
 
@@ -426,13 +426,13 @@ The template's variables: `after`, the last position the device applied; `anchor
 **Rules**
 
 - **A page** holds up to `limit` entries and stops before passing 1 MiB of change sets, always holding at least one entry when any follows `after`.
-- **`next`** is present when the page stopped short of `latest_seq`. It is a template, so the device fills in the position it holds after applying this page, never the one it held before.
+- **`next`** is present when the page stopped short of `latest_seq`. It is a template, so the device fills in its anchor as it stands after applying this page, never the one it held before.
 - **An entry never spans two pages**, so a device that applies each page in one transaction, moving its `applied_seq` with it, never splits a transaction.
 - **The anchor is left out** only by the download of setup and of a rejoin, which hold none yet.
 
 **Cases**
 
-| The read | Result |
+| The pull | Result |
 |---|---|
 | The anchor fails the restore check | `log_diverged` |
 | An entry after `after` has had its change set cleared | `log_trimmed`: the position predates the retained log |
@@ -441,7 +441,7 @@ The template's variables: `after`, the last position the device applied; `anchor
 
 ### Restore check
 
-A server restored from a backup has lost the entries after its restore point, and hands their `seq` numbers to new entries. A position alone cannot show that; a position and the id a device minted for it can, since no id is reused. So the server keeps every entry's `seq` and `entry_id`, and every snapshot's `through_seq` and `snapshot_id`, after their change sets are cleared ([`platform.md`](platform.md#retention)), and checks the anchor (`anchor_seq`, `anchor_id`) a push, a read or a snapshot upload carries in its URI: the newest position the device knows the server holds, with the id of the entry or snapshot that holds it.
+A server restored from a backup has lost the entries after its restore point, and hands their `seq` numbers to new entries. A position alone cannot show that; a position and the id a device minted for it can, since no id is reused. So the server keeps every entry's `seq` and `entry_id`, and every snapshot's `through_seq` and `snapshot_id`, after their change sets are cleared ([`platform.md`](platform.md#retention)), and checks the anchor (`anchor_seq`, `anchor_id`) a push, a pull or a snapshot upload carries in its URI: the newest position the device knows the server holds, with the id of the entry or snapshot that holds it.
 
 | At `anchor_seq` the server holds | Answer |
 |---|---|
@@ -455,7 +455,7 @@ A server restored from a backup has lost the entries after its restore point, an
 
 A device-built copy of the whole record as of a log position, so a joining device need not read the log from its start. A snapshot never changes once stored.
 
-#### Read: `GET` to `sync:latest-snapshot`
+#### Download: `GET` to `sync:latest-snapshot`
 
 **Reply:** `200`, `Cache-Control: private, max-age=31536000, immutable`:
 
@@ -662,7 +662,7 @@ A snapshot's `change_set` is the same shape: one change set holding every row of
 
 ### Schema versions
 
-Every entry and snapshot carries the writer's record schema version. A device applies entries at or below its own version, reading older ones through its migrations' mapping, and **stops** at the first newer one: it keeps its position short of it and tells the user to update. It never skips an entry it cannot read, since every later entry may depend on it. The server neither checks nor converts versions.
+Every entry and snapshot carries the writer's record schema version. A device applies entries at or below its own version, reading older ones through its migrations' mapping, and **stops** at the first newer one: it keeps its `applied_seq` short of it and tells the user to update. It never skips an entry it cannot read, since every later entry may depend on it. The server neither checks nor converts versions.
 
 ## 7. Pings
 
@@ -683,8 +683,20 @@ No HAL client library is worth adopting: the one current Kotlin Multiplatform li
 | `UriTemplate` | `:shared`, `sync/` | Expands the three template forms the contract uses: `{var}`, `{?a,b}` and `{&a,b}` (RFC 6570 levels 1 and 3, with the RFC's encoding). Any other operator is a contract breach: the request is not sent, and the round records `client_error`. Tested against the RFC's own examples for those forms |
 | `SyncRelations` | `:shared`, `sync/` | The relation URIs, the profile, and the problem type base, each once |
 | `SyncProblem` | `:shared`, `sync/` | Decodes a problem document: `code`, and `held` on the lease's refusals |
-| `SyncLinks` | `:shared`, `sync/` | The root's and the account's links as last read, all but `sync:latest-snapshot`, which names one snapshot and goes stale with every upload, so a device reads the account just before following it; which the device keeps ([`app-data.md`](app-data.md#8-local-key-value-stores)): read at each launch, and replaced from every account representation the device receives (the account read, the one embedded in a new token, a purchase's reply), so a background round needs no request to find its targets and a purchase's links take effect at once |
+| `SyncLinks` | `:shared`, `sync/` | The root's and the account's links as last read, which the device keeps (`sync_links`, [`app-data.md`](app-data.md#device-never-leaves-this-install)), so a background round needs no request to find its targets. Refreshed at each launch, and replaced from every account representation the device receives (the account read, the one embedded in a new token, a purchase's reply), so a purchase's links take effect at once. Never holds `sync:latest-snapshot`: that link names one snapshot and goes stale with every upload, so a device reads the account just before following it |
 | Requests | Each app: `HttpSyncApi` (Android), `SyncAPI.swift` (iOS) | Resolve an `href` against the URI of the response it came in (RFC 3986 §5), send the request with the token, `User-Agent`, `If-Match` and `Accept-Encoding`, and hand the status, the headers it needs (`ETag`, `Location`, `Retry-After`) and the body to `:shared` |
+
+- **From today's code**, in the `sync/` packages:
+
+  | Today | Target |
+  |---|---|
+  | `SyncApi`, `HttpSyncApi` | Kept as the HTTP layer, sending requests to links instead of fixed paths |
+  | `SyncWire` | Replaced by the HAL representations, which `HalDocument` decodes |
+  | `SyncCodec` | Keeps the change set's encoding, with the renamed fields |
+  | `SessionLease` | Follows the lease cases: `lease_held`, `lease_changed`, the takeover ([Leases](#leases)) |
+  | `SyncRunner` | The round ([`app-data.md`](app-data.md#a-round)) |
+  | `SyncSetup` | Setup's steps worked out from facts ([`app-data.md`](app-data.md#setup)) |
+  | `SyncStore`, `SyncDatabase` | Give way to the `device` store and the record's `outbox` and `sync_position` ([`app-data.md`](app-data.md#9-sync-on-the-device)) |
 
 - **Redirects.** On `308`, the app repeats the request at the new URI with the same method and body, then replaces the kept link, whatever its HTTP stack does with redirects on its own.
 - **Dependencies.** None new: `:shared` already uses kotlinx-serialization-json in `sync/`, the only place `commonMain` may use it.
