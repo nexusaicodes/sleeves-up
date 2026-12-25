@@ -55,7 +55,7 @@
 | `not_entitled` | 403 | The call needs the purchase, and the user holds none (a refund, say) | Pauses rounds and keeps the outbox; the Sync screen shows the purchase step, and the next entitled round resumes |
 | `purchase_invalid` | 403 | The store did not confirm the purchase, or it is tied to another user | Shows the purchase as not confirmed |
 | `not_found` | 404 | No such device, or no snapshot yet | As each endpoint says |
-| `snapshot_stale` | 409 | A snapshot upload whose `seq` is not newer than the latest snapshot | At setup or a rejoin: another device set the account up meanwhile, so checks the account again. Otherwise drops the upload; the next `snapshot_wanted` asks again |
+| `snapshot_stale` | 409 | A snapshot upload whose `seq` is not newer than the latest snapshot; or an upload or push without `known` to an account that already holds a record | At setup or a rejoin: another device set the account up meanwhile, so checks the account again. Otherwise drops the upload; the next `snapshot_wanted` asks again |
 | `log_diverged` | 409 | The server no longer holds the device's last known position: it was restored from a backup ([Restore check](#restore-check)). Nothing was stored | Rejoins ([`app-data.md`](app-data.md#rejoining-after-a-server-restore)); its outbox is kept |
 | `cursor_expired` | 410 | The pull's position predates the retained log | Starts over from the snapshot, merging, never replacing its record |
 | `too_large` | 413 | The body is over its limit ([Limits](#3-limits)) | Splits and sends again |
@@ -265,7 +265,7 @@ Pushes entries.
 **Rules**
 
 - **One entry is one local transaction**, and its `payload` is a string holding that transaction's change set ([Change sets](#5-change-sets)). The server stores it as sent and never parses it, so it learns neither which tables nor which rows an entry touches.
-- **`known`** is the newest position the device knows the server holds, and the id of what holds it: an entry's `entry_id`, or, at a position only a snapshot covers, the snapshot's `snapshot_id` ([Restore check](#restore-check)).
+- **`known`** is the newest position the device knows the server holds, and the id of what holds it: an entry's `entry_id`, or, at a position only a snapshot covers, the snapshot's `snapshot_id` ([Restore check](#restore-check)). It is left out only by the first page of setup's fallback push, when a snapshot of the whole record was refused as `too_large` and the account holds no record yet ([`app-data.md`](app-data.md#setup)); every later page carries the last entry already confirmed.
 - **Order.** A device sends its outbox oldest first, and entries get consecutive `seq` numbers in the order sent.
 - **`snapshot_wanted`** asks this device to upload a snapshot after its next pull: the log has grown by more than 1,000 entries or 1 MiB since the latest snapshot ([Snapshots](#snapshots)).
 - After the commit, the server pings the user's other iPhones ([Pings](#6-pings)).
@@ -276,6 +276,7 @@ Pushes entries.
 |---|---|
 | `known` fails the restore check | `log_diverged`; nothing stored |
 | Over 256 KiB or 500 entries | `too_large`; nothing stored |
+| `known` left out, and the account already holds a record | `snapshot_stale`; nothing stored. Another device set the account up meanwhile |
 | An `entry_id` not yet stored for the user | Stored, with the next `seq` |
 | An `entry_id` already stored | Its stored `seq` returned; nothing written. A push whose answer was lost is simply sent again |
 | Some of each | Each as above, in one transaction; the new ones take consecutive `seq` numbers in the order sent |
@@ -322,7 +323,7 @@ A server restored from a backup has lost the entries after its restore point, an
 | A snapshot whose `snapshot_id` is `known.id` | Passes |
 | An entry or a snapshot with another id | `log_diverged` |
 | Nothing, or `known.seq` is past `latest_seq` | `log_diverged` |
-| `known` left out (a download at setup or a rejoin; an upload to an account with no record) | Not checked |
+| `known` left out (a download at setup or a rejoin; an upload, or the first page of setup's fallback push, to an account with no record) | Not checked; an upload or push without it to an account that holds a record is `snapshot_stale` |
 
 ### Snapshots
 
