@@ -75,6 +75,21 @@ sealed interface HabitSaveProblem {
     data class TimeTaken(val by: Habit) : HabitSaveProblem
 }
 
+/** What [HabitsViewModel.save] came to. */
+sealed interface HabitSaveResult {
+    /** The habit [habitId] was stored, new or renamed. */
+    data class Saved(val habitId: String) : HabitSaveResult
+
+    /** Nothing was stored, for [problem]. */
+    data class Refused(override val problem: HabitSaveProblem) : HabitSaveResult
+
+    /** The habit to rename no longer exists; nothing was stored and nothing is wrong with the form. */
+    data object Missing : HabitSaveResult
+
+    /** What the form shows: a refusal's problem, or nothing. */
+    val problem: HabitSaveProblem? get() = null
+}
+
 /** What a write did that the screen should say. A channel, not state, so a rotation cannot replay one. */
 sealed interface HabitsEvent {
     data class Archived(val name: String?) : HabitsEvent
@@ -164,12 +179,13 @@ class HabitsViewModel(
 
     /**
      * Creates a habit when [habitId] is null, otherwise renames it, and stores [minute] and
-     * [snoozeMinutes] as its reminder settings, then calls [onResult] with null — or with why it
-     * stored nothing: [HabitSaveProblem.TimeTaken] when another active habit holds [minute], asked of
-     * freshly read habits and times before any write, or [HabitSaveProblem.Name] when the repository
-     * refuses the name. A habit that no longer exists stores nothing, sends [HabitsEvent.SaveFailed]
-     * and calls [onResult] with null. A new habit is not selected: adding one leaves the current one
-     * showing, and switching is the top bar's sheet.
+     * [snoozeMinutes] as its reminder settings, then calls [onResult] with [HabitSaveResult.Saved] and
+     * the habit's id — or [HabitSaveResult.Refused] with why it stored nothing:
+     * [HabitSaveProblem.TimeTaken] when another active habit holds [minute], asked of freshly read habits
+     * and times before any write, or [HabitSaveProblem.Name] when the repository refuses the name. A
+     * habit that no longer exists stores nothing, sends [HabitsEvent.SaveFailed] and reports
+     * [HabitSaveResult.Missing]. Saving selects nothing: a caller that shows the habit it added selects
+     * it with [select], from the id it is given.
      *
      * The result comes back because [nameProblem] and [timeClash] read the last emitted list, which a
      * write elsewhere can have overtaken: the caller keeps its fields until the write has landed.
@@ -179,7 +195,7 @@ class HabitsViewModel(
         name: String,
         minute: Int,
         snoozeMinutes: Int,
-        onResult: (HabitSaveProblem?) -> Unit = {},
+        onResult: (HabitSaveResult) -> Unit = {},
     ) {
         viewModelScope.launch {
             // Name and minute are checked again inside the write's transaction, against what it reads.
@@ -196,14 +212,14 @@ class HabitsViewModel(
                         before.reminderMinute == edit.habit.reminderMinute &&
                         before.snoozeMinutes == edit.habit.snoozeMinutes
                     if (!sameReminder) rearmNudges()
-                    onResult(null)
+                    onResult(HabitSaveResult.Saved(edit.habit.id))
                 }
-                is HabitEdit.Rejected -> onResult(HabitSaveProblem.Name(edit.problem))
-                is HabitEdit.TimeTaken -> onResult(HabitSaveProblem.TimeTaken(edit.by))
+                is HabitEdit.Rejected -> onResult(HabitSaveResult.Refused(HabitSaveProblem.Name(edit.problem)))
+                is HabitEdit.TimeTaken -> onResult(HabitSaveResult.Refused(HabitSaveProblem.TimeTaken(edit.by)))
                 // Nothing to rename and no problem with the name: the editor sheet closes and a snackbar says why.
                 HabitEdit.Missing -> {
                     eventChannel.send(HabitsEvent.SaveFailed)
-                    onResult(null)
+                    onResult(HabitSaveResult.Missing)
                 }
             }
         }

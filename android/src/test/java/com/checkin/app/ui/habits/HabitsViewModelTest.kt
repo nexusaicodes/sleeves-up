@@ -50,7 +50,7 @@ class HabitsViewModelTest {
     fun `a new habit stores its time, re-arms, reports success and is not selected`() = runTest {
         var result: HabitSaveProblem? = HabitSaveProblem.Name(NameProblem.BLANK)
 
-        viewModel().save(habitId = null, name = "Gym", minute = 7 * 60, snoozeMinutes = 10) { result = it }
+        viewModel().save(habitId = null, name = "Gym", minute = 7 * 60, snoozeMinutes = 10) { result = it.problem }
         advanceUntilIdle()
 
         val gym = habitDao.activeHabits().single { it.name == "Gym" }
@@ -61,11 +61,26 @@ class HabitsViewModelTest {
     }
 
     @Test
+    fun `a save reports the habit it stored whether new or renamed`() = runTest {
+        val results = mutableListOf<HabitSaveResult>()
+        val viewModel = viewModel()
+
+        viewModel.save(habitId = null, name = "Gym", minute = 7 * 60, snoozeMinutes = 10) { results += it }
+        advanceUntilIdle()
+        val gym = habitDao.activeHabits().single { it.name == "Gym" }
+        viewModel.save(habitId = SEED_HABIT_ID, name = "Seed", minute = 8 * 60, snoozeMinutes = 10) { results += it }
+        advanceUntilIdle()
+
+        assertEquals(listOf(HabitSaveResult.Saved(gym.id), HabitSaveResult.Saved(SEED_HABIT_ID)), results)
+        assertEquals(SEED_HABIT_ID, appState.selectedHabitId())
+    }
+
+    @Test
     fun `a name the write refuses is reported and nothing is stored`() = runTest {
         habits.create("Gym")
         var result: HabitSaveProblem? = null
 
-        viewModel().save(habitId = null, name = "gym", minute = 7 * 60, snoozeMinutes = 10) { result = it }
+        viewModel().save(habitId = null, name = "gym", minute = 7 * 60, snoozeMinutes = 10) { result = it.problem }
         advanceUntilIdle()
 
         assertEquals(HabitSaveProblem.Name(NameProblem.DUPLICATE), result)
@@ -76,7 +91,7 @@ class HabitsViewModelTest {
     @Test
     fun `renaming a habit that is gone reports a failed save and nothing wrong with the name`() = runTest {
         var called = false
-        var result: HabitSaveProblem? = HabitSaveProblem.Name(NameProblem.BLANK)
+        var result: HabitSaveResult? = null
         val viewModel = viewModel()
         val events = mutableListOf<HabitsEvent>()
         // Unconfined, so each event lands as it is sent: advanceUntilIdle does not wait on background work.
@@ -89,7 +104,8 @@ class HabitsViewModelTest {
         advanceUntilIdle()
 
         assertTrue(called)
-        assertNull(result)
+        assertEquals(HabitSaveResult.Missing, result)
+        assertNull(result?.problem)
         assertEquals(listOf<HabitsEvent>(HabitsEvent.SaveFailed), events)
         assertEquals(0, rearms)
     }
@@ -261,8 +277,11 @@ class HabitsViewModelTest {
         val results = mutableListOf<HabitSaveProblem?>()
         val viewModel = viewModel()
 
-        viewModel.save(habitId = null, name = "Run", minute = 10 * 60, snoozeMinutes = 10) { results += it }
-        viewModel.save(habitId = gym.id, name = "Gym club", minute = 10 * 60, snoozeMinutes = 30) { results += it }
+        viewModel.save(habitId = null, name = "Run", minute = 10 * 60, snoozeMinutes = 10) { results += it.problem }
+        viewModel.save(habitId = gym.id, name = "Gym club", minute = 10 * 60, snoozeMinutes = 30) {
+            results +=
+                it.problem
+        }
         advanceUntilIdle()
 
         assertEquals(listOf(HabitSaveProblem.TimeTaken(seed), HabitSaveProblem.TimeTaken(seed)), results)
@@ -276,7 +295,9 @@ class HabitsViewModelTest {
     fun `a habit keeping its own time is not refused for it`() = runTest {
         var result: HabitSaveProblem? = HabitSaveProblem.Name(NameProblem.BLANK)
 
-        viewModel().save(habitId = SEED_HABIT_ID, name = "Seed", minute = 10 * 60, snoozeMinutes = 10) { result = it }
+        viewModel().save(habitId = SEED_HABIT_ID, name = "Seed", minute = 10 * 60, snoozeMinutes = 10) {
+            result = it.problem
+        }
         advanceUntilIdle()
 
         assertNull(result)
@@ -289,7 +310,7 @@ class HabitsViewModelTest {
         habits.archive(gym.id)
         var result: HabitSaveProblem? = HabitSaveProblem.Name(NameProblem.BLANK)
 
-        viewModel().save(habitId = null, name = "Run", minute = 7 * 60, snoozeMinutes = 10) { result = it }
+        viewModel().save(habitId = null, name = "Run", minute = 7 * 60, snoozeMinutes = 10) { result = it.problem }
         advanceUntilIdle()
 
         assertNull(result)

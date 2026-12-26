@@ -28,14 +28,15 @@ import com.adevinta.spark.icons.SparkIcon
  * [MIN_TOUCH_TARGET] tall at a single line (a one-line icon row's padding, [rowVerticalPadding]),
  * growing with the font scale; the value wraps rather than pushing the label out. A null [value] draws
  * the label alone. [error], when given, is announced with the row; the caller draws its text outside
- * the tile, on the page, where the error colour keeps its contrast.
+ * the tile, on the page, where the error colour keeps its contrast. A row whose [label] is its action
+ * (the switcher sheet's New habit) passes no [onClickLabel], and is read as a plain button.
  */
 @Composable
 fun SettingRow(
     icon: SparkIcon,
     label: String,
     value: String?,
-    onClickLabel: String,
+    onClickLabel: String?,
     onClick: () -> Unit,
     error: String? = null,
 ) {

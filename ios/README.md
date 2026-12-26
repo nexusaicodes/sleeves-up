@@ -213,9 +213,11 @@ the email address and the purchase; the widget's collects nothing.
   with no content, with one round; it asks for a device token only after a round that synced, so a
   device without sync never registers, and a ping that launches the app in the background syncs
   through an `AppSync` of its own, replanning as `BackgroundRefresh` does.
-- **`Habits/`**: `habitSwitcher`, the top bar every tab carries, whose sheet lists the active
+- **`Habits/`**: `habitSwitcher`, the centred title of Check-In, History and Reports (the habit's name and a down
+  chevron), whose sheet lists the active
   habits by name with the shown one checked (a tap shows it and stays on the tab), titled Habits
-  with a gear on to Manage habits; the Habits screen, management only (a row opens its editor, New habit adds one,
+  with a pencil at each habit's end opening its editor over the tab and a last New habit row adding
+  one, which is then shown (`HabitEditorFor`, the editor both open); the Habits screen, management only (a row opens its editor, New habit adds one,
   and an Archived row, while any habit is archived, opens `ArchivedHabitsView`, each with Restore,
   which returns once the last is restored); the editor with each habit's reminder
   (`ReminderFields`: on or off, iOS only, the time, any minute of the day, and the snooze length, 10 to

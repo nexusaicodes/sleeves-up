@@ -46,12 +46,13 @@ import kotlinx.coroutines.launch
 
 /**
  * Creates a habit when [habitId] is null, otherwise edits that one, in Spark's modal bottom sheet over
- * the Habits screen, titled **Edit Habit** or **New Habit** ([SheetHeader]): the name in a labelled
+ * the Habits screen or, from the top bar's sheet, over the tab, titled **Edit Habit** or **New Habit** ([SheetHeader]): the name in a labelled
  * field with its character count ([HabitFields] in its sheet style, with the cycling example standing
  * in while it is empty), the reminder time and snooze length as value rows beneath,
  * and one row of actions at the bottom — **Save** at the end, and for an existing habit **Archive** at
  * the start. [onDismiss] runs once the sheet has closed, however it closed. A save that
- * lands closes it; a drag, a scrim tap or back closes it and discards what was typed.
+ * lands closes it; a drag, a scrim tap or back closes it and discards what was typed. A habit it
+ * creates is shown on every tab when [selectsNew].
  *
  * A save is refused in place, with the reason under the field it is about: a name the rules refuse, or
  * a time another active habit holds, naming it. A new habit opens on the nearest free time to the
@@ -77,6 +78,7 @@ internal fun HabitEditorSheet(
     viewModel: HabitsViewModel,
     habitId: String?,
     onDismiss: () -> Unit,
+    selectsNew: Boolean = false,
 ) {
     // The form takes its initial values once, so it waits for the first list rather than opening on
     // the empty state's.
@@ -116,9 +118,12 @@ internal fun HabitEditorSheet(
             if (closing) {
                 onResult(null)
             } else {
-                viewModel.save(habitId, name, minute, snooze) { problem ->
-                    onResult(problem)
-                    if (problem == null) close()
+                viewModel.save(habitId, name, minute, snooze) { result ->
+                    onResult(result.problem)
+                    if (result is HabitSaveResult.Saved && habitId == null && selectsNew) {
+                        viewModel.select(result.habitId)
+                    }
+                    if (result.problem == null) close()
                 }
             }
         },

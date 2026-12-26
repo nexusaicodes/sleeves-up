@@ -98,7 +98,9 @@ fun NameHabitScreen(
         initialSnoozeMinutes = entry?.snoozeMinutes ?: NudgeConfig.DEFAULT_SNOOZE_MINUTES,
         nameProblem = { viewModel.nameProblem(it, entry?.habit?.id) },
         timeClash = { viewModel.timeClash(it, entry?.habit?.id) },
-        onSave = { name, minute, snooze, onResult -> viewModel.save(entry?.habit?.id, name, minute, snooze, onResult) },
+        onSave = { name, minute, snooze, onResult ->
+            viewModel.save(entry?.habit?.id, name, minute, snooze) { onResult(it.problem) }
+        },
     )
 
     val bodyRes = if (entry == null) R.string.name_habit_start_over_body else R.string.name_habit_body
