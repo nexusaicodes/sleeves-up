@@ -2,7 +2,8 @@ import SwiftUI
 
 extension View {
     /// A tab's top bar: the selected habit's name as the switcher, which opens the habit sheet (pick
-    /// the habit every tab shows, or the gear on to Manage habits). While a session runs it shows a lock
+    /// the habit every tab shows, edit one by its pencil, or add one by New habit, each editor opening
+    /// over the tab once the sheet has gone). While a session runs it shows a lock
     /// and says why it will not open. Every tab carries it. Setting `open` opens the Habits screen
     /// itself from elsewhere, as iOS Settings' link does.
     func habitSwitcher(_ habits: HabitStore, open: Binding<Bool> = .constant(false)) -> some View {
@@ -15,10 +16,12 @@ private struct HabitSwitcher: ViewModifier {
     let habits: HabitStore
     @Binding var open: Bool
 
+    @Environment(ReminderSettings.self) private var settings
     @State private var choosing = false
     @State private var managing = false
-    /// Manage habits was tapped in the sheet: the Habits screen is pushed once the sheet is gone.
-    @State private var manageAfterSheet = false
+    /// The editor a pencil or New habit asked for in the sheet, opened once the sheet is gone.
+    @State private var editAfterSheet: HabitEditorTarget?
+    @State private var editing: HabitEditorTarget?
     @State private var notice: String?
 
     func body(content: Content) -> some View {
@@ -26,11 +29,18 @@ private struct HabitSwitcher: ViewModifier {
             .toolbar { ToolbarItem(placement: .principal) { switcher } }
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $managing) { HabitsView(habits: habits) }
-            .sheet(isPresented: $choosing, onDismiss: manageIfAsked) {
-                HabitSwitcherSheet(habits: habits, onPick: pick) {
-                    manageAfterSheet = true
+            .sheet(isPresented: $choosing, onDismiss: editIfAsked) {
+                HabitSwitcherSheet(habits: habits, onPick: pick, onEdit: { habit in
+                    editAfterSheet = .edit(habit)
                     choosing = false
-                }
+                }, onAdd: {
+                    editAfterSheet = .new
+                    choosing = false
+                })
+            }
+            // A habit added here is shown, since this is where the shown habit is picked.
+            .sheet(item: $editing) { target in
+                HabitEditorFor(target: target, habits: habits, settings: settings, notice: $notice, selectsNew: true)
             }
             .onChange(of: habits.isLocked) { _, locked in
                 if locked { choosing = false }
@@ -63,10 +73,10 @@ private struct HabitSwitcher: ViewModifier {
         }
     }
 
-    private func manageIfAsked() {
-        guard manageAfterSheet else { return }
-        manageAfterSheet = false
-        manage()
+    private func editIfAsked() {
+        guard let target = editAfterSheet else { return }
+        editAfterSheet = nil
+        editing = target
     }
 
     /// Shows `habit` on every tab and closes the sheet, staying on the current tab.
@@ -83,7 +93,8 @@ private struct HabitSwitcher: ViewModifier {
         Button(action: choose) {
             HStack(spacing: Spacing.s) {
                 Text(habits.selected.map(HabitText.name) ?? "").font(AppFont.titleLarge).lineLimit(1)
-                Image(systemName: habits.isLocked ? "lock.fill" : "arrow.left.arrow.right").font(AppFont.bodySmall)
+                // A down chevron: the title opens a choice, as a photo album's or an account's does.
+                Image(systemName: habits.isLocked ? "lock.fill" : "chevron.down").font(AppFont.bodySmall)
             }
             .opacity(habits.isLocked ? Opacity.muted : 1)
         }
@@ -93,12 +104,16 @@ private struct HabitSwitcher: ViewModifier {
 }
 
 /// The switcher's sheet, titled Habits: the active habits by name alone (no times, as the widget's
-/// picker), the shown one checked, and a gear on to Manage habits. Nothing in it ranks or totals them.
+/// picker), the shown one checked, each with a pencil at its end that edits it, as Wi-Fi's info
+/// button details a network, and a last row, New habit, that adds one, as Reminders ends its lists
+/// with Add List. Archived habits and the Habits screen are in Settings. Nothing in it ranks or totals
+/// them.
 private struct HabitSwitcherSheet: View {
 
     let habits: HabitStore
     let onPick: (HabitRow) -> Void
-    let onManage: () -> Void
+    let onEdit: (HabitRow) -> Void
+    let onAdd: () -> Void
 
     var body: some View {
         NavigationStack {
@@ -107,22 +122,26 @@ private struct HabitSwitcherSheet: View {
                     ForEach(habits.active, id: \.id) { habit in
                         habitRow(habit, shown: habit.id == habits.selected?.id)
                     }
+                    // Last, under the thumb, its plus in the checks' column and its label in the names'.
+                    Button(action: onAdd) {
+                        Label {
+                            Text("New habit").foregroundStyle(Palette.ink)
+                        } icon: {
+                            Image(systemName: "plus").foregroundStyle(Palette.ink)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("newHabit")
                 }
                 .rowOnPaper()
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                // Centred and large, as Android's sheet header, with Manage habits as its gear.
+                // Centred and large, as Android's sheet header.
                 ToolbarItem(placement: .principal) {
                     Text("Habits").font(AppFont.headlineSmall).foregroundStyle(Palette.ink)
                         .accessibilityAddTraits(.isHeader)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: onManage) {
-                        Image(systemName: "gearshape").foregroundStyle(Palette.ink)
-                    }
-                    .accessibilityLabel("Manage habits")
-                    .accessibilityIdentifier("manageHabits")
                 }
             }
             .contentMargins(.horizontal, Spacing.gutter, for: .scrollContent)
@@ -134,21 +153,38 @@ private struct HabitSwitcherSheet: View {
         .presentationDragIndicator(.visible)
     }
 
+    /// The habit's name, picking it, and its pencil at the end, editing it: two buttons in one row,
+    /// each borderless so a tap takes only its own (a list row otherwise fires every button in it).
     private func habitRow(_ habit: HabitRow, shown: Bool) -> some View {
-        Button {
-            onPick(habit)
-        } label: {
-            Label {
-                Text(HabitText.name(habit)).foregroundStyle(Palette.ink)
-            } icon: {
-                // Held in place on every row, so the names stay aligned whichever is checked.
-                Image(systemName: "checkmark").foregroundStyle(Palette.ink).hiddenUnless(shown)
-                    .accessibilityHidden(true)
+        HStack(spacing: Spacing.m) {
+            Button {
+                onPick(habit)
+            } label: {
+                Label {
+                    Text(HabitText.name(habit)).foregroundStyle(Palette.ink)
+                } icon: {
+                    // Held in place on every row, so the names stay aligned whichever is checked.
+                    Image(systemName: "checkmark").foregroundStyle(Palette.ink).hiddenUnless(shown)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
+            .buttonStyle(.borderless)
+            // VoiceOver hears the check as the selected trait, so the label stays the name alone.
+            .accessibilityAddTraits(shown ? .isSelected : [])
+            Button {
+                onEdit(habit)
+            } label: {
+                // At the large scale, since the diagonal glyph draws smaller than the check beside it.
+                Image(systemName: "pencil").imageScale(.large).foregroundStyle(Palette.ink)
+                    .frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Edit habit")
+            .accessibilityIdentifier("editHabit")
         }
-        // VoiceOver hears the check as the selected trait, so the label stays the name alone.
-        .accessibilityAddTraits(shown ? .isSelected : [])
     }
 }
 

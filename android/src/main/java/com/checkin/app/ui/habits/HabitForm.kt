@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -50,7 +51,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Secondary
@@ -65,6 +65,8 @@ import com.checkin.app.R
 import com.checkin.app.data.HabitRules
 import com.checkin.app.data.NameProblem
 import com.checkin.app.data.local.Habit
+import com.checkin.app.ui.components.EMPHASIS
+import com.checkin.app.ui.components.HAIRLINE
 import com.checkin.app.ui.components.QUICK_MS
 import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.SettingRow
@@ -218,7 +220,7 @@ sealed interface HabitFieldsStyle {
  * so a field opened or emptied does not greet the user with an error for something they have not
  * done yet, while a name too long or taken shows as it is typed. A taken time is shown at once, under
  * the time it is about, naming the habit holding it. The
- * keyboard's Done saves.
+ * keyboard's Done only puts the keyboard away: the screen's own button saves.
  */
 @Composable
 fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = Modifier) {
@@ -237,7 +239,8 @@ fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = M
             capitalization = KeyboardCapitalization.Sentences,
             imeAction = ImeAction.Done,
         )
-        val keyboardActions = KeyboardActions(onDone = { form.save() })
+        val focusManager = LocalFocusManager.current
+        val keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() })
         when (style) {
             is HabitFieldsStyle.Title -> TitleNameField(
                 name = form.name,
@@ -404,7 +407,7 @@ private fun TitleNameField(
         animationSpec = problemFade(),
         label = "Name rule colour",
     )
-    val lineWidth = if (focused || problem != null) FOCUSED_LINE else REST_LINE
+    val lineWidth = if (focused || problem != null) EMPHASIS else HAIRLINE
     val placeholder = stringResource(R.string.name_habit_placeholder)
     val placeholderColor = SparkTheme.colors.onBackgroundVariant
     val measurer = rememberTextMeasurer()
@@ -454,7 +457,10 @@ private fun TitleNameField(
         )
         ProblemText(
             problem = problem,
-            modifier = Modifier.padding(start = Spacing.L, top = Spacing.Xs, end = Spacing.L),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = Spacing.L, top = Spacing.Xs, end = Spacing.L),
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -492,11 +498,12 @@ private fun SheetSupportingLine(problem: String?, count: Int) {
 
 /**
  * A name field's problem in the error colour, fading in and out over `QUICK_MS` (at once with
- * animations off). Its line is laid out with or without a problem, holding the last one while it fades
+ * animations off), aligned by [textAlign]: centred under the naming step's centred title, at the start
+ * in the sheet. Its line is laid out with or without a problem, holding the last one while it fades
  * out, so nothing beneath the field moves as a problem comes and goes.
  */
 @Composable
-private fun ProblemText(problem: String?, modifier: Modifier = Modifier) {
+private fun ProblemText(problem: String?, modifier: Modifier = Modifier, textAlign: TextAlign = TextAlign.Start) {
     val held = remember { HeldText() }
     if (problem != null) held.text = problem
     val alpha by animateFloatAsState(
@@ -508,6 +515,7 @@ private fun ProblemText(problem: String?, modifier: Modifier = Modifier) {
         text = held.text,
         style = SparkTheme.typography.caption,
         color = SparkTheme.colors.error,
+        textAlign = textAlign,
         modifier = modifier
             .graphicsLayer { this.alpha = alpha }
             .then(if (problem == null) Modifier.clearAndSetSemantics { } else Modifier),
@@ -535,10 +543,6 @@ private fun problemText(problem: NameProblem): String = when (problem) {
  * clock, since the reminder rings like one. Spark has no alarm glyph, so it is Material's, Outlined.
  */
 private val ReminderIcon = SparkIcon.Vector(Icons.Outlined.Alarm)
-
-private val REST_LINE = 1.dp
-
-private val FOCUSED_LINE = 2.dp
 
 /** What sizes the naming step's field: a full-length name of average lowercase letters. */
 private val WIDTH_SAMPLE = "n".repeat(HabitRules.MAX_NAME_LENGTH)

@@ -2,9 +2,10 @@ package com.checkin.app.data.local
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "sessions")
+@Entity(tableName = "sessions", indices = [Index(value = ["uuid"], unique = true)])
 data class CheckInSession(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
@@ -46,4 +47,16 @@ data class CheckInSession(
      */
     @ColumnInfo(name = "habit_id", defaultValue = "1", index = true)
     val habitId: Long,
+
+    /**
+     * The session's permanent identity: a lowercase v4 UUID minted at check-in, unique. [id] is this
+     * install's row number; `uuid` names the same session on every device and in any copy of the
+     * record, so anything that refers to a session from outside this database refers to it by this.
+     *
+     * Undefaulted in Kotlin, so an insert that does not mint one fails to compile. The column's empty
+     * default exists only because SQLite cannot add a `NOT NULL` column without a default; the unique
+     * index refuses a second empty value, and `MIGRATION_2_3` replaces every empty one it finds.
+     */
+    @ColumnInfo(name = "uuid", defaultValue = "''")
+    val uuid: String,
 )

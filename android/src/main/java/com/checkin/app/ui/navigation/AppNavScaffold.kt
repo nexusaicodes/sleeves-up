@@ -1,8 +1,8 @@
 package com.checkin.app.ui.navigation
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -10,12 +10,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.stringResource
@@ -25,6 +25,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.adevinta.spark.ExperimentalSparkApi
+import com.adevinta.spark.components.appbar.CenterAlignedTopAppBar
 import com.adevinta.spark.components.appbar.TopAppBar
 import com.adevinta.spark.components.icons.IconSize
 import com.adevinta.spark.components.scaffold.Scaffold
@@ -34,11 +35,14 @@ import com.checkin.app.R
 import com.checkin.app.ui.checkin.CheckInViewModel
 import com.checkin.app.ui.components.AppIconButton
 import com.checkin.app.ui.components.AppIcons
+import com.checkin.app.ui.components.AppMessages
+import com.checkin.app.ui.components.LocalAppMessages
 import com.checkin.app.ui.components.LocalSnackbarHostState
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.TopSnackbarHost
+import com.checkin.app.ui.habits.HabitEditorSheet
 import com.checkin.app.ui.habits.HabitEventSnackbars
 import com.checkin.app.ui.habits.HabitsViewModel
 import com.checkin.app.ui.presence.PresenceGate
@@ -47,19 +51,25 @@ import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.update.AppUpdateOffer
 import com.checkin.app.ui.update.ForfeitUpdateCheck
 import com.checkin.app.ui.update.UpdateCheckTurn
-import kotlinx.coroutines.launch
 
 /**
  * Top-level chrome: a start-aligned title bar and the bottom nav around the nav host. The title names the
  * active section, so a screen never has to draw its own heading; screens receive the combined inset
- * through the Scaffold's padding. The bar's actions hold the [HabitSwitcher] on every tab, which opens
+ * through the Scaffold's padding. A habit's tab is titled by the [HabitSwitcher], which opens
  * the [HabitSwitcherSheet]; the habit screens' messages ([HabitEventSnackbars]) post to its snackbar
  * host, [TopSnackbarHost], laid over the content under the top bar, so one outlives the screen whose
  * write sent it. With [offerUpdates] it composes [AppUpdateOffer], which posts there too; otherwise, and
- * while its presence gate is up, it forfeits the [updateTurn].
+ * while its presence gate is up, it forfeits the [updateTurn]. With [landOnCheckIn] it returns the
+ * stack to Check-In once the host is drawn, then calls [onLanded].
  */
 @Composable
-internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Boolean, updateTurn: UpdateCheckTurn) {
+internal fun AppNavScaffold(
+    navController: NavHostController,
+    offerUpdates: Boolean,
+    updateTurn: UpdateCheckTurn,
+    landOnCheckIn: Boolean,
+    onLanded: () -> Unit,
+) {
     // Hoisted here (shared with the Check-In tab) so its presence gate can render full-screen above
     // the chrome — the camera preview and the gate's own controls must not sit under the bottom nav.
     val checkInViewModel: CheckInViewModel = viewModel(factory = CheckInViewModel.Factory)
@@ -84,6 +94,7 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val messages = remember(snackbarHostState, scope) { AppMessages(snackbarHostState, scope) }
     val runningName = habitsState.running?.let { it.name ?: stringResource(R.string.habit_unnamed) }
     val lockedMessage = runningName?.let { stringResource(R.string.habit_switch_locked, it) }.orEmpty()
 
@@ -101,6 +112,9 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
     // Whether the switcher's sheet is up. A session starting under it closes it, and it stays closed
     // when the session ends.
     var switching by rememberSaveable { mutableStateOf(false) }
+    // The editor the switcher's sheet opens over the tab: a habit's, by its pencil, or a new one's.
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(habitsState.running) {
         if (habitsState.running != null) switching = false
     }
@@ -114,30 +128,64 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
 
     Scaffold(
         topBar = {
-            AppTopBar(currentScreen = currentScreen, onBack = onBack) {
-                // On every tab, because every tab shows the selected habit's record. Not on a detail
-                // screen: those are about the app, not about a habit, and Habits manages them all.
-                if (currentScreen is Screen.Tab) {
-                    HabitSwitcher(
-                        state = habitsState,
-                        onOpen = { switching = true },
-                        onLocked = { scope.launch { snackbarHostState.showSnackbar(lockedMessage) } },
-                    )
-                }
-            }
+            // The tabs that show the selected habit's record are titled by the habit, as the switcher.
+            // Settings and a detail screen are about the app, not a habit, and keep their own titles.
+            val habitTab = currentScreen is Screen.Tab && currentScreen != Screen.Settings
+            AppTopBar(
+                currentScreen = currentScreen,
+                onBack = onBack,
+                habitTitle = if (habitTab) {
+                    {
+                        HabitSwitcher(
+                            state = habitsState,
+                            onOpen = { switching = true },
+                            onLocked = { messages.show(lockedMessage) },
+                        )
+                    }
+                } else {
+                    null
+                },
+            )
         },
         bottomBar = { BottomNavigationBar(navController, currentScreen, selectedTab) },
     ) { innerPadding ->
-        CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
+        CompositionLocalProvider(
+            LocalSnackbarHostState provides snackbarHostState,
+            LocalAppMessages provides messages,
+        ) {
             NavigationGraph(navController, innerPadding, checkInViewModel, habitsViewModel, runningName)
+            // After the graph, so the host has its graph when the stack is popped.
+            if (landOnCheckIn) {
+                LaunchedEffect(Unit) {
+                    navController.popBackStack(Screen.CheckIn.route, inclusive = false)
+                    onLanded()
+                }
+            }
             HabitEventSnackbars(habitsViewModel, snackbarHostState)
             if (switching && habitsState.running == null && currentScreen is Screen.Tab) {
                 HabitSwitcherSheet(
                     state = habitsState,
                     onSelect = { habitsViewModel.select(it) },
-                    onManage = { navController.navigate(Screen.Habits.route) { launchSingleTop = true } },
+                    onEdit = { editingId = it },
+                    onAdd = { adding = true },
                     onDismiss = { switching = false },
                 )
+            }
+            if (adding || editingId != null) {
+                // Keyed by whose it is, so each opening starts from that habit's stored values. A habit
+                // added here is shown, since this is where the shown habit is picked.
+                key(editingId) {
+                    HabitEditorSheet(
+                        state = habitsState,
+                        viewModel = habitsViewModel,
+                        habitId = editingId,
+                        selectsNew = true,
+                        onDismiss = {
+                            adding = false
+                            editingId = null
+                        },
+                    )
+                }
             }
             if (offerUpdates) {
                 AppUpdateOffer(turn = updateTurn, sessionOpen = habitsState.running != null)
@@ -157,47 +205,79 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
     }
 }
 
+/**
+ * One detail screen drawn outside the nav host, under the same [AppTopBar] with its back arrow and
+ * with the habit screens' snackbars: the archived list first run opens from the habit setup page
+ * when no habit is active, where the nav host is not composed.
+ */
+@Composable
+internal fun StandaloneDetail(
+    screen: Screen,
+    habitsViewModel: HabitsViewModel,
+    onBack: () -> Unit,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val messages = remember(snackbarHostState, scope) { AppMessages(snackbarHostState, scope) }
+    Scaffold(topBar = { AppTopBar(currentScreen = screen, onBack = onBack) {} }) { innerPadding ->
+        CompositionLocalProvider(
+            LocalSnackbarHostState provides snackbarHostState,
+            LocalAppMessages provides messages,
+        ) {
+            content(innerPadding)
+            HabitEventSnackbars(habitsViewModel, snackbarHostState)
+            TopSnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = innerPadding.calculateTopPadding())
+                    .clipToBounds(),
+            )
+        }
+    }
+}
+
 // Spark's top bar is experimental, and its colour and scroll parameters are M3's experimental types.
 @OptIn(ExperimentalSparkApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun AppTopBar(currentScreen: Screen, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit) {
-    // Start-aligned, so the title and the habit switcher at the end each keep their own side rather
-    // than the title being centred in whatever width the switcher leaves. Spark's bar insets its
-    // slots by its own amounts, so each is padded out to the screen gutter: a tab's title, the back
-    // arrow's glyph and the switcher's end all sit SCREEN_GUTTER from the edge, as the content does.
-    // A detail screen's title follows the back arrow's target at Spark's own spacing.
+private fun AppTopBar(currentScreen: Screen, onBack: (() -> Unit)?, habitTitle: (@Composable () -> Unit)?) {
+    val title: @Composable () -> Unit = {
+        Text(
+            stringResource(currentScreen.titleRes),
+            style = LocalAppTypography.current.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    if (onBack == null) {
+        // A tab: its subject centred, the habit on a habit's tab and Settings on its own, with nothing
+        // beside it, since the bottom bar already names the tab. Held the screen gutter in from each
+        // edge, so a long habit name ellipsizes where the content's edge is.
+        CenterAlignedTopAppBar(
+            title = {
+                Box(modifier = Modifier.padding(horizontal = SCREEN_GUTTER - SLOT_INSET)) {
+                    (habitTitle ?: title)()
+                }
+            },
+        )
+        return
+    }
+    // A detail screen: start-aligned after the back arrow, padded out to the screen gutter, since
+    // Spark's bar insets its slots by its own amounts: the arrow's glyph sits SCREEN_GUTTER from the
+    // edge, as the content does, and the title follows the arrow's target at Spark's own spacing.
     TopAppBar(
-        title = {
-            Text(
-                stringResource(currentScreen.titleRes),
-                style = LocalAppTypography.current.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = if (onBack == null) Modifier.padding(start = SCREEN_GUTTER - TITLE_INSET) else Modifier,
-            )
-        },
-        actions = {
-            Row(
-                modifier = Modifier.padding(end = SCREEN_GUTTER - SLOT_INSET),
-                verticalAlignment = Alignment.CenterVertically,
-                content = actions,
-            )
-        },
+        title = title,
         navigationIcon = {
-            if (onBack != null) {
-                AppIconButton(
-                    icon = AppIcons.Back,
-                    contentDescription = stringResource(R.string.nav_back),
-                    onClick = onBack,
-                    modifier = Modifier.padding(start = SCREEN_GUTTER - SLOT_INSET - BACK_GLYPH_INSET),
-                )
-            }
+            AppIconButton(
+                icon = AppIcons.Back,
+                contentDescription = stringResource(R.string.nav_back),
+                onClick = onBack,
+                modifier = Modifier.padding(start = SCREEN_GUTTER - SLOT_INSET - BACK_GLYPH_INSET),
+            )
         },
     )
 }
-
-/** Spark's top bar starts its title this far from the edge when there is no navigation icon. */
-private val TITLE_INSET = Spacing.L
 
 /** Spark's top bar insets its navigation and actions slots this far from the edges. */
 private val SLOT_INSET = Spacing.Xs

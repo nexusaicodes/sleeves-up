@@ -11,6 +11,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -23,14 +24,20 @@ import com.checkin.app.notify.notificationsNeedRuntimeGrant
 import com.checkin.app.platform.SeenPrompts
 import com.checkin.app.ui.checkin.CheckOutCelebration
 import com.checkin.app.ui.checkin.CheckOutSignal
+import com.checkin.app.ui.components.ConstrainedContent
+import com.checkin.app.ui.habits.ArchivedHabitsScreen
 import com.checkin.app.ui.habits.HabitPickerScreen
 import com.checkin.app.ui.habits.HabitsViewModel
 import com.checkin.app.ui.habits.NameHabitScreen
 import com.checkin.app.ui.navigation.AppNavScaffold
+import com.checkin.app.ui.navigation.Screen
+import com.checkin.app.ui.navigation.StandaloneDetail
 import com.checkin.app.ui.presence.PresenceCheckSignal
 import com.checkin.app.ui.presence.PresenceCheckSignal.Reason
 import com.checkin.app.ui.presence.PresenceGate
 import com.checkin.app.ui.presence.gateTitle
+import com.checkin.app.ui.sync.JoinAccountScreen
+import com.checkin.app.ui.sync.SyncViewModel
 import com.checkin.app.ui.update.ForfeitUpdateCheck
 import com.checkin.app.ui.update.UpdateCheckTurn
 import com.checkin.app.ui.welcome.FirstRun
@@ -39,8 +46,10 @@ import com.checkin.app.ui.welcome.WidgetPageScreen
 import com.checkin.app.ui.welcome.rememberWidgetPage
 
 /**
- * The six surfaces that can occupy the whole window, in the order they outrank each other: the
- * first-run welcome, the naming step for a habit with no name, the habit picker (the widget's first
+ * The seven surfaces that can occupy the whole window, in the order they outrank each other: the
+ * first-run welcome, an account join begun from the naming step (held until the account's record
+ * arrives), the habit setup step for a habit with no name or a record with no habit active (with
+ * the archived list it can open standing in its place), the habit picker (the widget's first
  * stage), the presence gate, the widget page, then the app — with the celebration over whichever is
  * showing.
  *
@@ -78,17 +87,37 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
     // habits from the same instance, so a habit named there is the one the switcher then shows.
     val habitsViewModel: HabitsViewModel = viewModel(factory = HabitsViewModel.Factory)
     val habits by habitsViewModel.uiState.collectAsStateWithLifecycle()
+    // Activity-scoped too: first run's sign-in holds the app on its join until the account's record
+    // has arrived, across launches.
+    val syncViewModel: SyncViewModel = viewModel(factory = SyncViewModel.Factory)
+    val joining = syncViewModel.uiState.collectAsStateWithLifecycle().value.joining
 
     // Both mirrored so ending the welcome recomposes: SeenPrompts is a synchronous prefs read
     // with no Flow behind it, so the writes alone would leave the tour on screen — and a skip
     // resolves the notification ask too, which the step below has to see on the same frame.
     var seenWelcome by rememberSaveable { mutableStateOf(settings.hasSeenWelcome()) }
     var askedNotifications by rememberSaveable { mutableStateOf(settings.hasAskedNotifications()) }
+    val setup = FirstRun.setupKind(unnamed = habits.needingName != null, activeCount = habits.active.size)
+    // The archived list opened from the setup page; dropped once the page is no longer owed. A
+    // restore there owes no setup at all, and the app then opens on Check-In, on the restored habit
+    // (the selection's, by `HabitWrites.takesSelection`), whatever screen the last archive was made on.
+    var showingArchived by rememberSaveable { mutableStateOf(false) }
+    var landOnCheckIn by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(setup) {
+        if (setup != FirstRun.Setup.START_OVER) {
+            if (showingArchived && setup == null) landOnCheckIn = true
+            showingArchived = false
+        }
+    }
+    // The start-over page's typing, held while the archived list stands in its place.
+    val startOverForm = rememberSaveableStateHolder()
     val step = FirstRun.step(
         seenWelcome = seenWelcome,
-        habitNeedsName = if (habits.loading) null else habits.needingName != null,
+        habitOwed = if (habits.loading) null else setup != null,
         askedNotifications = askedNotifications,
+        joiningAccount = joining,
     )
+    LaunchedEffect(step) { if (step != FirstRun.Step.NAME_HABIT) startOverForm.removeState(START_OVER_FORM) }
 
     val widgetPage = rememberWidgetPage(container, step, completed)
     val endWelcome = { exit: FirstRun.Exit ->
@@ -128,10 +157,46 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
         // drawn and then replaced by the naming step, or the gate opened ahead of it.
         step == FirstRun.Step.PENDING -> Unit
 
-        step == FirstRun.Step.NAME_HABIT -> habits.needingName?.let { entry ->
+        // Back is the screen's own: before the download it returns to naming, and during it leaves the app.
+        step == FirstRun.Step.JOIN_ACCOUNT -> JoinAccountScreen(syncViewModel)
+
+        // The archived list stands in the setup page's place, back and an emptied list returning to
+        // it; restoring a habit leaves the step, and the app opens on that habit.
+        step == FirstRun.Step.NAME_HABIT && showingArchived && setup == FirstRun.Setup.START_OVER -> {
+            BackHandler { showingArchived = false }
+            StandaloneDetail(
+                screen = Screen.HabitsArchived,
+                habitsViewModel = habitsViewModel,
+                onBack = { showingArchived = false },
+            ) { innerPadding ->
+                ConstrainedContent {
+                    ArchivedHabitsScreen(
+                        innerPadding = innerPadding,
+                        viewModel = habitsViewModel,
+                        onEmpty = { showingArchived = false },
+                    )
+                }
+            }
+        }
+
+        step == FirstRun.Step.NAME_HABIT -> {
             // No BackHandler, for the welcome's reason: there is nothing behind this to return to.
-            // Keyed so a second unnamed habit would get fresh fields rather than this one's typing.
-            key(entry.habit.id) { NameHabitScreen(entry = entry, viewModel = habitsViewModel) }
+            // Keyed so a second unnamed habit, or starting over after naming, gets fresh fields
+            // rather than the last page's typing. The start-over page keeps its typing across a
+            // visit to the archived list, in `startOverForm`, emptied once the step ends.
+            val entry = habits.needingName
+            key(entry?.habit?.id) {
+                val page = @Composable {
+                    NameHabitScreen(
+                        entry = entry,
+                        viewModel = habitsViewModel,
+                        offerSignIn = entry != null && habits.needingNameIsFresh,
+                        onSignIn = syncViewModel::startJoin,
+                        onRestore = { showingArchived = true }.takeIf { entry == null && habits.archived.isNotEmpty() },
+                    )
+                }
+                if (entry == null) startOverForm.SaveableStateProvider(START_OVER_FORM, page) else page()
+            }
         }
 
         // A tap (a nudge, the widget, a pick) still deciding what it opens draws nothing, for the
@@ -193,6 +258,8 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
                 navController,
                 offerUpdates = !askingNotifications && completed == null,
                 updateTurn = updateTurn,
+                landOnCheckIn = landOnCheckIn,
+                onLanded = { landOnCheckIn = false },
             )
         }
     }
@@ -207,6 +274,9 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
         CheckOutCelebration(completed = it, onDismiss = { CheckOutSignal.clear() })
     }
 }
+
+/** The key `startOverForm` holds the start-over page's typing under. */
+private const val START_OVER_FORM = "start-over-form"
 
 /**
  * Asks for `POST_NOTIFICATIONS` once, the first time the nav host is reached — after the welcome

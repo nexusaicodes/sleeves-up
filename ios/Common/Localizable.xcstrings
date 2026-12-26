@@ -1,14 +1,14 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%1$s: a good moment to start" : {
+    "%1$s: it's a good moment to start" : {
       "comment" : "Habit reminder title steady.t4 (Android nudge_steady_title_4); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$s: لحظة مناسبة للبدء"
+            "value" : "%1$s: إنها لحظة مناسبة للبدء"
           }
         }
       }
@@ -25,26 +25,26 @@
         }
       }
     },
-    "%1$s: make a start" : {
+    "%1$s: make a dent today" : {
       "comment" : "Habit reminder title steady.t1 (Android nudge_not_checked_in_title); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$s: ابدأ بخطوة"
+            "value" : "%1$s: اترك أثرًا اليوم"
           }
         }
       }
     },
-    "%1$s: one session makes the day" : {
+    "%1$s: one session marks the day" : {
       "comment" : "Habit reminder title returning.t2 (Android nudge_returning_title_2); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$s: جلسة واحدة تصنع اليوم"
+            "value" : "%1$s: جلسة واحدة تضع لليوم علامته"
           }
         }
       }
@@ -61,38 +61,38 @@
         }
       }
     },
-    "%1$s: start with a short one" : {
+    "%1$s: let's start, nobody's judging" : {
       "comment" : "Habit reminder title not_started.t3 (Android nudge_not_started_title_3); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$s: ابدأ بجلسة قصيرة"
+            "value" : "%1$s: لنبدأ، لا أحد يحكم عليك"
           }
         }
       }
     },
-    "%1$s: the first session is the whole step" : {
+    "%1$s: time to begin this journey" : {
       "comment" : "Habit reminder title not_started.t2 (Android nudge_not_started_title_2); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$s: الجلسة الأولى هي الخطوة كلها"
+            "value" : "%1$s: حان وقت بدء هذه الرحلة"
           }
         }
       }
     },
-    "%1$s: time to show up" : {
+    "%1$s: time to roll your sleeves up" : {
       "comment" : "Habit reminder title steady.t3 (Android nudge_steady_title_3); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$s: حان وقت الحضور"
+            "value" : "%1$s: حان وقت أن تشمّر عن ساعديك"
           }
         }
       }
@@ -109,19 +109,19 @@
         }
       }
     },
-    "%1$s: today could be the first day" : {
+    "%1$s: today could still be yours" : {
       "comment" : "Habit reminder title not_started.t4 (Android nudge_not_started_title_4); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$s: قد يكون اليوم هو اليوم الأول"
+            "value" : "%1$s: ما زال بإمكان اليوم أن يكون لك"
           }
         }
       }
     },
-    "%1$s: today starts fresh" : {
+    "%1$s: today starts afresh" : {
       "comment" : "Habit reminder title returning.t1 (Android nudge_returning_title_1); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
@@ -133,14 +133,14 @@
         }
       }
     },
-    "%1$s: worth showing up for" : {
+    "%1$s: keep showing up" : {
       "comment" : "Habit reminder title steady.t2 (Android nudge_steady_title_2); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$s: يستحق الحضور"
+            "value" : "%1$s: واصل الحضور"
           }
         }
       }
@@ -207,7 +207,7 @@
         }
       }
     },
-    "The presence check keeps you honest" : {
+    "Presence check keeps you honest" : {
       "comment" : "A typed line of the welcome tour (Android welcome_line_presence).",
       "localizations" : {
         "ar" : {
@@ -671,14 +671,14 @@
         }
       }
     },
-    "A good moment to start" : {
+    "It's a good moment to start" : {
       "comment" : "Habit reminder title steady.t4 (Android nudge_steady_title_unnamed_4); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لحظة مناسبة للبدء"
+            "value" : "إنها لحظة مناسبة للبدء"
           }
         }
       }
@@ -717,14 +717,14 @@
         }
       }
     },
-    "A short session counts exactly as much as a long one. Start with whichever fits." : {
+    "A short session counts exactly as much as a long one. Showing up is what matters." : {
       "comment" : "Habit reminder body not_started.b3 (Android nudge_not_started_body_3).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الجلسة القصيرة تُحتسب تمامًا كالطويلة، فابدأ بما يناسبك."
+            "value" : "الجلسة القصيرة تُحتسب تمامًا كالطويلة، فالحضور هو ما يهمّ."
           }
         }
       }
@@ -844,14 +844,14 @@
         }
       }
     },
-    "Any length counts. Start where you are." : {
+    "Any length counts. Start however you can." : {
       "comment" : "Habit reminder body steady.b2 (Android nudge_steady_body_2).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أي مدة تُحتسب. ابدأ من حيث أنت."
+            "value" : "أي مدة تُحتسب. ابدأ بأي طريقة تستطيعها."
           }
         }
       }
@@ -976,14 +976,14 @@
         }
       }
     },
-    "Check in for a few minutes. That's all a first day needs." : {
+    "Check in now, even for a few minutes. It counts." : {
       "comment" : "Habit reminder body not_started.b1 (Android nudge_not_started_body_1).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "سجّل حضورك بضع دقائق، فهذا كل ما يحتاجه اليوم الأول."
+            "value" : "سجّل حضورك الآن ولو لبضع دقائق، فهذا يُحتسب."
           }
         }
       }
@@ -1018,14 +1018,14 @@
         }
       }
     },
-    "Check in, even briefly, and today counts." : {
+    "Check in, even briefly or late, and today counts." : {
       "comment" : "Habit reminder body steady.b12 (Android nudge_steady_body_12).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "سجّل حضورك ولو قليلًا، فيُحتسب اليوم."
+            "value" : "سجّل حضورك ولو قليلًا أو متأخرًا، فيُحتسب اليوم."
           }
         }
       }
@@ -1216,14 +1216,14 @@
         }
       }
     },
-    "Easy does it. One short session is enough." : {
+    "Easy does it. One short and sincere session is enough." : {
       "comment" : "Habit reminder body returning.b10 (Android nudge_returning_body_10).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "على مهل. جلسة قصيرة واحدة تكفي."
+            "value" : "على مهل. جلسة قصيرة وصادقة واحدة تكفي."
           }
         }
       }
@@ -1258,26 +1258,26 @@
         }
       }
     },
-    "Every day starts fresh. A short session today counts in full." : {
+    "Every day starts fresh. Any session today counts just the same." : {
       "comment" : "Habit reminder body returning.b1 (Android nudge_returning_body_1).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "كل يوم يبدأ من جديد، والجلسة القصيرة اليوم تُحتسب كاملة."
+            "value" : "كل يوم يبدأ من جديد، وأي جلسة اليوم تُحتسب بالقدر نفسه."
           }
         }
       }
     },
-    "Every record begins with one day. This one is open." : {
+    "Every record begins with one day. Today could be that day." : {
       "comment" : "Habit reminder body not_started.b9 (Android nudge_not_started_body_9).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "كل سجلّ يبدأ بيوم واحد، وهذا اليوم متاح."
+            "value" : "كل سجلّ يبدأ بيوم واحد، وقد يكون اليوم هو ذلك اليوم."
           }
         }
       }
@@ -1458,34 +1458,24 @@
         }
       }
     },
-    "However long it turns out to be, today can count." : {
+    "However long it turns out to be, you showing up will count." : {
       "comment" : "Habit reminder body not_started.b12 (Android nudge_not_started_body_12).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "مهما كان طول جلستك، يمكن لهذا اليوم أن يُحتسب."
+            "value" : "مهما كان طول جلستك، فحضورك سيُحتسب."
           }
         }
       }
     },
-    "Its core, which kotlinx-datetime depends on." : {
+    "Its core, which kotlinx-datetime depends on, and its JSON: the messages to the sync server and the record as sync sends it." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "نواتها، التي تعتمد عليها kotlinx-datetime."
-          }
-        }
-      }
-    },
-    "Keep at least one habit" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أبقِ عادة واحدة على الأقل"
+            "value" : "نواتها، التي تعتمد عليها kotlinx-datetime، وصيغة JSON فيها: الرسائل إلى خادم المزامنة والسجل كما ترسله المزامنة."
           }
         }
       }
@@ -1639,26 +1629,26 @@
         }
       }
     },
-    "Make a start" : {
+    "Make a dent today" : {
       "comment" : "Habit reminder title steady.t1 (Android nudge_not_checked_in_unnamed_title); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ابدأ بخطوة"
+            "value" : "اترك أثرًا اليوم"
           }
         }
       }
     },
-    "Make it as small as you like. Starting is what counts." : {
+    "Make it as small as you like. Showing up is what counts." : {
       "comment" : "Habit reminder body returning.b8 (Android nudge_returning_body_8).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "اجعلها صغيرة كما تشاء، فالبدء هو ما يُحتسب."
+            "value" : "اجعلها صغيرة كما تشاء، فالحضور هو ما يُحتسب."
           }
         }
       }
@@ -1763,6 +1753,16 @@
         }
       }
     },
+    "No browser found. Link copied to the clipboard." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُعثر على متصفح. نُسخ الرابط إلى الحافظة."
+          }
+        }
+      }
+    },
     "No completed day in %@. Use the arrows to look at another month." : {
       "localizations" : {
         "ar" : {
@@ -1813,26 +1813,26 @@
         }
       }
     },
-    "No ground to make up — the record only asks about today." : {
+    "No backlog to cover. The record only asks about today." : {
       "comment" : "Habit reminder body returning.b6 (Android nudge_returning_body_6).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا شيء لتعوّضه، فالسجلّ لا يسأل إلا عن اليوم."
+            "value" : "لا تراكمات عليك، فالسجلّ لا يسأل إلا عن اليوم."
           }
         }
       }
     },
-    "No need to feel ready. Starting is enough." : {
+    "It's fine if you don't feel ready. Starting is enough." : {
       "comment" : "Habit reminder body steady.b11 (Android nudge_steady_body_11).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا حاجة لأن تشعر بالاستعداد، فالبدء يكفي."
+            "value" : "لا بأس إن لم تشعر بالاستعداد، فالبدء يكفي."
           }
         }
       }
@@ -1847,6 +1847,16 @@
         }
       }
     },
+    "Not checked in" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُسجَّل الحضور"
+          }
+        }
+      }
+    },
     "Not now" : {
       "localizations" : {
         "ar" : {
@@ -1857,26 +1867,26 @@
         }
       }
     },
-    "Nothing is owed. Just today, at whatever length suits it." : {
+    "Don't carry past baggage, just show up today, however long you can." : {
       "comment" : "Habit reminder body returning.b3 (Android nudge_returning_body_3).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا شيء مستحق عليك. اليوم فقط، بأي مدة تناسبه."
+            "value" : "لا تحمل أعباء ما مضى، احضر اليوم فقط، بأي مدة تستطيعها."
           }
         }
       }
     },
-    "Nothing left to set up. One check-in starts the record." : {
+    "You're all set up. Check in to begin." : {
       "comment" : "Habit reminder body not_started.b2 (Android nudge_not_started_body_2).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لم يبقَ شيء لإعداده، تسجيل حضور واحد يبدأ السجلّ."
+            "value" : "كل شيء جاهز. سجّل حضورك لتبدأ."
           }
         }
       }
@@ -1903,16 +1913,6 @@
         }
       }
     },
-    "Notifications" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الإشعارات"
-          }
-        }
-      }
-    },
     "Off" : {
       "localizations" : {
         "ar" : {
@@ -1933,26 +1933,26 @@
         }
       }
     },
-    "One session makes the day" : {
+    "One session marks the day" : {
       "comment" : "Habit reminder title returning.t2 (Android nudge_returning_title_unnamed_2); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "جلسة واحدة تصنع اليوم"
+            "value" : "جلسة واحدة تضع لليوم علامته"
           }
         }
       }
     },
-    "One session today gives the calendar its first mark." : {
+    "One session today gives this journey its first mark." : {
       "comment" : "Habit reminder body not_started.b11 (Android nudge_not_started_body_11).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "جلسة واحدة اليوم تمنح التقويم أول علامة."
+            "value" : "جلسة واحدة اليوم تمنح هذه الرحلة أول علامة."
           }
         }
       }
@@ -1987,14 +1987,14 @@
         }
       }
     },
-    "Pick the smallest version of this you can do, and do that." : {
+    "Pick the smallest version of it that you can do, and try that." : {
       "comment" : "Habit reminder body not_started.b8 (Android nudge_not_started_body_8).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "اختر أصغر ما تستطيع فعله من هذا، وافعله."
+            "value" : "اختر أصغر قدر منه تستطيع فعله، وجرّبه."
           }
         }
       }
@@ -2015,6 +2015,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "سياسة الخصوصية"
+          }
+        }
+      }
+    },
+    "Rate on the App Store" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التقييم على App Store"
           }
         }
       }
@@ -2175,14 +2185,14 @@
         }
       }
     },
-    "Short and done counts as much as long and done." : {
+    "A short session or a long one, done counts as done." : {
       "comment" : "Habit reminder body steady.b8 (Android nudge_steady_body_8).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "القصير المنجَز يُحتسب كالطويل المنجَز."
+            "value" : "جلسة قصيرة أو طويلة، ما أُنجز يُحتسب منجَزًا."
           }
         }
       }
@@ -2219,14 +2229,14 @@
         }
       }
     },
-    "Showing up is the whole job today." : {
+    "Showing up is the whole job, today, tomorrow, every day." : {
       "comment" : "Habit reminder body steady.b10 (Android nudge_steady_body_10).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الحضور هو مهمة اليوم كلها."
+            "value" : "الحضور هو المهمة كلها، اليوم وغدًا وكل يوم."
           }
         }
       }
@@ -2314,26 +2324,26 @@
         }
       }
     },
-    "Start before it feels ready. Showing up is what counts." : {
+    "Start even if you don't feel ready. Showing up is what counts." : {
       "comment" : "Habit reminder body not_started.b10 (Android nudge_not_started_body_10).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ابدأ قبل أن تشعر بالاستعداد، فالحضور هو ما يُحتسب."
+            "value" : "ابدأ حتى لو لم تشعر بالاستعداد، فالحضور هو ما يُحتسب."
           }
         }
       }
     },
-    "Start small. You can always keep going." : {
+    "Start small. That's how you'll keep going." : {
       "comment" : "Habit reminder body steady.b9 (Android nudge_steady_body_9).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ابدأ صغيرًا، ويمكنك دائمًا أن تواصل."
+            "value" : "ابدأ صغيرًا، فهكذا ستواصل."
           }
         }
       }
@@ -2348,14 +2358,14 @@
         }
       }
     },
-    "Start with a short one" : {
+    "Let's start, nobody's judging" : {
       "comment" : "Habit reminder title not_started.t3 (Android nudge_not_started_title_unnamed_3); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ابدأ بجلسة قصيرة"
+            "value" : "لنبدأ، لا أحد يحكم عليك"
           }
         }
       }
@@ -2366,6 +2376,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "هل ما زلت مسجّل الحضور؟"
+          }
+        }
+      }
+    },
+    "Still checked in" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما زلت مسجّل الحضور"
           }
         }
       }
@@ -2386,16 +2406,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ما زلنا نبحث. يمكنك استخدام قفل الجهاز بدلًا من ذلك."
-          }
-        }
-      }
-    },
-    "Support" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الدعم"
           }
         }
       }
@@ -2506,26 +2516,26 @@
         }
       }
     },
-    "The first session is the whole step" : {
+    "Time to begin this journey" : {
       "comment" : "Habit reminder title not_started.t2 (Android nudge_not_started_title_unnamed_2); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الجلسة الأولى هي الخطوة كلها"
+            "value" : "حان وقت بدء هذه الرحلة"
           }
         }
       }
     },
-    "The hardest session is the first. Make it a small one." : {
+    "The hardest session is the first. Show up however you can, it'll count." : {
       "comment" : "Habit reminder body not_started.b4 (Android nudge_not_started_body_4).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أصعب جلسة هي الأولى، فلتكن قصيرة."
+            "value" : "أصعب جلسة هي الأولى. احضر بأي طريقة تستطيعها، وستُحتسب."
           }
         }
       }
@@ -2540,26 +2550,26 @@
         }
       }
     },
-    "The smallest session still counts. Start with that." : {
+    "The smallest sincere session still counts. Start with that." : {
       "comment" : "Habit reminder body returning.b4 (Android nudge_returning_body_4).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أصغر جلسة تُحتسب أيضًا، فابدأ بها."
+            "value" : "أصغر جلسة صادقة تُحتسب أيضًا، فابدأ بها."
           }
         }
       }
     },
-    "There's no perfect moment. Now works." : {
+    "There's no perfect moment. Now works, so does any time today. It'll count." : {
       "comment" : "Habit reminder body returning.b11 (Android nudge_returning_body_11).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا توجد لحظة مثالية، والآن مناسبة."
+            "value" : "لا توجد لحظة مثالية. الآن مناسب، وأي وقت اليوم كذلك، وسيُحتسب."
           }
         }
       }
@@ -2584,14 +2594,14 @@
         }
       }
     },
-    "Time to show up" : {
+    "Time to roll your sleeves up" : {
       "comment" : "Habit reminder title steady.t3 (Android nudge_steady_title_unnamed_3); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "حان وقت الحضور"
+            "value" : "حان وقت أن تشمّر عن ساعديك"
           }
         }
       }
@@ -2620,14 +2630,14 @@
         }
       }
     },
-    "Today could be the first day" : {
+    "Today could still be yours" : {
       "comment" : "Habit reminder title not_started.t4 (Android nudge_not_started_title_unnamed_4); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "قد يكون اليوم هو اليوم الأول"
+            "value" : "ما زال بإمكان اليوم أن يكون لك"
           }
         }
       }
@@ -2644,19 +2654,19 @@
         }
       }
     },
-    "Today is its own day. Check in for a few minutes." : {
+    "Today is its own day. Check in for a fresh take." : {
       "comment" : "Habit reminder body returning.b5 (Android nudge_returning_body_5).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "اليوم يومٌ قائم بذاته. سجّل حضورك بضع دقائق."
+            "value" : "اليوم يومٌ قائم بذاته. سجّل حضورك بروح جديدة."
           }
         }
       }
     },
-    "Today starts fresh" : {
+    "Today starts afresh" : {
       "comment" : "Habit reminder title returning.t1 (Android nudge_returning_title_unnamed_1); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
@@ -2748,26 +2758,26 @@
         }
       }
     },
-    "Whenever you start, it counts — a short day is still a day shown up for." : {
+    "Whenever you start, it counts. A short day is still a day shown up for." : {
       "comment" : "Habit reminder body steady.b1 (Android nudge_not_checked_in_body).",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "متى بدأت فهو يُحتسب، فاليوم القصير يومٌ حضرتَ فيه أيضًا."
+            "value" : "متى بدأت فهو يُحتسب. اليوم القصير يومٌ حضرتَ فيه أيضًا."
           }
         }
       }
     },
-    "Worth showing up for" : {
+    "Keep showing up" : {
       "comment" : "Habit reminder title steady.t2 (Android nudge_steady_title_unnamed_2); %1$s is the habit's name.",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يستحق الحضور"
+            "value" : "واصل الحضور"
           }
         }
       }
@@ -2884,6 +2894,839 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "سجّل انصرافك للتبديل أو لإدارة العادات"
+          }
+        }
+      }
+    },
+    "Another device uses a newer version. Update the app to keep syncing." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يستخدم جهاز آخر إصدارًا أحدث. حدّث التطبيق لمواصلة المزامنة."
+          }
+        }
+      }
+    },
+    "Buy" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اشترِ"
+          }
+        }
+      }
+    },
+    "Buy for %@" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اشترِ مقابل %1$@"
+          }
+        }
+      }
+    },
+    "Can't reach sync. Check out on the device you checked in on, or try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر الوصول إلى المزامنة. سجّل الانصراف على الجهاز الذي سجّلت الحضور عليه، أو حاول مجددًا."
+          }
+        }
+      }
+    },
+    "Can't reach sync. Check your connection and try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر الوصول إلى المزامنة. تحقّق من اتصالك وحاول مجددًا."
+          }
+        }
+      }
+    },
+    "Code" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرمز"
+          }
+        }
+      }
+    },
+    "Email" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البريد الإلكتروني"
+          }
+        }
+      }
+    },
+    "Enter the 6-digit code sent to %@." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل الرمز المكوّن من 6 أرقام المرسل إلى %1$@."
+          }
+        }
+      }
+    },
+    "Merge" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ادمج"
+          }
+        }
+      }
+    },
+    "Merge Records" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دمج السجلات"
+          }
+        }
+      }
+    },
+    "No purchase found for this account." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُعثر على عملية شراء لهذا الحساب."
+          }
+        }
+      }
+    },
+    "One purchase, yours for good. It covers every device you sign in on with this email." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شراء واحد يبقى لك دائمًا، ويشمل كل جهاز تسجّل الدخول فيه بهذا البريد."
+          }
+        }
+      }
+    },
+    "Restore purchase" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استعد عملية الشراء"
+          }
+        }
+      }
+    },
+    "Save this key somewhere safe. You need it to turn on sync on another device, and without it nobody can open your synced record, not even us." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احفظ هذا المفتاح في مكان آمن. تحتاجه لتشغيل المزامنة على جهاز آخر، ومن دونه لا يستطيع أحد فتح سجلك المتزامن، ولا نحن."
+          }
+        }
+      }
+    },
+    "Send code" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أرسل الرمز"
+          }
+        }
+      }
+    },
+    "Sign in" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل الدخول"
+          }
+        }
+      }
+    },
+    "Signed in as %@." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسجّل الدخول باسم %1$@."
+          }
+        }
+      }
+    },
+    "Sync" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزامنة"
+          }
+        }
+      }
+    },
+    "Sync Is On" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزامنة مفعّلة"
+          }
+        }
+      }
+    },
+    "Sync across devices" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزامنة بين الأجهزة"
+          }
+        }
+      }
+    },
+    "Sync now" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "زامن الآن"
+          }
+        }
+      }
+    },
+    "That code has expired. Send a new one." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهت صلاحية هذا الرمز. أرسل رمزًا جديدًا."
+          }
+        }
+      }
+    },
+    "That code isn't right." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الرمز غير صحيح."
+          }
+        }
+      }
+    },
+    "The purchase didn't go through." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تكتمل عملية الشراء."
+          }
+        }
+      }
+    },
+    "Unlock Sync" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح المزامنة"
+          }
+        }
+      }
+    },
+    "Use another email" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدم بريدًا آخر"
+          }
+        }
+      }
+    },
+    "You're checked in on another device. Check out there first." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنت مسجّل الحضور على جهاز آخر. سجّل الانصراف هناك أولًا."
+          }
+        }
+      }
+    },
+    "Your account adds %@ and %@ to this device. Nothing here is removed." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يضيف حسابك %1$@ و%2$@ إلى هذا الجهاز. لا يُحذف شيء هنا."
+          }
+        }
+      }
+    },
+    "Your payment is pending. Sync unlocks once it goes through." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الدفع قيد المعالجة. تُفتح المزامنة عند اكتماله."
+          }
+        }
+      }
+    },
+    "Manage notifications" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إدارة الإشعارات"
+          }
+        }
+      }
+    },
+    "One record on every device" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجلّ واحد على كل أجهزتك"
+          }
+        }
+      }
+    },
+    "Create an account with your email, and your habits and sessions follow you to every device you sign in on." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنشئ حسابًا ببريدك الإلكتروني، فتنتقل عاداتك وجلساتك معك إلى كل جهاز تسجّل الدخول فيه."
+          }
+        }
+      }
+    },
+    "Kept private" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خاصّ بك"
+          }
+        }
+      }
+    },
+    "Your record travels over an encrypted connection and is stored securely. It's never shared, sold or used for ads." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُنقل سجلّك عبر اتصال مشفّر ويُحفظ بأمان، ولا يُشارَك أو يُباع أو يُستخدم للإعلانات أبدًا."
+          }
+        }
+      }
+    },
+    "One purchase, yours for good" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شراء واحد يبقى لك دائمًا"
+          }
+        }
+      }
+    },
+    "Sync costs %@ once, with no subscription." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تكلفة المزامنة %1$@ مرة واحدة، بلا اشتراك."
+          }
+        }
+      }
+    },
+    "Sync is a one-time purchase, with no subscription." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزامنة شراء لمرة واحدة، بلا اشتراك."
+          }
+        }
+      }
+    },
+    "It covers every device you sign in on with this email." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ويشمل كل جهاز تسجّل الدخول فيه بهذا البريد."
+          }
+        }
+      }
+    },
+    "Next" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التالي"
+          }
+        }
+      }
+    },
+    "Page %lld of %lld" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصفحة %1$lld من %2$lld"
+          }
+        }
+      }
+    },
+    "Enter your email" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل بريدك الإلكتروني"
+          }
+        }
+      }
+    },
+    "We'll send you a 6-digit code to sign in. A new email starts a new account." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سنرسل إليك رمزًا من 6 أرقام لتسجيل الدخول. والبريد الجديد يبدأ حسابًا جديدًا."
+          }
+        }
+      }
+    },
+    "Check your email" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحقّق من بريدك الإلكتروني"
+          }
+        }
+      }
+    },
+    "Sign in to sync" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل الدخول للمزامنة"
+          }
+        }
+      }
+    },
+    "Getting your habits" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نجلب عاداتك"
+          }
+        }
+      }
+    },
+    "Bringing your record to this device." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ننقل سجلك إلى هذا الجهاز."
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حاول مجددًا"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رجوع"
+          }
+        }
+      }
+    },
+    "Set up a new habit that you want to build." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أعدّ عادة جديدة تريد بناءها."
+          }
+        }
+      }
+    },
+    "Restore habit" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استعادة عادة"
+          }
+        }
+      }
+    },
+    "Signing in…" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ تسجيل الدخول…"
+          }
+        }
+      }
+    },
+    "Sending code…" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ إرسال الرمز…"
+          }
+        }
+      }
+    },
+    "Send a new code" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أرسل رمزًا جديدًا"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ التحقّق…"
+          }
+        }
+      }
+    },
+    "Merging…" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الدمج…"
+          }
+        }
+      }
+    },
+    "Syncing…" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ المزامنة…"
+          }
+        }
+      }
+    },
+    "Changes made here are waiting to sync." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنتظر التغييرات التي أجريتها هنا المزامنة."
+          }
+        }
+      }
+    },
+    "Not synced yet." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تتم المزامنة بعد."
+          }
+        }
+      }
+    },
+    "Last synced at %@." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "آخر مزامنة الساعة %@."
+          }
+        }
+      }
+    },
+    "Last synced %@ at %@." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "آخر مزامنة %1$@ الساعة %2$@."
+          }
+        }
+      }
+    },
+    "Last active at %@" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "آخر نشاط الساعة %@"
+          }
+        }
+      }
+    },
+    "Last active %@ at %@" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "آخر نشاط %1$@ الساعة %2$@"
+          }
+        }
+      }
+    },
+    "Devices" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأجهزة"
+          }
+        }
+      }
+    },
+    "This device" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الجهاز"
+          }
+        }
+      }
+    },
+    "Android device" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جهاز Android"
+          }
+        }
+      }
+    },
+    "iPhone" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone"
+          }
+        }
+      }
+    },
+    "Device" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جهاز"
+          }
+        }
+      }
+    },
+    "Update the app" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حدّث التطبيق"
+          }
+        }
+      }
+    },
+    "Sync took too long to answer. Try again." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تأخّرت المزامنة في الرد. حاول مجددًا."
+          }
+        }
+      }
+    },
+    "Sync isn't working right now. Try again in a few minutes." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزامنة لا تعمل الآن. حاول مجددًا بعد بضع دقائق."
+          }
+        }
+      }
+    },
+    "Too many codes asked for. Wait a minute, then try again." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طُلبت رموز كثيرة. انتظر دقيقة ثم حاول مجددًا."
+          }
+        }
+      }
+    },
+    "You were signed out. Sign in again to keep syncing." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سُجّل خروجك. سجّل الدخول مجددًا لمواصلة المزامنة."
+          }
+        }
+      }
+    },
+    "Something went wrong on this device. Try again." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حدث خطأ ما على هذا الجهاز. حاول مجددًا."
+          }
+        }
+      }
+    },
+    "Send a new code in %lld seconds" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Send a new code in %lld second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Send a new code in %lld seconds"
+                }
+              }
+            }
+          }
+        },
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد %lld ثانية"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد ثانية واحدة"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد ثانيتين"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد %lld ثوانٍ"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد %lld ثانية"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد %lld ثانية"
+                }
+              }
+            }
           }
         }
       }

@@ -68,5 +68,12 @@ data class Habit(
 
         /** Every later habit's channel is this plus its [uuid], so no two can share one. */
         const val CHANNEL_PREFIX = "nudge_h_"
+
+        /**
+         * [habits] by creation time, then uuid: an order every synced device shares, unlike the row
+         * id, so each device's reminder clash rule moves the same habit.
+         */
+        fun inSharedOrder(habits: List<Habit>): List<Habit> =
+            habits.sortedWith(compareBy({ it.createdAt }, { it.uuid }))
     }
 }

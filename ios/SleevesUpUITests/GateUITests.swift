@@ -125,8 +125,11 @@ final class GateUITests: XCTestCase {
         let switcher = app.buttons["habitSwitcher"]
         XCTAssertTrue(switcher.waitForExistence(timeout: 5))
 
-        openManageHabits(app, switcher)
-        app.buttons["New habit"].tap()
+        // Adding is the switcher's plus: the editor opens over Check-In.
+        switcher.tap()
+        let add = app.buttons["newHabit"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
         let name = "UI \(Int(Date().timeIntervalSince1970) % 1_000_000)"
         let field = app.textFields["Name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -148,13 +151,13 @@ final class GateUITests: XCTestCase {
         field.tap()
         field.typeText(name)
         app.buttons["Save"].tap()
-        attach(app, "habits")
 
-        let reminderTime = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Around '")).firstMatch
-        XCTAssertTrue(reminderTime.exists, "rows state each habit's reminder time")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        // A habit added from the switcher is the one shown, and the tab stays Check-In.
+        XCTAssertTrue(action(app, "Check In").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars.staticTexts[name].waitForExistence(timeout: 5), "the new habit is shown")
+        attach(app, "added")
 
-        // Picking the new habit in the switcher's sheet shows it and stays on Check-In.
+        // Picking in the switcher's sheet shows the habit picked and stays on Check-In.
         switcher.tap()
         let pick = app.buttons.matching(NSPredicate(format: "label == %@", name)).firstMatch
         XCTAssertTrue(pick.waitForExistence(timeout: 5), "the sheet lists each habit by name alone")
@@ -162,30 +165,34 @@ final class GateUITests: XCTestCase {
         XCTAssertTrue(action(app, "Check In").waitForExistence(timeout: 5))
         XCTAssertTrue(app.navigationBars.staticTexts[name].exists, "the switcher names the shown habit")
 
-        // Archiving is the editor's: Manage habits, the habit's row, Archive.
-        openManageHabits(app, switcher)
-        // A row's label is its name, then its reminder time.
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
-        row.tap()
+        // Editing is the habit's pencil, in creation order the second, and Archive is the editor's.
+        switcher.tap()
+        let pencils = app.buttons.matching(identifier: "editHabit")
+        XCTAssertTrue(pencils.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(pencils.count, 2, "each habit has its own pencil")
+        pencils.element(boundBy: 1).tap()
         let archive = app.buttons["Archive"]
         XCTAssertTrue(archive.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["Name"].value as? String == name, "the pencil opens that habit's editor")
         XCTAssertTrue(archive.isHittable, "Archive sits in the bottom row, beside Save")
         archive.tap()
         XCTAssertTrue(app.staticTexts["Archived \(name)"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["archivedHabits"].exists, "the Archived row leads to the archived habits")
+        XCTAssertTrue(action(app, "Check In").exists, "the editor closes back onto Check-In")
+        XCTAssertFalse(app.navigationBars.staticTexts[name].exists, "the selection moved off the archived habit")
         attach(app, "archived")
 
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(action(app, "Check In").waitForExistence(timeout: 5))
-        XCTAssertFalse(app.navigationBars.staticTexts[name].exists, "the selection moved off the archived habit")
+        // The Habits screen, from Settings, states each habit's time and leads to the archived ones.
+        openManageHabits(app)
+        let reminderTime = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Around '")).firstMatch
+        XCTAssertTrue(reminderTime.exists, "rows state each habit's reminder time")
+        XCTAssertTrue(app.buttons["archivedHabits"].exists, "the Archived row leads to the archived habits")
     }
 
-    /// Opens the switcher's sheet and goes on from it to the Habits screen.
+    /// Opens the Habits screen from Settings' Manage habits.
     @MainActor
-    private func openManageHabits(_ app: XCUIApplication, _ switcher: XCUIElement) {
-        switcher.tap()
-        let manage = app.buttons["manageHabits"]
+    private func openManageHabits(_ app: XCUIApplication) {
+        app.tabBars.buttons["Settings"].tap()
+        let manage = app.buttons["Manage habits"]
         XCTAssertTrue(manage.waitForExistence(timeout: 5))
         manage.tap()
         XCTAssertTrue(app.navigationBars["Habits"].waitForExistence(timeout: 5))
@@ -267,14 +274,18 @@ final class GateUITests: XCTestCase {
         XCTAssertTrue(app.buttons["habitSwitcher"].exists, "the switcher sits on Reports too")
     }
 
-    /// Settings: the Habits and Notifications rows, and the licences with their texts.
+    /// Settings: the Manage habits and Manage notifications rows, About's rating row, and the
+    /// licences with their texts.
     @MainActor
     func testSettingsShowsLicences() throws {
         let app = try launchBetweenSessions()
         app.tabBars.buttons["Settings"].tap()
-        XCTAssertTrue(app.buttons["Habits"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["Notifications"].exists)
-        app.buttons["Licences"].tap()
+        XCTAssertTrue(app.buttons["Manage habits"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Manage notifications"].exists)
+        XCTAssertTrue(app.buttons["Rate on the App Store"].exists)
+        let licences = app.buttons["Licences"]
+        if !licences.isHittable { app.swipeUp() }
+        licences.tap()
         XCTAssertTrue(app.staticTexts["GRDB.swift"].waitForExistence(timeout: 3))
         let mit = app.buttons["MIT License (GRDB.swift)"]
         if !mit.isHittable { app.swipeUp() }
@@ -315,8 +326,18 @@ final class GateUITests: XCTestCase {
     private func nameTheSeedHabitIfAsked(_ app: XCUIApplication) {
         guard app.staticTexts["Let's begin"].waitForExistence(timeout: 3) else { return }
         let field = app.textFields["Habit name"]
+        let signIn = app.buttons["Sign in to sync"]
         field.tap()
+        // The other way in steps aside while the on-screen keyboard is up (a simulator typing through
+        // a hardware keyboard shows none, and keeps the door).
+        if app.keyboards.firstMatch.waitForExistence(timeout: 2) {
+            XCTAssertTrue(signIn.waitForNonExistence(timeout: 2), "the other way in hides while typing")
+        }
+        // Return puts the keyboard away and saves nothing; Continue names the habit.
         field.typeText("Gym\n")
+        XCTAssertTrue(app.staticTexts["Let's begin"].exists, "Return does not name the habit")
+        XCTAssertTrue(signIn.waitForExistence(timeout: 2), "the other way in returns with the keyboard away")
+        app.buttons["Continue"].tap()
     }
 
     @MainActor

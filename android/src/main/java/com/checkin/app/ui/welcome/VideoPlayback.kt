@@ -1,5 +1,6 @@
 package com.checkin.app.ui.welcome
 
+import android.content.res.Resources
 import android.graphics.SurfaceTexture
 import android.media.MediaPlayer
 import android.view.Surface
@@ -15,9 +16,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
@@ -51,23 +55,88 @@ internal class VideoPlayback {
     /** True once the clip has proved it cannot be played; it stays so for the tour. */
     var failed by mutableStateOf(false)
         internal set
+
+    /**
+     * Whether the clip has played through and not yet been started over: the tour is then moving on
+     * to the next page, so a tap on the clip waits for it to get there.
+     */
+    var ended by mutableStateOf(false)
+        internal set
+
+    /** Where a recreated tour picks the clip up, 0 to 1; 0 plays it from its start. */
+    internal var resumeAt = 0f
+
+    /** The player drawing into [surface] once prepared, which lets go of it before it is released. */
+    internal var attached: MediaPlayer? = null
+
+    /**
+     * Lets the clip's surface go: the player first, then the surface, since a player still decoding
+     * into a released surface raises a media error that would fail the clip for the rest of the tour.
+     */
+    internal fun dropSurface() {
+        val gone = surface ?: return
+        surface = null
+        attached?.setSurface(null)
+        gone.release()
+    }
+
+    /** How many times the clip has been asked to play from its start, each answered once. */
+    internal var restarts by mutableIntStateOf(0)
+        private set
+
+    /**
+     * Plays the clip from its start, now if it is playing, or when it next plays if not; its bar
+     * empties at once, before the player has answered.
+     */
+    fun restart() {
+        progress = 0f
+        restarts++
+    }
+
+    internal companion object {
+        /**
+         * The furthest a recreated clip picks up from: a clip saved at its end resumes just short of
+         * it, so it ends again and the tour moves on as a clip's end moves it, rather than replaying.
+         */
+        private const val LAST_RESUME = 0.999f
+
+        /** Keeps the clip's place through a recreated activity, a rotation, so it is not played again. */
+        val Saver: Saver<VideoPlayback, Float> = Saver(
+            save = { it.progress },
+            restore = { saved ->
+                VideoPlayback().apply {
+                    resumeAt = saved.coerceAtMost(LAST_RESUME)
+                    progress = saved
+                }
+            },
+        )
+    }
 }
 
 /**
- * The clip [videoRes] on the platform's own `MediaPlayer`: played while [playing] and the activity is
- * resumed, paused otherwise, and from the start again when it plays after finishing. [onEnded] runs
+ * The clip [videoRes] on the platform's own `MediaPlayer`: played while [playing], not [held] under a
+ * finger and the activity is resumed, paused otherwise, and from the start again when it plays after
+ * finishing or after [VideoPlayback.restart]. [onEnded] runs
  * once each time it finishes. A clip that cannot be played is [VideoPlayback.failed], and [onEnded]
  * then runs each time it is asked to play, so the tour is never held on a clip that will not start.
+ * A recreated activity, a rotation, picks the clip up where it was.
  * Silent: the clip carries no sound and the player asks for no focus.
  */
 @Composable
-internal fun rememberVideoPlayback(videoRes: Int, playing: Boolean, onEnded: () -> Unit): VideoPlayback {
+internal fun rememberVideoPlayback(
+    videoRes: Int,
+    playing: Boolean,
+    held: Boolean,
+    onEnded: () -> Unit,
+): VideoPlayback {
     val resources = LocalResources.current
-    val playback = remember { VideoPlayback() }
+    val playback = rememberSaveable(saver = VideoPlayback.Saver) { VideoPlayback() }
     val ended by rememberUpdatedState(onEnded)
     val resumed by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
-    var finished by remember { mutableStateOf(false) }
+    var restartsAnswered by remember { mutableIntStateOf(0) }
+    // A seek under way, while the player still reports the position it left.
+    var seeking by remember { mutableStateOf(false) }
 
     DisposableEffect(videoRes) {
         val media = MediaPlayer()
@@ -77,27 +146,29 @@ internal fun rememberVideoPlayback(videoRes: Int, playing: Boolean, onEnded: () 
         }
         media.setOnPreparedListener {
             if (it.videoWidth > 0 && it.videoHeight > 0) playback.videoSize = it.videoWidth to it.videoHeight
+            if (playback.resumeAt > 0f) {
+                seeking = true
+                it.seekTo((playback.resumeAt * it.duration).toLong(), MediaPlayer.SEEK_CLOSEST)
+                playback.resumeAt = 0f
+            }
+            playback.attached = it
             player = it
         }
+        media.setOnSeekCompleteListener { seeking = false }
         media.setOnCompletionListener {
             playback.progress = 1f
-            finished = true
+            playback.ended = true
             ended()
         }
         media.setOnErrorListener { _, _, _ ->
+            playback.attached = null
             player = null
             playback.failed = true
             true
         }
-        try {
-            resources.openRawResourceFd(videoRes).use { fd ->
-                media.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
-            }
-            media.prepareAsync()
-        } catch (_: IOException) {
-            playback.failed = true
-        }
+        if (!media.load(resources, videoRes)) playback.failed = true
         onDispose {
+            playback.attached = null
             player = null
             media.release()
         }
@@ -109,22 +180,35 @@ internal fun rememberVideoPlayback(videoRes: Int, playing: Boolean, onEnded: () 
     val surface = playback.surface
     LaunchedEffect(ready, surface) { ready?.setSurface(surface) }
 
-    val active = playing && resumed.isAtLeast(Lifecycle.State.RESUMED)
-    LaunchedEffect(ready, active) {
+    val active = playing && !held && resumed.isAtLeast(Lifecycle.State.RESUMED)
+    val restarts = playback.restarts
+    LaunchedEffect(ready, active, restarts) {
         if (ready == null) return@LaunchedEffect
+        if (restarts != restartsAnswered) {
+            restartsAnswered = restarts
+            seeking = true
+            ready.seekTo(0)
+            playback.ended = false
+            playback.progress = 0f
+        }
         if (!active) {
             if (ready.isPlaying) ready.pause()
             return@LaunchedEffect
         }
-        if (finished) {
-            finished = false
+        if (playback.ended) {
+            playback.ended = false
             playback.progress = 0f
         }
         // From the start again after finishing, by MediaPlayer's own rule for start() once complete.
         ready.start()
         val duration = ready.duration.coerceAtLeast(1)
-        while (!finished) {
-            withFrameMillis { playback.progress = (ready.currentPosition.toFloat() / duration).coerceIn(0f, 1f) }
+        while (!playback.ended) {
+            withFrameMillis {
+                // Not while a seek lands, nor past the end, which the completion has already set.
+                if (!seeking && !playback.ended) {
+                    playback.progress = (ready.currentPosition.toFloat() / duration).coerceIn(0f, 1f)
+                }
+            }
         }
     }
     return playback
@@ -160,8 +244,7 @@ internal fun IntroVideo(playback: VideoPlayback, modifier: Modifier = Modifier) 
                                 Unit
 
                             override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-                                playback.surface?.release()
-                                playback.surface = null
+                                playback.dropSurface()
                                 return true
                             }
 
@@ -172,4 +255,22 @@ internal fun IntroVideo(playback: VideoPlayback, modifier: Modifier = Modifier) 
             )
         }
     }
+}
+
+/**
+ * Sets [videoRes] as the player's source and starts preparing it; false when it cannot be read, so
+ * the clip fails and the tour moves on rather than the app stopping.
+ */
+private fun MediaPlayer.load(resources: Resources, videoRes: Int): Boolean = try {
+    resources.openRawResourceFd(videoRes).use { fd -> setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
+    prepareAsync()
+    true
+} catch (_: IOException) {
+    false
+} catch (_: Resources.NotFoundException) {
+    false
+} catch (_: IllegalArgumentException) {
+    false
+} catch (_: IllegalStateException) {
+    false
 }

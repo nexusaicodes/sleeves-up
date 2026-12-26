@@ -14,6 +14,7 @@ import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.open
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -125,9 +126,34 @@ class HabitRepositoryTest {
     }
 
     @Test
-    fun `the last active habit cannot be archived`() = runTest {
-        assertEquals(ArchiveResult.LAST_ACTIVE, habits.archive(Habit.SEED_ID))
+    fun `the last active habit can be archived`() = runTest {
+        assertEquals(ArchiveResult.ARCHIVED, habits.archive(Habit.SEED_ID))
+        assertTrue(habitDao.byId(Habit.SEED_ID)!!.archived)
     }
+
+    /** A habit restored after starting over does not take the screen from the one made since. */
+    @Test
+    fun `restoring the old habit after starting over keeps the new one shown`() = runTest {
+        habits.archive(Habit.SEED_ID)
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        habits.restore(Habit.SEED_ID)
+
+        assertEquals(gym.id, habits.selectedHabitIdFlow().first())
+    }
+
+    /** First run's setup page is ranked off this, so it must emit with nothing active, not stay silent. */
+    @Test
+    fun `the selection is null with no habit active and moves to the next habit made`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val emitted = mutableListOf<Long?>()
+            val job = launch { habits.selectionFlow().map { it?.id }.toList(emitted) }
+
+            habits.archive(Habit.SEED_ID)
+            val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+
+            assertEquals(listOf(Habit.SEED_ID, null, gym.id), emitted)
+            job.cancel()
+        }
 
     @Test
     fun `archiving the selected habit moves the selection to one still active`() = runTest {

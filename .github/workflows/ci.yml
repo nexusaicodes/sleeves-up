@@ -14,6 +14,12 @@ concurrency:
 permissions:
   contents: read
 
+# Packaging either app requires the sync server's https URL (docs/build-and-ci.md), held in the
+# repository secret SYNC_BASE_URL: Gradle reads it as the SYNC_BASE_URL property, and the iOS job
+# writes it into ios/Config/Sync.xcconfig.
+env:
+  ORG_GRADLE_PROJECT_SYNC_BASE_URL: ${{ secrets.SYNC_BASE_URL }}
+
 jobs:
   # Which apps the change reaches: Android's job runs for android/ and shared/, iOS's for ios/ and
   # shared/, and neither for anything else (a workflow, the listings, a README). Gradle's own setup
@@ -204,6 +210,7 @@ jobs:
       - name: Generate the project and run the app's unit tests
         working-directory: ios
         run: |
+          Config/write-sync-config.sh "$ORG_GRADLE_PROJECT_SYNC_BASE_URL"
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
           mkdir -p SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
           cp Package.resolved SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/

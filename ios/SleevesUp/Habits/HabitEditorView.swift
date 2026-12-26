@@ -47,6 +47,8 @@ struct HabitNameField: View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             field
                 .textInputAutocapitalization(.sentences)
+                // Return only puts the keyboard away: the screen's own button saves.
+                .submitLabel(.done)
                 // A fixed name for VoiceOver: the placeholder cycles through the habit examples.
                 .accessibilityLabel(titled ? Text("Habit name") : Text("Name"))
                 .focused($focused)
@@ -57,10 +59,13 @@ struct HabitNameField: View {
             if titled {
                 // Laid out with or without a problem, so the line's space is held and nothing
                 // beneath the field moves as a problem comes and goes.
+                // Centred under the centred title, as on Android.
                 Text(heldProblem.map(HabitText.problem) ?? " ")
                     .font(AppFont.bodySmall)
                     .foregroundStyle(Palette.vermilion)
+                    .multilineTextAlignment(.center)
                     .padding(.horizontal, Spacing.l)
+                    .frame(maxWidth: .infinity)
                     .opacity(shownProblem == nil ? 0 : 1)
                     .animation(problemFade, value: shownProblem)
                     .accessibilityHidden(shownProblem == nil)
@@ -133,7 +138,7 @@ struct HabitNameField: View {
 struct HabitEditorView: View {
 
     /// The editor's Archive button. `refusal` is the shared rule: non-nil while the habit holds
-    /// the open session or is the last active one, when a tap archives nothing and shows it instead.
+    /// the open session, when a tap archives nothing and shows it instead.
     struct Archive {
         let refusal: () -> String?
         let perform: () -> Void
@@ -193,7 +198,6 @@ struct HabitEditorView: View {
                             placeholder: example.name, problemFor: problemFor
                         )
                     }
-                    .onSubmit(save)
                     if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
                 } header: {
                     // A group's label: Body in ink-muted above the tiles, as Android's `RowGroup`.

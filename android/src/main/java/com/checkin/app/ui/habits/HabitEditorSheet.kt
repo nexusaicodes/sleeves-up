@@ -40,16 +40,19 @@ import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SheetHeader
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.cyclingHabitExample
+import com.checkin.app.ui.components.dismissKeyboardOnTap
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
  * Creates a habit when [habitId] is null, otherwise edits that one, in Spark's modal bottom sheet over
- * the Habits screen, titled **Edit Habit** or **New Habit** ([SheetHeader]): the name in a labelled
+ * the Habits screen or, from the top bar's sheet, over the tab, titled **Edit Habit** or **New Habit** ([SheetHeader]): the name in a labelled
  * field with its character count ([HabitFields] in its sheet style, with the cycling example standing
  * in while it is empty), the reminder time and snooze length as value rows beneath,
  * and one row of actions at the bottom — **Save** at the end, and for an existing habit **Archive** at
  * the start. [onDismiss] runs once the sheet has closed, however it closed. A save that
- * lands closes it; a drag, a scrim tap or back closes it and discards what was typed.
+ * lands closes it; a drag, a scrim tap or back closes it and discards what was typed. A habit it
+ * creates is shown on every tab when [selectsNew].
  *
  * A save is refused in place, with the reason under the field it is about: a name the rules refuse, or
  * a time another active habit holds, naming it. A new habit opens on the nearest free time to the
@@ -58,7 +61,7 @@ import kotlinx.coroutines.launch
  * **Save** is the primary button with a check. **Archive** is the outlined button with the
  * archive box, in ink, never the error colour, since archiving destroys nothing: the record is kept,
  * and Restore is on the Archived screen. It needs no confirmation. Where
- * it cannot happen — the habit holds the open session, or it is the last active habit — it stays
+ * it cannot happen — the habit holds the open session — it stays
  * enabled, and a tap archives nothing and says why in a line above the actions. Otherwise a tap
  * slides the sheet away and then archives, and the scaffold's snackbar says it was archived (or, if
  * the write refuses it after all, why not). A habit archived from anywhere else is no longer active,
@@ -75,6 +78,7 @@ internal fun HabitEditorSheet(
     viewModel: HabitsViewModel,
     habitId: Long?,
     onDismiss: () -> Unit,
+    selectsNew: Boolean = false,
 ) {
     // The form takes its initial values once, so it waits for the first list rather than opening on
     // the empty state's.
@@ -91,10 +95,12 @@ internal fun HabitEditorSheet(
     val scope = rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
     // Slides the sheet away, then reports it closed, so it leaves the way a drag or a scrim tap does.
+    // Not once the sheet has left the screen, its scope cancelled: whatever took it away has closed it,
+    // and a save landing later must not close an editor opened since.
     val close: () -> Unit = {
         if (!closing) {
             closing = true
-            scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+            scope.launch { sheetState.hide() }.invokeOnCompletion { if (scope.isActive) onDismiss() }
         }
     }
     if (entry != null && state.active.none { it.habit.id == entry.habit.id }) {
@@ -112,9 +118,12 @@ internal fun HabitEditorSheet(
             if (closing) {
                 onResult(null)
             } else {
-                viewModel.save(habitId, name, minute, snooze) { problem ->
-                    onResult(problem)
-                    if (problem == null) close()
+                viewModel.save(habitId, name, minute, snooze) { result ->
+                    onResult(result.problem)
+                    if (result is HabitSaveResult.Saved && habitId == null && selectsNew) {
+                        viewModel.select(result.habitId)
+                    }
+                    if (result.problem == null) close()
                 }
             }
         },
@@ -124,6 +133,7 @@ internal fun HabitEditorSheet(
     BottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
+                .dismissKeyboardOnTap()
                 .verticalScroll(rememberScrollState())
                 .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, bottom = Spacing.S),
         ) {
@@ -189,7 +199,7 @@ private fun ExistingHabitActions(
     var explaining by remember { mutableStateOf(false) }
     if (explaining && refusal != null) {
         Text(
-            text = archiveRefusalText(refusal, entry.habit.name),
+            text = archiveRefusalText(entry.habit.name),
             style = SparkTheme.typography.caption,
             color = SparkTheme.colors.onBackgroundVariant,
             // Appears in answer to a tap, so TalkBack reads it out rather than leaving it to be found.
@@ -219,10 +229,10 @@ private fun ExistingHabitActions(
     }
 }
 
-/** Why a habit cannot be archived, in the words the snackbar uses when a write refuses it. */
+/**
+ * Why a habit cannot be archived, in the words the snackbar uses when a write refuses it. The one
+ * refusal is [ArchiveResult.RUNNING]: the habit holds the open session.
+ */
 @Composable
-private fun archiveRefusalText(refusal: ArchiveResult, name: String?): String = when (refusal) {
-    ArchiveResult.RUNNING ->
-        stringResource(R.string.habit_archive_running, name ?: stringResource(R.string.habit_unnamed))
-    else -> stringResource(R.string.habit_archive_last)
-}
+private fun archiveRefusalText(name: String?): String =
+    stringResource(R.string.habit_archive_running, name ?: stringResource(R.string.habit_unnamed))

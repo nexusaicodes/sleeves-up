@@ -27,7 +27,6 @@ enum HabitText {
     static func archiveRefused(_ result: ArchiveResult, _ habit: HabitRow) -> String? {
         switch result {
         case .running: return String(app: "Check out of \(name(habit)) before archiving it")
-        case .lastActive: return String(app: "Keep at least one habit")
         default: return nil
         }
     }

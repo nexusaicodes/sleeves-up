@@ -26,6 +26,7 @@ data class DailyAggregate(
     val timerNotificationCheckOuts: Int,
     val reminderNotificationCheckOuts: Int,
     val widgetCheckOuts: Int,
+    val handoverCheckOuts: Int,
 )
 
 /**

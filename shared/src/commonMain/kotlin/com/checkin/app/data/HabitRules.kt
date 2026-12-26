@@ -28,12 +28,17 @@ object HabitRules {
      * habit). Unique among [activeHabits] ignoring case, because "Gym" and "gym" in one switcher are
      * the same habit to anyone reading it; archived habits do not count, since they are not in the
      * switcher — restoring one into a clash is refused at the restore instead.
+     *
+     * [MAX_NAME_LENGTH] binds a name being typed, never the one habit [forId] already holds: a name
+     * stored under a longer limit, or synced from another device, still lets the habit's other
+     * settings save.
      */
     fun nameProblem(name: String, activeHabits: List<HabitFacts>, forId: Long? = null): NameProblem? {
         val normalised = normalise(name)
+        val kept = forId != null && activeHabits.any { it.id == forId && it.name == normalised }
         return when {
             normalised.isEmpty() -> NameProblem.BLANK
-            codePointCount(normalised) > MAX_NAME_LENGTH -> NameProblem.TOO_LONG
+            !kept && codePointCount(normalised) > MAX_NAME_LENGTH -> NameProblem.TOO_LONG
             activeHabits.any { it.id != forId && it.name.equals(normalised, ignoreCase = true) } ->
                 NameProblem.DUPLICATE
             else -> null
@@ -55,8 +60,8 @@ object HabitRules {
      * **The open session wins, and that is the switcher lock.** There is one open session across all
      * habits, so while it runs the app is about that habit on every tab; showing another would put a
      * Check In button on screen for a habit the repository would then refuse. The fallback covers a
-     * stored selection that has since been archived. Null only when no habit is active, which the
-     * archive rules make unreachable.
+     * stored selection that has since been archived. Null only when no habit is active, when first
+     * run owes the habit setup page and no tab is drawn.
      */
     fun <H : HabitFacts> effectiveSelection(storedId: Long?, runningHabitId: Long?, activeHabits: List<H>): H? =
         activeHabits.firstOrNull { it.id == runningHabitId }

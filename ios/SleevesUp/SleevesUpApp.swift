@@ -19,6 +19,11 @@ struct SleevesUpApp: App {
     @State private var prompts = SeenPrompts()
     @State private var showWidgetPage = false
     @State private var openFailed = false
+    /// The archived list pushed over the setup page when no habit is active, and its notices.
+    @State private var showingArchived = false
+    @State private var archivedNotice: String?
+    /// Paid sync; nil only when it could not be opened (`AppSync.open`).
+    @State private var sync: AppSync?
 
     init() {
         AppChrome.install()
@@ -35,13 +40,37 @@ struct SleevesUpApp: App {
                             WelcomeView { exit in
                                 prompts.endWelcome(asksNotifications: FirstRun.shared.asksNotificationsAfter(exit: exit))
                             }
+                        } else if step == .joinAccount, let sync {
+                            JoinAccountView(model: sync.model)
                         } else if step == .nameHabit, let unnamed = habits.needingName {
-                            NameHabitView(habits: habits, habit: unnamed, settings: reminderSettings)
+                            NameHabitView(
+                                habits: habits, habit: unnamed, settings: reminderSettings,
+                                onSignIn: sync.flatMap { sync in
+                                    habits.needingNameIsFresh ? { Task { await sync.model.startJoin() } } : nil
+                                }
+                            )
+                        } else if step == .nameHabit {
+                            // Starting over with no habit active: the archived list is pushed over the
+                            // page, and restoring a habit leaves the step, opening the app on Check-In
+                            // with that habit (the selection's, by `HabitWrites.takesSelection`).
+                            NavigationStack {
+                                NameHabitView(
+                                    habits: habits, habit: nil, settings: reminderSettings,
+                                    onRestore: habits.archived.isEmpty ? nil : { showingArchived = true }
+                                )
+                                .toolbar(.hidden, for: .navigationBar)
+                                .navigationDestination(isPresented: $showingArchived) {
+                                    ArchivedHabitsView(habits: habits, notice: $archivedNotice) { tab = .checkIn }
+                                        .environment(reminderSettings)
+                                }
+                            }
+                            .onDisappear { showingArchived = false }
                         } else {
                             TabView(selection: $tab) {
                                 CheckInView(
                                     store: store, habits: habits, taps: delegate.taps,
-                                    onCelebrationEnded: { Task { await offerWidgetPage(store, habits) } }
+                                    onCelebrationEnded: { Task { await offerWidgetPage(store, habits) } },
+                                    sync: sync?.sessions ?? NoSync()
                                 )
                                     .environment(reminderSettings)
                                     .tabItem { tabLabel("Check In", "clock") }
@@ -54,7 +83,7 @@ struct SleevesUpApp: App {
                                     .environment(reminderSettings)
                                     .tabItem { tabLabel("Reports", "chart.bar") }
                                     .tag(Tab.reports)
-                                SettingsView(habits: habits)
+                                SettingsView(habits: habits, sync: sync)
                                     .environment(reminderSettings)
                                     .tabItem { tabLabel("Settings", "gearshape") }
                                     .tag(Tab.settings)
@@ -75,14 +104,16 @@ struct SleevesUpApp: App {
                             .sheet(isPresented: $showWidgetPage, onDismiss: prompts.markWidgetPageSeen) {
                                 WidgetPageView { showWidgetPage = false }
                             }
-                            // Whatever the plan reads: the open session, today's sessions, the habits.
-                            .onChange(of: PlanInputs(store, habits, reminderSettings)) { replanReminders() }
-                            // The widget reads the habits' names and the open session.
-                            .onChange(of: WidgetInputs(store, habits), initial: true) { WidgetRedraw.ask() }
                             // A rename of the running habit reaches its Live Activity.
                             .onChange(of: habits.active.map(\.name)) { try? store.refresh() }
                         }
                     }
+                    // On the group rather than the tab view, so an archive that empties the habits, or a
+                    // habit made on the setup page, still replans and redraws while no tab is drawn.
+                    // Whatever the plan reads: the open session, today's sessions, the habits.
+                    .onChange(of: PlanInputs(store, habits, reminderSettings)) { replanReminders() }
+                    // The widget reads the habits' names and the open session.
+                    .onChange(of: WidgetInputs(store, habits), initial: true) { WidgetRedraw.ask() }
                     .task(id: store.openSession?.id) { await closeAtBoundary(store, habits, history, reports) }
                     .task { await followMidnight(store, habits, history, reports) }
                     .onChange(of: habits.selected?.id) { _, id in
@@ -104,6 +135,10 @@ struct SleevesUpApp: App {
             .onReceive(NotificationCenter.default.publisher(for: UIContentSizeCategory.didChangeNotification)) { _ in
                 AppChrome.refreshLiveBars()
             }
+            .onAppear { KeyboardDismiss.installOnWindows() }
+            .onReceive(NotificationCenter.default.publisher(for: UIWindow.didBecomeKeyNotification)) { note in
+                if let window = note.object as? UIWindow { KeyboardDismiss.install(on: window) }
+            }
             .task { open() }
             .onOpenURL { url in
                 // Any app can open the scheme; only this install's widget and Live Activity sign it.
@@ -116,6 +151,7 @@ struct SleevesUpApp: App {
             if phase == .active { delegate.taps.expireIfStale(nowMs: Clock.nowMs(Date())) }
             if phase == .active, let store, let habits, let history, let reports {
                 try? refresh(store, habits, history, reports)
+                sync?.sessions.syncSoon()
                 Task { await offerWidgetPage(store, habits) }
             }
             if phase == .background { BackgroundRefresh.schedule() }
@@ -126,13 +162,16 @@ struct SleevesUpApp: App {
         case checkIn, history, reports, settings
     }
 
-    /// Which first-run step is owed, by the shared `FirstRun`: the tour, the naming step, then the
-    /// launch-time notification ask over the app.
+    /// Which first-run step is owed, by the shared `FirstRun`: the tour, an account join begun from
+    /// the naming step, the habit setup step (a habit to name, or none active), then the launch-time
+    /// notification ask over the app.
     private func firstRunStep(_ habits: HabitStore) -> FirstRun.Step {
-        FirstRun.shared.step(
+        let setup = FirstRun.shared.setupKind(unnamed: habits.needingName != nil, activeCount: Int32(habits.active.count))
+        return FirstRun.shared.step(
             seenWelcome: prompts.welcomeSeen,
-            habitNeedsName: KotlinBoolean(bool: habits.needingName != nil),
-            askedNotifications: prompts.notificationsAsked
+            habitOwed: KotlinBoolean(bool: setup != nil),
+            askedNotifications: prompts.notificationsAsked,
+            joiningAccount: KotlinBoolean(bool: sync?.model.joining ?? false)
         )
     }
 
@@ -172,6 +211,10 @@ struct SleevesUpApp: App {
                 HabitReminders(record: database, ledger: $0, settings: reminderSettings)
             }
             try refresh(openedStore, openedHabits, openedHistory, openedReports)
+            sync = AppSync.open(database: database, sessions: openedStore, settings: reminderSettings) {
+                try? refresh(openedStore, openedHabits, openedHistory, openedReports)
+            }
+            PushPings.live = sync
             habits = openedHabits
             store = openedStore
             history = openedHistory
