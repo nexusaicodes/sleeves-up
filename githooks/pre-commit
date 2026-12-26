@@ -1,7 +1,7 @@
 #!/bin/sh
 #
 # Runs ktlint and detekt before a commit lands, so local enforcement matches the CI gate
-# (.github/workflows/ci.yml runs the same `staticAnalysis` task).
+# (.github/workflows/ci.yml runs `check`, which includes the same linters).
 #
 # Enable once per clone:
 #     git config core.hooksPath githooks

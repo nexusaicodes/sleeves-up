@@ -73,9 +73,13 @@ allprojects {
     tasks.withType<io.gitlab.arturbosch.detekt.DetektCreateBaselineTask>().configureEach {
         jvmTarget = "17"
     }
+
+    // `./gradlew check` is the one command that verifies everything, locally and in CI.
+    apply(plugin = "lifecycle-base")
+    tasks.named("check") { dependsOn("ktlintCheck", "detekt") }
 }
 
-// One entry point for both tools, so CI and the pre-commit path have a single task to call.
+// Kotlin's two linters under one name, for the pre-commit hook. `check` runs them too.
 tasks.register("staticAnalysis") {
     group = "verification"
     description = "Runs ktlint and detekt across all modules."
