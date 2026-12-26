@@ -27,9 +27,8 @@ data class ReminderSlot(val habitUuid: String, val minute: Int)
  * A reminder time is a **minute of the day** (0–1439, local), so 10:15 is 615. Every function takes
  * the habit's chosen minute as a parameter rather than reading it, so this stays pure, like
  * [com.checkin.app.session.SessionSchedule]: `kotlinx-datetime` only, no clock, no `Context`, and the
- * zone threaded through explicitly. The stored value lives in each app's `ReminderSettings`, which
- * clamps it on read and write — something only a value outside the day ever meets — so the band
- * functions take the minute as already valid. The same-minute functions ([clashFor], [freeMinute],
+ * zone threaded through explicitly. The stored value is the habit row's `reminder_time`, which a
+ * record trigger holds to a real `HH:MM`, so the band functions take the minute as already valid. The same-minute functions ([clashFor], [freeMinute],
  * [clashMoves]) clamp what they compare themselves, since their slots are other habits' stored minutes.
  *
  * Any minute of the day may be chosen, and a band runs from it to midnight however short that leaves

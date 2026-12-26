@@ -1,0 +1,138 @@
+package com.checkin.app.ui.sync
+
+import android.app.Activity
+import com.checkin.app.sync.PurchaseSettler
+import com.checkin.app.sync.SyncPurchases
+import com.checkin.app.sync.SyncTrouble
+import com.checkin.app.testing.FakeSyncServer
+import com.checkin.app.testing.FakeTimeSource
+import com.checkin.app.testing.MainDispatcherRule
+import com.checkin.app.testing.SyncDevice
+import com.checkin.app.testing.SyncDevice.Companion.DAY
+import com.checkin.app.testing.SyncDevice.Companion.NOON
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class SyncViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
+
+    private val time = FakeTimeSource(NOON, DAY)
+    private val server = FakeSyncServer(NOON)
+
+    /** The store's side: a price, and nothing bought unless a test says so. */
+    private class FakePurchases(var held: String? = null) : SyncPurchases {
+        val acknowledged = mutableListOf<String>()
+
+        override suspend fun price(): String = "₹199"
+
+        override suspend fun buy(activity: Activity, accountId: String) = SyncPurchases.Bought.Cancelled
+
+        override suspend fun owned(): String? = held
+
+        override suspend fun unacknowledged(): String? = null
+
+        override val completed: Flow<String> = emptyFlow()
+
+        override suspend fun acknowledge(purchaseToken: String) {
+            acknowledged += purchaseToken
+        }
+    }
+
+    private fun viewModel(device: SyncDevice, purchases: SyncPurchases, scope: CoroutineScope) = SyncViewModel(
+        device.account,
+        device.store,
+        device.runner,
+        purchases,
+        PurchaseSettler(device.api, device.store, purchases, scope),
+        habitOwedName = { false },
+    )
+
+    @Test
+    fun `setup runs from the email to sync on`() = runTest {
+        server.entitled = true
+        val phone = SyncDevice(server, time, "Reading")
+        val vm = viewModel(phone, FakePurchases(), backgroundScope)
+
+        vm.onResumed()
+        runCurrent()
+        assertEquals(SetupStep.EMAIL, vm.uiState.value.progress.step)
+        assertEquals("₹199", vm.uiState.value.price)
+
+        vm.submitEmail("a@example.com")
+        runCurrent()
+        assertEquals(SetupProgress(SetupStep.CODE, "a@example.com"), vm.uiState.value.progress)
+        assertEquals(SyncViewModel.RESEND_WAIT_SECONDS, vm.uiState.value.codeWait)
+
+        vm.submitCode("000000")
+        runCurrent()
+        assertEquals(SyncViewModel.Problem.BAD_CODE, vm.uiState.value.problem)
+        assertEquals(SetupStep.CODE, vm.uiState.value.progress.step)
+
+        vm.submitCode(FakeSyncServer.CODE)
+        runCurrent()
+        // Entitled and empty: the record uploads by itself and sync is on.
+        assertEquals(SetupStep.DONE, vm.uiState.value.progress.step)
+        assertTrue(phone.local.isOn())
+        assertEquals(1, vm.uiState.value.devices?.size)
+    }
+
+    @Test
+    fun `restore registers a purchase the store already holds`() = runTest {
+        val purchases = FakePurchases(held = "play-token")
+        val phone = SyncDevice(server, time, "Reading")
+        val vm = viewModel(phone, purchases, backgroundScope)
+        phone.signIn()
+        vm.onResumed()
+        runCurrent()
+        assertEquals(SetupStep.PURCHASE, vm.uiState.value.progress.step)
+
+        vm.restore()
+        runCurrent()
+
+        assertEquals(listOf("play-token"), purchases.acknowledged)
+        assertEquals(SetupStep.DONE, vm.uiState.value.progress.step)
+    }
+
+    @Test
+    fun `cancel on the purchase step signs out and keeps no note`() = runTest {
+        val phone = SyncDevice(server, time, "Reading")
+        val vm = viewModel(phone, FakePurchases(), backgroundScope)
+        phone.signIn()
+        vm.onResumed()
+        runCurrent()
+
+        vm.cancelSetup()
+        runCurrent()
+
+        assertEquals(SetupStep.EMAIL, vm.uiState.value.progress.step)
+        assertNull(phone.store.token())
+        assertNull(vm.uiState.value.note)
+    }
+
+    @Test
+    fun `a device signed out after setup shows why on the email step`() = runTest {
+        server.entitled = true
+        val phone = SyncDevice(server, time, "Reading")
+        phone.signIn()
+        phone.account.upload()
+        server.intercept = { FakeSyncServer.problem(401, "signed_out") }
+        phone.runner.sync()
+        server.intercept = { null }
+        val vm = viewModel(phone, FakePurchases(), backgroundScope)
+
+        vm.onResumed()
+        runCurrent()
+
+        assertEquals(SetupStep.EMAIL, vm.uiState.value.progress.step)
+        assertEquals(SyncViewModel.Problem.SIGNED_OUT, vm.uiState.value.note)
+        assertEquals(SyncTrouble.SIGNED_OUT, phone.store.lastSyncProblem)
+    }
+}

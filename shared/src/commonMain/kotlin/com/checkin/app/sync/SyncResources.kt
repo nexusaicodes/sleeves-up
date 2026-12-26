@@ -190,6 +190,8 @@ data class SnapshotRep(
     val partCount: Int,
     val sizeBytes: Long,
     val part: HalLink?,
+    /** The device that uploaded it, so setup can tell its own snapshot from another's. */
+    val deviceId: String? = null,
 ) {
     companion object {
         fun of(doc: HalDocument): SnapshotRep? = SnapshotRep(
@@ -199,6 +201,7 @@ data class SnapshotRep(
             partCount = doc.long("part_count")?.toInt() ?: return null,
             sizeBytes = doc.long("size_bytes") ?: return null,
             part = doc.link(SyncRelations.SNAPSHOT_PART),
+            deviceId = doc.string("device_id"),
         )
     }
 }

@@ -233,6 +233,8 @@ dependencies {
     // A real SQLite for the record's migration and trigger tests, on the JVM; never packaged.
     testImplementation("androidx.sqlite:sqlite-bundled-jvm:2.6.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
+    // The fake sync server builds its documents with the same JSON library the shared module reads them with.
+    testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 

@@ -1,0 +1,666 @@
+package com.checkin.app.ui.sync
+
+import androidx.activity.compose.LocalActivity
+import androidx.biometric.BiometricManager
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.MarkEmailRead
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.PhoneIphone
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.adevinta.spark.SparkTheme
+import com.adevinta.spark.components.buttons.Button
+import com.adevinta.spark.components.buttons.Ghost
+import com.adevinta.spark.components.buttons.Primary
+import com.adevinta.spark.components.buttons.Secondary
+import com.adevinta.spark.components.buttons.Tertiary
+import com.adevinta.spark.components.icons.Icon
+import com.adevinta.spark.components.text.Text
+import com.adevinta.spark.icons.SparkIcon
+import com.checkin.app.R
+import com.checkin.app.ui.about.ExternalLinks
+import com.checkin.app.ui.about.Feedback
+import com.checkin.app.ui.about.rememberFeedbackDraft
+import com.checkin.app.ui.components.EMPHASIS
+import com.checkin.app.ui.components.FullScreenAction
+import com.checkin.app.ui.components.FullScreenMessage
+import com.checkin.app.ui.components.HAIRLINE
+import com.checkin.app.ui.components.LocalRowInset
+import com.checkin.app.ui.components.MESSAGE_BODY_TO_ACTION_GAP
+import com.checkin.app.ui.components.MIN_TOUCH_TARGET
+import com.checkin.app.ui.components.MessageIcon
+import com.checkin.app.ui.components.ROW_VERTICAL_PADDING
+import com.checkin.app.ui.components.RowGroup
+import com.checkin.app.ui.components.Spacing
+import com.checkin.app.ui.components.dismissKeyboardOnTap
+import com.checkin.app.ui.components.screenContentPadding
+import com.checkin.app.ui.presence.deviceUnlockStatus
+import com.checkin.app.ui.presence.rememberDeviceUnlock
+import com.checkin.app.ui.sync.SyncViewModel.Action
+import com.checkin.app.ui.sync.SyncViewModel.Problem
+import com.checkin.app.ui.theme.LocalAppTypography
+import com.checkin.app.ui.theme.LocalTimePatterns
+import com.checkin.app.util.TimeFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/**
+ * The Sync screen: the introduction ([SyncIntro]), then one step of the setup flow at a time, then
+ * where sync stands. The steps that need no answer (reading the account, the first upload, a join
+ * with nothing to preview) show [SetupStep.WORKING]'s line while they run. The email and code steps are full-screen pages in the naming page's layout,
+ * their action pinned at the foot; the steps after them, and sync once on, scroll as a list.
+ *
+ * Before setup finishes, **Cancel** on the purchase and merge steps leaves it, signed out. Once it has
+ * finished there is no way out: sync stays on, and the page shows when it last synced, what waits to
+ * sync, any problem with its way on, and the account's devices, each but this one removable. **Delete
+ * sync account** asks for device unlock first; a deletion under way shows its day with **Keep my
+ * account**.
+ */
+@Composable
+fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel(factory = SyncViewModel.Factory)) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.onResumed()
+        onPauseOrDispose { }
+    }
+    if (!state.loaded) return
+    // Read through once each time the screen opens; a sign-in the server dropped skips it, since the
+    // page then has something to say.
+    var introDone by rememberSaveable { mutableStateOf(false) }
+    val page = Modifier
+        .fillMaxSize()
+        .padding(innerPadding)
+        .consumeWindowInsets(innerPadding)
+        .imePadding()
+    when (state.progress.step) {
+        SetupStep.EMAIL -> if (introDone || state.problem == Problem.SIGNED_OUT || state.note != null) {
+            EmailPage(state, viewModel::submitEmail, page)
+        } else {
+            SyncIntro(state.price, onFinished = { introDone = true }, modifier = page)
+        }
+        SetupStep.CODE -> CodePage(state, viewModel::submitCode, viewModel::resendCode, viewModel::changeEmail, page)
+        else -> Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(screenContentPadding(innerPadding)),
+            verticalArrangement = Arrangement.spacedBy(Spacing.L),
+        ) {
+            when (state.progress.step) {
+                SetupStep.PURCHASE -> PurchaseStep(state, viewModel::buy, viewModel::restore)
+                SetupStep.MERGE_PREVIEW -> MergeStep(state, viewModel::confirmMerge)
+                SetupStep.WORKING -> Title(stringResource(R.string.sync_setup_title))
+                else -> OnStep(state, viewModel)
+            }
+            if (state.progress.step != SetupStep.DONE) {
+                state.problem?.let { Problem(it) }
+                Button.Tertiary(onClick = viewModel::cancelSetup, text = stringResource(R.string.action_cancel))
+            }
+        }
+    }
+}
+
+/**
+ * The email step, a full-screen page: the mark, the title, the line under it, then the field with its
+ * problem beneath; **Send code** pinned at the foot, saying so while the code is on its way, and held
+ * while a new code must wait.
+ */
+@Composable
+internal fun EmailPage(state: SyncViewModel.UiState, onSubmit: (String) -> Unit, modifier: Modifier = Modifier) {
+    var email by rememberSaveable { mutableStateOf("") }
+    val ready = !state.busy && '@' in email && state.codeWait == 0
+    FullScreenStep(
+        icon = SparkIcon.Vector(Icons.Outlined.Email),
+        title = stringResource(R.string.sync_email_title),
+        body = stringResource(R.string.sync_email_body),
+        action = when {
+            state.working == Action.SEND_CODE -> stringResource(R.string.sync_sending_code)
+            state.codeWait > 0 -> pluralStringResource(R.plurals.sync_resend_wait, state.codeWait, state.codeWait)
+            else -> stringResource(R.string.sync_send_code)
+        },
+        actionEnabled = ready,
+        onAction = { onSubmit(email) },
+        modifier = modifier,
+    ) {
+        LineField(
+            value = email,
+            onValueChange = { email = it },
+            label = stringResource(R.string.sync_email_label),
+            problem = state.problem,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { if (ready) onSubmit(email) }),
+            autofill = ContentType.EmailAddress,
+        )
+        (state.problem ?: state.note)?.let { ProblemUnderField(it) }
+    }
+}
+
+/**
+ * The code step, a full-screen page as the email's: the code signs in by itself once its sixth digit
+ * is in, pasted or typed, and **Sign in** at the foot does the same. **Send a new code** waits out
+ * [SyncViewModel.RESEND_WAIT_SECONDS], counting; **Use another email** goes back a step.
+ */
+@Composable
+internal fun CodePage(
+    state: SyncViewModel.UiState,
+    onSubmit: (String) -> Unit,
+    onResend: () -> Unit,
+    onChangeEmail: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var code by rememberSaveable { mutableStateOf("") }
+    val complete = code.length == CODE_LENGTH
+    FullScreenStep(
+        icon = SparkIcon.Vector(Icons.Outlined.MarkEmailRead),
+        title = stringResource(R.string.sync_code_title),
+        body = stringResource(R.string.sync_code_body, state.progress.email.orEmpty()),
+        action = stringResource(
+            if (state.working == Action.SIGN_IN) R.string.sync_signing_in else R.string.sync_sign_in,
+        ),
+        actionEnabled = !state.busy && complete,
+        onAction = { onSubmit(code) },
+        modifier = modifier,
+    ) {
+        LineField(
+            value = code,
+            onValueChange = { typed ->
+                val digits = typed.filter(Char::isDigit).take(CODE_LENGTH)
+                // Sent as the sixth digit arrives, typed or pasted: a wrong code goes again only once
+                // it is edited, and a page recreated with a code in it sends nothing.
+                if (digits != code && digits.length == CODE_LENGTH) onSubmit(digits)
+                code = digits
+            },
+            label = stringResource(R.string.sync_code_label),
+            problem = state.problem,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (complete && !state.busy) onSubmit(code) }),
+            autofill = ContentType.SmsOtpCode,
+        )
+        state.problem?.let { ProblemUnderField(it) }
+        Spacer(modifier = Modifier.height(Spacing.S))
+        Button.Ghost(
+            onClick = onResend,
+            text = when {
+                state.working == Action.RESEND_CODE -> stringResource(R.string.sync_sending_code)
+                state.codeWait > 0 -> pluralStringResource(R.plurals.sync_resend_wait, state.codeWait, state.codeWait)
+                else -> stringResource(R.string.sync_resend)
+            },
+            enabled = !state.busy && state.codeWait == 0,
+        )
+        Button.Ghost(
+            onClick = {
+                code = ""
+                onChangeEmail()
+            },
+            text = stringResource(R.string.sync_change_email),
+            enabled = !state.busy,
+        )
+    }
+}
+
+/**
+ * A full-screen step: [FullScreenMessage] anchored as the naming page's, [fields] 24 below its line,
+ * and the one action pinned at the foot, carried above the keyboard by the caller's `imePadding`.
+ */
+@Composable
+private fun FullScreenStep(
+    icon: SparkIcon,
+    title: String,
+    body: String,
+    action: String,
+    actionEnabled: Boolean,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+    fields: @Composable () -> Unit,
+) {
+    Column(modifier = modifier.dismissKeyboardOnTap()) {
+        Box(modifier = Modifier.weight(1f)) {
+            FullScreenMessage(
+                icon = { MessageIcon(icon) },
+                title = title,
+                message = body,
+                anchorTop = true,
+                actions = {
+                    Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
+                    fields()
+                    // Keeps the last link clear of the pinned action when the keyboard leaves little room.
+                    Spacer(modifier = Modifier.height(Spacing.M))
+                },
+            )
+        }
+        FullScreenAction(text = action, onClick = onAction, enabled = actionEnabled)
+    }
+}
+
+/**
+ * The naming page's field at body size, as iOS's sign-in draws it: the text centred over a rule, a
+ * [HAIRLINE] in `outline` at rest, an [EMPHASIS] line in `main` while focused, in `error` while a
+ * problem shows. It takes focus on arrival.
+ */
+@Composable
+private fun LineField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    problem: Problem?,
+    keyboardOptions: KeyboardOptions,
+    keyboardActions: KeyboardActions,
+    autofill: ContentType,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val lineColor = when {
+        problem != null -> SparkTheme.colors.error
+        focused -> SparkTheme.colors.main
+        else -> SparkTheme.colors.outline
+    }
+    val lineWidth = if (focused || problem != null) EMPHASIS else HAIRLINE
+    val textStyle = SparkTheme.typography.body1.copy(textAlign = TextAlign.Center, color = SparkTheme.colors.onSurface)
+    val problemText = problem?.let { stringResource(it.text) }
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        textStyle = textStyle,
+        singleLine = true,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        interactionSource = interactionSource,
+        cursorBrush = SolidColor(SparkTheme.colors.main),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(focus)
+            .semantics {
+                contentDescription = label
+                contentType = autofill
+                if (problemText != null) error(problemText)
+            },
+        decorationBox = { input ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawBehind {
+                        val y = size.height - lineWidth.toPx() / 2
+                        drawLine(lineColor, Offset(0f, y), Offset(size.width, y), lineWidth.toPx())
+                    }
+                    .padding(Spacing.L),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = label,
+                        style = textStyle.copy(color = SparkTheme.colors.onBackgroundVariant),
+                        maxLines = 1,
+                        modifier = Modifier.clearAndSetSemantics { },
+                    )
+                }
+                input()
+            }
+        },
+    )
+}
+
+/** A problem under a field, [Spacing.Xs] below its line, centred, with its way on beneath it. */
+@Composable
+private fun ProblemUnderField(problem: Problem) {
+    Spacer(modifier = Modifier.height(Spacing.Xs))
+    Problem(problem, centred = true)
+}
+
+@Composable
+internal fun PurchaseStep(state: SyncViewModel.UiState, onBuy: (android.app.Activity) -> Unit, onRestore: () -> Unit) {
+    val activity = LocalActivity.current
+    Title(stringResource(R.string.sync_purchase_title))
+    Body(stringResource(R.string.sync_purchase_body))
+    if (state.pending) Body(stringResource(R.string.sync_pending))
+    Button.Primary(
+        onClick = { activity?.let(onBuy) },
+        text = state.price?.let { stringResource(R.string.sync_buy, it) } ?: stringResource(R.string.sync_buy_unpriced),
+        enabled = !state.busy && activity != null,
+    )
+    Button.Secondary(
+        onClick = onRestore,
+        text = stringResource(if (state.working == Action.RESTORE) R.string.sync_checking else R.string.sync_restore),
+        enabled = !state.busy,
+    )
+}
+
+@Composable
+private fun MergeStep(state: SyncViewModel.UiState, onMerge: () -> Unit) {
+    Title(stringResource(R.string.sync_preview_title))
+    state.preview?.let { preview ->
+        Body(
+            stringResource(
+                R.string.sync_preview_body,
+                pluralStringResource(R.plurals.sync_preview_sessions, preview.newSessions, preview.newSessions),
+                pluralStringResource(R.plurals.sync_preview_habits, preview.newHabits, preview.newHabits),
+            ),
+        )
+    }
+    Button.Primary(
+        onClick = onMerge,
+        text = stringResource(if (state.working == Action.MERGE) R.string.sync_merging else R.string.sync_merge),
+        enabled = !state.busy,
+    )
+}
+
+/**
+ * Sync once on: who is signed in; a group stating when this device last synced, whether changes made
+ * here wait on a push, and why the last round failed with its way on; **Sync now**, which says so
+ * while any round runs; then the account's devices, when the server can list them.
+ */
+@Composable
+private fun OnStep(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
+    val today = LocalDate.now()
+    Title(stringResource(R.string.sync_on_title))
+    state.progress.email?.let { Body(stringResource(R.string.sync_on_body, it)) }
+    val status = state.status
+    RowGroup {
+        row {
+            InfoRow(
+                text = when (val at = status?.lastSyncedAt) {
+                    null -> stringResource(R.string.sync_status_never)
+                    else -> moment(at, today, R.string.sync_last_synced_today, R.string.sync_last_synced)
+                },
+            )
+        }
+        if (status?.owesPush == true) row { InfoRow(text = stringResource(R.string.sync_owed)) }
+    }
+    // A problem from this screen's own call shows over the last round's.
+    (state.problem ?: status?.problem)?.let { Problem(it) }
+    Button.Secondary(
+        onClick = viewModel::syncNow,
+        text = stringResource(
+            if (state.syncing ||
+                state.working == Action.SYNC
+            ) {
+                R.string.sync_syncing
+            } else {
+                R.string.sync_now
+            },
+        ),
+        enabled = !state.busy && !state.syncing,
+    )
+    state.devices?.takeIf { it.isNotEmpty() }?.let { devices ->
+        Spacer(modifier = Modifier.height(Spacing.S))
+        RowGroup(label = stringResource(R.string.sync_devices_title)) {
+            devices.forEach { device ->
+                row {
+                    InfoRow(
+                        icon = deviceIcon(device.platform),
+                        text = device.name ?: deviceFallbackName(device.platform),
+                        detail = when {
+                            device.isThisDevice -> stringResource(R.string.sync_this_device)
+                            device.lastSeenAt == null -> null
+                            else -> moment(
+                                device.lastSeenAt,
+                                today,
+                                R.string.sync_device_active_today,
+                                R.string.sync_device_active,
+                            )
+                        },
+                    )
+                    if (!device.isThisDevice && device.device.remove != null) {
+                        Button.Ghost(
+                            onClick = { viewModel.removeDevice(device) },
+                            text = stringResource(R.string.sync_remove_device),
+                            enabled = !state.busy,
+                        )
+                    }
+                }
+            }
+        }
+    }
+    Spacer(modifier = Modifier.height(Spacing.S))
+    DeletionPart(state, viewModel)
+}
+
+/**
+ * The account's deletion: under way, its day and **Keep my account**; otherwise what deleting does,
+ * and **Delete sync account** behind device unlock, or the way to set up a screen lock when there is
+ * none to ask for.
+ */
+@Composable
+private fun DeletionPart(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
+    val context = LocalContext.current
+    val due = state.deletionDueAt
+    if (due != null) {
+        val day = Instant.ofEpochMilli(due).atZone(ZoneId.systemDefault()).toLocalDate()
+        Body(stringResource(R.string.sync_deletion_pending, TimeFormat.dateWithYear(day, LocalTimePatterns.current)))
+        Button.Secondary(
+            onClick = viewModel::keepAccount,
+            text = stringResource(R.string.sync_deletion_keep),
+            enabled = !state.busy,
+        )
+        return
+    }
+    var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    val unlock = rememberDeviceUnlock(
+        activity = LocalActivity.current as? FragmentActivity,
+        promptTitle = stringResource(R.string.sync_delete_prompt_title),
+        promptSubtitle = stringResource(R.string.sync_delete_prompt_subtitle),
+        unavailableMessage = stringResource(R.string.sync_delete_no_lock),
+        onSucceeded = viewModel::deleteAccount,
+        onRaised = { problem = null },
+        onEnded = {},
+        onError = { problem = it },
+    )
+    Text(
+        stringResource(R.string.sync_delete_body),
+        style = SparkTheme.typography.body2,
+        color = SparkTheme.colors.onBackgroundVariant,
+    )
+    if (deviceUnlockStatus(context) == BiometricManager.BIOMETRIC_SUCCESS) {
+        Button.Tertiary(
+            onClick = unlock,
+            text = stringResource(R.string.sync_delete_account),
+            enabled = !state.busy,
+        )
+    } else {
+        Text(stringResource(R.string.sync_delete_no_lock), style = SparkTheme.typography.body2)
+    }
+    problem?.let { Text(it, style = SparkTheme.typography.body2, color = SparkTheme.colors.error) }
+}
+
+/** [epochMillis] in [todayRes] ("at 14:05") on [today], else in [otherDayRes] ("18 Dec 2026 at 14:05"). */
+@Composable
+private fun moment(epochMillis: Long, today: LocalDate, todayRes: Int, otherDayRes: Int): String {
+    val patterns = LocalTimePatterns.current
+    val day = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+    val clock = TimeFormat.clock(epochMillis, patterns)
+    return if (day == today) {
+        stringResource(todayRes, clock)
+    } else {
+        stringResource(otherDayRes, TimeFormat.dateWithYear(day, patterns), clock)
+    }
+}
+
+private fun deviceIcon(platform: String?): SparkIcon = SparkIcon.Vector(
+    when (platform) {
+        PLATFORM_ANDROID -> Icons.Outlined.PhoneAndroid
+        PLATFORM_IOS -> Icons.Outlined.PhoneIphone
+        else -> Icons.Outlined.Smartphone
+    },
+)
+
+@Composable
+private fun deviceFallbackName(platform: String?): String = stringResource(
+    when (platform) {
+        PLATFORM_ANDROID -> R.string.sync_device_android
+        PLATFORM_IOS -> R.string.sync_device_ios
+        else -> R.string.sync_device_unknown
+    },
+)
+
+/**
+ * A row that states something and takes no tap: an optional leading icon, [text] in `body2`, and
+ * [detail] under it in `caption` and `onBackgroundVariant`, [MIN_TOUCH_TARGET] tall at least.
+ */
+@Composable
+private fun InfoRow(text: String, icon: SparkIcon? = null, detail: String? = null) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = MIN_TOUCH_TARGET)
+            .padding(
+                horizontal = LocalRowInset.current,
+                vertical = if (icon !=
+                    null
+                ) {
+                    Spacing.M
+                } else {
+                    ROW_VERTICAL_PADDING
+                },
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(sparkIcon = icon, contentDescription = null, tint = SparkTheme.colors.onSurface)
+            Spacer(modifier = Modifier.width(Spacing.M))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = text, style = SparkTheme.typography.body2)
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    style = SparkTheme.typography.caption,
+                    color = SparkTheme.colors.onBackgroundVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Title(text: String) = Text(text, style = LocalAppTypography.current.headlineSmall)
+
+@Composable
+private fun Body(text: String) = Text(text, style = SparkTheme.typography.body1)
+
+/**
+ * A problem in `error`, and its way on when retrying the step's own button is not it: **Update the
+ * app** for a newer record format, **Send feedback** for a purchase that failed (copying the address
+ * when no mail app answers).
+ */
+@Composable
+internal fun Problem(problem: Problem, centred: Boolean = false) {
+    val context = LocalContext.current
+    val align = if (centred) TextAlign.Center else TextAlign.Start
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(Spacing.S),
+    ) {
+        Text(
+            stringResource(problem.text),
+            style = SparkTheme.typography.body2,
+            color = SparkTheme.colors.error,
+            textAlign = align,
+        )
+        when (problem) {
+            Problem.UPDATE_NEEDED -> Button.Secondary(
+                onClick = { ExternalLinks.openPlayListing(context) },
+                text = stringResource(R.string.sync_update),
+            )
+            Problem.PURCHASE_FAILED -> {
+                val draft = rememberFeedbackDraft()
+                val label = stringResource(R.string.about_feedback)
+                var noEmailApp by rememberSaveable { mutableStateOf(false) }
+                Button.Secondary(
+                    onClick = {
+                        if (!ExternalLinks.sendFeedback(context, draft)) {
+                            ExternalLinks.copyToClipboard(context, label = label, text = Feedback.ADDRESS)
+                            noEmailApp = true
+                        }
+                    },
+                    text = label,
+                )
+                if (noEmailApp) {
+                    Text(
+                        stringResource(R.string.about_no_email_app, Feedback.ADDRESS),
+                        style = SparkTheme.typography.body2,
+                        textAlign = align,
+                    )
+                }
+            }
+            else -> Unit
+        }
+    }
+}
+
+/** The words for each [Problem]. */
+internal val Problem.text: Int
+    get() = when (this) {
+        Problem.OFFLINE -> R.string.sync_problem_unreachable
+        Problem.TIMEOUT -> R.string.sync_problem_timeout
+        Problem.SERVER -> R.string.sync_problem_server
+        Problem.RATE_LIMITED -> R.string.sync_problem_rate_limited
+        Problem.BAD_CODE -> R.string.sync_problem_bad_code
+        Problem.CODE_EXPIRED -> R.string.sync_problem_code_expired
+        Problem.NOT_PAID -> R.string.sync_problem_not_paid
+        Problem.PURCHASE_FAILED -> R.string.sync_problem_purchase_failed
+        Problem.UPDATE_NEEDED -> R.string.sync_problem_update_needed
+        Problem.SIGNED_OUT -> R.string.sync_problem_signed_out
+        Problem.DEVICE -> R.string.sync_problem_device
+        Problem.PURCHASE_CLAIMED -> R.string.sync_problem_purchase_claimed
+        Problem.UNREADABLE -> R.string.sync_problem_unreadable
+        Problem.TOO_LARGE -> R.string.sync_problem_too_large
+        Problem.ACCOUNT_DELETED -> R.string.sync_problem_account_deleted
+    }
+
+private const val CODE_LENGTH = 6
+private const val PLATFORM_ANDROID = "android"
+private const val PLATFORM_IOS = "ios"

@@ -57,4 +57,11 @@ interface NudgeDao {
             "WHERE e.habit_id = nudges.habit_id AND e.day = nudges.day AND e.step = nudges.step)",
     )
     suspend fun pruneNudges(beforeMs: Long): Int
+
+    /** A habit's reminder history, cleared before it takes an account habit's id at joining. */
+    @Query("DELETE FROM nudge_events WHERE habit_id = :habitId")
+    suspend fun deleteEventsOf(habitId: String): Int
+
+    @Query("DELETE FROM nudges WHERE habit_id = :habitId")
+    suspend fun deleteNudgesOf(habitId: String): Int
 }

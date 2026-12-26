@@ -67,4 +67,16 @@ class FakeNudgeDao : NudgeDao {
         }
         return before - nudges.value.size
     }
+
+    override suspend fun deleteEventsOf(habitId: String): Int {
+        val before = events.value.size
+        events.value = events.value.filterNot { it.habitId == habitId }
+        return before - events.value.size
+    }
+
+    override suspend fun deleteNudgesOf(habitId: String): Int {
+        val before = nudges.value.size
+        nudges.value = nudges.value.filterNot { it.habitId == habitId }
+        return before - nudges.value.size
+    }
 }

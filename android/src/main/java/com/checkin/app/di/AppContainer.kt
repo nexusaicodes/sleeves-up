@@ -3,6 +3,7 @@ package com.checkin.app.di
 import android.content.Context
 import android.os.Build
 import androidx.room.withTransaction
+import com.checkin.app.BuildConfig
 import com.checkin.app.data.local.AppDatabase
 import com.checkin.app.data.local.LegacyStores
 import com.checkin.app.data.repository.CheckInRepository
@@ -43,13 +44,23 @@ import com.checkin.app.session.AndroidSessionAlarms
 import com.checkin.app.session.SessionActions
 import com.checkin.app.session.SessionAlarms
 import com.checkin.app.session.SessionLifecycle
-import com.checkin.app.session.SessionSync
 import com.checkin.app.session.SessionWatchdog
 import com.checkin.app.sync.DeviceStore
+import com.checkin.app.sync.HttpSyncApi
 import com.checkin.app.sync.KeystoreSecretBox
+import com.checkin.app.sync.LocalRecord
+import com.checkin.app.sync.PlayPurchases
+import com.checkin.app.sync.PurchaseSettler
+import com.checkin.app.sync.SyncAccount
+import com.checkin.app.sync.SyncApi
+import com.checkin.app.sync.SyncPurchases
+import com.checkin.app.sync.SyncRefusals
+import com.checkin.app.sync.SyncRunner
+import com.checkin.app.sync.SyncSessions
 import com.checkin.app.time.SystemTimeSource
 import com.checkin.app.time.TimeSource
 import com.checkin.app.ui.checkin.raiseCheckOutCelebration
+import com.checkin.app.util.MILLIS_PER_SECOND
 import com.checkin.app.widget.AndroidHomeWidgets
 import com.checkin.app.widget.HomeWidgets
 import com.checkin.app.widget.WidgetFace
@@ -60,6 +71,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * How long a reminder pass waits on sync before it rings from what is here.
@@ -68,6 +80,7 @@ import kotlinx.coroutines.launch
  * (`AlarmManagerService`'s allow-while-idle allowlist, read in the API 31-36 sources), which is
  * what lets the sync reach the server from idle; this cap keeps it inside that window.
  */
+private const val SYNC_BEFORE_PASS_MS = 5 * MILLIS_PER_SECOND
 
 /**
  * Minimal manual DI: the single place that builds the repositories, the side-effect seams
@@ -135,6 +148,17 @@ interface AppContainer {
 
     // The gated check-in and check-out, shared by the Check-In screen and the root gate.
     val sessionActions: SessionActions
+
+    // Paid sync, against the server this build names (BuildConfig.SYNC_BASE_URL). Until the user
+    // finishes setup, nothing here reaches the network.
+    val syncApi: SyncApi
+    val syncRunner: SyncRunner
+    val syncAccount: SyncAccount
+    val syncSessions: SyncSessions
+    val syncPurchases: SyncPurchases
+
+    /** Registers and acknowledges a paid purchase nobody waited on, before Play refunds it. */
+    val purchaseSettler: PurchaseSettler
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -167,13 +191,17 @@ class DefaultAppContainer(context: Context) : AppContainer {
         )
     }
 
+    private val transactions = object : Transactions {
+        override suspend fun <T> run(block: suspend () -> T): T = database.withTransaction { block() }
+    }
+
     private val recordWriter: RecordWriter by lazy {
         RecordWriter(
-            transactions = object : Transactions {
-                override suspend fun <T> run(block: suspend () -> T): T = database.withTransaction { block() }
-            },
+            transactions = transactions,
             outbox = database.outboxDao(),
             newId = newId,
+            // A write that queued an outbox entry asks for a round, which follows any running one.
+            onQueued = { syncRunner.requestRound(applicationScope) },
         )
     }
 
@@ -264,6 +292,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
             scope = applicationScope,
             // Held only while a post would be refused for a permission never asked; below API 33, never.
             firstRunPending = { !prompts.hasAskedNotifications() && !appContext.holdsNotificationPermission() },
+            // Another device's check-in, pulled before the pass decides; a no-op until setup finishes.
+            catchUp = { withTimeoutOrNull(SYNC_BEFORE_PASS_MS) { syncRunner.sync() } },
         )
     }
 
@@ -295,11 +325,85 @@ class DefaultAppContainer(context: Context) : AppContainer {
             onCheckedOut = { closed ->
                 raiseCheckOutCelebration(checkInRepository, habitRepository, closed, timeSource.nowMillis())
             },
-            sync = SessionSync.Off(newId),
+            sync = syncSessions,
         )
     }
 
     override val sessionWatchdog: SessionWatchdog by lazy {
         SessionWatchdog(checkInRepository, serviceController, sessionLifecycle, timeSource)
+    }
+
+    override val syncApi: SyncApi by lazy {
+        SyncApi(
+            // The app resolves its language to Arabic or English; the server reads it only for mail.
+            HttpSyncApi(BuildConfig.VERSION_CODE.toLong()) {
+                if (appContext.resources.configuration.locales[0].language == "ar") "ar" else "en"
+            },
+            BuildConfig.SYNC_BASE_URL,
+            deviceStore,
+        )
+    }
+
+    private val localRecord: LocalRecord by lazy {
+        LocalRecord(
+            transactions,
+            database.habitDao(),
+            database.checkInSessionDao(),
+            database.nudgeDao(),
+            database.outboxDao(),
+            { deviceStore.deviceId },
+            timeSource::nowMillis,
+            newId,
+        )
+    }
+
+    override val syncRunner: SyncRunner by lazy {
+        SyncRunner(syncApi, deviceStore, localRecord, newId, timeSource::nowMillis, ::afterSyncApplied)
+    }
+
+    /** What a merge written here sets moving: the timer and alarms, then reminders and the widget. */
+    private suspend fun afterSyncApplied(applied: LocalRecord.Applied) {
+        if (!applied.any) return
+        if (applied.closed) serviceController.stop()
+        if (applied.opened || applied.closed) sessionWatchdog.reviveIfNeeded()
+        nudges.launchRearm()
+        widgetSync.redraw()
+    }
+
+    override val syncAccount: SyncAccount by lazy {
+        SyncAccount(
+            api = syncApi,
+            store = deviceStore,
+            local = localRecord,
+            runner = syncRunner,
+            settings = settingsStore,
+            posted = postedNudges,
+            model = Build.MODEL.orEmpty().ifBlank { "Android" }.take(MAX_MODEL_LENGTH),
+            onApplied = ::afterSyncApplied,
+        )
+    }
+
+    override val syncSessions: SyncSessions by lazy {
+        SyncSessions(
+            api = syncApi,
+            store = deviceStore,
+            local = localRecord,
+            runner = syncRunner,
+            timeSource = timeSource,
+            refusals = SyncRefusals(notifier, AndroidStringResolver(appContext)),
+            scope = applicationScope,
+            newId = newId,
+        )
+    }
+
+    override val syncPurchases: SyncPurchases by lazy { PlayPurchases(appContext) }
+
+    override val purchaseSettler: PurchaseSettler by lazy {
+        PurchaseSettler(syncApi, deviceStore, syncPurchases, applicationScope)
+    }
+
+    private companion object {
+        /** api.md's bound on `device.model`. */
+        const val MAX_MODEL_LENGTH = 100
     }
 }

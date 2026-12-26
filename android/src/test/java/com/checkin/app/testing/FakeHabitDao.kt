@@ -70,4 +70,10 @@ class FakeHabitDao(seedName: String? = "Seed", seedId: String = SEED_HABIT_ID) :
         store.map { list -> sorted(list).filter { it.status == HabitStatus.ARCHIVED } }
 
     private fun sorted(list: List<HabitEntity>) = list.sortedWith(compareBy({ it.createdAt }, { it.id }))
+
+    override suspend fun adopt(oldId: String, newId: String): Int {
+        val held = store.value.firstOrNull { it.id == oldId } ?: return 0
+        store.value = store.value.map { if (it === held) it.copy(id = newId) else it }
+        return 1
+    }
 }
