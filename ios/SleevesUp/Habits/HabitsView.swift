@@ -10,21 +10,10 @@ struct HabitsView: View {
     let habits: HabitStore
 
     @Environment(ReminderSettings.self) private var settings
-    @State private var editing: EditorTarget?
+    @State private var editing: HabitEditorTarget?
     @State private var showingArchived = false
     @State private var notice: String?
     @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = Size.icon
-
-    private enum EditorTarget: Identifiable {
-        case new
-        case edit(HabitRow)
-        var id: String {
-            switch self {
-            case .new: return "new"
-            case .edit(let habit): return "edit-\(habit.id)"
-            }
-        }
-    }
 
     var body: some View {
         List {
@@ -53,7 +42,9 @@ struct HabitsView: View {
         }
         .navigationDestination(isPresented: $showingArchived) { ArchivedHabitsView(habits: habits, notice: $notice) }
         .toast($notice)
-        .sheet(item: $editing) { target in editor(for: target) }
+        .sheet(item: $editing) { target in
+            HabitEditorFor(target: target, habits: habits, settings: settings, notice: $notice)
+        }
     }
 
     private func activeRow(_ habit: HabitRow) -> some View {
@@ -87,69 +78,5 @@ struct HabitsView: View {
             DisclosureChevron()
         }
         .contentShape(Rectangle())
-    }
-
-    @ViewBuilder
-    private func editor(for target: EditorTarget) -> some View {
-        switch target {
-        case .new:
-            HabitEditorView(
-                title: "New Habit",
-                reminderMinute: settings.freeMinute(among: habits.active.map(\.uuid)),
-                problemFor: { HabitRules.shared.nameProblem(name: $0, activeHabits: habits.active, forId: nil) },
-                minuteProblem: { ReminderText.taken(minute: $0, active: habits.active, excluding: nil, settings: settings) },
-                onSave: { try? habits.create(name: $0) },
-                onSaved: { on, minute, snooze in
-                    // Created last, so it is the newest active habit.
-                    guard let created = habits.active.max(by: { $0.id < $1.id }) else { return }
-                    settings.setMinute(minute, for: created.uuid)
-                    settings.setSnoozeMinutes(snooze, for: created.uuid)
-                    settings.setOn(on, for: created.uuid)
-                }
-            )
-        case .edit(let habit):
-            HabitEditorView(
-                title: "Edit Habit",
-                initialName: habit.name ?? "",
-                reminderOn: settings.isOn(habit.uuid),
-                reminderMinute: settings.minute(habit.uuid),
-                snoozeMinutes: settings.snoozeMinutes(habit.uuid),
-                problemFor: {
-                    HabitRules.shared.nameProblem(name: $0, activeHabits: habits.active, forId: KotlinLong(value: habit.id))
-                },
-                minuteProblem: {
-                    ReminderText.taken(minute: $0, active: habits.active, excluding: habit.uuid, settings: settings)
-                },
-                onSave: { try? habits.rename(habit.id, to: $0) },
-                onSaved: { on, minute, snooze in
-                    settings.setMinute(minute, for: habit.uuid)
-                    settings.setSnoozeMinutes(snooze, for: habit.uuid)
-                    settings.setOn(on, for: habit.uuid)
-                },
-                archive: HabitEditorView.Archive(
-                    refusal: { archiveRefusal(habit) },
-                    perform: { archive(habit) }
-                )
-            )
-        }
-    }
-
-    /// Why `habit` cannot be archived now, from the shared rule the write itself asks, worded as
-    /// the refusal notice; nil while it can be.
-    private func archiveRefusal(_ habit: HabitRow) -> String? {
-        HabitWrites.shared.archiveRefusal(
-            habitId: habit.id,
-            runningHabitId: habits.runningHabitId.map { KotlinLong(value: $0) }
-        )
-        .flatMap { HabitText.archiveRefused($0, habit) }
-    }
-
-    private func archive(_ habit: HabitRow) {
-        do {
-            let result = try habits.archive(habit.id)
-            notice = HabitText.archiveRefused(result, habit) ?? HabitText.archived(habit)
-        } catch {
-            notice = HabitText.saveFailed
-        }
     }
 }
