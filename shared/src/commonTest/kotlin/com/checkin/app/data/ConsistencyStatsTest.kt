@@ -72,4 +72,9 @@ class ConsistencyStatsTest {
     fun `counting stops at yesterday with nothing recorded at all`() {
         assertEquals(day(13), ConsistencyStats.countedThrough(emptyMap(), day(14)))
     }
+
+    @Test
+    fun `an archived habit counts through its archive day only if shown up for`() {
+        assertEquals(day(9), ConsistencyStats.countedThroughArchived(emptyMap(), day(10)))
+    }
 }

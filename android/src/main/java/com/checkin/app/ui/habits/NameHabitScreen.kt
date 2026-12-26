@@ -39,8 +39,6 @@ import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Ghost
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
-import com.checkin.app.notify.nudge.NudgeConfig
-import com.checkin.app.notify.nudge.NudgeSchedule
 import com.checkin.app.ui.components.CROSSFADE_MS
 import com.checkin.app.ui.components.ConstrainedContent
 import com.checkin.app.ui.components.FullScreenAction
@@ -54,12 +52,10 @@ import com.checkin.app.ui.components.cyclingHabitExample
 import com.checkin.app.ui.components.dismissKeyboardOnTap
 
 /**
- * The first-run habit setup page. With an [entry], a habit with no name — the record an install
- * carried onto habits, or the one every fresh install seeds — is named here, with its reminder time,
- * before the app opens. With none, every habit has been archived (`FirstRun.Setup.START_OVER`): under
- * the same heading the line asks for a new habit, and the page creates one. The icon's top sits at the
- * full-screen anchor, as on the tour's pages, so the page holds still whatever its line and other way
- * in hold.
+ * The first-run naming page. [entry], a habit with no name (the record an install carried onto habits,
+ * or the one every fresh install seeds), is named here, with its reminder time, before the app opens.
+ * The icon's top sits at the full-screen anchor, as on the tour's pages, so the page holds still
+ * whatever its line and other way in hold.
  *
  * **No way out but setting a habit up**, and no `BackHandler`: back leaves the app and the step is
  * owed again, exactly as with the welcome tour. The Check In button names the habit, so the app has
@@ -67,9 +63,8 @@ import com.checkin.app.ui.components.dismissKeyboardOnTap
  * only thing the step can cost is the few seconds it takes. Above Continue there is at most one other
  * door, as the gate's Not now sits above its action, a ghost with its label underlined so it reads as
  * one: [offerSignIn]'s on a fresh install with sync, where signing in to an account brings its habits
- * instead (`JoinAccountScreen`) and the habit here takes an account habit's identity; or [onRestore]'s
- * when starting over with habits archived, which opens the archived list, where restoring one opens
- * the app. The door steps aside while the keyboard is up, so it never rises into the fields.
+ * instead (`JoinAccountScreen`) and the habit here takes an account habit's identity. The door steps
+ * aside while the keyboard is up, so it never rises into the fields.
  *
  * The time is held to the same rule as the editor's — a minute another active habit holds is refused,
  * naming it — though on a fresh install the habit being named is the only one. The snooze length is not
@@ -84,26 +79,17 @@ import com.checkin.app.ui.components.dismissKeyboardOnTap
  * fresh fields rather than inherit the first one's typing.
  */
 @Composable
-fun NameHabitScreen(
-    entry: HabitEntry?,
-    viewModel: HabitsViewModel,
-    offerSignIn: Boolean,
-    onSignIn: () -> Unit,
-    onRestore: (() -> Unit)?,
-) {
-    // With nothing active every minute is free, so the default is the free one.
+fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel, offerSignIn: Boolean, onSignIn: () -> Unit) {
     val form = rememberHabitForm(
         initialName = "",
-        initialMinute = entry?.reminderMinute ?: NudgeSchedule.DEFAULT_MINUTE,
-        initialSnoozeMinutes = entry?.snoozeMinutes ?: NudgeConfig.DEFAULT_SNOOZE_MINUTES,
-        nameProblem = { viewModel.nameProblem(it, entry?.habit?.id) },
-        timeClash = { viewModel.timeClash(it, entry?.habit?.id) },
+        initialMinute = entry.reminderMinute,
+        initialSnoozeMinutes = entry.snoozeMinutes,
+        nameProblem = { viewModel.nameProblem(it, entry.habit.id) },
+        timeClash = { viewModel.timeClash(it, entry.habit.id) },
         onSave = { name, minute, snooze, onResult ->
-            viewModel.save(entry?.habit?.id, name, minute, snooze) { onResult(it.problem) }
+            viewModel.save(entry.habit.id, name, minute, snooze) { onResult(it.problem) }
         },
     )
-
-    val bodyRes = if (entry == null) R.string.name_habit_start_over_body else R.string.name_habit_body
 
     // The examples cycle on the icon alone; the name field below stays empty until typed into.
     val example = cyclingHabitExample()
@@ -143,7 +129,7 @@ fun NameHabitScreen(
                 FullScreenMessage(
                     icon = { HabitExampleIcon(example) },
                     title = stringResource(R.string.name_habit_title),
-                    message = stringResource(bodyRes),
+                    message = stringResource(R.string.name_habit_body),
                     anchorTop = true,
                     actions = {
                         Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
@@ -163,12 +149,7 @@ fun NameHabitScreen(
                         // Hidden, the door measures 0; the room keeps the height it had.
                         if (size.height > 0) otherWayInHeight = with(density) { size.height.toDp() } + Spacing.Xl
                     }
-                val door: Pair<Int, () -> Unit>? = when {
-                    offerSignIn -> R.string.first_run_sign_in to onSignIn
-                    onRestore != null -> R.string.name_habit_restore to onRestore
-                    else -> null
-                }
-                if (door != null) {
+                if (offerSignIn) {
                     val fade = if (animated) tween<Float>(CROSSFADE_MS) else snap()
                     // Named in full: inside the Column, the bare name resolves to ColumnScope's variant.
                     androidx.compose.animation.AnimatedVisibility(
@@ -177,7 +158,7 @@ fun NameHabitScreen(
                         enter = fadeIn(fade),
                         exit = fadeOut(fade),
                     ) {
-                        Button.Ghost(onClick = door.second) { UnderlinedLabel(stringResource(door.first)) }
+                        Button.Ghost(onClick = onSignIn) { UnderlinedLabel(stringResource(R.string.first_run_sign_in)) }
                     }
                 }
             }

@@ -40,7 +40,7 @@ data class HabitsUiState(
     /** Oldest first — creation order, which ranks nothing. */
     val active: List<HabitEntry> = emptyList(),
     val archived: List<Habit> = emptyList(),
-    /** The habit every screen is showing; null when no habit is active and the setup page is owed. */
+    /** The habit every screen is showing, an archived one while [noneActive]; null only while [loading]. */
     val selected: Habit? = null,
     /** The habit with the open session, which locks the switcher to it; null when none is open. */
     val running: Habit? = null,
@@ -50,6 +50,9 @@ data class HabitsUiState(
      */
     val needingNameIsFresh: Boolean = false,
 ) {
+    /** Every habit is archived: Check-In offers a way to one, and the other tabs keep showing [selected]. */
+    val noneActive: Boolean get() = !loading && active.isEmpty()
+
     /** The first active habit still owed a name — what the first-run naming step asks about. */
     val needingName: HabitEntry? get() = active.firstOrNull { it.habit.name == null }
 
@@ -129,7 +132,6 @@ class HabitsViewModel(
     private val eventChannel = Channel<HabitsEvent>(Channel.BUFFERED)
     val events: Flow<HabitsEvent> = eventChannel.receiveAsFlow()
 
-    // Shared with the selection below, so each table is observed once.
     private val activeHabits = habits.activeHabitsFlow()
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
     private val activeSession = repository.activeSessionFlow()
@@ -148,7 +150,7 @@ class HabitsViewModel(
     val uiState: StateFlow<HabitsUiState> = combine(
         combine(activeHabits, unnamedIsFresh, ::Pair),
         habits.archivedHabitsFlow(),
-        habits.selectionFlow(activeSession = activeSession, activeHabits = activeHabits),
+        habits.selectedHabitFlow(activeSession = activeSession),
         activeSession,
     ) { (active, fresh), archived, selected, open ->
         HabitsUiState(
@@ -158,7 +160,8 @@ class HabitsViewModel(
             },
             archived = archived,
             selected = selected,
-            running = open?.let { session -> active.firstOrNull { it.id == session.habitId } },
+            // Archived too: another device may have archived the habit whose session is open here.
+            running = open?.let { session -> (active + archived).firstOrNull { it.id == session.habitId } },
             needingNameIsFresh = fresh,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HabitsUiState())

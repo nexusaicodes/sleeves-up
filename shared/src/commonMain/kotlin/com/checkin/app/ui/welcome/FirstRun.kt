@@ -9,9 +9,9 @@ package com.checkin.app.ui.welcome
  * before the permission dialog rather than behind it — the ordering is the reason the welcome
  * exists, and left to which branch is written first it would be a rule no test can see. Naming a
  * habit comes between the two, so neither a fresh install (the tour names nothing) nor one updated
- * onto habits ever reaches the app with a habit it cannot name. The same step is owed whenever no
- * habit is active, after the last one is archived, so the app never opens with nothing to show. Joining an account, begun from the
- * naming page's sign-in, outranks naming: the account's record arrives before anything else opens.
+ * onto habits ever reaches the app with a habit it cannot name. On iOS the same step is owed whenever no
+ * habit is active, after the last one is archived; Android's app stays open then. Joining an account, begun
+ * from the naming page's sign-in, outranks naming: the account's record arrives before anything else opens.
  */
 object FirstRun {
 
@@ -23,7 +23,8 @@ object FirstRun {
 
     /**
      * What the habit setup page does: [NAME_SEED] names the unnamed habit a fresh or migrated install
-     * holds; [START_OVER] creates a habit, or restores an archived one, when none is active.
+     * holds; [START_OVER] creates a habit, or restores an archived one, when none is active, and is iOS's
+     * alone.
      */
     enum class Setup { NAME_SEED, START_OVER }
 
@@ -31,11 +32,11 @@ object FirstRun {
     enum class Exit { FINISHED, SKIPPED }
 
     /**
-     * [habitOwed] is null until the database has answered, and otherwise whether [setupKind] owes the
-     * setup page. It is a fact about the record, read from the habits table rather than from
-     * `prompt_prefs`, so an install that passed the tour on an earlier build is still asked exactly
-     * once, and a restore that brings the prefs back without the record cannot mark the question
-     * answered.
+     * [habitOwed] is null until the database has answered, and otherwise whether the setup page is owed:
+     * any [setupKind] on iOS, an unnamed habit alone on Android. It is a fact about the record, read from
+     * the habits table rather than from `prompt_prefs`, so an install that passed the tour on an earlier
+     * build is still asked exactly once, and a restore that brings the prefs back without the record cannot
+     * mark the question answered.
      *
      * [joiningAccount] is whether a sign-in begun from the naming page is still under way, read from
      * sync's own database (null until it answers; false in a build without sync). Once set, the join
@@ -58,8 +59,7 @@ object FirstRun {
             // Check In button with no habit to name, and guessing "named" would let the gate open first.
             habitOwed == null -> Step.PENDING
             // Ahead of the dialog for the welcome's reason, and of the app because the Check In button
-            // names the habit. The tour names nothing, so every fresh install comes here next, and a
-            // record with no active habit comes back here.
+            // names the habit. The tour names nothing, so every fresh install comes here next.
             habitOwed -> Step.NAME_HABIT
             !askedNotifications -> Step.ASK_NOTIFICATIONS
             else -> Step.NONE

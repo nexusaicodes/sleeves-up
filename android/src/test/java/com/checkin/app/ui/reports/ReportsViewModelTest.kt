@@ -764,4 +764,51 @@ class ReportsViewModelTest {
         assertEquals(listOf(ExportResult.Nothing, ExportResult.Nothing), events)
         assertNull(exporter.lastRange)
     }
+
+    @Test
+    fun `an export still writes the last habit's record once it is archived`() = runTest {
+        val dao = FakeCheckInSessionDao()
+        dao.seedCompleted("2026-06-10", startedAt = 0L, durationMs = 3_600_000L)
+        val habitDao = FakeHabitDao()
+        habitDao.edit(SEED_HABIT_ID) { it.copy(archived = true) }
+        val exporter = FakeCsvExporter(ExportResult.Success)
+        val viewModel = buildViewModel(dao, exporter, FakeTimeSource(0L, LocalDate.of(2026, 6, 15)), habitDao)
+
+        viewModel.exportCsv()
+        advanceUntilIdle()
+
+        assertEquals("Seed", exporter.lastHabitName)
+        assertEquals(setOf("2026-06-10"), exporter.lastSummaries.keys)
+    }
+
+    /** No day after the archive is one the user missed; a later session still counts, and so does its day. */
+    @Test
+    fun `an archived habit counts no missed day after its archive`() = runTest {
+        val dao = FakeCheckInSessionDao()
+        dao.seedCompleted("2026-06-10", startedAt = 0L, durationMs = 3_600_000L)
+        val time = FakeTimeSource(0L, LocalDate.of(2026, 6, 20))
+        val archivedAt = LocalDate.of(2026, 6, 12).atStartOfDay(time.zone()).toInstant().toEpochMilli()
+        val habitDao = FakeHabitDao()
+        val exporter = FakeCsvExporter(ExportResult.Success)
+        val viewModel = buildViewModel(dao, exporter, time, habitDao)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        assertEquals(9, viewModel.uiState.value.missedDays)
+
+        habitDao.edit(SEED_HABIT_ID) { it.copy(archived = true, updatedAt = archivedAt) }
+        advanceUntilIdle()
+        assertEquals(1, viewModel.uiState.value.missedDays)
+        viewModel.exportCsv()
+        advanceUntilIdle()
+        assertEquals("2026-06-10" to "2026-06-11", exporter.lastRange)
+
+        dao.seedCompleted("2026-06-14", startedAt = 0L, durationMs = 3_600_000L)
+        advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.showedUpDays)
+        assertEquals(3, viewModel.uiState.value.missedDays)
+
+        habitDao.edit(SEED_HABIT_ID) { it.copy(archived = false) }
+        advanceUntilIdle()
+        assertEquals(8, viewModel.uiState.value.missedDays)
+    }
 }

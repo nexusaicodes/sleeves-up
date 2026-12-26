@@ -56,22 +56,24 @@ fun HabitsScreen(innerPadding: PaddingValues, viewModel: HabitsViewModel, onOpen
         contentPadding = screenContentPadding(innerPadding),
         verticalArrangement = Arrangement.spacedBy(Spacing.L),
     ) {
-        item {
-            // Untitled: the screen's title already says Habits.
-            RowGroup {
-                uiState.active.forEach { entry ->
-                    row {
-                        ActionRow(
-                            label = entry.habit.name ?: stringResource(R.string.habit_unnamed),
-                            icon = AppIcons.ChevronEnd,
-                            contentDescription = null,
-                            value = reminderTimeSummary(entry.reminderMinute),
-                            onClickLabel = editLabel,
-                            onClick = {
-                                adding = false
-                                editingId = entry.habit.id
-                            },
-                        )
+        if (uiState.active.isNotEmpty()) {
+            item {
+                // Untitled: the screen's title already says Habits.
+                RowGroup {
+                    uiState.active.forEach { entry ->
+                        row {
+                            ActionRow(
+                                label = entry.habit.name ?: stringResource(R.string.habit_unnamed),
+                                icon = AppIcons.ChevronEnd,
+                                contentDescription = null,
+                                value = reminderTimeSummary(entry.reminderMinute),
+                                onClickLabel = editLabel,
+                                onClick = {
+                                    adding = false
+                                    editingId = entry.habit.id
+                                },
+                            )
+                        }
                     }
                 }
             }

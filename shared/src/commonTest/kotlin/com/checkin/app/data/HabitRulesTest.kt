@@ -69,6 +69,23 @@ class HabitRulesTest {
         assertNull(HabitRules.effectiveSelection(storedId = "1", runningHabitId = null, activeHabits = emptyList()))
     }
 
+    @Test
+    fun `with no habit active the shown habit is the stored one and then the last written`() {
+        val gym = habit(1, "Gym").copy(archived = true)
+        val writing = habit(2, "Writing").copy(archived = true)
+        val changed = mapOf("1" to 20L, "2" to 10L)
+        fun shown(stored: String?, running: String?, vararg habits: TestHabit) =
+            HabitRules.shownHabit(stored, running, habits.toList()) { changed.getValue(it.id) }?.id
+
+        assertEquals("2", shown("2", null, gym, writing))
+        assertEquals("1", shown(null, null, gym, writing))
+        assertEquals("1", shown("9", null, gym, writing))
+        // An active habit outranks an archived one still stored; the open session's outranks both.
+        assertEquals("1", shown("2", null, gym.copy(archived = false), writing))
+        assertEquals("2", shown("1", "2", gym.copy(archived = false), writing))
+        assertNull(shown("1", null))
+    }
+
     /**
      * Only ASCII whitespace collapses, the set Java's `\s` matches, so a name stored by one app
      * reads the same in the other. A no-break space or an em space inside a name is kept as typed.

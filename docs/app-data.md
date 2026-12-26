@@ -201,11 +201,11 @@ Computed in `:shared` where both apps need them; none is stored.
 | A session's **day** | The local date of `started_at` in the session's `time_zone`. |
 | A session's **midnight** (the day boundary) | The start of the day after its day, in its `time_zone`. |
 | A day's **net time** for a habit | The sum of the durations of that habit's closed sessions whose day is that day. Open sessions are excluded. |
-| A **counted day** | A day on which the habit has a session. No target, no tier. |
+| A **counted day** | A day on which the habit has a session. No target, no tier. The days without one stop at the habit's archive on Android (`ConsistencyStats.countedThroughArchived`), read as `updated_at` while `status` is `archived`. |
 | A habit's **tracking start** | The earliest day of its sessions, open ones included. |
 | A day's **closes by source** (Reports, CSV) | `session_meta.end_reason` and `end_source` of that day's closed sessions. |
 | A habit **owed a name** | `name IS NULL`. |
-| The **selection shown** | The open session's habit if one is open; else `settings.selected_habit_id` if that habit is active; else the first active habit in shared order (`created_at`, `id`). |
+| The **selection shown** | The open session's habit if one is open; else `settings.selected_habit_id` if that habit is active; else the first active habit in shared order (`created_at`, `id`). With none active, Android shows the archived habit the stored selection names, else the one last written, for its record alone; iOS shows none. |
 | A nudge's **state** | Its latest event from any device, by `occurred_at`, then `id`. |
 | A habit's **wording history** (the rotation's input) | The keys on its nudges' `shown` events over the last 60 days, from every device. |
 | A habit's **reminder day** (Done, Skipped, Refused, Held, Ringing…) | The habit's nudges whose `day` is today, their events and the habit's sessions, by `NudgeDay`'s rules. |

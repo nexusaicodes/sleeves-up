@@ -180,9 +180,9 @@ class HabitsViewModelTest {
         assertNull(alone.archiveRefusal(SEED_HABIT_ID))
     }
 
-    /** First run ranks off this state, so with nothing active it must still finish loading. */
+    /** Archiving the last habit owes no naming step: the app stays open, on that habit's record. */
     @Test
-    fun `with no habit active the state loads with no selection`() = runTest {
+    fun `with no habit active the state keeps the archived habit shown`() = runTest {
         val viewModel = viewModel()
         backgroundScope.launch { viewModel.uiState.collect {} }
 
@@ -190,7 +190,8 @@ class HabitsViewModelTest {
         advanceUntilIdle()
 
         val empty = viewModel.uiState.first { !it.loading && it.active.isEmpty() }
-        assertNull(empty.selected)
+        assertTrue(empty.noneActive)
+        assertEquals(SEED_HABIT_ID, empty.selected?.id)
         assertNull(empty.needingName)
         assertEquals(listOf(SEED_HABIT_ID), empty.archived.map { it.id })
     }
