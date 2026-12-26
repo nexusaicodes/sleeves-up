@@ -1,15 +1,14 @@
 import Shared
 import SwiftUI
 
-/// The archived habits, reached from the Habits screen's Archived row: each by name with Restore.
-/// Once the last is restored there is nothing left to show, so it returns to the Habits screen. Its
-/// notices are the Habits screen's, so one about the last restore is still read there. `onRestored`
-/// hears each restore that saved: the start-over page's list opens the app on Check-In with it.
+/// The archived habits, reached from the Habits screen's Archived row, and from Check-In while every
+/// habit is archived: each by name with Restore. It returns once the last is restored, when there is
+/// nothing left to show, and once the first is restored with none active, which is what it was opened
+/// for. Its notices are its opener's, so one about the last restore is still read there.
 struct ArchivedHabitsView: View {
 
     let habits: HabitStore
     @Binding var notice: String?
-    var onRestored: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
 
@@ -36,8 +35,21 @@ struct ArchivedHabitsView: View {
         .screenBackground()
         .navigationTitle("Archived")
         .toast($notice)
-        .onChange(of: habits.archived.isEmpty) { _, empty in
-            if empty { dismiss() }
+        // One change for both, so a restore that is the last and the first at once leaves only once.
+        .onChange(of: Emptied(habits)) { was, now in
+            if now.archived || (was.active && !now.active) { dismiss() }
+        }
+    }
+
+    /// Which of the two lists hold nothing.
+    private struct Emptied: Equatable {
+        let active: Bool
+        let archived: Bool
+
+        @MainActor
+        init(_ habits: HabitStore) {
+            active = habits.active.isEmpty
+            archived = habits.archived.isEmpty
         }
     }
 
@@ -46,7 +58,6 @@ struct ArchivedHabitsView: View {
             switch try habits.restore(habit.id) {
             case let .saved(_, moved):
                 notice = moved.map { HabitText.restoredTimeMoved(habit, minute: $0) }
-                onRestored?()
             case .rejected: notice = HabitText.restoreRefused(habit)
             case .missing, .timeTaken: notice = HabitText.saveFailed
             }

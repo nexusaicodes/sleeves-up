@@ -131,7 +131,7 @@ struct SettingsView: View {
             }
         }
         .disabled(true)
-        .accessibilityValue(HabitText.switchLocked(habits.active.first { $0.id == habits.runningHabitId }))
+        .accessibilityValue(HabitText.switchLocked(habits.running))
     }
 
     private func footnote(_ text: String) -> some View {

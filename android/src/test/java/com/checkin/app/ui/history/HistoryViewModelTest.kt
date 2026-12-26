@@ -256,4 +256,32 @@ class HistoryViewModelTest {
         assertEquals(YearMonth.of(2026, 6), viewModel.uiState.value.currentMonth)
         assertFalse(viewModel.uiState.value.hasNextMonth)
     }
+
+    @Test
+    fun `the calendar keeps the last habit's record once it is archived`() = runTest {
+        val dao = FakeCheckInSessionDao()
+        dao.seedCompleted("2026-06-10", startedAt = 100L, durationMs = 60_000L)
+        val habitDao = FakeHabitDao()
+        habitDao.edit(SEED_HABIT_ID) { it.copy(archived = true) }
+        val viewModel = buildViewModel(dao, FakeTimeSource(0L, LocalDate.of(2026, 6, 15)), habitDao)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        assertEquals(setOf("2026-06-10"), viewModel.uiState.value.summaries.keys)
+    }
+
+    @Test
+    fun `the calendar shades no day after a habit was archived`() = runTest {
+        val dao = FakeCheckInSessionDao()
+        dao.seedCompleted("2026-06-10", startedAt = 100L, durationMs = 60_000L)
+        val time = FakeTimeSource(0L, LocalDate.of(2026, 6, 20))
+        val archivedAt = LocalDate.of(2026, 6, 12).atStartOfDay(time.zone()).toInstant().toEpochMilli()
+        val habitDao = FakeHabitDao()
+        habitDao.edit(SEED_HABIT_ID) { it.copy(archived = true, updatedAt = archivedAt) }
+        val viewModel = buildViewModel(dao, time, habitDao)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        assertEquals(LocalDate.of(2026, 6, 11), viewModel.uiState.value.countedThrough)
+    }
 }

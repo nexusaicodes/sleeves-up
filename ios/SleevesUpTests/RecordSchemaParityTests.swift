@@ -26,7 +26,7 @@ final class RecordSchemaParityTests: XCTestCase {
 
     func testTheRecordMatchesAndroidsExportedSchema() throws {
         let database = try DatabaseQueue()
-        try RecordDatabase.prepare(database, deviceId: "device", legacy: .none, nowMs: 0)
+        try RecordDatabase.prepare(database, deviceId: "device", nowMs: 0)
         try assertMatches(database, android: "com.checkin.app.data.local.AppDatabase")
     }
 

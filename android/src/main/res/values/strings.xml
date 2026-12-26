@@ -226,6 +226,10 @@
 
     <!-- Empty / first-run states -->
     <string name="empty_checkin_title">Ready when you are</string>
+    <!-- Check-In while every habit is archived, over Restore habit and New habit (habit_new). -->
+    <string name="empty_no_habit_title">No active habit</string>
+    <string name="empty_no_habit_message">Add a habit or restore one to check in.</string>
+    <string name="empty_no_habit_restore">Restore habit</string>
     <string name="empty_day_detail_title">No day selected</string>
     <string name="empty_day_detail_message">Tap a day in the calendar to see its sessions.</string>
 
@@ -431,14 +435,11 @@
          button names the habit and has nothing to say until it has a name. -->
     <string name="name_habit_title">Let\'s begin</string>
     <string name="name_habit_body">Set up a habit that you want to build.</string>
-    <!-- The same page when every habit has been archived: a new habit, or one brought back. -->
-    <string name="name_habit_start_over_body">Set up a new habit that you want to build.</string>
     <!-- The naming step's name field while it is empty. -->
     <string name="name_habit_placeholder">Name your habit</string>
     <string name="name_habit_continue">Continue</string>
     <!-- First run's sign-in, above the naming step's Continue, for someone installing on another device. -->
     <string name="first_run_sign_in">Sign in to sync</string>
-    <string name="name_habit_restore">Restore habit</string>
     <!-- First run's sign-in: the account's record downloading before the app opens. -->
     <string name="join_download_title">Getting your habits</string>
     <string name="join_download_body">Bringing your record to this device.</string>

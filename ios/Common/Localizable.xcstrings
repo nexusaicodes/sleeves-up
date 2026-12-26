@@ -3393,12 +3393,22 @@
         }
       }
     },
-    "Set up a new habit that you want to build." : {
+    "No active habit" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أعدّ عادة جديدة تريد بناءها."
+            "value" : "لا توجد عادة نشطة"
+          }
+        }
+      }
+    },
+    "Add a habit or restore one to check in." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أضف عادة أو استعد عادة مؤرشفة لتسجيل حضورك."
           }
         }
       }

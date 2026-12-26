@@ -29,7 +29,8 @@ final class HabitStore {
     private(set) var active: [HabitRow] = []
     private(set) var archived: [HabitRow] = []
     /// The habit every screen shows: the running habit while a session is open, otherwise the
-    /// stored choice, falling back to the first active habit.
+    /// stored choice, falling back to the first active habit. With none active it is an archived one,
+    /// so its record stays readable (`HabitRules.shownHabit`).
     private(set) var selected: HabitRow?
     /// The habit with the open session, which locks the selection to it.
     private(set) var runningHabitId: String?
@@ -51,6 +52,10 @@ final class HabitStore {
     /// The first active habit still owed a name, which the naming step asks for.
     var needingName: HabitRow? { active.first { $0.name == nil } }
 
+    /// The habit with the open session, archived too: another device may have archived the habit whose
+    /// session is open here.
+    var running: HabitRow? { (active + archived).first { $0.id == runningHabitId } }
+
     /// Whether the selection is locked to a running session.
     var isLocked: Bool { runningHabitId != nil }
 
@@ -66,8 +71,9 @@ final class HabitStore {
         archived = all.filter(\.archived)
         runningHabitId = running
         needingNameIsFresh = needingName.map { !used.contains($0.id) } ?? false
-        selected = HabitRules.shared.effectiveSelection(
-            storedId: settings.selectedHabitId, runningHabitId: running, activeHabits: active
+        selected = HabitRules.shared.shownHabit(
+            storedId: settings.selectedHabitId, runningHabitId: running, habits: all,
+            changedAt: { KotlinLong(value: ($0 as? HabitRow)?.shared.updatedAt ?? 0) }
         ) as? HabitRow
     }
 

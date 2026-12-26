@@ -28,6 +28,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.toJavaLocalDate
 import kotlinx.datetime.toKotlinLocalDate
+import java.time.Instant
 import java.time.LocalDate
 
 /** What a check-in did. */
@@ -164,20 +165,37 @@ class CheckInRepository(
         return RecordDays.aggregates(sessionsIn(habitId, from, to).map { it.row }).byDateKey()
     }
 
-    /** The last day the record counts through: today while it holds a session, else yesterday. */
-    fun countedThroughFlow(habitId: String, today: LocalDate): Flow<LocalDate> {
-        val todayKey = today.toString()
-        return dailyAggregatesFlow(habitId, todayKey, todayKey)
-            .map { ConsistencyStats.countedThrough(it.byDateKey(), today.toKotlinLocalDate()).toJavaLocalDate() }
+    /**
+     * The last day the record counts through: today while it holds a session, else yesterday; for a habit
+     * archived at [archivedAt], the end of its counting (`ConsistencyStats.countedThroughArchived`).
+     */
+    fun countedThroughFlow(habitId: String, today: LocalDate, archivedAt: Long? = null): Flow<LocalDate> {
+        val archivedOn = archivedAt?.let { archiveDay(it, today) }
+        return dailyAggregatesFlow(habitId, (archivedOn ?: today).toString(), today.toString())
+            .map { countedThrough(it.byDateKey(), today, archivedOn) }
             .distinctUntilChanged()
     }
 
     /** [countedThroughFlow], read once, for the CSV export. */
-    suspend fun countedThrough(habitId: String, today: LocalDate): LocalDate {
-        val todayKey = today.toString()
-        val summaries = getDailySummaries(habitId, todayKey, todayKey)
-        return ConsistencyStats.countedThrough(summaries, today.toKotlinLocalDate()).toJavaLocalDate()
+    suspend fun countedThrough(habitId: String, today: LocalDate, archivedAt: Long? = null): LocalDate {
+        val archivedOn = archivedAt?.let { archiveDay(it, today) }
+        val summaries = getDailySummaries(habitId, (archivedOn ?: today).toString(), today.toString())
+        return countedThrough(summaries, today, archivedOn)
     }
+
+    private fun countedThrough(
+        summaries: Map<String, DailyAggregate>,
+        today: LocalDate,
+        archivedOn: LocalDate?,
+    ): LocalDate = if (archivedOn == null) {
+        ConsistencyStats.countedThrough(summaries, today.toKotlinLocalDate())
+    } else {
+        ConsistencyStats.countedThroughArchived(summaries, archivedOn.toKotlinLocalDate())
+    }.toJavaLocalDate()
+
+    /** [archivedAt]'s day here, and never after [today], which a changed clock could make it. */
+    private fun archiveDay(archivedAt: Long, today: LocalDate): LocalDate =
+        minOf(Instant.ofEpochMilli(archivedAt).atZone(timeSource.zone()).toLocalDate(), today)
 
     /** [habitId]'s sessions of the day [dateKey], open or closed, in start order. */
     fun sessionsForDateFlow(habitId: String, dateKey: String): Flow<List<CheckInSession>> {

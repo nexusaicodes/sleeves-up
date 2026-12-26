@@ -231,6 +231,9 @@ final class HabitRow: NSObject, HabitFacts, FetchableRecord, @unchecked Sendable
     /// Nil while the habit is owed a name: only the seed habit starts that way.
     var name: String? { shared.name }
     var archived: Bool { !shared.isActive }
+    /// When it was archived, nil while active: its last write, since the record keeps no date of its own
+    /// for the archive and nothing edits an archived habit.
+    var archivedAt: Int64? { archived ? shared.updatedAt : nil }
     var createdAt: Int64 { shared.createdAt }
     /// The minute of the day its first reminder rings at.
     var reminderMinute: Int { Int(shared.reminderMinute) }

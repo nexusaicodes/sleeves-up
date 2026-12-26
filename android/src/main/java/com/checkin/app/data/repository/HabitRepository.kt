@@ -35,6 +35,9 @@ sealed interface HabitEdit {
     data object Missing : HabitEdit
 }
 
+/** The habit whose record History and Reports read, and when it was archived, null while active. */
+data class ShownRecord(val habitId: String, val archivedAt: Long?)
+
 /**
  * The one gateway to `habits` and to the stored selection. Every write is one transaction through
  * [RecordWriter] (and one outbox entry while sync is on), and checks its rules against what it reads
@@ -43,7 +46,7 @@ sealed interface HabitEdit {
  * `updated_at` = now, the unit the merge compares.
  *
  * The selection lives in `settings` ([SettingsStore]), outside the record: a hint, with what is shown
- * derived from it, the open session and the active habits ([HabitRules.effectiveSelection]).
+ * derived from it, the open session and the habits ([HabitRules.shownHabit]).
  */
 @Suppress("TooManyFunctions")
 class HabitRepository(
@@ -69,24 +72,21 @@ class HabitRepository(
 
     /**
      * The habit every tab shows: the open session's while one runs, else the stored selection while
-     * it names an active habit, else the first active one. Never empty, since an active habit always
-     * exists (archiving the last is refused).
+     * it names an active habit, else the first active one. With no habit active it is an archived one,
+     * so its record stays readable ([HabitRules.shownHabit]). Never empty, since a habit is never deleted.
      */
     fun selectedHabitFlow(
         activeSession: Flow<CheckInSession?> = sessionDao.openFlow().map { it?.let(CheckInSession::of) },
-        activeHabits: Flow<List<Habit>> = activeHabitsFlow(),
-    ): Flow<Habit> = selectionFlow(activeSession, activeHabits).filterNotNull().distinctUntilChanged()
-
-    /** [selectedHabitFlow] before its null is filtered: null only while no habit is active. */
-    fun selectionFlow(
-        activeSession: Flow<CheckInSession?> = sessionDao.openFlow().map { it?.let(CheckInSession::of) },
-        activeHabits: Flow<List<Habit>> = activeHabitsFlow(),
-    ): Flow<Habit?> = combine(settings.selectedHabitIdFlow(), activeSession, activeHabits) { stored, active, habits ->
-        HabitRules.effectiveSelection(stored, active?.habitId, habits)
-    }.distinctUntilChanged()
+    ): Flow<Habit> = combine(settings.selectedHabitIdFlow(), activeSession, allHabitsFlow()) { stored, open, all ->
+        HabitRules.shownHabit(stored, open?.habitId, all) { it.updatedAt }
+    }.filterNotNull().distinctUntilChanged()
 
     /** [selectedHabitFlow]'s id alone: what a screen's queries rebuild on. */
     fun selectedHabitIdFlow(): Flow<String> = selectedHabitFlow().map { it.id }.distinctUntilChanged()
+
+    /** [selectedHabitFlow] as what a record screen rebuilds on: another habit, or this one archived or restored. */
+    fun shownRecordFlow(): Flow<ShownRecord> =
+        selectedHabitFlow().map { ShownRecord(it.id, it.archivedAt) }.distinctUntilChanged()
 
     /** Stores [habitId] as the selection; false when an open session of another habit locks it. */
     suspend fun select(habitId: String): Boolean {
@@ -145,7 +145,7 @@ class HabitRepository(
         HabitEdit.Saved(put(habit.copy(name = HabitRules.normalise(name)), changes))
     }
 
-    /** Archives [habitId] unless it is running or the last active one; moves a selection it held. */
+    /** Archives [habitId] unless it is running; moves a selection it held. */
     suspend fun archive(habitId: String): ArchiveResult = writer.write { changes ->
         HabitWrites.archiveRefusal(habitId, sessionDao.open()?.session?.habitId)?.let { return@write it }
         val habit = byId(habitId) ?: return@write ArchiveResult.ARCHIVED

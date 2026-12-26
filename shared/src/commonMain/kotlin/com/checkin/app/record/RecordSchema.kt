@@ -2,8 +2,8 @@ package com.checkin.app.record
 
 /**
  * The record database's triggers, defined once as text and run by both apps: Android in its
- * migration and its open callback, iOS through GRDB in its migrator and at open. Room's exported
- * schema does not hold triggers, so this text is what keeps the two platforms' identical.
+ * migration and its open callback, iOS through GRDB at open. Room's exported schema does not
+ * hold triggers, so this text is what keeps the two platforms' identical.
  *
  * Two kinds:
  *
@@ -12,7 +12,7 @@ package com.checkin.app.record
  *   updated, one sync position.
  * - **Validation triggers** abort a row whose value breaks its column's type or format. SQLite
  *   enforces no column type, so this is the one guard that also covers writes that never pass
- *   through sync: the free app's record, both migrations, and iOS's own converters.
+ *   through sync: the free app's record, Android's migration, and iOS's own converters.
  *
  * Every statement is `CREATE TRIGGER IF NOT EXISTS`, so running [STATEMENTS] at every open is
  * harmless. A migration that changes a trigger drops it first ([DROP_STATEMENTS]).

@@ -21,14 +21,12 @@ final class RecordStores {
 
     private static var onDisk: RecordStores?
 
-    /// The one on disk, opened on first ask. The reminders of the record before schema 3 name habits it
-    /// no longer holds, so they go with its ledger, and the first replan plans afresh.
+    /// The one on disk, opened on first ask.
     static func sharedOnDisk() throws -> RecordStores {
         if let onDisk { return onDisk }
         let nowMs = Clock.nowMs(Date())
         let device = DeviceStore(file: try .named(DeviceStore.name), secrets: KeychainSecrets(), nowMs: nowMs)
-        let database = try RecordDatabase.openOnDisk(deviceId: device.deviceId, legacy: LegacyRecord(), nowMs: nowMs)
-        if LegacyFiles.remove(from: try RecordLocation.legacyFolder()) { NotificationKinds.removeAll() }
+        let database = try RecordDatabase.openOnDisk(deviceId: device.deviceId, nowMs: nowMs)
         let stores = RecordStores(
             device: device, settings: SettingsStore(), writer: RecordWriter(database: database, deviceId: device.deviceId)
         )

@@ -1,16 +1,16 @@
 # GRDB databases (iOS)
 
-Two SQLite files, each opened by its own [GRDB](https://github.com/groue/GRDB.swift) `DatabaseQueue`. The record's tables, keys and triggers are Android's by construction: `GRDBMigrationSQL` runs the shared `RecordMigration`, `RecordTables` and `RecordSchema` over GRDB, and `RecordSchemaParityTests` reads Android's exported Room schema and fails if `record.sqlite` drifts from it. They are drawn in [`room-architecture.md`](room-architecture.md), and what each column holds is in [`app-data.md`](app-data.md).
+Two SQLite files, each opened by its own [GRDB](https://github.com/groue/GRDB.swift) `DatabaseQueue`. The record's tables, keys and triggers are Android's by construction: `GRDBMigrationSQL` runs the shared `RecordTables` and `RecordSchema` over GRDB, and `RecordSchemaParityTests` reads Android's exported Room schema and fails if `record.sqlite` drifts from it. They are drawn in [`room-architecture.md`](room-architecture.md), and what each column holds is in [`app-data.md`](app-data.md).
 
-| File | Owner | Migrations | Holds | Where |
-|---|---|---|---|---|
-| `record.sqlite` | `RecordDatabase` | v1–v4 | the record of schema 3 | app group container (`RecordLocation`), read-only to the widget |
-| `reminder-plan.sqlite` | `ReminderPlan` | v1 | the rings scheduled with iOS | app's Application Support, excluded from backup |
+| File | Owner | Holds | Where |
+|---|---|---|---|
+| `record.sqlite` | `RecordDatabase` | the record of schema 3 | app group container (`RecordLocation`), read-only to the widget |
+| `reminder-plan.sqlite` | `ReminderPlan` | the rings scheduled with iOS | app's Application Support, excluded from backup |
 
 ## `record.sqlite`: the record
 
-- v1 to v3 build the record earlier builds kept; v4 is the shared `RecordMigration`, over whichever of them it finds. It folds in what those builds kept outside the file (`LegacyRecord`: each habit's reminder minute, snooze length and on/off, the open session's zone), and what it took over is deleted once it has committed, with the `nudges.sqlite` and `sync.sqlite` it retires.
-- Every open runs the triggers, the seed habit on a record with none, and the open check, which deletes another install's `sync_position` and the outbox with it.
+- Neither file has a migration: no released iOS build holds an earlier one. The first schema change after a release adds a `DatabaseMigrator`, with today's tables as its `v1`.
+- Every open creates the tables that are missing and runs the triggers, the seed habit on a record with none, and the open check, which deletes another install's `sync_position` and the outbox with it.
 
 ## `reminder-plan.sqlite`: the reminder plan
 

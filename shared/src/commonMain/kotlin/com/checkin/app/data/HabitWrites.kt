@@ -13,7 +13,7 @@ enum class ArchiveResult {
  * reads its own record and asks here, so both refuse the same writes: one open session across all
  * habits locks the selection to it, the running habit cannot be archived, and a restored habit is held
  * to the uniqueness rule an active one is. Archiving the last active habit is allowed: with none
- * active, first run owes the habit setup page again (`FirstRun.setupKind`).
+ * active, the app stays open on that habit's record (`HabitRules.shownHabit`).
  *
  * Every `activeHabits` is the active habits in creation order (`id` ascending), which is the order
  * the switcher lists them in and decides which habit an archive moves the selection to.

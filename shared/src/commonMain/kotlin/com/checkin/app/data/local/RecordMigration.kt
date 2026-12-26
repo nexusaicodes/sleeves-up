@@ -19,7 +19,7 @@ interface MigrationSql {
 }
 
 /**
- * Today's record (Room version 2, or the unshipped 3 that only added `sessions.uuid`) into the
+ * Android's record before schema 3 (Room version 2, or the unshipped 3 that only added `sessions.uuid`) into the
  * record of docs/app-data.md §11: the new tables built beside the old, copied, the old
  * dropped, in the one transaction Room runs a migration in.
  *
@@ -50,9 +50,6 @@ class RecordMigration(private val legacy: Legacy, private val nowMillis: () -> L
         fun openSessionZone(oldSessionId: Long): String?
 
         val deviceZone: String
-
-        /** The habit [oldHabitUuid] has the id [newId] from here on, for what is kept by habit outside the database. */
-        fun habitMoved(oldHabitUuid: String, newId: String) = Unit
 
         fun saveSelection(habitId: String?)
     }
@@ -134,7 +131,6 @@ class RecordMigration(private val legacy: Legacy, private val nowMillis: () -> L
                 old.createdAt,
             ),
         )
-        legacy.habitMoved(old.uuid, id)
         old.id to id
     }
 

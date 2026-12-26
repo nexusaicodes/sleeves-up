@@ -55,6 +55,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.ButtonSize
+import com.adevinta.spark.components.buttons.Ghost
 import com.adevinta.spark.components.buttons.Primary
 import com.adevinta.spark.components.icons.Icon
 import com.adevinta.spark.components.surface.Surface
@@ -91,10 +92,15 @@ import kotlinx.coroutines.isActive
  * intervals expand into a bounded list that scrolls inside itself so nothing around it moves; where
  * there isn't, the whole screen scrolls instead. What it never does is let the list grow into the
  * primary action's space.
+ *
+ * While every habit is archived there is nothing to check in to, and the screen is [NoActiveHabit]:
+ * [onNewHabit] opens the editor on a new habit, [onRestoreHabit] the archived list.
  */
 @Composable
 fun CheckInScreen(
     innerPadding: PaddingValues,
+    onNewHabit: () -> Unit,
+    onRestoreHabit: () -> Unit,
     viewModel: CheckInViewModel = viewModel(factory = CheckInViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -105,6 +111,11 @@ fun CheckInScreen(
     LifecycleResumeEffect(Unit) {
         viewModel.onResumed()
         onPauseOrDispose { }
+    }
+
+    if (uiState.noActiveHabit) {
+        NoActiveHabit(innerPadding, onNewHabit = onNewHabit, onRestoreHabit = onRestoreHabit)
+        return
     }
 
     // The presence gate is rendered full-screen by AppNavScaffold, above the chrome — not here — so
@@ -239,6 +250,63 @@ fun CheckInScreen(
                 onCheckIn = { viewModel.requestCheckIn() },
                 onCheckOut = { viewModel.requestCheckOut() },
             )
+        }
+    }
+}
+
+/**
+ * Check-In with every habit archived: the empty state where the gauge stands, over **Restore habit**
+ * and **New habit**, the action where Check In stands; the whole screen scrolls in a short viewport, as
+ * [CheckInScreen] does. New habit keeps the primary's ink, since brass is the check-in's own colour. A
+ * habit is never deleted, so with none active there is always one to restore.
+ */
+@Composable
+private fun NoActiveHabit(innerPadding: PaddingValues, onNewHabit: () -> Unit, onRestoreHabit: () -> Unit) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val scrolls = maxHeight < COMPACT_HEIGHT_THRESHOLD
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(
+                    start = SCREEN_GUTTER,
+                    end = SCREEN_GUTTER,
+                    top = innerPadding.calculateTopPadding() + TOP_GAP,
+                    bottom = innerPadding.calculateBottomPadding() + ACTION_BOTTOM_GAP,
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = if (scrolls) Modifier else Modifier.weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                EmptyState(
+                    icon = painterResource(R.drawable.ic_stat_check_in),
+                    title = stringResource(R.string.empty_no_habit_title),
+                    message = stringResource(R.string.empty_no_habit_message),
+                    tint = SparkTheme.colors.main,
+                )
+            }
+            Button.Ghost(onClick = onRestoreHabit, text = stringResource(R.string.empty_no_habit_restore))
+            Spacer(modifier = Modifier.height(Spacing.Xl))
+            Button.Primary(
+                onClick = onNewHabit,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(ACTION_HEIGHT),
+                size = ButtonSize.Large,
+            ) {
+                Text(
+                    text = stringResource(R.string.habit_new),
+                    // Measured unbounded for the reason the check-in button's label is.
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .wrapContentHeight(unbounded = true),
+                    style = LocalAppTypography.current.actionLabel,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

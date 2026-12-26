@@ -5,6 +5,7 @@ import SwiftUI
 /// counting up from zero, and the habit's sessions today. Every check-in and check-out goes through
 /// the presence gate first. As on Android, the readout is the current session, never the day's
 /// total, and nothing here grades a session or a day. The habit's name at the top is the switcher.
+/// With every habit archived it asks for one instead (`noActiveHabit`).
 struct CheckInView: View {
 
     let store: SessionStore
@@ -24,7 +25,8 @@ struct CheckInView: View {
     /// Whether the passed gate is still going; a write sync made wait may finish after it has gone.
     @State private var gateClosing = false
     @State private var failure: String?
-    @State private var openHabits = false
+    /// A habit screen to open, which the switcher does.
+    @State private var door: HabitDoor?
     @State private var sessionsExpanded = false
     /// The opened list's rows at their natural height, which the list takes up to its cap.
     @State private var rowsHeight: CGFloat = 0
@@ -60,7 +62,11 @@ struct CheckInView: View {
 
     var body: some View {
         NavigationStack {
-            screen.habitSwitcher(habits, open: $openHabits)
+            screen.habitSwitcher(habits, open: $door, title: nothingToCheckInTo ? String(app: "Check In") : nil)
+        }
+        // A gate whose habit was archived under it is dropped, never left to open for the next habit.
+        .onChange(of: nothingToCheckInTo) { _, nothing in
+            if nothing { gateFor = nil }
         }
         .onChange(of: taps.pending, initial: true) { _, pending in
             guard pending != nil else { return }
@@ -75,12 +81,15 @@ struct CheckInView: View {
             case .checkIn(let habitId):
                 checkInFromReminder(habitId)
             case .reminderSettings:
-                openHabits = true
+                door = .habits
             case nil:
                 break
             }
         }
     }
+
+    /// Every habit is archived and no session is open: there is nothing to check in to.
+    private var nothingToCheckInTo: Bool { habits.active.isEmpty && store.openSession == nil }
 
     /// One viewport with the action in thumb reach; on a short screen or at an accessibility text
     /// size the same content scrolls instead, since a fixed layout would clip rather than shrink.
@@ -94,10 +103,10 @@ struct CheckInView: View {
             Group {
                 if compact {
                     ScrollView {
-                        content(compact: true, markSide: mark).frame(minHeight: proxy.size.height)
+                        page(compact: true, markSide: mark).frame(minHeight: proxy.size.height)
                     }
                 } else {
-                    content(compact: false, markSide: mark).frame(height: proxy.size.height)
+                    page(compact: false, markSide: mark).frame(height: proxy.size.height)
                 }
             }
         }
@@ -131,6 +140,45 @@ struct CheckInView: View {
     /// Android's `COMPACT_HEIGHT_THRESHOLD`: below it the screen scrolls.
     private static let compactHeight: CGFloat = 560
 
+    @ViewBuilder private func page(compact: Bool, markSide: CGFloat) -> some View {
+        if nothingToCheckInTo { noActiveHabit } else { content(compact: compact, markSide: markSide) }
+    }
+
+    /// With every habit archived: the empty state where the gauge stands, over Restore habit and New
+    /// habit, the action where Check In stands. New habit keeps the primary's ink, since brass is the
+    /// check-in's own colour. A habit is never deleted, so with none active there is always one to restore.
+    private var noActiveHabit: some View {
+        VStack(spacing: 0) {
+            emptyState(
+                title: String(app: "No active habit"), message: String(app: "Add a habit or restore one to check in.")
+            )
+            .padding(Spacing.xl)
+            .frame(maxHeight: .infinity)
+            problem
+            Button(String(app: "Restore habit")) { door = .archived }
+                .buttonStyle(.ghost)
+                .accessibilityIdentifier("restoreHabit")
+            Button { door = .new } label: {
+                Text("New habit").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(AppButtonStyle(kind: .primary, height: Self.actionHeight, font: AppFont.actionLabel))
+            .padding(.top, Spacing.xl)
+            .accessibilityIdentifier("newHabit")
+        }
+        .padding(.horizontal, Spacing.gutter)
+        .padding(.vertical, Spacing.l)
+        .readableWidth()
+    }
+
+    /// What went wrong with the last write or read, above the action.
+    @ViewBuilder private var problem: some View {
+        if let message = failure ?? (store.readFailed ? HistoryText.readFailed : nil) {
+            Text(message).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
+                .multilineTextAlignment(.center)
+                .padding(.bottom, Spacing.m)
+        }
+    }
+
     /// The free height splits 0.6 above the gauge to 1 below it, Android's weights, so the gauge sits
     /// a little above the middle of the space it has; a scrolling screen takes fixed gaps instead.
     private func content(compact: Bool, markSide: CGFloat) -> some View {
@@ -141,11 +189,7 @@ struct CheckInView: View {
             if compact { Spacer().frame(height: Spacing.s) } else { Color.clear.layoutValue(key: Weight.self, value: 0.6) }
             if store.hasEverTracked { gauge(markSide: markSide) } else { welcome }
             if compact { Spacer().frame(height: Spacing.m) } else { Color.clear.layoutValue(key: Weight.self, value: 1) }
-            if let message = failure ?? (store.readFailed ? HistoryText.readFailed : nil) {
-                Text(message).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
-                    .multilineTextAlignment(.center)
-                    .padding(.bottom, Spacing.m)
-            }
+            problem
             if !store.todaySessions.isEmpty {
                 sessions(scrollsInside: !compact).padding(.bottom, Spacing.m)
             }
@@ -161,14 +205,24 @@ struct CheckInView: View {
     /// The first-run empty state, in place of a gauge that would only ever read zero: the mark at the
     /// hero size and a title, as Android's `EmptyState`, no message, since the action below already
     /// says what to do.
-    private var welcome: some View {
-        VStack(spacing: Spacing.m) {
+    private var welcome: some View { emptyState(title: String(app: "Ready when you are")) }
+
+    /// `EmptyState` under the brand mark in ink rather than a symbol.
+    private func emptyState(title: String, message: String? = nil) -> some View {
+        VStack(spacing: 0) {
             BrandMark(color: Palette.ink).frame(width: Size.heroIcon, height: Size.heroIcon)
-            Text("Ready when you are")
+            Text(title)
                 .font(AppFont.titleMedium)
                 .foregroundStyle(Palette.ink)
-                .multilineTextAlignment(.center)
+                .padding(.top, Spacing.m)
+            if let message {
+                Text(message)
+                    .font(AppFont.bodyMedium)
+                    .foregroundStyle(Palette.inkMuted)
+                    .padding(.top, Spacing.xs)
+            }
         }
+        .multilineTextAlignment(.center)
     }
 
     /// The brand lattice breathing while a session is open, still at rest, above the open session's
@@ -336,8 +390,8 @@ struct CheckInView: View {
             if store.openSession != nil { gateFor = .checkOutFromWidget }
         } else if outcome is TapOutcomeChooseHabit {
             choosing = true
-        } else if let running = outcome as? TapOutcomeRunningElsewhere {
-            if let name = habits.active.first(where: { $0.id == running.runningHabitId }).map(HabitText.name) {
+        } else if outcome is TapOutcomeRunningElsewhere {
+            if let name = habits.running.map(HabitText.name) {
                 failure = String(app: "You're checked in to \(name). Check out of it first.")
             } else {
                 failure = String(app: "You're checked in to another habit. Check out of it first.")

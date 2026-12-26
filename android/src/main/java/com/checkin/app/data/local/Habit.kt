@@ -28,6 +28,12 @@ data class Habit(
     /** This habit's reminder channel: `nudge_h_<id>`. */
     val channelId: String get() = CHANNEL_PREFIX + id
 
+    /**
+     * When it was archived, null while active: its last write, since the record keeps no date of its own
+     * for the archive and nothing edits an archived habit.
+     */
+    val archivedAt: Long? get() = updatedAt.takeIf { archived }
+
     fun row() = HabitRow(
         id = id,
         name = name,

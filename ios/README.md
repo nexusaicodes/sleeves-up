@@ -27,11 +27,9 @@ the defaults and file-timestamp reads. The app's declares the two things sync se
 the email address and the purchase; the widget's collects nothing.
 
 - **`Record/`**: the record, a [GRDB](https://github.com/groue/GRDB.swift) SQLite database with the
-  Android app's tables, triggers and migration, run from the one text in `:shared` (`GRDBMigrationSQL`;
+  Android app's tables and triggers, run from the one text in `:shared` (`GRDBMigrationSQL`;
   both databases: `docs/grdb-architecture.md`; every column: `docs/app-data.md`). It lives in the app group `group.com.nexusai.sleevesup`'s container
-  (`RecordLocation`), where the widget extension can read it; a record an earlier build kept in the
-  app's own Application Support is moved there, with its journal, before its first open, and a
-  record already in the group is never replaced. `SessionStore` makes every write through the shared `SessionRules`, so a session
+  (`RecordLocation`), where the widget extension can read it. `SessionStore` makes every write through the shared `SessionRules`, so a session
   is refused, closed and measured as on Android; `HabitStore` makes every habit write through the
   shared `HabitRules` and `HabitWrites`, a habit's reminder minute and snooze length included, no two
   active habits sharing a minute; and `RecordWriter` makes each one transaction, with its outbox
@@ -218,7 +216,8 @@ the email address and the purchase; the widget's collects nothing.
   with a pencil at each habit's end opening its editor over the tab and a last New habit row adding
   one, which is then shown (`HabitEditorFor`, the editor both open); the Habits screen, management only (a row opens its editor, New habit adds one,
   and an Archived row, while any habit is archived, opens `ArchivedHabitsView`, each with Restore,
-  which returns once the last is restored); the editor with each habit's reminder
+  which returns once the last is restored); with every habit archived the app stays open on the last
+  one's record, Check-In offering New habit and Restore habit in place of its action; the editor with each habit's reminder
   (`ReminderFields`: on or off, iOS only, the time, any minute of the day, and the snooze length, 10 to
   45 minutes) and one bottom row pinned under the form, as Android's: for an existing habit
   Archive at the start, in ink, and Save at the end (Cancel stays in the toolbar). While the
@@ -268,15 +267,15 @@ xcodebuild -project SleevesUp.xcodeproj -scheme SleevesUp \
 ```
 
 `SleevesUpTests` runs `SessionStore`, `HabitStore` and `HistoryStore` against an in-memory record:
-the record's move into the app group's container, one open session, a check-out that closes once, the midnight close in the check-in's zone, the
-selection locked to a running habit, archive refusals and where an archive moves the selection, a
+one open session, a check-out that closes once, the midnight close in the check-in's zone, the
+selection locked to a running habit, archive refusals and where an archive moves the selection, an archived habit's record kept and counted to its archive, a
 restore held to the name rule, a day shading at check-out and per habit, the month stepper and
 week start, Reports' window ending at yesterday until today is checked out of, per habit, and its
 Month / All time steps, the exported file's name and bytes, the session reminders' instants,
 sound and clearing, the Live Activity's start, rename, end and once-per-session-per-install rule, the widget's faces, the first-run prompts, the feedback draft and the bundled licence texts, the celebration's day figures and settle, and the habit reminders' ladder (first rings, re-rings every snooze length, the Hold, Snooze,
 Skip today, the budget across five habits, the plan's cut, Notification Center cleanup and the
-same-minute reconcile), against a fake notification center, the background refresh's cut-aware request and the routing of every reminder answer. `RecordMigrationTests` carries an
-earlier build's record and preferences into schema 3. `NudgeCatalogTests` reads Android's `NudgeCatalog.kt` and
+same-minute reconcile), against a fake notification center, the background refresh's cut-aware request and the routing of every reminder answer. `RecordDatabaseTests` reopens
+a record: nothing is lost, one habit is seeded once and another install's sync position goes. `NudgeCatalogTests` reads Android's `NudgeCatalog.kt` and
 `strings.xml` from the repository and fails if the iOS copy drifts from them (the reminder's
 action titles and the snooze lengths' plural included), and
 `RecordSchemaParityTests` reads the schema Android's Room exports (`android/schemas/`) and fails if

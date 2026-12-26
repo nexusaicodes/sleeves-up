@@ -27,7 +27,7 @@ final class InstallFile {
 
     /// The store named `name` in the app's own Application Support.
     static func named(_ name: String) throws -> InstallFile {
-        try InstallFile(url: RecordLocation.legacyFolder().appendingPathComponent(name + ".plist"))
+        try InstallFile(url: RecordLocation.appSupport().appendingPathComponent(name + ".plist"))
     }
 
     static func inMemory() -> InstallFile {

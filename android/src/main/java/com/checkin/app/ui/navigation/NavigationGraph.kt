@@ -35,6 +35,8 @@ internal fun NavigationGraph(
     habitsViewModel: HabitsViewModel,
     /** The habit with the open session, named; null when none is open. Managing habits waits for it. */
     runningHabitName: String?,
+    /** Opens the editor on a new habit, which every tab then shows. */
+    onNewHabit: () -> Unit,
 ) {
     // With animations off a destination swaps in at once rather than fading.
     val animated = animationsEnabled()
@@ -49,7 +51,16 @@ internal fun NavigationGraph(
         },
     ) {
         composable(Screen.CheckIn.route) {
-            ConstrainedContent { CheckInScreen(innerPadding = innerPadding, viewModel = checkInViewModel) }
+            ConstrainedContent {
+                CheckInScreen(
+                    innerPadding = innerPadding,
+                    onNewHabit = onNewHabit,
+                    onRestoreHabit = {
+                        navController.navigate(Screen.HabitsArchived.route) { launchSingleTop = true }
+                    },
+                    viewModel = checkInViewModel,
+                )
+            }
         }
         composable(Screen.History.route) {
             // History manages its own width (two-pane on expanded), so it is not width-capped here.
@@ -98,7 +109,7 @@ internal fun NavigationGraph(
                 ArchivedHabitsScreen(
                     innerPadding = innerPadding,
                     viewModel = habitsViewModel,
-                    onEmpty = { navController.leave(entry) },
+                    onDone = { navController.leave(entry) },
                 )
             }
         }

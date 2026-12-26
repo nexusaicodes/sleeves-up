@@ -17,7 +17,6 @@ import com.checkin.app.testing.testHabitRepository
 import com.checkin.app.testing.testSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -144,19 +143,18 @@ class HabitRepositoryTest {
         assertEquals(gym.id, habits.selectedHabitIdFlow().first())
     }
 
-    /** First run's setup page is ranked off this, so it must emit with nothing active, not stay silent. */
+    /** The record of the last habit archived stays on screen, so nothing re-emits until another is made. */
     @Test
-    fun `the selection is null with no habit active and moves to the next habit made`() =
-        runTest(UnconfinedTestDispatcher()) {
-            val emitted = mutableListOf<String?>()
-            val job = launch { habits.selectionFlow().map { it?.id }.toList(emitted) }
+    fun `the last habit archived stays shown until the next habit is made`() = runTest(UnconfinedTestDispatcher()) {
+        val emitted = mutableListOf<String?>()
+        val job = launch { habits.selectedHabitIdFlow().toList(emitted) }
 
-            habits.archive(SEED_HABIT_ID)
-            val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        habits.archive(SEED_HABIT_ID)
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
 
-            assertEquals(listOf(SEED_HABIT_ID, null, gym.id), emitted)
-            job.cancel()
-        }
+        assertEquals(listOf(SEED_HABIT_ID, gym.id), emitted)
+        job.cancel()
+    }
 
     @Test
     fun `archiving the selected habit moves the selection to one still active`() = runTest {

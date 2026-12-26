@@ -341,4 +341,52 @@ class CheckInViewModelTest {
         assertFalse(viewModel.uiState.value.isRunning)
         assertNotNull(dao.sessions.first().stoppedAt)
     }
+
+    /** Nothing to check in to, so no gate either: one open as the habit goes must not wait for the next. */
+    @Test
+    fun `archiving the last habit leaves nothing to check in to and drops an open gate`() = runTest {
+        val dao = FakeCheckInSessionDao()
+        val habitDao = FakeHabitDao()
+        val time = FakeTimeSource(1000L, LocalDate.of(2026, 6, 15))
+        val viewModel = buildViewModel(dao, FakeServiceController(), time, habitDao = habitDao)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.requestCheckIn()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showPresenceGate)
+
+        habitDao.edit(SEED_HABIT_ID) { it.copy(archived = true) }
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.noActiveHabit)
+        assertFalse(viewModel.uiState.value.showPresenceGate)
+        viewModel.onAuthSuccess()
+        advanceUntilIdle()
+        assertNull(dao.open())
+
+        habitDao.edit(SEED_HABIT_ID) { it.copy(archived = false) }
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.noActiveHabit)
+        assertFalse(viewModel.uiState.value.showPresenceGate)
+    }
+
+    /** Another device can archive the habit whose session is open here; that session still checks out. */
+    @Test
+    fun `an open session of an archived habit can still be checked out of`() = runTest {
+        val dao = FakeCheckInSessionDao()
+        dao.seedOpen("2026-06-15")
+        val habitDao = FakeHabitDao()
+        habitDao.edit(SEED_HABIT_ID) { it.copy(archived = true) }
+        val time = FakeTimeSource(1000L, LocalDate.of(2026, 6, 15))
+        val viewModel = buildViewModel(dao, FakeServiceController(), time, habitDao = habitDao)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isRunning)
+        assertFalse(viewModel.uiState.value.noActiveHabit)
+
+        viewModel.requestCheckOut()
+        viewModel.onAuthSuccess()
+        advanceUntilIdle()
+
+        assertNull(dao.open())
+        assertTrue(viewModel.uiState.value.noActiveHabit)
+    }
 }

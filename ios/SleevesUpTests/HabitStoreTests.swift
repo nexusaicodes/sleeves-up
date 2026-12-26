@@ -87,21 +87,55 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(habits.archived.count, 0)
     }
 
-    /// With none active, first run owes the setup page to start over, and a new habit ends it.
-    func testTheLastHabitArchivesAndANewOneBecomesTheSelection() throws {
+    /// With none active, the archived habit stays shown for its record, and a new habit takes over.
+    func testTheLastHabitArchivesAndStaysShownUntilANewOne() throws {
         let (habits, _) = try makeStores()
         assertSaved(try habits.rename(try habits.id(nil), to: "Gym"))
+        XCTAssertNil(habits.selected?.archivedAt)
         XCTAssertEqual(try habits.archive(try habits.id("Gym")), .archived)
         XCTAssertTrue(habits.active.isEmpty)
-        XCTAssertNil(habits.selected)
-        XCTAssertEqual(FirstRun.shared.setupKind(unnamed: habits.needingName != nil, activeCount: Int32(habits.active.count)), .startOver)
+        XCTAssertNil(habits.needingName, "no naming step is owed")
+        XCTAssertEqual(habits.selected?.name, "Gym")
+        XCTAssertNotNil(habits.selected?.archivedAt)
 
         assertSaved(try habits.create(name: "Reading"))
         XCTAssertEqual(habits.selected?.name, "Reading")
-        XCTAssertNil(FirstRun.shared.setupKind(unnamed: habits.needingName != nil, activeCount: Int32(habits.active.count)))
 
         // Restoring the old habit later leaves the screen on the one made since.
         assertSaved(try habits.restore(try habits.id("Gym")))
+        XCTAssertEqual(habits.selected?.name, "Reading")
+    }
+
+    func testRestoringTheOnlyHabitShowsItActive() throws {
+        let (habits, _) = try makeStores()
+        assertSaved(try habits.rename(try habits.id(nil), to: "Gym"))
+        XCTAssertEqual(try habits.archive(try habits.id("Gym")), .archived)
+        assertSaved(try habits.restore(try habits.id("Gym")))
+        XCTAssertEqual(habits.selected?.name, "Gym")
+        XCTAssertNil(habits.selected?.archivedAt)
+    }
+
+    /// Another device's archive of the habit running here, as sync applies it: the row alone changes.
+    func testAHabitArchivedElsewhereWhileRunningStaysShownUntilCheckOut() throws {
+        let stores = try RecordStores.inMemory(now: Date.init)
+        let habits = HabitStore(stores: stores)
+        try habits.reload()
+        assertSaved(try habits.rename(try habits.id(nil), to: "Gym"))
+        assertSaved(try habits.create(name: "Reading"))
+        let gym = try habits.id("Gym")
+        let sessions = SessionStore(stores: stores, habitId: gym)
+        XCTAssertEqual(try sessions.checkIn(), .opened)
+        try stores.database.write { db in
+            let row = try XCTUnwrap(try Habits.byId(db, gym))
+            try row.with(archived: true, updatedAt: Clock.nowMs(Date()) + 1).put(db)
+        }
+        try habits.reload()
+        XCTAssertEqual(habits.selected?.id, gym)
+        XCTAssertEqual(habits.running?.id, gym)
+
+        try sessions.checkOut()
+        try habits.reload()
+        XCTAssertNil(habits.running)
         XCTAssertEqual(habits.selected?.name, "Reading")
     }
 

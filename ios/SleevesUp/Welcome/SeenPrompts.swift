@@ -4,7 +4,7 @@ import Observation
 /// The one-time prompts already shown: the welcome tour, the launch-time notification ask and the
 /// widget page. None is a fact about the record. They live in the `onboarding` file, excluded from
 /// backup, since a restore carries no permission grants: a restored "asked" would leave every
-/// notification silent. Flags an earlier build kept in `UserDefaults` move there once.
+/// notification silent.
 @MainActor
 @Observable
 final class SeenPrompts {
@@ -21,14 +21,7 @@ final class SeenPrompts {
     private(set) var notificationsAsked: Bool
     private(set) var widgetPageSeen: Bool
 
-    init(
-        file: InstallFile = (try? .named(SeenPrompts.name)) ?? .inMemory(), legacy: UserDefaults = .standard
-    ) {
-        for key in [Self.welcomeSeenKey, Self.notificationsAskedKey, Self.widgetPageSeenKey]
-        where legacy.object(forKey: key) != nil {
-            file.set(legacy.bool(forKey: key), for: key)
-            legacy.removeObject(forKey: key)
-        }
+    init(file: InstallFile = (try? .named(SeenPrompts.name)) ?? .inMemory()) {
         self.file = file
         welcomeSeen = file.bool(Self.welcomeSeenKey)
         notificationsAsked = file.bool(Self.notificationsAskedKey)

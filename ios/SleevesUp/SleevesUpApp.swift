@@ -19,9 +19,6 @@ struct SleevesUpApp: App {
     @State private var prompts = SeenPrompts()
     @State private var showWidgetPage = false
     @State private var openFailed = false
-    /// The archived list pushed over the setup page when no habit is active, and its notices.
-    @State private var showingArchived = false
-    @State private var archivedNotice: String?
     /// Paid sync; nil only when it could not be opened (`AppSync.open`).
     @State private var sync: AppSync?
 
@@ -49,22 +46,6 @@ struct SleevesUpApp: App {
                                     habits.needingNameIsFresh ? { Task { await sync.model.startJoin() } } : nil
                                 }
                             )
-                        } else if step == .nameHabit {
-                            // Starting over with no habit active: the archived list is pushed over the
-                            // page, and restoring a habit leaves the step, opening the app on Check-In
-                            // with that habit (the selection's, by `HabitWrites.takesSelection`).
-                            NavigationStack {
-                                NameHabitView(
-                                    habits: habits, habit: nil,
-                                    onRestore: habits.archived.isEmpty ? nil : { showingArchived = true }
-                                )
-                                .toolbar(.hidden, for: .navigationBar)
-                                .navigationDestination(isPresented: $showingArchived) {
-                                    ArchivedHabitsView(habits: habits, notice: $archivedNotice) { tab = .checkIn }
-                                        .environment(settings)
-                                }
-                            }
-                            .onDisappear { showingArchived = false }
                         } else {
                             TabView(selection: $tab) {
                                 CheckInView(
@@ -108,8 +89,8 @@ struct SleevesUpApp: App {
                             .onChange(of: habits.active.map(\.name)) { try? store.refresh() }
                         }
                     }
-                    // On the group rather than the tab view, so an archive that empties the habits, or a
-                    // habit made on the setup page, still replans and redraws while no tab is drawn.
+                    // On the group rather than the tab view, so a habit named on the naming page still
+                    // replans and redraws while no tab is drawn.
                     // Whatever the plan reads: the open session, today's sessions, the habits.
                     .onChange(of: PlanInputs(store, habits, settings)) { replanReminders() }
                     // The widget reads the habits' names and the open session.
@@ -122,6 +103,11 @@ struct SleevesUpApp: App {
                             try? history.show(habitId: id)
                             try? reports.show(habitId: id)
                         }
+                    }
+                    // An archive or a restore of the habit shown moves where its counting ends.
+                    .onChange(of: habits.selected?.archivedAt) {
+                        try? history.reload()
+                        try? reports.reload()
                     }
                 } else if openFailed {
                     Text("Sleeves Up couldn't open its record.").padding(Spacing.l)
@@ -163,13 +149,12 @@ struct SleevesUpApp: App {
     }
 
     /// Which first-run step is owed, by the shared `FirstRun`: the tour, an account join begun from
-    /// the naming step, the habit setup step (a habit to name, or none active), then the launch-time
-    /// notification ask over the app.
+    /// the naming step, the naming step for a habit with no name, then the launch-time notification
+    /// ask over the app.
     private func firstRunStep(_ habits: HabitStore) -> FirstRun.Step {
-        let setup = FirstRun.shared.setupKind(unnamed: habits.needingName != nil, activeCount: Int32(habits.active.count))
-        return FirstRun.shared.step(
+        FirstRun.shared.step(
             seenWelcome: prompts.welcomeSeen,
-            habitOwed: KotlinBoolean(bool: setup != nil),
+            habitOwed: KotlinBoolean(bool: habits.needingName != nil),
             askedNotifications: prompts.notificationsAsked,
             joiningAccount: KotlinBoolean(bool: sync?.model.joining ?? false)
         )

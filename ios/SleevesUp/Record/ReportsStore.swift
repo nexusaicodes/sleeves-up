@@ -97,8 +97,9 @@ final class ReportsStore {
     }
 
     private func read() throws {
-        let today = Clock.localDate(now(), in: zone())
-        let (start, window) = try resolveWindow(today: today)
+        let now = self.now()
+        let today = Clock.localDate(now, in: zone())
+        let (start, window) = try resolveWindow(now: now)
 
         var figures: ReportFigures?
         if let window {
@@ -134,8 +135,7 @@ final class ReportsStore {
         habitName: String?,
         into folder: URL = FileManager.default.temporaryDirectory.appendingPathComponent("exports")
     ) throws -> Export {
-        let today = Clock.localDate(now(), in: zone())
-        guard case let (_, window?) = try resolveWindow(today: today) else { return .nothing }
+        guard case let (_, window?) = try resolveWindow(now: now()) else { return .nothing }
         let startKey = window.start.description()
         let endKey = window.end.description()
         let days = try database.read { [habitId] db in
@@ -159,21 +159,18 @@ final class ReportsStore {
         return .file(file)
     }
 
-    /// The habit's first session day and the window the scope resolves to on `today`: shading ends
-    /// at `ConsistencyStats.countedThrough`, so the window ends at yesterday until today is checked
-    /// out of.
-    private func resolveWindow(today: Kotlinx_datetimeLocalDate) throws
+    /// The habit's first session day and the window the scope resolves to at `now`: shading ends
+    /// at `DailyAggregates.countedThrough`, so the window ends at yesterday until today is checked
+    /// out of, and an archived habit's at its archive.
+    private func resolveWindow(now: Date) throws
         -> (Kotlinx_datetimeLocalDate?, ReportWindow?) {
-        let (startKey, todayDays) = try database.read { [habitId] db in
+        let (startKey, countedThrough) = try database.read { [habitId] db in
             (
                 try Sessions.trackingStart(db, habitId: habitId),
-                try DailyAggregates.fetch(db, habitId: habitId, from: today, through: today)
+                try DailyAggregates.countedThrough(db, habitId: habitId, now: now, zone: zone())
             )
         }
         let start = startKey.flatMap(Clock.localDate(key:))
-        let countedThrough = ConsistencyStats.shared.countedThrough(
-            summaries: DailyAggregates.byDateKey(todayDays), today: today
-        )
         return (start, ReportScopeKt.resolve(scope, trackingStart: start, countedThrough: countedThrough))
     }
 }

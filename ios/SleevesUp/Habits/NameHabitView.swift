@@ -1,24 +1,19 @@
 import Shared
 import SwiftUI
 
-/// The first-run habit setup step. With a `habit`, the seed created unnamed, this asks for its name,
-/// and the time its reminder comes around, before anything else is shown. With none, every habit has
-/// been archived (`FirstRun.Setup.startOver`): under the same heading the line asks for a new habit,
-/// and the page creates one. A time another active habit holds is refused, as in the editor; the
-/// snooze length stays the default, set later in the editor. Above Continue sits at most one other
-/// way in, a ghost with its label underlined (`link`): with `onSignIn` (a fresh install, in a build
-/// with sync), signing in, which brings an account's habits (`JoinAccountView`); with `onRestore`,
-/// the archived list, where restoring a habit opens the app. It steps aside while the keyboard is
-/// up, so it never rises into the fields.
+/// The first-run naming step. `habit`, the seed created unnamed, is asked its name, and the time its
+/// reminder comes around, before anything else is shown. A time another active habit holds is
+/// refused, as in the editor; the snooze length stays the default, set later in the editor. Above
+/// Continue sits at most one other way in, a ghost with its label underlined (`link`): with
+/// `onSignIn` (a fresh install, in a build with sync), signing in, which brings an account's habits
+/// (`JoinAccountView`). It steps aside while the keyboard is up, so it never rises into the fields.
 struct NameHabitView: View {
 
     let habits: HabitStore
-    /// The unnamed habit to name; nil when starting over with none active.
-    let habit: HabitRow?
+    /// The unnamed habit to name.
+    let habit: HabitRow
     /// Starts first run's sign-in; nil when it is not offered.
     var onSignIn: (() -> Void)?
-    /// Opens the archived list; nil when it is not offered.
-    var onRestore: (() -> Void)?
 
     @State private var name = ""
     @State private var reminderMinute = Int(NudgeSchedule.shared.DEFAULT_MINUTE)
@@ -38,7 +33,7 @@ struct NameHabitView: View {
 
     /// Another active habit already holding the chosen time, reminders-off ones included.
     private var minuteProblem: String? {
-        ReminderText.taken(minute: reminderMinute, habits: habits, excluding: habit?.id)
+        ReminderText.taken(minute: reminderMinute, habits: habits, excluding: habit.id)
     }
 
     /// Android's `NameHabitScreen` in the full-screen message's rhythm: the cycling habit example's
@@ -62,9 +57,7 @@ struct NameHabitView: View {
                         .foregroundStyle(Palette.ink)
                         .multilineTextAlignment(.center)
                         .padding(.top, Spacing.xl)
-                    Text(habit == nil
-                        ? String(app: "Set up a new habit that you want to build.")
-                        : String(app: "Set up a habit that you want to build."))
+                    Text(String(app: "Set up a habit that you want to build."))
                         .font(AppFont.bodyMedium)
                         .foregroundStyle(Palette.inkMuted)
                         .multilineTextAlignment(.center)
@@ -73,7 +66,7 @@ struct NameHabitView: View {
                         HabitNameField(
                             name: $name, saveAttempted: $saveAttempted, refused: $refused, titled: true
                         ) { typed in
-                            HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: habit?.id)
+                            HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: habit.id)
                         }
                         ReminderFields(
                             on: .constant(true), minute: $reminderMinute, snoozeMinutes: .constant(0),
@@ -93,8 +86,8 @@ struct NameHabitView: View {
         // anchor measures the same height whichever form the page takes; the content keeps clear of
         // it. It fades out while the keyboard is up, which carries the overlay up into the fields.
         .overlay(alignment: .bottom) {
-            if (onSignIn != nil || onRestore != nil) && !keyboardUp {
-                otherWayIn
+            if let onSignIn, !keyboardUp {
+                Button(String(app: "Sign in to sync"), action: onSignIn).buttonStyle(.link)
                     .padding(.bottom, Spacing.xl)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                         if height > 0 { otherWayInHeight = height }
@@ -126,26 +119,12 @@ struct NameHabitView: View {
         }
     }
 
-    /// Signing in or restoring, the same underlined ghost; nothing for a page that offers neither.
-    @ViewBuilder private var otherWayIn: some View {
-        if let onSignIn {
-            Button(String(app: "Sign in to sync"), action: onSignIn).buttonStyle(.link)
-        } else if let onRestore {
-            Button(String(app: "Restore habit"), action: onRestore).buttonStyle(.link)
-        }
-    }
-
     private func save() {
         saveAttempted = true
-        let typed = HabitRules.shared.nameProblem(name: name, activeHabits: habits.active, forId: habit?.id)
+        let typed = HabitRules.shared.nameProblem(name: name, activeHabits: habits.active, forId: habit.id)
         guard refused == nil, typed == nil, minuteProblem == nil else { return }
         do {
-            let edit = if let habit {
-                try habits.name(habit.id, name, minute: reminderMinute)
-            } else {
-                try habits.create(name: name, minute: reminderMinute)
-            }
-            switch edit {
+            switch try habits.name(habit.id, name, minute: reminderMinute) {
             case .saved: failure = nil
             case let .rejected(problem): refused = problem
             case let .timeTaken(holder): failure = ReminderText.taken(by: holder)
