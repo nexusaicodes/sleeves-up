@@ -3,7 +3,7 @@ name: Dependency submission
 # Submits the shipped Gradle classpath so Dependabot can alert on it; GitHub cannot read Gradle scripts.
 on:
   push:
-    branches: [ main, 'v[0-9]*' ]
+    branches: [ main, develop ]
   workflow_dispatch:
 
 concurrency:

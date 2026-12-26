@@ -1,0 +1,29 @@
+name: Branch rules
+
+# What a ruleset cannot say: which branches may merge where (docs/build-and-ci.md, Versioning and
+# branches). `edited` covers a PR whose base is changed.
+on:
+  pull_request:
+    branches: [ main, develop ]
+    types: [ opened, synchronize, reopened, edited ]
+
+permissions: {}
+
+jobs:
+  branch-rules:
+    name: Branch rules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the branch may merge here
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          case "$BASE" in
+            main) allowed='^(develop|hotfix/.+)$' ;;
+            *) allowed='^(main|(feat|fix|refactor|perf|docs|test|chore)/.+)$' ;;
+          esac
+          if ! grep -qE "$allowed" <<< "$HEAD"; then
+            echo "::error::'$HEAD' may not merge into '$BASE', which takes $allowed"
+            exit 1
+          fi

@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [ main, 'v[0-9]*' ]
+    branches: [ main, develop ]
+  # feat/** is a large feature's own branch, which its parts merge into.
   pull_request:
-    branches: [ main, 'v[0-9]*' ]
+    branches: [ main, develop, 'feat/**' ]
 
 # One in-flight run per ref; newer pushes cancel older runs.
 concurrency:

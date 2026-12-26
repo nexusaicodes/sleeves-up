@@ -79,7 +79,7 @@ module holding the pure Kotlin both apps use, and `ios/` is the SwiftUI iPhone a
 ./gradlew :app:lintDebug              # Android lint
 ```
 
-CI runs all of these on push and PR to `main` and to every version branch, cheapest first. A second workflow submits the
+CI runs all of these on push and PR to `main` and `develop`, cheapest first. A second workflow submits the
 release dependency graph, so Dependabot can raise alerts for Gradle libraries. To report a security problem, see
 [SECURITY.md](SECURITY.md). To run `staticAnalysis` before each
 commit (once per clone):
