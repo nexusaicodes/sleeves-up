@@ -22,6 +22,7 @@ Gradle needs a **JetBrains JDK 21** daemon (Android Studio's bundled one). Versi
 
 ```bash
 export JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+./gradlew check                  -Dorg.gradle.java.installations.paths="$JBR"  # Everything below that verifies, as CI does (needs SYNC_BASE_URL; add -x :shared:iosSimulatorArm64Test to skip the simulator)
 ./gradlew :app:testDebugUnitTest -Dorg.gradle.java.installations.paths="$JBR"  # JVM unit tests
 ./gradlew :shared:jvmTest        -Dorg.gradle.java.installations.paths="$JBR"  # shared module's tests, JVM
 ./gradlew :shared:linkDebugTestIosSimulatorArm64 -Dorg.gradle.java.installations.paths="$JBR"  # shared tests, built for iOS
@@ -48,13 +49,13 @@ Single test class: `./gradlew :app:testDebugUnitTest --tests "com.checkin.app.da
 
 ## Workflow
 
-- **IMPORTANT — every change ships through a version branch.** `main` holds only released code. The next release collects on a version branch (`v5.0`) cut from `main`. Each feature or fix is its own branch off it, and **every PR targets the version branch, never `main`**. If none is open, propose a version and **confirm before creating it**.
-- **Versioning.** `VERSION_CODE` in `gradle.properties` and `CURRENT_PROJECT_VERSION` in `ios/project.yml` are the build day as `YYYYMMDD` (`YYYYMMDDNN` for a same-day rebuild), strictly increasing per store. Tags are `vX.Y` (Android) and `ios/vA.B`, on `main` (the release merge; iOS may tag a later `main` commit). Never move or reuse a pushed tag. A tag marks a cut, not an upload; ask Play what is live.
+- **IMPORTANT — every change ships through `develop`.** `main` holds only what is released; `develop` collects the next release. Each change is its own branch off `develop`, named `feat/`, `fix/`, `refactor/`, `perf/`, `docs/`, `test/` or `chore/`, and **its PR targets `develop`, never `main`**, squash-merged. `develop` reaches `main` by a merge commit, never a squash. Only a `hotfix/` branch is cut from `main`; `main` is then merged back into `develop`.
+- **Versioning.** `VERSION_CODE` in `gradle.properties` and `CURRENT_PROJECT_VERSION` in `ios/project.yml` are the build day as `YYYYMMDD` (`YYYYMMDDNN` for a same-day rebuild), strictly increasing per store. A release is tagged `android/vX.Y` or `ios/vX.Y`, **once its store has it live**, on the `main` commit the live build came from. Never tag anything else, and never move or reuse a pushed tag.
 - **Static analysis**: ktlint plus detekt (`staticAnalysis`), with **no baseline**. Answer a finding with a fix, or with a site-level `@Suppress` that carries the reason. `ktlintFormat` is the arbiter of style. A guard that reconciles two sets (docs vs tree, licences vs classpath) fails in **both** directions, or says in its own text which one it leaves uncovered; plant the defect and watch it fail before trusting it.
-- **Pre-commit hook** (`git config core.hooksPath githooks`): runs `staticAnalysis` when a `.kt`/`.kts` file is staged, and refuses keystores and `local.properties`.
+- **Pre-commit hook** (`git config core.hooksPath githooks`): runs `staticAnalysis` when a `.kt`/`.kts` file is staged, and refuses keystores and `local.properties`. The pre-push hook refuses a tag that is misnamed or not on `main`.
 - **`verifyDocMap`** fails when a main-source `.kt` file is not named in **this file** (a `docs/` page does not count), when a backticked `….kt` path here or in `docs/` resolves to nothing, or when a source comment names a `Type.member` that no longer exists. A new file gets a line in Key Source Paths. It checks names, never values: grep the source for any version, count or SDK level a doc states.
 - **Platform API semantics come from the primary source.** Before building a rule on an API's value range, nullability or guarantee, read the platform's own source or javadoc (AOSP, since `developer.android.com` reference pages fetch empty), or probe the device with a local, never-committed log; recalled semantics have been wrong twice.
-- **CI** runs only what a change touches. The required check is **`Static analysis, tests, build & lint`** (Linux). Renaming that job blocks every merge. The macOS iOS job is advisory, so run the iOS unit tests on a Mac before merging a shared or iOS change. Rulesets, signing and action pinning: [`docs/build-and-ci.md`](docs/build-and-ci.md).
+- **CI** has one job per app, run only when a change reaches it: **Android** is `./gradlew check`, **iOS** the shared tests on a simulator and the app's own. No check is required to merge, so read the result before merging, and run `check` (and the iOS tests for a shared or iOS change) first. Rulesets, signing and action pinning: [`docs/build-and-ci.md`](docs/build-and-ci.md).
 
 ## Architecture
 

@@ -1,13 +1,13 @@
-name: Dependency submission
+name: Dependency graph
 
 # Submits the shipped Gradle classpath so Dependabot can alert on it; GitHub cannot read Gradle scripts.
 on:
   push:
-    branches: [ main, 'v[0-9]*' ]
+    branches: [ main, develop ]
   workflow_dispatch:
 
 concurrency:
-  group: dependency-submission-${{ github.ref }}
+  group: dependencies-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -17,6 +17,7 @@ jobs:
   submit:
     name: Submit Gradle dependencies
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       # Required by the Dependency Submission API.
       contents: write
@@ -25,11 +26,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up JetBrains Runtime 21
-        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
-        with:
-          distribution: jetbrains
-          java-version: '21'
+      - uses: ./.github/actions/setup-build
 
       - name: Install the compileSdk platform
         run: >-

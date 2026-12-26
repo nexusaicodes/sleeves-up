@@ -46,8 +46,8 @@ FriBiDi (`brew install fribidi`); without it the Arabic commands stop with a mes
 - Claims to re-verify each release: the free app makes no network call (`verifyMergedManifest`,
   `docs/sync-api.md`); sync is end-to-end encrypted with the key only on devices; no image is
   captured. "No internet permission" is false since sync.
-- What's new is per build: replace it wholesale, written against what the store has live (ask the
-  console, not the tags).
+- What's new is per build: replace it wholesale, written against what the store has live (the
+  console, or the app's last `android/` or `ios/` tag).
 - Arabic: MSA in the app's words. الحضور for showing up (Check In = تسجيل الحضور), عادة never هدف,
   Latin digits, `Sleeves Up` stays Latin. Arabic copy is owner-reviewed; don't flag it.
 - Data collected (Play Data safety, App Privacy): email address and purchase history, for the sync
