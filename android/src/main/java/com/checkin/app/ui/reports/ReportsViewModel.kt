@@ -96,7 +96,7 @@ class ReportsViewModel(
         MutableStateFlow<ReportScope>(currentMonthScope(timeSource.today().toKotlinLocalDate()))
 
     // The habit the figures last described, so a switch can be told apart from the first emission.
-    private var shownHabitId: Long? = null
+    private var shownHabitId: String? = null
 
     // The habit on screen, deduped at source, so it emits on a switch and on nothing else. A month
     // stepped to under one habit means nothing under the next — each habit's record has its own
@@ -155,7 +155,7 @@ class ReportsViewModel(
      * each day's *first* session, so a day worked in three blocks would contribute one start.
      */
     private fun windowStats(
-        habitId: Long,
+        habitId: String,
         activeScope: ReportScope,
         trackingStart: LocalDate?,
         window: ReportWindow,

@@ -45,8 +45,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let routed = NotificationResponseRoute.route(
             category: content.categoryIdentifier,
             action: response.actionIdentifier,
-            habitUuid: content.userInfo[NotificationKinds.habitUuidKey] as? String,
-            dateKey: content.userInfo[NotificationKinds.dateKeyKey] as? String
+            habitId: content.userInfo[NotificationKinds.habitIdKey] as? String,
+            day: content.userInfo[NotificationKinds.dateKeyKey] as? String,
+            step: content.userInfo[NotificationKinds.stepKey] as? Int
         )
         guard let routed else { return }
         await act(on: routed)
@@ -57,16 +58,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         switch routed {
         case .checkOut:
             taps.receive(.checkOut)
-        case let .habit(uuid, dateKey, .open):
-            taps.receive(.checkIn(habitUuid: uuid))
-            if let dateKey { HabitReminderResponses.record(.snooze, habitUuid: uuid, ringDateKey: dateKey) }
-        case let .habit(uuid, dateKey?, .snooze):
-            HabitReminderResponses.record(.snooze, habitUuid: uuid, ringDateKey: dateKey)
-        case let .habit(uuid, dateKey?, .skip):
-            HabitReminderResponses.record(.skip, habitUuid: uuid, ringDateKey: dateKey)
-        case .habit(_, nil, _):
-            // `route` gives a Snooze or Skip today only with a day; nothing to record without one.
-            break
+        case let .habit(id, day, step, .open):
+            taps.receive(.checkIn(habitId: id))
+            HabitReminderResponses.record(.tapped, habitId: id, ringDay: day, step: step)
+        case let .habit(id, day, step, .snooze):
+            HabitReminderResponses.record(.snoozed, habitId: id, ringDay: day, step: step)
+        case let .habit(id, day, step, .skip):
+            HabitReminderResponses.record(.skipped, habitId: id, ringDay: day, step: step)
         }
     }
 

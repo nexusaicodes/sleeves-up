@@ -3,26 +3,26 @@ package com.checkin.app.notify.nudge
 import androidx.core.app.NotificationCompat
 import com.checkin.app.R
 import com.checkin.app.data.local.Habit
-import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitEdit
-import com.checkin.app.data.repository.HabitRepository
 import com.checkin.app.notify.LaunchExtras
 import com.checkin.app.notify.NotificationAction
 import com.checkin.app.notify.StringResolver
 import com.checkin.app.notify.notificationIdFor
 import com.checkin.app.notify.nudge.NudgeVoice.Voice
-import com.checkin.app.notify.nudge.ledger.NudgeResponding
-import com.checkin.app.notify.nudge.ledger.NudgeSendLog
-import com.checkin.app.notify.nudge.ledger.NudgeSending
-import com.checkin.app.testing.FakeAppStateDao
+import com.checkin.app.record.NudgeEventKind
 import com.checkin.app.testing.FakeCheckInSessionDao
 import com.checkin.app.testing.FakeHabitChannels
 import com.checkin.app.testing.FakeHabitDao
 import com.checkin.app.testing.FakeNotifier
 import com.checkin.app.testing.FakeNudgeAlarms
-import com.checkin.app.testing.FakeNudgeSendLog
-import com.checkin.app.testing.FakeReminderSettings
+import com.checkin.app.testing.FakeNudgeLog
+import com.checkin.app.testing.FakeNudgeLog.Answer
+import com.checkin.app.testing.FakeNudgeLog.Ring
 import com.checkin.app.testing.FakeTimeSource
+import com.checkin.app.testing.SEED_HABIT_ID
+import com.checkin.app.testing.testCheckInRepository
+import com.checkin.app.testing.testHabitRepository
+import com.checkin.app.testing.testSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -48,7 +48,6 @@ class NudgeDispatcherTest {
     // The seed habit's chosen hour, local, on a day it has no session. Deliberately not the default,
     // so a dispatcher that ignored the stored time would fail here rather than pass by coincidence.
     private val chosenHour = 8
-    private val reminderSettings = FakeReminderSettings(FakeHabitDao.SEED_UUID to chosenHour * 60)
     private val today = LocalDate.of(2026, 6, 15)
     private val todayKey = today.toString()
     private val triggerHour = at(chosenHour)
@@ -58,28 +57,30 @@ class NudgeDispatcherTest {
 
     private val time = FakeTimeSource(triggerHour, today)
     private val notifier = FakeNotifier()
-    private val log = FakeNudgeSendLog()
+    private val log = FakeNudgeLog()
     private val dao = FakeCheckInSessionDao()
-    private val habitDao = FakeHabitDao()
-    private val habits = HabitRepository(habitDao, FakeAppStateDao(), dao, time) { "uuid-${habitDao.habits.size}" }
+    private val habitDao = FakeHabitDao().apply { edit(SEED_HABIT_ID) { it.copy(reminderMinute = chosenHour * 60) } }
+    private val reminderSettings = Reminders(habitDao)
+    private val habits =
+        testHabitRepository(habitDao, dao, time, settings = testSettings()) { "uuid-${habitDao.habits.size}" }
     private val alarms = FakeNudgeAlarms()
     private val channels = FakeHabitChannels()
 
-    private val seed: Habit get() = habitDao.habits.first { it.id == Habit.SEED_ID }
-    private val seedReminderId get() = Nudge.NOT_CHECKED_IN.notificationIdFor(Habit.SEED_ID)
+    private val seed: Habit get() = habitDao.habits.first { it.id == SEED_HABIT_ID }
+    private val seedReminderId get() = Nudge.NOT_CHECKED_IN.notificationIdFor(SEED_HABIT_ID)
 
     private fun dispatcher(
         clock: FakeTimeSource = time,
-        sendLog: () -> NudgeSendLog = { log },
+        nudgeLog: () -> NudgeLog = { log },
         strings: StringResolver = StringResolver { "copy-$it" },
     ): NudgeDispatcher = NudgeDispatcher(
         strings = strings,
-        repository = CheckInRepository(dao, clock),
+        repository = testCheckInRepository(dao, clock),
         habits = habits,
         notifier = notifier,
-        sendLog = sendLog,
+        log = nudgeLog,
         timeSource = clock,
-        reminderSettings = reminderSettings,
+        earliestMinute = reminderSettings::earliest,
         alarms = alarms,
         channels = channels,
     )
@@ -93,28 +94,28 @@ class NudgeDispatcherTest {
 
     private suspend fun shownCount() = log.attemptsSince(0L).count { it.posted }
 
-    private fun NudgeSending.withoutWording() = copy(titleKey = null, bodyKey = null)
+    private fun Ring.withoutWording() = copy(titleKey = null, bodyKey = null)
 
     private fun pool(voice: Voice) = NudgeCatalog.copyFor(Nudge.NOT_CHECKED_IN, voice)
 
     private suspend fun newHabit(name: String, hour: Int, minuteOfHour: Int = 0): Habit {
         val habit = (habits.create(name) as HabitEdit.Saved).habit
-        reminderSettings.setReminderMinute(habit.uuid, hour * 60 + minuteOfHour)
+        reminderSettings.setReminderMinute(habit.id, hour * 60 + minuteOfHour)
         return habit
     }
 
     /** A posted ring of [habit]'s at [atMs], carrying wording keys as a real ring does. */
     private suspend fun rang(habit: Habit, atMs: Long, posted: Boolean = true) =
-        log.record(habit.uuid, Nudge.NOT_CHECKED_IN, atMs, posted, "steady.t1", "steady.b1")
+        log.record(habit.id, atMs, posted, "steady.t1", "steady.b1")
 
     @Test
     fun `an eligible nudge is posted and logged against its habit`() = runTest {
         val reminded = dispatcher().runOnce()
 
-        assertEquals(listOf(Habit.SEED_ID), reminded.map { it.id })
+        assertEquals(listOf(SEED_HABIT_ID), reminded.map { it.id })
         assertEquals(1, notifier.shown.size)
         assertEquals(
-            NudgeSending(seed.uuid, Nudge.NOT_CHECKED_IN.name, triggerHour, posted = true),
+            Ring(seed.id, triggerHour, posted = true),
             log.sends.single().withoutWording(),
         )
     }
@@ -132,7 +133,7 @@ class NudgeDispatcherTest {
         assertTrue(reminded.isEmpty())
         assertEquals(0, shownCount())
         assertEquals(
-            NudgeSending(seed.uuid, Nudge.NOT_CHECKED_IN.name, triggerHour, posted = false),
+            Ring(seed.id, triggerHour, posted = false),
             log.sends.single().withoutWording(),
         )
     }
@@ -177,7 +178,7 @@ class NudgeDispatcherTest {
     @Test
     fun `a session for one habit does not suppress another's nudge`() = runTest {
         val gym = newHabit("Gym", chosenHour)
-        dao.seedCompleted(todayKey, startedAt = triggerHour - minute, durationMs = 30_000L, habitId = Habit.SEED_ID)
+        dao.seedCompleted(todayKey, startedAt = triggerHour - minute, durationMs = 30_000L, habitId = SEED_HABIT_ID)
 
         assertEquals(listOf(gym.id), dispatcher().runOnce().map { it.id })
     }
@@ -191,7 +192,7 @@ class NudgeDispatcherTest {
         assertEquals(seedReminderId, spec.id)
         assertEquals(seed.channelId, spec.channelId)
         assertEquals(LaunchExtras.NUDGE_TAP, spec.launchExtra)
-        assertEquals(seed.uuid, spec.launchHabitUuid)
+        assertEquals(seed.id, spec.launchHabitUuid)
     }
 
     /**
@@ -233,11 +234,11 @@ class NudgeDispatcherTest {
     @Test
     fun `an ignored ladder backs off`() = runTest {
         dispatcher().runOnce()
-        assertEquals(listOf(Habit.SEED_ID), dispatcherAt(chosenHour, 10).runOnce().map { it.id })
+        assertEquals(listOf(SEED_HABIT_ID), dispatcherAt(chosenHour, 10).runOnce().map { it.id })
 
         assertEquals(at(chosenHour, 30), alarms.armed.last())
         assertTrue(dispatcherAt(chosenHour, 20).runOnce().isEmpty())
-        assertEquals(listOf(Habit.SEED_ID), dispatcherAt(chosenHour, 30).runOnce().map { it.id })
+        assertEquals(listOf(SEED_HABIT_ID), dispatcherAt(chosenHour, 30).runOnce().map { it.id })
         assertEquals(at(chosenHour + 1, 10), alarms.armed.last())
         assertTrue(log.responses.isEmpty())
     }
@@ -304,11 +305,11 @@ class NudgeDispatcherTest {
     /** Wording is never worth the reminder: a history that cannot be read still yields a post. */
     @Test
     fun `an unreadable wording history still posts`() = runTest {
-        val blind = object : NudgeSendLog by log {
-            override suspend fun shownSince(habitUuid: String, since: Long) = error("disk read")
+        val blind = object : NudgeLog by log {
+            override suspend fun shownSince(habitId: String, sinceMs: Long) = error("disk read")
         }
 
-        assertEquals(listOf(Habit.SEED_ID), dispatcher(sendLog = { blind }).runOnce().map { it.id })
+        assertEquals(listOf(SEED_HABIT_ID), dispatcher(nudgeLog = { blind }).runOnce().map { it.id })
         assertTrue(log.sends.single().bodyKey!!.startsWith("not_started."))
     }
 
@@ -318,8 +319,7 @@ class NudgeDispatcherTest {
         val bodies = pool(Voice.NOT_STARTED).bodies
         bodies.dropLast(1).forEachIndexed { i, body ->
             log.record(
-                seed.uuid,
-                Nudge.NOT_CHECKED_IN,
+                seed.id,
                 at(chosenHour, date = today.minusDays(20L - i)),
                 true,
                 null,
@@ -327,8 +327,7 @@ class NudgeDispatcherTest {
             )
         }
         log.record(
-            seed.uuid,
-            Nudge.NOT_CHECKED_IN,
+            seed.id,
             at(chosenHour, date = today.minusDays(1)),
             false,
             null,
@@ -343,15 +342,22 @@ class NudgeDispatcherTest {
     /** A habit still owed a name — an updated install not yet opened — is reminded as before the update. */
     @Test
     fun `an unnamed habit gets the unnamed title`() = runTest {
-        val unnamed = FakeHabitDao(seedName = null)
+        val unnamed = FakeHabitDao(seedName = null).apply {
+            edit(SEED_HABIT_ID) {
+                it.copy(
+                    reminderMinute =
+                    chosenHour * 60,
+                )
+            }
+        }
         val dispatcher = NudgeDispatcher(
             strings = StringResolver { "copy-$it" },
-            repository = CheckInRepository(dao, time),
-            habits = HabitRepository(unnamed, FakeAppStateDao(), dao, time),
+            repository = testCheckInRepository(dao, time),
+            habits = testHabitRepository(unnamed, dao, time, settings = testSettings()),
             notifier = notifier,
-            sendLog = { log },
+            log = { log },
             timeSource = time,
-            reminderSettings = reminderSettings,
+            earliestMinute = reminderSettings::earliest,
             alarms = alarms,
             channels = channels,
         )
@@ -365,16 +371,16 @@ class NudgeDispatcherTest {
     /** Retiring clears a stale reminder; only that habit's, since another habit's is still true. */
     @Test
     fun `retire cancels only the habit's reminder id`() = runTest {
-        dispatcher().retire(2L)
+        dispatcher().retire("habit-2")
 
-        assertEquals(Nudge.entries.map { it.notificationIdFor(2L) }, notifier.cancelled)
+        assertEquals(Nudge.entries.map { it.notificationIdFor("habit-2") }, notifier.cancelled)
         assertTrue(seedReminderId !in notifier.cancelled)
     }
 
     /** The reminder time is read at every pass, so a change takes effect without rebuilding anything. */
     @Test
     fun `the facts follow the stored hour`() = runTest {
-        reminderSettings.setReminderMinute(seed.uuid, (chosenHour + 1) * 60)
+        reminderSettings.setReminderMinute(seed.id, (chosenHour + 1) * 60)
 
         assertTrue(dispatcher().runOnce().isEmpty())
     }
@@ -384,7 +390,7 @@ class NudgeDispatcherTest {
     fun `an archived habit is never reminded`() = runTest {
         val gym = newHabit("Gym", chosenHour)
         habits.archive(gym.id)
-        dao.seedOpen(todayKey, startedAt = triggerHour, habitId = Habit.SEED_ID)
+        dao.seedOpen(todayKey, startedAt = triggerHour, habitId = SEED_HABIT_ID)
 
         assertTrue(dispatcher().runOnce().isEmpty())
         assertTrue(log.sends.isEmpty())
@@ -441,10 +447,11 @@ class NudgeDispatcherTest {
      */
     @Test
     fun `a pass that throws arms one snooze length later`() = runTest {
-        val throwing = object : NudgeSendLog by log {
-            override suspend fun record(
-                habitUuid: String,
-                nudge: Nudge,
+        val throwing = object : NudgeLog by log {
+            override suspend fun ring(
+                habitId: String,
+                day: String,
+                step: Int,
                 atMillis: Long,
                 posted: Boolean,
                 titleKey: String?,
@@ -452,7 +459,7 @@ class NudgeDispatcherTest {
             ) = error("disk full")
         }
 
-        assertTrue(dispatcher(sendLog = { throwing }).runOnce().isEmpty())
+        assertTrue(dispatcher(nudgeLog = { throwing }).runOnce().isEmpty())
         assertEquals(listOf(triggerHour + snooze), alarms.armed)
     }
 
@@ -466,7 +473,7 @@ class NudgeDispatcherTest {
         val lastMillisecond = at(0, date = today.plusDays(1)) - 1
         val straddling = FakeTimeSource(lastMillisecond, today.plusDays(1))
         rang(seed, at(20))
-        log.recordResponse(seed.uuid, NudgeResponse.SKIP, at(20, 1))
+        log.recordResponse(seed.id, NudgeResponse.SKIP, at(20, 1))
         val gym = newHabit("Gym", chosenHour)
         dao.seedCompleted(todayKey, startedAt = at(21), durationMs = 10 * minute, habitId = gym.id)
 
@@ -486,17 +493,17 @@ class NudgeDispatcherTest {
     /** Reminders are chosen to the minute: a pass before it posts nothing, and the alarm is armed on it. */
     @Test
     fun `a reminder off the hour is due on its minute, not its hour`() = runTest {
-        reminderSettings.setReminderMinute(seed.uuid, chosenHour * 60 + 40)
+        reminderSettings.setReminderMinute(seed.id, chosenHour * 60 + 40)
 
         assertTrue(dispatcherAt(chosenHour, 39).runOnce().isEmpty())
         assertEquals(listOf(at(chosenHour, 40)), alarms.armed)
-        assertEquals(listOf(Habit.SEED_ID), dispatcherAt(chosenHour, 40).runOnce().map { it.id })
+        assertEquals(listOf(SEED_HABIT_ID), dispatcherAt(chosenHour, 40).runOnce().map { it.id })
     }
 
     /** Arming reads the stored time under the lock, so a new time is armed for, not the old one. */
     @Test
     fun `rearm arms for the time stored before it`() = runTest {
-        reminderSettings.setReminderMinute(seed.uuid, (chosenHour + 3) * 60)
+        reminderSettings.setReminderMinute(seed.id, (chosenHour + 3) * 60)
 
         dispatcherAt(chosenHour - 2).rearm()
 
@@ -510,7 +517,9 @@ class NudgeDispatcherTest {
     @Test
     fun `an unreadable ledger still arms the fallback`() = runTest {
         val broken =
-            dispatcher(clock = FakeTimeSource(at(chosenHour - 2), today), sendLog = { error("database will not open") })
+            dispatcher(clock = FakeTimeSource(at(chosenHour - 2), today), nudgeLog = {
+                error("database will not open")
+            })
 
         assertTrue(broken.runOnce().isEmpty())
         broken.rearm()
@@ -542,7 +551,7 @@ class NudgeDispatcherTest {
     fun `a pass at the next slot rings again in place with the same wording`() = runTest {
         dispatcher().runOnce()
 
-        assertEquals(listOf(Habit.SEED_ID), dispatcherAt(chosenHour, 10).runOnce().map { it.id })
+        assertEquals(listOf(SEED_HABIT_ID), dispatcherAt(chosenHour, 10).runOnce().map { it.id })
 
         val (first, again) = notifier.shown
         assertEquals(first.id, again.id)
@@ -564,23 +573,23 @@ class NudgeDispatcherTest {
     fun `a snooze moves the next ring to one interval after it`() = runTest {
         rang(seed, triggerHour)
 
-        dispatcherAt(chosenHour, 5).respond(seed.uuid, NudgeResponse.SNOOZE, todayKey)
+        dispatcherAt(chosenHour, 5).respond(seed.id, NudgeResponse.SNOOZE.eventKind, todayKey, null)
 
         assertEquals(listOf(at(chosenHour, 15)), alarms.armed)
         assertTrue(dispatcherAt(chosenHour, 10).runOnce().isEmpty())
-        assertEquals(listOf(Habit.SEED_ID), dispatcherAt(chosenHour, 15).runOnce().map { it.id })
+        assertEquals(listOf(SEED_HABIT_ID), dispatcherAt(chosenHour, 15).runOnce().map { it.id })
     }
 
     @Test
     fun `a skip silences the habit until tomorrow's band`() = runTest {
         rang(seed, triggerHour)
 
-        dispatcherAt(chosenHour, 5).respond(seed.uuid, NudgeResponse.SKIP, todayKey)
+        dispatcherAt(chosenHour, 5).respond(seed.id, NudgeResponse.SKIP.eventKind, todayKey, null)
 
         assertEquals(listOf(tomorrowsBand), alarms.armed)
         assertTrue(dispatcherAt(chosenHour + 3).runOnce().isEmpty())
         assertEquals(
-            listOf(NudgeResponding(seed.uuid, NudgeResponse.SKIP.key, at(chosenHour, 5))),
+            listOf(Answer(seed.id, NudgeResponse.SKIP.eventKind.key, at(chosenHour, 5))),
             log.responses,
         )
     }
@@ -592,7 +601,7 @@ class NudgeDispatcherTest {
      */
     @Test
     fun `a response stamped for an earlier day is dropped but clears its reminder`() = runTest {
-        dispatcher().respond(seed.uuid, NudgeResponse.SKIP, today.minusDays(1).toString())
+        dispatcher().respond(seed.id, NudgeResponse.SKIP.eventKind, today.minusDays(1).toString(), null)
 
         assertTrue(log.responses.isEmpty())
         assertEquals(listOf(seedReminderId), notifier.cancelled)
@@ -607,10 +616,10 @@ class NudgeDispatcherTest {
     fun `a response stamped for a later day counts as todays`() = runTest {
         rang(seed, triggerHour)
 
-        dispatcherAt(chosenHour, 5).respond(seed.uuid, NudgeResponse.SKIP, today.plusDays(1).toString())
+        dispatcherAt(chosenHour, 5).respond(seed.id, NudgeResponse.SKIP.eventKind, today.plusDays(1).toString(), null)
 
         assertEquals(
-            listOf(NudgeResponding(seed.uuid, NudgeResponse.SKIP.key, at(chosenHour, 5))),
+            listOf(Answer(seed.id, NudgeResponse.SKIP.eventKind.key, at(chosenHour, 5))),
             log.responses,
         )
         assertEquals(listOf(tomorrowsBand), alarms.armed)
@@ -636,14 +645,20 @@ class NudgeDispatcherTest {
     @Test
     fun `a response cancels the notification only after it is recorded`() = runTest {
         val cancelledAtRecord = mutableListOf<List<Int>>()
-        val watching = object : NudgeSendLog by log {
-            override suspend fun recordResponse(habitUuid: String, response: NudgeResponse, atMillis: Long) {
+        val watching = object : NudgeLog by log {
+            override suspend fun answer(
+                habitId: String,
+                day: String,
+                step: Int?,
+                kind: NudgeEventKind,
+                atMillis: Long,
+            ) {
                 cancelledAtRecord += notifier.cancelled.toList()
-                log.recordResponse(habitUuid, response, atMillis)
+                log.answer(habitId, day, step, kind, atMillis)
             }
         }
 
-        dispatcher(sendLog = { watching }).respond(seed.uuid, NudgeResponse.SNOOZE, todayKey)
+        dispatcher(nudgeLog = { watching }).respond(seed.id, NudgeResponse.SNOOZE.eventKind, todayKey, null)
 
         assertEquals(listOf(emptyList<Int>()), cancelledAtRecord)
         assertEquals(listOf(seedReminderId), notifier.cancelled)
@@ -654,7 +669,7 @@ class NudgeDispatcherTest {
         val gym = newHabit("Gym", chosenHour)
         habits.archive(gym.id)
 
-        dispatcher().respond(gym.uuid, NudgeResponse.SNOOZE, todayKey)
+        dispatcher().respond(gym.id, NudgeResponse.SNOOZE.eventKind, todayKey, null)
 
         assertTrue(log.responses.isEmpty())
         assertTrue(notifier.cancelled.isEmpty())
@@ -665,9 +680,9 @@ class NudgeDispatcherTest {
     fun `tapped records a snooze retires and rearms`() = runTest {
         rang(seed, triggerHour)
 
-        dispatcherAt(chosenHour, 5).respond(seed.uuid, NudgeResponse.SNOOZE, null)
+        dispatcherAt(chosenHour, 5).respond(seed.id, NudgeResponse.SNOOZE.eventKind, null, null)
 
-        assertEquals(listOf(NudgeResponding(seed.uuid, NudgeResponse.SNOOZE.key, at(chosenHour, 5))), log.responses)
+        assertEquals(listOf(Answer(seed.id, NudgeResponse.SNOOZE.eventKind.key, at(chosenHour, 5))), log.responses)
         assertEquals(listOf(seedReminderId), notifier.cancelled)
         assertEquals(listOf(at(chosenHour, 15)), alarms.armed)
     }
@@ -678,7 +693,7 @@ class NudgeDispatcherTest {
         val gym = newHabit("Gym", chosenHour - 1)
         dao.seedOpen(todayKey, startedAt = triggerHour - 30 * minute, habitId = gym.id)
 
-        assertEquals(listOf(Habit.SEED_ID), dispatcher().runOnce().map { it.id })
+        assertEquals(listOf(SEED_HABIT_ID), dispatcher().runOnce().map { it.id })
     }
 
     @Test
@@ -701,7 +716,7 @@ class NudgeDispatcherTest {
         dispatcherAt(chosenHour, 25).rearm()
 
         assertEquals(listOf(at(chosenHour, 30)), alarms.armed)
-        assertEquals(listOf(Habit.SEED_ID), dispatcherAt(chosenHour, 30).runOnce().map { it.id })
+        assertEquals(listOf(SEED_HABIT_ID), dispatcherAt(chosenHour, 30).runOnce().map { it.id })
     }
 
     /** A session left open from an earlier day is a lost day-boundary close, so it holds nothing today. */
@@ -711,7 +726,7 @@ class NudgeDispatcherTest {
         rang(seed, triggerHour)
         dao.seedOpen(today.minusDays(1).toString(), startedAt = triggerHour - 20 * 60 * minute, habitId = gym.id)
 
-        assertTrue(Habit.SEED_ID in dispatcherAt(chosenHour, 10).runOnce().map { it.id })
+        assertTrue(SEED_HABIT_ID in dispatcherAt(chosenHour, 10).runOnce().map { it.id })
     }
 
     @Test
@@ -731,37 +746,46 @@ class NudgeDispatcherTest {
     fun `two habits due at the same minute both ring in one pass`() = runTest {
         val gym = newHabit("Gym", chosenHour)
 
-        assertEquals(listOf(Habit.SEED_ID, gym.id), dispatcher().runOnce().map { it.id })
+        assertEquals(listOf(SEED_HABIT_ID, gym.id), dispatcher().runOnce().map { it.id })
     }
 
     /** One habit's failure costs only its own ring, or a habit that keeps failing starves the rest. */
     @Test
     fun `a habit whose ring fails does not hold back the habits after it`() = runTest {
         val gym = newHabit("Gym", chosenHour)
-        log.failingRecords += seed.uuid
+        log.failingRecords += seed.id
 
         assertEquals(listOf(gym.id), dispatcher().runOnce().map { it.id })
-        assertEquals(listOf(gym.uuid), log.sends.map { it.habitUuid })
+        assertEquals(listOf(gym.id), log.sends.map { it.habitId })
     }
 
     @Test
     fun `each habit's snooze length sets its own ladder`() = runTest {
         val gym = newHabit("Gym", chosenHour)
-        reminderSettings.setSnoozeMinutes(seed.uuid, 45)
+        reminderSettings.setSnoozeMinutes(seed.id, 45)
         dispatcher().runOnce()
 
         assertEquals(listOf(gym.id), dispatcherAt(chosenHour, 10).runOnce().map { it.id })
         assertEquals(at(chosenHour, 30), alarms.armed.last())
         assertEquals(listOf(gym.id), dispatcherAt(chosenHour, 30).runOnce().map { it.id })
-        assertEquals(listOf(Habit.SEED_ID), dispatcherAt(chosenHour, 45).runOnce().map { it.id })
+        assertEquals(listOf(SEED_HABIT_ID), dispatcherAt(chosenHour, 45).runOnce().map { it.id })
     }
 
     @Test
     fun `the ladder ends at midnight`() = runTest {
-        reminderSettings.setReminderMinute(seed.uuid, 21 * 60)
+        reminderSettings.setReminderMinute(seed.id, 21 * 60)
         rang(seed, at(23, 55))
 
         assertTrue(dispatcherAt(23, 59).runOnce().isEmpty())
         assertEquals(listOf(at(21, date = today.plusDays(1))), alarms.armed)
+    }
+
+    /** Each habit's reminder columns, set straight on the table as a test's setup. */
+    private class Reminders(private val dao: FakeHabitDao) {
+        fun setReminderMinute(id: String, minute: Int) = dao.edit(id) { it.copy(reminderMinute = minute) }
+
+        fun setSnoozeMinutes(id: String, minutes: Int) = dao.edit(id) { it.copy(snoozeMinutes = minutes) }
+
+        fun earliest(): Int = dao.activeHabits().minOf { it.reminderMinute }
     }
 }

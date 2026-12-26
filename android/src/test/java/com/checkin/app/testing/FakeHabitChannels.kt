@@ -9,4 +9,9 @@ class FakeHabitChannels : HabitChannels {
     override fun sync(habits: List<Habit>) {
         synced += habits
     }
+
+    /** Recorded as a sync of [habit] alone, which is what a test asks of the dispatcher's guard. */
+    override fun ensure(habit: Habit) {
+        synced += listOf(habit)
+    }
 }

@@ -27,27 +27,26 @@ App Store-only notes for Claude; layout, commands, copy rules, seed and brand ar
 ## Screenshot slots
 
 iPhone 6.9" 1320×2868 (iPhone 17 Pro Max sim) and iPad 13" 2064×2752 (iPad Pro 13-inch (M5) sim),
-8 each, same slots. No Sync slot: `StoreScreenshotTests` has no Sync screen (needs a build naming
-a server); add one there before adding a slot here.
+8 each, same slots, no Sync slot.
 
-| Raw | From the test run (`none` or `open` state) |
+| Raw | Screen (`none` or `open`: the seed's last argument) |
 |---|---|
-| `01-calendar` | `none/portrait-03-history-month.png` |
-| `02-face-check` | `none/portrait-14-welcome-presence.png` (sim has no camera) |
-| `03-summary` | `none/portrait-05-reports-month.png` |
-| `04-habits` | `none/portrait-09-habits.png` |
-| `05-running` | `open/portrait-01-checkin.png` |
-| `06-start-times` | `none/portrait-06-reports-more.png` |
-| `07-day` | `none/portrait-04-history-day.png` (a day with 2+ sessions) |
-| `08-export` | `none/portrait-15-export.png` |
+| `01-calendar` | `none`: History, last month |
+| `02-face-check` | `none`: the tour's presence page (the sim has no camera) |
+| `03-summary` | `none`: Reports, last month |
+| `04-habits` | `none`: Habits, from the switcher |
+| `05-running` | `open`: Check In |
+| `06-start-times` | `none`: Reports, scrolled to the start times |
+| `07-day` | `none`: History, a day with 2+ sessions (a Wednesday or Friday, `evening_days()`) |
+| `08-export` | `none`: Reports' export share sheet |
 
 ## Capturing
 
-`StoreScreenshotTests` (`ios/SleevesUpUITests/`) walks a seeded record and writes one PNG per screen.
-The simulator keeps the Mac's clock, so seed around today (seed notes: `../README.md`). Per device, language and state (`none`: Habits unlocked; `open`: slot 5):
+Walk the app by hand over a seeded record. The simulator keeps the Mac's clock, so seed around today
+(seed notes: `../README.md`). Per device, language and state:
 
 ```bash
-DEV=<sim id>; LANG_=en-GB; STATE=none; OUT=/tmp/shots/iphone-$LANG_-$STATE
+DEV=<sim id>; LANG_=en-GB
 xcrun simctl boot $DEV
 xcrun simctl spawn $DEV defaults write 'Apple Global Domain' AppleLanguages -array en-GB   # or ar
 xcrun simctl spawn $DEV defaults write 'Apple Global Domain' AppleLocale en_GB            # or ar_AE@numbers=latn
@@ -58,19 +57,11 @@ xcrun simctl terminate $DEV com.nexusai.sleevesup
 G=$(xcrun simctl get_app_container $DEV com.nexusai.sleevesup group.com.nexusai.sleevesup)
 DB="$G/Library/Application Support/record.sqlite"
 uv run --project release-assets seed-demo "$DB" $LANG_ $(date +%Y-%m-%d) none   # or HH:MM, 53 min ago
-for pair in $(sqlite3 -list -noheader "$DB" "select uuid from habits order by id" | paste -d, - <(printf '540\n1080\n1200\n')); do
-  xcrun simctl spawn $DEV defaults write com.nexusai.sleevesup reminder_minute_${pair%,*} -int ${pair#*,}
-done
 xcrun simctl status_bar $DEV override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
-cd ios && TEST_RUNNER_STORE_SCREENSHOTS_DIR=$OUT TEST_RUNNER_STORE_SCREENSHOTS_DAY=<yyyy-MM-dd last month> \
-  TEST_RUNNER_STORE_SCREENSHOTS_LANGUAGE=$LANG_ TEST_RUNNER_STORE_SCREENSHOTS_ORIENTATIONS=portrait \
-  xcodebuild -project SleevesUp.xcodeproj -scheme SleevesUp -destination "id=$DEV" \
-  -only-testing:SleevesUpUITests/StoreScreenshotTests test-without-building
+xcrun simctl launch $DEV com.nexusai.sleevesup    # -welcome_seen NO for the tour
+xcrun simctl io $DEV screenshot release-assets/app-store/screenshots/$LANG_/raw/iphone/01-calendar.png   # each slot
 ```
 
-- `DAY`: one the seed gives two sessions (`evening_days()`, a Wednesday or Friday) for slot 7.
-- Copy captures into `screenshots/<locale>/raw/<device>/` by the table, then
-  `uv run --project release-assets screenshots app-store`.
+- Then `uv run --project release-assets screenshots app-store`.
 - After: set the sim back to `en-GB`, `xcrun simctl status_bar $DEV clear`.
-- iPad layout check: `TEST_RUNNER_STORE_SCREENSHOTS_ORIENTATIONS=portrait,landscape` shoots both
-  ways (landscape stored in native orientation; rotate to review). Camera rotation needs a real iPad.
+- iPad layout check: rotate the simulator (⌘→). Camera rotation needs a real iPad.

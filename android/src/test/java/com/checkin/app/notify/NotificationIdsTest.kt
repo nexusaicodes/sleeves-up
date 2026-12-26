@@ -15,7 +15,7 @@ class NotificationIdsTest {
     /** Across habits too: a hundred habits' worth of blocks, every slot, plus every fixed and retired id. */
     @Test
     fun `no two notifications share an id`() {
-        val habitIds = (1L..100L).flatMap { habit ->
+        val habitIds = (1..100).map { "habit-$it" }.flatMap { habit ->
             (0 until NotificationIds.HABIT_NUDGE_SLOTS).map { NotificationIds.habitNudge(habit, it) }
         }
         val ids = listOf(NotificationIds.TIMER, NotificationIds.SESSION_REMINDER, NotificationIds.SYNC_REFUSAL) +
@@ -23,16 +23,20 @@ class NotificationIdsTest {
         assertEquals(ids.size, ids.toSet().size)
     }
 
+    /** The block is the id's hash folded into the block range; the nudge's slot picks within it. */
     @Test
     fun `a habit's nudge id is its block plus the nudge's slot`() {
-        assertEquals(100_004, Nudge.NOT_CHECKED_IN.notificationIdFor(1L))
-        assertEquals(100_008, Nudge.NOT_CHECKED_IN.notificationIdFor(2L))
+        val id = "0190f6a2-6c1e-7a00-8000-000000000001"
+        val block = id.hashCode().mod(NotificationIds.HABIT_NUDGE_BLOCKS)
+        val expected =
+            NotificationIds.HABIT_NUDGE_BASE + block * NotificationIds.HABIT_NUDGE_SLOTS + Nudge.NOT_CHECKED_IN.slot
+        assertEquals(expected, Nudge.NOT_CHECKED_IN.notificationIdFor(id))
     }
 
     /** A slot past the block would land in the next habit's ids. */
     @Test(expected = IllegalArgumentException::class)
     fun `a slot outside a habit's block is refused`() {
-        NotificationIds.habitNudge(1L, NotificationIds.HABIT_NUDGE_SLOTS)
+        NotificationIds.habitNudge("habit-1", NotificationIds.HABIT_NUDGE_SLOTS)
     }
 
     /** Every id an earlier build posted a nudge under stays reserved, so nothing new is ever posted under one. */

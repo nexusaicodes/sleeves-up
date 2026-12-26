@@ -3,7 +3,7 @@ package com.checkin.app.testing
 import com.checkin.app.service.ServiceController
 
 class FakeServiceController : ServiceController {
-    val started = mutableListOf<Long>()
+    val started = mutableListOf<String>()
     val startedAt = mutableListOf<Long>()
     var stopCount = 0
 
@@ -11,9 +11,9 @@ class FakeServiceController : ServiceController {
     var startAllowed = true
 
     /** Revives are tracked apart from check-ins: the two actions must not be interchangeable. */
-    val revived = mutableListOf<Long>()
+    val revived = mutableListOf<String>()
 
-    override fun startTimer(sessionId: Long, startedAt: Long): Boolean {
+    override fun startTimer(sessionId: String, startedAt: Long): Boolean {
         if (!startAllowed) return false
         started += sessionId
         this.startedAt += startedAt
@@ -28,7 +28,7 @@ class FakeServiceController : ServiceController {
     var reviveAttempts = 0
         private set
 
-    override fun revive(sessionId: Long, startedAt: Long): Boolean {
+    override fun revive(sessionId: String, startedAt: Long): Boolean {
         reviveAttempts++
         if (!startAllowed) return false
         revived += sessionId

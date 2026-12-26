@@ -3,186 +3,104 @@ package com.checkin.app.data.local
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
+import com.checkin.app.record.EndReason
+import com.checkin.app.record.EndSource
 import kotlinx.coroutines.flow.Flow
 
 /**
- * **Every query that reads a record is scoped to one habit, except the open-session ones,
- * [getSessionsOnDay], [hasUserCheckOut] and sync's [allSessions] and [byUuid].** There is one open
- * session across all habits — the switcher locks while it runs — and that rule is a single query only
- * while [getActiveSession] stays unscoped. [getSessionsOnDay] schedules habit reminders,
- * [hasUserCheckOut] times the widget page, and sync sends the whole record between the user's own
- * devices; none is displayed. Everything else takes a
- * `habitId`, because a habit's record is read alone: nothing in the app compares or pools two of them.
+ * `sessions` with their `session_meta`. Reads come back as [SessionJoin]; no day is stored, so a
+ * read of some days asks for an instant window wide enough for every zone's version of them
+ * (`RecordDays.window`) and the repository keeps the sessions whose derived day falls inside.
+ *
+ * Inserts are plain: the database's triggers refuse a second open session, a delete, and a changed
+ * start, so the code above keeps the rules and the database holds them under it.
  */
 @Dao
+@Suppress("TooManyFunctions")
 interface CheckInSessionDao {
+
     @Insert
-    suspend fun insertSession(session: CheckInSession): Long
+    suspend fun insertSession(session: SessionEntity)
 
-    /**
-     * Closes [id] only while it is open; returns the rows changed, 0 when already closed or absent.
-     * The guard is in the statement, so two closers racing cannot both write.
-     */
+    @Insert
+    suspend fun insertMeta(meta: SessionMetaEntity)
+
+    /** Closes [id] if still open; the row count says whether it was. */
+    @Query("UPDATE sessions SET ended_at = :endedAt WHERE id = :id AND ended_at IS NULL")
+    suspend fun closeIfOpen(id: String, endedAt: Long): Int
+
+    /** Moves a session's end, open or closed: a merge's close or restamp. */
+    @Query("UPDATE sessions SET ended_at = :endedAt WHERE id = :id")
+    suspend fun setEnd(id: String, endedAt: Long): Int
+
     @Query(
-        "UPDATE sessions SET stopped_at = :stoppedAt, duration = :duration, closed_by = :closedBy " +
-            "WHERE id = :id AND stopped_at IS NULL",
+        "UPDATE session_meta SET end_reason = :reason, end_source = :source, end_device_id = :deviceId " +
+            "WHERE session_id = :id",
     )
-    suspend fun closeIfOpen(id: Long, stoppedAt: Long, duration: Long, closedBy: ClosedBy): Int
+    suspend fun setEndMeta(id: String, reason: EndReason?, source: EndSource?, deviceId: String?): Int
 
-    @Query("SELECT * FROM sessions WHERE stopped_at IS NULL LIMIT 1")
-    suspend fun getActiveSession(): CheckInSession?
+    @Transaction
+    @Query("SELECT * FROM sessions WHERE ended_at IS NULL LIMIT 1")
+    suspend fun open(): SessionJoin?
 
-    /** Every session of every habit, oldest first: the record sync sends. */
+    @Transaction
+    @Query("SELECT * FROM sessions WHERE ended_at IS NULL LIMIT 1")
+    fun openFlow(): Flow<SessionJoin?>
+
+    @Transaction
+    @Query("SELECT * FROM sessions WHERE id = :id LIMIT 1")
+    suspend fun byId(id: String): SessionJoin?
+
+    @Transaction
+    @Query("SELECT * FROM sessions WHERE id IN (:ids)")
+    suspend fun byIds(ids: List<String>): List<SessionJoin>
+
+    /** Every session, in start order: a snapshot, the CSV, a setup's upload. */
+    @Transaction
     @Query("SELECT * FROM sessions ORDER BY started_at ASC, id ASC")
-    suspend fun allSessions(): List<CheckInSession>
+    suspend fun all(): List<SessionJoin>
 
-    @Query("SELECT * FROM sessions WHERE uuid = :uuid LIMIT 1")
-    suspend fun byUuid(uuid: String): CheckInSession?
-
-    /**
-     * Moves a closed session's close to the one a synced record settled on; returns the rows
-     * changed, 0 when [id] is open or absent. The one write to a closed row: two devices closed the
-     * session apart, and every device keeps the close that won.
-     */
+    @Transaction
     @Query(
-        "UPDATE sessions SET stopped_at = :stoppedAt, duration = :duration, closed_by = :closedBy " +
-            "WHERE id = :id AND stopped_at IS NOT NULL",
+        "SELECT * FROM sessions WHERE habit_id = :habitId AND started_at >= :fromMs AND started_at < :toMs " +
+            "ORDER BY started_at ASC, id ASC",
     )
-    suspend fun restampClose(id: Long, stoppedAt: Long, duration: Long, closedBy: ClosedBy): Int
+    fun inWindowFlow(habitId: String, fromMs: Long, toMs: Long): Flow<List<SessionJoin>>
 
-    /**
-     * Whether any habit holds a session the user checked out of, rather than one the day boundary
-     * or a handover closed. Unscoped and never displayed: it times the one-time widget page. The
-     * literals are `ClosedBy.DAY_BOUNDARY`'s and `ClosedBy.HANDOVER`'s frozen stored values, and
-     * `IS NOT` counts a closed row from before the column existed, whose value is null.
-     */
+    @Transaction
     @Query(
-        "SELECT EXISTS(SELECT 1 FROM sessions WHERE stopped_at IS NOT NULL " +
-            "AND closed_by IS NOT 'day_boundary' AND closed_by IS NOT 'handover')",
+        "SELECT * FROM sessions WHERE habit_id = :habitId AND started_at >= :fromMs AND started_at < :toMs " +
+            "ORDER BY started_at ASC, id ASC",
     )
+    suspend fun inWindow(habitId: String, fromMs: Long, toMs: Long): List<SessionJoin>
+
+    /** Every habit's sessions in the window, for the day boundary's sweep. */
+    @Transaction
+    @Query("SELECT * FROM sessions WHERE started_at >= :fromMs AND started_at < :toMs ORDER BY started_at ASC, id ASC")
+    suspend fun allInWindow(fromMs: Long, toMs: Long): List<SessionJoin>
+
+    @Query("SELECT * FROM sessions WHERE habit_id = :habitId ORDER BY started_at ASC, id ASC LIMIT 1")
+    fun firstFlow(habitId: String): Flow<SessionEntity?>
+
+    @Query("SELECT * FROM sessions WHERE habit_id = :habitId ORDER BY started_at ASC, id ASC LIMIT 1")
+    suspend fun first(habitId: String): SessionEntity?
+
+    /** The habit's latest sessions starting before [beforeMs], newest first. */
+    @Query(
+        "SELECT * FROM sessions WHERE habit_id = :habitId AND started_at < :beforeMs " +
+            "ORDER BY started_at DESC, id DESC LIMIT :limit",
+    )
+    suspend fun latestBefore(habitId: String, beforeMs: Long, limit: Int): List<SessionEntity>
+
+    /** Whether the user has ever checked out, of any habit: a close the user made. */
+    @Query("SELECT EXISTS(SELECT 1 FROM session_meta WHERE end_reason = 'checked_out')")
     suspend fun hasUserCheckOut(): Boolean
 
-    @Query("SELECT * FROM sessions WHERE stopped_at IS NULL LIMIT 1")
-    fun getActiveSessionFlow(): Flow<CheckInSession?>
+    /** Ids of the habits that have any session: joining never matches one of them. */
+    @Query("SELECT DISTINCT habit_id FROM sessions")
+    suspend fun habitsWithSessions(): List<String>
 
-    @Query("SELECT * FROM sessions WHERE id = :sessionId LIMIT 1")
-    suspend fun getSessionById(sessionId: Long): CheckInSession?
-
-    /**
-     * Every habit's sessions on [dateKey]: the second unscoped read, beside [getActiveSession] and
-     * [getActiveSessionFlow]. Scheduling only — which habits are done today, whether another habit's
-     * open session holds a reminder's re-rings, and the check-out a held ladder resumes from — and
-     * never displayed, summed or compared across habits.
-     */
-    @Query("SELECT * FROM sessions WHERE date_key = :dateKey ORDER BY started_at ASC")
-    suspend fun getSessionsOnDay(dateKey: String): List<CheckInSession>
-
-    @Query("SELECT * FROM sessions WHERE habit_id = :habitId AND date_key = :dateKey ORDER BY started_at ASC")
-    fun getSessionsByDateFlow(habitId: Long, dateKey: String): Flow<List<CheckInSession>>
-
-    /**
-     * The day summaries in a range. **This statement and [getDailyAggregatesFlow]'s are deliberately
-     * identical and must stay so** — one serves the one-shot reads (the CSV export, the check-out
-     * celebration), and the other serves the screens, which need to re-render on every write. Room cannot express both
-     * return types off one declaration, so the SQL is duplicated; the cost is that editing one and
-     * missing the other makes the file and the screen it was exported from disagree, silently.
-     * Change them together.
-     *
-     * `stopped_at IS NOT NULL` is what makes only completed sessions aggregate: an open session
-     * contributes nothing anywhere until check-out.
-     *
-     * The `closed_by` literals are [ClosedBy.storedValue] spellings, which an annotation cannot read
-     * — an enum property is not `const`. They are frozen, so this cannot drift on its own; a *new*
-     * ending means a new value there and a new sum here. `CASE WHEN` rather than the shorter
-     * `SUM(closed_by = '…')` because that yields NULL, not 0, for a group where every row is null,
-     * and these fields are non-null Ints.
-     */
-    @Query(
-        """
-        SELECT date_key AS dateKey,
-               COALESCE(SUM(duration), 0) AS totalDurationMs,
-               COUNT(*) AS sessionCount,
-               MIN(started_at) AS firstCheckIn,
-               MAX(stopped_at) AS lastCheckOut,
-               COALESCE(SUM(CASE WHEN closed_by = 'day_boundary' THEN 1 ELSE 0 END), 0) AS dayBoundaryCheckOuts,
-               COALESCE(SUM(CASE WHEN closed_by = 'in_app' THEN 1 ELSE 0 END), 0) AS inAppCheckOuts,
-               COALESCE(SUM(CASE WHEN closed_by = 'timer_notification' THEN 1 ELSE 0 END), 0)
-                   AS timerNotificationCheckOuts,
-               COALESCE(SUM(CASE WHEN closed_by = 'reminder_notification' THEN 1 ELSE 0 END), 0)
-                   AS reminderNotificationCheckOuts,
-               COALESCE(SUM(CASE WHEN closed_by = 'widget' THEN 1 ELSE 0 END), 0) AS widgetCheckOuts,
-               COALESCE(SUM(CASE WHEN closed_by = 'handover' THEN 1 ELSE 0 END), 0) AS handoverCheckOuts
-        FROM sessions
-        WHERE habit_id = :habitId
-          AND date_key BETWEEN :startDate AND :endDate
-          AND stopped_at IS NOT NULL
-        GROUP BY date_key
-        ORDER BY date_key ASC
-    """,
-    )
-    suspend fun getDailyAggregates(habitId: Long, startDate: String, endDate: String): List<DailyAggregate>
-
-    @Query(
-        """
-        SELECT date_key AS dateKey,
-               COALESCE(SUM(duration), 0) AS totalDurationMs,
-               COUNT(*) AS sessionCount,
-               MIN(started_at) AS firstCheckIn,
-               MAX(stopped_at) AS lastCheckOut,
-               COALESCE(SUM(CASE WHEN closed_by = 'day_boundary' THEN 1 ELSE 0 END), 0) AS dayBoundaryCheckOuts,
-               COALESCE(SUM(CASE WHEN closed_by = 'in_app' THEN 1 ELSE 0 END), 0) AS inAppCheckOuts,
-               COALESCE(SUM(CASE WHEN closed_by = 'timer_notification' THEN 1 ELSE 0 END), 0)
-                   AS timerNotificationCheckOuts,
-               COALESCE(SUM(CASE WHEN closed_by = 'reminder_notification' THEN 1 ELSE 0 END), 0)
-                   AS reminderNotificationCheckOuts,
-               COALESCE(SUM(CASE WHEN closed_by = 'widget' THEN 1 ELSE 0 END), 0) AS widgetCheckOuts,
-               COALESCE(SUM(CASE WHEN closed_by = 'handover' THEN 1 ELSE 0 END), 0) AS handoverCheckOuts
-        FROM sessions
-        WHERE habit_id = :habitId
-          AND date_key BETWEEN :startDate AND :endDate
-          AND stopped_at IS NOT NULL
-        GROUP BY date_key
-        ORDER BY date_key ASC
-    """,
-    )
-    fun getDailyAggregatesFlow(habitId: Long, startDate: String, endDate: String): Flow<List<DailyAggregate>>
-
-    /**
-     * Start instants of the completed sessions in the range, for the start-time split.
-     *
-     * The per-day aggregates cannot serve this: `firstCheckIn` is each day's *first* session, so a
-     * day worked in three blocks would contribute one start instead of three. Filtered to completed
-     * sessions and keyed on `date_key` exactly as the aggregates are, so the two always describe the
-     * same set of sessions.
-     */
-    @Query(
-        """
-        SELECT started_at FROM sessions
-        WHERE habit_id = :habitId
-          AND date_key BETWEEN :startDate AND :endDate
-          AND stopped_at IS NOT NULL
-        ORDER BY started_at ASC
-    """,
-    )
-    fun getSessionStartsFlow(habitId: Long, startDate: String, endDate: String): Flow<List<Long>>
-
-    /**
-     * The day of the habit's earliest session, or null when it has none — the day its tracking began.
-     *
-     * `date_key` is ISO, so its lexicographic minimum is its chronological one. Deliberately *not*
-     * filtered to completed sessions: a first check-in that is still running is still the day
-     * tracking began.
-     */
-    @Query("SELECT MIN(date_key) FROM sessions WHERE habit_id = :habitId")
-    suspend fun getFirstDateKey(habitId: Long): String?
-
-    @Query("SELECT MIN(date_key) FROM sessions WHERE habit_id = :habitId")
-    fun getFirstDateKeyFlow(habitId: Long): Flow<String?>
-
-    /**
-     * The day of the habit's latest session before [beforeDateKey], or null when it has none. Open
-     * sessions count, as they do for the tracking start: a check-in is a day the user showed up.
-     */
-    @Query("SELECT MAX(date_key) FROM sessions WHERE habit_id = :habitId AND date_key < :beforeDateKey")
-    suspend fun getLastDateKeyBefore(habitId: Long, beforeDateKey: String): String?
+    @Query("SELECT COUNT(*) FROM sessions")
+    suspend fun count(): Int
 }

@@ -18,14 +18,14 @@ interface ServiceController {
      * foreground-service starts are restricted. Neither writer inspects it — the row is written
      * either way, and [com.checkin.app.session.SessionWatchdog] is what repairs a session left with no service.
      */
-    fun startTimer(sessionId: Long, startedAt: Long): Boolean
+    fun startTimer(sessionId: String, startedAt: Long): Boolean
 
     /**
      * Restores the notification for a session that is **already** running, after its service was
      * killed; the service takes its timing from the DB row rather than from the intent (see
      * `CheckInService.handleRevive`). Returns false when the platform refused the start.
      */
-    fun revive(sessionId: Long, startedAt: Long): Boolean
+    fun revive(sessionId: String, startedAt: Long): Boolean
 
     /** Asks a running service to end after a check-out; it ends only if the row shows nothing open. */
     fun stop()
@@ -36,13 +36,13 @@ interface ServiceController {
 
 class AndroidServiceController(private val context: Context) : ServiceController {
 
-    override fun startTimer(sessionId: Long, startedAt: Long): Boolean =
+    override fun startTimer(sessionId: String, startedAt: Long): Boolean =
         startForeground(CheckInService.ACTION_START, sessionId, startedAt)
 
-    override fun revive(sessionId: Long, startedAt: Long): Boolean =
+    override fun revive(sessionId: String, startedAt: Long): Boolean =
         startForeground(CheckInService.ACTION_REVIVE, sessionId, startedAt)
 
-    private fun startForeground(action: String, sessionId: Long, startedAt: Long): Boolean {
+    private fun startForeground(action: String, sessionId: String, startedAt: Long): Boolean {
         val intent = Intent(context, CheckInService::class.java).apply {
             this.action = action
             putExtra(CheckInService.EXTRA_SESSION_ID, sessionId)

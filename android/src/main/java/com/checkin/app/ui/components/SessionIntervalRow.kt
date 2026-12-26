@@ -57,12 +57,13 @@ import com.checkin.app.util.TimeFormat
 @Composable
 internal fun SessionIntervalRow(session: CheckInSession) {
     val patterns = LocalTimePatterns.current
-    val running = session.stoppedAt == null
+    val stoppedAt = session.stoppedAt
+    val running = stoppedAt == null
     val color = if (running) SparkTheme.colors.main else SparkTheme.colors.onSurface
-    val end = if (running) {
+    val end = if (stoppedAt == null) {
         stringResource(R.string.session_in_progress)
     } else {
-        TimeFormat.clock(session.stoppedAt, patterns)
+        TimeFormat.clock(stoppedAt, patterns)
     }
     val range = stringResource(R.string.session_range, TimeFormat.clock(session.startedAt, patterns), end)
     // Spoken form of the row. An open one needs no join: the pulse carries no text, and `range`

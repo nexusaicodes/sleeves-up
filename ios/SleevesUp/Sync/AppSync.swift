@@ -1,19 +1,33 @@
 import Foundation
-import GRDB
+import Shared
 import UIKit
 
-/// Paid sync's pieces, built once at launch against the server the build names (`SyncBaseURL`, from
-/// the `SYNC_BASE_URL` build setting, which every app build requires). Sync itself stays off, and
-/// makes no network call, until setup finishes.
+/// Paid sync, wired over the record: one for the process, shared by the app, a server ping and a
+/// background check-in, so one round runs at a time.
 @MainActor
 final class AppSync {
     let api: SyncAPI
-    let store: SyncStore
+    let device: DeviceStore
     let runner: SyncRunner
+    let account: SyncAccount
     let sessions: SyncSessions
+    let settler: PurchaseSettler
     let model: SyncModel
 
-    /// The server this build names; nil only if the build setting did not reach the Info.plist.
+    /// Redraws what a round changed: the background refresh until the app's screens take over.
+    var onApplied: () -> Void {
+        get { applied.run }
+        set { applied.run = newValue }
+    }
+
+    @MainActor
+    private final class Hook {
+        var run: () -> Void = { _ = try? BackgroundRefresh.refresh() }
+    }
+
+    private let applied: Hook
+
+    /// The sync server, from `SYNC_BASE_URL` at build time; nil in a build that names none over https.
     static var baseURL: URL? {
         guard let value = Bundle.main.object(forInfoDictionaryKey: "SyncBaseURL") as? String,
               !value.isEmpty, let url = URL(string: value), url.scheme == "https"
@@ -21,37 +35,64 @@ final class AppSync {
         return url
     }
 
-    /// `rounds` is `SyncRounds.process` for every `AppSync` over the device's own `sync.sqlite`.
     init(
-        api: SyncAPI, store: SyncStore, purchases: SyncPurchases, database: DatabaseQueue,
-        sessions: SessionStore, settings: ReminderSettings, rounds: SyncRounds, refusals: SyncRefusals,
-        onApplied: @escaping () -> Void
+        transport: SyncTransport, rootURL: String, stores: RecordStores, purchases: SyncPurchases, refusals: SyncRefusals,
+        deviceModel: String, now: @escaping () -> Date = Date.init, zone: @escaping () -> TimeZone = { .current },
+        serverWait: Duration = .seconds(5), tick: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(1)) },
+        onRound: @escaping (SyncRunner.Outcome) -> Void = { _ in }
     ) {
-        let local = LocalRecord(
-            database: database, sessions: sessions, settings: settings, zones: SessionZones(),
-            zone: { .current }, now: Date.init
-        )
+        let hook = Hook()
+        let onApplied: (LocalRecord.Applied) -> Void = { if $0.any { hook.run() } }
+        let newId = { stores.writer.newId() }
+        let api = SyncAPI(transport: transport, rootURL: rootURL, store: stores.device)
+        let local = LocalRecord(writer: stores.writer, now: now)
         let runner = SyncRunner(
-            api: api, store: store, local: local, rounds: rounds, onApplied: { _ in onApplied() },
-            onRound: PushPings.roundEnded
+            api: api, store: stores.device, local: local, newId: newId, now: now, onApplied: onApplied, onRound: onRound
         )
+        let account = SyncAccount(
+            api: api, store: stores.device, local: local, runner: runner, settings: stores.settings, model: deviceModel,
+            onApplied: onApplied
+        )
+        let settler = PurchaseSettler(api: api, store: stores.device, purchases: purchases)
+        self.applied = hook
         self.api = api
-        self.store = store
+        self.device = stores.device
         self.runner = runner
-        self.sessions = SyncSessions(api: api, store: store, runner: runner, sessions: sessions, refusals: refusals)
-        self.model = SyncModel(api: api, store: store, runner: runner, purchases: purchases)
+        self.account = account
+        self.settler = settler
+        sessions = SyncSessions(
+            api: api, store: stores.device, local: local, runner: runner, refusals: refusals, newId: newId, now: now,
+            zone: zone, serverWait: serverWait
+        )
+        model = SyncModel(
+            account: account, store: stores.device, runner: runner, purchases: purchases, settler: settler,
+            habitOwedName: { try stores.database.read(Habits.active).contains { $0.name == nil } }, tick: tick
+        )
+        stores.writer.onQueued = { [weak runner] in runner?.requestRound() }
     }
 
-    /// Sync for this build, or nil when `sync.sqlite` cannot be opened or the server's URL is unreadable
-    /// (which costs sync and nothing else). `onApplied` re-reads the record after a merge wrote to it.
-    static func open(
-        database: DatabaseQueue, sessions: SessionStore, settings: ReminderSettings,
-        onApplied: @escaping () -> Void
-    ) -> AppSync? {
-        guard let baseURL, let store = try? SyncStore.onDisk() else { return nil }
-        return AppSync(
-            api: HTTPSyncAPI(baseURL: baseURL, deviceName: UIDevice.current.model), store: store, purchases: StorePurchases(), database: database,
-            sessions: sessions, settings: settings, rounds: .process, refusals: SyncRefusals(), onApplied: onApplied
+    private static var shared: AppSync?
+
+    /// The process's one sync; nil when the build names no server or the record cannot be opened.
+    static func sharedOnDisk() -> AppSync? {
+        if let shared { return shared }
+        guard let baseURL, let stores = try? RecordStores.sharedOnDisk() else { return nil }
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        let sync = AppSync(
+            transport: HTTPSyncTransport(build: build, language: { AppLocale.current.identifier(.bcp47) }),
+            rootURL: baseURL.absoluteString, stores: stores, purchases: StorePurchases(), refusals: SyncRefusals(),
+            deviceModel: UIDevice.current.model, onRound: PushPings.roundEnded
         )
+        shared = sync
+        return sync
+    }
+
+    /// The app came to the front, when another device's check-in or check-out matters here.
+    func cameToFront() {
+        settler.settleSoon()
+        Task {
+            await account.readAtLaunch()
+            runner.requestRound()
+        }
     }
 }

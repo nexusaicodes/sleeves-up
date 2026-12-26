@@ -19,8 +19,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class WidgetFaceTest {
 
-    private fun habit(id: Long, name: String? = "Habit $id") =
-        Habit(id = id, uuid = "u$id", name = name, createdAt = 0L, channelId = "c$id")
+    private fun habit(id: Int, name: String? = "Habit $id") = Habit(id = "h$id", name = name, createdAt = 0L)
 
     private val reading = habit(1, "Reading")
     private val running = habit(2, "Running")

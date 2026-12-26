@@ -13,10 +13,13 @@ import com.checkin.app.data.local.Habit
  * **One channel per habit, because the channel is the opt-out.** A user who wants the gym reminder
  * and not the writing one turns one channel off; a single shared channel would make that one switch
  * for every habit, and an in-app per-habit flag beside it could only agree with the channel or lie
- * (see `NudgeEligibility`). The channel's id is stored on the habit and never changes.
+ * (see `NudgeEligibility`). The channel's id is built from the habit's id ([Habit.channelId]), so it
+ * is the same on every device and never changes.
  *
  * [sync] is a reconcile, not a set of operations: given every habit, it creates or renames the
- * channel of each active one and deletes the channel of each archived one. That lets one collector
+ * channel of each active one, deletes the channel of each archived one, and deletes every reminder
+ * channel no habit names (the record's migration re-mints habit ids, so the old channels go, and
+ * their settings with them). That lets one collector
  * of the habits table drive it (see `AppContainer`), so no write path can forget its channel.
  * Two platform behaviours make that safe, both read in AOSP's `PreferencesHelper` (android13 and
  * android14) rather than recalled: re-creating an existing channel updates its name and description
@@ -26,10 +29,11 @@ import com.checkin.app.data.local.Habit
  * that gets a fresh channel at its default importance.
  */
 interface HabitChannels {
+    /** Reconciles every habit's channel; given the whole table, so a channel no habit names is deleted. */
     fun sync(habits: List<Habit>)
 
-    /** [sync] for one habit — the dispatcher's guard before it posts to [habit]'s channel. */
-    fun ensure(habit: Habit) = sync(listOf(habit))
+    /** [habit]'s channel alone, created if missing — the dispatcher's guard before it posts to it. */
+    fun ensure(habit: Habit)
 }
 
 class AndroidHabitChannels(private val context: Context) : HabitChannels {
@@ -50,6 +54,24 @@ class AndroidHabitChannels(private val context: Context) : HabitChannels {
                 manager.createNotificationChannel(channelFor(habit))
             }
         }
+        // A reminder channel no habit names: the pre-habits `nudge_channel`, or one named from a
+        // habit id the record's migration re-minted. Left, it would be a switch that controls nothing.
+        val named = habits.mapTo(mutableSetOf()) { it.channelId }
+        manager.notificationChannels
+            .map { it.id }
+            .filter { (it.startsWith(Habit.CHANNEL_PREFIX) || it == NotificationChannels.NUDGE) && it !in named }
+            .forEach(manager::deleteNotificationChannel)
+    }
+
+    override fun ensure(habit: Habit) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        manager.createNotificationChannelGroup(
+            NotificationChannelGroup(
+                NotificationChannels.HABIT_GROUP,
+                context.getString(R.string.habit_channel_group_name),
+            ),
+        )
+        if (!habit.archived) manager.createNotificationChannel(channelFor(habit))
     }
 
     /**

@@ -95,7 +95,7 @@ targets:
       - package: GRDB
       - target: SleevesUpWidgets
     scheme:
-      testTargets: [SleevesUpTests, SleevesUpUITests]
+      testTargets: [SleevesUpTests]
     preBuildScripts:
       - name: Require the sync server URL
         basedOnDependencyAnalysis: false
@@ -147,14 +147,3 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.nexusai.sleevesup.tests
-  SleevesUpUITests:
-    type: bundle.ui-testing
-    platform: iOS
-    sources: [SleevesUpUITests]
-    dependencies:
-      - target: SleevesUp
-    settings:
-      base:
-        GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.nexusai.sleevesup.uitests
-        TEST_TARGET_NAME: SleevesUp

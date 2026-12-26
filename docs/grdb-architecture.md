@@ -1,266 +1,79 @@
 # GRDB databases (iOS)
 
-Three SQLite files, each opened by its own [GRDB](https://github.com/groue/GRDB.swift) `DatabaseQueue` and migrated by its own `DatabaseMigrator`. No table has a foreign-key constraint; the links below are by id or uuid, and the dashed ones cross a file. Each database is drawn on its own, where a one-column box stands in for a record table it names, then all three together. Android's side is [`room-architecture.md`](room-architecture.md).
+Two SQLite files, each opened by its own [GRDB](https://github.com/groue/GRDB.swift) `DatabaseQueue`. The record's tables, keys and triggers are Android's by construction: `GRDBMigrationSQL` runs the shared `RecordMigration`, `RecordTables` and `RecordSchema` over GRDB, and `RecordSchemaParityTests` reads Android's exported Room schema and fails if `record.sqlite` drifts from it. They are drawn in [`room-architecture.md`](room-architecture.md), and what each column holds is in [`app-data.md`](app-data.md).
 
-| File | Owner | Migrations | Holds | Where | Android twin |
-|---|---|---|---|---|---|
-| `record.sqlite` | `RecordDatabase` | v1–v3 | the record: sessions, habits, the selected habit | app group container (`RecordLocation`), read-only to the widget | `_app`, table for table less `habits.channel_id` |
-| `nudges.sqlite` | `NudgeLedger` | v1–v2 | the habit reminders' scheduler state | app's Application Support | `nudges.db` in role only: its own tables |
-| `sync.sqlite` | `SyncStore` | v1 | paid sync: the server's last copy, device id, setup progress | app's Application Support, excluded from backup | `sync.db`, table for table |
-
-`RecordSchemaParityTests` reads Android's exported Room schemas and fails if `record.sqlite` or `sync.sqlite` drifts from them.
+| File | Owner | Migrations | Holds | Where |
+|---|---|---|---|---|
+| `record.sqlite` | `RecordDatabase` | v1–v4 | the record of schema 3 | app group container (`RecordLocation`), read-only to the widget |
+| `reminder-plan.sqlite` | `ReminderPlan` | v1 | the rings scheduled with iOS | app's Application Support, excluded from backup |
 
 ## `record.sqlite`: the record
 
-```mermaid
-erDiagram
-    habits {
-        INTEGER id PK
-        TEXT uuid UK "permanent identity"
-        TEXT name "null: unnamed seed"
-        INTEGER archived
-        INTEGER created_at
-    }
-    sessions {
-        INTEGER id PK
-        TEXT uuid UK "permanent identity (v3)"
-        INTEGER habit_id "indexed"
-        INTEGER started_at
-        INTEGER stopped_at "null: open"
-        INTEGER duration
-        TEXT date_key "ISO day of the check-in"
-        TEXT closed_by "ClosedBy: in_app, widget, handover..."
-    }
-    app_state {
-        INTEGER id PK "single row, id 0"
-        INTEGER selected_habit_id
-    }
+- v1 to v3 build the record earlier builds kept; v4 is the shared `RecordMigration`, over whichever of them it finds. It folds in what those builds kept outside the file (`LegacyRecord`: each habit's reminder minute, snooze length and on/off, the open session's zone), and what it took over is deleted once it has committed, with the `nudges.sqlite` and `sync.sqlite` it retires.
+- Every open runs the triggers, the seed habit on a record with none, and the open check, which deletes another install's `sync_position` and the outbox with it.
 
-    habits ||--o{ sessions : "habit_id = id"
-    habits ||--|| app_state : "selected_habit_id = id"
-```
-
-- Android's `_app` without `channel_id`: iOS has no notification channels. v1 is `habits` and `sessions`, v2 `app_state`, v3 `sessions.uuid` (as Android's `MIGRATION_2_3`).
-- Every open inserts the unnamed seed habit (id 1) into a record with no habit, and a selection into one with none.
-- At most one row in `sessions` has a null `stopped_at`, across all habits.
-
-## `nudges.sqlite`: the reminder ledger
+## `reminder-plan.sqlite`: the reminder plan
 
 ```mermaid
 erDiagram
     planned {
-        TEXT identifier PK "notification request id"
-        TEXT habit_uuid
+        TEXT habit_id PK
+        TEXT day PK "YYYY-MM-DD"
+        INTEGER step PK
         INTEGER fire_at
         TEXT title_key
         TEXT body_key
     }
-    shown {
-        TEXT habit_uuid "index (habit_uuid, at)"
-        INTEGER at
-        TEXT title_key
-        TEXT body_key
+    plan_cut {
+        INTEGER id PK "always 1"
+        INTEGER cut_at "null: nothing left out"
     }
-    responses {
-        TEXT habit_uuid "index (habit_uuid, at), v2"
-        INTEGER at
-        TEXT response "snooze, skip today"
-    }
-    plan_meta {
-        INTEGER id PK "single row, id 1, v2"
-        INTEGER cut_ms "the plan's cut"
-    }
-    habits {
-        TEXT uuid "in record.sqlite"
-    }
-
-    habits ||..o{ planned : "habit_uuid = uuid"
-    habits ||..o{ shown : "habit_uuid = uuid"
-    habits ||..o{ responses : "habit_uuid = uuid"
 ```
 
-- Not Android's tables: iOS plans each habit's ladder ahead as notification requests (`planned`), where Android posts each ring as it comes (`nudge_sends`). `shown` feeds the wording rotation and the ladder's anchor; `responses` is Android's `nudge_responses`.
-- `shown` and `responses` have no key column; the tables do not link to each other.
-
-## `sync.sqlite`: paid sync
-
-```mermaid
-erDiagram
-    synced_habits {
-        TEXT uuid PK
-        TEXT name
-        INTEGER archived
-        INTEGER created_at
-        INTEGER reminder_minute
-        INTEGER snooze_minutes
-        INTEGER edited_at "last-writer-wins"
-        TEXT edited_by "device id"
-    }
-    synced_sessions {
-        TEXT uuid PK
-        TEXT habit_uuid
-        INTEGER started_at
-        TEXT date_key
-        TEXT zone "check-in zone"
-        TEXT started_on "origin device id"
-        INTEGER stopped_at
-        TEXT closed_by
-        TEXT closed_on "closing device id"
-    }
-    sync_meta {
-        TEXT key PK "frozen names, below"
-        TEXT value
-    }
-    habits {
-        TEXT uuid "in record.sqlite"
-    }
-    sessions {
-        TEXT uuid "in record.sqlite"
-    }
-
-    synced_habits ||--o{ synced_sessions : "habit_uuid = uuid"
-    habits ||..o| synced_habits : "uuid = uuid"
-    sessions ||..o| synced_sessions : "uuid = uuid"
-```
-
-- A `synced_*` row is the server's last copy of one uuid. A record row with no copy here is owed a push.
-- `sync_meta` keys: `device_id`, `cursor`, `setup_step`, `setup_email`, `setup_account_has_record`, `account_id`, `leased_session`. Unlike Android, the secret is not a row: `token` is a Keychain item (`SyncSecrets`), this device only.
-- Signing out empties `sync.sqlite` but for `device_id`, and removes all three secrets. A `sync.sqlite` with no `device_id` (a fresh install: the Keychain outlives a deletion) removes all three secrets.
-
-## All three databases
-
-```mermaid
-erDiagram
-    %% ── record.sqlite (RecordDatabase v3): the record ──
-    habits {
-        INTEGER id PK
-        TEXT uuid UK "permanent identity"
-        TEXT name "null: unnamed seed"
-        INTEGER archived
-        INTEGER created_at
-    }
-    sessions {
-        INTEGER id PK
-        TEXT uuid UK "permanent identity"
-        INTEGER habit_id "indexed"
-        INTEGER started_at
-        INTEGER stopped_at "null: open"
-        INTEGER duration
-        TEXT date_key "ISO day of the check-in"
-        TEXT closed_by "ClosedBy: in_app, widget, handover..."
-    }
-    app_state {
-        INTEGER id PK "single row, id 0"
-        INTEGER selected_habit_id
-    }
-
-    %% ── nudges.sqlite (NudgeLedger v2): reminder ledger ──
-    planned {
-        TEXT identifier PK "notification request id"
-        TEXT habit_uuid
-        INTEGER fire_at
-        TEXT title_key
-        TEXT body_key
-    }
-    shown {
-        TEXT habit_uuid "index (habit_uuid, at)"
-        INTEGER at
-        TEXT title_key
-        TEXT body_key
-    }
-    responses {
-        TEXT habit_uuid "index (habit_uuid, at)"
-        INTEGER at
-        TEXT response "snooze, skip today"
-    }
-    plan_meta {
-        INTEGER id PK "single row, id 1"
-        INTEGER cut_ms "the plan's cut"
-    }
-
-    %% ── sync.sqlite (SyncStore v1): paid sync ──
-    synced_habits {
-        TEXT uuid PK
-        TEXT name
-        INTEGER archived
-        INTEGER created_at
-        INTEGER reminder_minute
-        INTEGER snooze_minutes
-        INTEGER edited_at "last-writer-wins"
-        TEXT edited_by "device id"
-    }
-    synced_sessions {
-        TEXT uuid PK
-        TEXT habit_uuid
-        INTEGER started_at
-        TEXT date_key
-        TEXT zone "check-in zone"
-        TEXT started_on "origin device id"
-        INTEGER stopped_at
-        TEXT closed_by
-        TEXT closed_on "closing device id"
-    }
-    sync_meta {
-        TEXT key PK "device_id, cursor, setup_*, account_id, leased_session"
-        TEXT value "secrets live in the Keychain"
-    }
-
-    habits ||--o{ sessions : "habit_id = id"
-    habits ||--|| app_state : "selected_habit_id = id"
-    habits ||..o{ planned : "habit_uuid = uuid"
-    habits ||..o{ shown : "habit_uuid = uuid"
-    habits ||..o{ responses : "habit_uuid = uuid"
-    habits ||..o| synced_habits : "uuid = uuid"
-    sessions ||..o| synced_sessions : "uuid = uuid"
-    synced_habits ||--o{ synced_sessions : "habit_uuid = uuid"
-```
+- iOS plans each habit's ladder ahead as notification requests, where Android posts each ring as it comes. A `planned` row is one request, under the key its `nudges` row will have; `habit_id` names a habit in the record, with no constraint across the files.
+- Nothing runs when a ring fires, so the next replan settles every ring whose instant has passed: a `nudges` row and a `shown` event in the record, then the ring leaves the plan. Losing the file forgets only rings not yet settled.
 
 ## Who reads and writes them
 
 ```mermaid
 flowchart LR
     subgraph record["record.sqlite (app group)"]
-        S[(sessions)]
         H[(habits)]
-        A[(app_state)]
+        S[(sessions + session_meta)]
+        N[(nudges + nudge_events)]
+        O[(outbox)]
+        P[(sync_position)]
     end
-    subgraph nudges["nudges.sqlite"]
+    subgraph plan["reminder-plan.sqlite - off backup"]
         PL[(planned)]
-        SH[(shown)]
-        RS[(responses)]
-        PM[(plan_meta)]
+        PC[(plan_cut)]
     end
-    subgraph sync["sync.sqlite - off backup"]
-        SS[(synced_sessions)]
-        SYH[(synced_habits)]
-        SM[(sync_meta)]
+    subgraph stores["key-value stores (not GRDB)"]
+        ST[settings<br/>the habit shown, reminders off]
+        DV[device<br/>id, account, links - off backup]
     end
-    subgraph defaults["UserDefaults (not GRDB)"]
-        RP[ReminderSettings<br/>minute, snooze, on/off]
-        ZP[SessionZones<br/>open session's zone]
-    end
-    KC["Keychain (SyncSecrets)<br/>sign-in token"]
+    KC["Keychain<br/>sign-in token"]
 
     UI["Views / models"] --> SST["SessionStore"] & HS["HabitStore"] & RD["HistoryStore / ReportsStore"]
     SST -->|"asks first"| SYS["SyncSessions<br/>(lease, check-out route)"]
-    SST --> S & ZP
-    HS --> H & A
+    SST & HS & HR["HabitReminders"] --> RW["RecordWriter<br/>one transaction"]
+    RW --> H & S & N
+    RW -->|"while P exists"| O
+    HS --> ST
     RD -. reads .-> S
     W["Widget extension"] -. "reads, read-only queue" .-> S & H
-    BR["BackgroundRefresh"] --> HR["HabitReminders"]
-    HR --> NL["NudgeLedger"] --> PL & SH & RS & PM
-    HR -. reads .-> S & H & RP
+    BR["BackgroundRefresh"] --> HR
+    HR --> PL & PC
+    HR -. reads .-> ST
 
     SYS --> SR["SyncRunner"]
-    SR <-->|"pull / push<br/>record batches"| API["HTTPSyncAPI → server"]
+    SR <-->|"push / pull change sets<br/>snapshots, lease"| API["SyncAPI → HTTPSyncTransport → platform"]
     SR --> LREC["LocalRecord"]
-    LREC -. "read: record + zones<br/>+ reminder settings" .-> S & H & RP & ZP
-    LREC -- "apply merge" --> SST
-    LREC -- "apply habits" --> H & RP
-    SR --> ST["SyncStore"] --> SS & SYH & SM
-    ST --- KC
+    LREC -- "merge a page<br/>(RecordMerge)" --> H & S & N
+    LREC -- "confirm, move anchor" --> O & P
+    SR & API --> DV
+    DV --- KC
 ```
 
-- **`record.sqlite` is the record.** Every session write goes through `SessionStore`; sync writes another device's sessions through `SessionStore.adoptSynced` / `closeSynced`, and `restampClose` is the one write to a closed row. The app and its background refresh share one queue (`RecordDatabase.sharedOnDisk`); the widget opens its own, read-only.
-- **`sync.sqlite` is what the server last held**, per uuid, plus the provenance the record has no column for. `LocalRecord.read` joins it with the record to build this device's `SyncRecord`; a round's diff against it is what gets pushed.
-- **`nudges.sqlite` keys by habit uuid**, never by row id, as Android's `nudges.db` does.
+- **`RecordStores` holds the record's queue and the two key-value stores**, one set per process (`RecordStores.sharedOnDisk`), which the app and its background refresh share; the widget opens the record by itself, read-only.
+- **Transactions are Android's**: a write is one through `RecordWriter`, a pulled page one through `LocalRecord`, and what follows a page (the Live Activity, reminders, the widget) runs after it commits.

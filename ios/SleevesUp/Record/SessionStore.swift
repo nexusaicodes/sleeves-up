@@ -28,8 +28,7 @@ final class SessionStore {
     /// the read before it left.
     private(set) var readFailed = false
 
-    private let database: DatabaseQueue
-    private let zones: SessionZones
+    private let writer: RecordWriter
     private let now: () -> Date
     private let zone: () -> TimeZone
     /// The open session's reminders, re-synced on every read of the record, so whichever write
@@ -38,23 +37,21 @@ final class SessionStore {
     private let reminders: SessionReminders?
     /// The open session's Live Activity, re-synced with its reminders.
     private let activity: SessionActivity?
-    /// The habit check-in writes to and today's list reads, set through `show(habitId:)`.
-    private(set) var habitId: Int64
+    /// The habit check-in writes to and today's list reads, set through `show(habitId:)`; nil until then.
+    private(set) var habitId: String?
 
     init(
-        database: DatabaseQueue,
-        zones: SessionZones = SessionZones(),
+        stores: RecordStores,
         now: @escaping () -> Date = Date.init,
         zone: @escaping () -> TimeZone = { TimeZone.current },
         reminders: SessionReminders? = nil,
         activity: SessionActivity? = nil,
-        habitId: Int64 = RecordDatabase.seedHabitId
+        habitId: String? = nil
     ) {
+        writer = stores.writer
         self.reminders = reminders
         self.activity = activity
         self.habitId = habitId
-        self.database = database
-        self.zones = zones
         self.now = now
         self.zone = zone
     }
@@ -67,50 +64,39 @@ final class SessionStore {
     }
 
     /// `habitId`'s completed sessions on `dateKey`: how many, and their summed duration.
-    func daySummary(habitId: Int64, dateKey: String) throws -> (count: Int, totalMs: Int64) {
-        try database.read { db in
-            let row = try Row.fetchOne(
-                db,
-                sql: """
-                    SELECT COUNT(*) AS count, COALESCE(SUM(duration), 0) AS total FROM sessions
-                    WHERE habit_id = ? AND date_key = ? AND stopped_at IS NOT NULL
-                    """,
-                arguments: [habitId, dateKey]
-            )
-            return (row?["count"] ?? 0, row?["total"] ?? 0)
-        }
+    func daySummary(habitId: String, dateKey: String) throws -> (count: Int, totalMs: Int64) {
+        guard let day = Clock.localDate(key: dateKey) else { return (0, 0) }
+        let completed = try writer.database.read { db in
+            try Sessions.onDays(db, habitId: habitId, from: day, through: day)
+        }.compactMap(\.duration)
+        return (completed.count, completed.reduce(0, +))
     }
 
-    /// Whether the user has ever checked out, of any habit: a closed session neither the day boundary
-    /// nor a handover closed. Unscoped and never displayed: it times the one-time widget page. The
-    /// literals are `ClosedBy.DAY_BOUNDARY`'s and `ClosedBy.HANDOVER`'s frozen stored values, and
-    /// `IS NOT` counts a row whose value is null.
+    /// Whether the user has ever checked out, of any habit: a session closed by neither the day
+    /// boundary nor a handover. Unscoped and never displayed: it times the one-time widget page.
     func hasUserCheckOut() throws -> Bool {
-        try database.read { db in
+        try writer.database.read { db in
             try Bool.fetchOne(
-                db,
-                sql: """
-                    SELECT EXISTS(SELECT 1 FROM sessions WHERE stopped_at IS NOT NULL
-                    AND closed_by IS NOT 'day_boundary' AND closed_by IS NOT 'handover')
-                    """
+                db, sql: "SELECT EXISTS(SELECT 1 FROM session_meta WHERE end_reason = ?)",
+                arguments: [EndReason.checkedOut.key]
             ) ?? false
         }
     }
 
     /// Shows `habitId`: the habit the next check-in writes to and today's list reads.
-    func show(habitId: Int64) throws {
+    func show(habitId: String) throws {
         guard habitId != self.habitId || readFailed else { return }
         self.habitId = habitId
         try reload()
     }
 
-    /// The gated check-in: sync is asked for the session's uuid first, unless a session is already
-    /// open here (then refused below without asking), and told of the write after.
-    func checkIn(asking sync: SessionSync) async throws -> CheckInOutcome {
-        if try openRow() != nil { return try checkIn() }
-        guard let uuid = await sync.beforeCheckIn() else { return .openElsewhere }
-        let outcome = try checkIn(uuid: uuid)
-        sync.afterCheckIn(uuid: uuid, opened: outcome == .opened)
+    /// The gated check-in begun from `source`: sync is asked for the session's id first, unless a
+    /// session is already open here (then refused below without asking), and told of the write after.
+    func checkIn(from source: StartSource, asking sync: SessionSync) async throws -> CheckInOutcome {
+        if try openRow() != nil { return try checkIn(from: source) }
+        guard let id = await sync.beforeCheckIn(newId: writer.newId()) else { return .openElsewhere }
+        let outcome = try checkIn(from: source, id: id)
+        sync.afterCheckIn(opened: outcome == .opened)
         return outcome
     }
 
@@ -119,45 +105,44 @@ final class SessionStore {
     func checkOut(closedBy: ClosedBy, asking sync: SessionSync) async throws -> SessionRow? {
         guard let open = try openRow() else { return nil }
         let closed: SessionRow?
-        // Both writes close `open` itself: a round while sync is asked may have closed it and adopted
+        // Both writes close `open` itself: a round while sync is asked may have closed it and applied
         // another device's session, which this check-out must not touch.
         switch await sync.beforeCheckOut(open, closedBy: closedBy) {
-        case .now: closed = try checkOut(open, at: Clock.nowMs(now()), closedBy: closedBy)
-        case let .at(instant): closed = try closeSynced(uuid: open.uuid, at: instant, closedBy: closedBy)
+        case .now: closed = try closeAndReload(open, at: Clock.nowMs(now()), closedBy: closedBy)
+        case let .at(instant):
+            // The server holds this check-out, so a round may have pulled it back and closed the row
+            // first; the close is still this check-out's.
+            closed = try closeAndReload(open, at: instant, closedBy: closedBy) ?? closedHere(open.id, at: instant)
         case .refused: return nil
         }
         if let closed { sync.afterCheckOut(closed) }
         return closed
     }
 
-    func checkIn(uuid: String = UUID().uuidString.lowercased()) throws -> CheckInOutcome {
-        let nowDate = now()
-        let currentZone = zone()
-        let (outcome, opened, name): (CheckInOutcome, SessionRow?, String?) = try database.write { db in
-            let open = try SessionRow.fetchOne(db, sql: "SELECT * FROM sessions WHERE stopped_at IS NULL LIMIT 1")
-            let conflict = SessionRules.shared.conflictFor(
-                openHabitId: open.map { KotlinLong(value: $0.habitId) },
-                habitId: habitId
-            )
-            switch conflict {
+    /// Opens a session of the shown habit unless one is open, in the zone the device is in now.
+    func checkIn(from source: StartSource = .inApp, id: String? = nil) throws -> CheckInOutcome {
+        guard let habitId else { throw NoHabitShown() }
+        let (outcome, opened, name): (CheckInOutcome, SessionRow?, String?) = try writer.write { db, changes in
+            switch SessionRules.shared.conflictFor(openHabitId: try Sessions.open(db)?.habitId, habitId: habitId) {
             case .sameHabit: return (.alreadyOpen, nil, nil)
             case .otherHabit: return (.otherHabitOpen, nil, nil)
-            default:
-                var row = SessionRow(
-                    id: nil,
-                    startedAt: Clock.nowMs(nowDate),
-                    stoppedAt: nil,
-                    duration: nil,
-                    dateKey: Clock.dateKey(nowDate, in: currentZone),
-                    closedBy: nil,
-                    habitId: habitId,
-                    uuid: uuid
-                )
-                try row.insert(db)
-                if let id = row.id { zones.record(sessionId: id, zone: currentZone) }
-                let name = try? String.fetchOne(db, sql: "SELECT name FROM habits WHERE id = ?", arguments: [habitId])
-                return (.opened, row, name)
+            default: break
             }
+            let id = id ?? writer.newId()
+            let row = SessionWithMeta(
+                session: Shared.SessionRow(
+                    id: id, habitId: habitId, startedAt: Clock.nowMs(now()), endedAt: nil, timeZone: zone().identifier
+                ),
+                meta: SessionMetaRow(
+                    sessionId: id, startSource: source, startDeviceId: writer.deviceId,
+                    endReason: nil, endSource: nil, endDeviceId: nil
+                )
+            )
+            try row.insert(db)
+            let opened = SessionRow(row)
+            changes.add(.of(session: opened))
+            // Only the reminder's wording: a name that cannot be read refuses no check-in.
+            return (.opened, opened, (try? Habits.byId(db, habitId))?.name)
         }
         do {
             try reload()
@@ -167,16 +152,18 @@ final class SessionStore {
         return outcome
     }
 
+    private struct NoHabitShown: Error {}
+
     /// Closes the open session at `at` (now when nil), recording what ended it (`ClosedBy`, a CSV
     /// column). Returns the closed row, or nil when nothing was open.
     @discardableResult
     func checkOut(closedBy: ClosedBy = .inApp, at: Int64? = nil) throws -> SessionRow? {
         guard let open = try openRow() else { return nil }
-        return try checkOut(open, at: at ?? Clock.nowMs(now()), closedBy: closedBy)
+        return try closeAndReload(open, at: at ?? Clock.nowMs(now()), closedBy: closedBy)
     }
 
     /// Closes `open` at `stopMs`; nil when it closed since.
-    private func checkOut(_ open: SessionRow, at stopMs: Int64, closedBy: ClosedBy) throws -> SessionRow? {
+    private func closeAndReload(_ open: SessionRow, at stopMs: Int64, closedBy: ClosedBy) throws -> SessionRow? {
         let closed = try close(open, at: stopMs, closedBy: closedBy)
         do {
             try reload()
@@ -186,116 +173,35 @@ final class SessionStore {
         return closed
     }
 
-    /// The instant the open session's day ends, read in the zone it was checked in under.
-    func dayBoundary(of session: SessionRow) -> Int64 {
-        let checkInZone = session.id.flatMap(zones.zone(of:)) ?? zone()
-        return SessionRules.shared.dayBoundaryFor(
-            dateKey: session.dateKey,
-            startedAtMs: session.startedAt,
-            zone: Clock.kotlinZone(checkInZone)
-        )
-    }
-
-    /// Every session of every habit, for sync to read the record.
-    func allSessions() throws -> [SessionRow] {
-        try database.read { db in try SessionRow.fetchAll(db, sql: "SELECT * FROM sessions") }
-    }
-
-    /// Writes another device's session, as sync merged it in: refused when its uuid is already here,
-    /// or when it is open while a session is open here (the merge closes one first). An open one is
-    /// recorded in `zone`, its check-in zone, so its midnight is the same on every device.
-    @discardableResult
-    func adoptSynced(_ session: SessionRow, zone: TimeZone) throws -> SessionRow? {
-        let adopted: SessionRow? = try database.write { db in
-            let held = try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM sessions WHERE uuid = ?)", arguments: [session.uuid]) ?? false
-            if held { return nil }
-            if session.stoppedAt == nil,
-               try SessionRow.fetchOne(db, sql: "SELECT * FROM sessions WHERE stopped_at IS NULL LIMIT 1") != nil {
-                return nil
-            }
-            var row = session
-            row.id = nil
-            try row.insert(db)
-            return row
-        }
-        if let adopted, adopted.stoppedAt == nil, let id = adopted.id { zones.record(sessionId: id, zone: zone) }
-        if adopted != nil { try reload() }
-        return adopted
-    }
-
-    /// Closes the open session `uuid` at `stopMs`: as another device closed it, or as a check-out the
-    /// sync server already holds. Nil when it is absent or already closed.
-    @discardableResult
-    func closeSynced(uuid: String, at stopMs: Int64, closedBy: ClosedBy) throws -> SessionRow? {
-        guard let open = try database.read({ db in
-            try SessionRow.fetchOne(db, sql: "SELECT * FROM sessions WHERE uuid = ? AND stopped_at IS NULL", arguments: [uuid])
-        }) else { return nil }
-        let closed = try close(open, at: stopMs, closedBy: closedBy)
-        if closed != nil { try reload() }
-        return closed
-    }
-
-    /// Moves a closed session's close to the one every device keeps (`SyncMerge`): the one write
-    /// to a closed row.
-    @discardableResult
-    func restampClose(uuid: String, at stopMs: Int64, closedBy: ClosedBy) throws -> Bool {
-        let changed = try database.write { db in
-            guard let row = try SessionRow.fetchOne(
-                db, sql: "SELECT * FROM sessions WHERE uuid = ? AND stopped_at IS NOT NULL", arguments: [uuid]
-            ) else { return 0 }
-            try db.execute(
-                sql: "UPDATE sessions SET stopped_at = ?, duration = ?, closed_by = ? WHERE id = ?",
-                arguments: [
-                    stopMs, SessionRules.shared.durationMs(startedAtMs: row.startedAt, stoppedAtMs: stopMs),
-                    closedBy.storedValue, row.id,
-                ]
-            )
-            return db.changesCount
-        }
-        if changed > 0 { try reload() }
-        return changed > 0
+    private func closedHere(_ id: String, at stopMs: Int64) throws -> SessionRow? {
+        guard let row = try writer.database.read({ db in try Sessions.byId(db, id) }),
+              row.stoppedAt == stopMs, row.endDeviceId == writer.deviceId
+        else { return nil }
+        return row
     }
 
     private func openRow() throws -> SessionRow? {
-        try database.read { db in
-            try SessionRow.fetchOne(db, sql: "SELECT * FROM sessions WHERE stopped_at IS NULL LIMIT 1")
-        }
+        try writer.database.read { db in try Sessions.open(db) }
     }
 
     private func closeForgottenSession() throws {
         guard let open = try openRow() else { return }
         let nowMs = Clock.nowMs(now())
-        let boundary = dayBoundary(of: open)
-        guard nowMs >= boundary else { return }
-        let stamp = SessionRules.shared.dayBoundaryStamp(
-            boundaryAtMs: boundary, startedAtMs: open.startedAt, nowMs: nowMs
-        )
-        try close(open, at: stamp, closedBy: ClosedBy.dayBoundary)
+        if nowMs >= open.dayBoundary { try close(open, at: nowMs, closedBy: .dayBoundary) }
     }
 
-    /// Closes `session` once: the `UPDATE` carries `stopped_at IS NULL`, so a second closer racing
-    /// this one changes nothing and gets nil, as `CheckInSessionDao.closeIfOpen` does on Android.
+    /// Closes `session` once: the `UPDATE` carries `ended_at IS NULL`, so a second closer racing this
+    /// one changes nothing and gets nil. A day boundary closes at the session's own midnight whatever
+    /// `stopMs` says past it; any other close at `stopMs`, or the start if a changed clock reads
+    /// earlier.
     @discardableResult
     private func close(_ session: SessionRow, at stopMs: Int64, closedBy: ClosedBy) throws -> SessionRow? {
-        guard let id = session.id else { return nil }
-        let duration = SessionRules.shared.durationMs(startedAtMs: session.startedAt, stoppedAtMs: stopMs)
-        let changed = try database.write { db in
-            try db.execute(
-                sql: """
-                    UPDATE sessions SET stopped_at = ?, duration = ?, closed_by = ?
-                    WHERE id = ? AND stopped_at IS NULL
-                    """,
-                arguments: [stopMs, duration, closedBy.storedValue, id]
-            )
-            return db.changesCount
+        let row = session.closed(by: closedBy, at: stopMs, deviceId: writer.deviceId)
+        return try writer.write { db, changes in
+            guard try row.shared.writeEnd(db, onlyIfOpen: true) else { return nil }
+            changes.add(.of(session: row))
+            return row
         }
-        guard changed > 0 else { return nil }
-        zones.clear()
-        var closed = session
-        closed.stoppedAt = stopMs
-        closed.duration = duration
-        closed.closedBy = closedBy.storedValue
-        return closed
     }
 
     private func reload() throws {
@@ -309,26 +215,21 @@ final class SessionStore {
     }
 
     private func read() throws {
-        let todayKey = Clock.dateKey(now(), in: zone())
-        let (open, openName, today, tracked) = try database.read { db in
-            let open = try SessionRow.fetchOne(db, sql: "SELECT * FROM sessions WHERE stopped_at IS NULL LIMIT 1")
+        let today = Clock.localDate(now(), in: zone())
+        let habitId = habitId
+        let (open, openName, todays, tracked) = try writer.database.read { db in
+            let open = try Sessions.open(db)
             return (
                 open,
-                try open.flatMap {
-                    try String.fetchOne(db, sql: "SELECT name FROM habits WHERE id = ?", arguments: [$0.habitId])
-                },
-                try SessionRow.fetchAll(
-                    db,
-                    sql: "SELECT * FROM sessions WHERE habit_id = ? AND date_key = ? ORDER BY started_at ASC",
-                    arguments: [habitId, todayKey]
-                ),
+                try open.flatMap { try Habits.byId(db, $0.habitId)?.name },
+                try habitId.map { try Sessions.onDays(db, habitId: $0, from: today, through: today) } ?? [],
                 try Bool.fetchOne(
                     db, sql: "SELECT EXISTS(SELECT 1 FROM sessions WHERE habit_id = ?)", arguments: [habitId]
                 ) ?? false
             )
         }
         openSession = open
-        todaySessions = today
+        todaySessions = todays
         hasEverTracked = tracked
         follow(open: open, name: openName)
     }
@@ -337,7 +238,7 @@ final class SessionStore {
     /// open session. A write whose re-read failed calls it with the row it wrote, so its outcome
     /// still reaches all three.
     private func follow(open: SessionRow?, name: String?) {
-        let boundary = open.map(dayBoundary(of:))
+        let boundary = open?.dayBoundary
         if let id = open?.id, let boundary {
             OpenSessionBoundary.record(sessionId: id, atMs: boundary)
         } else {

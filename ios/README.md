@@ -27,13 +27,18 @@ the defaults and file-timestamp reads. The app's declares the two things sync se
 the email address and the purchase; the widget's collects nothing.
 
 - **`Record/`**: the record, a [GRDB](https://github.com/groue/GRDB.swift) SQLite database with the
-  Android app's `sessions` and `app_state` tables and `habits` columns (less Android's `channel_id`),
-  and the same SQL (all three databases, table by table: `docs/grdb-architecture.md`). It lives in the app group `group.com.nexusai.sleevesup`'s container
+  Android app's tables, triggers and migration, run from the one text in `:shared` (`GRDBMigrationSQL`;
+  both databases: `docs/grdb-architecture.md`; every column: `docs/app-data.md`). It lives in the app group `group.com.nexusai.sleevesup`'s container
   (`RecordLocation`), where the widget extension can read it; a record an earlier build kept in the
   app's own Application Support is moved there, with its journal, before its first open, and a
   record already in the group is never replaced. `SessionStore` makes every write through the shared `SessionRules`, so a session
   is refused, closed and measured as on Android; `HabitStore` makes every habit write through the
-  shared `HabitRules` and `HabitWrites`; `SessionZones` keeps the open session's check-in zone.
+  shared `HabitRules` and `HabitWrites`, a habit's reminder minute and snooze length included, no two
+  active habits sharing a minute; and `RecordWriter` makes each one transaction, with its outbox
+  entry while sync is on. Beside the record are Android's three key-value stores: `SettingsStore`
+  (the habit shown, the habits whose reminders are off), `SeenPrompts` and `DeviceStore` (this
+  install's id, the account, sync's bookkeeping, the token in the Keychain), the last two in files
+  kept off backup (`InstallFile`).
   `HistoryStore` reads a month through `DailyAggregates` (Android's daily aggregate query, as the
   shared `DailyAggregate`) and draws each day in the shared `CalendarMonth`'s states. `ReportsStore`
   resolves the scope to one window (`ReportScope.resolve`) and takes every figure from the shared
@@ -63,27 +68,24 @@ the email address and the purchase; the widget's collects nothing.
   ladder with the shared `NudgePlan.planLadders` (iOS rule 3) inside 52 of the 64 pending requests
   iOS keeps, and replaces the plan whenever what it reads changes: on open, on return, at midnight,
   after every check-in and check-out and on every reminder response. Each ring is its own request
-  (`nudge-<uuid>-<fireAtMs>`, carrying its `dateKey`) in one thread per habit (`habit-<uuid>`), and
+  (`nudge-<habit id>-<day>-<step>`, carrying those three) in one thread per habit (`habit-<habit id>`), and
   every replan takes out of Notification Center every ring but the newest of each habit still
   ringing today (iOS rule 7). Another habit's session open today holds the re-rings, not the first
   ring, and the ladder resumes one snooze length after the day's last check-out. An ignored ladder
-  backs off as on Android (`NudgeConfig.gapMs`: the snooze length, doubling per ring left alone, up
-  to an hour), and the plan spaces its re-rings so. `NudgeLedger`
-  (`nudges.sqlite`, apart from the record, as Android's `nudges.db`) is scheduler state, never the
-  record: the plan and its cut (`plan_meta`, since migration v2), what was shown, for the wording
-  rotation and the ladder's anchor, and each Snooze and Skip today (`responses`, v2, kept from the start of yesterday).
-  `NudgeCatalog` is Android's English copy under the same frozen keys, and `ReminderSettings` each
-  habit's minute, snooze length and on/off by uuid, with the same-minute rule: no two active
-  habits, reminders-off ones included, share a minute, and every replan moves a later habit off an
-  older one's minute (`resolveClashes`). The habit reminder's category carries Check In, Snooze and
+  backs off as on Android (`NudgeConfig.gapMs`: the snooze length, doubling per ring left alone,
+  up to an hour), and the plan spaces its re-rings so. `ReminderPlan`
+  (`reminder-plan.sqlite`, off backup) holds the plan and its cut; every replan settles the rings whose
+  instant has passed into the record's `nudges` and `nudge_events`, which hold what was shown, each
+  Snooze, Skip today and tap, and sync like the rest of the record.
+  `NudgeCatalog` is Android's English copy under the same frozen keys. The habit reminder's category carries Check In, Snooze and
   Skip today and no `.customDismissAction`, so a Clear is a ring left alone; `NotificationResponseRoute.route` turns an answer into what to do,
   and the `AppDelegate`'s async delegate method returns only after it is recorded and replanned, as
   a background launch needs. A tap or Check In shows its habit and opens the gate, as the shared
   `TapRouting.forHabit` decides, and counts as a snooze; Snooze moves the ladder one snooze length
-  on and resets its back-off; Skip today ends its day. An answer from a ring that carries no
-  `dateKey` (one planned by 1.0) records nothing. `BackgroundRefresh` asks the system to run app
+  on and resets its back-off; Skip today ends its day. An answer that does not say which
+  ring it was records nothing. `BackgroundRefresh` asks the system to run app
   code six hours on, or five minutes before the plan's cut when that is sooner (every caller of
-  `schedule()` reads the cut from the ledger, so none puts back a later request), closing a
+  `schedule()` reads the cut from the plan, so none puts back a later request), closing a
   forgotten session and replanning (the identifier is in `SleevesUpInfo.plist`, merged into the
   generated Info.plist). An answer to a reminder runs the same steps (`refresh(responding:)`).
   iOS Settings' link to the app's notification settings opens the Habits screen.
@@ -199,20 +201,17 @@ the email address and the purchase; the widget's collects nothing.
   language; iOS lists one there only while the device has more than one preferred language, so the
   row shows only then.
 - **`Sync/`**: paid sync, Android's `sync/` on iOS (`docs/sync-api.md` is the server contract).
-  `SyncStore` keeps `sync.sqlite`, Android's `sync.db` table for table (the server's last copy of the
-  record, the device id, the cursor and the setup progress), in the app's own container and off
-  backup, and the sign-in token in the Keychain, this device only; a fresh `sync.sqlite`
-  clears it, since the Keychain outlives a deletion. `LocalRecord` reads and writes the record through the shared `SyncRows`,
-  `SyncRunner` runs one round at a time, `SyncSessions` asks the server's lease before a check-in
+  `LocalRecord` holds sync's reads and transactions on the record, by the shared `RecordMerge`,
+  `SyncRunner` runs one round at a time, with setup's upload and download, `SyncAccount` takes setup's
+  steps, the devices and the deletion, `SyncSessions` asks the server's lease before a check-in
   and routes a check-out (`SessionStore.checkIn(asking:)`, `checkOut(closedBy:asking:)`, which
-  `CheckInView` calls), `HTTPSyncAPI` sends the shared `SyncWire` bodies over `URLSession`, and
+  `CheckInView` calls), `SyncAPI` follows the platform's links over `HTTPSyncTransport`, and
   `StorePurchases` sells `sync_lifetime` with StoreKit 2, tied to the account by
   `appAccountToken`. `SyncModel` runs the shared setup flow for `SyncView`; `AppSync` builds it all
-  against the server the build names, every runner sharing one queue of rounds (`SyncRounds`);
+  against the server the build names, one instance per process;
   `SyncRefusals` says why sync refused a check-in or check-out, as a notification, as on Android. `PushPings` answers the server's ping, a background push
   with no content, with one round; it asks for a device token only after a round that synced, so a
-  device without sync never registers, and a ping that launches the app in the background syncs
-  through an `AppSync` of its own, replanning as `BackgroundRefresh` does.
+  device without sync never registers.
 - **`Habits/`**: `habitSwitcher`, the centred title of Check-In, History and Reports (the habit's name and a down
   chevron), whose sheet lists the active
   habits by name with the shown one checked (a tap shows it and stays on the tab), titled Habits
@@ -276,42 +275,17 @@ week start, Reports' window ending at yesterday until today is checked out of, p
 Month / All time steps, the exported file's name and bytes, the session reminders' instants,
 sound and clearing, the Live Activity's start, rename, end and once-per-session-per-install rule, the widget's faces, the first-run prompts, the feedback draft and the bundled licence texts, the celebration's day figures and settle, and the habit reminders' ladder (first rings, re-rings every snooze length, the Hold, Snooze,
 Skip today, the budget across five habits, the plan's cut, Notification Center cleanup and the
-same-minute reconcile), against a fake notification center, the reminder ledger's migration and
-reads, the background refresh's cut-aware request, the routing of every reminder answer, and each
-habit's reminder settings. `NudgeCatalogTests` reads Android's `NudgeCatalog.kt` and
+same-minute reconcile), against a fake notification center, the background refresh's cut-aware request and the routing of every reminder answer. `RecordMigrationTests` carries an
+earlier build's record and preferences into schema 3. `NudgeCatalogTests` reads Android's `NudgeCatalog.kt` and
 `strings.xml` from the repository and fails if the iOS copy drifts from them (the reminder's
 action titles and the snooze lengths' plural included), and
 `RecordSchemaParityTests` reads the schema Android's Room exports (`android/schemas/`) and fails if
-the record's tables, columns, defaults or indexes drift from it, and `sync.sqlite`'s from Android's
-`sync.db`. `SyncDevicesTests` runs two devices on one fake server (a close arriving, the record on
-the server as the codec wrote it, a device that paid while another set up merging into its record, an open session arriving in its own zone, handover, the checking-in device's close
-kept, habit edits, an edit made elsewhere surviving the next device to sync, a second round changing nothing, a joining device's unused seed habit becoming the account's and a join the server cannot answer adopting nothing, a batch that is not a record skipped, two habits archived apart leaving none active, an offline check-in's lease taken later, a revoked token turning sync off, a long history pushed in batches the server takes, a setup left unfinished signing out and one finished never leaving, each round's time or problem kept, paged pulls, sync off until setup
-finishes), `PushPingsTests` a ping's round and the token handed over once, `JoinAccountTests` first run's sign-in from the naming page (the account's habits arriving with no merge preview, the purchase step for an account that has not paid, a failing download held and counted with no way back, a relaunch picking it up again, Back before it signing out, and stopping a call under way, an account with no record leaving the habit to name), `SyncScreenTests` the Sync screen opening live while the store has yet to give its price, what each failure says, the wait on a new code, Cancel before setup finishes, and the finished page's last sync and devices, `SyncStoreTests` what sync keeps and forgets (the device id outlives a sign-out, no secret does), and `SyncSessionsTests` the lease and the check-out routes (a revoked token letting another device's session close here, a close whose answer was lost not refused, a refusal's notification and the write that takes it away, a check-out closing the session it asked about). `SleevesUpUITests` drives the real UI, finishing the tour and naming the seed
-habit when they are owed. Six tests run every time: the welcome tour playing through to the app, Settings showing the licences, the gate offering device unlock with **Not now** writing nothing,
-creating a habit (its snooze length, and a time the seed habit holds refused), switching to it
-from the switcher's sheet and archiving it from its editor, History stepping back a month and showing a
-tapped day, and Reports switching between Month and All time and opening the share sheet over an
-export. A full check-in and
-check-out through simulated Face ID, closing the celebration, runs only when the host answers each Face ID prompt, so it is
-opt-in:
+the record's tables, columns, defaults or indexes drift from it. `SyncRoundTests` runs two devices, each the
+app's own stores, on one `FakeSyncServer` (the first upload, a join and its preview, a session and a
+reminder's answer arriving, an open session in its own zone, a handover, paged pulls, catching up from
+the snapshot, the rejoin after a server restore, the lease, a pause lifted at launch), `PushPingsTests` a ping's round and the token handed over once, `JoinAccountTests` first run's sign-in from the naming page (the account's habits arriving with no merge preview, a failing download held and counted with no way back, a relaunch picking it up again, Back before it signing out, an account with no record leaving the habit to name), `SyncScreenTests` the Sync screen's setup, what each failure says, the purchase and its return after a refund, Cancel before setup finishes, and the finished page's status, devices and deletion, `DeviceStoreTests` what sync keeps and forgets (the device id outlives a sign-out, no secret does), and `SyncSessionsTests` the lease and the check-out routes (a revoked token letting another device's session close here, a close whose answer was lost not refused, a refusal's notification and the write that takes it away, a check-out closing the session it asked about).
 
-```bash
-xcrun simctl spawn booted notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
-xcrun simctl spawn booted notifyutil -p com.apple.BiometricKit.enrollmentChanged   # enrol Face ID
-TEST_RUNNER_SIM_FACE_ID_HOST=1 xcodebuild -project SleevesUp.xcodeproj -scheme SleevesUp \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test \
-  -only-testing:SleevesUpUITests/GateUITests/testCheckInAndOutThroughDeviceUnlock &
-# while it runs, answer each prompt with a match:
-while sleep 2; do xcrun simctl spawn booted notifyutil -p com.apple.BiometricKit_Sim.pearl.match; done
-```
-
-`StoreScreenshotTests` walks every screen over a seeded record and saves a PNG of each, for the App
-Store listing and for checking a layout on a device class nobody has to hand (the iPad, in both
-orientations). It skips itself unless its `TEST_RUNNER_STORE_SCREENSHOTS_*` variables are set;
-`release-assets/app-store/README.md` has the run.
-
-The UI tests run against the app's own record on the simulator, so they skip themselves if an
-earlier run left a session open. If the simulator refuses to launch
+If the simulator refuses to launch
 the test host ("Application failed preflight checks"), boot a different simulator and use that.
 
 **On the simulator** there is no front camera, so the gate asks for no camera permission and
@@ -380,4 +354,4 @@ The product decisions where iOS can't do what the Android app relies on are in
 CI's required job runs on Linux and builds neither these targets nor the iOS app. An advisory macOS
 job runs the shared iOS tests and this app's unit tests when `shared/`, `ios/` or the Gradle setup
 changes, but it is not a required check, so still run the shared iOS tests before merging a change
-to `shared/`, and the app's build, unit tests and UI tests before merging a change to `ios/`.
+to `shared/`, and the app's build and unit tests before merging a change to `ios/`.

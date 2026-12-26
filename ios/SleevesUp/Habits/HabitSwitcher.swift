@@ -16,7 +16,7 @@ private struct HabitSwitcher: ViewModifier {
     let habits: HabitStore
     @Binding var open: Bool
 
-    @Environment(ReminderSettings.self) private var settings
+    @Environment(SettingsStore.self) private var settings
     @State private var choosing = false
     @State private var managing = false
     /// The editor a pencil or New habit asked for in the sheet, opened once the sheet is gone.

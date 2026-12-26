@@ -1,4 +1,5 @@
 import GRDB
+import Shared
 import XCTest
 @testable import SleevesUp
 
@@ -18,19 +19,23 @@ final class SessionStoreTests: XCTestCase {
 
     private var nowMs: Int64 = 0
     private var zone = TimeZone(identifier: "UTC")!
-    private var defaults: UserDefaults!
+
+    private var stores: RecordStores!
 
     override func setUp() async throws {
-        defaults = UserDefaults(suiteName: "SessionStoreTests")!
-        defaults.removePersistentDomain(forName: "SessionStoreTests")
+        stores = try RecordStores.inMemory(now: { [unowned self] in Clock.date(ms: self.nowMs) })
     }
 
-    private func makeStore() throws -> SessionStore {
+    private var seedId: String {
+        get throws { try XCTUnwrap(try stores.database.read(Habits.all).first?.id) }
+    }
+
+    private func makeStore(shown: String? = nil) throws -> SessionStore {
         SessionStore(
-            database: try RecordDatabase.openInMemory(nowMs: 0),
-            zones: SessionZones(defaults: defaults),
+            stores: stores,
             now: { [unowned self] in Clock.date(ms: self.nowMs) },
-            zone: { [unowned self] in self.zone }
+            zone: { [unowned self] in self.zone },
+            habitId: try shown ?? seedId
         )
     }
 
@@ -43,87 +48,63 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertEqual(store.openSession?.startedAt, kolkataJun15At2300)
         // 17:30 UTC, but the 15th in Kolkata, where it was checked in.
         XCTAssertEqual(store.openSession?.dateKey, "2026-06-15")
-        XCTAssertEqual(store.openSession?.habitId, RecordDatabase.seedHabitId)
+        XCTAssertEqual(store.openSession?.habitId, try seedId)
     }
 
-    private let v4 = try! NSRegularExpression(
-        pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-    )
-
-    private func isV4(_ uuid: String) -> Bool {
-        v4.firstMatch(in: uuid, range: NSRange(uuid.startIndex..., in: uuid)) != nil
-    }
-
-    /// The uuid is the session's identity beyond this database: minted once, distinct, never rewritten.
-    func testEachCheckInMintsItsOwnLowercaseUuidAndCheckOutKeepsIt() throws {
+    /// The id is the session's identity on every device: a UUIDv7 minted once, never rewritten.
+    func testEachCheckInMintsItsOwnIdAndCheckOutKeepsIt() throws {
         nowMs = utcJun15At0900
-        let database = try RecordDatabase.openInMemory(nowMs: 0)
-        let store = SessionStore(
-            database: database,
-            zones: SessionZones(defaults: defaults),
-            now: { [unowned self] in Clock.date(ms: self.nowMs) },
-            zone: { [unowned self] in self.zone }
-        )
+        let store = try makeStore()
 
         XCTAssertEqual(try store.checkIn(), .opened)
-        let first = try XCTUnwrap(store.openSession?.uuid)
+        let first = try XCTUnwrap(store.openSession?.id)
         nowMs += hour
         XCTAssertNotNil(try store.checkOut())
         XCTAssertEqual(try store.checkIn(), .opened)
-        let second = try XCTUnwrap(store.openSession?.uuid)
+        let second = try XCTUnwrap(store.openSession?.id)
 
-        let stored = try database.read { try String.fetchAll($0, sql: "SELECT uuid FROM sessions ORDER BY id") }
-        XCTAssertEqual(stored, [first, second])
-        XCTAssertTrue(isV4(first), first)
-        XCTAssertTrue(isV4(second), second)
-        XCTAssertNotEqual(first, second)
+        let stored = try stores.database.read { try String.fetchAll($0, sql: "SELECT id FROM sessions ORDER BY id") }
+        XCTAssertEqual(stored, [first, second], "ids sort by the instant they were minted")
+        let v7 = /[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/
+        XCTAssertNotNil(try v7.wholeMatch(in: first), first)
     }
 
-    /// A record from before v3 keeps every session, each given its own uuid, and the index then refuses
-    /// a second row with one already stored.
-    func testTheV3MigrationGivesEveryRecordedSessionItsOwnUuid() throws {
-        let database = try DatabaseQueue()
-        try RecordDatabase.migrator().migrate(database, upTo: "v2")
-        try database.write { db in
-            for start in [utcJun15At0900, utcJun15At0900 + hour, utcJun15At0900 + 2 * hour] {
-                try db.execute(
-                    sql: "INSERT INTO sessions (started_at, stopped_at, duration, date_key) VALUES (?, ?, 1000, '2026-06-15')",
-                    arguments: [start, start + 1000]
-                )
-            }
-        }
+    /// Where a check-in and a check-out came from, and the device that made each.
+    func testASessionRecordsWhereItBeganAndEnded() throws {
+        nowMs = utcJun15At0900
+        let store = try makeStore()
+        XCTAssertEqual(try store.checkIn(from: .widget), .opened)
+        nowMs += hour
+        let closed = try XCTUnwrap(try store.checkOut(closedBy: .timerNotification))
 
-        try RecordDatabase.migrator().migrate(database)
+        XCTAssertEqual(closed.startSource, StartSource.widget.key)
+        XCTAssertEqual(closed.startDeviceId, stores.device.deviceId)
+        XCTAssertEqual(closed.endReason, EndReason.checkedOut.key)
+        XCTAssertEqual(closed.endSource, EndSource.timerNotification.key)
+        XCTAssertEqual(closed.endDeviceId, stores.device.deviceId)
+        XCTAssertEqual(try stores.database.read { try Sessions.byId($0, closed.id) }, closed)
+        XCTAssertTrue(try store.hasUserCheckOut())
+    }
 
-        let uuids = try database.read { try String.fetchAll($0, sql: "SELECT uuid FROM sessions") }
-        XCTAssertEqual(uuids.count, 3)
-        XCTAssertEqual(Set(uuids).count, 3)
-        uuids.forEach { XCTAssertTrue(isV4($0), $0) }
-        XCTAssertThrowsError(try database.write { db in
-            try db.execute(
-                sql: "INSERT INTO sessions (started_at, date_key, uuid) VALUES (0, '2026-06-16', ?)",
-                arguments: [uuids[0]]
-            )
-        })
+    func testADayBoundaryIsNoUserCheckOut() throws {
+        nowMs = utcJun15At0900
+        let store = try makeStore()
+        _ = try store.checkIn()
+        nowMs = utcJun16Midnight + hour
+        try store.refresh()
+        XCTAssertFalse(try store.hasUserCheckOut())
     }
 
     /// The row is written once the write returns; a re-read failing after it (the widget holding
     /// the file past the busy timeout) is a read failure, never a failed save.
     func testACheckInWhoseReReadFailsStillReportsTheWrite() throws {
         nowMs = utcJun15At0900
-        let database = try RecordDatabase.openInMemory(nowMs: 0)
-        let store = SessionStore(
-            database: database,
-            zones: SessionZones(defaults: defaults),
-            now: { [unowned self] in Clock.date(ms: self.nowMs) },
-            zone: { [unowned self] in self.zone }
-        )
-        try database.write { try $0.execute(sql: "ALTER TABLE habits RENAME TO habits_hidden") }
+        let store = try makeStore()
+        try stores.database.write { try $0.execute(sql: "ALTER TABLE habits RENAME TO habits_hidden") }
 
         XCTAssertEqual(try store.checkIn(), .opened)
         XCTAssertTrue(store.readFailed)
-        let opened = try database.read { try SessionRow.fetchOne($0, sql: "SELECT * FROM sessions WHERE stopped_at IS NULL") }
-        let id = try XCTUnwrap(opened?.id)
+        let id = try XCTUnwrap(try stores.database.read(Sessions.open)?.id)
         XCTAssertEqual(OpenSessionBoundary.at(sessionId: id), Clock.date(ms: utcJun16Midnight))
 
         XCTAssertNotNil(try store.checkOut())
@@ -138,7 +119,7 @@ final class SessionStoreTests: XCTestCase {
         _ = try store.checkIn()
         XCTAssertTrue(store.hasEverTracked, "an open session counts")
 
-        try store.show(habitId: RecordDatabase.seedHabitId + 1)
+        try store.show(habitId: "another")
         XCTAssertFalse(store.hasEverTracked, "another habit's sessions do not")
     }
 
@@ -160,7 +141,7 @@ final class SessionStoreTests: XCTestCase {
         nowMs += 45 * 60_000
         let closed = try store.checkOut()
         XCTAssertEqual(closed?.duration, 45 * 60_000)
-        XCTAssertEqual(closed?.closedBy, "in_app")
+        XCTAssertEqual(closed?.closedBy, .inApp)
         XCTAssertNil(store.openSession)
         XCTAssertNil(try store.checkOut())
     }
@@ -186,7 +167,7 @@ final class SessionStoreTests: XCTestCase {
         let closed = try XCTUnwrap(try sessionsOnDay(at: utcJun15At0900, of: store).first)
         XCTAssertEqual(closed.stoppedAt, utcJun16Midnight)
         XCTAssertEqual(closed.duration, utcJun16Midnight - utcJun15At0900)
-        XCTAssertEqual(closed.closedBy, "day_boundary")
+        XCTAssertEqual(closed.closedBy, .dayBoundary)
     }
 
     func testASessionBeforeItsMidnightStaysOpen() throws {
@@ -219,7 +200,7 @@ final class SessionStoreTests: XCTestCase {
 
     /// The sessions of the day holding `instant`, read as the screen reads them: by moving the clock
     /// back to that day and refreshing. Nothing is open by then, so the refresh closes nothing.
-    private func sessionsOnDay(at instant: Int64, of store: SessionStore) throws -> [SessionRow] {
+    private func sessionsOnDay(at instant: Int64, of store: SessionStore) throws -> [SleevesUp.SessionRow] {
         nowMs = instant
         try store.refresh()
         return store.todaySessions

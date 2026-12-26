@@ -40,20 +40,16 @@ adb shell locksettings set-pin 1234        # gate fallback: no emulated camera f
 adb install -r android/build/outputs/apk/release/app-release.apk
 # open the app, walk first run (tour, naming step: Writing 09:00, notification ask)
 P=com.nexusai.checkin.app; D=/data/data/$P/databases; adb shell am force-stop $P
-for f in _app _app-wal _app-shm; do adb exec-out "cat $D/$f" > /tmp/$f; done   # WAL holds the schema
-uv run --project release-assets seed-demo /tmp/_app en-GB 2026-12-01
-U=$(adb shell stat -c %u /data/data/$P); adb push /tmp/_app $D/_app
-adb shell "rm -f $D/_app-wal $D/_app-shm; chown $U:$U $D/_app; chmod 660 $D/_app; restorecon $D/_app"
+for f in record.sqlite record.sqlite-wal record.sqlite-shm; do adb exec-out "cat $D/$f" > /tmp/$f; done   # WAL holds the schema
+uv run --project release-assets seed-demo /tmp/record.sqlite en-GB 2026-12-01
+U=$(adb shell stat -c %u /data/data/$P); adb push /tmp/record.sqlite $D/record.sqlite
+adb shell "rm -f $D/record.sqlite-wal $D/record.sqlite-shm; chown $U:$U $D/record.sqlite; chmod 660 $D/record.sqlite; restorecon $D/record.sqlite"
 ```
 
-- Reminder prefs don't travel with `_app`. Add to `shared_prefs/reminder_prefs.xml` (pull, edit,
-  push, chown/chmod/restorecon as above):
-  `reminder_minute_5c0d1e2f-0000-4000-8000-00000000a002` = 1080,
-  `reminder_minute_5c0d1e2f-0000-4000-8000-00000000a003` = 1200.
 - The seed opens a session, which locks Habits; shoot Habits and tablet Check-In after checking out
   (wait for Use device unlock, PIN).
 - Summary month = month before the seed date (see the seed notes in `../README.md`).
-- `date_key` follows the script's `TZ` (+4): launch with `-timezone` to match.
+- The seed's sessions are in Asia/Dubai: launch with `-timezone` to match.
 - `-camera-front emulated`, never `virtualscene` (black) or `webcam0` (host camera).
 - Locale: en-GB device (`setprop persist.sys.locale en-GB; setprop ctl.restart zygote`, Monday
   weeks). Arabic: seed with `ar`, `cmd locale set-app-locales $P --locales ar` before first run,

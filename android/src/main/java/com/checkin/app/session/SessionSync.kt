@@ -13,7 +13,7 @@ import com.checkin.app.data.local.ClosedBy
  *   unreachable server never does, and the next round that reaches it takes the lease instead.
  * - **Check-out** from the device that checked in closes at once, online or not. Any other device
  *   pushes its close first and then writes it at that instant, by uuid
- *   (`SessionLifecycle.closeSynced`), or is refused while the server is out of reach; a push
+ *   (`SessionLifecycle.closeAt`), or is refused while the server is out of reach; a push
  *   whose answer never came is checked with one pull before refusing.
  * - **The day boundary** is not a check-out and asks nothing.
  */
@@ -39,5 +39,17 @@ interface SessionSync {
 
         /** Refused: the session is another device's, and the server cannot be reached. */
         data object Refused : CheckOutPermit
+    }
+
+    /** Sync not set up: nothing is asked, every check-in takes a fresh id and every check-out closes now. */
+    class Off(private val newId: () -> String) : SessionSync {
+        override suspend fun beforeCheckIn(): String = newId()
+
+        override fun afterCheckIn(uuid: String, opened: Boolean) = Unit
+
+        override suspend fun beforeCheckOut(session: CheckInSession, closedBy: ClosedBy): CheckOutPermit =
+            CheckOutPermit.Now
+
+        override fun afterCheckOut(closed: CheckInSession) = Unit
     }
 }

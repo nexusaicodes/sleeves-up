@@ -1,5 +1,7 @@
 package com.checkin.app.notify.nudge
 
+import com.checkin.app.record.NudgeEventKind
+
 /**
  * The user's answer to a habit reminder's ring, as a reminder ledger stores it, read only for
  * today. It is scheduler state, never part of the record: History, Reports, the CSV and the
@@ -18,3 +20,10 @@ enum class NudgeResponse(val key: String) {
         fun fromKey(key: String): NudgeResponse? = entries.firstOrNull { it.key == key }
     }
 }
+
+/** The event an answer records on its ring (`nudge_events.kind`). */
+val NudgeResponse.eventKind: NudgeEventKind
+    get() = when (this) {
+        NudgeResponse.SNOOZE -> NudgeEventKind.SNOOZED
+        NudgeResponse.SKIP -> NudgeEventKind.SKIPPED
+    }

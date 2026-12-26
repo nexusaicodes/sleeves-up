@@ -113,7 +113,7 @@ internal fun AppNavScaffold(
     // when the session ends.
     var switching by rememberSaveable { mutableStateOf(false) }
     // The editor the switcher's sheet opens over the tab: a habit's, by its pencil, or a new one's.
-    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(habitsState.running) {
         if (habitsState.running != null) switching = false

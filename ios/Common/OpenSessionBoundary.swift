@@ -9,7 +9,7 @@ enum OpenSessionBoundary {
     private static let atKey = "boundary_at_ms"
     private static var defaults: UserDefaults? { UserDefaults(suiteName: RecordLocation.appGroup) }
 
-    static func record(sessionId: Int64, atMs: Int64) {
+    static func record(sessionId: String, atMs: Int64) {
         defaults?.set(sessionId, forKey: sessionKey)
         defaults?.set(atMs, forKey: atKey)
     }
@@ -20,8 +20,8 @@ enum OpenSessionBoundary {
     }
 
     /// When `sessionId`'s day ends, or nil when the app has recorded none for it.
-    static func at(sessionId: Int64) -> Date? {
-        guard let defaults, defaults.object(forKey: sessionKey) as? Int64 == sessionId,
+    static func at(sessionId: String) -> Date? {
+        guard let defaults, defaults.string(forKey: sessionKey) == sessionId,
               let ms = defaults.object(forKey: atKey) as? Int64
         else { return nil }
         return Date(timeIntervalSince1970: Double(ms) / 1000)

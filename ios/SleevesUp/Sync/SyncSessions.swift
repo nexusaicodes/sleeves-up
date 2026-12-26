@@ -2,127 +2,129 @@ import Foundation
 import Shared
 import UserNotifications
 
-/// `SessionSync` while sync may be on, as Android's `SyncSessions`: the lease around a check-in and
-/// the route of a check-out (the shared `SessionLeases`), then a sync round after each write. Every
-/// server call is bounded by `serverWait`, so an unreachable server costs a check-in a few seconds at
-/// most, never the check-in itself. A failure of sync's own answers as an unreachable server would.
-/// A refusal is said by `SyncRefusals`.
+/// `SessionSync` while sync may be on, as Android's `SyncSessions`: the lease around a check-in (the
+/// shared `LeaseRules`), the push-first route of a check-out of a session begun on another device, then
+/// a sync round after each write. Every server call is bounded by `serverWait`, so an unreachable
+/// server costs a check-in a few seconds at most, never the check-in itself. A failure of sync's own
+/// answers as an unreachable server would. A refusal is said by `SyncRefusals`.
 @MainActor
 final class SyncSessions: SessionSync {
+    private static let leaseAttempts = 3
+    private static let pushAttempts = 2
+
     private let api: SyncAPI
-    private let store: SyncStore
+    private let store: DeviceStore
+    private let local: LocalRecord
     private let runner: SyncRunner
-    private let sessions: SessionStore
     private let refusals: SyncRefusals
+    private let newId: () -> String
     private let now: () -> Date
     private let zone: () -> TimeZone
     private let serverWait: Duration
 
     init(
-        api: SyncAPI, store: SyncStore, runner: SyncRunner, sessions: SessionStore, refusals: SyncRefusals,
-        now: @escaping () -> Date = Date.init, zone: @escaping () -> TimeZone = { .current },
-        serverWait: Duration = .seconds(5)
+        api: SyncAPI, store: DeviceStore, local: LocalRecord, runner: SyncRunner, refusals: SyncRefusals,
+        newId: @escaping () -> String, now: @escaping () -> Date = Date.init,
+        zone: @escaping () -> TimeZone = { .current }, serverWait: Duration = .seconds(5)
     ) {
         self.api = api
         self.store = store
+        self.local = local
         self.runner = runner
-        self.sessions = sessions
         self.refusals = refusals
+        self.newId = newId
         self.now = now
         self.zone = zone
         self.serverWait = serverWait
     }
 
-    func beforeCheckIn() async -> String? {
-        let uuid = UUID().uuidString.lowercased()
-        guard (try? store.isOn()) == true, let token = store.token, let deviceId = try? store.deviceId()
-        else { return uuid }
-        let nowDate = now()
-        let nowMs = Clock.nowMs(nowDate)
-        let currentZone = zone()
-        let lease = SessionLease(
-            sessionUuid: uuid,
-            holder: deviceId,
-            expiresAt: SessionRules.shared.dayBoundaryFor(
-                dateKey: Clock.dateKey(nowDate, in: currentZone), startedAtMs: nowMs, zone: Clock.kotlinZone(currentZone)
-            )
+    func beforeCheckIn(newId id: String) async -> String? {
+        guard (try? local.isOn()) == true, store.token != nil else { return id }
+        let session = Shared.SessionRow(
+            id: id, habitId: "", startedAt: Clock.nowMs(now()), endedAt: nil, timeZone: zone().identifier
         )
-        var answer = await askLease(token: token, lease: lease, replacing: nil)
-        // A lease whose session this device already knows closed is stale: its release was lost.
-        if let held = answer as? SessionLeasesLeaseAnswerHeld, isClosedHere(held.lease.sessionUuid) {
-            answer = await askLease(token: token, lease: lease, replacing: held.lease.sessionUuid)
+        let expiresAt = LeaseRules.shared.expiresAt(session: session)
+        var ifMatch: String?
+        for _ in 0..<Self.leaseAttempts {
+            let asked = ifMatch
+            switch await bounded({ await self.api.takeLease(sessionId: id, expiresAtMs: expiresAt, ifMatch: asked) }) {
+            case .ok:
+                store.leaseSessionId = id
+                return id
+            case nil, .unreachable:
+                return id
+            case let .refused(problem):
+                if problem.code == .signedOut {
+                    try? runner.forgetAccount(signedOut: true)
+                    return id
+                }
+                let decision = LeaseRules.shared.onRefusal(
+                    problem: problem,
+                    heldSessionClosedHere: { [local] held in KotlinBoolean(bool: (try? local.isClosedHere(held)) ?? false) },
+                    afterTakeover: ifMatch != nil
+                )
+                switch decision {
+                case is LeaseRulesCheckInDecisionRefuse:
+                    refusals.show(.openElsewhere)
+                    return nil
+                case let takeOver as LeaseRulesCheckInDecisionTakeOver:
+                    ifMatch = LeaseRules.shared.etagOf(sessionId: takeOver.held.sessionId)
+                case is LeaseRulesCheckInDecisionAskAgain:
+                    ifMatch = nil
+                default:
+                    return id
+                }
+            }
         }
-        // Without a grant (the server unreachable) the next round that reaches it claims the lease.
-        if answer is SessionLeasesLeaseAnswerFree { try? store.setLeasedSession(uuid) }
-        let route = SessionLeases.shared.checkInRoute(answer: answer, deviceId: deviceId, nowMs: nowMs)
-        guard !(route is SessionLeasesCheckInRouteOpenElsewhere) else {
-            refusals.show(.openElsewhere)
-            return nil
-        }
-        return uuid
+        return id
     }
 
-    func afterCheckIn(uuid: String, opened: Bool) {
+    /// A lease taken for a check-in that did not open is released by the round, which sees no open
+    /// session of that id.
+    func afterCheckIn(opened: Bool) {
         if opened { refusals.clear() }
-        Task {
-            guard (try? store.isOn()) == true else { return }
-            if !opened, let token = store.token { _ = await api.releaseLease(token: token, sessionUuid: uuid) }
-            await runner.sync()
-        }
+        runner.requestRound()
     }
 
+    /// A session checked in here, or before sync was set up (no device stamped), closes at once. One
+    /// begun on another device closes only once the server has the close, so the two cannot disagree.
     func beforeCheckOut(_ session: SessionRow, closedBy: ClosedBy) async -> CheckOutPermit {
-        guard (try? store.isOn()) == true, let deviceId = try? store.deviceId(),
-              let known = (try? store.synced())?.sessions.first(where: { $0.uuid == session.uuid })
+        guard (try? local.isOn()) == true, let startedOn = session.startDeviceId, startedOn != store.deviceId
         else { return .now }
-        // A session the server has never seen was checked in here.
-        if known.startedOn == deviceId { return .now }
-        let atMs = Clock.nowMs(now())
-        let closed = known.doCopy(
-            uuid: known.uuid, habitUuid: known.habitUuid, startedAt: known.startedAt, dateKey: known.dateKey,
-            zone: known.zone(), startedOn: known.startedOn, stoppedAt: KotlinLong(value: atMs),
-            closedBy: closedBy.storedValue, closedOn: deviceId
-        )
-        let answered = await bounded { await self.runner.pushNow(SyncRecord(sessions: [closed], habits: [])) } ?? false
-        // The server revoked this device's token: sync is off, and the record here is all there is.
-        if !answered, (try? store.isOn()) != true { return .now }
-        // A push with no answer may have landed all the same, and the next round would then close the
-        // session after the user was told it could not be. Ask once before refusing.
-        var pushed = answered
-        if !pushed { pushed = await bounded { await self.runner.serverHolds(closed) } ?? false }
-        switch SessionLeases.shared.checkOutRoute(session: known, deviceId: deviceId, serverReachable: pushed) {
-        case .local: return .now
-        case .throughServer: return .at(atMs)
-        default:
-            refusals.show(.checkOutOnOtherDevice)
-            return .refused
+        let atMs = max(Clock.nowMs(now()), session.startedAt)
+        let close = ChangeSet.of(session: session.closed(by: closedBy, at: atMs, deviceId: store.deviceId))
+        let entryId = newId()
+        // Sent again under the same entry id, a push whose answer was lost returns the stored seq.
+        for _ in 0..<Self.pushAttempts {
+            let sent = await bounded { () -> APIResult<Int64>? in
+                try? await self.runner.pushNow(entryId: entryId, close)
+            }
+            // This device's own failure answers as sync being off would.
+            if case .some(.none) = sent { return .now }
+            switch sent ?? nil {
+            case .ok: return .at(atMs)
+            case let .refused(problem):
+                guard problem.code == .signedOut else { return refuseCheckOut() }
+                try? runner.forgetAccount(signedOut: true)
+                return .now
+            case nil, .unreachable: continue
+            }
         }
+        return refuseCheckOut()
+    }
+
+    private func refuseCheckOut() -> CheckOutPermit {
+        refusals.show(.checkOutOnOtherDevice)
+        runner.requestRound()
+        return .refused
     }
 
     func afterCheckOut(_ closed: SessionRow) {
         refusals.clear()
-        Task {
-            guard (try? store.isOn()) == true else { return }
-            if let token = store.token { _ = await api.releaseLease(token: token, sessionUuid: closed.uuid) }
-            await runner.sync()
-        }
+        runner.requestRound()
     }
 
-    /// A sync round in the background, for an app returning to the foreground.
-    func syncSoon() {
-        Task { await runner.sync() }
-    }
-
-    private func askLease(token: String, lease: SessionLease, replacing: String?) async -> SessionLeasesLeaseAnswer {
-        let result = await bounded { await self.api.acquireLease(token: token, lease: lease, replacing: replacing) }
-        return SessionLeases.shared.answerOf(reply: result?.value)
-    }
-
-    private func isClosedHere(_ sessionUuid: String) -> Bool {
-        (try? sessions.allSessions())?.contains { $0.uuid == sessionUuid && $0.stoppedAt != nil } ?? false
-    }
-
-    /// `work`'s answer, or nil when it takes longer than `serverWait`, which cancels it. Both sides
+    /// `work`'s answer, or nil once `serverWait` has passed, `work` then cancelled. Both sides
     /// of the race run on the main actor, so the first to finish answers and the other is ignored.
     private func bounded<T>(_ work: @escaping @MainActor () async -> T) async -> T? {
         let race = Race<T>()

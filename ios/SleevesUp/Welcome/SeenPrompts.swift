@@ -2,9 +2,9 @@ import Foundation
 import Observation
 
 /// The one-time prompts already shown: the welcome tour, the launch-time notification ask and the
-/// widget page, under Android's `prompt_prefs` keys. None is a fact about the record. The key
-/// `habits_swipe_hint_seen` is retired: installs may still hold it, nothing reads it, and it is
-/// never reused.
+/// widget page. None is a fact about the record. They live in the `onboarding` file, excluded from
+/// backup, since a restore carries no permission grants: a restored "asked" would leave every
+/// notification silent. Flags an earlier build kept in `UserDefaults` move there once.
 @MainActor
 @Observable
 final class SeenPrompts {
@@ -13,17 +13,26 @@ final class SeenPrompts {
     static let notificationsAskedKey = "notifications_asked"
     static let widgetPageSeenKey = "widget_page_seen"
 
-    private let defaults: UserDefaults
+    static let name = "onboarding"
+
+    private let file: InstallFile
 
     private(set) var welcomeSeen: Bool
     private(set) var notificationsAsked: Bool
     private(set) var widgetPageSeen: Bool
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        welcomeSeen = defaults.bool(forKey: Self.welcomeSeenKey)
-        notificationsAsked = defaults.bool(forKey: Self.notificationsAskedKey)
-        widgetPageSeen = defaults.bool(forKey: Self.widgetPageSeenKey)
+    init(
+        file: InstallFile = (try? .named(SeenPrompts.name)) ?? .inMemory(), legacy: UserDefaults = .standard
+    ) {
+        for key in [Self.welcomeSeenKey, Self.notificationsAskedKey, Self.widgetPageSeenKey]
+        where legacy.object(forKey: key) != nil {
+            file.set(legacy.bool(forKey: key), for: key)
+            legacy.removeObject(forKey: key)
+        }
+        self.file = file
+        welcomeSeen = file.bool(Self.welcomeSeenKey)
+        notificationsAsked = file.bool(Self.notificationsAskedKey)
+        widgetPageSeen = file.bool(Self.widgetPageSeenKey)
     }
 
     /// Ends the tour. Only a finished tour leaves the notification ask owed, as the shared
@@ -31,17 +40,17 @@ final class SeenPrompts {
     /// page is not the tour's: it waits for the first check-out.
     func endWelcome(asksNotifications: Bool) {
         welcomeSeen = true
-        defaults.set(true, forKey: Self.welcomeSeenKey)
+        file.set(true, for: Self.welcomeSeenKey)
         if !asksNotifications { markNotificationsAsked() }
     }
 
     func markNotificationsAsked() {
         notificationsAsked = true
-        defaults.set(true, forKey: Self.notificationsAskedKey)
+        file.set(true, for: Self.notificationsAskedKey)
     }
 
     func markWidgetPageSeen() {
         widgetPageSeen = true
-        defaults.set(true, forKey: Self.widgetPageSeenKey)
+        file.set(true, for: Self.widgetPageSeenKey)
     }
 }

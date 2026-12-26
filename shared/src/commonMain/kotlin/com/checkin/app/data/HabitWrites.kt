@@ -17,15 +17,18 @@ enum class ArchiveResult {
  *
  * Every `activeHabits` is the active habits in creation order (`id` ascending), which is the order
  * the switcher lists them in and decides which habit an archive moves the selection to.
+ *
+ * A `selectedId` of null is a record where nothing was ever chosen: the first active habit is shown,
+ * so it is read as that one.
  */
 object HabitWrites {
 
     /** Whether [target] may become the selection: it exists, is active, and no other habit is running. */
-    fun canSelect(target: HabitFacts?, runningHabitId: Long?): Boolean =
+    fun canSelect(target: HabitFacts?, runningHabitId: String?): Boolean =
         target != null && !target.archived && (runningHabitId == null || runningHabitId == target.id)
 
     /** Why [habitId] cannot be archived, or null when it can. */
-    fun archiveRefusal(habitId: Long, runningHabitId: Long?): ArchiveResult? =
+    fun archiveRefusal(habitId: String, runningHabitId: String?): ArchiveResult? =
         if (runningHabitId == habitId) ArchiveResult.RUNNING else null
 
     /**
@@ -33,8 +36,14 @@ object HabitWrites {
      * selection was [habitId], otherwise null for leaving it as it is. Archiving the last habit leaves
      * the stored id on it, which [takesSelection] hands to the next habit made or restored.
      */
-    fun selectionAfterArchive(habitId: Long, selectedId: Long?, activeHabits: List<HabitFacts>): Long? =
-        if (selectedId == habitId) activeHabits.firstOrNull { it.id != habitId }?.id else null
+    fun selectionAfterArchive(habitId: String, selectedId: String?, activeHabits: List<HabitFacts>): String? =
+        if ((selectedId ?: activeHabits.firstOrNull()?.id) ==
+            habitId
+        ) {
+            activeHabits.firstOrNull { it.id != habitId }?.id
+        } else {
+            null
+        }
 
     /**
      * Whether a habit just made or restored becomes the stored selection: when [selectedId] names
@@ -42,8 +51,8 @@ object HabitWrites {
      * habit archived; taking it over keeps the screen on this habit when that one is restored later,
      * where `HabitRules.effectiveSelection` would otherwise move back to it.
      */
-    fun takesSelection(selectedId: Long?, activeHabits: List<HabitFacts>): Boolean =
-        activeHabits.none { it.id == selectedId }
+    fun takesSelection(selectedId: String?, activeHabits: List<HabitFacts>): Boolean =
+        if (selectedId == null) activeHabits.isEmpty() else activeHabits.none { it.id == selectedId }
 
     /**
      * Why [habit] cannot be restored, or null when it can: its name taken by an active habit since.

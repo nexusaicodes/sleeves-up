@@ -1,13 +1,10 @@
 package com.checkin.app.ui.checkin
 
-import com.checkin.app.data.local.Habit
-import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitEdit
-import com.checkin.app.data.repository.HabitRepository
 import com.checkin.app.notify.StringResolver
+import com.checkin.app.platform.SettingsStore
 import com.checkin.app.session.SessionActions
 import com.checkin.app.session.SessionLifecycle
-import com.checkin.app.testing.FakeAppStateDao
 import com.checkin.app.testing.FakeCheckInSessionDao
 import com.checkin.app.testing.FakeHabitDao
 import com.checkin.app.testing.FakeNotifier
@@ -15,9 +12,12 @@ import com.checkin.app.testing.FakePostedNudges
 import com.checkin.app.testing.FakeServiceController
 import com.checkin.app.testing.FakeSessionAlarms
 import com.checkin.app.testing.FakeSessionSync
-import com.checkin.app.testing.FakeSessionZones
 import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.MainDispatcherRule
+import com.checkin.app.testing.SEED_HABIT_ID
+import com.checkin.app.testing.testCheckInRepository
+import com.checkin.app.testing.testHabitRepository
+import com.checkin.app.testing.testSettings
 import com.checkin.app.ui.checkin.CheckInViewModel
 import com.checkin.app.ui.checkin.CheckOutSignal
 import com.checkin.app.ui.checkin.raiseCheckOutCelebration
@@ -49,11 +49,11 @@ class CheckInViewModelTest {
         nudges: FakePostedNudges = FakePostedNudges(),
         alarms: FakeSessionAlarms = FakeSessionAlarms(),
         habitDao: FakeHabitDao = FakeHabitDao(),
-        appState: FakeAppStateDao = FakeAppStateDao(),
+        appState: SettingsStore = testSettings(),
         onRearm: () -> Unit = {},
     ): CheckInViewModel {
-        val repo = CheckInRepository(dao, time)
-        val habits = HabitRepository(habitDao, appState, dao, time)
+        val repo = testCheckInRepository(dao, time)
+        val habits = testHabitRepository(habitDao, dao, time, settings = appState)
         // The real runner over fakes rather than a stand-in: the check-in writer owns the session's
         // alarm lifetime, and a stub would let the two drift without a test noticing.
         val reminder = SessionLifecycle(
@@ -61,7 +61,6 @@ class CheckInViewModelTest {
             notifier = FakeNotifier(),
             strings = StringResolver { "copy-$it" },
             alarms = alarms,
-            zones = FakeSessionZones(),
             timeSource = time,
         )
         // The real SessionActions on the test dispatcher, so advanceUntilIdle drives its launches.
@@ -187,7 +186,7 @@ class CheckInViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, dao.sessions.size)
-        assertEquals(listOf(1L), service.started)
+        assertEquals(listOf(dao.sessions.single().id), service.started)
         assertTrue(viewModel.uiState.value.isRunning)
         assertTrue(viewModel.uiState.value.hasEverTracked)
     }
@@ -216,7 +215,7 @@ class CheckInViewModelTest {
         viewModel.onAuthSuccess()
         advanceUntilIdle()
 
-        assertEquals(listOf(Habit.SEED_ID), nudges.retired)
+        assertEquals(listOf(SEED_HABIT_ID), nudges.retired)
         assertEquals(1, rearms)
     }
 
@@ -225,10 +224,10 @@ class CheckInViewModelTest {
     fun `a check-in is filed under the selected habit and names it`() = runTest {
         val dao = FakeCheckInSessionDao()
         val habitDao = FakeHabitDao()
-        val appState = FakeAppStateDao()
+        val appState = testSettings()
         val time = FakeTimeSource(1000L, LocalDate.of(2026, 6, 15))
-        val gym = HabitRepository(habitDao, appState, dao, time).create("Gym") as HabitEdit.Saved
-        appState.selected.value = gym.habit.id
+        val gym = testHabitRepository(habitDao, dao, time, settings = appState).create("Gym") as HabitEdit.Saved
+        appState.setSelectedHabitId(gym.habit.id)
         val nudges = FakePostedNudges()
         val viewModel =
             buildViewModel(dao, FakeServiceController(), time, nudges, habitDao = habitDao, appState = appState)
@@ -249,17 +248,17 @@ class CheckInViewModelTest {
     @Test
     fun `switching habits shows only the new habit's sessions`() = runTest {
         val dao = FakeCheckInSessionDao()
-        dao.seedCompleted("2026-06-15", startedAt = 100L, durationMs = 60_000L, habitId = Habit.SEED_ID)
+        dao.seedCompleted("2026-06-15", startedAt = 100L, durationMs = 60_000L, habitId = SEED_HABIT_ID)
         val habitDao = FakeHabitDao()
-        val appState = FakeAppStateDao()
+        val appState = testSettings()
         val time = FakeTimeSource(1000L, LocalDate.of(2026, 6, 15))
-        val writing = HabitRepository(habitDao, appState, dao, time).create("Writing") as HabitEdit.Saved
+        val writing = testHabitRepository(habitDao, dao, time, settings = appState).create("Writing") as HabitEdit.Saved
         val viewModel = buildViewModel(dao, FakeServiceController(), time, habitDao = habitDao, appState = appState)
         backgroundScope.launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
         assertEquals(1, viewModel.uiState.value.todaySessions.size)
 
-        appState.selected.value = writing.habit.id
+        appState.setSelectedHabitId(writing.habit.id)
         advanceUntilIdle()
 
         assertEquals(writing.habit.id, viewModel.uiState.value.habitId)
@@ -307,7 +306,7 @@ class CheckInViewModelTest {
     fun `a session open from a prior day keeps the screen running while today's list stays empty`() = runTest {
         val dao = FakeCheckInSessionDao()
         // Checked in yesterday, never checked out; the clock has since rolled to 06-15.
-        dao.seedOpen("2026-06-14", startedAt = 500L)
+        val open = dao.seedOpen("2026-06-14", startedAt = 500L)
         val viewModel =
             buildViewModel(dao, FakeServiceController(), FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
         backgroundScope.launch { viewModel.uiState.collect {} }
@@ -317,7 +316,7 @@ class CheckInViewModelTest {
         // today's list stays empty — the interval belongs wholly to the day it began on.
         val state = viewModel.uiState.value
         assertTrue(state.isRunning)
-        assertEquals(500L, state.currentSessionStartTime)
+        assertEquals(open.startedAt, state.currentSessionStartTime)
         assertEquals("2026-06-15", state.todayDateKey)
         assertTrue(state.todaySessions.isEmpty())
     }

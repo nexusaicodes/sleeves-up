@@ -76,7 +76,7 @@ import com.checkin.app.ui.welcome.rememberWidgetPage
  * identities, and a step change would discard the NavHost and reset the active tab.
  */
 @Composable
-fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: Long) -> Unit) {
+fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: String) -> Unit) {
     val context = LocalContext.current
     val container = remember(context) { (context.applicationContext as CheckInApplication).container }
     val settings = container.prompts

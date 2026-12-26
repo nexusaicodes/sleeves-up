@@ -14,26 +14,22 @@ final class ReportsStoreTests: XCTestCase {
     private let hour: Int64 = 3_600_000
 
     private var nowMs: Int64 = 0
-    private var defaults: UserDefaults!
-    private var uuids = 0
 
     override func setUp() async throws {
-        defaults = UserDefaults(suiteName: "ReportsStoreTests")!
-        defaults.removePersistentDomain(forName: "ReportsStoreTests")
         nowMs = utcJun15At0900
     }
 
     private func makeStores() throws -> (ReportsStore, SessionStore, HabitStore) {
-        let database = try RecordDatabase.openInMemory(nowMs: 0)
         let now = { [unowned self] in Clock.date(ms: self.nowMs) }
+        let stores = try RecordStores.inMemory(now: now)
         let utc = { TimeZone(identifier: "UTC")! }
-        let reports = ReportsStore(database: database, now: now, zone: utc)
-        let sessions = SessionStore(database: database, zones: SessionZones(defaults: defaults), now: now, zone: utc)
-        let habits = HabitStore(database: database, now: now) { [unowned self] in
-            uuids += 1
-            return "uuid-\(uuids)"
-        }
-        try reports.reload()
+        let reports = ReportsStore(database: stores.database, now: now, zone: utc)
+        let sessions = SessionStore(stores: stores, now: now, zone: utc)
+        let habits = HabitStore(stores: stores, now: now)
+        try habits.reload()
+        let seed = try habits.id(nil)
+        try reports.show(habitId: seed)
+        try sessions.show(habitId: seed)
         return (reports, sessions, habits)
     }
 
@@ -87,14 +83,14 @@ final class ReportsStoreTests: XCTestCase {
     func testFiguresAreTheShownHabitsAloneAndASwitchReturnsToTheMonthInProgress() throws {
         let (reports, sessions, habits) = try makeStores()
         try sessionOnJune10(sessions)
-        XCTAssertEqual(try habits.create(name: "Reading"), .saved)
+        assertSaved(try habits.create(name: "Reading"))
         try reports.previousMonth()
 
-        try reports.show(habitId: 2)
+        try reports.show(habitId: try habits.id("Reading"))
         XCTAssertEqual(ReportText.scopeLabel(reports.scope), "June 2026")
         XCTAssertNil(reports.figures)
 
-        try reports.show(habitId: 1)
+        try reports.show(habitId: try habits.id(nil))
         XCTAssertEqual(reports.figures?.showedUpDays, 1)
     }
 

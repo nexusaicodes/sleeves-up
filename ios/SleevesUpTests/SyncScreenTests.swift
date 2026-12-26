@@ -2,211 +2,186 @@ import Shared
 import XCTest
 @testable import SleevesUp
 
-/// The Sync screen's model: what it loads on arrival never holds the screen busy; what each failure
-/// says, the wait on a new code, Cancel before setup finishes, and the finished page's status and
-/// devices, as Android's `SyncViewModelTest`.
+/// The Sync screen's state: setup step by step, what a failed call says, and the finished page.
 @MainActor
 final class SyncScreenTests: XCTestCase {
 
-    // 2026-06-15 09:00 UTC.
-    private let nine: Int64 = 1_781_514_000_000
-
-    /// A store whose price answers only when the test says so.
-    private final class SlowPrice: SyncPurchases {
-        private var waiting: CheckedContinuation<String?, Never>?
-        var asked: Bool { waiting != nil }
-
-        func price() async -> String? {
-            await withCheckedContinuation { waiting = $0 }
-        }
-
-        func answer(_ price: String?) {
-            waiting?.resume(returning: price)
-            waiting = nil
-        }
-
-        func buy(accountId: String) async -> Bought { .cancelled }
-        func owned() async -> String? { nil }
-        func finish(_ proof: String) async {}
-        func listen(_ onPurchase: @escaping @MainActor (String) async -> Void) {}
-    }
-
-    func testOpeningSyncWhileTheStoreIsSlowLeavesTheScreenLive() async throws {
-        let server = FakeSyncServer()
-        let device = try SyncDevice("a", server: server, nowMs: nine)
-        let purchases = SlowPrice()
-        let model = SyncModel(api: server, store: device.store, runner: device.runner, purchases: purchases)
-
-        let opening = Task { await model.onAppear() }
-        while !purchases.asked { await Task.yield() }
-
-        XCTAssertTrue(model.loaded)
-        XCTAssertFalse(model.busy)
-        XCTAssertEqual(model.progress.step, .email)
-        XCTAssertNil(model.price)
-
-        purchases.answer("$4.99")
-        await opening.value
-
-        XCTAssertEqual(model.price, "$4.99")
-        XCTAssertFalse(model.busy)
-    }
-
-    /// A store that answers at once.
-    private final class Purchases: SyncPurchases {
-        func price() async -> String? { "$4.99" }
-        func buy(accountId: String) async -> Bought { .cancelled }
-        func owned() async -> String? { nil }
-        func finish(_ proof: String) async {}
-        func listen(_ onPurchase: @escaping @MainActor (String) async -> Void) {}
-    }
-
+    private let clock = TestClock(1_781_514_000_000)
     private var server: FakeSyncServer!
     private var device: SyncDevice!
+    private var model: SyncModel { device.model }
 
     override func setUp() async throws {
-        server = FakeSyncServer()
-        device = try SyncDevice("this", server: server, nowMs: nine)
-    }
-
-    /// A model whose code wait counts down only as fast as `tick` lets it.
-    private func model(tick: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(3600)) }) async -> SyncModel {
-        let model = SyncModel(api: server, store: device.store, runner: device.runner, purchases: Purchases(), tick: tick)
+        server = FakeSyncServer(nowMs: clock.nowMs)
+        device = try SyncDevice(server, clock: clock)
         await model.onAppear()
-        return model
     }
 
-    private func signIn(_ model: SyncModel) async {
-        await model.submitEmail("a@b.c")
-        await model.submitCode(FakeSyncServer.code)
+    private func toCode() async {
+        await model.submitEmail(" a@example.com ")
+        XCTAssertEqual(model.step, .code)
+    }
+
+    /// Lets the tasks a step leaves behind (a price, the finished page's status) run.
+    private func settle(until done: () -> Bool) async {
+        for _ in 0..<200 where !done() { try? await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertTrue(done())
     }
 
     func testACallWithNoAnswerSaysWhyAndLeavesTheStepWhereItWas() async {
-        let model = await model()
-        server.reachable = false
         for (why, problem) in [(NoAnswer.offline, SyncModel.Problem.offline), (.timeout, .timeout), (.server, .server)] {
-            server.unreachableAs = why
-            await model.submitEmail("a@b.c")
+            server.goDown(why)
+            await model.submitEmail("a@example.com")
             XCTAssertEqual(model.problem, problem)
-            XCTAssertEqual(model.progress.step, .email)
-            XCTAssertNil(model.working)
+            XCTAssertEqual(model.step, .email)
         }
     }
 
-    func testTooManyCodesSaysSoAndHoldsTheNextForAMinute() async {
-        let model = await model()
-        server.codeRefusal = APIErrors.rateLimited
-
-        await model.submitEmail("a@b.c")
-
-        XCTAssertEqual(model.problem, .rateLimited)
+    func testAWrongCodeSaysSoAndASentOneHoldsTheNext() async {
+        await toCode()
+        XCTAssertEqual(model.email, "a@example.com")
         XCTAssertEqual(model.codeWait, SyncModel.resendWaitSeconds)
-        server.codeRefusal = nil
-        await model.submitEmail("a@b.c")
-        XCTAssertEqual(server.codesSent, 0)
-    }
-
-    func testASentCodeHoldsANewOneUntilTheWaitIsOverThenSendsItOnTheSameStep() async {
-        let model = await model(tick: {})
-        await model.submitEmail("a@b.c")
-        XCTAssertEqual(model.progress.step, .code)
-        while model.codeWait > 0 { await Task.yield() }
-
+        let sent = server.requests.count
         await model.resendCode()
+        XCTAssertEqual(server.requests.count, sent, "held while the countdown runs")
 
-        XCTAssertEqual(server.codesSent, 2)
-        XCTAssertEqual(model.progress.step, .code)
+        await model.submitCode("000000")
+        XCTAssertEqual(model.problem, .badCode)
+        XCTAssertEqual(model.step, .code)
     }
 
-    func testCancelBeforeSetupFinishesSignsOutAndStartsOver() async throws {
+    func testTooManyCodesSaysSoAndHoldsTheNext() async {
+        server.intercept = { $0.url.contains("sign-in-codes") ? FakeSyncServer.problem(429, "rate_limited") : nil }
+        await model.submitEmail("a@example.com")
+        XCTAssertEqual(model.problem, .rateLimited)
+        XCTAssertGreaterThan(model.codeWait, 0)
+    }
+
+    func testAnUnpaidAccountStopsAtThePurchaseAndPayingTurnsSyncOn() async {
         server.entitled = false
-        let model = await model()
-        await signIn(model)
-        XCTAssertEqual(model.progress.step, .purchase)
+        await toCode()
+        await model.submitCode(FakeSyncServer.code)
+        XCTAssertEqual(model.step, .purchase)
 
+        await model.restore()
+        XCTAssertEqual(model.problem, .notPaid)
+        device.purchases.bought = .pending
+        await model.buy()
+        XCTAssertTrue(model.pending)
+
+        device.purchases.bought = .purchased(proof: "jws")
+        await model.buy()
+        XCTAssertEqual(model.step, .done)
+        XCTAssertEqual(device.purchases.finished, ["jws"])
+    }
+
+    /// Approved later (Ask to Buy): registered, finished, and the flow goes on by itself.
+    func testAPurchaseApprovedLaterMovesTheFlowOn() async {
+        server.entitled = false
+        await toCode()
+        await model.submitCode(FakeSyncServer.code)
+        device.sync.cameToFront()
+        await device.purchases.complete("approved")
+        await settle { self.model.step == .done }
+        XCTAssertEqual(device.purchases.finished, ["approved"])
+    }
+
+    func testAPurchaseOfAnotherAccountIsSaidAndNeverFinished() async {
+        server.entitled = false
+        await toCode()
+        await model.submitCode(FakeSyncServer.code)
+        server.intercept = { $0.url.contains("purchases") ? FakeSyncServer.problem(409, "purchase_claimed") : nil }
+        device.purchases.bought = .purchased(proof: "jws")
+        await model.buy()
+        XCTAssertEqual(model.problem, .purchaseClaimed)
+        XCTAssertTrue(device.purchases.finished.isEmpty)
+    }
+
+    func testCancelBeforeSetupFinishesSignsOutAndStartsOver() async {
+        server.entitled = false
+        await toCode()
+        await model.submitCode(FakeSyncServer.code)
         await model.cancelSetup()
-
-        XCTAssertEqual(model.progress.step, .email)
-        XCTAssertEqual(try device.store.progress().step, .email)
-        XCTAssertNil(device.store.token)
-        XCTAssertEqual(server.signOuts, 1)
+        XCTAssertEqual(model.step, .email)
+        XCTAssertNil(device.stores.device.token)
+        XCTAssertTrue(server.tokens.isEmpty)
+        XCTAssertNil(model.note)
     }
 
-    func testOnceOnThereIsNoWayOut() async throws {
-        let model = await model()
-        await signIn(model)
-        XCTAssertEqual(model.progress.step, .done)
-
+    func testCancelInterruptsACallStillRunning() async throws {
+        await toCode()
+        server.intercept = { _ in
+            try? await Task.sleep(for: .seconds(30))
+            return .noAnswer(.timeout)
+        }
+        let signingIn = Task { await model.submitCode(FakeSyncServer.code) }
+        await settle { self.model.working == .signIn }
+        server.comeBack()
         await model.cancelSetup()
-
-        XCTAssertEqual(model.progress.step, .done)
-        XCTAssertTrue(try device.store.isOn())
-        XCTAssertEqual(server.signOuts, 0)
+        await signingIn.value
+        XCTAssertEqual(model.step, .email)
+        XCTAssertNil(model.problem)
+        XCTAssertFalse(model.busy)
     }
 
-    func testTheFinishedPageShowsTheLastSyncAndTheAccountsDevicesThisOneFirst() async throws {
-        server.devices["other"] = SyncWire.Device(deviceId: "other", name: "Pixel", platform: "android", lastSeenAt: 9)
-        let model = await model()
-        await signIn(model)
+    func testOnceOnThereIsNoWayOutAndThePageShowsWhereSyncStands() async throws {
+        await device.turnOn()
+        await settle { self.model.devices != nil }
+        await model.cancelSetup()
+        XCTAssertEqual(model.step, .done)
+        XCTAssertEqual(model.status, SyncModel.Status(lastSyncedAt: clock.nowMs, problem: nil, owesPush: false))
+        XCTAssertEqual(model.devices?.map(\.isThisDevice), [true])
+    }
 
-        XCTAssertEqual(model.status?.lastSyncedAt, nine)
+    func testAnotherDeviceCanBeRemovedAndThenFindsItselfSignedOut() async throws {
+        await device.turnOn()
+        let other = try SyncDevice(server, clock: clock)
+        await other.turnOn()
+        await model.syncNow()
+        let row = try XCTUnwrap(model.devices?.first { !$0.isThisDevice })
+        await model.removeDevice(row)
+        XCTAssertEqual(model.devices?.count, 1)
+
+        await other.model.syncNow()
+        XCTAssertEqual(other.model.step, .email)
+        XCTAssertEqual(other.model.note, .signedOut)
+    }
+
+    func testARoundThatFailsIsThePagesProblemUntilOneSyncs() async {
+        await device.turnOn()
+        server.goDown()
+        await model.syncNow()
+        XCTAssertEqual(model.status?.problem, .offline)
+        server.comeBack()
+        await model.syncNow()
         XCTAssertNil(model.status?.problem)
-        XCTAssertEqual(model.status?.owesPush, false)
-        XCTAssertEqual(model.devices?.map(\.isThisDevice), [true, false])
-        XCTAssertEqual(model.devices?.last?.name, "Pixel")
     }
 
-    func testARoundThatFailsIsKeptAsThePagesProblemUntilOneSyncs() async {
-        let model = await model()
-        await signIn(model)
-
-        server.reachable = false
-        server.unreachableAs = .timeout
+    /// Refunded: the finished page offers the purchase again, and paying picks sync back up.
+    func testARevokedPurchaseIsOfferedAgain() async {
+        await device.turnOn()
+        server.entitled = false
         await model.syncNow()
-        XCTAssertEqual(model.status?.problem, .timeout)
-        XCTAssertEqual(model.status?.lastSyncedAt, nine)
-        XCTAssertNil(model.devices)
-
-        server.reachable = true
-        await model.syncNow()
-        XCTAssertNil(model.status?.problem)
+        XCTAssertTrue(model.offersPurchase)
+        device.purchases.bought = .purchased(proof: "again")
+        await model.buy()
+        await settle { !self.model.offersPurchase }
+        XCTAssertNil(device.stores.device.lastSyncProblem)
     }
 
-    func testASignInTheServerDroppedStartsOverAndSaysWhy() async {
-        let model = await model()
-        await signIn(model)
-
-        server.revoked = true
-        await model.syncNow()
-
-        XCTAssertEqual(model.progress.step, .email)
-        XCTAssertEqual(model.problem, .signedOut)
-        XCTAssertNil(device.store.token)
+    func testDeletingTheAccountCanBeTakenBack() async {
+        await device.turnOn()
+        await model.deleteAccount()
+        XCTAssertEqual(model.deletionDueAt, server.deletionDueAt)
+        XCTAssertNotNil(model.deletionDueAt)
+        await model.keepAccount()
+        XCTAssertNil(model.deletionDueAt)
+        XCTAssertNil(server.deletionDueAt)
     }
 
-    func testARoundStartedElsewhereThatFindsTheSignInGoneStartsThePageOver() async {
-        let model = await model()
-        await signIn(model)
-
-        server.revoked = true
-        await device.runner.sync()
-        await model.roundEnded()
-
-        XCTAssertEqual(model.progress.step, .email)
-        XCTAssertEqual(model.problem, .signedOut)
-        XCTAssertNil(model.status)
-    }
-
-    func testARoundStartedElsewhereRefreshesTheDevices() async {
-        let model = await model()
-        await signIn(model)
-        server.devices["other"] = SyncWire.Device(deviceId: "other", name: "Pixel", platform: "android", lastSeenAt: 9)
-
-        let before = model.roundsEnded
-        await device.runner.sync()
-        XCTAssertEqual(model.roundsEnded, before + 1)
-        await model.roundEnded()
-
-        XCTAssertEqual(model.devices?.map(\.isThisDevice), [true, false])
+    func testEveryProblemHasItsWords() {
+        XCTAssertEqual(
+            Set(SyncModel.Problem.allCases.map(SyncView.text)).count, SyncModel.Problem.allCases.count
+        )
     }
 }

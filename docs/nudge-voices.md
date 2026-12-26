@@ -38,7 +38,7 @@ flowchart TD
     V -- "last session 1–2 days ago" --> VS[STEADY pool]
     V -- "last session ≥ 3 days ago" --> VR[RETURNING pool]
 
-    VN & VS & VR --> P[shownSince: this habit's posted rows, last 60 days<br/>→ key ↦ when last shown]
+    VN & VS & VR --> P[shownSince: this habit's shown events, last 60 days<br/>→ key ↦ when last shown]
     P --> T[pick title: least recently shown]
     P --> Y[pick body: least recently shown]
     T --> N{Habit has a name?}
@@ -46,13 +46,13 @@ flowchart TD
     N -- no --> TU["…_title_unnamed_N"]
     TN & TU & Y --> Q[Notifier.show]
     Q --> R{Reached the tray?}
-    R -- yes --> R1[(ledger: posted = 1,<br/>title_key, body_key)]
-    R -- no --> R2[(ledger: posted = 0,<br/>keys kept but never read as shown)]
+    R -- yes --> R1[(nudge_events: shown,<br/>title_key, body_key)]
+    R -- no --> R2[(nudge_events: refused,<br/>no keys)]
 ```
 
 ## 2. Choosing the voice
 
-One fact decides it: the habit's **last session day before today** (`MAX(date_key) … < today`). An
+One fact decides it: the habit's **last session day before today** (derived from its sessions, `RecordDays`). An
 open session counts, because a check-in is a day the user showed up. Hours, session counts and other
 habits are never read.
 
@@ -89,7 +89,7 @@ A session today means no reminder at all, so no voice is ever chosen on a day al
 ## 3. The pools
 
 Each voice has 4 titles, each with an unnamed twin, and 12 bodies. The title and body are picked
-**independently**, so a voice has 48 combinations. A key is what the ledger stores, and is frozen
+**independently**, so a voice has 48 combinations. A key is what the record stores, and is frozen
 once shipped.
 
 ### NOT_STARTED
@@ -150,22 +150,22 @@ Variant 1 keeps the names the single pre-voice reminder shipped under.
 
 ## 4. Picking within a pool
 
-`NudgeVoice.pick` is run once for the titles and once for the bodies, over the habit's **posted**
-rows from the last 60 days (`NudgeVoice.HISTORY_MS`).
+`NudgeVoice.pick` is run once for the titles and once for the bodies, over the habit's **shown**
+events from the last 60 days (`NudgeVoice.HISTORY_MS`).
 
 ```mermaid
 flowchart TD
     A[Pool of the chosen voice] --> B{Any variant never shown?}
     B -- yes --> C[Candidates = the never-shown ones]
     B -- no --> D[Candidates = the ones shown longest ago]
-    C & D --> E["Pick candidates[ seed mod count ]<br/>title seed = hash(habit uuid) × 31 + epoch day<br/>body seed = title seed ÷ title count"]
+    C & D --> E["Pick candidates[ seed mod count ]<br/>title seed = hash(habit id) × 31 + epoch day<br/>body seed = title seed ÷ title count"]
 ```
 
 What follows from that:
 
 - **No repeat until the pool has turned.** Twelve reminders in one voice carry twelve different
   bodies, and four carry four different titles.
-- **A refused post doesn't use its wording.** Refused rows are left out of the history, so the line
+- **A refused post doesn't use its wording.** A refused event carries no keys, so the line
   stays never-shown and is still a candidate next time.
 - **Each voice rotates on its own.** Keys are per voice (`steady.*` vs `returning.*`), so moving
   between voices neither resets nor spends the other pool.
@@ -178,8 +178,8 @@ What follows from that:
 
 ## 5. Worked example
 
-One habit, "Reading", reminder at 10:00, sample uuid `3f6c2a9e-8d41-4b7a-9c1e-5a2b7d0e4f18`. The picks
-are computed with the shipped algorithm for this uuid; a different uuid gives a different order, but
+One habit, "Reading", reminder at 10:00, sample id `3f6c2a9e-8d41-4b7a-9c1e-5a2b7d0e4f18`. The picks
+are computed with the shipped algorithm for this id; a different id gives a different order, but
 the same rules.
 
 | Date | What happened | Last session (gap) | Voice | Title | Body |
@@ -221,16 +221,15 @@ Reading the example:
 | Ring left alone (or swiped) | The gap doubles from the snooze length each time, up to an hour (`NudgeConfig.gapMs`); same title and body |
 | Skip today | No more rings that day; tomorrow's first ring picks afresh |
 | App language Arabic | Same names, from `values-ar/strings.xml` |
-| Ledger wiped (destructive fallback) | History is empty, so the pools start again from the seed; nothing else is affected |
-| v4.0 install updated to this build | Old rows have no keys and count as never shown |
+| The update to the record of schema 3 | Earlier reminders are not carried over: history is empty, so the pools start again from the seed; nothing else is affected |
 
 ## 7. On iOS
 
 The rules above hold on the iPhone unchanged: the same `NudgeVoice` (voice, `HISTORY_MS`, the seed), the same frozen keys and the same 4 + 12 pools per voice. Three things differ, all from iOS planning reminders ahead instead of ringing them as they come (`docs/ios-rules.md`, rules 3 and 7):
 
-- **Wording is picked when the ladder is planned, not at the first ring.** `HabitReminders` replans whenever app code runs (open, foreground, midnight, every check-in, check-out, Snooze and Skip today, a settings change, a background refresh) and hands `NudgePlan.planLadders` the last session day and the ledger's shown keys. Every ring of a habit's day carries one wording: today's rung wording if the ladder is already ringing, otherwise a fresh `NudgeVoice.word` pick.
-- **Future days are planned as if no session comes first**, the only case in which their rings stay true; a session replans. So a later day's voice turns `RETURNING` as its empty days add up, and a planned wording counts as shown when its first ring fires (a replan settles fired rings into the ledger).
-- **No ring is recorded as refused.** `HabitReminders` passes `refusedToday: false`, and a replan settles every ring whose instant has passed into the ledger as shown, so a ring iOS did not display (notifications turned off) still spends its wording. Section 4's refused-row rule is Android's alone.
+- **Wording is picked when the ladder is planned, not at the first ring.** `HabitReminders` replans whenever app code runs (open, foreground, midnight, every check-in, check-out, Snooze and Skip today, a settings change, a background refresh) and hands `NudgePlan.planLadders` the last session day and the record's shown keys, from every device. Every ring of a habit's day carries one wording: today's rung wording if the ladder is already ringing, otherwise a fresh `NudgeVoice.word` pick.
+- **Future days are planned as if no session comes first**, the only case in which their rings stay true; a session replans. So a later day's voice turns `RETURNING` as its empty days add up, and a planned wording counts as shown when its first ring fires (a replan settles fired rings into the record).
+- **No ring is recorded as refused.** `HabitReminders` passes `refusedToday: false`, and a replan settles every ring whose instant has passed into the record as shown, so a ring iOS did not display (notifications turned off) still spends its wording. Section 4's refused rule is Android's alone.
 
 The copy lives in `ios/SleevesUp/Notify/NudgeCatalog.swift` (keys to English lines) and `ios/Common/Localizable.xcstrings` (each English line as its key, with Android's `values-ar` Arabic). Unlike this page, the copy is checked: `NudgeCatalogTests` reads `NudgeCatalog.kt` and both `strings.xml` files and fails on any key or line that drifts.
 

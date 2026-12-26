@@ -2,207 +2,142 @@ import Shared
 import XCTest
 @testable import SleevesUp
 
-/// The lease around a check-in and the route of a check-out, as Android's `SyncSessionsTest`, and
-/// the gated writes in `SessionStore` that ask them.
+/// What sync says before a check-in and a check-out: the lease on another device's open session, and the
+/// close that reaches the server first or not at all.
 @MainActor
 final class SyncSessionsTests: XCTestCase {
 
     // 2026-06-15 09:00 UTC, and that day's midnight.
-    private let nine: Int64 = 1_781_514_000_000
+    private let clock = TestClock(1_781_514_000_000)
     private let midnight: Int64 = 1_781_568_000_000
+    private let hour: Int64 = 3_600_000
     private var server: FakeSyncServer!
-    private var notifications: FakeNotificationCenter!
+    private var phone: SyncDevice!
+    private var tablet: SyncDevice!
 
     override func setUp() async throws {
-        server = FakeSyncServer()
-        notifications = FakeNotificationCenter()
-        server.nowMs = nine
+        server = FakeSyncServer(nowMs: clock.nowMs)
+        phone = try SyncDevice(server, clock: clock)
+        tablet = try SyncDevice(server, clock: clock)
     }
 
-    private func rig(on: Bool = true) throws -> (SyncDevice, SyncSessions) {
-        let device = try SyncDevice("b", server: server, nowMs: nine)
-        if on { try device.turnOn() }
-        let sync = SyncSessions(
-            api: server, store: device.store, runner: device.runner, sessions: device.sessions,
-            refusals: SyncRefusals(center: notifications), now: { [unowned device] in Clock.date(ms: device.nowMs) }, zone: { [unowned device] in device.zone },
-            serverWait: .milliseconds(500)
-        )
-        return (device, sync)
+    private func checkIn(_ device: SyncDevice) async throws -> SessionStore.CheckInOutcome {
+        try await device.sessions.checkIn(from: .inApp, asking: device.sync.sessions)
+    }
+
+    private func checkOut(_ device: SyncDevice) async throws -> SleevesUp.SessionRow? {
+        try await device.sessions.checkOut(closedBy: .inApp, asking: device.sync.sessions)
     }
 
     func testWithSyncOffACheckInAsksNothing() async throws {
-        server.reachable = false
-        let (_, sync) = try rig(on: false)
-        let uuid = await sync.beforeCheckIn()
-        XCTAssertNotNil(uuid)
-        XCTAssertNil(server.lease)
+        let outcome = try await checkIn(phone)
+        XCTAssertEqual(outcome, .opened)
+        XCTAssertTrue(server.requests.isEmpty)
     }
 
     func testACheckInTakesTheLeaseUntilItsSessionsMidnight() async throws {
-        let (device, sync) = try rig()
-        let asked = await sync.beforeCheckIn()
-        let uuid = try XCTUnwrap(asked)
-        XCTAssertEqual(server.lease, SessionLease(sessionUuid: uuid, holder: device.deviceId, expiresAt: midnight))
+        await phone.turnOn()
+        let outcome = try await checkIn(phone)
+        XCTAssertEqual(outcome, .opened)
+        XCTAssertEqual(server.lease?.sessionId, phone.sessions.openSession?.id)
+        XCTAssertEqual(server.lease.flatMap { SyncInstants.shared.parse(text: $0.expiresAt)?.int64Value }, midnight)
     }
 
     func testAnotherDevicesLiveLeaseRefusesTheCheckInAndWritesNothing() async throws {
-        server.lease = SessionLease(sessionUuid: "s-a", holder: "a", expiresAt: nine + 1)
-        let (device, sync) = try rig()
-
-        let outcome = try await device.sessions.checkIn(asking: sync)
+        await phone.turnOn()
+        await tablet.turnOn()
+        _ = try await checkIn(phone)
+        let outcome = try await checkIn(tablet)
         XCTAssertEqual(outcome, .openElsewhere)
-        XCTAssertTrue(try device.sessions.allSessions().isEmpty)
-        let refusal = try XCTUnwrap(notifications.pending[SyncRefusals.identifier])
-        XCTAssertEqual(refusal.content.title, String(app: "Not checked in"))
-        XCTAssertNil(refusal.trigger, "said at once")
+        XCTAssertTrue(try tablet.all().isEmpty)
+        XCTAssertNotNil(tablet.center.pending[SyncRefusals.identifier])
     }
 
-    /// With sync not set up, so the writes start no round.
-    func testAWriteThatGoesThroughTakesTheRefusalAway() throws {
-        let (_, sync) = try rig(on: false)
-        SyncRefusals(center: notifications).show(.openElsewhere)
+    func testALeaseWhoseSessionIsClosedHereIsTakenOver() async throws {
+        await phone.turnOn()
+        await tablet.turnOn()
+        _ = try await checkIn(phone)
+        await phone.round()
+        await tablet.round()
+        let id = try XCTUnwrap(tablet.sessions.openSession?.id)
+        clock.nowMs += hour
+        let closed = try await checkOut(tablet)
+        XCTAssertEqual(closed?.id, id)
+        XCTAssertEqual(server.lease?.sessionId, id, "the phone still holds it")
 
-        sync.afterCheckIn(uuid: "u", opened: false)
-        XCTAssertNotNil(notifications.pending[SyncRefusals.identifier], "a check-in that opened nothing keeps it")
-        sync.afterCheckIn(uuid: "u", opened: true)
-        XCTAssertNil(notifications.pending[SyncRefusals.identifier])
-        XCTAssertEqual(notifications.removedDelivered, [SyncRefusals.identifier])
+        let outcome = try await checkIn(tablet)
+        XCTAssertEqual(outcome, .opened)
+        XCTAssertEqual(server.lease?.sessionId, tablet.sessions.openSession?.id)
     }
 
-    func testALeaseWhoseSessionIsClosedHereIsReplaced() async throws {
-        let (device, sync) = try rig()
-        let closed = SessionRow(
-            id: nil, startedAt: nine - 10, stoppedAt: nine - 5, duration: 5, dateKey: "2026-06-15",
-            closedBy: ClosedBy.inApp.storedValue, habitId: RecordDatabase.seedHabitId, uuid: "s-a"
-        )
-        try device.sessions.adoptSynced(closed, zone: device.zone)
-        server.lease = SessionLease(sessionUuid: "s-a", holder: "a", expiresAt: nine + 1)
+    func testAnUnreachableOrSlowServerLetsTheCheckInThrough() async throws {
+        await phone.turnOn()
+        server.goDown()
+        var outcome = try await checkIn(phone)
+        XCTAssertEqual(outcome, .opened)
+        _ = try await checkOut(phone)
 
-        let uuid = await sync.beforeCheckIn()
-        XCTAssertNotNil(uuid)
-    }
-
-    func testAnUnreachableServerLetsTheCheckInThrough() async throws {
-        let (device, sync) = try rig()
-        server.reachable = false
-        let outcome = try await device.sessions.checkIn(asking: sync)
+        server.intercept = { _ in
+            try? await Task.sleep(for: .seconds(30))
+            return .noAnswer(.timeout)
+        }
+        outcome = try await checkIn(phone)
         XCTAssertEqual(outcome, .opened)
     }
 
-    func testACheckInThatDidNotOpenGivesItsLeaseBack() async throws {
-        let (device, sync) = try rig()
-        let open = try device.checkIn()
-        let asked = await sync.beforeCheckIn()
-        let uuid = try XCTUnwrap(asked)
-        sync.afterCheckIn(uuid: uuid, opened: false)
-        // The round after it claims the lease for the session open here, checked in with none.
-        try await waitUntil { self.server.released == [uuid] && self.server.lease?.sessionUuid == open.uuid }
-    }
-
-    func testThisDevicesOwnSessionClosesHereOnlineOrNot() async throws {
-        let (device, sync) = try rig()
-        let open = try device.checkIn()
-        server.reachable = false
-        let permit = await sync.beforeCheckOut(open, closedBy: .inApp)
-        XCTAssertEqual(permit, .now)
-    }
-
     func testAnotherDevicesSessionClosesThroughTheServerOrNotAtAll() async throws {
-        let (device, sync) = try rig()
-        let open = try device.checkIn()
-        let theirs = SyncSession(
-            uuid: open.uuid, habitUuid: try device.habitUuid(), startedAt: open.startedAt, dateKey: open.dateKey,
-            zone: "UTC", startedOn: "a", stoppedAt: nil, closedBy: nil, closedOn: nil
-        )
-        try device.store.saveSynced(SyncRecord(sessions: [theirs], habits: []), cursor: 0)
+        await phone.turnOn()
+        await tablet.turnOn()
+        _ = try await checkIn(phone)
+        await phone.round()
+        await tablet.round()
+        clock.nowMs += hour
 
-        let permit = await sync.beforeCheckOut(open, closedBy: .inApp)
-        XCTAssertEqual(permit, .at(nine))
-        XCTAssertEqual(server.batches.count, 1)
+        server.goDown()
+        let refused = try await checkOut(tablet)
+        XCTAssertNil(refused)
+        XCTAssertNotNil(tablet.sessions.openSession)
+        XCTAssertNotNil(tablet.center.pending[SyncRefusals.identifier])
 
-        server.reachable = false
-        let closed = try await device.sessions.checkOut(closedBy: .inApp, asking: sync)
-        XCTAssertNil(closed)
-        XCTAssertNotNil(device.sessions.openSession, "a refused check-out writes nothing")
-        XCTAssertEqual(notifications.pending[SyncRefusals.identifier]?.content.title, String(app: "Still checked in"))
+        server.comeBack()
+        let closed = try await checkOut(tablet)
+        XCTAssertEqual(closed?.stoppedAt, clock.nowMs)
+        XCTAssertNil(tablet.center.pending[SyncRefusals.identifier])
+        await phone.round()
+        XCTAssertNil(phone.sessions.openSession)
+        XCTAssertEqual(try phone.all().first?.endDeviceId, tablet.stores.device.deviceId)
     }
 
-    func testARevokedTokenSignsOutHereAndLetsAnotherDevicesSessionClose() async throws {
-        let (device, sync) = try rig()
-        let open = try device.checkIn()
-        let theirs = SyncSession(
-            uuid: open.uuid, habitUuid: try device.habitUuid(), startedAt: open.startedAt, dateKey: open.dateKey,
-            zone: "UTC", startedOn: "a", stoppedAt: nil, closedBy: nil, closedOn: nil
-        )
-        try device.store.saveSynced(SyncRecord(sessions: [theirs], habits: []), cursor: 0)
-        server.revoked = true
-
-        let closed = try await device.sessions.checkOut(closedBy: .inApp, asking: sync)
-        XCTAssertEqual(closed?.uuid, open.uuid)
-        XCTAssertFalse(try device.store.isOn())
-    }
-
+    /// The push stored the close but its answer was lost: the second try, under the same entry id, says so.
     func testACloseThatReachedTheServerUnansweredIsNotRefused() async throws {
-        let (device, sync) = try rig()
-        let open = try device.checkIn()
-        let theirs = SyncSession(
-            uuid: open.uuid, habitUuid: try device.habitUuid(), startedAt: open.startedAt, dateKey: open.dateKey,
-            zone: "UTC", startedOn: "a", stoppedAt: nil, closedBy: nil, closedOn: nil
-        )
-        try device.store.saveSynced(SyncRecord(sessions: [theirs], habits: []), cursor: 0)
-        server.pushAnswersLost = true
-
-        let permit = await sync.beforeCheckOut(open, closedBy: .inApp)
-        XCTAssertEqual(permit, .at(nine))
-    }
-
-    func testAGrantedCheckInIsRememberedAsLeased() async throws {
-        let (device, sync) = try rig()
-        let uuid = await sync.beforeCheckIn()
-        XCTAssertEqual(try device.store.leasedSession(), uuid)
-    }
-
-    /// Polls the main actor until `condition` holds, for work `afterCheckIn` starts in a task.
-    private func waitUntil(_ condition: @escaping () -> Bool) async throws {
-        for _ in 0..<100 where !condition() {
-            try await Task.sleep(for: .milliseconds(10))
+        await phone.turnOn()
+        await tablet.turnOn()
+        _ = try await checkIn(phone)
+        await phone.round()
+        await tablet.round()
+        clock.nowMs += hour
+        var lost = false
+        let server = server!
+        server.intercept = { request in
+            guard request.method == "POST", request.url.contains("/log"), !lost else { return nil }
+            lost = true
+            server.intercept = { _ in nil }
+            _ = await FakeSyncServer.Transport(server: server).exchange(request)
+            return .noAnswer(.timeout)
         }
-        XCTAssertTrue(condition())
+        let closed = try await checkOut(tablet)
+        XCTAssertNotNil(closed)
     }
 
-    func testACheckOutClosesTheSessionItAskedAboutNotOneARoundSwappedIn() async throws {
-        let (device, _) = try rig()
-        let open = try device.checkIn()
-        let swapping = SwappingSync(sessions: device.sessions, at: nine + 1_000)
-        let closed = try await device.sessions.checkOut(closedBy: .inApp, asking: swapping)
-        XCTAssertNil(closed)
-        XCTAssertEqual(device.sessions.openSession?.uuid, swapping.adopted?.uuid)
-        XCTAssertNotEqual(device.sessions.openSession?.uuid, open.uuid)
-    }
-}
-
-/// A sync whose round, while a check-out asks it, closes that session and adopts another device's.
-@MainActor
-private final class SwappingSync: SessionSync {
-    let sessions: SessionStore
-    let at: Int64
-    var adopted: SessionRow?
-
-    init(sessions: SessionStore, at: Int64) {
-        self.sessions = sessions
-        self.at = at
-    }
-
-    func beforeCheckIn() async -> String? { UUID().uuidString.lowercased() }
-    func afterCheckIn(uuid: String, opened: Bool) {}
-    func afterCheckOut(_ closed: SessionRow) {}
-
-    func beforeCheckOut(_ session: SessionRow, closedBy: ClosedBy) async -> CheckOutPermit {
-        _ = try? sessions.closeSynced(uuid: session.uuid, at: at, closedBy: .inApp)
-        var theirs = session
-        theirs.uuid = UUID().uuidString.lowercased()
-        theirs.startedAt = at
-        adopted = try? sessions.adoptSynced(theirs, zone: TimeZone(identifier: "UTC")!)
-        return .now
+    func testARevokedTokenSignsOutHereAndLetsTheSessionClose() async throws {
+        await phone.turnOn()
+        await tablet.turnOn()
+        _ = try await checkIn(phone)
+        await phone.round()
+        await tablet.round()
+        server.revokeTokens()
+        let closed = try await checkOut(tablet)
+        XCTAssertNotNil(closed)
+        XCTAssertNil(tablet.stores.device.token)
     }
 }

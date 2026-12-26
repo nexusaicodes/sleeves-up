@@ -1,4 +1,4 @@
-"""Seed a representative Sleeves Up history into a pulled `_app` database.
+"""Seed a representative Sleeves Up history into a copied `record.sqlite`.
 
 Demo data for both stores' screenshots. Shapes it to show what the app actually does:
 a handful of missed days so the split is not a flat 100%, sessions starting across
@@ -11,11 +11,11 @@ Day *lengths* are still varied, but nothing renders them any more — the calend
 one mark per day shown up, whether it held 45 minutes or nine hours. They vary here
 only so the hours charts are not a flat line.
 
-Usage: uv run --project release-assets seed-demo <path-to-record> [en-GB|ar] [YYYY-MM-DD [HH:MM|none]]  (a database the app has
-opened once, so the habits table and its seed row exist: Android's pulled `_app`, or the iOS
-simulator's `record.sqlite`). The date moves TODAY, and the time is when today's open session
-started, or `none` for no open session (the Habits screen locks while one runs); the iOS simulator
-keeps the Mac's clock, so its record is built around the capture day.
+Usage: uv run --project release-assets seed-demo <path-to-record> [en-GB|ar] [YYYY-MM-DD [HH:MM|none]]  (the `record.sqlite`
+of either app, opened once, so its tables, triggers and seed habit exist). The date moves TODAY, and
+the time is when today's open session started, or `none` for no open session (the Habits screen locks
+while one runs); the iOS simulator keeps the Mac's clock, so its record is built around the capture
+day. The rows are `docs/app-data.md`'s, and the record's own triggers check them as they go in.
 """
 import hashlib
 import random
@@ -24,7 +24,8 @@ import sqlite3
 import sys
 from datetime import date, datetime, timedelta, timezone
 
-TZ = timezone(timedelta(hours=4))          # the device's zone; date_key must agree with it
+ZONE = "Asia/Dubai"                        # the zone every session is checked in under
+TZ = timezone(timedelta(hours=4))          # its offset, which never changes
 TODAY = date(2026, 8, 28)
 OPEN_AT = (15, 12)                         # today's running session started here; None for none
 # The first of the *previous* month, rather than a fixed number of days back: the summary
@@ -41,13 +42,15 @@ NAMES = {
     "ar": ("الكتابة", "الرياضة", "الغيتار"),
 }
 
-# (uuid, days a week it is usually done, session start range, length range), in minutes. The
-# uuids are fixed so a re-run writes the same rows; the channel id follows Habit.CHANNEL_PREFIX.
+# The seed habit's reminder, then per other habit: days a week it is usually done, session start
+# range, length range (minutes), and its reminder. No two habits may share a reminder time.
+SEED_REMINDER = "09:00"
 OTHER_HABITS = (
-    ("5c0d1e2f-0000-4000-8000-00000000a002", (0, 2, 4), (18 * 60, 19 * 60), (50, 80)),
-    ("5c0d1e2f-0000-4000-8000-00000000a003", (1, 3, 5, 6), (20 * 60, 21 * 60 + 30), (20, 45)),
+    ((0, 2, 4), (18 * 60, 19 * 60), (50, 80), "18:00"),
+    ((1, 3, 5, 6), (20 * 60, 21 * 60 + 30), (20, 45), "20:00"),
 )
-CHANNEL_PREFIX = "nudge_h_"
+# The record refuses deletes; these two guards are lifted while the old rows are replaced.
+DELETE_GUARDS = ("sessions_no_delete", "habits_no_delete")
 
 # Reproducible: same screenshots on a re-run. The seed is *searched*, not arbitrary: it is the one
 # for which the summary month (START's) opens on a session and misses exactly MISSED days, the figure the summary
@@ -58,10 +61,12 @@ SEED = 20260006
 MISSED = 7
 
 
-def session_uuid(habit_id: int, started: int) -> str:
-    """A v4-shaped uuid fixed by the session's habit and start, so a re-run writes the same rows;
-    `sessions.uuid` is unique, so the record refuses a second empty one."""
-    return str(uuid.UUID(bytes=hashlib.md5(f"{habit_id}:{started}".encode()).digest(), version=4))
+def uuid7(at: int, name: str) -> str:
+    """A UUIDv7 for the instant `at`, its random bits fixed by `name`, so a re-run writes the same rows."""
+    raw = bytearray(at.to_bytes(6, "big") + hashlib.md5(name.encode()).digest()[:10])
+    raw[6] = raw[6] & 0x0F | 0x70
+    raw[8] = raw[8] & 0x3F | 0x80
+    return str(uuid.UUID(bytes=bytes(raw)))
 
 
 def millis(d: date, hour: int, minute: int) -> int:
@@ -171,21 +176,34 @@ def main(db_path: str, locale: str) -> None:
     rows = build_rows(seed)
 
     conn = sqlite3.connect(db_path)
-    conn.execute("DELETE FROM sessions")
-    has_uuid = has_column(conn, "sessions", "uuid")
-    # `closed_by` is omitted, so it stores NULL: only the CSV export reads it.
-    if has_uuid:
-        conn.executemany(
-            "INSERT INTO sessions (started_at, stopped_at, duration, date_key, uuid) VALUES (?, ?, ?, ?, ?)",
-            [(*r, session_uuid(1, r[0])) for r in rows],
-        )
-    else:
-        conn.executemany("INSERT INTO sessions (started_at, stopped_at, duration, date_key) VALUES (?, ?, ?, ?)", rows)
-    # Every session lands in the seed habit (`habit_id` defaults to 1), which the app holds unnamed
-    # until the first-run naming step asks — and a screenshot run that opens on that step shows none
-    # of the above. Named here so the app opens straight onto the record.
-    conn.execute("UPDATE habits SET name = ? WHERE id = 1", (demo_habit,))
-    other_rows = other_habits(conn, other_names, has_channel=has_column(conn, "habits", "channel_id"), has_uuid=has_uuid)
+    # The app names this row in its settings, so it keeps its id.
+    first = conn.execute("SELECT id FROM habits ORDER BY created_at, id LIMIT 1").fetchone()
+    if first is None:
+        raise SystemExit(f"{db_path} holds no habit: open the app once before copying its record")
+    habit_id = first[0]
+    guards = [
+        conn.execute("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?", (name,)).fetchone()[0]
+        for name in DELETE_GUARDS
+    ]
+    for name in DELETE_GUARDS:
+        conn.execute(f"DROP TRIGGER {name}")
+    for table in ("nudge_events", "nudges", "session_meta", "sessions", "outbox"):
+        conn.execute(f"DELETE FROM {table}")
+    conn.execute("DELETE FROM habits WHERE id <> ?", (habit_id,))
+    for guard in guards:
+        conn.execute(guard)
+
+    # Named here because the app holds the seed habit unnamed until the first-run naming step asks,
+    # and a screenshot run that opens on that step shows none of the record. Created first, since
+    # habits list oldest first.
+    created = millis(START, 7, 0)
+    conn.execute(
+        "UPDATE habits SET name = ?, status = 'active', reminder_time = ?, created_at = ?, updated_at = ? WHERE id = ?",
+        (demo_habit, SEED_REMINDER, created, created, habit_id),
+    )
+    for started, stopped, _, _ in rows:
+        insert_session(conn, habit_id, demo_habit, started, stopped)
+    other_rows = other_habits(conn, other_names)
     conn.commit()
     conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     days = len({r[3] for r in rows})
@@ -196,48 +214,39 @@ def main(db_path: str, locale: str) -> None:
     conn.close()
 
 
-def has_column(conn, table: str, column: str) -> bool:
-    return any(row[1] == column for row in conn.execute(f"PRAGMA table_info({table})"))
+def insert_session(conn, habit_id: str, name: str, started: int, ended: int | None) -> None:
+    """A session and its meta row; `ended` None leaves it open. The device ids stay null."""
+    session_id = uuid7(started, name)
+    conn.execute(
+        "INSERT INTO sessions (id, habit_id, started_at, ended_at, time_zone) VALUES (?, ?, ?, ?, ?)",
+        (session_id, habit_id, started, ended, ZONE),
+    )
+    closed = ended is not None
+    conn.execute(
+        "INSERT INTO session_meta (session_id, start_source, end_reason, end_source) VALUES (?, 'in_app', ?, ?)",
+        (session_id, "checked_out" if closed else None, "in_app" if closed else None),
+    )
 
 
-def other_habits(conn, names, has_channel: bool, has_uuid: bool) -> int:
+def other_habits(conn, names) -> int:
     """The extra habits and their closed sessions, from a Random of their own: drawing from the
     module's generator would shift the sequence the searched seed above depends on."""
     rng = random.Random(20261020)
     count = 0
-    conn.execute("DELETE FROM habits WHERE id <> 1")
-    conn.execute("DELETE FROM sessions WHERE habit_id <> 1")
-    for (uuid, weekdays, (start_lo, start_hi), (len_lo, len_hi)), name in zip(OTHER_HABITS, names):
-        # iOS has no notification channels, so its record has no `channel_id`.
-        if has_channel:
-            cur = conn.execute(
-                "INSERT INTO habits (uuid, name, archived, created_at, channel_id) VALUES (?, ?, 0, ?, ?)",
-                (uuid, name, millis(START, 8, 0), CHANNEL_PREFIX + uuid),
-            )
-        else:
-            cur = conn.execute(
-                "INSERT INTO habits (uuid, name, archived, created_at) VALUES (?, ?, 0, ?)",
-                (uuid, name, millis(START, 8, 0)),
-            )
+    created = millis(START, 8, 0)
+    for (weekdays, (start_lo, start_hi), (len_lo, len_hi), reminder), name in zip(OTHER_HABITS, names):
+        habit_id = uuid7(created, name)
+        conn.execute(
+            "INSERT INTO habits (id, name, status, reminder_time, snooze_duration, created_at, updated_at) "
+            "VALUES (?, ?, 'active', ?, 'PT10M', ?, ?)",
+            (habit_id, name, reminder, created, created),
+        )
+        created += 60_000
         d = START
         while d < TODAY:
             if d.weekday() in weekdays and rng.random() < 0.8:
-                start = rng.randint(start_lo, start_hi)
-                started = millis(d, 0, 0) + start * 60_000
-                stopped = started + rng.randint(len_lo, len_hi) * 60_000
-                row = (started, stopped, stopped - started, d.isoformat(), cur.lastrowid)
-                if has_uuid:
-                    conn.execute(
-                        "INSERT INTO sessions (started_at, stopped_at, duration, date_key, habit_id, uuid) "
-                        "VALUES (?, ?, ?, ?, ?, ?)",
-                        (*row, session_uuid(cur.lastrowid, started)),
-                    )
-                else:
-                    conn.execute(
-                        "INSERT INTO sessions (started_at, stopped_at, duration, date_key, habit_id) "
-                        "VALUES (?, ?, ?, ?, ?)",
-                        row,
-                    )
+                started = millis(d, 0, 0) + rng.randint(start_lo, start_hi) * 60_000
+                insert_session(conn, habit_id, name, started, started + rng.randint(len_lo, len_hi) * 60_000)
                 count += 1
             d += timedelta(days=1)
     return count

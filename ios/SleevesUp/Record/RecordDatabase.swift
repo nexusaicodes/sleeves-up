@@ -2,82 +2,53 @@ import Foundation
 import GRDB
 import Shared
 
-/// The record: one SQLite database holding the `habits`, `sessions` and `app_state` tables, with the Android
-/// app's column names, types and meanings, so the same SQL describes both apps' records and the
-/// shared rules read them the same way. `habits` leaves out Android's `channel_id`, a notification
-/// channel iOS has no counterpart for.
+/// The record: one SQLite database holding the tables of schema 3 (`docs/app-data.md` §4),
+/// created and guarded by the shared `RecordTables` and `RecordSchema`, whose text Android runs too, so
+/// the two apps' records cannot drift.
 ///
 /// A migration is append-only: a shipped one is never edited, and a schema change is a new one
-/// registered after it.
+/// registered after it. `v1` to `v3` are the record before schema 3; `v4` carries it over.
 enum RecordDatabase {
-
-    /// The seed habit's row id, `Habit.SEED_ID` on Android: the habit every install starts with.
-    static let seedHabitId: Int64 = 1
-
-    /// `app_state`'s one row, `AppState.ROW_ID` on Android.
-    static let appStateRowId: Int64 = 0
-
-    @MainActor private static var shared: DatabaseQueue?
-
-    /// The process's one queue on the on-disk record, opened on first ask. The app and its background
-    /// refresh share it, as GRDB wants one queue per database file.
-    @MainActor static func sharedOnDisk() throws -> DatabaseQueue {
-        if let shared { return shared }
-        let queue = try openOnDisk()
-        shared = queue
-        return queue
-    }
 
     /// The record in the app group's container (`RecordLocation`), moved there from the app's own
     /// Application Support if an earlier build left it there, and created and migrated on first open.
-    static func openOnDisk() throws -> DatabaseQueue {
+    static func openOnDisk(deviceId: String, legacy: LegacyRecord, nowMs: Int64) throws -> DatabaseQueue {
         let folder = try RecordLocation.folder()
         try RecordLocation.moveIfNeeded(
             fileName: RecordLocation.fileName, from: try RecordLocation.legacyFolder(), to: folder
         )
-        return try open(path: folder.appendingPathComponent(RecordLocation.fileName).path, nowMs: Clock.nowMs(Date()))
+        return try open(
+            path: folder.appendingPathComponent(RecordLocation.fileName).path,
+            deviceId: deviceId, legacy: legacy, nowMs: nowMs
+        )
     }
 
     /// The record at `path`, created and migrated on first open.
-    static func open(path: String, nowMs: Int64) throws -> DatabaseQueue {
+    static func open(path: String, deviceId: String, legacy: LegacyRecord, nowMs: Int64) throws -> DatabaseQueue {
         var configuration = Configuration()
         configuration.busyMode = .timeout(RecordLocation.busyTimeout)
         let queue = try DatabaseQueue(path: path, configuration: configuration)
-        try migrate(queue, nowMs: nowMs)
+        try prepare(queue, deviceId: deviceId, legacy: legacy, nowMs: nowMs)
         return queue
     }
 
-    /// A record held in memory, for tests.
-    static func openInMemory(nowMs: Int64) throws -> DatabaseQueue {
-        let queue = try DatabaseQueue()
-        try migrate(queue, nowMs: nowMs)
-        return queue
-    }
-
-    private static func migrate(_ queue: DatabaseQueue, nowMs: Int64) throws {
-        try migrator().migrate(queue)
-        // Every open, as on Android: an unnamed seed habit on any record with no habit at all, and a
-        // selection naming the first active habit on any record without one.
+    /// Migrates the record in `queue` and runs what every open runs, as on Android: the triggers, the
+    /// open check (another install's sync position goes, and with no position the outbox), and the
+    /// unnamed seed habit on a record with none.
+    static func prepare(_ queue: DatabaseQueue, deviceId: String, legacy: LegacyRecord, nowMs: Int64) throws {
+        try migrator(legacy: legacy, nowMs: nowMs).migrate(queue)
         try queue.write { db in
-            try db.execute(
-                sql: """
-                    INSERT INTO habits (id, uuid, name, archived, created_at)
-                    SELECT ?, ?, NULL, 0, ? WHERE NOT EXISTS (SELECT 1 FROM habits)
-                    """,
-                arguments: [seedHabitId, UUID().uuidString.lowercased(), nowMs]
-            )
-            try db.execute(
-                sql: """
-                    INSERT OR IGNORE INTO app_state (id, selected_habit_id)
-                    SELECT ?, MIN(id) FROM habits WHERE archived = 0
-                    """,
-                arguments: [appStateRowId]
-            )
+            let sql = GRDBMigrationSQL(db)
+            for statement in RecordSchema.shared.STATEMENTS { sql.exec(sql: statement, args: []) }
+            RecordTables.shared.openCheck(sql: sql, deviceId: deviceId)
+            RecordTables.shared.seedIfEmpty(sql: sql, nowMillis: nowMs)
+            try sql.rethrow()
         }
+        legacy.removeLeftovers()
     }
 
     /// Every migration, in order. Internal so a test can stop at an earlier one, seed it, and finish.
-    static func migrator() -> DatabaseMigrator {
+    static func migrator(legacy: LegacyRecord, nowMs: Int64) -> DatabaseMigrator {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("v1") { db in
             try db.execute(sql: """
@@ -123,54 +94,13 @@ enum RecordDatabase {
             }
             try db.execute(sql: "CREATE UNIQUE INDEX index_sessions_uuid ON sessions (uuid)")
         }
+        // Read only inside `migrate`, which runs its steps before returning to the caller holding it.
+        nonisolated(unsafe) let legacy = legacy
+        migrator.registerMigration("v4") { db in
+            let sql = GRDBMigrationSQL(db)
+            RecordMigration(legacy: legacy, nowMillis: { KotlinLong(value: nowMs) }).migrate(sql: sql)
+            try sql.rethrow()
+        }
         return migrator
-    }
-}
-
-/// One row of `sessions`. A row with no `stoppedAt` is the open session; there is at most one.
-struct SessionRow: Codable, Equatable, Sendable, FetchableRecord, MutablePersistableRecord {
-    static let databaseTableName = "sessions"
-
-    var id: Int64?
-    var startedAt: Int64
-    var stoppedAt: Int64?
-    var duration: Int64?
-    var dateKey: String
-    var closedBy: String?
-    var habitId: Int64
-    var uuid: String
-
-    enum CodingKeys: String, CodingKey {
-        case id
-        case startedAt = "started_at"
-        case stoppedAt = "stopped_at"
-        case duration
-        case dateKey = "date_key"
-        case closedBy = "closed_by"
-        case habitId = "habit_id"
-        case uuid
-    }
-
-    mutating func didInsert(_ inserted: InsertionSuccess) {
-        id = inserted.rowID
-    }
-}
-
-/// One row of `habits`. A class because the shared habit rules take `HabitFacts`, an Objective-C
-/// protocol only a class can adopt; it is immutable, and a write reads a fresh one.
-final class HabitRow: NSObject, HabitFacts, FetchableRecord, @unchecked Sendable {
-    let id: Int64
-    let uuid: String
-    /// Null while the habit is owed a name: only the seed habit starts that way.
-    let name: String?
-    let archived: Bool
-    let createdAt: Int64
-
-    init(row: Row) throws {
-        id = row["id"]
-        uuid = row["uuid"]
-        name = row["name"]
-        archived = row["archived"]
-        createdAt = row["created_at"]
     }
 }
