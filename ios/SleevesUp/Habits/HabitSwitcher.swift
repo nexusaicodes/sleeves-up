@@ -1,24 +1,35 @@
 import SwiftUI
 
+/// A habit screen a tab asks its switcher to open: the Habits screen, a new habit's editor, or the
+/// archived habits.
+enum HabitDoor {
+    case habits, new, archived
+}
+
 extension View {
     /// A tab's top bar: the selected habit's name as the switcher, which opens the habit sheet (pick
     /// the habit every tab shows, edit one by its pencil, or add one by New habit, each editor opening
     /// over the tab once the sheet has gone). While a session runs it shows a lock
-    /// and says why it will not open. Every tab carries it. Setting `open` opens the Habits screen
-    /// itself from elsewhere, as iOS Settings' link does.
-    func habitSwitcher(_ habits: HabitStore, open: Binding<Bool> = .constant(false)) -> some View {
-        modifier(HabitSwitcher(habits: habits, open: open))
+    /// and says why it will not open. Every tab carries it. Setting `open` opens one of its screens
+    /// from elsewhere, as iOS Settings' link does the Habits screen. A `title` stands in the switcher's
+    /// place: Check-In's, while there is no habit to check in to.
+    func habitSwitcher(
+        _ habits: HabitStore, open: Binding<HabitDoor?> = .constant(nil), title: String? = nil
+    ) -> some View {
+        modifier(HabitSwitcher(habits: habits, open: open, title: title))
     }
 }
 
 private struct HabitSwitcher: ViewModifier {
 
     let habits: HabitStore
-    @Binding var open: Bool
+    @Binding var open: HabitDoor?
+    let title: String?
 
     @Environment(SettingsStore.self) private var settings
     @State private var choosing = false
     @State private var managing = false
+    @State private var restoring = false
     /// The editor a pencil or New habit asked for in the sheet, opened once the sheet is gone.
     @State private var editAfterSheet: HabitEditorTarget?
     @State private var editing: HabitEditorTarget?
@@ -26,9 +37,13 @@ private struct HabitSwitcher: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .toolbar { ToolbarItem(placement: .principal) { switcher } }
+            .toolbar {
+                if title == nil { ToolbarItem(placement: .principal) { switcher } }
+            }
+            .navigationTitle(title ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $managing) { HabitsView(habits: habits) }
+            .navigationDestination(isPresented: $restoring) { ArchivedHabitsView(habits: habits, notice: $notice) }
             .sheet(isPresented: $choosing, onDismiss: editIfAsked) {
                 HabitSwitcherSheet(habits: habits, onPick: pick, onEdit: { habit in
                     editAfterSheet = .edit(habit)
@@ -46,30 +61,32 @@ private struct HabitSwitcher: ViewModifier {
                 if locked { choosing = false }
             }
             .onChange(of: open, initial: true) { _, asked in
-                guard asked else { return }
-                open = false
-                manage()
+                guard let asked else { return }
+                open = nil
+                enter(asked)
             }
             .toast($notice)
     }
 
-    private var runningHabit: HabitRow? { habits.active.first { $0.id == habits.runningHabitId } }
-
     private func choose() {
         if habits.isLocked {
-            notice = HabitText.switchLocked(runningHabit)
+            notice = HabitText.switchLocked(habits.running)
         } else {
             notice = nil
             choosing = true
         }
     }
 
-    private func manage() {
+    private func enter(_ door: HabitDoor) {
         if habits.isLocked {
-            notice = HabitText.switchLocked(runningHabit)
+            notice = HabitText.switchLocked(habits.running)
         } else {
             notice = nil
-            managing = true
+            switch door {
+            case .habits: managing = true
+            case .new: editing = .new
+            case .archived: restoring = true
+            }
         }
     }
 
@@ -82,7 +99,7 @@ private struct HabitSwitcher: ViewModifier {
     /// Shows `habit` on every tab and closes the sheet, staying on the current tab.
     private func pick(_ habit: HabitRow) {
         do {
-            if try !habits.select(habit.id) { notice = HabitText.switchLocked(runningHabit) }
+            if try !habits.select(habit.id) { notice = HabitText.switchLocked(habits.running) }
         } catch {
             notice = HabitText.saveFailed
         }

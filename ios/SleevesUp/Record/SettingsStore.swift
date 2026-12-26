@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// The `settings` store, backed up with the record: the habit last chosen, a hint from which what is
-/// shown is derived (`HabitRules.effectiveSelection`), and the habits whose reminders are off on this
+/// shown is derived (`HabitRules.shownHabit`), and the habits whose reminders are off on this
 /// device (iOS rule 1). Off is a choice of this device, as Android's channel is, so it never syncs,
 /// and a habit with its reminders off still holds its minute.
 ///

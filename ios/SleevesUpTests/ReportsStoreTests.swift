@@ -94,6 +94,29 @@ final class ReportsStoreTests: XCTestCase {
         XCTAssertEqual(reports.figures?.showedUpDays, 1)
     }
 
+    func testAnArchivedHabitCountsNoDayAfterItsArchive() throws {
+        let (reports, sessions, habits) = try makeStores()
+        try sessionOnJune10(sessions)
+        let id = try habits.id(nil)
+        nowMs = utcJun10At0900 + 48 * hour
+        XCTAssertEqual(try habits.archive(id), .archived)
+        nowMs = utcJun15At0900
+        try reports.reload()
+        XCTAssertEqual(reports.figures?.totalDays, 2, "the 10th and 11th, not the archive's own day")
+        XCTAssertEqual(reports.figures?.showedUpDays, 1)
+
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        guard case let .file(file) = try reports.export(habitName: "Gym", into: folder) else {
+            return XCTFail("the archived habit's record exports")
+        }
+        XCTAssertTrue(file.lastPathComponent.contains("2026-06-11"), file.lastPathComponent)
+
+        assertSaved(try habits.restore(id))
+        try reports.reload()
+        XCTAssertEqual(reports.figures?.totalDays, 5, "restored, it counts to yesterday again")
+    }
+
     func testTheMonthAndAllTimeSteps() throws {
         let (reports, sessions, _) = try makeStores()
         try sessionOnJune10(sessions)

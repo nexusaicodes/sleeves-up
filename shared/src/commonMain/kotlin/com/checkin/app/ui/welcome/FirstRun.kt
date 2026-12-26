@@ -9,9 +9,9 @@ package com.checkin.app.ui.welcome
  * before the permission dialog rather than behind it — the ordering is the reason the welcome
  * exists, and left to which branch is written first it would be a rule no test can see. Naming a
  * habit comes between the two, so neither a fresh install (the tour names nothing) nor one updated
- * onto habits ever reaches the app with a habit it cannot name. On iOS the same step is owed whenever no
- * habit is active, after the last one is archived; Android's app stays open then. Joining an account, begun
- * from the naming page's sign-in, outranks naming: the account's record arrives before anything else opens.
+ * onto habits ever reaches the app with a habit it cannot name. Archiving the last habit owes no step: the
+ * app stays open on its record (`HabitRules.shownHabit`). Joining an account, begun from the naming page's
+ * sign-in, outranks naming: the account's record arrives before anything else opens.
  */
 object FirstRun {
 
@@ -21,19 +21,12 @@ object FirstRun {
      */
     enum class Step { WELCOME, PENDING, JOIN_ACCOUNT, NAME_HABIT, ASK_NOTIFICATIONS, NONE }
 
-    /**
-     * What the habit setup page does: [NAME_SEED] names the unnamed habit a fresh or migrated install
-     * holds; [START_OVER] creates a habit, or restores an archived one, when none is active, and is iOS's
-     * alone.
-     */
-    enum class Setup { NAME_SEED, START_OVER }
-
     /** How the welcome ended. */
     enum class Exit { FINISHED, SKIPPED }
 
     /**
-     * [habitOwed] is null until the database has answered, and otherwise whether the setup page is owed:
-     * any [setupKind] on iOS, an unnamed habit alone on Android. It is a fact about the record, read from
+     * [habitOwed] is null until the database has answered, and otherwise whether an active habit has no
+     * name, which the naming step asks for. It is a fact about the record, read from
      * the habits table rather than from `prompt_prefs`, so an install that passed the tour on an earlier
      * build is still asked exactly once, and a restore that brings the prefs back without the record cannot
      * mark the question answered.
@@ -64,17 +57,6 @@ object FirstRun {
             !askedNotifications -> Step.ASK_NOTIFICATIONS
             else -> Step.NONE
         }
-
-    /**
-     * Which setup page the record owes, or null when it owes none. [unnamed] is whether an active
-     * habit has no name; [activeCount] is how many habits are active. A record with an unnamed habit
-     * always has one active, so the two never both hold.
-     */
-    fun setupKind(unnamed: Boolean, activeCount: Int): Setup? = when {
-        unnamed -> Setup.NAME_SEED
-        activeCount == 0 -> Setup.START_OVER
-        else -> null
-    }
 
     /**
      * Whether ending the welcome this way releases the launch-time notification request.

@@ -5,7 +5,7 @@ import Shared
 
 /// History for the shown habit: one month of days in the shared `CalendarMonth`'s states, and the
 /// sessions of whichever day is tapped. It derives no figure; Reports does. Each day's state comes
-/// from `CalendarMonth.days`, where shading ends from `ConsistencyStats.countedThrough` and the
+/// from `CalendarMonth.days`, where shading ends from `DailyAggregates.countedThrough` and the
 /// forward step from `MonthSteps`, so the calendar draws what Android's draws.
 @MainActor
 @Observable
@@ -121,21 +121,19 @@ final class HistoryStore {
     }
 
     private func read() throws {
-        let today = Clock.localDate(now(), in: zone())
+        let now = self.now()
+        let today = Clock.localDate(now, in: zone())
         let shown = month.kotlin
-        let (monthDays, todayDays, start, sessions) = try database.read { [habitId, selectedKey] db in
+        let (monthDays, countedThrough, start, sessions) = try database.read { [habitId, selectedKey] db in
             (
                 try DailyAggregates.fetch(db, habitId: habitId, from: shown.firstDay, through: shown.lastDay),
-                try DailyAggregates.fetch(db, habitId: habitId, from: today, through: today),
+                try DailyAggregates.countedThrough(db, habitId: habitId, now: now, zone: zone()),
                 try Sessions.trackingStart(db, habitId: habitId),
                 try selectedKey.flatMap(Clock.localDate(key:)).map { day in
                     try Sessions.onDays(db, habitId: habitId, from: day, through: day)
                 } ?? []
             )
         }
-        let countedThrough = ConsistencyStats.shared.countedThrough(
-            summaries: DailyAggregates.byDateKey(todayDays), today: today
-        )
         let byKey = DailyAggregates.byDateKey(monthDays)
         self.today = today
         summaries = byKey

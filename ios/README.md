@@ -218,7 +218,8 @@ the email address and the purchase; the widget's collects nothing.
   with a pencil at each habit's end opening its editor over the tab and a last New habit row adding
   one, which is then shown (`HabitEditorFor`, the editor both open); the Habits screen, management only (a row opens its editor, New habit adds one,
   and an Archived row, while any habit is archived, opens `ArchivedHabitsView`, each with Restore,
-  which returns once the last is restored); the editor with each habit's reminder
+  which returns once the last is restored); with every habit archived the app stays open on the last
+  one's record, Check-In offering New habit and Restore habit in place of its action; the editor with each habit's reminder
   (`ReminderFields`: on or off, iOS only, the time, any minute of the day, and the snooze length, 10 to
   45 minutes) and one bottom row pinned under the form, as Android's: for an existing habit
   Archive at the start, in ink, and Save at the end (Cancel stays in the toolbar). While the

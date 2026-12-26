@@ -84,6 +84,21 @@ final class HistoryStoreTests: XCTestCase {
         XCTAssertTrue(day(history, 15).recorded)
     }
 
+    /// Its record stays readable, a session made after the archive (another device's) shading its day.
+    func testAnArchivedHabitsRecordStaysShaded() throws {
+        let (history, sessions, habits) = try makeStores()
+        nowMs = utcJun15At0900 - 5 * 24 * hour
+        XCTAssertEqual(try habits.archive(try habits.id(nil)), .archived)
+        nowMs += 24 * hour
+        _ = try sessions.checkIn()
+        nowMs += hour
+        try sessions.checkOut()
+        nowMs = utcJun15At0900
+        try history.reload()
+        XCTAssertTrue(day(history, 11).recorded)
+        XCTAssertFalse(day(history, 12).recorded)
+    }
+
     func testTheStepperStopsAtTheCurrentMonthAndAStepClearsTheSelection() throws {
         let (history, _, _) = try makeStores()
         XCTAssertFalse(history.hasNextMonth)

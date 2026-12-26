@@ -5,7 +5,6 @@ import com.checkin.app.ui.welcome.FirstRun.Step
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -224,29 +223,5 @@ class FirstRunTest {
     fun `the widget page is shown once and not to whoever has a widget placed`() {
         assertFalse(FirstRun.widgetPageOwed(seenWidgetPage = true, checkedOut = true, widgetPlaced = false))
         assertFalse(FirstRun.widgetPageOwed(seenWidgetPage = false, checkedOut = true, widgetPlaced = true))
-    }
-
-    @Test
-    fun `an unnamed habit owes the naming page`() {
-        assertEquals(FirstRun.Setup.NAME_SEED, FirstRun.setupKind(unnamed = true, activeCount = 1))
-    }
-
-    @Test
-    fun `no active habit owes the setup page to start over`() {
-        assertEquals(FirstRun.Setup.START_OVER, FirstRun.setupKind(unnamed = false, activeCount = 0))
-    }
-
-    @Test
-    fun `named active habits owe no setup page`() {
-        assertNull(FirstRun.setupKind(unnamed = false, activeCount = 2))
-    }
-
-    /** Starting over is the naming step: ahead of the dialog, behind the welcome and an account join. */
-    @Test
-    fun `starting over ranks where naming does`() {
-        val owed = FirstRun.setupKind(unnamed = false, activeCount = 0) != null
-        assertEquals(Step.NAME_HABIT, FirstRun.step(true, owed, askedNotifications = false, joiningAccount = false))
-        assertEquals(Step.WELCOME, FirstRun.step(false, owed, askedNotifications = false, joiningAccount = false))
-        assertEquals(Step.JOIN_ACCOUNT, FirstRun.step(true, owed, askedNotifications = false, joiningAccount = true))
     }
 }

@@ -60,8 +60,8 @@ object HabitRules {
      * **The open session wins, and that is the switcher lock.** There is one open session across all
      * habits, so while it runs the app is about that habit on every tab; showing another would put a
      * Check In button on screen for a habit the repository would then refuse. The fallback covers a
-     * stored selection that has since been archived. Null only when no habit is active, which iOS
-     * answers with the habit setup page and Android with [shownHabit].
+     * stored selection that has since been archived. Null only when no habit is active, which
+     * [shownHabit] answers.
      */
     fun <H : HabitFacts> effectiveSelection(storedId: String?, runningHabitId: String?, activeHabits: List<H>): H? =
         activeHabits.firstOrNull { it.id == runningHabitId }
@@ -69,7 +69,7 @@ object HabitRules {
             ?: activeHabits.firstOrNull()
 
     /**
-     * The habit Android's tabs show, of every habit in [habits], active and archived: as
+     * The habit the tabs show, of every habit in [habits], active and archived: as
      * [effectiveSelection] while any is active. With none active it is the archived habit the stored
      * selection still names (`HabitWrites.selectionAfterArchive` leaves it there), else the one
      * [changedAt] says was written last, so History, Reports and the export keep a record to show.

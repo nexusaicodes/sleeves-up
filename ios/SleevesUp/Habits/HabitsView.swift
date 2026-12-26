@@ -17,12 +17,14 @@ struct HabitsView: View {
 
     var body: some View {
         List {
-            Section {
-                ForEach(habits.active, id: \.id) { habit in
-                    activeRow(habit)
+            if !habits.active.isEmpty {
+                Section {
+                    ForEach(habits.active, id: \.id) { habit in
+                        activeRow(habit)
+                    }
                 }
+                .rowOnPaper()
             }
-            .rowOnPaper()
             if !habits.archived.isEmpty {
                 Section {
                     Button { showingArchived = true } label: {
