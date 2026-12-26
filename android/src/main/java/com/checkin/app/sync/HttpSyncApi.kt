@@ -4,86 +4,41 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
+import java.util.zip.GZIPInputStream
 
 /**
- * [SyncApi] over HTTPS, with the platform's own `HttpURLConnection` so no HTTP library ships. The
- * paths and status codes are `docs/sync-api.md`'s. The token goes in an `Authorization: Bearer`
- * header. A failure to connect is [ApiResult.Unreachable] as [NoAnswer.OFFLINE], a read that timed
- * out as [NoAnswer.TIMEOUT], and a 5xx or a 2xx whose body does not parse as [NoAnswer.SERVER]; a 4xx
- * is [ApiResult.Refused] with the body's error code (a 429 without one is
- * [ApiErrors.RATE_LIMITED]).
+ * [SyncTransport] over HTTPS, with the platform's own `HttpURLConnection` so no HTTP library ships.
+ * Every request carries the headers api.md's wire format asks for: `User-Agent` naming this build
+ * ([buildCode]), `Accept-Language` the app's display language ([language]), `Accept` and
+ * `Accept-Encoding: gzip`, and the bearer token and `If-Match` when [SyncRequest] has them.
  *
- * Sign-in names the device to the account's device list by [deviceName], its model, and the
- * platform `android`.
+ * Redirects are not followed here: a `308` comes back to [SyncApi], which repeats the request and
+ * replaces the kept link. A gzip body is unpacked here; a snapshot part is sent as `octet-stream`
+ * without `Content-Encoding`, so it arrives as the bytes stored.
+ *
+ * A failure to connect is [NoAnswer.OFFLINE], a read that timed out [NoAnswer.TIMEOUT]; any status
+ * at all is an answer, which [SyncApi] reads.
  */
-class HttpSyncApi(private val baseUrl: String, private val deviceName: String?) : SyncApi {
-
-    override suspend fun sendCode(email: String) =
-        call("POST", "/v1/code", body = SyncWire.encode(SyncWire.CodeRequest(email))) { }
-
-    override suspend fun signIn(email: String, code: String, deviceId: String) = call(
-        "POST",
-        "/v1/sign-in",
-        body = SyncWire.encode(SyncWire.SignInRequest(email, code, deviceId, deviceName, PLATFORM)),
-    ) { SyncWire.decode<SyncWire.SignInReply>(it) }
-
-    override suspend fun verifyPurchase(token: String, productId: String, purchaseToken: String) = call(
-        "POST",
-        "/v1/purchase",
-        token = token,
-        body = SyncWire.encode(SyncWire.PurchaseRequest(STORE, productId, purchaseToken)),
-    ) { SyncWire.decode<SyncWire.EntitlementReply>(it)?.entitled }
-
-    override suspend fun entitlement(token: String) =
-        call("GET", "/v1/entitlement", token = token) { SyncWire.decode<SyncWire.EntitlementReply>(it)?.entitled }
-
-    override suspend fun pull(token: String, after: Long) =
-        call("GET", "/v1/batches?after=$after", token = token) { SyncWire.decode<SyncWire.BatchesReply>(it) }
-
-    override suspend fun push(token: String, record: String) = call(
-        "POST",
-        "/v1/batches",
-        token = token,
-        body = SyncWire.encode(SyncWire.PushRequest(record)),
-    ) { SyncWire.decode<SyncWire.PushReply>(it)?.seq }
-
-    override suspend fun acquireLease(token: String, lease: SessionLease, replacing: String?) = call(
-        "POST",
-        "/v1/lease",
-        token = token,
-        body = SyncWire.encode(SyncWire.LeaseRequest(SyncWire.Lease.of(lease), replacing)),
-    ) { SyncWire.decode<SyncWire.LeaseReply>(it) }
-
-    override suspend fun releaseLease(token: String, sessionUuid: String) =
-        call("DELETE", "/v1/lease/$sessionUuid", token = token) { }
-
-    override suspend fun devices(token: String) =
-        call("GET", "/v1/devices", token = token) { SyncWire.decode<SyncWire.DevicesReply>(it)?.devices }
-
-    override suspend fun signOut(token: String) = call("POST", "/v1/sign-out", token = token) { }
+class HttpSyncApi(private val buildCode: Long, private val language: () -> String) : SyncTransport {
 
     /**
      * One request. The blocking exchange runs on [Dispatchers.IO]; a caller that stops waiting (a
      * `withTimeoutOrNull`) cancels it, and the cancel disconnects the connection, which ends a
      * blocked connect or read at once rather than after its own timeout.
      */
-    private suspend fun <T> call(
-        method: String,
-        path: String,
-        token: String? = null,
-        body: String? = null,
-        read: (String) -> T?,
-    ): ApiResult<T> = coroutineScope {
+    override suspend fun exchange(request: SyncRequest): SyncReply = coroutineScope {
         val connection = try {
-            URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection
+            URL(request.url).openConnection() as HttpURLConnection
         } catch (_: IOException) {
-            return@coroutineScope ApiResult.Unreachable(NoAnswer.OFFLINE)
+            return@coroutineScope SyncReply.NoAnswer(NoAnswer.OFFLINE)
         }
-        val exchange = async(Dispatchers.IO) { exchange(connection, method, token, body, read) }
+        val exchange = async(Dispatchers.IO) { exchange(connection, request) }
         try {
             exchange.await()
         } catch (e: CancellationException) {
@@ -92,54 +47,66 @@ class HttpSyncApi(private val baseUrl: String, private val deviceName: String?) 
         }
     }
 
-    private fun <T> exchange(
-        connection: HttpURLConnection,
-        method: String,
-        token: String?,
-        body: String?,
-        read: (String) -> T?,
-    ): ApiResult<T> = try {
-        connection.requestMethod = method
+    private fun exchange(connection: HttpURLConnection, request: SyncRequest): SyncReply = try {
+        connection.requestMethod = request.method
+        connection.instanceFollowRedirects = false
         connection.connectTimeout = CONNECT_TIMEOUT_MS
         connection.readTimeout = READ_TIMEOUT_MS
-        connection.setRequestProperty("Accept", "application/json")
-        token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
-        if (body != null) {
+        connection.setRequestProperty("User-Agent", "SleevesUp-Android/$buildCode")
+        connection.setRequestProperty("Accept-Language", language())
+        connection.setRequestProperty("Accept", "application/hal+json, application/problem+json, */*")
+        connection.setRequestProperty("Accept-Encoding", "gzip")
+        request.token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+        request.ifMatch?.let { connection.setRequestProperty("If-Match", it) }
+        request.body?.let { body ->
             connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json")
-            connection.outputStream.use { it.write(body.toByteArray()) }
+            connection.setRequestProperty("Content-Type", request.contentType ?: "application/json")
+            connection.setFixedLengthStreamingMode(body.size)
+            connection.outputStream.use { it.write(body) }
         }
         val status = connection.responseCode
+        val headers = connection.headerFields.orEmpty()
+            .filterKeys { it != null }
+            .map { (name, values) -> name.lowercase() to values.lastOrNull().orEmpty() }
+            .toMap()
         val stream = if (status < HTTP_BAD_REQUEST) connection.inputStream else connection.errorStream
-        answer(status, stream?.bufferedReader()?.use { it.readText() }.orEmpty(), read)
+        val raw = stream?.use { it.readBounded() } ?: ByteArray(0)
+        val body = if (headers["content-encoding"].equals("gzip", ignoreCase = true) && raw.isNotEmpty()) {
+            GZIPInputStream(raw.inputStream()).use { it.readBounded() }
+        } else {
+            raw
+        }
+        SyncReply.Answered(status, headers, body)
     } catch (_: SocketTimeoutException) {
-        ApiResult.Unreachable(NoAnswer.TIMEOUT)
+        SyncReply.NoAnswer(NoAnswer.TIMEOUT)
     } catch (_: IOException) {
-        ApiResult.Unreachable(NoAnswer.OFFLINE)
+        SyncReply.NoAnswer(NoAnswer.OFFLINE)
     } finally {
         connection.disconnect()
     }
 
-    /** The result a reply of [status] with body [text] stands for. */
-    private fun <T> answer(status: Int, text: String, read: (String) -> T?): ApiResult<T> = when (status) {
-        in HTTP_OK_RANGE -> read(text)?.let { ApiResult.Ok(it) } ?: ApiResult.Unreachable(NoAnswer.SERVER)
-        in HTTP_CLIENT_ERROR_RANGE -> ApiResult.Refused(
-            SyncWire.decode<SyncWire.ErrorReply>(text)?.error
-                ?: if (status == HTTP_TOO_MANY_REQUESTS) ApiErrors.RATE_LIMITED else "http_$status",
-        )
-        else -> ApiResult.Unreachable(NoAnswer.SERVER)
+    /** Reads at most [MAX_BODY_BYTES]: a body past it is no answer this build can use. */
+    private fun InputStream.readBounded(): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(BUFFER_BYTES)
+        while (true) {
+            val n = read(buffer)
+            if (n < 0) break
+            out.write(buffer, 0, n)
+            if (out.size() > MAX_BODY_BYTES) throw IOException("a body past ${MAX_BODY_BYTES / MIB} MiB")
+        }
+        return out.toByteArray()
     }
 
     private companion object {
-        const val STORE = "play"
-        const val PLATFORM = "android"
-        const val HTTP_TOO_MANY_REQUESTS = 429
-
         /** No longer than the 5-second wait a check-in or a reminder pass gives the server. */
         const val CONNECT_TIMEOUT_MS = 5_000
-        const val READ_TIMEOUT_MS = 10_000
+        const val READ_TIMEOUT_MS = 20_000
         const val HTTP_BAD_REQUEST = 400
-        val HTTP_OK_RANGE = 200..299
-        val HTTP_CLIENT_ERROR_RANGE = 400..499
+        const val BUFFER_BYTES = 16 * 1024
+        const val MIB = 1024 * 1024
+
+        /** A snapshot's content unpacks to at most 64 MiB; nothing else comes near. */
+        const val MAX_BODY_BYTES = 64 * MIB
     }
 }

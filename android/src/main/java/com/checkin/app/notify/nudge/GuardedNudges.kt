@@ -1,6 +1,7 @@
 package com.checkin.app.notify.nudge
 
 import com.checkin.app.data.local.Habit
+import com.checkin.app.record.NudgeEventKind
 import com.checkin.app.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,10 +38,10 @@ import kotlinx.coroutines.launch
 class GuardedNudges(
     private val runOnce: suspend () -> Unit,
     private val rearm: suspend () -> Unit,
-    private val recordResponse: suspend (habitUuid: String, response: NudgeResponse, day: String?) -> Unit,
-    private val retireNow: (habitId: Long) -> Unit,
+    private val recordResponse: suspend (habitId: String, kind: NudgeEventKind, day: String?, step: Int?) -> Unit,
+    private val retireNow: (habitId: String) -> Unit,
     private val alarms: NudgeAlarms,
-    private val reminderSettings: ReminderSettings,
+    private val earliestMinute: () -> Int,
     private val timeSource: TimeSource,
     private val scope: CoroutineScope,
     private val firstRunPending: () -> Boolean,
@@ -66,8 +67,8 @@ class GuardedNudges(
      * Records [response] to [habitUuid]'s reminder for the ring of [day] (`yyyy-MM-dd`, or null for a
      * tap), then clears it and re-arms; see `NudgeDispatcher.respond`.
      */
-    suspend fun respond(habitUuid: String, response: NudgeResponse, day: String?) =
-        guarded(fallBack = false) { recordResponse(habitUuid, response, day) }
+    suspend fun respond(habitId: String, kind: NudgeEventKind, day: String?, step: Int?) =
+        guarded(fallBack = false) { recordResponse(habitId, kind, day, step) }
 
     /**
      * Retires [habit]'s reminder at once, on the caller's thread, so it is gone before the gate the
@@ -76,7 +77,7 @@ class GuardedNudges(
      */
     override fun tapped(habit: Habit) {
         runCatching { retireNow(habit.id) }
-        scope.launch { respond(habit.uuid, NudgeResponse.SNOOZE, null) }
+        scope.launch { respond(habit.id, NudgeEventKind.TAPPED, null, null) }
     }
 
     /**
@@ -90,7 +91,7 @@ class GuardedNudges(
     /** Arms the earliest band any habit could have, which needs no database. */
     fun armFallback() {
         if (firstRunPending()) return
-        runCatching { alarms.armFallback(timeSource.nowMillis(), timeSource.zone(), reminderSettings) }
+        runCatching { alarms.armFallback(timeSource.nowMillis(), timeSource.zone(), earliestMinute()) }
     }
 
     @Suppress("TooGenericExceptionCaught", "SwallowedException")

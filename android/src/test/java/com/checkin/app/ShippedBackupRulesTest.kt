@@ -11,10 +11,9 @@ import javax.xml.parsers.DocumentBuilderFactory
  * Pins what Android's backup carries, read from the shipped rule files: an exclusion added or dropped
  * there changes what a restored install holds, and nothing else would notice.
  *
- * The record, its habits and the reminder times and snooze lengths keyed on them travel together;
- * the prompt flags (a cloud restore carries no permission grants) and the live session's render
- * mirror and alarm instants (true only on the device that armed them) do not. Gradle runs unit tests
- * from the module directory, so the paths are relative to `app/`.
+ * The record and `settings` travel (app-data.md §8); `onboarding` and `device` never do, in a cloud
+ * backup or a device transfer, and nor does the live session's render mirror. Gradle runs unit tests
+ * from the module directory, so the paths are relative to `android/`.
  */
 class ShippedBackupRulesTest {
 
@@ -22,42 +21,42 @@ class ShippedBackupRulesTest {
     private val legacy = parse("backup_rules.xml")
 
     private val cloudExcluded = excludes(extraction.single("cloud-backup"))
+    private val transferExcluded = excludes(extraction.single("device-transfer"))
+
+    private val neverTravels = setOf(
+        "sharedpref:device.xml",
+        "sharedpref:onboarding.xml",
+        "sharedpref:prompt_prefs.xml",
+        "sharedpref:checkin_timer_prefs.xml",
+    )
 
     @Test
-    fun `the record and its write-ahead log travel with a cloud backup`() {
+    fun `the record and its write-ahead log travel, under either name`() {
         // A single <include> turns the section into an allowlist and drops everything it omits.
         assertEquals(0, extraction.single("cloud-backup").getElementsByTagName("include").length)
-        listOf("_app", "_app-wal", "_app-shm", "nudges.db").forEach {
+        listOf("record.sqlite", "record.sqlite-wal", "record.sqlite-shm", "_app", "_app-wal", "_app-shm").forEach {
             assertTrue("$it is excluded", "database:$it" !in cloudExcluded)
+            assertTrue("$it is excluded from transfer", "database:$it" !in transferExcluded)
+        }
+    }
+
+    /** A backup taken before the update restores `_app` with these, and the migration reads them. */
+    @Test
+    fun `the settings store and the stores the migration reads travel with the record`() {
+        listOf("settings.xml", "reminder_prefs.xml", "session_zone_prefs.xml").forEach {
+            assertTrue("$it is excluded", "sharedpref:$it" !in cloudExcluded)
         }
     }
 
     @Test
-    fun `reminder times and snooze lengths travel with the habits they are keyed on`() {
-        assertTrue("database:_app" !in cloudExcluded)
-        assertTrue("sharedpref:reminder_prefs.xml" !in cloudExcluded)
-    }
-
-    /** Without it a session restored open closes at the restoring device's midnight, not its own. */
-    @Test
-    fun `the open session's check-in zone travels with the record`() {
-        assertTrue("sharedpref:session_zone_prefs.xml" !in cloudExcluded)
-    }
-
-    private val syncDb = setOf("database:sync.db", "database:sync.db-wal", "database:sync.db-shm")
-
-    @Test
-    fun `prompt flags, the live session mirror and sync's own database stay off a cloud backup`() {
-        assertEquals(
-            setOf("sharedpref:prompt_prefs.xml", "sharedpref:checkin_timer_prefs.xml") + syncDb,
-            cloudExcluded,
-        )
+    fun `this install's identity, its prompt flags and the live session mirror stay off a cloud backup`() {
+        assertEquals(neverTravels, cloudExcluded)
     }
 
     @Test
-    fun `device transfer carries everything but sync's own database`() {
+    fun `device transfer leaves the same files behind`() {
         val transfer = extraction.single("device-transfer")
-        assertEquals(syncDb, excludes(transfer))
+        assertEquals(neverTravels, transferExcluded)
         assertEquals(0, transfer.getElementsByTagName("include").length)
     }
 

@@ -46,10 +46,10 @@ class SessionActions(
 ) {
 
     /** Starts a session for [habitId] in the background; see [open]. */
-    fun checkIn(habitId: Long) = checkIn { habitId }
+    fun checkIn(habitId: String) = checkIn { habitId }
 
     /** As [checkIn], resolving the habit on the application scope too. */
-    fun checkIn(resolveHabit: suspend () -> Long) {
+    fun checkIn(resolveHabit: suspend () -> String) {
         launchGuarded { open(resolveHabit()) }
     }
 
@@ -62,7 +62,7 @@ class SessionActions(
      * Opens a session for [habitId] and arms it. A session already open (this habit's or another's)
      * is left alone: re-arming would reset its reminder count.
      */
-    suspend fun open(habitId: Long): CheckInResult {
+    suspend fun open(habitId: String): CheckInResult {
         val result = write(habitId)
         if (result !is CheckInResult.Opened) return result
         val session = result.session
@@ -78,10 +78,10 @@ class SessionActions(
     }
 
     /** The check-in's write, asking sync first unless a session is already open here (then refused below). */
-    private suspend fun write(habitId: Long): CheckInResult {
+    private suspend fun write(habitId: String): CheckInResult {
         if (repository.getActiveSession() != null) return repository.checkIn(habitId)
-        val uuid = sync.beforeCheckIn() ?: return CheckInResult.OpenElsewhere
-        return repository.checkIn(habitId, uuid).also { sync.afterCheckIn(uuid, opened = it is CheckInResult.Opened) }
+        val id = sync.beforeCheckIn() ?: return CheckInResult.OpenElsewhere
+        return repository.checkIn(habitId, id = id).also { sync.afterCheckIn(id, opened = it is CheckInResult.Opened) }
     }
 
     /** Closes the open session and returns it; null when nothing was open or another closer won. */
@@ -92,7 +92,7 @@ class SessionActions(
         // another device's session, which this check-out must not touch.
         val closed = when (val permit = sync.beforeCheckOut(open, closedBy)) {
             SessionSync.CheckOutPermit.Now -> lifecycle.close(open, closedBy)
-            is SessionSync.CheckOutPermit.At -> lifecycle.closeSynced(open.uuid, permit.atMillis, closedBy)
+            is SessionSync.CheckOutPermit.At -> lifecycle.closeAt(open.id, permit.atMillis, closedBy)
             SessionSync.CheckOutPermit.Refused -> null
         } ?: return null
         sync.afterCheckOut(closed)

@@ -33,7 +33,7 @@ object HabitRules {
      * stored under a longer limit, or synced from another device, still lets the habit's other
      * settings save.
      */
-    fun nameProblem(name: String, activeHabits: List<HabitFacts>, forId: Long? = null): NameProblem? {
+    fun nameProblem(name: String, activeHabits: List<HabitFacts>, forId: String? = null): NameProblem? {
         val normalised = normalise(name)
         val kept = forId != null && activeHabits.any { it.id == forId && it.name == normalised }
         return when {
@@ -63,7 +63,7 @@ object HabitRules {
      * stored selection that has since been archived. Null only when no habit is active, when first
      * run owes the habit setup page and no tab is drawn.
      */
-    fun <H : HabitFacts> effectiveSelection(storedId: Long?, runningHabitId: Long?, activeHabits: List<H>): H? =
+    fun <H : HabitFacts> effectiveSelection(storedId: String?, runningHabitId: String?, activeHabits: List<H>): H? =
         activeHabits.firstOrNull { it.id == runningHabitId }
             ?: activeHabits.firstOrNull { it.id == storedId }
             ?: activeHabits.firstOrNull()

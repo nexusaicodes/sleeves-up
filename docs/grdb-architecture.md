@@ -1,5 +1,7 @@
 # GRDB databases (iOS)
 
+**The move to the record of schema 3 is under way and not yet built.** `GRDBMigrationSQL` (in `Record/RecordMigrationSQL.swift`) runs the shared `RecordMigration`, `RecordTables` and `RecordSchema` over GRDB, so iOS's record will be Android's SQL by construction. Until the stores and the sync client are ported to it, what follows describes the v3 record iOS still reads, and the iOS target does not build against this branch's `Shared`.
+
 Three SQLite files, each opened by its own [GRDB](https://github.com/groue/GRDB.swift) `DatabaseQueue` and migrated by its own `DatabaseMigrator`. No table has a foreign-key constraint; the links below are by id or uuid, and the dashed ones cross a file. Each database is drawn on its own, where a one-column box stands in for a record table it names, then all three together. Android's side is [`room-architecture.md`](room-architecture.md).
 
 | File | Owner | Migrations | Holds | Where | Android twin |

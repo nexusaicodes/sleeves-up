@@ -28,7 +28,6 @@ import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Secondary
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
-import com.checkin.app.sync.SetupStep
 import com.checkin.app.ui.about.ExternalLinks
 import com.checkin.app.ui.about.Feedback
 import com.checkin.app.ui.about.rememberFeedbackDraft
@@ -48,8 +47,8 @@ import com.checkin.app.ui.components.cyclingHabitExample
  * then the download of the account's record. The app opens only once that record is here.
  *
  * Until the download begins, Back (the button and the system gesture) returns to naming, signed out,
- * stopping any call under way: it is never held by one. From then on there is no way back and no `BackHandler`: back leaves the app, and the join is owed
- * again at the next launch. **Try again** is always offered; once [FEEDBACK_AFTER] attempts have
+ * stopping any call under way: it is never held by one. From then on there is no way back and no
+ * `BackHandler`: back leaves the app, and the join is owed again at the next launch. **Try again** is always offered; once [FEEDBACK_AFTER] attempts have
  * failed, **Send feedback** joins it.
  */
 @Composable
@@ -103,7 +102,7 @@ private fun SignInSteps(state: SyncViewModel.UiState, viewModel: SyncViewModel) 
                 state.problem?.let { Problem(it) }
             }
             // The download's own steps: drawn by the download page, never here.
-            SetupStep.MERGE_PREVIEW, SetupStep.DONE -> Unit
+            SetupStep.WORKING, SetupStep.MERGE_PREVIEW, SetupStep.DONE -> Unit
         }
     }
 }

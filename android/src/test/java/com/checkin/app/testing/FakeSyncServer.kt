@@ -1,115 +1,425 @@
 package com.checkin.app.testing
 
-import com.checkin.app.sync.ApiErrors
-import com.checkin.app.sync.ApiResult
-import com.checkin.app.sync.NoAnswer
-import com.checkin.app.sync.SessionLease
-import com.checkin.app.sync.SyncApi
-import com.checkin.app.sync.SyncWire
+import com.checkin.app.sync.SyncInstants
+import com.checkin.app.sync.SyncRelations
+import com.checkin.app.sync.SyncReply
+import com.checkin.app.sync.SyncRequest
+import com.checkin.app.sync.SyncTransport
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import java.net.URI
+import java.net.URLDecoder
 
 /**
- * One account's sync server, shared by every device in a test: it keeps each batch's record as
- * sent, without interpreting it, the account's lease, its entitlement and its signed-in devices, as
- * `docs/sync-api.md` describes. [reachable] false answers every call as an unreachable server would,
- * for the reason [unreachableAs]; [revoked] refuses every call as `signed_out`; [codeRefusal] refuses
- * `POST /v1/code` with that error.
+ * One account on the platform, in memory, answering `docs/api.md` in the platform repository as far
+ * as the client's tests reach: the root with its CURIE, sign-in, the account and its links, the log
+ * with its restore check and pages, snapshots in parts, the lease, purchases, devices and deletion.
+ * Every device of a test talks to the same instance through its own [SyncTransport].
+ *
+ * [intercept] answers a request first when it returns a reply, for refusals a test plants. Paths are
+ * the server's own business: the client finds every one through links.
  */
-class FakeSyncServer(var entitled: Boolean = true, var accountHasRecord: Boolean = false) : SyncApi {
-    var reachable = true
-    var unreachableAs = NoAnswer.OFFLINE
-    var revoked = false
-    var codeRefusal: String? = null
-    var codesSent = 0
-    var signOuts = 0
+// A routing table and its status codes, read as the api.md tables they answer.
+@Suppress("TooManyFunctions", "MagicNumber", "CyclomaticComplexMethod", "ReturnCount")
+class FakeSyncServer(var nowMillis: Long = 0L, private val pageSize: Int = 2) {
+    class Entry(val seq: Long, val entryId: String, val deviceId: String, val schema: Int, val changeSet: String)
 
-    /** Signed-in devices by id, each stamped with [now] at sign-in and on every authenticated call. */
-    val devices = linkedMapOf<String, SyncWire.Device>()
+    class Snapshot(
+        val id: String,
+        val throughSeq: Long,
+        val schema: Int,
+        val partCount: Int,
+        val size: Long,
+        val deviceId: String,
+        val parts: Map<Int, ByteArray>,
+    )
 
-    /** A push is stored but its answer never arrives, as with a reply lost to a timeout. */
-    var pushAnswersLost = false
-    var leaseRequests = 0
-    val batches = mutableListOf<String>()
-    var lease: SessionLease? = null
-    var now = 0L
-    var pageSize = Int.MAX_VALUE
-    val released = mutableListOf<String>()
+    class Lease(val sessionId: String, val deviceId: String, val expiresAt: String)
 
-    override suspend fun sendCode(email: String): ApiResult<Unit> = when {
-        !reachable -> ApiResult.Unreachable(unreachableAs)
-        codeRefusal != null -> ApiResult.Refused(checkNotNull(codeRefusal))
-        else -> {
-            codesSent++
-            ApiResult.Ok(Unit)
+    val log = mutableListOf<Entry>()
+    var snapshot: Snapshot? = null
+    var lease: Lease? = null
+    var entitled = false
+    var deletionDueAt: Long? = null
+
+    /** Asks for a snapshot in every push reply once the log holds this many entries past the last. */
+    var snapshotEvery = Int.MAX_VALUE
+
+    /** Entries at or below this seq are gone from the log: a pull from before them is `log_trimmed`. */
+    var trimmedThrough = 0L
+
+    var intercept: (SyncRequest) -> SyncReply? = { null }
+
+    val requests = mutableListOf<SyncRequest>()
+
+    /** Every snapshot's `through_seq` and id, kept after a newer one replaces it, for the restore check. */
+    private val snapshotIds = mutableMapOf<String, Long>()
+
+    private val tokens = mutableMapOf<String, String>()
+    private val devices = linkedMapOf<String, Pair<String, String>>()
+    private val parts = mutableMapOf<String, MutableMap<Int, ByteArray>>()
+    private var tokenCount = 0
+
+    val hasRecord: Boolean get() = snapshot != null || log.isNotEmpty()
+    val latestSeq: Long get() = log.lastOrNull()?.seq ?: snapshot?.throughSeq ?: 0
+
+    /** A transport for one device: the same server, seen through that device's token. */
+    fun transport(): SyncTransport = SyncTransport { request ->
+        requests += request
+        intercept(request) ?: answer(request)
+    }
+
+    private fun answer(request: SyncRequest): SyncReply {
+        val uri = URI(request.url)
+        val path = uri.path.trimEnd('/').ifEmpty { "/" }
+        val query = queryOf(uri.rawQuery)
+        val device = request.token?.let(tokens::get)
+        val body = request.body?.decodeToString()
+        if (path == "/") return ok(root(device != null))
+        if (path == "/sign-in-codes" && request.method == "POST") return reply(202, "")
+        if (path == "/tokens" && request.method == "POST") return token(json(body))
+        device ?: return problem(401, "signed_out")
+        return when {
+            path == "/account" -> ok(account())
+            path == "/tokens/current" && request.method == "DELETE" -> {
+                tokens.remove(request.token)
+                reply(204, "")
+            }
+            path == "/devices" -> ok(devicesDoc(device))
+            path.startsWith("/devices/") && request.method == "DELETE" -> {
+                devices.remove(path.removePrefix("/devices/"))
+                tokens.values.removeAll { it == path.removePrefix("/devices/") }
+                reply(204, "")
+            }
+            path == "/purchases" && request.method == "POST" -> {
+                entitled = true
+                ok(account())
+            }
+            path == "/account/deletion-request" && request.method == "PUT" -> {
+                deletionDueAt = nowMillis + 7 * 24 * 3_600_000L
+                ok(buildJsonObject { put("due_at", SyncInstants.format(deletionDueAt!!)) }.toString())
+            }
+            path == "/account/deletion-request" && request.method == "DELETE" -> {
+                deletionDueAt = null
+                reply(204, "")
+            }
+            !entitled -> problem(403, "not_entitled")
+            path == "/log" && request.method == "POST" -> push(device, query, json(body))
+            path == "/log" -> pull(query)
+            path.startsWith("/snapshot-parts/") && request.method == "PUT" -> {
+                val (id, n) = path.removePrefix("/snapshot-parts/").split('/')
+                parts.getOrPut(id) { mutableMapOf() }[n.toInt()] = request.body ?: ByteArray(0)
+                reply(204, "")
+            }
+            path.startsWith("/snapshot-parts/") -> {
+                val (id, n) = path.removePrefix("/snapshot-parts/").split('/')
+                val bytes = snapshot?.takeIf { it.id == id }?.parts?.get(n.toInt()) ?: return problem(404, "not_found")
+                SyncReply.Answered(200, emptyMap(), bytes)
+            }
+            path == "/snapshots" && request.method == "POST" -> storeSnapshot(device, query, json(body))
+            path.startsWith("/snapshots/") -> snapshot?.takeIf { it.id == path.removePrefix("/snapshots/") }
+                ?.let { ok(snapshotDoc(it)) } ?: problem(404, "not_found")
+            path == "/lease" && request.method == "PUT" -> takeLease(device, json(body), request.ifMatch)
+            path == "/lease" && request.method == "DELETE" -> releaseLease(request.ifMatch)
+            else -> problem(404, "not_found")
         }
     }
 
-    override suspend fun signIn(email: String, code: String, deviceId: String) = when {
-        !reachable -> ApiResult.Unreachable(unreachableAs)
-        code != CODE -> ApiResult.Refused(ApiErrors.BAD_CODE)
-        else -> {
-            devices[deviceId] = SyncWire.Device(deviceId, "Pixel", "android", now)
-            ApiResult.Ok(SyncWire.SignInReply(TOKEN, "account", entitled, accountHasRecord || batches.isNotEmpty()))
+    // Documents --------------------------------------------------------------------------------------
+
+    private fun root(signedIn: Boolean) = doc {
+        links {
+            put(
+                "curies",
+                buildJsonArray {
+                    add(
+                        buildJsonObject {
+                            put("name", "sync")
+                            put("href", SyncRelations.BASE + "{rel}")
+                            put("templated", true)
+                        },
+                    )
+                },
+            )
+            link("sync:sign-in-codes", "/sign-in-codes")
+            link("sync:tokens", "/tokens")
+            if (signedIn) link("sync:account", "/account")
         }
     }
 
-    override suspend fun verifyPurchase(token: String, productId: String, purchaseToken: String) = answer {
-        entitled = true
-        true
+    private fun accountJson(): JsonObject = buildJsonObject {
+        put("id", ACCOUNT_ID)
+        put("entitlement", if (entitled) "lifetime" else "none")
+        put("has_record", hasRecord)
+        put("latest_seq", latestSeq)
+        links {
+            link("self", "account")
+            link(SyncRelations.DEVICES, "devices")
+            link(SyncRelations.CURRENT_TOKEN, "tokens/current")
+            link(SyncRelations.PURCHASES, "purchases")
+            link(SyncRelations.DELETION_REQUEST, "account/deletion-request")
+            if (entitled) {
+                link(SyncRelations.LOG, "log{?after,anchor_seq,anchor_id,limit}", templated = true)
+                link(SyncRelations.SNAPSHOTS, "snapshots{?anchor_seq,anchor_id}", templated = true)
+                link(SyncRelations.SNAPSHOT_PART, "snapshot-parts/{snapshot_id}/{part_no}", templated = true)
+                link(SyncRelations.LEASE, "lease")
+                snapshot?.let { link(SyncRelations.LATEST_SNAPSHOT, "snapshots/${it.id}") }
+            }
+        }
+        deletionDueAt?.let { due ->
+            putJsonObject("_embedded") {
+                putJsonObject(SyncRelations.DELETION_REQUEST) { put("due_at", SyncInstants.format(due)) }
+            }
+        }
     }
 
-    override suspend fun entitlement(token: String) = answer { entitled }
+    private fun account() = accountJson().toString()
 
-    override suspend fun pull(token: String, after: Long) = answer {
-        val after0 = after.toInt()
-        val page = batches.drop(after0).take(pageSize)
-        SyncWire.BatchesReply(
-            batches = page.mapIndexed { i, record -> SyncWire.Batch((after0 + i + 1).toLong(), record) },
-            more = after0 + page.size < batches.size,
+    private fun token(body: JsonObject): SyncReply {
+        if (body.text("code") != CODE) return problem(400, "bad_code")
+        val device = body["device"] as JsonObject
+        val id = device.text("id")!!
+        devices[id] = device.text("platform").orEmpty() to device.text("model").orEmpty()
+        val token = "token-${++tokenCount}"
+        tokens[token] = id
+        return reply(
+            201,
+            doc {
+                put("token", token)
+                links { link(SyncRelations.ACCOUNT, "/account") }
+                putJsonObject("_embedded") { put(SyncRelations.ACCOUNT, accountJson()) }
+            },
         )
     }
 
-    override suspend fun push(token: String, record: String): ApiResult<Long> {
-        if (pushAnswersLost && reachable) {
-            batches += record
-            return ApiResult.Unreachable(unreachableAs)
+    private fun devicesDoc(me: String) = doc {
+        putJsonObject("_embedded") {
+            put(
+                SyncRelations.DEVICES,
+                buildJsonArray {
+                    devices.forEach { (id, d) ->
+                        add(
+                            buildJsonObject {
+                                put("id", id)
+                                put("platform", d.first)
+                                put("model", d.second)
+                                put("current", id == me)
+                                put("last_active_at", SyncInstants.format(nowMillis))
+                                if (id != me) links { link(SyncRelations.REMOVE, "/devices/$id") }
+                            },
+                        )
+                    }
+                },
+            )
         }
-        return answer {
-            batches += record
-            batches.size.toLong()
+    }
+
+    private fun snapshotDoc(s: Snapshot) = doc {
+        put("snapshot_id", s.id)
+        put("through_seq", s.throughSeq)
+        put("record_schema_version", s.schema)
+        put("part_count", s.partCount)
+        put("size_bytes", s.size)
+        put("device_id", s.deviceId)
+        links { link(SyncRelations.SNAPSHOT_PART, "/snapshot-parts/${s.id}/{part_no}", templated = true) }
+    }
+
+    // The log ----------------------------------------------------------------------------------------
+
+    /** The restore check: an anchor must name an entry or snapshot the server holds at that seq. */
+    private fun anchorHolds(query: Map<String, String>): Boolean? {
+        val seq = query["anchor_seq"]?.toLongOrNull() ?: return null
+        val id = query["anchor_id"] ?: return false
+        return log.any { it.seq == seq && it.entryId == id } || snapshotIds[id] == seq
+    }
+
+    private fun push(device: String, query: Map<String, String>, body: JsonObject): SyncReply {
+        when (anchorHolds(query)) {
+            null -> if (hasRecord) return problem(409, "account_has_record")
+            false -> return problem(409, "log_diverged")
+            true -> Unit
         }
-    }
-
-    override suspend fun acquireLease(token: String, lease: SessionLease, replacing: String?) = answer {
-        leaseRequests++
-        val held = this.lease
-        if (grants(held, lease, replacing)) {
-            this.lease = lease
-            SyncWire.LeaseReply(granted = true)
-        } else {
-            SyncWire.LeaseReply(granted = false, held = SyncWire.Lease.of(checkNotNull(held)))
+        val sent = (body["entries"] as JsonArray).map { it as JsonObject }
+        val seqs = sent.map { e ->
+            val id = e.text("entry_id")!!
+            val held = log.firstOrNull { it.entryId == id }
+            id to (
+                held?.seq ?: (latestSeq + 1).also { seq ->
+                    log += Entry(seq, id, device, e.long("record_schema_version")!!.toInt(), e.text("change_set")!!)
+                }
+                )
         }
+        val due = latestSeq - (snapshot?.throughSeq ?: 0) >= snapshotEvery
+        return ok(
+            doc {
+                put(
+                    "entries",
+                    buildJsonArray {
+                        seqs.forEach { (id, seq) ->
+                            add(
+                                buildJsonObject {
+                                    put("entry_id", id)
+                                    put("seq", seq)
+                                },
+                            )
+                        }
+                    },
+                )
+                put("latest_seq", latestSeq)
+                if (due) {
+                    links {
+                        link(SyncRelations.SNAPSHOT_DUE, "/snapshots{?anchor_seq,anchor_id}", templated = true)
+                    }
+                }
+            },
+        )
     }
 
-    private fun grants(held: SessionLease?, asked: SessionLease, replacing: String?): Boolean =
-        held == null || !held.isLive(now) || held.holder == asked.holder || held.sessionUuid == replacing
-
-    override suspend fun releaseLease(token: String, sessionUuid: String) = answer {
-        released += sessionUuid
-        if (lease?.sessionUuid == sessionUuid) lease = null
+    private fun pull(query: Map<String, String>): SyncReply {
+        if (anchorHolds(query) == false) return problem(409, "log_diverged")
+        val after = query["after"]?.toLongOrNull() ?: 0
+        if (after < trimmedThrough) return problem(410, "log_trimmed")
+        val page = log.filter { it.seq > after }.take(pageSize)
+        val more = page.isNotEmpty() && log.last().seq > page.last().seq
+        return ok(
+            doc {
+                put("latest_seq", latestSeq)
+                if (more) {
+                    links {
+                        link("next", "/log?after=${page.last().seq}{&anchor_seq,anchor_id}", templated = true)
+                    }
+                }
+                putJsonObject("_embedded") {
+                    put(
+                        SyncRelations.ENTRIES,
+                        buildJsonArray {
+                            page.forEach { e ->
+                                add(
+                                    buildJsonObject {
+                                        put("seq", e.seq)
+                                        put("entry_id", e.entryId)
+                                        put("device_id", e.deviceId)
+                                        put("record_schema_version", e.schema)
+                                        put("change_set", e.changeSet)
+                                    },
+                                )
+                            }
+                        },
+                    )
+                }
+            },
+        )
     }
 
-    override suspend fun devices(token: String) = answer { devices.values.toList() }
-
-    override suspend fun signOut(token: String) = answer { signOuts += 1 }
-
-    private inline fun <T> answer(value: () -> T): ApiResult<T> = when {
-        !reachable -> ApiResult.Unreachable(unreachableAs)
-        revoked -> ApiResult.Refused(ApiErrors.SIGNED_OUT)
-        else -> ApiResult.Ok(value())
+    private fun storeSnapshot(device: String, query: Map<String, String>, body: JsonObject): SyncReply {
+        when (anchorHolds(query)) {
+            null -> if (hasRecord) return problem(409, "account_has_record")
+            false -> return problem(409, "log_diverged")
+            true -> Unit
+        }
+        val id = body.text("snapshot_id")!!
+        val count = body.long("part_count")!!.toInt()
+        val sent = parts[id].orEmpty()
+        if ((1..count).any { it !in sent }) return problem(409, "upload_incomplete")
+        snapshotIds[id] = body.long("through_seq")!!
+        snapshot = Snapshot(
+            id,
+            body.long("through_seq")!!,
+            body.long("record_schema_version")!!.toInt(),
+            count,
+            body.long("size_bytes")!!,
+            device,
+            sent.toMap(),
+        )
+        return reply(201, "")
     }
+
+    // The lease ------------------------------------------------------------------------------------
+
+    private fun takeLease(device: String, body: JsonObject, ifMatch: String?): SyncReply {
+        val held = lease
+        if (held != null && held.deviceId != device && ifMatch != "\"${held.sessionId}\"") {
+            return SyncReply.Answered(
+                409,
+                emptyMap(),
+                buildJsonObject {
+                    put("code", "lease_held")
+                    putJsonObject("held") {
+                        put("session_id", held.sessionId)
+                        put("device_id", held.deviceId)
+                        put("expires_at", held.expiresAt)
+                    }
+                }.toString().encodeToByteArray(),
+            )
+        }
+        val granted = Lease(body.text("session_id")!!, device, body.text("expires_at")!!)
+        lease = granted
+        return SyncReply.Answered(
+            200,
+            mapOf("etag" to "\"${granted.sessionId}\""),
+            buildJsonObject {
+                put("session_id", granted.sessionId)
+                put("device_id", granted.deviceId)
+                put("expires_at", granted.expiresAt)
+            }.toString().encodeToByteArray(),
+        )
+    }
+
+    private fun releaseLease(ifMatch: String?): SyncReply {
+        val held = lease ?: return reply(204, "")
+        if (ifMatch != "\"${held.sessionId}\"") return problem(412, "lease_changed")
+        lease = null
+        return reply(204, "")
+    }
+
+    // Plumbing -------------------------------------------------------------------------------------------
+
+    private fun doc(build: JsonObjectBuilder.() -> Unit) = buildJsonObject(build).toString()
+
+    private fun JsonObjectBuilder.links(build: JsonObjectBuilder.() -> Unit) = putJsonObject("_links", build)
+
+    private fun JsonObjectBuilder.link(rel: String, href: String, templated: Boolean = false) = putJsonObject(rel) {
+        put("href", href)
+        if (templated) put("templated", true)
+    }
+
+    private fun json(text: String?): JsonObject =
+        kotlinx.serialization.json.Json.parseToJsonElement(text ?: "{}") as JsonObject
+
+    private fun JsonObject.text(name: String) = (this[name] as? JsonPrimitive)?.contentOrNull
+
+    private fun JsonObject.long(name: String) = (this[name] as? JsonPrimitive)?.longOrNull
+
+    private fun queryOf(raw: String?): Map<String, String> = raw.orEmpty().split('&').filter { '=' in it }
+        .associate { pair ->
+            val (k, v) = pair.split('=', limit = 2)
+            URLDecoder.decode(k, "UTF-8") to URLDecoder.decode(v, "UTF-8")
+        }
+
+    private fun ok(body: String) = reply(200, body)
+
+    private fun reply(status: Int, body: String) = SyncReply.Answered(status, emptyMap(), body.encodeToByteArray())
 
     companion object {
+        const val ROOT = "https://sync.test/"
         const val CODE = "123456"
-        const val TOKEN = "token"
+        const val ACCOUNT_ID = "acct-1"
+
+        fun problem(status: Int, code: String) = SyncReply.Answered(
+            status,
+            emptyMap(),
+            buildJsonObject {
+                put("type", SyncRelations.PROBLEM_BASE + code)
+                put("code", code)
+            }.toString().encodeToByteArray(),
+        )
     }
 }

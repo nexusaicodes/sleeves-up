@@ -7,7 +7,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.checkin.app.CheckInApplication
-import com.checkin.app.util.MILLIS_PER_HOUR
+import com.checkin.app.record.NudgeRecord
 import java.util.concurrent.TimeUnit
 
 /**
@@ -38,10 +38,8 @@ class NudgeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             // refused arm cannot skip the prune below.
             container.nudges.runPass()
             val now = container.timeSource.nowMillis()
-            container.nudgeSendLog.prune(
-                sendsBefore = now - RETENTION_MS,
-                responsesBefore = now - RESPONSE_RETENTION_MS,
-            )
+            // The record keeps reminders for the 60-day window the wording rotation reads (app-data.md §4).
+            container.nudgeLog.prune(NudgeRecord.retentionCutoff(now))
         }.fold(
             onSuccess = { Result.success() },
             // A failed pass still reports success, because `Result.failure()` is terminal for
@@ -67,19 +65,6 @@ class NudgeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
          */
         private const val RETIRED_WORK_NAME = "engagement_nudge_pass"
         private const val INTERVAL_MINUTES = 60L
-
-        /**
-         * The furthest back anything reads rings: the wording rotation's [NudgeVoice.HISTORY_MS] (the
-         * ladder reads only from midnight). Not a decision to keep records — this ledger is scheduler
-         * state, and a row past the rotation's reach is litter.
-         */
-        private const val RETENTION_MS = NudgeVoice.HISTORY_MS
-
-        /**
-         * Responses are read for today only, so two days covers any zone change and nothing more;
-         * kept longer, they would invite a reader that measures them.
-         */
-        private const val RESPONSE_RETENTION_MS = 2L * 24L * MILLIS_PER_HOUR
 
         /**
          * Enqueued unconditionally at startup with [ExistingPeriodicWorkPolicy.KEEP], so it survives

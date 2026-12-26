@@ -1,6 +1,7 @@
 package com.checkin.app.ui.sync
 
 import androidx.activity.compose.LocalActivity
+import androidx.biometric.BiometricManager
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -67,7 +69,6 @@ import com.adevinta.spark.components.icons.Icon
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
-import com.checkin.app.sync.SetupStep
 import com.checkin.app.ui.about.ExternalLinks
 import com.checkin.app.ui.about.Feedback
 import com.checkin.app.ui.about.rememberFeedbackDraft
@@ -84,6 +85,8 @@ import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.dismissKeyboardOnTap
 import com.checkin.app.ui.components.screenContentPadding
+import com.checkin.app.ui.presence.deviceUnlockStatus
+import com.checkin.app.ui.presence.rememberDeviceUnlock
 import com.checkin.app.ui.sync.SyncViewModel.Action
 import com.checkin.app.ui.sync.SyncViewModel.Problem
 import com.checkin.app.ui.theme.LocalAppTypography
@@ -95,12 +98,15 @@ import java.time.ZoneId
 
 /**
  * The Sync screen: the introduction ([SyncIntro]), then one step of the setup flow at a time, then
- * where sync stands. The email and code steps are full-screen pages in the naming page's layout,
+ * where sync stands. The steps that need no answer (reading the account, the first upload, a join
+ * with nothing to preview) show [SetupStep.WORKING]'s line while they run. The email and code steps are full-screen pages in the naming page's layout,
  * their action pinned at the foot; the steps after them, and sync once on, scroll as a list.
  *
  * Before setup finishes, **Cancel** on the purchase and merge steps leaves it, signed out. Once it has
  * finished there is no way out: sync stays on, and the page shows when it last synced, what waits to
- * sync, any problem with its way on, and the account's devices.
+ * sync, any problem with its way on, and the account's devices, each but this one removable. **Delete
+ * sync account** asks for device unlock first; a deletion under way shows its day with **Keep my
+ * account**.
  */
 @Composable
 fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel(factory = SyncViewModel.Factory)) {
@@ -119,7 +125,7 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
         .consumeWindowInsets(innerPadding)
         .imePadding()
     when (state.progress.step) {
-        SetupStep.EMAIL -> if (introDone || state.problem == Problem.SIGNED_OUT) {
+        SetupStep.EMAIL -> if (introDone || state.problem == Problem.SIGNED_OUT || state.note != null) {
             EmailPage(state, viewModel::submitEmail, page)
         } else {
             SyncIntro(state.price, onFinished = { introDone = true }, modifier = page)
@@ -135,7 +141,8 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
             when (state.progress.step) {
                 SetupStep.PURCHASE -> PurchaseStep(state, viewModel::buy, viewModel::restore)
                 SetupStep.MERGE_PREVIEW -> MergeStep(state, viewModel::confirmMerge)
-                else -> OnStep(state, viewModel::syncNow)
+                SetupStep.WORKING -> Title(stringResource(R.string.sync_setup_title))
+                else -> OnStep(state, viewModel)
             }
             if (state.progress.step != SetupStep.DONE) {
                 state.problem?.let { Problem(it) }
@@ -176,7 +183,7 @@ internal fun EmailPage(state: SyncViewModel.UiState, onSubmit: (String) -> Unit,
             keyboardActions = KeyboardActions(onSend = { if (ready) onSubmit(email) }),
             autofill = ContentType.EmailAddress,
         )
-        state.problem?.let { ProblemUnderField(it) }
+        (state.problem ?: state.note)?.let { ProblemUnderField(it) }
     }
 }
 
@@ -396,7 +403,7 @@ private fun MergeStep(state: SyncViewModel.UiState, onMerge: () -> Unit) {
  * while any round runs; then the account's devices, when the server can list them.
  */
 @Composable
-private fun OnStep(state: SyncViewModel.UiState, onSyncNow: () -> Unit) {
+private fun OnStep(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
     val today = LocalDate.now()
     Title(stringResource(R.string.sync_on_title))
     state.progress.email?.let { Body(stringResource(R.string.sync_on_body, it)) }
@@ -415,7 +422,7 @@ private fun OnStep(state: SyncViewModel.UiState, onSyncNow: () -> Unit) {
     // A problem from this screen's own call shows over the last round's.
     (state.problem ?: status?.problem)?.let { Problem(it) }
     Button.Secondary(
-        onClick = onSyncNow,
+        onClick = viewModel::syncNow,
         text = stringResource(
             if (state.syncing ||
                 state.working == Action.SYNC
@@ -435,10 +442,10 @@ private fun OnStep(state: SyncViewModel.UiState, onSyncNow: () -> Unit) {
                     InfoRow(
                         icon = deviceIcon(device.platform),
                         text = device.name ?: deviceFallbackName(device.platform),
-                        detail = if (device.isThisDevice) {
-                            stringResource(R.string.sync_this_device)
-                        } else {
-                            moment(
+                        detail = when {
+                            device.isThisDevice -> stringResource(R.string.sync_this_device)
+                            device.lastSeenAt == null -> null
+                            else -> moment(
                                 device.lastSeenAt,
                                 today,
                                 R.string.sync_device_active_today,
@@ -446,10 +453,66 @@ private fun OnStep(state: SyncViewModel.UiState, onSyncNow: () -> Unit) {
                             )
                         },
                     )
+                    if (!device.isThisDevice && device.device.remove != null) {
+                        Button.Ghost(
+                            onClick = { viewModel.removeDevice(device) },
+                            text = stringResource(R.string.sync_remove_device),
+                            enabled = !state.busy,
+                        )
+                    }
                 }
             }
         }
     }
+    Spacer(modifier = Modifier.height(Spacing.S))
+    DeletionPart(state, viewModel)
+}
+
+/**
+ * The account's deletion: under way, its day and **Keep my account**; otherwise what deleting does,
+ * and **Delete sync account** behind device unlock, or the way to set up a screen lock when there is
+ * none to ask for.
+ */
+@Composable
+private fun DeletionPart(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
+    val context = LocalContext.current
+    val due = state.deletionDueAt
+    if (due != null) {
+        val day = Instant.ofEpochMilli(due).atZone(ZoneId.systemDefault()).toLocalDate()
+        Body(stringResource(R.string.sync_deletion_pending, TimeFormat.dateWithYear(day, LocalTimePatterns.current)))
+        Button.Secondary(
+            onClick = viewModel::keepAccount,
+            text = stringResource(R.string.sync_deletion_keep),
+            enabled = !state.busy,
+        )
+        return
+    }
+    var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    val unlock = rememberDeviceUnlock(
+        activity = LocalActivity.current as? FragmentActivity,
+        promptTitle = stringResource(R.string.sync_delete_prompt_title),
+        promptSubtitle = stringResource(R.string.sync_delete_prompt_subtitle),
+        unavailableMessage = stringResource(R.string.sync_delete_no_lock),
+        onSucceeded = viewModel::deleteAccount,
+        onRaised = { problem = null },
+        onEnded = {},
+        onError = { problem = it },
+    )
+    Text(
+        stringResource(R.string.sync_delete_body),
+        style = SparkTheme.typography.body2,
+        color = SparkTheme.colors.onBackgroundVariant,
+    )
+    if (deviceUnlockStatus(context) == BiometricManager.BIOMETRIC_SUCCESS) {
+        Button.Tertiary(
+            onClick = unlock,
+            text = stringResource(R.string.sync_delete_account),
+            enabled = !state.busy,
+        )
+    } else {
+        Text(stringResource(R.string.sync_delete_no_lock), style = SparkTheme.typography.body2)
+    }
+    problem?.let { Text(it, style = SparkTheme.typography.body2, color = SparkTheme.colors.error) }
 }
 
 /** [epochMillis] in [todayRes] ("at 14:05") on [today], else in [otherDayRes] ("18 Dec 2026 at 14:05"). */
@@ -592,6 +655,10 @@ internal val Problem.text: Int
         Problem.UPDATE_NEEDED -> R.string.sync_problem_update_needed
         Problem.SIGNED_OUT -> R.string.sync_problem_signed_out
         Problem.DEVICE -> R.string.sync_problem_device
+        Problem.PURCHASE_CLAIMED -> R.string.sync_problem_purchase_claimed
+        Problem.UNREADABLE -> R.string.sync_problem_unreadable
+        Problem.TOO_LARGE -> R.string.sync_problem_too_large
+        Problem.ACCOUNT_DELETED -> R.string.sync_problem_account_deleted
     }
 
 private const val CODE_LENGTH = 6

@@ -6,7 +6,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Holds `_app`'s hand-written migration SQL and its migration chain to the schema Room exported for
+ * Holds the record's hand-written migration SQL and its migration chain to the schema Room exported for
  * [AppDatabase.VERSION]. Room validates an opened file against the entities, so a migration whose
  * `CREATE` drifts from what Room generates fails on a user's first open after the update; this
  * fails here instead.
@@ -31,11 +31,28 @@ class AppDatabaseSchemaTest {
         }.toSet()
     }
 
+    private val noLegacy = object : RecordMigration.Legacy {
+        override fun reminderMinute(oldHabitUuid: String): Int? = null
+
+        override fun snoozeMinutes(oldHabitUuid: String): Int? = null
+
+        override fun openSessionZone(oldSessionId: Long): String? = null
+
+        override val deviceZone: String = "UTC"
+
+        override fun saveSelection(habitId: String?) = Unit
+    }
+
+    /** Every version an install can hold has one path to the current one, and none skips past it. */
     @Test
-    fun `the migrations lead from version 1 to the current version without a gap`() {
-        val steps = AppDatabase.MIGRATIONS.map { it.startVersion to it.endVersion }
-        val expected = (1 until AppDatabase.VERSION).map { it to it + 1 }
-        assertEquals(expected, steps)
+    fun `every earlier version reaches the current version`() {
+        val steps = AppDatabase.migrations(noLegacy).associate { it.startVersion to it.endVersion }
+        (1 until AppDatabase.VERSION).forEach { from ->
+            var at = from
+            while (at < AppDatabase.VERSION) at = steps[at] ?: error("no migration from version $at")
+            assertEquals(AppDatabase.VERSION, at)
+        }
+        assertEquals((1 until AppDatabase.VERSION).toSet(), steps.keys)
     }
 
     @Test
@@ -43,23 +60,10 @@ class AppDatabaseSchemaTest {
         assertTrue(File(schemaDir, "${AppDatabase.VERSION}.json").isFile)
     }
 
+    /** The migration builds the record's tables from [RecordTables]; Room then checks them against the entities. */
     @Test
-    fun `every statement a migration creates is the one Room generates`() {
-        listOf(
-            AppDatabase.CREATE_HABITS,
-            AppDatabase.CREATE_HABITS_UUID_INDEX,
-            AppDatabase.CREATE_APP_STATE,
-            AppDatabase.CREATE_SESSIONS_HABIT_INDEX,
-            AppDatabase.CREATE_SESSIONS_UUID_INDEX,
-        ).forEach { sql -> assertTrue("not in the exported schema: $sql", sql in exported) }
-    }
-
-    @Test
-    fun `every column a migration adds is the one Room generates`() {
-        val sessions = exported.single { it.startsWith("CREATE TABLE IF NOT EXISTS `sessions`") }
-        listOf(AppDatabase.SESSIONS_HABIT_ID_COLUMN, AppDatabase.SESSIONS_UUID_COLUMN).forEach { added ->
-            val column = Regex(""", ${Regex.escape(added)}[,)]""")
-            assertTrue("not a column of the exported sessions table: $added", column.containsMatchIn(sessions))
-        }
+    fun `every statement the migration creates is the one Room generates`() {
+        RecordTables.CREATE.forEach { sql -> assertTrue("not in the exported schema: $sql", sql in exported) }
+        assertEquals(exported, RecordTables.CREATE.toSet())
     }
 }

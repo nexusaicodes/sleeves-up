@@ -14,10 +14,10 @@ import com.checkin.app.data.local.Habit
  * Takes the row id, not the uuid, because a notification id is built from it (see
  * `NotificationIds.habitNudge`) and every caller already holds the session's habit id.
  *
- * Cancelling only — this seam records nothing; see [NudgeSendLog] for why.
+ * Cancelling only — this seam records nothing; the rings and answers are `NudgeLog`'s.
  */
 interface PostedNudges {
-    fun retire(habitId: Long)
+    fun retire(habitId: String)
 }
 
 /**

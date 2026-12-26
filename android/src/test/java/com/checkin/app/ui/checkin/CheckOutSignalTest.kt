@@ -1,14 +1,13 @@
 package com.checkin.app.ui.checkin
 
 import com.checkin.app.data.local.ClosedBy
-import com.checkin.app.data.local.Habit
-import com.checkin.app.data.repository.CheckInRepository
-import com.checkin.app.data.repository.HabitRepository
-import com.checkin.app.testing.FakeAppStateDao
 import com.checkin.app.testing.FakeCheckInSessionDao
 import com.checkin.app.testing.FakeHabitDao
 import com.checkin.app.testing.FakeTimeSource
+import com.checkin.app.testing.SEED_HABIT_ID
 import com.checkin.app.testing.open
+import com.checkin.app.testing.testCheckInRepository
+import com.checkin.app.testing.testHabitRepository
 import com.checkin.app.ui.checkin.CheckOutSignal
 import com.checkin.app.ui.checkin.raiseCheckOutCelebration
 import kotlinx.coroutines.runBlocking
@@ -128,9 +127,9 @@ class CheckOutSignalTest {
         val day = LocalDate.of(2026, 6, 15)
         val hour = 3_600_000L
         dao.seedCompleted(day.toString(), startedAt = 0L, durationMs = hour)
-        val repo = CheckInRepository(dao, FakeTimeSource(5 * hour, day))
+        val repo = testCheckInRepository(dao, FakeTimeSource(5 * hour, day))
         val session = repo.open()
-        val closed = repo.checkOutAt(session.id, 5 * hour + 2 * hour, ClosedBy.IN_APP)
+        val closed = repo.checkOutAt(session.id, session.startedAt + 2 * hour, ClosedBy.IN_APP)
 
         raiseCheckOutCelebration(repo, habitsOver(dao), closed!!, nowMillis = 0L)
 
@@ -151,11 +150,11 @@ class CheckOutSignalTest {
         val dao = FakeCheckInSessionDao()
         val startDay = LocalDate.of(2026, 6, 15)
         val hour = 3_600_000L
-        val repo = CheckInRepository(dao, FakeTimeSource(0L, startDay))
+        val repo = testCheckInRepository(dao, FakeTimeSource(23 * hour, startDay))
         val session = repo.open()
-        // Closed on the following day, while the row still carries 06-15 as its date_key.
-        val closed = CheckInRepository(dao, FakeTimeSource(2 * hour, startDay.plusDays(1)))
-            .checkOutAt(session.id, 2 * hour, ClosedBy.IN_APP)
+        // Closed at 01:00 on the following day; the session's day is read from its start.
+        val nextDay = FakeTimeSource(hour, startDay.plusDays(1))
+        val closed = testCheckInRepository(dao, nextDay).checkOutAt(session.id, nextDay.nowMillis(), ClosedBy.IN_APP)
 
         raiseCheckOutCelebration(repo, habitsOver(dao), closed!!, nowMillis = 0L)
 
@@ -171,10 +170,10 @@ class CheckOutSignalTest {
         val dao = FakeCheckInSessionDao()
         val day = LocalDate.of(2026, 6, 15)
         val hour = 3_600_000L
-        dao.seedCompleted(day.toString(), startedAt = 0L, durationMs = hour, habitId = 2L)
-        val repo = CheckInRepository(dao, FakeTimeSource(5 * hour, day))
-        val session = repo.open(Habit.SEED_ID)
-        val closed = repo.checkOutAt(session.id, 6 * hour, ClosedBy.IN_APP)
+        dao.seedCompleted(day.toString(), startedAt = 0L, durationMs = hour, habitId = "habit-2")
+        val repo = testCheckInRepository(dao, FakeTimeSource(5 * hour, day))
+        val session = repo.open(SEED_HABIT_ID)
+        val closed = repo.checkOutAt(session.id, session.startedAt + hour, ClosedBy.IN_APP)
 
         raiseCheckOutCelebration(repo, habitsOver(dao), closed!!, nowMillis = 0L)
 
@@ -184,5 +183,6 @@ class CheckOutSignalTest {
         assertEquals("Seed", completed.habitName)
     }
 
-    private fun habitsOver(dao: FakeCheckInSessionDao) = HabitRepository(FakeHabitDao(), FakeAppStateDao(), dao)
+    private fun habitsOver(dao: FakeCheckInSessionDao) =
+        testHabitRepository(FakeHabitDao(), dao, FakeTimeSource(0L, java.time.LocalDate.of(2026, 6, 15)))
 }

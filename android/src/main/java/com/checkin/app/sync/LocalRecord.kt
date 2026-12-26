@@ -1,189 +1,244 @@
 package com.checkin.app.sync
 
-import com.checkin.app.data.local.CheckInSession
-import com.checkin.app.data.local.ClosedBy
-import com.checkin.app.data.local.Habit
+import com.checkin.app.data.local.CheckInSessionDao
 import com.checkin.app.data.local.HabitDao
-import com.checkin.app.data.repository.CheckInRepository
-import com.checkin.app.notify.nudge.ReminderSettings
-import com.checkin.app.session.SessionRules
-import com.checkin.app.session.SessionZones
-import com.checkin.app.sync.SyncMerge.LocalChange
-import java.time.DateTimeException
-import java.time.ZoneId
+import com.checkin.app.data.local.HabitEntity
+import com.checkin.app.data.local.NudgeDao
+import com.checkin.app.data.local.NudgeEntity
+import com.checkin.app.data.local.NudgeEventEntity
+import com.checkin.app.data.local.OutboxDao
+import com.checkin.app.data.local.OutboxEntity
+import com.checkin.app.data.local.SessionEntity
+import com.checkin.app.data.local.SessionMetaEntity
+import com.checkin.app.data.local.SyncPositionEntity
+import com.checkin.app.data.repository.Transactions
+import com.checkin.app.record.ChangeSet
+import com.checkin.app.record.HabitRow
+import com.checkin.app.record.NudgeRecord
+import com.checkin.app.record.RecordCodec
+import com.checkin.app.record.RecordSchema
+import com.checkin.app.record.SessionWithMeta
 
 /**
- * This device's record as a [SyncRecord], and the writes that make it match a merged one.
+ * The record as sync reads and writes it (app-data.md §9): the outbox and `sync_position`, a page
+ * of the log applied by the merge rules ([RecordMerge]) in one transaction with the position it
+ * moves, setup's and the rejoin's transactions, and the record whole as a snapshot.
  *
- * Reading needs what `_app` does not hold, from `known`: the server's last copy of each row
- * (`sync.db`), else the copy just pulled ([SyncRows.known]). A session neither holds was checked
- * in here. A close that differs from the known copy's was made here, and so was a habit edit.
+ * Applying writes no outbox entry: the rows came from the server. Every write here is one
+ * transaction, so a crash leaves the position and the rows it describes together.
  */
+@Suppress("TooManyFunctions", "LongParameterList") // One seam per parameter; the sync tests fake each.
 class LocalRecord(
-    private val sessions: CheckInRepository,
+    private val transactions: Transactions,
     private val habits: HabitDao,
-    private val reminders: ReminderSettings,
-    private val zones: SessionZones,
-    private val writes: SessionWrites,
-    private val zone: () -> ZoneId,
-    private val nowMs: () -> Long,
+    private val sessions: CheckInSessionDao,
+    private val nudges: NudgeDao,
+    private val outbox: OutboxDao,
+    private val deviceId: () -> String,
+    private val nowMillis: () -> Long,
+    private val newId: () -> String,
 ) {
 
-    /** The session writes that keep alarms in step, as `SessionLifecycle` makes them. */
-    interface SessionWrites {
-        suspend fun adopt(session: CheckInSession, zone: ZoneId): CheckInSession?
+    /** What a write here sets moving: the timer and alarms, then reminders and channels. */
+    data class Applied(val opened: Boolean, val closed: Boolean, val habitsChanged: Boolean) {
+        val any: Boolean get() = opened || closed || habitsChanged
 
-        suspend fun close(uuid: String, atMillis: Long, closedBy: ClosedBy): CheckInSession?
-    }
+        operator fun plus(other: Applied) =
+            Applied(opened || other.opened, closed || other.closed, habitsChanged || other.habitsChanged)
 
-    /** What [apply] wrote, so the caller knows which side effects to run. */
-    data class Applied(val opened: Boolean, val closed: Boolean, val habitsChanged: Boolean)
-
-    suspend fun read(deviceId: String, known: SyncRecord): SyncRecord {
-        val allHabits = habits.allHabits()
-        val habitUuids = allHabits.associate { it.id to it.uuid }
-        val knownSessions = known.sessions.associateBy { it.uuid }
-        val knownHabits = known.habits.associateBy { it.uuid }
-        val records = sessions.allSessions().mapNotNull { row ->
-            val habitUuid = habitUuids[row.habitId] ?: return@mapNotNull null
-            sessionOf(row, habitUuid, knownSessions[row.uuid], deviceId)
+        companion object {
+            val NONE = Applied(opened = false, closed = false, habitsChanged = false)
         }
-        return SyncRecord(
-            sessions = records,
-            habits = allHabits.map { habitOf(it, knownHabits[it.uuid], deviceId) },
-        )
     }
 
-    private fun sessionOf(row: CheckInSession, habitUuid: String, known: SyncSession?, deviceId: String): SyncSession {
-        val fresh = SyncSession(
-            uuid = row.uuid,
-            habitUuid = habitUuid,
-            startedAt = row.startedAt,
-            dateKey = row.dateKey,
-            zone = ((if (row.stoppedAt == null) zones.zoneOf(row.id) else null) ?: zone()).id,
-            startedOn = deviceId,
-            stoppedAt = row.stoppedAt,
-            closedBy = row.closedBy?.storedValue,
-            closedOn = row.stoppedAt?.let { deviceId },
-        )
-        return SyncRows.session(fresh, known)
-    }
+    /** This install's position, or null while sync is not set up here. */
+    suspend fun position(): SyncPositionEntity? = outbox.position()?.takeIf { it.deviceId == deviceId() }
 
-    private fun habitOf(habit: Habit, known: SyncHabit?, deviceId: String): SyncHabit = SyncRows.habit(
-        SyncHabit(
-            uuid = habit.uuid,
-            name = habit.name,
-            archived = habit.archived,
-            createdAt = habit.createdAt,
-            reminderMinute = reminders.reminderMinute(habit.uuid),
-            snoozeMinutes = reminders.snoozeMinutes(habit.uuid),
-            editedAt = 0L,
-            editedBy = deviceId,
-        ),
-        known,
-        deviceId,
-        nowMs(),
-    )
+    suspend fun isOn(): Boolean = position() != null
 
-    /** On joining [account]: the account habit the seed habit becomes ([SyncJoin]), or null. */
-    suspend fun seedTarget(deviceId: String, account: SyncRecord): SyncHabit? {
-        val seed = habits.byId(Habit.SEED_ID) ?: return null
-        return SyncJoin.seedTarget(seed.uuid, read(deviceId, account), account)
-    }
+    suspend fun outboxEntries(): List<OutboxEntity> = outbox.all()
 
-    /** The seed habit takes [target]'s identity: uuid, name, reminder time and snooze length. */
-    suspend fun adoptSeed(target: SyncHabit) {
-        habits.adoptIdentity(Habit.SEED_ID, target.uuid, target.name, target.archived, target.createdAt)
-        reminders.setReminderMinute(target.uuid, target.reminderMinute)
-        reminders.setSnoozeMinutes(target.uuid, target.snoozeMinutes)
+    /** Deletes the entries a push confirmed and moves the anchor to the newest, in one transaction. */
+    suspend fun confirm(ids: List<String>, anchor: Anchor) = transactions.run {
+        if (ids.isNotEmpty()) ids.chunked(CHUNK).forEach { outbox.delete(it) }
+        moveForward(appliedSeq = null, anchor = anchor)
     }
 
     /**
-     * Writes [changes]: habits first, so a session's habit is here before it is; then closes, so
-     * the session open here is closed before another device's open one arrives. A change naming an
-     * ending this build does not know is skipped; such an ending comes with a newer
-     * `SyncCodec.FORMAT`, which this build does not read.
+     * One page of the log, applied by the merge rules, with `applied_seq` and the anchor moved in the
+     * same transaction. The anchor only moves forward.
      */
-    suspend fun apply(changes: List<LocalChange>): Applied {
-        var opened = false
-        var closed = false
-        var habitsChanged = false
-        changes.filterIsInstance<LocalChange.PutHabit>().forEach {
-            putHabit(it.habit)
-            habitsChanged = true
-        }
-        changes.forEach { change ->
-            when (change) {
-                is LocalChange.CloseSession -> {
-                    val by = ClosedBy.fromStored(change.closedBy) ?: return@forEach
-                    if (writes.close(change.uuid, change.stoppedAt, by) != null) closed = true
-                }
-                is LocalChange.RestampClose -> {
-                    val by = ClosedBy.fromStored(change.closedBy) ?: return@forEach
-                    sessions.restampClose(change.uuid, change.stoppedAt, by)
-                }
-                else -> Unit
-            }
-        }
-        changes.filterIsInstance<LocalChange.InsertSession>().forEach {
-            val row = insert(it.session)
-            if (row != null && row.stoppedAt == null) opened = true
-        }
-        if (keepArchiveRules()) habitsChanged = true
-        return Applied(opened, closed, habitsChanged)
+    suspend fun applyPage(entries: List<IncomingEntry>, appliedSeq: Long, anchor: Anchor?): Applied = transactions.run {
+        val applied = merge(entries)
+        moveForward(appliedSeq, anchor)
+        applied
+    }
+
+    /** Sync is on from here: the position setup's upload or direct push earned. */
+    suspend fun start(appliedSeq: Long, anchor: Anchor) = transactions.run {
+        outbox.clearPosition()
+        outbox.insertPosition(SyncPositionEntity(deviceId(), appliedSeq, anchor.seq, anchor.id))
+    }
+
+    /** Forgetting the account: the position and the outbox go together; the record stays. */
+    suspend fun forget() = transactions.run {
+        outbox.clearPosition()
+        outbox.clear()
     }
 
     /**
-     * `HabitWrites.archiveRefusal`'s rule, which a merge does not know: a device apart may archive the
-     * habit another holds the open session on, and that habit is restored. **No other habit is ever
-     * restored here**: a merge that leaves none active owes first run's setup page on every device,
-     * as archiving the last habit does locally. The restore reads as an edit made here and syncs as
-     * one. True when it restored a habit.
+     * Setup's transaction on an account that holds a record: each matched unused habit takes its
+     * account habit's id (its reminder history goes first), the downloaded rows are applied, this
+     * record is queued (habits only where the account lacks their id), and the position goes in.
      */
-    private suspend fun keepArchiveRules(): Boolean {
-        val running = sessions.getActiveSession()?.habitId ?: return false
-        val restore = habits.allHabits().firstOrNull { it.id == running && it.archived } ?: return false
-        habits.putSynced(restore.id, restore.name, archived = false)
-        return true
-    }
-
-    private suspend fun putHabit(habit: SyncHabit) {
-        val held = habits.byUuid(habit.uuid)
-        if (held == null) {
-            habits.insert(
-                Habit(
-                    uuid = habit.uuid,
-                    name = habit.name,
-                    archived = habit.archived,
-                    createdAt = habit.createdAt,
-                    channelId = Habit.CHANNEL_PREFIX + habit.uuid,
-                ),
-            )
-        } else {
-            habits.putSynced(held.id, habit.name, habit.archived)
+    suspend fun join(
+        downloaded: List<IncomingEntry>,
+        matches: Map<String, HabitRow>,
+        appliedSeq: Long,
+        anchor: Anchor,
+    ): Applied = transactions.run {
+        matches.forEach { (oldId, accountHabit) ->
+            nudges.deleteEventsOf(oldId)
+            nudges.deleteNudgesOf(oldId)
+            habits.adopt(oldId, accountHabit.id)
+            habits.put(HabitEntity.of(accountHabit))
         }
-        reminders.setReminderMinute(habit.uuid, habit.reminderMinute)
-        reminders.setSnoozeMinutes(habit.uuid, habit.snoozeMinutes)
+        val applied = merge(downloaded)
+        val accountHabitIds = downloaded.flatMap { e -> e.changeSet.habits.map { it.id } }.toSet()
+        queueRecord { it.id !in accountHabitIds }
+        outbox.clearPosition()
+        outbox.insertPosition(SyncPositionEntity(deviceId(), appliedSeq, anchor.seq, anchor.id))
+        applied.copy(habitsChanged = applied.habitsChanged || matches.isNotEmpty())
     }
 
-    private suspend fun insert(session: SyncSession): CheckInSession? {
-        val habit = habits.byUuid(session.habitUuid) ?: return null
-        val closedBy = session.closedBy?.let { ClosedBy.fromStored(it) ?: return null }
-        val row = CheckInSession(
-            startedAt = session.startedAt,
-            stoppedAt = session.stoppedAt,
-            duration = session.stoppedAt?.let { SessionRules.durationMs(session.startedAt, it) },
-            dateKey = session.dateKey,
-            closedBy = closedBy,
-            habitId = habit.id,
-            uuid = session.uuid,
+    /**
+     * The rejoin after a server restore: the downloaded rows applied, every session and nudge queued,
+     * each habit the server lacks or holds older queued too, and the position replaced whole, even
+     * where that moves the anchor back. Entries already waiting stay ahead of the new ones.
+     */
+    suspend fun rejoin(downloaded: List<IncomingEntry>, appliedSeq: Long, anchor: Anchor): Applied = transactions.run {
+        val server = latestHabits(downloaded)
+        val applied = merge(downloaded)
+        queueRecord { local -> server[local.id]?.let { it.updatedAt < local.updatedAt } ?: true }
+        outbox.clearPosition()
+        outbox.insertPosition(SyncPositionEntity(deviceId(), appliedSeq, anchor.seq, anchor.id))
+        applied
+    }
+
+    /** The record whole, as a snapshot's change set: nudges and events within the retention window. */
+    suspend fun snapshot(): ChangeSet {
+        val cutoff = NudgeRecord.retentionCutoff(nowMillis())
+        val all = sessions.all().map { it.row() }
+        return ChangeSet(
+            habits = habits.all().map { it.row() },
+            sessions = all.map { it.session },
+            sessionMeta = all.map { it.meta },
+            nudges = nudges.allNudges().filter { it.dueAt >= cutoff }.map { it.row() },
+            nudgeEvents = nudges.allEvents().filter { it.occurredAt >= cutoff }.map { it.row() },
         )
-        return writes.adopt(row, zoneOf(session.zone))
     }
 
-    private fun zoneOf(id: String): ZoneId = try {
-        ZoneId.of(id)
-    } catch (_: DateTimeException) {
-        zone()
+    /** The record split into change sets within an entry's limit, for setup's direct push. */
+    suspend fun recordEntries(): List<ChangeSet> {
+        val record = snapshot()
+        return OutboxSplit.split(
+            record.habits,
+            record.sessionsWithMeta,
+            OutboxSplit.groupNudges(record.nudges, record.nudgeEvents),
+        )
+    }
+
+    /** What the account's downloaded record adds here, for the merge preview. */
+    suspend fun preview(downloaded: List<IncomingEntry>): Preview {
+        val heldSessions = sessions.all().map { it.session.id }.toSet()
+        val heldHabits = habits.all().map { it.id }.toSet()
+        val newSessions = downloaded.flatMap { e -> e.changeSet.sessions.map { it.id } }.toSet() - heldSessions
+        val newHabits = latestHabits(downloaded).values.filter { it.isActive && it.id !in heldHabits }
+        return Preview(newSessions.size, newHabits.size)
+    }
+
+    data class Preview(val newSessions: Int, val newHabits: Int)
+
+    suspend fun sessionCount(): Int = sessions.count()
+
+    /** The open session, with its meta: the lease names it. */
+    suspend fun openSession(): SessionWithMeta? = sessions.open()?.row()
+
+    /** Whether this record holds [sessionId], closed. */
+    suspend fun isClosedHere(sessionId: String): Boolean = sessions.byId(sessionId)?.session?.endedAt != null
+
+    /** This device's habits, each with whether a session names it, for joining's matches. */
+    suspend fun habitsForJoin(): List<AccountJoin.LocalHabit> {
+        val used = sessions.habitsWithSessions().toSet()
+        return habits.all().map { AccountJoin.LocalHabit(it.row(), it.id in used) }
+    }
+
+    // Writing -------------------------------------------------------------------------------------
+
+    private suspend fun merge(entries: List<IncomingEntry>): Applied {
+        if (entries.isEmpty()) return Applied.NONE
+        val named = RecordMerge.named(entries)
+        val open = sessions.open()?.row()
+        val held = named.sessionIds.toList().chunked(CHUNK).flatMap { sessions.byIds(it) }.map { it.row() }
+        val base = MergeBase(
+            habits = habits.all().associate { it.id to it.row() },
+            sessions = (held + listOfNotNull(open)).associateBy { it.id },
+            nudgeKeys = nudges.allNudges().map { it.row().key }.toSet(),
+            eventIds = named.eventIds.toList().chunked(CHUNK).flatMap { nudges.heldEventIds(it) }.toSet(),
+            pendingHabitIds = pendingHabitIds(),
+            deviceId = deviceId(),
+            retentionCutoffMs = NudgeRecord.retentionCutoff(nowMillis()),
+        )
+        val plan = RecordMerge.plan(base, entries)
+        plan.habits.forEach { habits.put(HabitEntity.of(it)) }
+        plan.updates.forEach { update ->
+            sessions.setEnd(update.id, requireNotNull(update.session.endedAt))
+            sessions.setEndMeta(update.id, update.meta.endReason, update.meta.endSource, update.meta.endDeviceId)
+        }
+        plan.inserts.forEach { insert ->
+            sessions.insertSession(SessionEntity.of(insert.session))
+            sessions.insertMeta(SessionMetaEntity.of(insert.meta))
+        }
+        plan.nudges.forEach { nudges.insertNudge(NudgeEntity.of(it)) }
+        plan.events.forEach { nudges.insertEvent(NudgeEventEntity.of(it)) }
+        val closedHere = plan.closedOpenSessions(base).isNotEmpty()
+        return Applied(
+            opened = plan.inserts.any { it.session.isOpen },
+            closed = closedHere,
+            habitsChanged = plan.habits.isNotEmpty(),
+        )
+    }
+
+    /** Habits an outbox entry still waits to push: their edit wins everywhere once it lands. */
+    private suspend fun pendingHabitIds(): Set<String> = outbox.all().flatMap { entry ->
+        when (val decoded = RecordCodec.decode(entry.changeSet, entry.recordSchemaVersion)) {
+            is RecordCodec.Decoded.Valid -> decoded.changeSet.habits.map { it.id }
+            else -> emptyList()
+        }
+    }.toSet()
+
+    /** Queues this record, split within an entry's limit, with only the habits [takesHabit] keeps. */
+    private suspend fun queueRecord(takesHabit: (HabitRow) -> Boolean) {
+        val record = snapshot()
+        OutboxSplit.split(
+            record.habits.filter(takesHabit),
+            record.sessionsWithMeta,
+            OutboxSplit.groupNudges(record.nudges, record.nudgeEvents),
+        ).forEach { outbox.insert(OutboxEntity(newId(), RecordCodec.encode(it), RecordSchema.VERSION)) }
+    }
+
+    private suspend fun moveForward(appliedSeq: Long?, anchor: Anchor?) {
+        val held = outbox.position() ?: return
+        val applied = maxOf(held.appliedSeq, appliedSeq ?: held.appliedSeq)
+        val next = anchor?.takeIf { it.seq > held.anchorSeq } ?: Anchor(held.anchorSeq, held.anchorId)
+        outbox.setPosition(applied, next.seq, next.id)
+    }
+
+    private companion object {
+        /** Kept well under SQLite's bound on the variables one statement takes. */
+        const val CHUNK = 500
+
+        fun latestHabits(entries: List<IncomingEntry>): Map<String, HabitRow> =
+            entries.sortedBy { it.seq }.flatMap { it.changeSet.habits }.associateBy { it.id }
     }
 }

@@ -633,6 +633,19 @@
     <string name="sync_problem_rate_limited">Too many codes asked for. Wait a minute, then try again.</string>
     <string name="sync_problem_signed_out">You were signed out. Sign in again to keep syncing.</string>
     <string name="sync_problem_device">Something went wrong on this device. Try again.</string>
+    <string name="sync_setup_title">Setting up sync</string>
+    <string name="sync_problem_purchase_claimed">This purchase belongs to another sync account. Cancel, then sign in with the email you bought it with.</string>
+    <string name="sync_problem_account_deleted">Your sync account was deleted. Your record is still on this device.</string>
+    <string name="sync_problem_unreadable">Sync stopped at a change this device couldn’t read.</string>
+    <string name="sync_problem_too_large">Your record is too large for a full copy on the server. Syncing goes on.</string>
+    <string name="sync_deletion_pending">Your sync account will be deleted on %1$s.</string>
+    <string name="sync_deletion_keep">Keep my account</string>
+    <string name="sync_delete_account">Delete sync account</string>
+    <string name="sync_delete_body">In seven days the server’s copy of your record and your sync account are deleted. Your record stays on this device, and your purchase can be restored on a new account.</string>
+    <string name="sync_delete_prompt_title">Delete sync account</string>
+    <string name="sync_delete_prompt_subtitle">Unlock to confirm it’s you</string>
+    <string name="sync_delete_no_lock">Set up a screen lock to delete your sync account.</string>
+    <string name="sync_remove_device">Remove</string>
     <!-- The notification when a check-in or check-out is refused because of another device. -->
     <string name="sync_channel_name">Sync</string>
     <string name="sync_channel_description">Says when another device holds your session</string>

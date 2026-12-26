@@ -186,13 +186,14 @@ class PlayPurchases(context: Context) : SyncPurchases {
 
 /**
  * Sees a paid purchase through to the server and the store with nobody waiting on the purchase
- * sheet: one paid by a slow method, or one whose verification did not reach the server. Play refunds
- * a purchase not acknowledged within three days, so every return to the foreground tries again.
- * Signed out, it does nothing: no store or server call.
+ * sheet: one paid by a slow method, or one whose registration did not reach the server. Play refunds
+ * a purchase not acknowledged within three days, so every return to the foreground tries again,
+ * while the account holds no purchase (api.md, Purchases). Signed out, it does nothing: no store or
+ * server call. The store is acknowledged only once the server holds the purchase.
  */
 class PurchaseSettler(
     private val api: SyncApi,
-    private val store: SyncStore,
+    private val store: DeviceStore,
     private val purchases: SyncPurchases,
     private val scope: CoroutineScope,
 ) {
@@ -219,9 +220,9 @@ class PurchaseSettler(
 
     /** True once the server holds [purchaseToken] for this account and the store has been told. */
     suspend fun settle(purchaseToken: String): Boolean {
-        val token = store.token() ?: return false
-        val verified = api.verifyPurchase(token, SyncPurchases.PRODUCT_ID, purchaseToken)
-        if ((verified as? ApiResult.Ok)?.value != true) return false
+        if (store.token() == null) return false
+        val registered = api.purchase(SyncPurchases.PRODUCT_ID, purchaseToken)
+        if ((registered as? ApiResult.Ok)?.value?.entitled != true) return false
         purchases.acknowledge(purchaseToken)
         _settled.tryEmit(Unit)
         return true

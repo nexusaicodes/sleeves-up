@@ -48,7 +48,7 @@ fun HabitsScreen(innerPadding: PaddingValues, viewModel: HabitsViewModel, onOpen
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val editLabel = stringResource(R.string.habit_edit)
     // Whose editor sheet is up: an existing habit's row id, or a new habit while adding.
-    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(

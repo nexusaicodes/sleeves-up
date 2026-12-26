@@ -1,79 +1,54 @@
 # Sync server contract
 
-What the apps expect of the paid-sync server. The server is private and lives elsewhere; this page is the app side of the contract, and the request and reply bodies are `SyncWire` in `:shared` (`shared/src/commonMain/kotlin/com/checkin/app/sync/SyncWire.kt`). The clients are Android's `HttpSyncApi` and iOS's `HTTPSyncAPI`; each app's tests use a `FakeSyncServer` that behaves as described here. For real devices, `sync-mock/` serves this contract's happy path over https from AWS (`sync-mock/README.md`).
+What the apps expect of the paid-sync server. The server is `sleeves-up-platform`, a separate repository, and its `docs/api.md` is the contract: the representations, the link relations, the problem codes and the limits. This page is the app side of it. The shared client layer is in `:shared` (`shared/src/commonMain/kotlin/com/checkin/app/sync/`: `SyncResources.kt`, `HalDocument`, `UriTemplate`, `SyncProblem`, `SyncRules`), and the record the change sets carry is `RecordCodec` (`docs/target/app-data.md`). The clients are Android's `SyncApi` over `HttpSyncApi` and iOS's `HTTPSyncAPI`. Android's tests run the real client against `FakeSyncServer`, an in-memory account that answers as `docs/api.md` says. For a real server on a laptop, run the platform's own `sync api` mode (its README) and build with its URL.
 
 ## What the server can see
 
-- **The account:** an email, an `accountId` (a lowercase UUID, which Apple's `appAccountToken` requires), the entitlement, and the device ids that have signed in, each with its model name as the system reports it (Android's `Build.MODEL`, iOS's `UIDevice.model`, never a name the user gave the device), its platform and when it last called.
-- **The record, readable.** Each batch's `record` is `SyncCodec`'s JSON text, sent over https and stored by the host encrypted at rest (DynamoDB's own encryption for `sync-mock/`). The server could read it but never interprets it: it stores the batches as sent and returns them in order, and does not merge or validate them. Signing in with the email is all a device needs to join; a device finishing the purchase asks again whether the account holds a batch, so one that paid while another set up merges into that record instead of starting a second.
+- **The account:** an email, an account id, the entitlement, and the devices that have signed in, each with its id, platform and model name as the system reports it (Android's `Build.MODEL`, iOS's `UIDevice.model`, never a name the user gave the device) and when it last called.
+- **The record, readable.** Each log entry's `change_set` is `RecordCodec`'s JSON text, and each snapshot is the same JSON gzip-compressed, sent over https and stored encrypted at rest. The server never interprets either: it stores entries as sent and returns them in order, and merging is the devices' (`RecordMerge`).
 - **An iPhone's push token**, in the clear: where Apple delivers the ping (see [Pings](#pings)). Android registers none.
-- **The lease**, in the clear: a session uuid, the holder device id, and the instant it expires. This is the one piece of the record the server interprets, and it is what enforces one open session across devices.
+- **The lease**, in the clear: a session id, the holder device and the instant it expires. This is the one piece of the record the server interprets, and it is what keeps one session open across devices.
 
 ## Base URL
 
-Set at build time, and required to package either app (`docs/build-and-ci.md`): `-PSYNC_BASE_URL=https://…` becomes `BuildConfig.SYNC_BASE_URL`, and iOS's `SYNC_BASE_URL` build setting becomes `SyncBaseURL`. Until setup finishes, the app makes no call at all. All paths below are relative to it. Bodies are JSON. Every call after sign-in sends `Authorization: Bearer <token>`.
+Set at build time, and required to package either app (`docs/build-and-ci.md`): `-PSYNC_BASE_URL=https://…` becomes `BuildConfig.SYNC_BASE_URL`, and iOS's `SYNC_BASE_URL` build setting becomes `SyncBaseURL`. It names the API's root and nothing else. Until setup starts, the app makes no call at all.
 
-## Status codes
+## Following links
 
-- **2xx:** success, with the body below.
-- **4xx:** a refusal, with body `{"error": "<code>"}`.
-- **5xx, or any network failure:** the client treats it as unreachable and tries again later. It tells the user which: no network, no answer in time, or a server failure (a 5xx).
-- A 2xx body the client cannot parse is also treated as a server failure.
+**The client builds no path.** It reads the root, then the account, and keeps their links in the `device` store (`DeviceStore.links`), so a round started in the background needs no request to find its targets. Every other link (a page's `next`, a snapshot's parts, a device's `remove`) is read from the reply that carried it, resolved against that reply's URI; a template is expanded (RFC 6570's simple, query and continuation forms) before it is resolved.
 
-The error codes the client acts on:
+- **Kept links** are refreshed at each launch and after signing in, and replaced from every account representation that arrives (the account read, the one embedded in a token, a purchase's reply), so a link the account no longer carries (the log, after a refund) is dropped at once.
+- **A `308`** is followed once by hand, with the same method and body, and a kept link that answered it is replaced.
+- **Every request** sends `User-Agent: SleevesUp-Android/<build>` and `Accept-Language`, and every one after sign-in `Authorization: Bearer <token>`. Bodies are JSON, but snapshot parts, which are bytes.
+- **A refusal** is a problem document whose `code` the client acts on, as `docs/api.md`'s table says and `RoundRules` encodes for a round. A `5xx`, a timeout, no network, or a `2xx` whose body does not read, is the server being out of reach: the user is told which, and the next round tries again.
 
-| Code | Meaning |
-|---|---|
-| `bad_code` | wrong 6-digit code |
-| `code_expired` | the code is too old; the user asks for a new one |
-| `signed_out` | the token is no longer valid (any call); the client forgets the account and the user signs in again |
-| `not_entitled` | the call needs the purchase |
-| `purchase_invalid` | the store did not confirm the purchase |
-| `rate_limited` | too many codes asked for (`POST /v1/code`, a 429); the client holds the next for a minute. A 429 with no code reads as this one |
+## A round, setup and leaving
 
-## Endpoints
+What a device does with the API is `app-data.md` §9; on Android, `SyncRunner` (a round), `SyncAccount` (setup's steps) and `SyncSessions` (the gated check-in and check-out).
 
-| Method and path | Request | Reply | Notes |
-|---|---|---|---|
-| `POST /v1/code` | `{email}` | 2xx, any body | Emails a 6-digit code. Rate-limit per email and per IP. |
-| `POST /v1/sign-in` | `{email, code, deviceId, name?, platform?}` | `{token, accountId, entitled, accountHasRecord}` | Creates the account on first use. `accountHasRecord` is true once any batch is stored. `name` is the device's model and `platform` `android` or `ios`, for the device list. |
-| `GET /v1/devices` | — | `{devices: [{deviceId, name?, platform?, lastSeenAt}]}` | The account's signed-in devices. Every authenticated call stamps its device's `lastSeenAt` (epoch millis) first. The finished Sync page lists them, and hides the list when this call fails. |
-| `POST /v1/purchase` | `{store: "play"\|"app_store", productId, proof}` | `{entitled}` | `proof` is Play's purchase token or the App Store's signed transaction. Verify it with the store (Play Developer API, App Store Server API) and check that it is tied to this account: Play's `obfuscatedAccountId` or Apple's `appAccountToken` equals `accountId`. Acknowledging on the server is allowed; the Android client acknowledges too, and the iOS client finishes the transaction once the server has it. |
-| `GET /v1/entitlement` | — | `{entitled}` | Used by "Restore purchase". |
-| `GET /v1/batches?after=N` | — | `{batches: [{seq, record}], more}` | Batches with `seq > N`, oldest first. `record` is the JSON text a push sent, as a string. `seq` is strictly increasing per account. `more` is set when the page stopped short of the end. Needs the entitlement. |
-| `POST /v1/batches` | `{record}` | `{seq}` | Appends one batch. Needs the entitlement. Accept a body up to 256 KiB: a client splits a larger push (a device's first is its whole history) into batches whose `record`, escaped as a JSON string, stays within `SyncCodec.MAX_BATCH_BYTES` (160 KiB). |
-| `POST /v1/lease` | `{lease: {sessionUuid, holder, expiresAt}, replacing}` | `{granted, held}` | See [Leases](#leases). |
-| `DELETE /v1/lease/{sessionUuid}` | — | 2xx | Releases the lease if it names that session; anything else is a no-op. |
-| `PUT /v1/push-token` | `{platform: "apns", token}` | 2xx | Stores where to ping this device (the signed-in device id): its APNs device token, as hex. Replaces the device's earlier one. |
-| `POST /v1/sign-out` | — | 2xx | Revokes the token, and drops the device's push token, and the device from the list once its last token is gone. Called only for a setup left unfinished (Cancel, or the join's Back). |
+- **A round** pushes the outbox in pages and moves the anchor, pulls the log a page at a time and applies each page in one transaction, takes or releases the lease, then uploads a snapshot when a push reply asked for one. One round runs at a time; one asked for while another runs follows it once.
+- **Setup** reads the account, then uploads this record as the account's first snapshot when the account holds none (past the snapshot cap, it pushes the record as entries instead), or downloads the account's record, previews it and merges it in one transaction. Each step is worked out from facts on every resume, never stored.
+- **Leaving.** Before setup completes, Cancel revokes the token and keeps the record. Once set up there is no way to turn sync off. A `signed_out` refusal forgets the account and keeps a note of why, `account_deleted` when the device last saw a deletion due and that date has passed. **Delete sync account** asks for device unlock, then asks the server for a deletion seven days out, which **Keep my account** cancels.
 
 ## Leases
 
-The lease is how the server keeps one session open across all of an account's devices (`SessionLease`, `SessionLeases` in `:shared`).
+The lease is how the server keeps one session open across all of an account's devices (`LeaseRules` in `:shared`).
 
-- **Expiry.** The client sets `expiresAt` to the session's own midnight, in the zone where it was checked in. The lease is live while `now < expiresAt`.
-- **When to grant.** Grant the request, replacing whatever lease is held, if any of these is true:
-  - no lease is held;
-  - the held lease has expired;
-  - the held lease's `holder` is the requesting device;
-  - the held lease's `sessionUuid` equals the request's `replacing`. The client sends `replacing` only for a session its own record shows closed, which happens when a release was lost.
-- **When to refuse.** Otherwise answer `{granted: false, held: <the live lease>}`. The client then refuses the check-in and tells the user to check out on the other device.
-- **No answer is not a refusal.** A check-in with the server unreachable goes ahead, and the device's first round that reaches the server then asks the lease for that session. If two devices both check in that way, the merge closes the earlier session at the later one's start (`ClosedBy.HANDOVER`).
-- **Check-out.** Only the device that checked in may check out while the server is unreachable. Any other device first pushes its close as a batch, then releases the lease. A push whose answer is lost may have landed, so before refusing, that device pulls once to see whether the server holds its close.
-- **Sync stays on.** Once setup has finished there is no way to turn sync off, so a device never gives its lease back by signing out. A token revoked server-side ends its lease only at its expiry.
+- **Expiry.** The client sets `expires_at` to the session's own midnight, in the zone where it was checked in.
+- **At check-in** the device takes the lease on the session's id before writing it. Another device's live lease refuses the check-in, naming it, unless this device's own record shows that session closed: then it takes the lease over with `If-Match` naming the held session.
+- **No answer is not a refusal.** A check-in with the server out of reach goes ahead, and the device's first round that reaches the server takes the lease then. If two devices both check in that way, the merge closes the earlier session at the later one's start (a handover).
+- **Check-out.** Only the device that checked in may check out while the server is out of reach. Any other device pushes its close first and writes it at that instant; a push whose answer is lost is sent again with the same entry id, which returns the seq already stored.
+- **Release.** A round releases a lease whose session has closed here; `lease_changed` means it was already taken over, and counts as released.
 
 ## Pings
 
-After a `POST /v1/batches`, the server pings every other device of the account that has a push token, so a change made on one device reaches the others' planned reminders and widget before they are opened. The ping carries nothing: the device pulls as on any round.
+After a push, the server pings every other device of the account that has a push token, so a change made on one device reaches the others' planned reminders and widget before they are opened. The ping carries nothing: the device pulls as on any round. It is APNs only, sent by the server with no SDK in the app, and best effort: iOS rations background pushes, and nothing depends on one arriving.
 
-- **APNs, from the server, with no SDK in the app.** An HTTP/2 request to Apple with the account's APNs auth key: `apns-push-type: background`, `apns-priority: 5`, `apns-topic: com.nexusai.sleevesup`, body `{"aps":{"content-available":1}}`. Use the same `apns-collapse-id` per account, so pings Apple has not yet delivered collapse into one.
-- **The environment.** Send to production; on `BadDeviceToken`, send once to the sandbox (a development build's token). A token both refuse, or one Apple answers `410 Unregistered`, is dropped.
-- **Best effort.** iOS rations background pushes and may hold or drop one; the device still syncs when opened. Nothing depends on a ping arriving.
-- **Android gets no ping.** It catches up with a sync of its own before each habit reminder decides whether to ring, and on its hourly reminder pass (`GuardedNudges`).
+**Android gets no ping.** It syncs when it comes to the foreground, after each write while sync is on, and before each habit reminder decides whether to ring, on its hourly reminder pass too (`GuardedNudges`, bounded to five seconds so it stays inside an allow-while-idle alarm's network window).
 
 ## Compaction
 
-Batches only grow. A later change may let a client push a full record that replaces everything before it, so a new device pulls one batch instead of the whole history. It needs a new endpoint and a new client, and the batch format does not change.
+The log is compacted by snapshots: a push reply asks for one once enough entries have gathered, and the device uploads its record as of its position, in gzip parts of at most 2 MiB. A device that falls behind the retained log (`log_trimmed`) catches up from the latest snapshot, merging it into its record, never replacing it; a device whose anchor the server no longer holds (`log_diverged`, a server restored from backup) rejoins from the account's record.
 
 ## The network line, on Android
 

@@ -11,19 +11,18 @@ import kotlin.test.assertEquals
  */
 class TapRoutingTest {
 
-    private data class TestHabit(override val id: Long, override val archived: Boolean) : HabitFacts {
-        override val uuid: String = "u$id"
+    private data class TestHabit(override val id: String, override val archived: Boolean) : HabitFacts {
         override val name: String = "Habit $id"
     }
 
-    private fun habit(id: Long, archived: Boolean = false) = TestHabit(id, archived)
+    private fun habit(id: Int, archived: Boolean = false) = TestHabit(id.toString(), archived)
 
     private val reading = habit(1)
     private val running = habit(2)
 
     @Test
     fun `a tap for a habit with nothing open checks in to it`() {
-        assertEquals(TapOutcome.CheckIn(1), TapRouting.forHabit(reading, runningHabitId = null))
+        assertEquals(TapOutcome.CheckIn("1"), TapRouting.forHabit(reading, runningHabitId = null))
     }
 
     @Test
@@ -52,7 +51,7 @@ class TapRoutingTest {
 
     @Test
     fun `the widget goes straight to the gate when there is only one habit`() {
-        assertEquals(TapOutcome.CheckIn(1), TapRouting.forWidget(listOf(reading), runningHabitId = null))
+        assertEquals(TapOutcome.CheckIn("1"), TapRouting.forWidget(listOf(reading), runningHabitId = null))
     }
 
     @Test

@@ -1,63 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  What Android's own backup carries. Everything not excluded here travels: the record (`_app`, with
-  its `-wal` and `-shm`, so a restore lands a consistent set and SQLite replays the WAL on open),
-  each habit's reminder time and snooze length (`reminder_prefs`, keyed by the habit uuids `_app`
-  holds), the reminder ledger (`nudges.db`: each ring and each snooze or skip response, keyed the
-  same way), and the open session's check-in zone
-  (`session_zone_prefs`, keyed by its row id). The record, its habits and everything keyed on them
-  restore together, so nothing arrives naming a habit or session that is not there.
+  What Android's own backup carries (app-data.md §8). Everything not excluded here travels: the
+  record (`record.sqlite`, with its `-wal` and `-shm`, so a restore lands a consistent set and
+  SQLite replays the WAL on open) and the `settings` store (the habit shown). A backup taken before
+  the record's update holds `_app` instead, with `reminder_prefs` and `session_zone_prefs`; those
+  restore too, and the first open renames `_app` and runs the migration over them.
 
-  The app itself sends nothing to a backup; its one network use is paid sync, to its own server. The backup is Android's, to the
-  user's own Google account, only when they have backup on, and end-to-end encrypted with the screen
-  lock where one is set. `android:restoreAnyVersion` is left at its default (false), so a backup from
-  a newer version code is never restored onto an older build, and a restored `_app` is never newer
-  than the schema this build opens; an older one runs `MIGRATION_1_2` on first open.
+  The record file carries the outbox and the sync position, but never this install's identity: the
+  open check (`AppDatabase.openCheck`) drops another install's position and its outbox, so a
+  restored install reads as not set up.
+
+  The app itself sends nothing to a backup; its one network use is paid sync, to its own server. The
+  backup is Android's, to the user's own Google account, only when they have backup on, and
+  end-to-end encrypted with the screen lock where one is set. `android:restoreAnyVersion` is left at
+  its default (false), so a backup from a newer version code is never restored onto an older build.
 
   `ShippedBackupRulesTest` pins this policy.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <!--
-          `checkin_timer_prefs` mirrors a live session for rendering and holds that session's armed
-          alarm instants and reminder count. None of it is true on another device: no alarm is set
-          there and no service is running. A session that was open when the backup was taken arrives
-          open with nothing armed, and the first app open repairs it like any session that lost its
-          alarms (`SessionWatchdog.reviveIfNeeded`): the day boundary is derived from the row's own
-          `date_key` in the zone `session_zone_prefs` recorded at check-in and, already past,
-          closes the session at that midnight as `DAY_BOUNDARY`.
-
-          There is deliberately no tracking-start entry here. The start is read from the sessions
-          table itself (`CheckInRepository.trackingStartFlow`), so it cannot arrive without them.
+          `device` names this install: its device id is what lets the other devices tell its
+          check-ins from theirs, and its sealed token opens only under this install's Keystore key.
+          Copied anywhere it would make two installs one device, so it never travels.
         -->
-        <exclude domain="sharedpref" path="checkin_timer_prefs.xml" />
+        <exclude domain="sharedpref" path="device.xml" />
         <!--
-          `prompt_prefs` records that a one-time prompt has already been raised. Restored onto a new
-          device it would assert that of prompts never shown there — and a cloud restore does not
-          carry runtime permission grants, so `notifications_asked` would suppress the launch
-          request on a device that has granted nothing, leaving the timer notification, the session
-          reminder and every nudge silently dead. So a restored install sees the welcome tour once
-          more; the naming step is read from the habits table, so restored habits skip it.
+          `onboarding` records that a one-time prompt has already been raised on this device. A
+          restore carries no permission grants, so a restored "notifications asked" would suppress
+          the ask and leave every notification silent. `prompt_prefs` is its name in earlier builds.
         -->
+        <exclude domain="sharedpref" path="onboarding.xml" />
         <exclude domain="sharedpref" path="prompt_prefs.xml" />
         <!--
-          `sync.db` (paid sync) names this install: its device id is what lets the other devices tell
-          its check-ins from theirs, and its sealed secrets open only under this install's Keystore
-          key. Copied anywhere it would make two installs one device, so it never travels; a
-          restored or transferred install signs in again and the server's copy fills it back in.
+          `checkin_timer_prefs` mirrors a live session for rendering and holds its armed alarm
+          instants and reminder count. None of it is true on another device. A session open when the
+          backup was taken arrives open with nothing armed, and the first app open closes it at its
+          own midnight, read from the row's start and zone (`SessionWatchdog.reviveIfNeeded`).
         -->
-        <exclude domain="database" path="sync.db" />
-        <exclude domain="database" path="sync.db-wal" />
-        <exclude domain="database" path="sync.db-shm" />
+        <exclude domain="sharedpref" path="checkin_timer_prefs.xml" />
     </cloud-backup>
     <device-transfer>
-        <!--
-          Everything else is included by default, and correctly so: a direct device-to-device
-          transfer moves the files and the permission grants together, so both the record and the
-          prompts already answered land beside what they describe. `sync.db` stays behind, as above.
-        -->
-        <exclude domain="database" path="sync.db" />
-        <exclude domain="database" path="sync.db-wal" />
-        <exclude domain="database" path="sync.db-shm" />
+        <!-- The same files stay behind: a transfer moves the record, never this install's identity. -->
+        <exclude domain="sharedpref" path="device.xml" />
+        <exclude domain="sharedpref" path="onboarding.xml" />
+        <exclude domain="sharedpref" path="prompt_prefs.xml" />
+        <exclude domain="sharedpref" path="checkin_timer_prefs.xml" />
     </device-transfer>
 </data-extraction-rules>

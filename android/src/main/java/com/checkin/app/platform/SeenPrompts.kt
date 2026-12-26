@@ -5,12 +5,13 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 
 /**
- * Read/write seam over the `prompt_prefs` namespace so callers never touch SharedPreferences
- * directly (makes them pure-JVM testable).
+ * Read/write seam over the `onboarding` store (app-data.md §8) so callers never touch
+ * SharedPreferences directly (makes them pure-JVM testable). Earlier builds kept these flags in
+ * `prompt_prefs`, which [SharedPrefsSeenPrompts.create] moves across once.
  *
  * Everything here records that the app has already raised a one-time prompt, so it doesn't raise it
  * twice. Every flag describes an interaction with *this device*, not anything about the user's
- * record — which is why none of them is restored from a cloud backup (see
+ * record — which is why none of them travels in a cloud backup or a device transfer (see
  * `data_extraction_rules.xml`).
  *
  * Nothing about the record belongs here for that same reason: the day tracking began is read from
@@ -18,7 +19,7 @@ import androidx.core.content.edit
  * bring it back without the rows it indexes.
  *
  * **A new one-time prompt is a new key here, never a new prefs file.** Both backup rules exclude
- * `prompt_prefs.xml` by name, so a key inherits that; a separate namespace needs the same exclusion
+ * `onboarding.xml` by name, so a key inherits that; a separate namespace needs the same exclusion
  * in two files, and missing either restores onto a device asserting a prompt was raised where it
  * never was. A key added later defaults false and so is shown to everyone once, by design.
  *
@@ -70,7 +71,11 @@ interface SeenPrompts {
 class SharedPrefsSeenPrompts(private val prefs: SharedPreferences) : SeenPrompts {
 
     companion object {
-        const val NAME = "prompt_prefs"
+        /** The `onboarding` store (app-data.md §8): never backed up or transferred. */
+        const val NAME = "onboarding"
+
+        /** The file earlier builds kept these flags in; moved into [NAME] once, then deleted. */
+        const val RETIRED_NAME = "prompt_prefs"
 
         private const val KEY_CAMERA_DISCLOSURE_SEEN = "camera_disclosure_seen"
         private const val KEY_NOTIFICATIONS_ASKED = "notifications_asked"
@@ -78,9 +83,24 @@ class SharedPrefsSeenPrompts(private val prefs: SharedPreferences) : SeenPrompts
         private const val KEY_WIDGET_PAGE_SEEN = "widget_page_seen"
         private const val KEY_UPDATE_OFFERED_VERSION_CODE = "update_offered_version_code"
 
-        fun create(context: Context) = SharedPrefsSeenPrompts(
-            context.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE),
-        )
+        fun create(context: Context): SharedPrefsSeenPrompts {
+            val app = context.applicationContext
+            val prefs = app.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            val retired = app.getSharedPreferences(RETIRED_NAME, Context.MODE_PRIVATE)
+            if (retired.all.isNotEmpty()) {
+                // A flag already set in either file stays set; the copy commits before the old file goes.
+                prefs.edit(commit = true) {
+                    retired.all.forEach { (key, value) ->
+                        when (value) {
+                            is Boolean -> if (value) putBoolean(key, true)
+                            is Int -> putInt(key, maxOf(value, prefs.getInt(key, 0)))
+                        }
+                    }
+                }
+                app.deleteSharedPreferences(RETIRED_NAME)
+            }
+            return SharedPrefsSeenPrompts(prefs)
+        }
     }
 
     override fun hasSeenCameraDisclosure(): Boolean = prefs.getBoolean(KEY_CAMERA_DISCLOSURE_SEEN, false)

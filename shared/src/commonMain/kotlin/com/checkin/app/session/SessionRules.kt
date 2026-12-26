@@ -23,7 +23,7 @@ object SessionRules {
     }
 
     /** What a check-in for [habitId] meets, given the habit of the open session, or null with none open. */
-    fun conflictFor(openHabitId: Long?, habitId: Long): OpenConflict = when (openHabitId) {
+    fun conflictFor(openHabitId: String?, habitId: String): OpenConflict = when (openHabitId) {
         null -> OpenConflict.NONE
         habitId -> OpenConflict.SAME_HABIT
         else -> OpenConflict.OTHER_HABIT

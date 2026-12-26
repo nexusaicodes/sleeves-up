@@ -97,7 +97,7 @@ fun NameHabitScreen(
         initialMinute = entry?.reminderMinute ?: NudgeSchedule.DEFAULT_MINUTE,
         initialSnoozeMinutes = entry?.snoozeMinutes ?: NudgeConfig.DEFAULT_SNOOZE_MINUTES,
         nameProblem = { viewModel.nameProblem(it, entry?.habit?.id) },
-        timeClash = { viewModel.timeClash(it, entry?.habit?.uuid) },
+        timeClash = { viewModel.timeClash(it, entry?.habit?.id) },
         onSave = { name, minute, snooze, onResult ->
             viewModel.save(entry?.habit?.id, name, minute, snooze) { onResult(it.problem) }
         },

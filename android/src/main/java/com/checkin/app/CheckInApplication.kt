@@ -7,9 +7,7 @@ import com.checkin.app.di.AppContainer
 import com.checkin.app.di.DefaultAppContainer
 import com.checkin.app.notify.NotificationChannels
 import com.checkin.app.notify.nudge.NudgeWorker
-import com.checkin.app.notify.nudge.ledger.NudgeSendDatabase
 import com.checkin.app.util.useLatinDigitsByDefault
-import kotlinx.coroutines.launch
 
 /** Owns the app-wide [AppContainer] (manual DI — no framework). */
 class CheckInApplication : Application() {
@@ -32,12 +30,6 @@ class CheckInApplication : Application() {
         container.habitSync.start()
         // Same pattern, same reason: a placed widget follows the tables from the process start onward.
         container.widgetSync.start()
-        // Off the main thread: blocking filesystem work nothing waits on, and every path that reaches
-        // the ledger reaches it during the first frame. Guarded so a file that will not delete is not
-        // a crash on launch.
-        container.applicationScope.launch {
-            runCatching { NudgeSendDatabase.deleteRetiredFile(this@CheckInApplication) }
-        }
         languages = resources.configuration.locales
     }
 

@@ -4,12 +4,16 @@ import com.checkin.app.data.ArchiveResult
 import com.checkin.app.data.HabitRules
 import com.checkin.app.data.HabitWrites
 import com.checkin.app.data.NameProblem
-import com.checkin.app.data.local.AppState
-import com.checkin.app.data.local.AppStateDao
 import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.data.local.CheckInSessionDao
 import com.checkin.app.data.local.Habit
 import com.checkin.app.data.local.HabitDao
+import com.checkin.app.data.local.HabitEntity
+import com.checkin.app.notify.nudge.NudgeConfig
+import com.checkin.app.notify.nudge.NudgeSchedule
+import com.checkin.app.notify.nudge.ReminderSlot
+import com.checkin.app.platform.SettingsStore
+import com.checkin.app.record.ChangeSet
 import com.checkin.app.time.SystemTimeSource
 import com.checkin.app.time.TimeSource
 import kotlinx.coroutines.flow.Flow
@@ -17,160 +21,172 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
-import java.util.UUID
 
-/** What a name write did. */
+/** What a habit write did. */
 sealed interface HabitEdit {
-    data class Saved(val habit: Habit) : HabitEdit
+    /** Written; [movedToMinute] is set when a restore moved its reminder off a taken minute. */
+    data class Saved(val habit: Habit, val movedToMinute: Int? = null) : HabitEdit
     data class Rejected(val problem: NameProblem) : HabitEdit
 
-    /**
-     * No habit has the id; nothing was written. Habits are never deleted, so only a caller holding an
-     * id from some other database (a rebuilt `_app`) can see it.
-     */
+    /** Another active habit, [by], holds the reminder minute asked for; nothing was written. */
+    data class TimeTaken(val by: Habit) : HabitEdit
+
+    /** The habit is not in the record: nothing to write. */
     data object Missing : HabitEdit
 }
 
 /**
- * The habits, and which one the app is showing.
+ * The one gateway to `habits` and to the stored selection. Every write is one transaction through
+ * [RecordWriter] (and one outbox entry while sync is on), and checks its rules against what it reads
+ * inside that transaction: the name rules ([HabitRules]), the archive rules ([HabitWrites]) and **no
+ * two active habits on one reminder minute** ([NudgeSchedule]). Every write is the whole row with
+ * `updated_at` = now, the unit the merge compares.
  *
- * Every write here goes through [HabitRules] and [HabitWrites], and the rules are re-checked
- * against the database at the write rather than trusted from the screen that asked, because two
- * dialogs can be open on one list. Nothing here touches notification channels: those are
- * reconciled from [allHabitsFlow] by `AppContainer`, so no write can forget its channel.
+ * The selection lives in `settings` ([SettingsStore]), outside the record: a hint, with what is shown
+ * derived from it, the open session and the active habits ([HabitRules.effectiveSelection]).
  */
+@Suppress("TooManyFunctions")
 class HabitRepository(
     private val habitDao: HabitDao,
-    private val appStateDao: AppStateDao,
     private val sessionDao: CheckInSessionDao,
+    private val settings: SettingsStore,
+    private val writer: RecordWriter,
+    private val newId: () -> String,
     private val timeSource: TimeSource = SystemTimeSource,
-    private val newUuid: () -> String = { UUID.randomUUID().toString() },
 ) {
 
-    fun activeHabitsFlow(): Flow<List<Habit>> = habitDao.activeHabitsFlow()
+    fun activeHabitsFlow(): Flow<List<Habit>> = habitDao.activeFlow().map { it.map(Habit::of) }
 
-    fun archivedHabitsFlow(): Flow<List<Habit>> = habitDao.archivedHabitsFlow()
+    fun archivedHabitsFlow(): Flow<List<Habit>> = habitDao.archivedFlow().map { it.map(Habit::of) }
 
-    fun allHabitsFlow(): Flow<List<Habit>> = habitDao.allHabitsFlow()
+    fun allHabitsFlow(): Flow<List<Habit>> = habitDao.allFlow().map { it.map(Habit::of) }
 
-    suspend fun activeHabits(): List<Habit> = habitDao.activeHabits()
+    suspend fun activeHabits(): List<Habit> = habitDao.active().map(Habit::of)
 
-    suspend fun byId(id: Long): Habit? = habitDao.byId(id)
+    suspend fun allHabits(): List<Habit> = habitDao.all().map(Habit::of)
 
-    suspend fun byUuid(uuid: String): Habit? = habitDao.byUuid(uuid)
+    suspend fun byId(id: String): Habit? = habitDao.byId(id)?.let(Habit::of)
 
     /**
-     * The habit the app is showing — see [HabitRules.effectiveSelection] for why the open session
-     * outranks the stored choice.
-     *
-     * **`distinctUntilChanged` is load-bearing, exactly as it is on `trackingStartFlow`.** All three Room
-     * sources re-emit on any write to their table, so this would otherwise emit on every check-in and
-     * check-out — and every ViewModel `flatMapLatest`s its whole graph of Room flows off it. A rebuild
-     * per write is the dropped-invalidation window the `dayTrigger` dedupe exists to close. It still
-     * emits on a rename, which carries a new name; screens that query by habit key on
-     * [selectedHabitIdFlow] instead, so a rename redraws a label without rebuilding a query.
-     *
-     * A ViewModel that also reads the open session or the active habits passes its own shared copies
-     * of them as [activeSession] and [activeHabits], so each table is observed once rather than once
-     * per derivation.
+     * The habit every tab shows: the open session's while one runs, else the stored selection while
+     * it names an active habit, else the first active one. Never empty, since an active habit always
+     * exists (archiving the last is refused).
      */
     fun selectedHabitFlow(
-        activeSession: Flow<CheckInSession?> = sessionDao.getActiveSessionFlow(),
-        activeHabits: Flow<List<Habit>> = habitDao.activeHabitsFlow(),
+        activeSession: Flow<CheckInSession?> = sessionDao.openFlow().map { it?.let(CheckInSession::of) },
+        activeHabits: Flow<List<Habit>> = activeHabitsFlow(),
     ): Flow<Habit> = selectionFlow(activeSession, activeHabits).filterNotNull().distinctUntilChanged()
 
-    /**
-     * [selectedHabitFlow] with the empty case kept: null while no habit is active, when first run owes
-     * the setup page. **A flow that must emit with no habit active reads this one**, since
-     * [selectedHabitFlow] stays silent then; the habits state that ranks first run is built on it, and
-     * on the filtered flow it would never leave loading. `distinctUntilChanged` for the same reason.
-     */
+    /** [selectedHabitFlow] before its null is filtered: null only while no habit is active. */
     fun selectionFlow(
-        activeSession: Flow<CheckInSession?> = sessionDao.getActiveSessionFlow(),
-        activeHabits: Flow<List<Habit>> = habitDao.activeHabitsFlow(),
-    ): Flow<Habit?> = combine(
-        appStateDao.selectedHabitIdFlow(),
-        activeSession,
-        activeHabits,
-    ) { stored, active, habits ->
+        activeSession: Flow<CheckInSession?> = sessionDao.openFlow().map { it?.let(CheckInSession::of) },
+        activeHabits: Flow<List<Habit>> = activeHabitsFlow(),
+    ): Flow<Habit?> = combine(settings.selectedHabitIdFlow(), activeSession, activeHabits) { stored, active, habits ->
         HabitRules.effectiveSelection(stored, active?.habitId, habits)
     }.distinctUntilChanged()
 
-    /** [selectedHabitFlow]'s id alone — what a screen's queries rebuild on. */
-    fun selectedHabitIdFlow(): Flow<Long> = selectedHabitFlow().map { it.id }.distinctUntilChanged()
+    /** [selectedHabitFlow]'s id alone: what a screen's queries rebuild on. */
+    fun selectedHabitIdFlow(): Flow<String> = selectedHabitFlow().map { it.id }.distinctUntilChanged()
 
-    /**
-     * Stores [habitId] as the selection, returning false — and storing nothing — when another
-     * habit's session is open (the switcher lock) or the habit is not active. The lock is enforced
-     * here as well as in the switcher, because a nudge tap selects too.
-     */
-    suspend fun select(habitId: Long): Boolean {
-        if (!HabitWrites.canSelect(habitDao.byId(habitId), sessionDao.getActiveSession()?.habitId)) return false
-        appStateDao.put(AppState(selectedHabitId = habitId))
+    /** Stores [habitId] as the selection; false when an open session of another habit locks it. */
+    suspend fun select(habitId: String): Boolean {
+        if (!HabitWrites.canSelect(byId(habitId), sessionDao.open()?.session?.habitId)) return false
+        settings.setSelectedHabitId(habitId)
         return true
     }
 
     /**
-     * Creates a habit. Its reminder time and snooze length are the caller's to store, against the
-     * returned uuid. It becomes the selection when the stored one names no active habit
-     * ([HabitWrites.takesSelection]).
+     * A new habit named [name], ringing at [minute] (null: the first free minute from the default)
+     * with [snoozeMinutes]. It takes the selection only when the stored one names no active habit.
      */
-    suspend fun create(name: String): HabitEdit {
-        val active = habitDao.activeHabits()
-        HabitRules.nameProblem(name, active)?.let { return HabitEdit.Rejected(it) }
-        val uuid = newUuid()
+    suspend fun create(
+        name: String,
+        minute: Int? = null,
+        snoozeMinutes: Int = NudgeConfig.DEFAULT_SNOOZE_MINUTES,
+    ): HabitEdit = writer.write { changes ->
+        val active = activeHabits()
+        HabitRules.nameProblem(name, active)?.let { return@write HabitEdit.Rejected(it) }
+        val minute = minute ?: NudgeSchedule.freeMinute(NudgeSchedule.DEFAULT_MINUTE, slotsOf(active))
+        clash(minute, active, forId = null)?.let { return@write HabitEdit.TimeTaken(it) }
+        val now = timeSource.nowMillis()
         val habit = Habit(
-            uuid = uuid,
+            id = newId(),
             name = HabitRules.normalise(name),
-            createdAt = timeSource.nowMillis(),
-            channelId = Habit.CHANNEL_PREFIX + uuid,
+            createdAt = now,
+            updatedAt = now,
+            reminderMinute = NudgeSchedule.clampMinute(minute),
+            snoozeMinutes = snoozeMinutes,
         )
-        val saved = habit.copy(id = habitDao.insert(habit))
-        takeSelectionIfStale(saved.id, active)
-        return HabitEdit.Saved(saved)
+        habitDao.insert(HabitEntity.of(habit.row()))
+        changes.add(ChangeSet(habits = listOf(habit.row())))
+        if (HabitWrites.takesSelection(settings.selectedHabitId(), active)) settings.setSelectedHabitId(habit.id)
+        HabitEdit.Saved(habit)
     }
 
-    suspend fun rename(habitId: Long, name: String): HabitEdit {
-        val habit = habitDao.byId(habitId) ?: return HabitEdit.Missing
-        HabitRules.nameProblem(name, habitDao.activeHabits(), forId = habitId)?.let { return HabitEdit.Rejected(it) }
-        val normalised = HabitRules.normalise(name)
-        habitDao.rename(habitId, normalised)
-        return HabitEdit.Saved(habit.copy(name = normalised))
-    }
-
-    /**
-     * Puts [habitId] away. Its sessions stay exactly as they are — archiving hides a record, it never
-     * removes one — and its reminders stop because the nudge layer reads active habits only and its
-     * channel is deleted. Moves the selection off it to another active habit when there is one. The
-     * last active habit may be archived too, which leaves none and owes first run's setup page.
-     */
-    suspend fun archive(habitId: Long): ArchiveResult {
-        HabitWrites.archiveRefusal(habitId, sessionDao.getActiveSession()?.habitId)?.let { return it }
-        val active = habitDao.activeHabits()
-        habitDao.setArchived(habitId, true)
-        HabitWrites.selectionAfterArchive(habitId, appStateDao.selectedHabitId(), active)
-            ?.let { appStateDao.put(AppState(selectedHabitId = it)) }
-        return ArchiveResult.ARCHIVED
-    }
-
-    /**
-     * Brings [habitId] back into the switcher, under the uniqueness rule an active habit is held to:
-     * a name another active habit has since taken is refused rather than duplicated. Like [create],
-     * it takes the selection when the stored one names no active habit.
-     */
-    suspend fun restore(habitId: Long): HabitEdit {
-        val habit = habitDao.byId(habitId) ?: return HabitEdit.Missing
-        val active = habitDao.activeHabits()
-        HabitWrites.restoreProblem(habit, active)?.let { return HabitEdit.Rejected(it) }
-        habitDao.setArchived(habitId, false)
-        takeSelectionIfStale(habitId, active)
-        return HabitEdit.Saved(habit.copy(archived = false))
-    }
-
-    /** Stores [habitId] as the selection when, before it became active, the stored one named none of [active]. */
-    private suspend fun takeSelectionIfStale(habitId: Long, active: List<Habit>) {
-        if (HabitWrites.takesSelection(appStateDao.selectedHabitId(), active)) {
-            appStateDao.put(AppState(selectedHabitId = habitId))
+    /** Renames [habitId] and sets its reminder; the name and minute are checked before either is written. */
+    suspend fun edit(habitId: String, name: String, minute: Int, snoozeMinutes: Int): HabitEdit =
+        writer.write { changes ->
+            val habit = byId(habitId) ?: return@write HabitEdit.Missing
+            val active = activeHabits()
+            HabitRules.nameProblem(name, active, forId = habitId)?.let { return@write HabitEdit.Rejected(it) }
+            if (!habit.archived) clash(minute, active, forId = habitId)?.let { return@write HabitEdit.TimeTaken(it) }
+            val edited = habit.copy(
+                name = HabitRules.normalise(name),
+                reminderMinute = NudgeSchedule.clampMinute(minute),
+                snoozeMinutes = snoozeMinutes,
+            )
+            HabitEdit.Saved(put(edited, changes))
         }
+
+    /** Names [habitId] (first run's naming step); its reminder is left as it is. */
+    suspend fun rename(habitId: String, name: String): HabitEdit = writer.write { changes ->
+        val habit = byId(habitId) ?: return@write HabitEdit.Missing
+        HabitRules.nameProblem(name, activeHabits(), forId = habitId)?.let { return@write HabitEdit.Rejected(it) }
+        HabitEdit.Saved(put(habit.copy(name = HabitRules.normalise(name)), changes))
     }
+
+    /** Archives [habitId] unless it is running or the last active one; moves a selection it held. */
+    suspend fun archive(habitId: String): ArchiveResult = writer.write { changes ->
+        HabitWrites.archiveRefusal(habitId, sessionDao.open()?.session?.habitId)?.let { return@write it }
+        val habit = byId(habitId) ?: return@write ArchiveResult.ARCHIVED
+        val active = activeHabits()
+        put(habit.copy(archived = true), changes)
+        HabitWrites.selectionAfterArchive(
+            habitId,
+            settings.selectedHabitId(),
+            active,
+        )?.let(settings::setSelectedHabitId)
+        ArchiveResult.ARCHIVED
+    }
+
+    /**
+     * Brings [habitId] back. When another active habit took its reminder minute meanwhile, the
+     * restored habit moves to the nearest free minute in the same write ([HabitEdit.Saved.movedToMinute]),
+     * so the habit the user did not touch keeps its time.
+     */
+    suspend fun restore(habitId: String): HabitEdit = writer.write { changes ->
+        val habit = byId(habitId) ?: return@write HabitEdit.Missing
+        val active = activeHabits()
+        HabitWrites.restoreProblem(habit, active)?.let { return@write HabitEdit.Rejected(it) }
+        val slots = slotsOf(active)
+        val moved = NudgeSchedule.clashFor(habit.reminderMinute, slots, habitId)
+            ?.let { NudgeSchedule.freeMinute(habit.reminderMinute, slots, habitId) }
+        val restored = put(habit.copy(archived = false, reminderMinute = moved ?: habit.reminderMinute), changes)
+        if (HabitWrites.takesSelection(settings.selectedHabitId(), active)) settings.setSelectedHabitId(habitId)
+        HabitEdit.Saved(restored, movedToMinute = moved)
+    }
+
+    private suspend fun put(habit: Habit, changes: RecordWriter.Changes): Habit {
+        val written = habit.copy(updatedAt = timeSource.nowMillis())
+        habitDao.update(HabitEntity.of(written.row()))
+        changes.add(ChangeSet(habits = listOf(written.row())))
+        return written
+    }
+
+    private fun clash(minute: Int, active: List<Habit>, forId: String?): Habit? =
+        NudgeSchedule.clashFor(minute, slotsOf(active), forId)?.let { holder ->
+            active.first { it.id == holder.habitUuid }
+        }
+
+    private fun slotsOf(active: List<Habit>) = active.map { ReminderSlot(it.id, it.reminderMinute) }
 }

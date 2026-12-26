@@ -10,129 +10,142 @@ import com.checkin.app.notify.NotificationIds
 import com.checkin.app.notify.NotificationSpec
 import com.checkin.app.notify.Notifier
 import com.checkin.app.notify.StringResolver
-import com.checkin.app.session.SessionRules
+import com.checkin.app.record.ChangeSet
+import com.checkin.app.record.SessionRow
 import com.checkin.app.session.SessionSync
 import com.checkin.app.session.SessionSync.CheckOutPermit
-import com.checkin.app.sync.SessionLeases.CheckInRoute
-import com.checkin.app.sync.SessionLeases.CheckOutRoute
-import com.checkin.app.sync.SessionLeases.LeaseAnswer
 import com.checkin.app.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.datetime.toKotlinTimeZone
-import java.util.UUID
 
 /**
- * [SessionSync] while sync may be on: the lease around a check-in and the route of a check-out
- * ([SessionLeases]), then a sync round after each write. Every server call is bounded by
- * [SERVER_WAIT_MS], so an unreachable server costs a check-in a few seconds at most, never the
- * check-in itself.
+ * [SessionSync] while sync may be on (app-data.md §9, The lease). Every server call is bounded by
+ * [SERVER_WAIT_MS], so an unreachable server costs a gated write a few seconds at most.
+ *
+ * - **Check-in** asks for the lease on the new session. Granted, or no answer: it checks in.
+ *   `lease_held` refuses it, unless this record shows the held session closed (a release that was
+ *   lost): then it takes the lease over with `If-Match` and decides again on `lease_changed`.
+ * - **Check-out** on the device that checked in goes ahead at once; the next round pushes the close
+ *   and releases the lease. On any other device the close is pushed first, sent once more with the
+ *   same entry id when no answer came, and refused when still none did.
+ * - **A failure of sync never traps a session**: `signed_out` forgets the account and lets the write
+ *   go ahead; `not_entitled` and `update_needed` let a check-in go ahead as if offline.
  *
  * A refusal is said by [SyncRefusals].
  */
+@Suppress("LongParameterList") // One seam per parameter; SyncSessionsTest fakes each.
 class SyncSessions(
     private val api: SyncApi,
-    private val store: SyncStore,
+    private val store: DeviceStore,
+    private val local: LocalRecord,
     private val runner: SyncRunner,
-    private val repository: CheckInRepository,
     private val timeSource: TimeSource,
     private val refusals: SyncRefusals,
     private val scope: CoroutineScope,
+    private val newId: () -> String,
 ) : SessionSync {
 
-    /** A failure of sync itself never blocks a check-in: it goes ahead as it would offline. */
     override suspend fun beforeCheckIn(): String? {
-        val uuid = UUID.randomUUID().toString()
-        return guarded(uuid) { leaseFor(uuid) }
+        val id = newId()
+        return guarded(id) { leaseFor(id) }
     }
 
-    private suspend fun leaseFor(uuid: String): String? {
-        // Until setup finishes, sync makes no call and holds no lease: this device's sessions are
-        // not in the account's record, so no other device could see what refused it.
-        if (!store.isOn()) return uuid
-        val token = store.token() ?: return uuid
-        val deviceId = store.deviceId()
+    // Each answer of the lease's table returns where it is decided, as LeaseRules lists them.
+    @Suppress("ReturnCount")
+    private suspend fun leaseFor(id: String): String? {
+        if (!local.isOn() || store.token() == null) return id
         val now = timeSource.nowMillis()
-        val expiresAt = SessionRules.dayBoundaryFor(
-            timeSource.today().toString(),
-            now,
-            timeSource.zone().toKotlinTimeZone(),
-        )
-        val lease = SessionLease(uuid, deviceId, expiresAt)
-        var answer = askLease(token, lease, replacing = null)
-        // A lease whose session this device already knows closed is stale: its release was lost.
-        if (answer is LeaseAnswer.Held && isClosedHere(answer.lease.sessionUuid)) {
-            answer = askLease(token, lease, replacing = answer.lease.sessionUuid)
-        }
-        // Without a grant (the server unreachable) the next round that reaches it claims the lease.
-        if (answer == LeaseAnswer.Free) store.setLeasedSession(uuid)
-        return when (SessionLeases.checkInRoute(answer, deviceId, now)) {
-            CheckInRoute.Online, CheckInRoute.Offline -> uuid
-            is CheckInRoute.OpenElsewhere -> {
-                refusals.show(SyncRefusals.Refusal.OPEN_ELSEWHERE)
-                null
+        val expiresAt = LeaseRules.expiresAt(SessionRow(id, "", now, null, timeSource.zone().id))
+        var ifMatch: String? = null
+        repeat(LEASE_ATTEMPTS) {
+            val result = withTimeoutOrNull(SERVER_WAIT_MS) { api.takeLease(id, expiresAt, ifMatch) }
+            when (result) {
+                is ApiResult.Ok -> {
+                    store.leaseSessionId = id
+                    return id
+                }
+                null, is ApiResult.Unreachable -> return id
+                is ApiResult.Refused -> {
+                    val problem = result.problem
+                    if (problem.code == SyncProblem.Code.SIGNED_OUT) {
+                        runner.forgetAccount(signedOut = true)
+                        return id
+                    }
+                    val closed = problem.held?.let { local.isClosedHere(it.sessionId) } ?: false
+                    when (val decision = LeaseRules.onRefusal(problem, { closed }, ifMatch != null)) {
+                        LeaseRules.CheckInDecision.CheckIn -> return id
+                        is LeaseRules.CheckInDecision.Refuse -> {
+                            refusals.show(SyncRefusals.Refusal.OPEN_ELSEWHERE)
+                            return null
+                        }
+                        is LeaseRules.CheckInDecision.TakeOver -> ifMatch = LeaseRules.etagOf(decision.held.sessionId)
+                        LeaseRules.CheckInDecision.AskAgain -> ifMatch = null
+                    }
+                }
             }
         }
+        return id
     }
 
     override fun afterCheckIn(uuid: String, opened: Boolean) {
         if (opened) refusals.clear()
-        launchQuietly {
-            if (!store.isOn()) return@launchQuietly
-            if (!opened) store.token()?.let { api.releaseLease(it, uuid) }
-            runner.sync()
-        }
+        // A lease taken for a check-in that did not open is released by the round, which sees no
+        // open session of that id.
+        runner.requestRound(scope)
     }
 
-    /** A failure of sync itself never traps a session: the check-out goes ahead here. */
     override suspend fun beforeCheckOut(session: CheckInSession, closedBy: ClosedBy): CheckOutPermit =
         guarded(CheckOutPermit.Now) { routeCheckOut(session, closedBy) }
 
     private suspend fun routeCheckOut(session: CheckInSession, closedBy: ClosedBy): CheckOutPermit {
-        if (!store.isOn()) return CheckOutPermit.Now
-        val deviceId = store.deviceId()
-        val known = store.synced().sessions.firstOrNull { it.uuid == session.uuid }
-        // A session the server has never seen was checked in here.
-        if (known == null || known.startedOn == deviceId) return CheckOutPermit.Now
-        val atMillis = timeSource.nowMillis()
-        val closed = known.copy(stoppedAt = atMillis, closedBy = closedBy.storedValue, closedOn = deviceId)
-        val answered = withTimeoutOrNull(SERVER_WAIT_MS) { runner.pushNow(SyncRecord(sessions = listOf(closed))) }
-        // The server revoked this device's token: sync is off, and the record here is all there is.
-        if (answered != true && !store.isOn()) return CheckOutPermit.Now
-        // A push with no answer may have landed all the same, and the next round would then close the
-        // session after the user was told it could not be. Ask once before refusing.
-        val pushed = answered == true || withTimeoutOrNull(SERVER_WAIT_MS) { runner.serverHolds(closed) } == true
-        return when (SessionLeases.checkOutRoute(known, deviceId, serverReachable = pushed)) {
-            CheckOutRoute.LOCAL -> CheckOutPermit.Now
-            CheckOutRoute.THROUGH_SERVER -> CheckOutPermit.At(atMillis)
-            CheckOutRoute.REFUSED -> {
-                refusals.show(SyncRefusals.Refusal.CHECK_OUT_ON_OTHER_DEVICE)
-                CheckOutPermit.Refused
-            }
+        if (!local.isOn()) return CheckOutPermit.Now
+        val me = store.deviceId
+        val startedOn = session.row.meta.startDeviceId
+        // A session checked in here, or before sync was set up (no device stamped), closes at once.
+        if (startedOn == null || startedOn == me) return CheckOutPermit.Now
+        val atMillis = timeSource.nowMillis().coerceAtLeast(session.startedAt)
+        val (reason, source) = CheckInRepository.closeOf(closedBy)
+        val close = ChangeSet.of(
+            listOf(
+                session.row.copy(
+                    session = session.row.session.copy(endedAt = atMillis),
+                    meta = session.row.meta.copy(endReason = reason, endSource = source, endDeviceId = me),
+                ),
+            ),
+        )
+        val entryId = newId()
+        var answer: ApiResult<Long>? = null
+        var tries = 0
+        // Sent again with the same entry id, a push whose answer was lost returns the stored seq.
+        while (tries++ < PUSH_ATTEMPTS && answer !is ApiResult.Ok && answer !is ApiResult.Refused) {
+            answer = withTimeoutOrNull(SERVER_WAIT_MS) { runner.pushNow(entryId, close) }
         }
+        return when (val result = answer) {
+            is ApiResult.Ok -> CheckOutPermit.At(atMillis)
+            is ApiResult.Refused -> if (result.problem.code == SyncProblem.Code.SIGNED_OUT) {
+                runner.forgetAccount(signedOut = true)
+                CheckOutPermit.Now
+            } else {
+                refuseCheckOut()
+            }
+            else -> refuseCheckOut()
+        }
+    }
+
+    private fun refuseCheckOut(): CheckOutPermit {
+        refusals.show(SyncRefusals.Refusal.CHECK_OUT_ON_OTHER_DEVICE)
+        runner.requestRound(scope)
+        return CheckOutPermit.Refused
     }
 
     override fun afterCheckOut(closed: CheckInSession) {
         refusals.clear()
-        launchQuietly {
-            if (!store.isOn()) return@launchQuietly
-            val token = store.token() ?: return@launchQuietly
-            api.releaseLease(token, closed.uuid)
-            runner.sync()
-        }
+        runner.requestRound(scope)
     }
 
     /** A sync round in the background, for an app returning to the foreground. */
-    fun syncSoon() {
-        launchQuietly { runner.sync() }
-    }
-
-    /** Background sync work: a failure is dropped, and the next round tries again. */
-    private fun launchQuietly(block: suspend () -> Unit) {
-        scope.launch { guarded(Unit) { block() } }
-    }
+    fun syncSoon() = runner.requestRound(scope)
 
     // Any failure of sync's own (a Keystore or database error) answers as the server being away would.
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
@@ -144,16 +157,10 @@ class SyncSessions(
         fallback
     }
 
-    private suspend fun askLease(token: String, lease: SessionLease, replacing: String?): LeaseAnswer {
-        val result = withTimeoutOrNull(SERVER_WAIT_MS) { api.acquireLease(token, lease, replacing) }
-        return SessionLeases.answerOf((result as? ApiResult.Ok)?.value)
-    }
-
-    private suspend fun isClosedHere(sessionUuid: String): Boolean =
-        repository.allSessions().any { it.uuid == sessionUuid && it.stoppedAt != null }
-
     private companion object {
         const val SERVER_WAIT_MS = 5_000L
+        const val LEASE_ATTEMPTS = 3
+        const val PUSH_ATTEMPTS = 2
     }
 }
 

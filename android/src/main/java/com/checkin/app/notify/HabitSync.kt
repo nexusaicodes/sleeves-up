@@ -2,7 +2,7 @@ package com.checkin.app.notify
 
 import com.checkin.app.data.local.Habit
 import com.checkin.app.notify.nudge.GuardedNudges
-import com.checkin.app.notify.nudge.ReminderSettings
+import com.checkin.app.notify.nudge.NudgeSchedule
 import com.checkin.app.util.syncRetryDelayMs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -15,17 +15,13 @@ import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 
 /**
- * Keeps every habit's notification channel, the reminder fallback's active set and the same-minute
- * rule in step with the habits table, and re-arms the nudge alarm whenever the set of habits
- * changes — for the life of the process, from its start.
+ * Keeps every habit's notification channel and the reminder fallback's earliest minute in step with
+ * the habits table, and re-arms the nudge alarm whenever the set of habits changes — for the life of
+ * the process, from its start.
  *
- * The same-minute reconcile ([ReminderSettings.resolveClashes]) runs on every emission, over the
- * active habits in creation order ([Habit.inSharedOrder], the same on every synced device), so the
- * oldest holder of a shared minute keeps its time and each later one moves to the nearest free
- * time. The screens already refuse a taken minute; this repairs what reaches the prefs some other
- * way — habits that shared a minute before the rule, a cloud restore, a sync merge, two editors
- * saving at once — and it moves nothing when no minute is shared. It runs
- * before the re-arm, so the alarm is armed for the times it leaves.
+ * No two active habits share a reminder minute: each write checks it in its own transaction, and the
+ * merge repairs what arrives from another device (`RecordMerge.separateReminders`), so nothing here
+ * moves a minute.
  *
  * Driven off the table rather than called by each write, so no write path can forget any of it: a habit
  * created, renamed, archived or restored is one emission, and the first emission is the process start
@@ -43,11 +39,19 @@ class HabitSync(
      */
     private val habits: () -> Flow<List<Habit>>,
     private val channels: HabitChannels,
-    private val reminderSettings: ReminderSettings,
     private val nudges: GuardedNudges,
     private val scope: CoroutineScope,
     private val retryDelayMs: (attempt: Long) -> Long = ::syncRetryDelayMs,
 ) {
+
+    /**
+     * The earliest reminder minute among the active habits, as last read: the fallback alarm's input
+     * when the habits cannot be read. Before the first read, midnight, so the fallback wakes early;
+     * with no habit active, the default minute.
+     */
+    @Volatile
+    var earliest: Int = 0
+        private set
 
     /** Starts following the table; call once, at process start. */
     fun start(): Job = scope.launch {
@@ -60,11 +64,8 @@ class HabitSync(
             }
             .collect { all ->
                 runCatching { channels.sync(all) }
-                val active = all.filterNot { it.archived }.mapTo(mutableSetOf()) { it.uuid }
-                runCatching { reminderSettings.rememberActive(active) }
-                runCatching {
-                    reminderSettings.resolveClashes(Habit.inSharedOrder(all.filterNot { it.archived }).map { it.uuid })
-                }
+                earliest =
+                    all.filterNot { it.archived }.minOfOrNull { it.reminderMinute } ?: NudgeSchedule.DEFAULT_MINUTE
                 nudges.rearmNow()
             }
     }

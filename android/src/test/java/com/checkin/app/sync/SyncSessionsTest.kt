@@ -1,214 +1,149 @@
 package com.checkin.app.sync
 
-import com.checkin.app.R
 import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.data.local.ClosedBy
-import com.checkin.app.data.repository.CheckInRepository
-import com.checkin.app.notify.NotificationChannels
+import com.checkin.app.data.repository.CheckInResult
 import com.checkin.app.notify.NotificationIds
 import com.checkin.app.notify.StringResolver
 import com.checkin.app.session.SessionSync.CheckOutPermit
-import com.checkin.app.testing.FakeCheckInSessionDao
-import com.checkin.app.testing.FakeHabitDao
 import com.checkin.app.testing.FakeNotifier
-import com.checkin.app.testing.FakeReminderSettings
-import com.checkin.app.testing.FakeSessionZones
-import com.checkin.app.testing.FakeSyncDao
 import com.checkin.app.testing.FakeSyncServer
 import com.checkin.app.testing.FakeTimeSource
-import com.checkin.app.testing.PlainSecretBox
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
+import com.checkin.app.testing.SyncDevice
+import com.checkin.app.testing.SyncDevice.Companion.DAY
+import com.checkin.app.testing.SyncDevice.Companion.NOON
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
-import java.time.ZoneId
 
-@OptIn(ExperimentalCoroutinesApi::class)
+/** The lease at check-in and the push-first check-out on a device that did not check in. */
 class SyncSessionsTest {
+    private val time = FakeTimeSource(NOON, DAY)
+    private val server = FakeSyncServer(NOON).apply { entitled = true }
 
-    // 2026-06-15 09:00 UTC.
-    private val nine = 1_781_514_000_000L
-    private val server = FakeSyncServer().apply { now = nine }
+    private class Gated(val device: SyncDevice, val sessions: SyncSessions, val notifier: FakeNotifier)
 
-    private class Rig(scope: TestScope, server: FakeSyncServer, now: Long, on: Boolean = true) {
-        val time = FakeTimeSource(now, LocalDate.of(2026, 6, 15))
-        val dao = FakeCheckInSessionDao()
-        val repo = CheckInRepository(dao, time)
-        val syncDao = FakeSyncDao().apply { meta[SyncMeta.DEVICE_ID] = "b" }
-        val store = SyncStore(syncDao, PlainSecretBox())
-        val runner = SyncRunner(
-            server,
-            store,
-            LocalRecord(
-                repo,
-                FakeHabitDao(),
-                FakeReminderSettings(),
-                FakeSessionZones(),
-                object : LocalRecord.SessionWrites {
-                    override suspend fun adopt(session: CheckInSession, zone: ZoneId) = repo.insertSynced(session)
-
-                    override suspend fun close(uuid: String, atMillis: Long, closedBy: ClosedBy) =
-                        repo.closeSynced(uuid, atMillis, closedBy)
-                },
-                { ZoneId.of("UTC") },
-                time::nowMillis,
-            ),
-        ) { }
+    private fun TestScope.gated(device: SyncDevice): Gated {
         val notifier = FakeNotifier()
-        val sessions =
-            SyncSessions(
-                server,
-                store,
-                runner,
-                repo,
-                time,
-                SyncRefusals(notifier, StringResolver { "copy-$it" }),
-                scope.backgroundScope,
-            )
+        val sessions = SyncSessions(
+            device.api,
+            device.store,
+            device.local,
+            device.runner,
+            time,
+            SyncRefusals(notifier, StringResolver { "copy-$it" }),
+            backgroundScope,
+            device.newId,
+        )
+        return Gated(device, sessions, notifier)
+    }
 
-        init {
-            if (on) {
-                scope.launch {
-                    store.setToken(FakeSyncServer.TOKEN)
-                    store.saveProgress(SetupProgress(SetupStep.DONE))
-                }
-            }
-        }
+    private suspend fun twoDevices(scope: TestScope): Pair<Gated, Gated> {
+        val phone = SyncDevice(server, time, "Reading")
+        phone.signIn()
+        phone.account.upload()
+        val tablet = SyncDevice(server, time, "Reading")
+        tablet.signIn()
+        tablet.account.join((tablet.account.prepareJoin() as SyncAccount.Prepared.Ready).plan)
+        return scope.gated(phone) to scope.gated(tablet)
+    }
+
+    /** A gated check-in as `SessionActions` writes it: the lease first, then the row by that id. */
+    private suspend fun Gated.checkIn(): CheckInSession? {
+        val id = sessions.beforeCheckIn() ?: return null
+        val result = device.checkIns.checkIn(device.seedId, id = id)
+        return (result as? CheckInResult.Opened)?.session
     }
 
     @Test
-    fun `with sync off a check-in asks nothing`() = runTest(UnconfinedTestDispatcher()) {
-        server.reachable = false
-        val rig = Rig(this, server, nine, on = false)
-        assertNotNull(rig.sessions.beforeCheckIn())
-        assertNull(server.lease)
+    fun `a check-in takes the lease on its own id`() = runTest {
+        val (phone, _) = twoDevices(this)
+
+        val opened = checkNotNull(phone.checkIn())
+
+        assertEquals(opened.id, server.lease?.sessionId)
+        assertEquals(phone.device.store.deviceId, server.lease?.deviceId)
+        assertEquals(opened.id, phone.device.store.leaseSessionId)
     }
 
     @Test
-    fun `a check-in takes the lease until its session's midnight`() = runTest(UnconfinedTestDispatcher()) {
-        val rig = Rig(this, server, nine)
-        val uuid = rig.sessions.beforeCheckIn()
-        assertEquals(SessionLease(checkNotNull(uuid), "b", 1_781_568_000_000L), server.lease)
+    fun `another device's live lease refuses the check-in and says so`() = runTest {
+        val (phone, tablet) = twoDevices(this)
+        phone.checkIn()
+
+        assertNull(tablet.checkIn())
+
+        assertTrue(tablet.device.sessions.sessions.isEmpty())
+        assertEquals(NotificationIds.SYNC_REFUSAL, tablet.notifier.shown.single().id)
     }
 
     @Test
-    fun `another device's live lease refuses the check-in and says why`() = runTest(UnconfinedTestDispatcher()) {
-        server.lease = SessionLease("s-a", "a", nine + 1)
-        val rig = Rig(this, server, nine)
+    fun `a lease whose session closed here is taken over`() = runTest {
+        val (phone, tablet) = twoDevices(this)
+        val first = phone.checkIn()!!
+        phone.device.runner.sync()
+        tablet.device.runner.sync()
+        // The tablet hears of the close before the phone releases its lease.
+        time.now += 60_000L
+        tablet.device.checkIns.checkOutAt(first.id, time.now, ClosedBy.IN_APP)
 
-        assertNull(rig.sessions.beforeCheckIn())
-        val shown = rig.notifier.shown.single()
-        assertEquals(NotificationIds.SYNC_REFUSAL to NotificationChannels.SYNC, shown.id to shown.channelId)
-        assertEquals("copy-${R.string.sync_notice_open_elsewhere}", shown.body)
+        val second = tablet.checkIn()
+
+        assertNotNull(second)
+        assertEquals(second!!.id, server.lease?.sessionId)
+        assertEquals(tablet.device.store.deviceId, server.lease?.deviceId)
     }
 
     @Test
-    fun `a lease whose session is closed here is replaced`() = runTest(UnconfinedTestDispatcher()) {
-        val rig = Rig(this, server, nine)
-        val closed =
-            CheckInSession(
-                startedAt = nine - 10,
-                stoppedAt = nine - 5,
-                duration = 5,
-                dateKey = "2026-06-15",
-                habitId = 1,
-                uuid = "s-a",
-                closedBy = ClosedBy.IN_APP,
-            )
-        rig.repo.insertSynced(closed)
-        server.lease = SessionLease("s-a", "a", nine + 1)
+    fun `an unreachable server never refuses a check-in`() = runTest {
+        val (phone, _) = twoDevices(this)
+        server.intercept = { com.checkin.app.sync.SyncReply.NoAnswer(NoAnswer.OFFLINE) }
 
-        assertNotNull(rig.sessions.beforeCheckIn())
+        assertNotNull(phone.checkIn())
+        assertNull(phone.device.store.leaseSessionId)
     }
 
     @Test
-    fun `an unreachable server lets the check-in through`() = runTest(UnconfinedTestDispatcher()) {
-        val rig = Rig(this, server, nine)
-        server.reachable = false
-        assertNotNull(rig.sessions.beforeCheckIn())
+    fun `the device that checked in closes at once`() = runTest {
+        val (phone, _) = twoDevices(this)
+        val opened = phone.checkIn()!!
+        val before = server.requests.size
+
+        assertEquals(CheckOutPermit.Now, phone.sessions.beforeCheckOut(opened, ClosedBy.IN_APP))
+        assertEquals(before, server.requests.size)
     }
 
     @Test
-    fun `a check-in that did not open gives its lease back`() = runTest(UnconfinedTestDispatcher()) {
-        val rig = Rig(this, server, nine)
-        val uuid = checkNotNull(rig.sessions.beforeCheckIn())
-        rig.sessions.afterCheckIn(uuid, opened = false)
-        assertEquals(listOf(uuid), server.released)
-        assertNull(server.lease)
+    fun `another device pushes its close first and closes at that instant`() = runTest {
+        val (phone, tablet) = twoDevices(this)
+        val opened = phone.checkIn()!!
+        phone.device.runner.sync()
+        tablet.device.runner.sync()
+        val there = tablet.device.sessions.sessions.single()
+        time.now += 3_600_000L
+
+        val permit = tablet.sessions.beforeCheckOut(there, ClosedBy.IN_APP)
+
+        assertEquals(CheckOutPermit.At(time.now), permit)
+        val pushed = server.log.last()
+        assertEquals(tablet.device.store.deviceId, pushed.deviceId)
+        assertTrue(opened.id in pushed.changeSet)
     }
 
     @Test
-    fun `this device's own session closes here, online or not`() = runTest(UnconfinedTestDispatcher()) {
-        val rig = Rig(this, server, nine)
-        server.reachable = false
-        val open = CheckInSession(startedAt = nine - 10, dateKey = "2026-06-15", habitId = 1, uuid = "mine")
-        assertEquals(CheckOutPermit.Now, rig.sessions.beforeCheckOut(open, ClosedBy.IN_APP))
-    }
+    fun `another device out of reach is refused the close`() = runTest {
+        val (phone, tablet) = twoDevices(this)
+        phone.checkIn()
+        phone.device.runner.sync()
+        tablet.device.runner.sync()
+        val there = tablet.device.sessions.sessions.single()
+        server.intercept = { com.checkin.app.sync.SyncReply.NoAnswer(NoAnswer.OFFLINE) }
 
-    @Test
-    fun `another device's session closes through the server or not at all`() = runTest(UnconfinedTestDispatcher()) {
-        val rig = Rig(this, server, nine)
-        val theirs = SyncSession("theirs", "habit", nine - 10, "2026-06-15", "UTC", startedOn = "a")
-        rig.syncDao.putSessions(listOf(SyncedSession.of(theirs)))
-        val open = CheckInSession(startedAt = nine - 10, dateKey = "2026-06-15", habitId = 1, uuid = "theirs")
-
-        assertEquals(CheckOutPermit.At(nine), rig.sessions.beforeCheckOut(open, ClosedBy.IN_APP))
-        assertEquals(1, server.batches.size)
-
-        server.reachable = false
-        assertEquals(CheckOutPermit.Refused, rig.sessions.beforeCheckOut(open, ClosedBy.IN_APP))
-        assertEquals("copy-${R.string.sync_notice_check_out_elsewhere}", rig.notifier.shown.single().body)
-
-        rig.sessions.afterCheckOut(open.copy(stoppedAt = nine))
-        assertEquals(listOf(NotificationIds.SYNC_REFUSAL), rig.notifier.cancelled)
-    }
-
-    @Test
-    fun `until setup finishes a check-in takes no lease`() = runTest(UnconfinedTestDispatcher()) {
-        val rig = Rig(this, server, nine, on = false)
-        rig.store.setToken(FakeSyncServer.TOKEN)
-        rig.store.saveProgress(SetupProgress(SetupStep.MERGE_PREVIEW))
-
-        assertNotNull(rig.sessions.beforeCheckIn())
-        assertNull(server.lease)
-        assertEquals(0, server.leaseRequests)
-    }
-
-    @Test
-    fun `a revoked token signs out here and lets another device's session close here`() =
-        runTest(UnconfinedTestDispatcher()) {
-            val rig = Rig(this, server, nine)
-            val theirs = SyncSession("theirs", "habit", nine - 10, "2026-06-15", "UTC", startedOn = "a")
-            rig.syncDao.putSessions(listOf(SyncedSession.of(theirs)))
-            val open = CheckInSession(startedAt = nine - 10, dateKey = "2026-06-15", habitId = 1, uuid = "theirs")
-            server.revoked = true
-
-            assertEquals(CheckOutPermit.Now, rig.sessions.beforeCheckOut(open, ClosedBy.IN_APP))
-            assertEquals(false, rig.store.isOn())
-            assertNull(rig.store.token())
-        }
-
-    @Test
-    fun `a granted check-in is remembered as leased`() = runTest(UnconfinedTestDispatcher()) {
-        val rig = Rig(this, server, nine)
-        val uuid = rig.sessions.beforeCheckIn()
-        assertEquals(uuid, rig.store.leasedSession())
-    }
-
-    @Test
-    fun `a close that reached the server unanswered is not refused`() = runTest(UnconfinedTestDispatcher()) {
-        val rig = Rig(this, server, nine)
-        val theirs = SyncSession("theirs", "habit", nine - 10, "2026-06-15", "UTC", startedOn = "a")
-        rig.syncDao.putSessions(listOf(SyncedSession.of(theirs)))
-        val open = CheckInSession(startedAt = nine - 10, dateKey = "2026-06-15", habitId = 1, uuid = "theirs")
-        server.pushAnswersLost = true
-
-        assertEquals(CheckOutPermit.At(nine), rig.sessions.beforeCheckOut(open, ClosedBy.IN_APP))
+        assertEquals(CheckOutPermit.Refused, tablet.sessions.beforeCheckOut(there, ClosedBy.IN_APP))
+        assertEquals(NotificationIds.SYNC_REFUSAL, tablet.notifier.shown.single().id)
     }
 }
