@@ -40,10 +40,9 @@ final class ReminderPlan {
 
     private init(_ queue: DatabaseQueue) throws {
         self.queue = queue
-        var migrator = DatabaseMigrator()
-        migrator.registerMigration("v1") { db in
+        try queue.write { db in
             try db.execute(sql: """
-                CREATE TABLE planned (
+                CREATE TABLE IF NOT EXISTS planned (
                     habit_id TEXT NOT NULL,
                     day TEXT NOT NULL,
                     step INTEGER NOT NULL,
@@ -52,13 +51,12 @@ final class ReminderPlan {
                     body_key TEXT NOT NULL,
                     PRIMARY KEY (habit_id, day, step)
                 );
-                CREATE TABLE plan_cut (
+                CREATE TABLE IF NOT EXISTS plan_cut (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
                     cut_at INTEGER
                 );
                 """)
         }
-        try migrator.migrate(queue)
     }
 
     @MainActor private static var shared: ReminderPlan?
@@ -66,7 +64,7 @@ final class ReminderPlan {
     /// The process's one plan on disk, opened on first ask and shared as the record is.
     @MainActor static func sharedOnDisk() throws -> ReminderPlan {
         if let shared { return shared }
-        var file = try RecordLocation.legacyFolder().appendingPathComponent(fileName)
+        var file = try RecordLocation.appSupport().appendingPathComponent(fileName)
         let plan = try ReminderPlan(DatabaseQueue(path: file.path))
         file.excludeFromBackup()
         shared = plan

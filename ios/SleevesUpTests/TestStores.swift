@@ -34,18 +34,10 @@ extension RecordStores {
         let settings = SettingsStore(defaults: UserDefaults(suiteName: name)!)
         let device = DeviceStore(file: file, secrets: secrets, nowMs: Clock.nowMs(now()))
         let database = try DatabaseQueue()
-        try RecordDatabase.prepare(database, deviceId: device.deviceId, legacy: .none, nowMs: 0)
+        try RecordDatabase.prepare(database, deviceId: device.deviceId, nowMs: 0)
         return RecordStores(
             device: device, settings: settings, writer: RecordWriter(database: database, deviceId: device.deviceId, now: now)
         )
-    }
-}
-
-extension LegacyRecord {
-    /// An install that never had an earlier build.
-    static var none: LegacyRecord {
-        let empty = UserDefaults(suiteName: "test-legacy-\(UUID().uuidString)")!
-        return LegacyRecord(old: empty, settings: empty)
     }
 }
 

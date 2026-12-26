@@ -2,9 +2,8 @@ import Foundation
 import GRDB
 import Shared
 
-/// The shared record migration's SQL seam (`MigrationSql`) over one GRDB connection, so iOS runs the
-/// very statements Android runs: the tables of `RecordTables`, the triggers of `RecordSchema`, and
-/// `RecordMigration`'s copy of the record before them.
+/// The shared record's SQL seam (`MigrationSql`) over one GRDB connection, so iOS runs the very
+/// statements Android runs: the tables of `RecordTables` and the triggers of `RecordSchema`.
 ///
 /// Kotlin cannot carry a Swift error across, so the first failure is held, every later statement does
 /// nothing, and the caller ends with `rethrow()`, which rolls the whole transaction back.

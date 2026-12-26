@@ -168,7 +168,7 @@ Nudges older than the wording history (60 days, `NudgeVoice.HISTORY_MS`) and the
 
 1. **Typed code.** No raw string reaches a DAO or a GRDB record for a column with a format. `day` is a `LocalDate`, `reminder_time` a `LocalTime`, `snooze_duration` a `Duration`, every id a UUID type, every instant an integer, every enum its frozen key. One converter per type turns it into text, in `:shared`, so both apps write the same spelling (`LocalDate.toString()` is always ISO with Latin digits). A DAO parameter for a formatted column is never a `String`.
 2. **Strict decoding, both ways.** `RecordCodec` parses every field of a change set into its type: `LocalDate.parse`, a UUID with its version checked, an enum by its key, an integer only where one is expected. A pulled entry that fails is not applied: the device keeps `applied_seq` short of it, writes `last_sync_problem` and stops, as it does for a newer schema version, and never skips it. The writing device runs the same check on each change set before writing it to the outbox, so a bad one fails the local transaction instead of reaching the log.
-3. **Triggers in the database.** A `BEFORE INSERT` and a `BEFORE UPDATE` trigger on each table (on `nudges`, `nudge_events` and `outbox`, which are never updated, the insert one alone: the first two are refused every update by their invariant triggers, and an outbox entry is only inserted and deleted) abort a row that breaks a rule below, inside the transaction that tried to write it. This is the only guard that covers what never passes through sync: the free app's whole record, both platforms' migrations, and iOS's own Swift converters.
+3. **Triggers in the database.** A `BEFORE INSERT` and a `BEFORE UPDATE` trigger on each table (on `nudges`, `nudge_events` and `outbox`, which are never updated, the insert one alone: the first two are refused every update by their invariant triggers, and an outbox entry is only inserted and deleted) abort a row that breaks a rule below, inside the transaction that tried to write it. This is the only guard that covers what never passes through sync: the free app's whole record, Android's migration, and iOS's own Swift converters.
 
 | Columns | Rule, in SQL |
 |---|---|
@@ -538,7 +538,7 @@ Where each store lives is [§3](#3-stores); the iOS rules behind these are in [`
 
 ## 11. The migration
 
-Users hold Android's `_app` at version 2 and iOS 1.0's `record.sqlite`; the later versions of both before this schema were never released, but are taken too. `RecordMigration`, in `:shared`, runs over both apps' databases: the new tables built beside the old, copied, the old dropped, in one migration.
+Android's alone: no released iOS build holds an earlier record, so iOS creates this one directly ([`grdb-architecture.md`](grdb-architecture.md)). Users hold Android's `_app` at version 2; version 3 was never released, but is taken too. `RecordMigration`, in `:shared`, runs over it: the new tables built beside the old, copied, the old dropped, in one migration.
 
 ### The record
 
@@ -547,7 +547,7 @@ Users hold Android's `_app` at version 2 and iOS 1.0's `record.sqlite`; the late
 | `habits.uuid` (v4) | `habits.id` = a new UUIDv7 per habit, its time taken from `created_at`, so every id in the record is a v7. Rewritten in place, in this migration, everywhere a habit is named: `sessions.habit_id`, `settings.selected_habit_id`, and the `reminder_prefs` lookup below (by the old uuid). Safe because sync never shipped, so no other device or server holds the old ids. The integer id goes. |
 | `habits.archived` | `status`: `archived` when 1, else `active` |
 | `habits.name` | Trimmed; blank becomes null, owed a name |
-| The minute of day and snooze minutes, kept outside the record by the old uuid (`reminder_prefs`; iOS's `UserDefaults`) | `reminder_time` as `HH:MM`; `snooze_duration` as an ISO 8601 duration written by `toIsoString()` (30 minutes is `PT30M`). Unset, or not one of the choices: the default, `PT10M` |
+| The minute of day and snooze minutes, kept outside the record by the old uuid (`reminder_prefs`) | `reminder_time` as `HH:MM`; `snooze_duration` as an ISO 8601 duration written by `toIsoString()` (30 minutes is `PT30M`). Unset, or not one of the choices: the default, `PT10M` |
 | `habits.created_at` | `created_at`; `updated_at` = `created_at` |
 | `habits.channel_id` | dropped; every habit's channel is derived from its id. |
 | `sessions` (a v2 row has no uuid) | `sessions.id` = a new UUIDv7 per row, its time taken from `started_at` so ids sort by start; `habit_id` = the habit's new id |
@@ -567,12 +567,11 @@ Users hold Android's `_app` at version 2 and iOS 1.0's `record.sqlite`; the late
 
 ### The other stores
 
-- **The reminder ledger is not migrated**, on either platform: `nudges.db` and `nudges.sqlite` are deleted. It is scheduler state; the cost is that the day's ladder restarts once and the wording rotation starts fresh. So is sync's old database, which no user holds.
+- **The reminder ledger is not migrated**: `nudges.db` is deleted. It is scheduler state; the cost is that the day's ladder restarts once and the wording rotation starts fresh. So is sync's old database, which no user holds.
 - **Every habit reminder channel is retired** (Android). New ids mean new channels, so every habit's reminders move to `nudge_h_<id>`, and the channel reconcile ([`habits`](#habits)) deletes the old ones. The old ids are never reused, since a deleted channel is tombstoned and a reused id would inherit its settings. **Lossy, accepted**: whatever a user set on an old channel does not carry over, so a user who had silenced a habit's reminders hears them again until they mute its new channel.
 - **`_app` becomes `record.sqlite`** (Android) before Room first opens it, with any `-wal`, `-shm` or `-journal` file, and only when `_app` exists and `record.sqlite` does not, so a second run does nothing. The backup rules name both, so a backup taken before the update still restores.
-- **The prompts already raised** move to `onboarding`: Android's `prompt_prefs`, iOS's `UserDefaults` flags.
-- **iOS's reminders switched off** move to `settings.reminders_off_habit_ids` under the new ids. Pending and delivered notifications name the old uuids, so they are removed and the plan is rebuilt the first time code runs.
+- **The prompts already raised** move from `prompt_prefs` to `onboarding`.
 
 ### Proving it
 
-No gate catches a broken migration. On each platform, install the last released build, seed it (habits, archived habits, closed sessions of every `closed_by`, one open session, reminder times), install the new build over it, and check every row and pref against the tables above. The validation triggers ([§5](#types-and-formats)) abort the migration if it writes a value in the wrong format, so a format bug fails this check instead of reaching a user. `RecordMigrationTest` (Android) and `RecordMigrationTests` (iOS) run the SQL over a seeded database, not the install.
+No gate catches a broken migration. Install the last released build, seed it (habits, archived habits, closed sessions of every `closed_by`, one open session, reminder times), install the new build over it, and check every row and pref against the tables above. The validation triggers ([§5](#types-and-formats)) abort the migration if it writes a value in the wrong format, so a format bug fails this check instead of reaching a user. `RecordMigrationTest` runs the SQL over a seeded database, not the install.

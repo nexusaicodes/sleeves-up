@@ -52,12 +52,6 @@ enum NotificationKinds {
     /// Silences the habit until tomorrow's first ring, on every device of the account.
     static let skipTodayAction = "SKIP_TODAY"
 
-    /// Clears every pending and delivered notification, for a record whose ids they no longer name.
-    static func removeAll(on center: UNUserNotificationCenter = .current()) {
-        center.removeAllPendingNotificationRequests()
-        center.removeAllDeliveredNotifications()
-    }
-
     static func register(on center: UNUserNotificationCenter = .current()) {
         center.setNotificationCategories(categories())
     }
