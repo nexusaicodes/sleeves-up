@@ -38,18 +38,25 @@ enum NotificationKinds {
     /// the presence gate for a check-in to that habit, and whose Snooze and Skip today are
     /// answered in the background.
     static let habitReminder = "HABIT_REMINDER"
-    /// The habit reminder's `userInfo` key holding the habit's uuid.
-    static let habitUuidKey = "habitUuid"
+    /// The habit reminder's `userInfo` key holding the habit's id.
+    static let habitIdKey = "habitUuid"
     /// The habit reminder's `userInfo` key holding the `yyyy-MM-dd` day its ring belongs to, so an
-    /// answer given after midnight is not taken for today's. A ring planned before the ladder carries
-    /// none.
+    /// answer given after midnight is not taken for today's.
     static let dateKeyKey = "dateKey"
+    /// The habit reminder's `userInfo` key holding its ring's step of the day.
+    static let stepKey = "step"
     /// Opens the presence gate for the habit, as a tap does; it counts as a snooze.
     static let checkInAction = "CHECK_IN"
     /// Rings again one snooze length later; answered without opening the app.
     static let snoozeAction = "SNOOZE"
-    /// Silences the habit until tomorrow's first ring; scheduler state only, never the record.
+    /// Silences the habit until tomorrow's first ring, on every device of the account.
     static let skipTodayAction = "SKIP_TODAY"
+
+    /// Clears every pending and delivered notification, for a record whose ids they no longer name.
+    static func removeAll(on center: UNUserNotificationCenter = .current()) {
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+    }
 
     static func register(on center: UNUserNotificationCenter = .current()) {
         center.setNotificationCategories(categories())
@@ -61,7 +68,7 @@ enum NotificationKinds {
             UNNotificationAction(identifier: dismissAction, title: String(app: "Dismiss"), options: []),
             UNNotificationAction(identifier: checkOutAction, title: String(app: "Check Out"), options: [.foreground]),
         ]
-        // Snooze and Skip today write only the reminder ledger, so neither asks for an unlock, and
+        // Snooze and Skip today write only the ring's answer, so neither asks for an unlock, and
         // neither is destructive: skipping a day is a choice the app does not grade.
         let habitActions = [
             UNNotificationAction(identifier: checkInAction, title: String(app: "Check In"), options: [.foreground]),

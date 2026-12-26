@@ -9,7 +9,7 @@ struct HabitsView: View {
 
     let habits: HabitStore
 
-    @Environment(ReminderSettings.self) private var settings
+    @Environment(SettingsStore.self) private var settings
     @State private var editing: HabitEditorTarget?
     @State private var showingArchived = false
     @State private var notice: String?
@@ -53,7 +53,7 @@ struct HabitsView: View {
         } label: {
             row(
                 title: HabitText.name(habit),
-                caption: ReminderText.summary(on: settings.isOn(habit.uuid), minute: settings.minute(habit.uuid))
+                caption: ReminderText.summary(on: settings.remindersOn(habit.id), minute: habit.reminderMinute)
             )
         }
         .accessibilityHint("Edit habit")

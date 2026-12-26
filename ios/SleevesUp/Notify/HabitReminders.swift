@@ -6,15 +6,15 @@ import UserNotifications
 /// Each active habit's ladder of reminders (iOS rules 3 and 7), planned ahead by the shared
 /// `NudgePlan.planLadders` from the same `NudgeFacts` Android rings from, and redone whenever app code
 /// runs: on open, on return to the foreground, at midnight, after every check-in and check-out, after
-/// any change to the habits or their reminder settings, on a background refresh and on every Snooze
-/// or Skip today (`respond`). A Clear runs no code: the plan already treats every ring as left alone.
+/// any change to the habits or their reminders, after a sync round applied something, on a background
+/// refresh and on every answer (`respond`). A Clear runs no code: the plan already treats every ring
+/// as left alone.
 ///
-/// A replan settles the rings whose instant has passed into the ledger as shown, then replaces every
-/// pending ring with the new plan. Each ring is its own request (`identifier(habitUuid:fireAtMs:)`),
-/// since pending requests are unique by identifier and a delivered one cannot be replaced in place;
-/// a habit's rings share one thread in Notification Center, and every replan takes out all but the
-/// newest still-ringing one, and every ring of a habit checked in to, skipped, switched off or
-/// archived since, as Android's `PostedNudges.retire` does.
+/// A replan settles the rings whose instant has passed into the record as shown, then replaces every
+/// pending ring with the new plan. Each ring is its own request (`identifier`), named by the record's
+/// key for it, since a delivered one cannot be replaced in place; a habit's rings share one thread in
+/// Notification Center, and every replan takes out all but the newest one still ringing, and every
+/// ring answered on any device, or of a habit checked in to, skipped, switched off or archived since.
 ///
 /// Done comes from the record (a session dated today), as on Android, and so does the Hold: another
 /// habit's session open and dated today plans no re-rings, and the ladder resumes one snooze length
@@ -23,65 +23,62 @@ import UserNotifications
 final class HabitReminders {
 
     /// How far back delivered rings are looked for to take out of Notification Center: fifteen days,
-    /// longer than a ring plausibly sits unread there, and a small slice of the `NudgeVoice.HISTORY_MS`
-    /// of rings the ledger keeps for the wording rotation, so each replan reads few rows.
+    /// longer than a ring plausibly sits unread there.
     static let cleanupReachMs: Int64 = 15 * 24 * TimeUnitsKt.MILLIS_PER_HOUR
 
-    private let record: DatabaseQueue
-    private let ledger: NudgeLedger
-    private let settings: ReminderSettings
+    private let writer: RecordWriter
+    private let settings: SettingsStore
+    private let plan: ReminderPlan
     private let center: NotificationScheduling
     private let now: () -> Date
     private let zone: () -> TimeZone
 
     init(
-        record: DatabaseQueue,
-        ledger: NudgeLedger,
-        settings: ReminderSettings,
+        stores: RecordStores,
+        plan: ReminderPlan,
         center: NotificationScheduling = UNUserNotificationCenter.current(),
         now: @escaping () -> Date = Date.init,
         zone: @escaping () -> TimeZone = { TimeZone.current }
     ) {
-        self.record = record
-        self.ledger = ledger
-        self.settings = settings
+        writer = stores.writer
+        settings = stores.settings
+        self.plan = plan
         self.center = center
         self.now = now
         self.zone = zone
     }
 
-    /// The identifier a habit's ring at `fireAtMs` is scheduled under, one per ring.
-    static func identifier(habitUuid: String, fireAtMs: Int64) -> String {
-        "nudge-\(habitUuid)-\(fireAtMs)"
-    }
-
-    /// The identifier a once-a-day reminder for `dateKey` was scheduled under before the ladder,
-    /// still possibly in Notification Center.
-    static func dayIdentifier(habitUuid: String, dateKey: String) -> String {
-        "nudge-\(habitUuid)-\(dateKey)"
-    }
+    /// The identifier a ring is scheduled under: the record's key for it.
+    static func identifier(habitId: String, day: String, step: Int) -> String { "nudge-\(habitId)-\(day)-\(step)" }
 
     /// The Notification Center thread a habit's rings are grouped under.
-    static func threadIdentifier(habitUuid: String) -> String {
-        "habit-\(habitUuid)"
-    }
+    static func threadIdentifier(habitId: String) -> String { "habit-\(habitId)" }
 
-    /// Records `response` to a ring of `habitUuid` for `ringDateKey`, then replans. An answer to an
-    /// earlier day's ring (given after midnight) or about a habit no longer active records nothing. A
-    /// ring dated after today (one planned just past midnight, then a westward zone change) is
-    /// answered as today's, since today's ladder already counts it by its instant, as on Android.
-    /// Returns the new plan's cut.
+    /// Records `kind` (`snoozed`, `skipped` or `tapped`) for `habitId`'s ring `step` of `ringDay`, then
+    /// replans. The ring is settled first, in the same transaction, since an answer can come before any
+    /// replan has. An answer to an earlier day's ring (given after midnight) or about a habit no longer
+    /// active records nothing. A ring dated after today (one planned just past midnight, then a westward
+    /// zone change) is answered as today's latest, as on Android. Returns the new plan's cut.
     @discardableResult
-    func respond(_ response: NudgeResponse, habitUuid: String, ringDateKey: String) throws -> Int64? {
-        let nowDate = now()
-        let active = try record.read { db in
-            try Bool.fetchOne(
-                db, sql: "SELECT EXISTS (SELECT 1 FROM habits WHERE uuid = ? AND archived = 0)", arguments: [habitUuid]
-            ) ?? false
+    func respond(_ kind: NudgeEventKind, habitId: String, ringDay: String, step: Int) throws -> Int64? {
+        let nowMs = Clock.nowMs(now())
+        let today = Clock.dateKey(now(), in: zone())
+        let isAnswered = { (ring: ReminderPlan.Ring) in
+            ring.habitId == habitId && ring.day == ringDay && ring.step == step
         }
-        // ISO dates order as strings.
-        if active, ringDateKey >= Clock.dateKey(nowDate, in: zone()) {
-            try ledger.recordResponse(habitUuid: habitUuid, at: Clock.nowMs(nowDate), response: response)
+        try settle(where: { $0.fireAt <= nowMs || isAnswered($0) }) { db, changes in
+            // ISO dates order as strings.
+            guard ringDay >= today, let habit = try Habits.byId(db, habitId), !habit.archived else { return }
+            let rung = try Nudges.of(db, habitId: habitId, day: today)
+            guard let answered = ringDay == today
+                ? rung.first(where: { $0.step == step }) : rung.max(by: { $0.step < $1.step })
+            else { return }
+            let event = NudgeEventRow(
+                id: self.writer.newId(), habitId: habitId, day: today, step: answered.step, kind: kind,
+                deviceId: self.writer.deviceId, titleKey: nil, bodyKey: nil, occurredAt: nowMs
+            )
+            try Nudges.insert(db, event)
+            changes.add(.of(nudges: [], events: [event]))
         }
         return try replan()
     }
@@ -90,169 +87,149 @@ final class HabitReminders {
     /// Returns the cut: the earliest ring the plan should hold but left out, or nil.
     @discardableResult
     func replan() throws -> Int64? {
-        let nowDate = now()
-        let nowMs = Clock.nowMs(nowDate)
+        let nowMs = Clock.nowMs(now())
         let currentZone = zone()
-        let todayKey = Clock.dateKey(nowDate, in: currentZone)
-        let startOfToday = Clock.startOfDayMs(nowDate, in: currentZone)
-        // Everything the last plan scheduled is replaced, the rings settled as shown included.
-        let previous = try ledger.plannedIdentifiers()
-        try ledger.settle(
-            nowMs: nowMs,
-            keepSince: nowMs - NudgeVoice.shared.HISTORY_MS,
-            keepResponsesSince: Self.startOfYesterday(nowDate, in: currentZone)
-        )
+        let today = Clock.localDate(now(), in: currentZone)
+        try settle(where: { $0.fireAt <= nowMs })
+        let previous = try plan.rings()
+        let cutoff = NudgeRecord.shared.retentionCutoff(nowMs: nowMs)
+        try writer.database.write { db in try Nudges.prune(db, beforeMs: cutoff) }
 
-        let day = try readDay(todayKey: todayKey)
-        // Creation time, then uuid: an order every synced device shares, so each moves the same habit.
-        let inSharedOrder = day.habits.map(\.row).sorted { ($0.createdAt, $0.uuid) < ($1.createdAt, $1.uuid) }
-        settings.resolveClashes(activeInCreationOrder: inSharedOrder.map(\.uuid))
-
-        let reminded = day.habits.filter { settings.isOn($0.row.uuid) }
-        var ringing = Set<String>()
-        let ladders = try reminded.map { habit -> LadderHabit in
-            let uuid = habit.row.uuid
-            let rings = try ledger.rings(habitUuid: uuid, sinceMs: startOfToday)
-            let skipped = try ledger.lastResponse(habitUuid: uuid, response: .skip, sinceMs: startOfToday) != nil
-            let held = day.open.map { $0.dateKey == todayKey && $0.habitId != habit.row.id } ?? false
-            let facts = NudgeFacts(
-                nowMillis: nowMs,
-                reminderMinute: Int32(settings.minute(uuid)),
-                snoozeMinutes: Int32(settings.snoozeMinutes(uuid)),
-                hasCheckedInToday: habit.sessionToday,
-                skippedToday: skipped,
-                refusedToday: false,
-                ringsTodayMs: rings.map { KotlinLong(value: $0.at) },
-                lastSnoozeAtMs: try ledger.lastResponse(habitUuid: uuid, response: .snooze, sinceMs: startOfToday)
-                    .map { KotlinLong(value: $0) },
-                heldByOtherSession: held,
-                lastCheckOutTodayMs: day.lastCheckOut.map { KotlinLong(value: $0) }
-            )
-            if !habit.sessionToday, !skipped { ringing.insert(uuid) }
-            return LadderHabit(
-                habitId: habit.row.id,
-                uuid: uuid,
-                today: facts,
-                lastSessionDayBeforeToday: habit.lastSessionKey.flatMap(Clock.localDate(key:)),
-                todaysWording: rings.first.map { RingWording(titleKey: $0.titleKey, bodyKey: $0.bodyKey) },
-                shownWording: try ledger.shownWording(
-                    habitUuid: uuid, sinceMs: nowMs - NudgeVoice.shared.HISTORY_MS
-                ).mapValues { KotlinLong(value: $0) }
-            )
-        }
-        let plan = NudgePlan.shared.planLadders(
-            habits: ladders,
-            nowMs: nowMs,
-            zone: Clock.kotlinZone(currentZone),
+        let reminded = try readDay(today: today, nowMs: nowMs).filter { settings.remindersOn($0.habit.id) }
+        let next = NudgePlan.shared.planLadders(
+            habits: reminded.map(\.ladder), nowMs: nowMs, zone: Clock.kotlinZone(currentZone),
             copy: { NudgeCatalog.keys($0) }
         )
 
-        center.removeDelivered(try staleDelivered(
-            nowMs: nowMs, startOfToday: startOfToday, ringing: ringing, zone: currentZone
-        ))
-        center.removePending(previous)
-        let byId = Dictionary(uniqueKeysWithValues: reminded.map { ($0.row.id, $0.row) })
-        var scheduled: [NudgeLedger.Planned] = []
-        for entry in plan.rings {
-            guard let habit = byId[entry.habitId],
-                  let title = NudgeCatalog.title(entry.titleKey, habitName: habit.name),
+        center.removeDelivered(try staleDelivered(nowMs: nowMs, ringing: reminded.compactMap(\.ringing)))
+        center.removePending(previous.map { Self.identifier(habitId: $0.habitId, day: $0.day, step: $0.step) })
+        let names = Dictionary(uniqueKeysWithValues: reminded.map { ($0.habit.id, $0.habit.name) })
+        var scheduled: [ReminderPlan.Ring] = []
+        for entry in next.rings {
+            guard let title = NudgeCatalog.title(entry.titleKey, habitName: names[entry.habitId] ?? nil),
                   let body = NudgeCatalog.body(entry.bodyKey)
             else { continue }
-            let identifier = Self.identifier(habitUuid: habit.uuid, fireAtMs: entry.fireAtMs)
-            let content = UNMutableNotificationContent()
-            content.title = title
-            content.body = body
-            content.sound = .default
-            content.categoryIdentifier = NotificationKinds.habitReminder
-            content.threadIdentifier = Self.threadIdentifier(habitUuid: habit.uuid)
-            content.userInfo = [
-                NotificationKinds.habitUuidKey: habit.uuid,
-                NotificationKinds.dateKeyKey: entry.date.description(),
-            ]
-            // No ring near now is skipped: its pending request was just removed, so skipping it could
-            // lose it. A replan racing the instant can show one twice, which is the lesser fault.
-            let interval = TimeInterval(entry.fireAtMs - nowMs) / 1000
-            center.add(UNNotificationRequest(
-                identifier: identifier,
-                content: content,
-                trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(interval, 1), repeats: false)
-            ))
-            scheduled.append(NudgeLedger.Planned(
-                identifier: identifier, habitUuid: habit.uuid, fireAt: entry.fireAtMs,
+            let ring = ReminderPlan.Ring(
+                habitId: entry.habitId, day: entry.date.description(), step: Int(entry.step), fireAt: entry.fireAtMs,
                 titleKey: entry.titleKey, bodyKey: entry.bodyKey
-            ))
+            )
+            schedule(ring, title: title, body: body, nowMs: nowMs)
+            scheduled.append(ring)
         }
-        let cut = plan.truncatedAtMs?.int64Value
-        try ledger.replacePlan(scheduled, cutMs: cut)
+        let cut = next.truncatedAtMs?.int64Value
+        try plan.replace(with: scheduled, cutMs: cut)
         return cut
     }
 
-    /// The identifiers of every ring shown within `cleanupReachMs`, under both the ladder's and the
-    /// once-a-day form, except the newest ring today of each habit in `ringing`, which stays as the
-    /// one reminder of that habit in Notification Center.
-    private func staleDelivered(
-        nowMs: Int64, startOfToday: Int64, ringing: Set<String>, zone: TimeZone
-    ) throws -> [String] {
-        let shown = try ledger.shownRings(sinceMs: nowMs - Self.cleanupReachMs)
-        var newestToday: [String: Int64] = [:]
-        for ring in shown where ring.at >= startOfToday && ringing.contains(ring.habitUuid) {
-            newestToday[ring.habitUuid] = max(newestToday[ring.habitUuid] ?? .min, ring.at)
+    private func schedule(_ ring: ReminderPlan.Ring, title: String, body: String, nowMs: Int64) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        content.categoryIdentifier = NotificationKinds.habitReminder
+        content.threadIdentifier = Self.threadIdentifier(habitId: ring.habitId)
+        content.userInfo = [
+            NotificationKinds.habitIdKey: ring.habitId,
+            NotificationKinds.dateKeyKey: ring.day,
+            NotificationKinds.stepKey: ring.step,
+        ]
+        // No ring near now is skipped: its pending request was just removed, so skipping it could
+        // lose it. A replan racing the instant can show one twice, which is the lesser fault.
+        let interval = TimeInterval(ring.fireAt - nowMs) / 1000
+        center.add(UNNotificationRequest(
+            identifier: Self.identifier(habitId: ring.habitId, day: ring.day, step: ring.step),
+            content: content,
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(interval, 1), repeats: false)
+        ))
+    }
+
+    /// Records the planned rings that `isDue` picks as shown, each its `nudges` row (kept as it is when
+    /// another device wrote that ring first) and this device's `shown` event with its wording, then
+    /// runs `answer` in the same transaction. A ring is dropped from the plan only once recorded, so a
+    /// crash between the two records it again as nothing new.
+    private func settle(
+        where isDue: (ReminderPlan.Ring) -> Bool,
+        then answer: (Database, RecordWriter.Changes) throws -> Void = { _, _ in }
+    ) throws {
+        let due = try plan.rings().filter(isDue)
+        try writer.write { db, changes in
+            for ring in due where try Habits.byId(db, ring.habitId) != nil {
+                let known = try Nudges.events(db, habitId: ring.habitId, day: ring.day).contains {
+                    $0.step == ring.step && $0.deviceId == self.writer.deviceId && $0.kind == .shown
+                }
+                if known { continue }
+                let nudge = NudgeRow(
+                    habitId: ring.habitId, day: ring.day, step: Int32(ring.step), dueAt: ring.fireAt
+                )
+                let event = NudgeEventRow(
+                    id: self.writer.newId(), habitId: ring.habitId, day: ring.day, step: Int32(ring.step), kind: .shown,
+                    deviceId: self.writer.deviceId, titleKey: ring.titleKey, bodyKey: ring.bodyKey, occurredAt: ring.fireAt
+                )
+                let isNew = try Nudges.insert(db, nudge)
+                try Nudges.insert(db, event)
+                changes.add(.of(nudges: isNew ? [nudge] : [], events: [event]))
+            }
+            try answer(db, changes)
         }
-        return shown.flatMap { ring -> [String] in
-            if newestToday[ring.habitUuid] == ring.at { return [] }
-            return [
-                Self.identifier(habitUuid: ring.habitUuid, fireAtMs: ring.at),
-                Self.dayIdentifier(habitUuid: ring.habitUuid, dateKey: Clock.dateKey(Clock.date(ms: ring.at), in: zone)),
-            ]
-        }
+        center.removePending(due.map { Self.identifier(habitId: $0.habitId, day: $0.day, step: $0.step) })
+        try plan.settled(due)
+    }
+
+    /// The identifiers of every ring within `cleanupReachMs` but those in `ringing`: each habit's
+    /// newest ring today, while nothing has answered it.
+    private func staleDelivered(nowMs: Int64, ringing: [NudgeKey]) throws -> [String] {
+        let keep = Set(ringing.map { Self.identifier(habitId: $0.habitId, day: $0.day, step: Int($0.step)) })
+        return try writer.database.read { db in try Nudges.due(db, sinceMs: nowMs - Self.cleanupReachMs) }
+            .map { Self.identifier(habitId: $0.habitId, day: $0.day, step: Int($0.step)) }
+            .filter { !keep.contains($0) }
     }
 
     /// One active habit as the plan reads it from the record.
     private struct HabitDay {
-        let row: HabitRow
-        /// A session of this habit is dated today, open or closed.
-        let sessionToday: Bool
-        let lastSessionKey: String?
+        let habit: HabitRow
+        let ladder: LadderHabit
+        /// Today's newest ring, while it still asks: the one reminder of this habit left in
+        /// Notification Center.
+        let ringing: NudgeKey?
     }
 
-    /// The record's part of today: the active habits in creation order, the open session of any
-    /// habit, and the latest check-out among today's sessions, from which a held ladder resumes.
-    private struct RecordDay {
-        let habits: [HabitDay]
-        let open: (habitId: Int64, dateKey: String)?
-        let lastCheckOut: Int64?
-    }
-
-    private func readDay(todayKey: String) throws -> RecordDay {
-        try record.read { db in
-            let habits = try HabitRow.fetchAll(db, sql: "SELECT * FROM habits WHERE archived = 0 ORDER BY id ASC").map { habit in
-                HabitDay(
-                    row: habit,
-                    sessionToday: try Bool.fetchOne(
-                        db, sql: "SELECT EXISTS (SELECT 1 FROM sessions WHERE habit_id = ? AND date_key = ?)",
-                        arguments: [habit.id, todayKey]
-                    ) ?? false,
-                    lastSessionKey: try String.fetchOne(
-                        db, sql: "SELECT MAX(date_key) FROM sessions WHERE habit_id = ? AND date_key < ?",
-                        arguments: [habit.id, todayKey]
-                    )
+    /// The active habits' days, in the order every device shares, from one read of the record.
+    private func readDay(today: Kotlinx_datetimeLocalDate, nowMs: Int64) throws -> [HabitDay] {
+        let key = today.description()
+        return try writer.database.read { db in
+            let sessions = try Sessions.onDays(db, habitId: nil, from: today, through: today)
+            let open = sessions.first { $0.stoppedAt == nil }
+            let lastCheckOut = sessions.compactMap(\.stoppedAt).max()
+            return try Habits.active(db).map { habit in
+                let events = try Nudges.events(db, habitId: habit.id, day: key)
+                let nudges = try Nudges.of(db, habitId: habit.id, day: key)
+                let facts = NudgeRecord.shared.facts(
+                    nowMs: nowMs,
+                    reminderMinute: Int32(habit.reminderMinute),
+                    snoozeMinutes: Int32(habit.snoozeMinutes),
+                    todaysEvents: events,
+                    hasCheckedInToday: sessions.contains { $0.habitId == habit.id },
+                    heldByOtherSession: open.map { $0.habitId != habit.id } ?? false,
+                    lastCheckOutTodayMs: lastCheckOut.map { KotlinLong(value: $0) }
+                )
+                let newest = nudges.max { $0.step < $1.step }
+                let answered = events.contains { $0.step == newest?.step && $0.kind != .shown }
+                return HabitDay(
+                    habit: habit,
+                    ladder: LadderHabit(
+                        habitId: habit.id,
+                        today: facts,
+                        lastSessionDayBeforeToday: try Sessions.lastDay(db, habitId: habit.id, before: today)
+                            .flatMap(Clock.localDate(key:)),
+                        nextStepToday: NudgeRecord.shared.nextStep(todaysNudges: nudges),
+                        todaysWording: NudgeRecord.shared.todaysWording(todaysEvents: events),
+                        shownWording: NudgeRecord.shared.wordingHistory(shownEvents: try Nudges.shown(
+                            db, habitId: habit.id, sinceMs: nowMs - NudgeVoice.shared.HISTORY_MS
+                        ))
+                    ),
+                    ringing: facts.hasCheckedInToday || facts.skippedToday || answered ? nil : newest?.key
                 )
             }
-            let open = try Row.fetchOne(
-                db, sql: "SELECT habit_id, date_key FROM sessions WHERE stopped_at IS NULL LIMIT 1"
-            ).map { (habitId: $0["habit_id"] as Int64, dateKey: $0["date_key"] as String) }
-            let lastCheckOut = try Int64.fetchOne(
-                db, sql: "SELECT MAX(stopped_at) FROM sessions WHERE date_key = ?", arguments: [todayKey]
-            )
-            return RecordDay(habits: habits, open: open, lastCheckOut: lastCheckOut)
         }
-    }
-
-    /// The epoch millis of the midnight starting the day before `date`'s, in `zone`.
-    private static func startOfYesterday(_ date: Date, in zone: TimeZone) -> Int64 {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
-        let today = calendar.startOfDay(for: date)
-        return Clock.nowMs(calendar.date(byAdding: .day, value: -1, to: today) ?? today)
     }
 }

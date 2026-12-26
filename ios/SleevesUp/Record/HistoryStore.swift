@@ -45,7 +45,7 @@ final class HistoryStore {
     private(set) var selectedKey: String?
     /// The tapped day's sessions, an open one included, in check-in order.
     private(set) var selectedSessions: [SessionRow] = []
-    private(set) var habitId: Int64
+    private(set) var habitId: String
     /// Whether the last read of the record failed, so the screen says so rather than showing what
     /// the read before it left.
     private(set) var readFailed = false
@@ -60,7 +60,7 @@ final class HistoryStore {
         now: @escaping () -> Date = Date.init,
         zone: @escaping () -> TimeZone = { TimeZone.current },
         calendar: @escaping () -> Calendar = { Calendar.current },
-        habitId: Int64 = RecordDatabase.seedHabitId
+        habitId: String = ""
     ) {
         self.database = database
         self.now = now
@@ -82,7 +82,7 @@ final class HistoryStore {
         return Kotlinx_datetimeDayOfWeek.entries[iso - 1]
     }
 
-    func show(habitId: Int64) throws {
+    func show(habitId: String) throws {
         guard habitId != self.habitId || readFailed else { return }
         self.habitId = habitId
         try reload()
@@ -123,20 +123,13 @@ final class HistoryStore {
     private func read() throws {
         let today = Clock.localDate(now(), in: zone())
         let shown = month.kotlin
-        let firstKey = shown.firstDay.description()
-        let lastKey = shown.lastDay.description()
-        let todayKey = today.description()
         let (monthDays, todayDays, start, sessions) = try database.read { [habitId, selectedKey] db in
             (
-                try DailyAggregates.fetch(db, habitId: habitId, from: firstKey, through: lastKey),
-                try DailyAggregates.fetch(db, habitId: habitId, from: todayKey, through: todayKey),
-                try String.fetchOne(db, sql: "SELECT MIN(date_key) FROM sessions WHERE habit_id = ?", arguments: [habitId]),
-                try selectedKey.map { key in
-                    try SessionRow.fetchAll(
-                        db,
-                        sql: "SELECT * FROM sessions WHERE habit_id = ? AND date_key = ? ORDER BY started_at ASC",
-                        arguments: [habitId, key]
-                    )
+                try DailyAggregates.fetch(db, habitId: habitId, from: shown.firstDay, through: shown.lastDay),
+                try DailyAggregates.fetch(db, habitId: habitId, from: today, through: today),
+                try Sessions.trackingStart(db, habitId: habitId),
+                try selectedKey.flatMap(Clock.localDate(key:)).map { day in
+                    try Sessions.onDays(db, habitId: habitId, from: day, through: day)
                 } ?? []
             )
         }

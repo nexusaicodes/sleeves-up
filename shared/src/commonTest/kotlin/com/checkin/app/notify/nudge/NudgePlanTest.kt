@@ -32,6 +32,8 @@ class NudgePlanTest {
     private val jun16 = LocalDate(2026, 6, 16)
     private val today = LocalDate(2026, 6, 15)
 
+    private fun habitId(id: Long) = "habit-$id"
+
     private fun ladderHabit(
         id: Long,
         minuteOfDay: Int = 10 * 60,
@@ -47,8 +49,7 @@ class NudgePlanTest {
         todaysWording: RingWording? = null,
         shown: Map<String, Long> = emptyMap(),
     ) = LadderHabit(
-        habitId = id,
-        uuid = "uuid-$id",
+        habitId = habitId(id),
         today = NudgeFacts(
             nowMillis = 0L,
             reminderMinute = minuteOfDay,
@@ -62,6 +63,7 @@ class NudgePlanTest {
             lastCheckOutTodayMs = lastCheckOut,
         ),
         lastSessionDayBeforeToday = lastSession,
+        nextStepToday = rings.size,
         todaysWording = todaysWording,
         shownWording = shown,
     )
@@ -69,7 +71,7 @@ class NudgePlanTest {
     private fun ladders(vararg habits: LadderHabit, now: Long = jun15 + 9 * hour) =
         NudgePlan.planLadders(habits.toList(), now, TimeZone.UTC, copy)
 
-    private fun RingPlan.todays(habitId: Long = 1) = rings.filter { it.habitId == habitId && it.date == today }
+    private fun RingPlan.todays(id: Long = 1) = rings.filter { it.habitId == habitId(id) && it.date == today }
 
     @Test
     fun `one habit plans fourteen first rings and todays and tomorrows ladders to midnight`() {
@@ -113,7 +115,7 @@ class NudgePlanTest {
         val plan = ladders(*(1L..14L).map { ladderHabit(it, sessionToday = true) }.toTypedArray())
         assertTrue(plan.todays().isEmpty())
         for (id in 1L..14L) {
-            val first = plan.rings.single { it.habitId == id && it.ring == NudgeDay.Ring.FIRST }
+            val first = plan.rings.single { it.habitId == habitId(id) && it.ring == NudgeDay.Ring.FIRST }
             assertEquals(jun15 + day + 10 * hour, first.fireAtMs, "habit $id")
         }
         // 38 re-rings: rounds of fourteen at 10:10 and 10:30, then ten at 11:10, so habit 11's 11:10 is the cut.
@@ -131,9 +133,15 @@ class NudgePlanTest {
         val plan = ladders(*(1L..5L).map { ladderHabit(it, minuteOfDay = (9 + it.toInt()) * 60) }.toTypedArray())
         assertEquals(NudgePlan.BUDGET, plan.rings.size)
         for (id in 1L..5L) {
-            val again = plan.rings.count { it.habitId == id && it.ring == NudgeDay.Ring.AGAIN }
+            val again = plan.rings.count { it.habitId == habitId(id) && it.ring == NudgeDay.Ring.AGAIN }
             assertTrue(again >= 5, "habit $id has $again re-rings")
-            assertEquals(5, plan.rings.count { it.habitId == id && it.ring == NudgeDay.Ring.FIRST }, "habit $id")
+            assertEquals(
+                5,
+                plan.rings.count {
+                    it.habitId == habitId(id) && it.ring == NudgeDay.Ring.FIRST
+                },
+                "habit $id",
+            )
             // The figure the docs quote: each ignored ladder today reaches three hours past its first ring.
             val todays = plan.todays(id).map { it.fireAtMs }
             assertTrue(todays.last() - todays.first() >= 3 * hour, "habit $id reaches ${todays.last()}")
@@ -178,8 +186,8 @@ class NudgePlanTest {
         // ladder today (14, to 23:10), then 13 shared round-robin tomorrow, the odd one to habit 1's earlier ring.
         assertEquals(14, plan.todays(2).count { it.ring == NudgeDay.Ring.AGAIN })
         val tomorrows = plan.rings.filter { it.date == jun16 && it.ring == NudgeDay.Ring.AGAIN }
-        assertEquals(7, tomorrows.count { it.habitId == 1L })
-        assertEquals(6, tomorrows.count { it.habitId == 2L })
+        assertEquals(7, tomorrows.count { it.habitId == habitId(1L) })
+        assertEquals(6, tomorrows.count { it.habitId == habitId(2L) })
         // Both ladders' next unplanned ring tomorrow is 16:10.
         assertEquals(jun15 + day + 16 * hour + 10 * minute, plan.truncatedAtMs)
     }
@@ -299,8 +307,8 @@ class NudgePlanTest {
         val plan = ladders(late, early)
         // Two habits: 13 days of first rings each, 26 slots left. Today the late ladder uses 3 and the
         // early one 15; tomorrow's 8 go round-robin until the late ladder's 3 run out, then all to the early one.
-        assertEquals(6, plan.rings.count { it.habitId == 1L && it.ring == NudgeDay.Ring.AGAIN })
-        assertEquals(20, plan.rings.count { it.habitId == 2L && it.ring == NudgeDay.Ring.AGAIN })
+        assertEquals(6, plan.rings.count { it.habitId == habitId(1L) && it.ring == NudgeDay.Ring.AGAIN })
+        assertEquals(20, plan.rings.count { it.habitId == habitId(2L) && it.ring == NudgeDay.Ring.AGAIN })
         assertEquals(NudgePlan.BUDGET, plan.rings.size)
     }
 
@@ -361,5 +369,21 @@ class NudgePlanTest {
 
         val lapsed = ladders(ladderHabit(1, lastSession = LocalDate(2026, 6, 10)))
         assertTrue(lapsed.rings.all { it.voice == Voice.RETURNING })
+    }
+
+    @Test
+    fun `steps count on from what rang today and from nought on later days`() {
+        val plan = ladders(ladderHabit(1, lastRing = jun15 + 10 * hour), now = jun15 + 10 * hour + 3 * minute)
+        val todays = plan.todays()
+        assertEquals((1..todays.size).toList(), todays.map { it.step })
+        val tomorrows = plan.rings.filter { it.date == jun16 }
+        assertEquals(tomorrows.indices.toList(), tomorrows.map { it.step })
+        assertEquals(NudgeDay.Ring.FIRST, tomorrows.first().ring)
+    }
+
+    @Test
+    fun `rings due together keep the order the habits are given in`() {
+        val plan = ladders(ladderHabit(2), ladderHabit(1), now = jun15 + 9 * hour)
+        assertEquals(listOf(habitId(2), habitId(1)), plan.rings.take(2).map { it.habitId })
     }
 }

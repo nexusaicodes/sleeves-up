@@ -14,30 +14,26 @@ final class HistoryStoreTests: XCTestCase {
 
     private var nowMs: Int64 = 0
     private var firstWeekday = 2
-    private var defaults: UserDefaults!
-    private var uuids = 0
 
     override func setUp() async throws {
-        defaults = UserDefaults(suiteName: "HistoryStoreTests")!
-        defaults.removePersistentDomain(forName: "HistoryStoreTests")
         nowMs = utcJun15At0900
     }
 
     private func makeStores() throws -> (HistoryStore, SessionStore, HabitStore) {
-        let database = try RecordDatabase.openInMemory(nowMs: 0)
         let now = { [unowned self] in Clock.date(ms: self.nowMs) }
+        let stores = try RecordStores.inMemory(now: now)
         let utc = { TimeZone(identifier: "UTC")! }
-        let history = HistoryStore(database: database, now: now, zone: utc) { [unowned self] in
+        let history = HistoryStore(database: stores.database, now: now, zone: utc) { [unowned self] in
             var calendar = Calendar(identifier: .gregorian)
             calendar.firstWeekday = self.firstWeekday
             return calendar
         }
-        let sessions = SessionStore(database: database, zones: SessionZones(defaults: defaults), now: now, zone: utc)
-        let habits = HabitStore(database: database, now: now) { [unowned self] in
-            uuids += 1
-            return "uuid-\(uuids)"
-        }
-        try history.reload()
+        let sessions = SessionStore(stores: stores, now: now, zone: utc)
+        let habits = HabitStore(stores: stores, now: now)
+        try habits.reload()
+        let seed = try habits.id(nil)
+        try history.show(habitId: seed)
+        try sessions.show(habitId: seed)
         return (history, sessions, habits)
     }
 
@@ -75,16 +71,16 @@ final class HistoryStoreTests: XCTestCase {
 
     func testShadingIsTheShownHabitsAlone() throws {
         let (history, sessions, habits) = try makeStores()
-        XCTAssertEqual(try habits.create(name: "Reading"), .saved)
+        assertSaved(try habits.create(name: "Reading"))
         _ = try sessions.checkIn()
         nowMs += hour
         try sessions.checkOut()
 
-        try history.show(habitId: 2)
+        try history.show(habitId: try habits.id("Reading"))
         XCTAssertFalse(history.days.contains { $0.recorded })
         XCTAssertTrue(history.days.allSatisfy { $0.outsideRecord }, "Reading has no session yet")
 
-        try history.show(habitId: 1)
+        try history.show(habitId: try habits.id(nil))
         XCTAssertTrue(day(history, 15).recorded)
     }
 

@@ -1,6 +1,6 @@
 # Sync server contract
 
-What the apps expect of the paid-sync server. The server is `sleeves-up-platform`, a separate repository, and its `docs/api.md` is the contract: the representations, the link relations, the problem codes and the limits. This page is the app side of it. The shared client layer is in `:shared` (`shared/src/commonMain/kotlin/com/checkin/app/sync/`: `SyncResources.kt`, `HalDocument`, `UriTemplate`, `SyncProblem`, `SyncRules`), and the record the change sets carry is `RecordCodec` (`docs/target/app-data.md`). The clients are Android's `SyncApi` over `HttpSyncApi` and iOS's `HTTPSyncAPI`. Android's tests run the real client against `FakeSyncServer`, an in-memory account that answers as `docs/api.md` says. For a real server on a laptop, run the platform's own `sync api` mode (its README) and build with its URL.
+What the apps expect of the paid-sync server. The server is `sleeves-up-platform`, a separate repository, and its `docs/api.md` is the contract: the representations, the link relations, the problem codes and the limits. This page is the app side of it. The shared client layer is in `:shared` (`shared/src/commonMain/kotlin/com/checkin/app/sync/`: `SyncResources.kt`, `HalDocument`, `UriTemplate`, `SyncProblem`, `SyncRules`), and the record the change sets carry is `RecordCodec` ([`app-data.md`](app-data.md)). The clients are Android's `SyncApi` over `HttpSyncApi` and iOS's `SyncAPI` over `HTTPSyncTransport`. Both apps' tests run the real client against a `FakeSyncServer`, an in-memory account that answers as `docs/api.md` says. For a real server on a laptop, run the platform's own `sync api` mode (its README) and build with its URL.
 
 ## What the server can see
 
@@ -24,7 +24,7 @@ Set at build time, and required to package either app (`docs/build-and-ci.md`): 
 
 ## A round, setup and leaving
 
-What a device does with the API is `app-data.md` §9; on Android, `SyncRunner` (a round), `SyncAccount` (setup's steps) and `SyncSessions` (the gated check-in and check-out).
+What a device does with the API is [`app-data.md`](app-data.md) §9; on both apps, `SyncRunner` (a round), `SyncAccount` (setup's steps) and `SyncSessions` (the gated check-in and check-out).
 
 - **A round** pushes the outbox in pages and moves the anchor, pulls the log a page at a time and applies each page in one transaction, takes or releases the lease, then uploads a snapshot when a push reply asked for one. One round runs at a time; one asked for while another runs follows it once.
 - **Setup** reads the account, then uploads this record as the account's first snapshot when the account holds none (past the snapshot cap, it pushes the record as entries instead), or downloads the account's record, previews it and merges it in one transaction. Each step is worked out from facts on every resume, never stored.

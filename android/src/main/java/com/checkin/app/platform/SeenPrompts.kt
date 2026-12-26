@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 
 /**
- * Read/write seam over the `onboarding` store (app-data.md §8) so callers never touch
+ * Read/write seam over the `onboarding` store (docs/app-data.md §8) so callers never touch
  * SharedPreferences directly (makes them pure-JVM testable). Earlier builds kept these flags in
  * `prompt_prefs`, which [SharedPrefsSeenPrompts.create] moves across once.
  *
@@ -71,7 +71,7 @@ interface SeenPrompts {
 class SharedPrefsSeenPrompts(private val prefs: SharedPreferences) : SeenPrompts {
 
     companion object {
-        /** The `onboarding` store (app-data.md §8): never backed up or transferred. */
+        /** The `onboarding` store (docs/app-data.md §8): never backed up or transferred. */
         const val NAME = "onboarding"
 
         /** The file earlier builds kept these flags in; moved into [NAME] once, then deleted. */

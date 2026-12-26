@@ -17,10 +17,11 @@ import com.checkin.app.session.SessionSync.CheckOutPermit
 import com.checkin.app.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * [SessionSync] while sync may be on (app-data.md §9, The lease). Every server call is bounded by
+ * [SessionSync] while sync may be on (docs/app-data.md §9, The lease). Every server call is bounded by
  * [SERVER_WAIT_MS], so an unreachable server costs a gated write a few seconds at most.
  *
  * - **Check-in** asks for the lease on the new session. Granted, or no answer: it checks in.
@@ -144,8 +145,13 @@ class SyncSessions(
         runner.requestRound(scope)
     }
 
-    /** A sync round in the background, for an app returning to the foreground. */
-    fun syncSoon() = runner.requestRound(scope)
+    /** An app returning to the foreground: the launch's account read, then a round, in the background. */
+    fun syncSoon(account: SyncAccount) {
+        scope.launch {
+            guarded(Unit) { account.readAtLaunch() }
+            runner.requestRound(scope)
+        }
+    }
 
     // Any failure of sync's own (a Keystore or database error) answers as the server being away would.
     @Suppress("TooGenericExceptionCaught", "SwallowedException")

@@ -2,151 +2,253 @@ import Foundation
 import GRDB
 import Shared
 
-/// This device's record as a `SyncRecord`, and the writes that make it match a merged one, as
-/// Android's `LocalRecord`. What the record has no column for (who checked a session in or out, its
-/// zone, a habit's last edit) comes from `known`, the server's last copy, through the shared
-/// `SyncRows`, so it is decided exactly as on Android.
+/// What sync reads and writes of the record, as Android's `LocalRecord`: each function that writes is
+/// one transaction, and what it applies from the log queues no outbox entry of its own.
 @MainActor
-struct LocalRecord {
-    let database: DatabaseQueue
-    let sessions: SessionStore
-    let settings: ReminderSettings
-    let zones: SessionZones
-    let zone: () -> TimeZone
-    let now: () -> Date
+final class LocalRecord {
 
-    /// What `apply` wrote, so the caller knows which side effects to run.
+    /// What applying entries changed here.
     struct Applied: Equatable {
         var opened = false
         var closed = false
         var habitsChanged = false
+        /// Another device's rings or answers arrived, which the reminder plan reads.
+        var remindersChanged = false
 
-        var anything: Bool { opened || closed || habitsChanged }
+        var any: Bool { opened || closed || habitsChanged || remindersChanged }
     }
 
-    func read(deviceId: String, known: SyncRecord) throws -> SyncRecord {
-        let habits = try database.read { db in try HabitRow.fetchAll(db, sql: "SELECT * FROM habits") }
-        let habitUuids = Dictionary(uniqueKeysWithValues: habits.map { ($0.id, $0.uuid) })
-        let knownSessions = Dictionary(known.sessions.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
-        let knownHabits = Dictionary(known.habits.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
-        let records = try sessions.allSessions().compactMap { row -> SyncSession? in
-            guard let habitUuid = habitUuids[row.habitId] else { return nil }
-            let openZone = row.stoppedAt == nil ? row.id.flatMap(zones.zone(of:)) : nil
-            let fresh = SyncSession(
-                uuid: row.uuid, habitUuid: habitUuid, startedAt: row.startedAt, dateKey: row.dateKey,
-                zone: (openZone ?? zone()).identifier, startedOn: deviceId,
-                stoppedAt: row.stoppedAt.map { KotlinLong(value: $0) }, closedBy: row.closedBy,
-                closedOn: row.stoppedAt == nil ? nil : deviceId
-            )
-            return SyncRows.shared.session(fresh: fresh, known: knownSessions[row.uuid])
-        }
-        let nowMs = Clock.nowMs(now())
-        let syncHabits = habits.map { habit in
-            SyncRows.shared.habit(
-                current: SyncHabit(
-                    uuid: habit.uuid, name: habit.name, archived: habit.archived, createdAt: habit.createdAt,
-                    reminderMinute: Int32(settings.minute(habit.uuid)),
-                    snoozeMinutes: Int32(settings.snoozeMinutes(habit.uuid)), editedAt: 0, editedBy: deviceId
-                ),
-                known: knownHabits[habit.uuid], deviceId: deviceId, nowMs: nowMs
-            )
-        }
-        return SyncRecord(sessions: records, habits: syncHabits)
+    /// What joining adds to this device.
+    struct Preview: Equatable {
+        let newSessions: Int
+        let newHabits: Int
     }
 
-    /// On joining `account`: the account habit the seed habit becomes (`SyncJoin`), or nil.
-    func seedTarget(deviceId: String, account: SyncRecord) throws -> SyncHabit? {
-        guard let seed = try database.read({ db in
-            try String.fetchOne(db, sql: "SELECT uuid FROM habits WHERE id = ?", arguments: [RecordDatabase.seedHabitId])
-        }) else { return nil }
-        return SyncJoin.shared.seedTarget(seedUuid: seed, local: try read(deviceId: deviceId, known: account), account: account)
+    /// How far this device is in the account's log.
+    struct Position: Equatable {
+        let appliedSeq: Int64
+        let anchor: Anchor
     }
 
-    /// The seed habit takes `target`'s identity: uuid, name, reminder time and snooze length.
-    func adoptSeed(_ target: SyncHabit) throws {
-        try database.write { db in
-            try db.execute(
-                sql: "UPDATE habits SET uuid = ?, name = ?, archived = ?, created_at = ? WHERE id = ?",
-                arguments: [target.uuid, target.name, target.archived, target.createdAt, RecordDatabase.seedHabitId]
-            )
-        }
-        settings.setMinute(Int(target.reminderMinute), for: target.uuid)
-        settings.setSnoozeMinutes(Int(target.snoozeMinutes), for: target.uuid)
+    private let writer: RecordWriter
+    private let now: () -> Date
+
+    init(writer: RecordWriter, now: @escaping () -> Date = Date.init) {
+        self.writer = writer
+        self.now = now
     }
 
-    /// Writes `changes`: habits first, so a session's habit is here before it is; then closes, so the
-    /// session open here is closed before another device's open one arrives. A change naming an
-    /// ending this build does not know is skipped; such an ending comes with a newer
-    /// `SyncCodec.FORMAT`, which this build does not read.
-    func apply(_ changes: [SyncMergeLocalChange]) throws -> Applied {
-        var applied = Applied()
-        for case let put as SyncMergeLocalChangePutHabit in changes {
-            try putHabit(put.habit)
-            applied.habitsChanged = true
+    private var deviceId: String { writer.deviceId }
+    private var cutoff: Int64 { NudgeRecord.shared.retentionCutoff(nowMs: Clock.nowMs(now())) }
+
+    // MARK: Position and outbox
+
+    /// Nil while sync is not set up on this install.
+    func position() throws -> Position? {
+        try writer.database.read(position)
+    }
+
+    private func position(_ db: Database) throws -> Position? {
+        try Row.fetchOne(db, sql: "SELECT * FROM sync_position WHERE device_id = ?", arguments: [deviceId]).map {
+            Position(appliedSeq: $0["applied_seq"], anchor: Anchor(seq: $0["anchor_seq"], id: $0["anchor_id"]))
         }
-        for change in changes {
-            if let close = change as? SyncMergeLocalChangeCloseSession {
-                guard let by = ClosedBy.companion.fromStored(value: close.closedBy) else { continue }
-                if try sessions.closeSynced(uuid: close.uuid, at: close.stoppedAt, closedBy: by) != nil {
-                    applied.closed = true
-                }
-            } else if let restamp = change as? SyncMergeLocalChangeRestampClose {
-                guard let by = ClosedBy.companion.fromStored(value: restamp.closedBy) else { continue }
-                try sessions.restampClose(uuid: restamp.uuid, at: restamp.stoppedAt, closedBy: by)
+    }
+
+    func isOn() throws -> Bool { try position() != nil }
+
+    /// The entries waiting on a push, oldest first (their ids are in order of writing).
+    func outboxEntries() throws -> [OutgoingEntry] {
+        try writer.database.read(outbox)
+    }
+
+    private func outbox(_ db: Database) throws -> [OutgoingEntry] {
+        try Row.fetchAll(db, sql: "SELECT * FROM outbox ORDER BY id").map {
+            OutgoingEntry(entryId: $0["id"], recordSchemaVersion: $0["record_schema_version"], changeSet: $0["change_set"])
+        }
+    }
+
+    /// Drops the entries the server stored and moves the anchor to its newest.
+    func confirm(_ ids: [String], anchor: Anchor) throws {
+        try writer.database.write { db in
+            for id in ids { try db.execute(sql: "DELETE FROM outbox WHERE id = ?", arguments: [id]) }
+            try moveForward(db, appliedSeq: nil, anchor: anchor)
+        }
+    }
+
+    func applyPage(_ entries: [IncomingEntry], appliedSeq: Int64, anchor: Anchor?) throws -> Applied {
+        try writer.database.write { db in
+            let applied = try merge(db, entries)
+            try moveForward(db, appliedSeq: appliedSeq, anchor: anchor)
+            return applied
+        }
+    }
+
+    /// Sync is on from here, the account holding this device's record.
+    func start(appliedSeq: Int64, anchor: Anchor) throws {
+        try writer.database.write { db in try setPosition(db, appliedSeq, anchor) }
+    }
+
+    /// Sync is off: no position, and nothing waiting on a push.
+    func forget() throws {
+        try writer.database.write { db in try db.execute(sql: "DELETE FROM sync_position; DELETE FROM outbox") }
+    }
+
+    // MARK: Joining
+
+    /// Joins the account `downloaded` holds: each unused habit in `matches` takes its account habit's
+    /// id and values, the download is applied, and what the account lacks is queued.
+    func join(
+        _ downloaded: [IncomingEntry], matches: [String: Shared.HabitRow], appliedSeq: Int64, anchor: Anchor
+    ) throws -> Applied {
+        try writer.database.write { db in
+            for (oldId, accountHabit) in matches {
+                try db.execute(sql: "DELETE FROM nudge_events WHERE habit_id = ?", arguments: [oldId])
+                try db.execute(sql: "DELETE FROM nudges WHERE habit_id = ?", arguments: [oldId])
+                try db.execute(sql: "UPDATE habits SET id = ? WHERE id = ?", arguments: [accountHabit.id, oldId])
+                try HabitRow(accountHabit).put(db)
             }
-        }
-        for case let insert as SyncMergeLocalChangeInsertSession in changes {
-            if let row = try adopt(insert.session), row.stoppedAt == nil { applied.opened = true }
-        }
-        if try keepArchiveRules() { applied.habitsChanged = true }
-        return applied
-    }
-
-    /// `HabitWrites.archiveRefusal`'s rule, which a merge does not know, as Android's `LocalRecord`:
-    /// a device apart may archive the habit another holds the open session on, and that habit is
-    /// restored. No other habit is ever restored here: a merge that leaves none active owes first
-    /// run's setup page on every device, as archiving the last habit does locally. The restore reads
-    /// as an edit made here and syncs as one. True when it restored a habit.
-    private func keepArchiveRules() throws -> Bool {
-        try database.write { db in
-            let habits = try HabitRow.fetchAll(db, sql: "SELECT * FROM habits")
-            let running = try Int64.fetchOne(db, sql: "SELECT habit_id FROM sessions WHERE stopped_at IS NULL LIMIT 1")
-            guard let restore = habits.first(where: { $0.id == running && $0.archived }) else { return false }
-            try db.execute(sql: "UPDATE habits SET archived = 0 WHERE id = ?", arguments: [restore.id])
-            return true
+            var applied = try merge(db, downloaded)
+            let accountHabitIds = Set(downloaded.flatMap { $0.changeSet.habits.map(\.id) })
+            try queueRecord(db) { !accountHabitIds.contains($0.id) }
+            try setPosition(db, appliedSeq, anchor)
+            applied.habitsChanged = applied.habitsChanged || !matches.isEmpty
+            return applied
         }
     }
 
-    private func putHabit(_ habit: SyncHabit) throws {
-        try database.write { db in
-            let held = try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM habits WHERE uuid = ?)", arguments: [habit.uuid]) ?? false
-            if held {
-                try db.execute(
-                    sql: "UPDATE habits SET name = ?, archived = ? WHERE uuid = ?",
-                    arguments: [habit.name, habit.archived, habit.uuid]
-                )
-            } else {
-                try db.execute(
-                    sql: "INSERT INTO habits (uuid, name, archived, created_at) VALUES (?, ?, ?, ?)",
-                    arguments: [habit.uuid, habit.name, habit.archived, habit.createdAt]
-                )
-            }
+    /// Meets an account whose log no longer matches this device's place in it: the download is applied
+    /// and the whole record queued again, except habits the server holds as new or newer.
+    func rejoin(_ downloaded: [IncomingEntry], appliedSeq: Int64, anchor: Anchor) throws -> Applied {
+        let server = Self.latestHabits(downloaded)
+        return try writer.database.write { db in
+            let applied = try merge(db, downloaded)
+            try queueRecord(db) { local in server[local.id].map { $0.updatedAt < local.updatedAt } ?? true }
+            try setPosition(db, appliedSeq, anchor)
+            return applied
         }
-        settings.setMinute(Int(habit.reminderMinute), for: habit.uuid)
-        settings.setSnoozeMinutes(Int(habit.snoozeMinutes), for: habit.uuid)
     }
 
-    private func adopt(_ session: SyncSession) throws -> SessionRow? {
-        guard let habitId = try database.read({ db in
-            try Int64.fetchOne(db, sql: "SELECT id FROM habits WHERE uuid = ?", arguments: [session.habitUuid])
-        }) else { return nil }
-        if let stored = session.closedBy, ClosedBy.companion.fromStored(value: stored) == nil { return nil }
-        let stoppedAt = session.stoppedAt?.int64Value
-        let row = SessionRow(
-            id: nil, startedAt: session.startedAt, stoppedAt: stoppedAt,
-            duration: stoppedAt.map { SessionRules.shared.durationMs(startedAtMs: session.startedAt, stoppedAtMs: $0) },
-            dateKey: session.dateKey, closedBy: session.closedBy, habitId: habitId, uuid: session.uuid
+    func preview(_ downloaded: [IncomingEntry]) throws -> Preview {
+        let (sessions, habits) = try writer.database.read { db in
+            (
+                try Set(String.fetchAll(db, sql: "SELECT id FROM sessions")),
+                try Set(String.fetchAll(db, sql: "SELECT id FROM habits"))
+            )
+        }
+        let incoming = Set(downloaded.flatMap { $0.changeSet.sessions.map(\.id) })
+        let newHabits = Self.latestHabits(downloaded).values.filter { $0.isActive && !habits.contains($0.id) }
+        return Preview(newSessions: incoming.subtracting(sessions).count, newHabits: newHabits.count)
+    }
+
+    func habitsForJoin() throws -> [AccountJoin.LocalHabit] {
+        try writer.database.read { db in
+            let used = try Set(String.fetchAll(db, sql: "SELECT DISTINCT habit_id FROM sessions"))
+            return try Habits.all(db).map { AccountJoin.LocalHabit(row: $0.shared, hasSessions: used.contains($0.id)) }
+        }
+    }
+
+    // MARK: Reading
+
+    /// The whole record, its reminder history cut to what every device keeps.
+    func snapshot() throws -> ChangeSet {
+        try writer.database.read(snapshot)
+    }
+
+    private func snapshot(_ db: Database) throws -> ChangeSet {
+        let sessions = try Sessions.all(db).map(\.shared)
+        return ChangeSet(
+            habits: try Habits.all(db).map(\.shared), sessions: sessions.map(\.session), sessionMeta: sessions.map(\.meta),
+            nudges: try Nudges.due(db, sinceMs: cutoff), nudgeEvents: try Nudges.allEvents(db, sinceMs: cutoff)
         )
-        return try sessions.adoptSynced(row, zone: TimeZone(identifier: session.zone()) ?? zone())
+    }
+
+    /// The whole record as change sets within an entry's limit.
+    func recordEntries() throws -> [ChangeSet] { try snapshot().split() }
+
+    func sessionCount() throws -> Int {
+        try writer.database.read { db in try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM sessions") ?? 0 }
+    }
+
+    func openSession() throws -> SessionRow? { try writer.database.read(Sessions.open) }
+
+    func isClosedHere(_ sessionId: String) throws -> Bool {
+        try writer.database.read { db in try Sessions.byId(db, sessionId)?.stoppedAt != nil }
+    }
+
+    // MARK: Writing
+
+    /// Applies `entries` by the shared `RecordMerge`: closes before inserts, so a session handed over
+    /// makes way for the one that takes its place.
+    private func merge(_ db: Database, _ entries: [IncomingEntry]) throws -> Applied {
+        guard !entries.isEmpty else { return Applied() }
+        let named = RecordMerge.shared.named(entries: entries)
+        var sessions: [String: SessionWithMeta] = [:]
+        for id in named.sessionIds { sessions[id] = try Sessions.byId(db, id)?.shared }
+        if let open = try Sessions.open(db) { sessions[open.id] = open.shared }
+        var eventIds = Set<String>()
+        for id in named.eventIds
+        where try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM nudge_events WHERE id = ?)", arguments: [id]) == true {
+            eventIds.insert(id)
+        }
+        let base = MergeBase(
+            habits: Dictionary(uniqueKeysWithValues: try Habits.all(db).map { ($0.id, $0.shared) }),
+            sessions: sessions,
+            nudgeKeys: Set(try Nudges.due(db, sinceMs: .min).map(\.key)),
+            eventIds: eventIds,
+            pendingHabitIds: try pendingHabitIds(db),
+            deviceId: deviceId,
+            retentionCutoffMs: cutoff
+        )
+        let plan = RecordMerge.shared.plan(base: base, entries: entries)
+        for habit in plan.habits { try HabitRow(habit).put(db) }
+        for update in plan.updates { try update.writeEnd(db, onlyIfOpen: false) }
+        for insert in plan.inserts { try insert.insert(db) }
+        for nudge in plan.nudges { try Nudges.insert(db, nudge) }
+        for event in plan.events { try Nudges.insert(db, event) }
+        return Applied(
+            opened: plan.inserts.contains { $0.session.endedAt == nil },
+            closed: !plan.closedOpenSessions(base: base).isEmpty,
+            habitsChanged: !plan.habits.isEmpty,
+            remindersChanged: !plan.nudges.isEmpty || !plan.events.isEmpty
+        )
+    }
+
+    /// The habits with a write of this device's own still waiting, which an older one never overwrites.
+    private func pendingHabitIds(_ db: Database) throws -> Set<String> {
+        Set(try outbox(db).flatMap { entry -> [String] in
+            let decoded = RecordCodec.shared.decode(
+                text: entry.changeSet, recordSchemaVersion: entry.recordSchemaVersion
+            )
+            return (decoded as? RecordCodecDecodedValid)?.changeSet.habits.map(\.id) ?? []
+        })
+    }
+
+    private func queueRecord(_ db: Database, _ takesHabit: (Shared.HabitRow) -> Bool) throws {
+        let record = try snapshot(db)
+        for part in try record.split(habits: record.habits.filter(takesHabit)) { try writer.queue(db, part) }
+    }
+
+    private func setPosition(_ db: Database, _ appliedSeq: Int64, _ anchor: Anchor) throws {
+        try db.execute(sql: "DELETE FROM sync_position")
+        try db.execute(
+            sql: "INSERT INTO sync_position (device_id, applied_seq, anchor_seq, anchor_id) VALUES (?, ?, ?, ?)",
+            arguments: [deviceId, appliedSeq, anchor.seq, anchor.id]
+        )
+    }
+
+    /// Moves the position on, never back.
+    private func moveForward(_ db: Database, appliedSeq: Int64?, anchor: Anchor?) throws {
+        guard let held = try position(db) else { return }
+        let next = anchor.flatMap { $0.seq > held.anchor.seq ? $0 : nil } ?? held.anchor
+        try db.execute(
+            sql: "UPDATE sync_position SET applied_seq = ?, anchor_seq = ?, anchor_id = ?",
+            arguments: [max(held.appliedSeq, appliedSeq ?? held.appliedSeq), next.seq, next.id]
+        )
+    }
+
+    /// Each habit's last row in the log's order.
+    static func latestHabits(_ entries: [IncomingEntry]) -> [String: Shared.HabitRow] {
+        entries.sorted { $0.seq < $1.seq }.flatMap(\.changeSet.habits)
+            .reduce(into: [:]) { $0[$1.id] = $1 }
     }
 }

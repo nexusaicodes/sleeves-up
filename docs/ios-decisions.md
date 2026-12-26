@@ -206,17 +206,16 @@ Each re-ring replaces the last in place under the same notification id.
 **Decision.**
 - The habit reminder's category carries Check In (foreground: it opens the gate, as a tap does),
   Snooze and Skip today (background; neither destructive nor authentication-required, since both
-  write only the reminder ledger), and no `.customDismissAction`: a Clear is a ring left alone, as
+  write only the reminder's own events), and no `.customDismissAction`: a Clear is a ring left alone, as
   a swipe is on Android (changed 2026-12-12, when the ladder began to back off; until then an
   explicit Clear counted as a snooze). A tap or Check In counts as a snooze, so no re-ring lands
   over the gate.
 - The delegate uses the async form and returns only after the response is recorded and the plan
   redone, since iOS may suspend a background launch once it returns. That launch runs everything a
   background refresh runs (decision 2), so it also closes a forgotten session.
-- Every ring has its own request identifier (`nudge-<uuid>-<fireAtMs>`) and carries its day
-  (`dateKey`). A response from a ring with no day (one planned by 1.0) records nothing; its tap
-  still opens the gate.
-- A habit's rings stack in one thread (`habit-<uuid>`), and every replan removes every delivered
+- Every ring has its own request identifier (`nudge-<habit id>-<day>-<step>`) and carries
+  those three. An answer missing one records nothing and opens nothing.
+- A habit's rings stack in one thread (`habit-<habit id>`), and every replan removes every delivered
   ring except the newest of each habit still ringing today.
 - No time-sensitive interruption level and no AlarmKit: the reminder stays an ordinary
   notification, as on Android.

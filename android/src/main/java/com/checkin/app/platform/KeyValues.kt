@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 
 /**
- * One key-value store file, the seam the three stores of docs/target/app-data.md §8 (`settings`,
+ * One key-value store file, the seam the three stores of docs/app-data.md §8 (`settings`,
  * `onboarding`, `device`) are written over. Android's backup rules apply per file, so each store is
  * one file with one policy. Reads are synchronous: the record's open check reads `device_id` inside
  * Room's open callback.

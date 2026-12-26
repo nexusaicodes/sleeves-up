@@ -24,10 +24,10 @@ final class FakeNotificationCenter: NotificationScheduling {
         pending.values.first { Self.interval($0) == seconds }
     }
 
-    /// `habitUuid`'s pending habit reminders in firing order.
-    func pending(forHabit habitUuid: String) -> [UNNotificationRequest] {
+    /// `habitId`'s pending habit reminders in firing order.
+    func pending(forHabit habitId: String) -> [UNNotificationRequest] {
         pending.values
-            .filter { $0.content.userInfo[NotificationKinds.habitUuidKey] as? String == habitUuid }
+            .filter { $0.content.userInfo[NotificationKinds.habitIdKey] as? String == habitId }
             .sorted { (Self.interval($0) ?? 0) < (Self.interval($1) ?? 0) }
     }
 

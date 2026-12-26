@@ -6,7 +6,7 @@ import com.checkin.app.time.TimeSource
 
 /**
  * What the record's migration reads of today's stores and writes to the new ones
- * (docs/target/app-data.md §11): `reminder_prefs` (each habit's minute and snooze length, by its
+ * (docs/app-data.md §11): `reminder_prefs` (each habit's minute and snooze length, by its
  * old uuid) and `session_zone_prefs` (the open session's zone, by its old row id) are read; the
  * selection goes to `settings` under its habit's new id. [retire] deletes the old files once the
  * migrated record has opened, so a migration that has to run again still finds them.

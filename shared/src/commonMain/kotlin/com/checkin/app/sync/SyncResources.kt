@@ -31,7 +31,7 @@ object SyncInstants {
 data class StoredLink(val href: String, val templated: Boolean = false)
 
 /**
- * The root's and the account's links as last read (api.md §8, app-data.md `device.sync_links`), so a
+ * The root's and the account's links as last read (api.md §8, docs/app-data.md `device.sync_links`), so a
  * round started in the background needs no request to find its targets. Refreshed at each launch and
  * replaced from every account representation the device receives. It never holds
  * `sync:latest-snapshot`, which names one snapshot and goes stale with every upload.

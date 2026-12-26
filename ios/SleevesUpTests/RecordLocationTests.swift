@@ -23,6 +23,10 @@ final class RecordLocationTests: XCTestCase {
         FileManager.default.fileExists(atPath: folder.appendingPathComponent(file).path)
     }
 
+    private func openRecord(_ url: URL) throws -> DatabaseQueue {
+        try RecordDatabase.open(path: url.path, deviceId: "device", legacy: .none, nowMs: 0)
+    }
+
     private func write(_ folder: URL, _ file: String, _ text: String) throws {
         try Data(text.utf8).write(to: folder.appendingPathComponent(file))
     }
@@ -32,8 +36,8 @@ final class RecordLocationTests: XCTestCase {
     }
 
     func testARecordAndItsSidecarsMoveAndStillOpen() throws {
-        let queue = try RecordDatabase.open(path: source.appendingPathComponent(file).path, nowMs: 0)
-        try queue.write { db in try db.execute(sql: "UPDATE habits SET name = 'Gym' WHERE id = 1") }
+        let queue = try openRecord(source.appendingPathComponent(file))
+        try queue.write { db in try db.execute(sql: "UPDATE habits SET name = 'Gym'") }
         try queue.close()
         try write(source, file + "-journal", "journal")
 
@@ -43,8 +47,8 @@ final class RecordLocationTests: XCTestCase {
         XCTAssertFalse(exists(source, file + "-journal"))
         XCTAssertTrue(exists(destination, file + "-journal"))
         try FileManager.default.removeItem(at: destination.appendingPathComponent(file + "-journal"))
-        let moved = try RecordDatabase.open(path: destination.appendingPathComponent(file).path, nowMs: 0)
-        XCTAssertEqual(try moved.read { db in try String.fetchOne(db, sql: "SELECT name FROM habits WHERE id = 1") }, "Gym")
+        let moved = try openRecord(destination.appendingPathComponent(file))
+        XCTAssertEqual(try moved.read { db in try String.fetchOne(db, sql: "SELECT name FROM habits") }, "Gym")
     }
 
     func testARecordAlreadyInTheGroupIsNeverReplaced() throws {

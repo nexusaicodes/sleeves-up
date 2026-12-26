@@ -399,8 +399,8 @@ private fun MergeStep(state: SyncViewModel.UiState, onMerge: () -> Unit) {
 
 /**
  * Sync once on: who is signed in; a group stating when this device last synced, whether changes made
- * here wait on a push, and why the last round failed with its way on; **Sync now**, which says so
- * while any round runs; then the account's devices, when the server can list them.
+ * here wait on a push, and why the last round failed with its way on, the purchase again when the
+ * account has lost its own; **Sync now**, which says so while any round runs; then the account's devices, when the server can list them.
  */
 @Composable
 private fun OnStep(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
@@ -421,6 +421,7 @@ private fun OnStep(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
     }
     // A problem from this screen's own call shows over the last round's.
     (state.problem ?: status?.problem)?.let { Problem(it) }
+    if (state.offersPurchase) PurchaseStep(state, viewModel::buy, viewModel::restore)
     Button.Secondary(
         onClick = viewModel::syncNow,
         text = stringResource(

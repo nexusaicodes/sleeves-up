@@ -1,353 +1,509 @@
 import Foundation
+import Observation
 import Shared
 
-/// One round of sync, as Android's `SyncRunner`: pull every batch past the cursor, decode and merge
-/// them with what the server already held for this device, write the merge here, then push what
-/// changed here as one batch.
-///
-/// Order matters for a crash at any point. The local writes come before `sync.sqlite` records the
-/// pulled batches, and both before the push; a round cut short is repeated, and repeating any of it
-/// changes nothing (`SyncMerge` is idempotent). Rounds run one after another, never together, across
-/// every runner sharing one `SyncRounds`.
-///
-/// Whoever starts a round, its outcome is kept in `sync.sqlite`: when this device last synced, or why
-/// the last round failed. The Sync screen reads that back as `status()`, with `running` while a round
-/// is under way.
+/// Sync's rounds, as Android's `SyncRunner`: push what waits, pull what is new, keep the open session's
+/// lease, and upload a snapshot when the server asks for one. What a refusal does is the shared
+/// `RoundRules`. One round at a time; one asked for meanwhile runs right after. The first upload, the
+/// download of an account's record, and leaving are here too.
 @MainActor
 @Observable
 final class SyncRunner {
-    enum Outcome: Equatable {
-        /// Sync is off: setup unfinished, or not signed in.
+
+    /// Unchecked: `SyncTrouble` is a Kotlin enum entry, which never changes.
+    enum Outcome: Equatable, @unchecked Sendable {
+        /// Not set up here.
         case off
         case synced
-        case unreachable(NoAnswer)
-        /// The server no longer accepts this device's token; signing in again turns sync back on.
+        /// Stopped, for the trouble the `device` store keeps; nil when the next round goes on by itself.
+        case stopped(SyncTrouble?)
+        /// The server no longer knows this sign-in; the account is forgotten.
         case signedOut
-        /// Another device wrote a record format this build cannot read.
-        case updateNeeded
+        /// This device's own database failed.
+        case failed
     }
 
-    /// What the account's record holds that this device does not, before it is merged in.
-    struct Preview: Equatable {
-        let newSessions: Int
-        let newHabits: Int
+    /// An account's record as downloaded, nothing of it applied yet.
+    struct Download {
+        let entries: [IncomingEntry]
+        let appliedSeq: Int64
+        /// Nil for an account that holds nothing.
+        let anchor: Anchor?
+        let snapshotDeviceId: String?
+        let logAfterSnapshotEmpty: Bool
     }
 
-    /// Where sync stands here: when it last synced, in epoch milliseconds (nil before the first round
-    /// did), why the last round failed (nil once one synced), and whether changes made here wait on a push.
-    struct Status: Equatable {
-        let lastSyncedAt: Int64?
-        let problem: Outcome?
-        let owesPush: Bool
+    enum SetupResult {
+        case done
+        /// Another device set the account up first.
+        case accountHasRecord
+        case failed(Outcome)
     }
+
+    private struct Stop: Error { let outcome: Outcome }
+    private struct HasRecord: Error {}
+
+    /// The writer of a snapshot's rows: no device, so its habits are never skipped.
+    static let snapshotDevice = ""
+
+    private static let mib = 1024 * 1024
+    private static let partBytes = 2 * mib
+    private static let maxSnapshotBytes = 16 * mib
+    private static let maxUnpackedBytes = 64 * mib
+    private static let uploadAttempts = 2
 
     /// A round is under way, whoever started it.
     private(set) var running = false
-
-    /// How many rounds have ended since the app opened. A count, so no round's end is missed by a
-    /// view that would see `running` go true and back between two renders.
+    /// Rounds ended since the app opened, whoever started them.
     private(set) var roundsEnded = 0
 
     @ObservationIgnored private let api: SyncAPI
-    @ObservationIgnored private let store: SyncStore
+    @ObservationIgnored private let store: DeviceStore
     @ObservationIgnored private let local: LocalRecord
-    /// The side effects of what `LocalRecord.apply` wrote: re-reading the screens, reminders, widget.
+    @ObservationIgnored private let newId: () -> String
+    @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let onApplied: (LocalRecord.Applied) -> Void
+    /// Hears how each round ended.
     @ObservationIgnored private let onRound: (Outcome) -> Void
-    @ObservationIgnored private let rounds: SyncRounds
-    @ObservationIgnored private let nowMs: () -> Int64
 
-    /// Pages pulled in one round at most; the next round continues from the cursor.
-    private static let maxPages = 50
+    @ObservationIgnored private var current: Task<Outcome, Never>?
+    @ObservationIgnored private var again = false
+    @ObservationIgnored private var holdUntil: Int64 = 0
+    @ObservationIgnored private var snapshotTooLarge = false
 
-    /// `onApplied` hears of each merge that wrote here; `onRound` of each round's outcome. Runners
-    /// over the same `sync.sqlite` share `rounds`, the app's being `SyncRounds.process`.
     init(
-        api: SyncAPI, store: SyncStore, local: LocalRecord, rounds: SyncRounds = SyncRounds(),
-        nowMs: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
-        onApplied: @escaping (LocalRecord.Applied) -> Void, onRound: @escaping (Outcome) -> Void = { _ in }
+        api: SyncAPI, store: DeviceStore, local: LocalRecord, newId: @escaping () -> String,
+        now: @escaping () -> Date = Date.init, onApplied: @escaping (LocalRecord.Applied) -> Void,
+        onRound: @escaping (Outcome) -> Void = { _ in }
     ) {
-        self.nowMs = nowMs
         self.api = api
         self.store = store
         self.local = local
-        self.rounds = rounds
+        self.newId = newId
+        self.now = now
         self.onApplied = onApplied
         self.onRound = onRound
     }
 
+    /// Runs a round soon, or once more after the one running.
+    func requestRound() {
+        if current != nil {
+            again = true
+        } else {
+            Task { await sync() }
+        }
+    }
+
+    /// Runs a round, after the one running if there is one. The round is a task of its own: a caller
+    /// that goes away leaves it to finish.
     @discardableResult
     func sync() async -> Outcome {
-        await rounds.run {
-            self.running = true
-            defer {
-                self.running = false
-                self.roundsEnded += 1
+        while let running = current { _ = await running.value }
+        let task = Task {
+            var outcome = await round()
+            var rejoins = 0
+            // A round that met its account again (`rejoin`) stops there, and is run once more.
+            while again, outcome == .synced || (outcome == .stopped(nil) && rejoins == 0) {
+                if outcome == .stopped(nil) { rejoins += 1 }
+                outcome = await round()
             }
-            let outcome = self.signedOutOn(await self.round())
-            self.record(outcome)
-            self.onRound(outcome)
+            current = nil
             return outcome
         }
+        current = task
+        return await task.value
     }
 
-    /// Keeps `outcome` for `status()`. A signed-out round has already forgotten the account.
-    private func record(_ outcome: Outcome) {
-        switch outcome {
-        case .synced: try? store.recordSynced(at: nowMs())
-        case .unreachable, .updateNeeded: try? store.recordProblem(Self.stored(outcome))
-        case .off, .signedOut: break
-        }
-    }
+    /// Whether changes made here wait on a push.
+    func owesPush() throws -> Bool { try !local.outboxEntries().isEmpty }
 
-    /// Nil while sync is off.
-    func status() -> Status? {
-        guard (try? store.isOn()) == true, let last = try? store.lastRound() else { return nil }
-        return Status(
-            lastSyncedAt: last.syncedAt, problem: last.problem.flatMap(Self.storedOutcome), owesPush: owesPush()
-        )
-    }
-
-    /// Whether this device holds changes the server does not: what the next round would push.
-    private func owesPush() -> Bool {
-        guard let synced = try? store.synced(), let deviceId = try? store.deviceId(),
-              let mine = try? local.read(deviceId: deviceId, known: synced)
-        else { return false }
-        let merged = SyncMerge.shared.merge(local: mine, incoming: synced)
-        return !SyncRows.shared.isEmpty(record: SyncRows.shared.changedSince(serverKnown: synced, merged: merged))
-    }
-
-    /// The account's devices, this one included; nil when the server could not say.
-    func devices() async -> [SyncWire.Device]? {
-        guard let token = store.token else { return nil }
-        return await api.devices(token: token).value
-    }
-
-    /// How `record` keeps a failed outcome in `sync.sqlite`, as Android's; frozen.
-    private static func stored(_ outcome: Outcome) -> String {
-        switch outcome {
-        case let .unreachable(why):
-            switch why {
-            case .offline: "offline"
-            case .timeout: "timeout"
-            case .server: "server"
-            }
-        default: "update_needed"
-        }
-    }
-
-    private static func storedOutcome(_ value: String) -> Outcome? {
-        switch value {
-        case "offline": .unreachable(.offline)
-        case "timeout": .unreachable(.timeout)
-        case "server": .unreachable(.server)
-        case "update_needed": .updateNeeded
-        default: nil
-        }
-    }
-
-    /// The setup flow's last step on a device joining an account, as Android's `SyncRunner.join`:
-    /// the unused seed habit takes an account habit's identity (`SyncJoin`). `.synced` once that is
-    /// settled, adopted or not needed; the setup flow finishes only then, so no round can push the
-    /// seed habit as a habit of its own first. Runs no round of its own.
-    func join() async -> Outcome {
-        await rounds.run { await self.adoptSeed() }
-    }
-
-    private func adoptSeed() async -> Outcome {
-        guard let token = store.token else { return .off }
-        switch await pull(token: token, from: 0) {
-        case let .stopped(outcome): return outcome
-        case let .done(record, _):
-            do {
-                guard let target = try local.seedTarget(deviceId: store.deviceId(), account: record)
-                else { return .synced }
-                try local.adoptSeed(target)
-                onApplied(LocalRecord.Applied(habitsChanged: true))
-                return .synced
-            } catch {
-                return .unreachable(.offline)
-            }
-        }
+    /// Clears a pause: an account read shows the purchase, or a newer build may read what stopped it.
+    func resume(entitled: Bool) {
+        let trouble = store.lastSyncProblem
+        if trouble == .updateNeeded || (entitled && trouble == .notEntitled) { store.lastSyncProblem = nil }
     }
 
     private func round() async -> Outcome {
+        again = false
+        let outcome: Outcome
         do {
-            guard try store.isOn(), let token = store.token else { return .off }
-            let deviceId = try store.deviceId()
-            let pulled: (record: SyncRecord, cursor: Int64)
-            switch await pull(token: token, from: try store.cursor()) {
-            case let .done(record, cursor): pulled = (record, cursor)
-            case let .stopped(outcome): return outcome
+            guard try local.isOn(), store.token != nil else {
+                onRound(.off)
+                return .off
             }
-            let synced = try store.synced()
-            let serverKnown = SyncMerge.shared.merge(local: synced, incoming: pulled.record)
-            let mine = try local.read(deviceId: deviceId, known: SyncRows.shared.known(synced: synced, pulled: pulled.record))
-            let merged = SyncMerge.shared.merge(local: mine, incoming: serverKnown)
-            let applied = try local.apply(SyncMerge.shared.changesFor(local: mine, merged: merged))
-            if applied.anything { onApplied(applied) }
-            try store.saveSynced(serverKnown, cursor: pulled.cursor)
-
-            // In batches no larger than the server takes, each saved as the server's copy once it
-            // lands, so a round cut short resumes after the last one.
-            let outgoing = SyncRows.shared.changedSince(serverKnown: serverKnown, merged: merged)
-            for batch in SyncCodec.shared.batches(record: outgoing) {
-                switch await api.push(token: token, record: SyncCodec.shared.encode(record: batch)) {
-                case .ok: try store.saveSynced(batch, cursor: pulled.cursor)
-                case let .unreachable(why): return .unreachable(why)
-                case let .refused(error): return Self.refusal(error)
-                }
+            if Clock.nowMs(now()) < holdUntil { return .stopped(.rateLimited) }
+            if let trouble = store.lastSyncProblem, trouble == .notEntitled || trouble == .updateNeeded {
+                return .stopped(trouble)
             }
-            await claimLease(token: token, deviceId: deviceId, merged: merged)
-            return .synced
+            running = true
+            outcome = try await runRound()
+        } catch let stop as Stop {
+            outcome = stop.outcome
         } catch {
-            // A database or Keychain failure of sync's own: tried again next round.
-            return .unreachable(.offline)
+            outcome = .failed
         }
-    }
-
-    /// Takes the lease for a session this device checked in and holds no lease for: one checked in
-    /// while the server was unreachable. Without it another device's check-in would be granted, and
-    /// the merge would cut this session short. A refusal leaves it to the merge, as offline.
-    private func claimLease(token: String, deviceId: String, merged: SyncRecord) async {
-        guard let open = merged.sessions.first(where: { $0.isOpen && $0.startedOn == deviceId }),
-              (try? store.leasedSession()) != open.uuid
-        else { return }
-        let rule = SessionLeases.shared.leaseFor(session: open)
-        // Built afresh from plain values, so it may be sent to the API off the main actor.
-        let lease = SessionLease(sessionUuid: rule.sessionUuid, holder: rule.holder, expiresAt: rule.expiresAt)
-        let reply = await api.acquireLease(token: token, lease: lease, replacing: nil)
-        if reply.value?.granted == true { try? store.setLeasedSession(open.uuid) }
-    }
-
-    /// A revoked token forgets the account here, whichever round met it (`docs/sync-api.md`): sync
-    /// is then off, and a check-out no longer waits on a server that will refuse it.
-    private func signedOutOn(_ outcome: Outcome) -> Outcome {
-        if outcome == .signedOut { try? store.signOut() }
+        running = false
+        roundsEnded += 1
+        onRound(outcome)
         return outcome
     }
 
-    /// Whether the server already holds `close`, for a `pushNow` whose answer never came: the push
-    /// may have landed all the same. False when it does not, or cannot be asked.
-    func serverHolds(_ close: SyncSession) async -> Bool {
-        guard (try? store.isOn()) == true, let token = store.token,
-              let cursor = try? store.cursor(),
-              case let .done(record, _) = await pull(token: token, from: cursor)
-        else { return false }
-        return record.sessions.contains(close)
-    }
-
-    /// Leaves a setup that has not finished, as Android's `SyncRunner.abandonSetup`: the sign-in's
-    /// token is revoked on the server (best effort) and forgotten here, and the flow starts over.
-    /// Nothing was synced, so nothing is owed. Once setup has finished there is no leaving: sync stays
-    /// on, and this answers false and does nothing.
-    @discardableResult
-    func abandonSetup() async -> Bool {
-        var abandoned = false
-        _ = await rounds.run {
-            guard (try? self.store.isOn()) != true else { return .synced }
-            if let token = self.store.token { _ = await self.api.signOut(token: token) }
-            try? self.store.signOut()
-            abandoned = true
-            return .off
+    private func runRound() async throws -> Outcome {
+        if store.links.get(rel: SyncRelations.shared.LOG) == nil { _ = try await step(.other, await api.refreshLinks()) }
+        let due = try await push()
+        try await pull()
+        try await lease()
+        if let due, !snapshotTooLarge, try local.outboxEntries().isEmpty, let position = try local.position() {
+            _ = try await uploadSnapshot(throughSeq: position.appliedSeq, anchor: position.anchor, due: due)
         }
-        return abandoned
+        store.lastSyncedAt = Clock.nowMs(now())
+        // A snapshot past the cap is the one note a round that went through keeps.
+        store.lastSyncProblem = snapshotTooLarge ? .snapshotTooLarge : nil
+        return .synced
     }
 
-    /// Whether the account holds a record yet, asked again as the purchase step ends: another device
-    /// may have set up meanwhile, and this one then merges into it. Nil when the server could not be
-    /// asked.
-    func accountHasRecord() async -> Bool? {
-        guard let token = store.token, let page = await api.pull(token: token, after: 0).value else { return nil }
-        return !page.batches.isEmpty
-    }
+    // MARK: Setup
 
-    /// Pushes `record` alone, now, for a close that must reach the server before it is written here
-    /// (`SessionLeases.CheckOutRoute.throughServer`). True once the server holds it.
-    func pushNow(_ record: SyncRecord) async -> Bool {
-        guard (try? store.isOn()) == true, let token = store.token else { return false }
-        switch await api.push(token: token, record: SyncCodec.shared.encode(record: record)) {
-        case .ok: return true
-        case .unreachable: return false
-        case let .refused(error):
-            // After any round in flight, so none saves its copy into a store just signed out.
-            _ = await rounds.run { self.signedOutOn(Self.refusal(error)) }
-            return false
+    /// The first device of an account uploads its record as a snapshot, or, past the snapshot's cap, as
+    /// log entries; sync is then on.
+    func setupUpload() async throws -> SetupResult {
+        do {
+            if let id = try await uploadSnapshot(throughSeq: 0, anchor: nil, due: nil) {
+                try local.start(appliedSeq: 0, anchor: Anchor(seq: 0, id: id))
+                return .done
+            }
+            return snapshotTooLarge ? try await setupPush() : .failed(.stopped(store.lastSyncProblem))
+        } catch is HasRecord {
+            return .accountHasRecord
+        } catch let stop as Stop {
+            return .failed(stop.outcome)
         }
     }
 
-    /// For the setup flow's merge preview: what joining the account would add here. Nil when it cannot tell.
-    func preview() async -> Preview? {
-        guard let token = store.token,
-              case let .done(record, _) = await pull(token: token, from: 0),
-              let mine = try? local.read(deviceId: store.deviceId(), known: record)
-        else { return nil }
-        let sessionUuids = Set(mine.sessions.map(\.uuid))
-        // The account habit the seed habit becomes is not new here.
-        let joined = try? local.seedTarget(deviceId: store.deviceId(), account: record)
-        let habitUuids = Set(mine.habits.map(\.uuid) + [joined?.uuid].compactMap { $0 })
-        return Preview(
-            newSessions: record.sessions.filter { !sessionUuids.contains($0.uuid) }.count,
-            newHabits: record.habits.filter { !habitUuids.contains($0.uuid) }.count
+    private func setupPush() async throws -> SetupResult {
+        let entries = try local.recordEntries().map {
+            OutgoingEntry(
+                entryId: newId(), recordSchemaVersion: RecordSchema.shared.VERSION,
+                changeSet: try RecordCodec.shared.encode(changeSet: $0)
+            )
+        }
+        var anchor: Anchor?
+        for page in pages(entries) {
+            switch await api.push(page, anchor: anchor) {
+            case let .ok(reply): anchor = Self.newest(reply) ?? anchor
+            case let .refused(problem):
+                if problem.code == .accountHasRecord { return .accountHasRecord }
+                try await refused(problem, .push)
+            case let .unreachable(why): try unreachable(why)
+            }
+        }
+        guard let anchor else { return .failed(.stopped(.clientError)) }
+        try local.start(appliedSeq: 0, anchor: anchor)
+        return .done
+    }
+
+    /// Downloads the account's whole record, applying nothing.
+    func fetch() async throws -> Result<Download, FetchFailure> {
+        do {
+            return .success(try await download())
+        } catch let stop as Stop {
+            return .failure(FetchFailure(outcome: stop.outcome))
+        }
+    }
+
+    struct FetchFailure: Error { let outcome: Outcome }
+
+    // MARK: Push
+
+    /// Pushes what waits; returns the link to a snapshot the server asks for.
+    private func push() async throws -> HalLink? {
+        var due: HalLink?
+        for page in pages(try local.outboxEntries()) { due = try await pushPage(page) ?? due }
+        return due
+    }
+
+    private func pages(_ entries: [OutgoingEntry]) -> [[OutgoingEntry]] {
+        OutboxSplit.shared.pages(entries: entries, maxBytes: OutboxSplit.shared.MAX_PUSH_BYTES)
+    }
+
+    private func pushPage(_ page: [OutgoingEntry]) async throws -> HalLink? {
+        guard let position = try local.position() else { throw Stop(outcome: .off) }
+        switch await api.push(page, anchor: position.anchor) {
+        case let .ok(reply):
+            if let newest = Self.newest(reply) { try local.confirm(Array(reply.seqs.keys), anchor: newest) }
+            return reply.snapshotDue
+        case let .refused(problem):
+            guard problem.code == .tooLarge, page.count > 1 else { try await refused(problem, .push) }
+            let half = page.count / 2
+            let first = try await pushPage(Array(page.prefix(half)))
+            return try await pushPage(Array(page.dropFirst(half))) ?? first
+        case let .unreachable(why): try unreachable(why)
+        }
+    }
+
+    private static func newest(_ reply: PushReplyRep) -> Anchor? {
+        reply.seqs.max { $0.value.int64Value < $1.value.int64Value }
+            .map { Anchor(seq: $0.value.int64Value, id: $0.key) }
+    }
+
+    // MARK: Pull
+
+    private func pull() async throws {
+        var next: HalLink?
+        var caughtUp = false
+        while true {
+            guard let position = try local.position() else { throw Stop(outcome: .off) }
+            switch await api.pull(after: position.appliedSeq, anchor: position.anchor, next: next) {
+            case let .ok(page):
+                try apply(page)
+                guard let following = page.next, !page.entries.isEmpty else { return }
+                next = following
+            case let .refused(problem):
+                guard problem.code == .logTrimmed, !caughtUp else { try await refused(problem, .pull) }
+                caughtUp = true
+                try await catchUp()
+                next = nil
+            case let .unreachable(why): try unreachable(why)
+            }
+        }
+    }
+
+    private func apply(_ page: LogPageRep) throws {
+        let (readable, stop) = decode(page.entries)
+        if let last = readable.last {
+            onApplied(try local.applyPage(
+                readable, appliedSeq: last.seq, anchor: Anchor(seq: last.seq, id: last.entryId)
+            ))
+        }
+        if let stop { try stopWith(stop) }
+    }
+
+    /// Catches up through a snapshot when the log no longer reaches back to this device's place.
+    private func catchUp() async throws {
+        guard let snapshot = try await step(.pull, await api.latestSnapshot()) else { try unreachable(.server) }
+        let entry = try await entry(of: snapshot)
+        onApplied(try local.applyPage(
+            [entry], appliedSeq: snapshot.throughSeq, anchor: Anchor(seq: snapshot.throughSeq, id: snapshot.snapshotId)
+        ))
+    }
+
+    // MARK: The lease
+
+    /// Takes the lease of a session opened here without one, and releases one whose session is over.
+    private func lease() async throws {
+        let open = try local.openSession()
+        if let open, open.startDeviceId == nil || open.startDeviceId == store.deviceId, store.leaseSessionId != open.id {
+            let expiresAt = LeaseRules.shared.expiresAt(session: open.shared.session)
+            switch await api.takeLease(sessionId: open.id, expiresAtMs: expiresAt) {
+            case .ok: store.leaseSessionId = open.id
+            case let .refused(problem): try await forgetIfSignedOut(problem)
+            case .unreachable: break
+            }
+        }
+        guard let held = store.leaseSessionId, held != open?.id else { return }
+        switch await api.releaseLease(sessionId: held) {
+        case .ok: store.leaseSessionId = nil
+        case let .refused(problem):
+            if problem.code == .leaseChanged {
+                store.leaseSessionId = nil
+            } else {
+                try await forgetIfSignedOut(problem)
+            }
+        case .unreachable: break
+        }
+    }
+
+    private func forgetIfSignedOut(_ problem: SyncProblem) async throws {
+        if problem.code == .signedOut { try await refused(problem, .other) }
+    }
+
+    // MARK: Snapshots
+
+    /// Uploads the record as a snapshot in parts; returns its id, or nil when it is dropped or past the cap.
+    private func uploadSnapshot(throughSeq: Int64, anchor: Anchor?, due: HalLink?) async throws -> String? {
+        let text = try RecordCodec.shared.encode(changeSet: try local.snapshot())
+        guard let content = await Gzip.pack(Data(text.utf8)) else { throw Stop(outcome: .failed) }
+        guard content.count <= Self.maxSnapshotBytes else { return pastCap() }
+        let id = newId()
+        let parts = stride(from: 0, to: content.count, by: Self.partBytes).map {
+            content.subdata(in: $0..<min($0 + Self.partBytes, content.count))
+        }
+        let body = SyncBodies.shared.snapshot(
+            snapshotId: id, throughSeq: throughSeq, recordSchemaVersion: RecordSchema.shared.VERSION,
+            partCount: Int32(parts.count), sizeBytes: Int64(content.count)
+        )
+        for attempt in 1...Self.uploadAttempts {
+            for (index, part) in parts.enumerated() {
+                try await step(.snapshotUpload, await api.sendPart(snapshotId: id, index + 1, part))
+            }
+            switch await api.storeSnapshot(body, anchor: anchor, due: due) {
+            case .ok: return id
+            case let .unreachable(why): try unreachable(why)
+            case let .refused(problem):
+                if problem.code == .accountHasRecord { throw HasRecord() }
+                switch RoundRules.shared.actionFor(code: problem.code, step: .snapshotUpload) {
+                case .resendParts: if attempt == Self.uploadAttempts { try unreachable(.server) }
+                case .dropSnapshot: return nil
+                case .snapshotTooLarge: return pastCap()
+                default: try await refused(problem, .snapshotUpload)
+                }
+            }
+        }
+        return nil
+    }
+
+    private func pastCap() -> String? {
+        snapshotTooLarge = true
+        store.lastSyncProblem = .snapshotTooLarge
+        return nil
+    }
+
+    private func download() async throws -> Download {
+        let snapshot = try await step(.other, await api.latestSnapshot())
+        var entries: [IncomingEntry] = []
+        var anchor: Anchor?
+        var after: Int64 = 0
+        if let snapshot {
+            entries.append(try await entry(of: snapshot))
+            anchor = Anchor(seq: snapshot.throughSeq, id: snapshot.snapshotId)
+            after = snapshot.throughSeq
+        }
+        var next: HalLink?
+        var logEntries = 0
+        repeat {
+            let page = try await step(.pull, await api.pull(after: after, anchor: nil, next: next))
+            let (readable, stop) = decode(page.entries)
+            if let stop { try stopWith(stop) }
+            entries += readable
+            logEntries += readable.count
+            if let last = readable.last {
+                anchor = Anchor(seq: last.seq, id: last.entryId)
+                after = last.seq
+            }
+            next = page.entries.isEmpty ? nil : page.next
+        } while next != nil
+        return Download(
+            entries: entries, appliedSeq: after, anchor: anchor, snapshotDeviceId: snapshot?.deviceId,
+            logAfterSnapshotEmpty: logEntries == 0
         )
     }
 
-    private enum Pulled {
-        case done(SyncRecord, Int64)
-        case stopped(Outcome)
-    }
-
-    private func pull(token: String, from: Int64) async -> Pulled {
-        var cursor = from
-        var record = SyncRecord(sessions: [], habits: [])
-        var pages = 0
-        var more = true
-        while more && pages < Self.maxPages {
-            let page: SyncWire.BatchesReply
-            switch await api.pull(token: token, after: cursor) {
-            case let .ok(reply): page = reply
-            case let .unreachable(why): return .stopped(.unreachable(why))
-            case let .refused(error): return .stopped(Self.refusal(error))
-            }
-            pages += 1
-            more = page.more
-            for batch in page.batches {
-                cursor = max(cursor, batch.seq)
-                let decoded = SyncCodec.shared.decode(text: batch.record)
-                if let read = decoded as? SyncCodecDecodedRecord {
-                    record = SyncMerge.shared.merge(local: record, incoming: read.record)
-                } else if decoded is SyncCodecDecodedNewerFormat {
-                    return .stopped(.updateNeeded)
+    /// The server's log is not the one this device was in (a server restore): the account is met again,
+    /// this record uploaded if it holds none.
+    private func rejoin() async throws {
+        let download = try await download()
+        if let anchor = download.anchor {
+            onApplied(try local.rejoin(download.entries, appliedSeq: download.appliedSeq, anchor: anchor))
+        } else {
+            do {
+                guard let id = try await uploadSnapshot(throughSeq: 0, anchor: nil, due: nil) else {
+                    throw Stop(outcome: .stopped(store.lastSyncProblem))
                 }
-                // An unreadable batch is skipped rather than blocking every later one.
+                try local.start(appliedSeq: 0, anchor: Anchor(seq: 0, id: id))
+            } catch is HasRecord {
+                // Another device rejoined first: the next round takes the other path.
+                requestRound()
+                throw Stop(outcome: .stopped(nil))
             }
         }
-        return .done(record, cursor)
+        store.leaseSessionId = nil
+        requestRound()
     }
 
-    private static func refusal(_ error: String) -> Outcome {
-        // A refusal a round has no answer to is the server failing it.
-        error == APIErrors.signedOut ? .signedOut : .unreachable(.server)
-    }
-}
-
-/// The queue sync's rounds wait in, so none runs alongside another. One per `sync.sqlite`: the app's
-/// scene and a ping that launched it in the background each build their own `AppSync`, and both
-/// share `process`.
-@MainActor
-final class SyncRounds {
-    static let process = SyncRounds()
-
-    private var tail: Task<SyncRunner.Outcome, Never>?
-
-    /// Runs `work` once every round queued before it has finished.
-    func run(_ work: @escaping @MainActor () async -> SyncRunner.Outcome) async -> SyncRunner.Outcome {
-        let previous = tail
-        let next = Task { () -> SyncRunner.Outcome in
-            _ = await previous?.value
-            return await work()
+    private func entry(of snapshot: SnapshotRep) async throws -> IncomingEntry {
+        var content = Data()
+        for partNo in 0..<Int(snapshot.partCount) {
+            content.append(try await step(.pull, await api.snapshotPart(snapshot, partNo + 1)))
         }
-        tail = next
-        return await next.value
+        guard Int64(content.count) == snapshot.sizeBytes else { try unreachable(.server) }
+        guard let unpacked = await Gzip.unpack(content, limit: Self.maxUnpackedBytes) else {
+            try stopWith(.undecodableEntry)
+        }
+        let decoded = RecordCodec.shared.decode(
+            text: String(decoding: unpacked, as: UTF8.self), recordSchemaVersion: snapshot.recordSchemaVersion
+        )
+        guard let valid = decoded as? RecordCodecDecodedValid else { try stopWith(Self.trouble(decoded)) }
+        return IncomingEntry(
+            seq: snapshot.throughSeq, entryId: snapshot.snapshotId, deviceId: Self.snapshotDevice,
+            changeSet: valid.changeSet
+        )
+    }
+
+    // MARK: Refusals
+
+    /// The entries up to the first this build cannot read, and why it stops there.
+    private func decode(_ entries: [LogEntryRep]) -> ([IncomingEntry], SyncTrouble?) {
+        var readable: [IncomingEntry] = []
+        for entry in entries {
+            let decoded = RecordCodec.shared.decode(
+                text: entry.changeSet, recordSchemaVersion: entry.recordSchemaVersion
+            )
+            guard let valid = decoded as? RecordCodecDecodedValid else { return (readable, Self.trouble(decoded)) }
+            readable.append(IncomingEntry(
+                seq: entry.seq, entryId: entry.entryId, deviceId: entry.deviceId, changeSet: valid.changeSet
+            ))
+        }
+        return (readable, nil)
+    }
+
+    private static func trouble(_ decoded: RecordCodecDecoded) -> SyncTrouble {
+        decoded is RecordCodecDecodedNewer ? .updateNeeded : .undecodableEntry
+    }
+
+    @discardableResult
+    private func step<T>(_ step: RoundRules.Step, _ result: APIResult<T>) async throws -> T {
+        switch result {
+        case let .ok(value): return value
+        case let .refused(problem): try await refused(problem, step)
+        case let .unreachable(why): try unreachable(why)
+        }
+    }
+
+    private func stopWith(_ trouble: SyncTrouble) throws -> Never {
+        store.lastSyncProblem = trouble
+        throw Stop(outcome: .stopped(trouble))
+    }
+
+    private func unreachable(_ why: NoAnswer) throws -> Never {
+        try stopWith(why == .server ? .serverFailure : .noNetwork)
+    }
+
+    private func refused(_ problem: SyncProblem, _ step: RoundRules.Step) async throws -> Never {
+        let action = RoundRules.shared.actionFor(code: problem.code, step: step)
+        switch action {
+        case .forget:
+            try forgetAccount(signedOut: true)
+            throw Stop(outcome: .signedOut)
+        case .hold:
+            holdUntil = Clock.nowMs(now()) + RoundRules.shared.holdMs(retryAfterSeconds: problem.retryAfterSeconds)
+            try stopWith(.rateLimited)
+        case .rejoin:
+            try await rejoin()
+            throw Stop(outcome: .stopped(nil))
+        case .rereadAccount:
+            _ = await api.account()
+            try unreachable(.server)
+        default:
+            try stopWith(RoundRules.shared.troubleFor(action: action) ?? .clientError)
+        }
+    }
+
+    /// Forgets the account here, keeping the record. `signedOut`: the server ended it, which the Sync
+    /// screen then says of a device that was set up.
+    func forgetAccount(signedOut: Bool) throws {
+        let wasSetUp = try local.isOn()
+        let deleted = store.deletionDueAt.map { $0 <= Clock.nowMs(now()) } ?? false
+        try local.forget()
+        store.forgetAccount(note: !signedOut || !wasSetUp ? nil : deleted ? .accountDeleted : .signedOut)
+    }
+
+    /// Pushes one change set ahead of the outbox, for a check-out another device must hear of first.
+    func pushNow(entryId: String, _ changeSet: ChangeSet) async throws -> APIResult<Int64> {
+        guard let position = try local.position() else { return .unreachable(.offline) }
+        let entry = OutgoingEntry(
+            entryId: entryId, recordSchemaVersion: RecordSchema.shared.VERSION,
+            changeSet: try RecordCodec.shared.encode(changeSet: changeSet)
+        )
+        return await api.push([entry], anchor: position.anchor).map { $0.seqs[entryId]?.int64Value }
     }
 }

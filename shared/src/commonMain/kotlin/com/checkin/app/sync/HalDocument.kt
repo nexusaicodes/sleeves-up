@@ -7,7 +7,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
 /** One HAL link: an `href`, which is a URI template when [templated]. */
@@ -60,13 +59,15 @@ class HalDocument private constructor(val json: JsonObject, private val curies: 
         val colon = rel.indexOf(':')
         if (colon <= 0 || rel.startsWith("http")) return rel
         val template = curies[rel.substring(0, colon)] ?: return rel
-        return UriTemplate.expand(template, mapOf("rel" to rel.substring(colon + 1)))
+        // A CURIE template the contract does not use leaves the relation as written, which matches nothing.
+        return runCatching { UriTemplate.expand(template, mapOf("rel" to rel.substring(colon + 1))) }.getOrDefault(rel)
     }
 
     companion object {
         private val parser = Json { ignoreUnknownKeys = true }
 
         /** Decodes [text]; throws [IllegalArgumentException] when it is not a JSON object. */
+        @Throws(IllegalArgumentException::class)
         fun parse(text: String): HalDocument {
             val element = try {
                 parser.parseToJsonElement(text)
@@ -103,7 +104,7 @@ class HalDocument private constructor(val json: JsonObject, private val curies: 
             }
             return items.mapNotNull { link ->
                 val href = (link["href"] as? JsonPrimitive)?.content ?: return@mapNotNull null
-                HalLink(href, link["templated"]?.jsonPrimitive?.booleanOrNull == true)
+                HalLink(href, (link["templated"] as? JsonPrimitive)?.booleanOrNull == true)
             }
         }
     }

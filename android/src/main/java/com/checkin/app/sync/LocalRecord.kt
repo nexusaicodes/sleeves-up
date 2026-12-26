@@ -20,7 +20,7 @@ import com.checkin.app.record.RecordSchema
 import com.checkin.app.record.SessionWithMeta
 
 /**
- * The record as sync reads and writes it (app-data.md §9): the outbox and `sync_position`, a page
+ * The record as sync reads and writes it (docs/app-data.md §9): the outbox and `sync_position`, a page
  * of the log applied by the merge rules ([RecordMerge]) in one transaction with the position it
  * moves, setup's and the rejoin's transactions, and the record whole as a snapshot.
  *

@@ -13,7 +13,7 @@ interface Transactions {
 }
 
 /**
- * Every local write of the record (docs/target/app-data.md §7): **one transaction**, and while sync
+ * Every local write of the record (docs/app-data.md §7): **one transaction**, and while sync
  * is on (a `sync_position` row exists), **one outbox entry** holding every row the write made, in
  * the same transaction, so a crash keeps both or neither. A merge's writes and sync's bookkeeping go
  * through [Transactions] alone: they write no entry.

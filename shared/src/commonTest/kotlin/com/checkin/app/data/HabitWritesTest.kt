@@ -50,10 +50,19 @@ class HabitWritesTest {
         assertNull(HabitWrites.selectionAfterArchive("1", selectedId = "1", listOf(gym)))
     }
 
+    /** A new install stores no choice until one is made; the first habit is the one on screen. */
+    @Test
+    fun `with nothing chosen the first active habit counts as selected`() {
+        assertFalse(HabitWrites.takesSelection(selectedId = null, activeHabits = listOf(gym)))
+        assertEquals("2", HabitWrites.selectionAfterArchive("1", selectedId = null, listOf(gym, reading)))
+        assertNull(HabitWrites.selectionAfterArchive("2", selectedId = null, listOf(gym, reading)))
+    }
+
     @Test
     fun `a habit made or restored with none active takes the selection`() {
         assertTrue(HabitWrites.takesSelection(selectedId = "1", activeHabits = emptyList()))
-        assertTrue(HabitWrites.takesSelection(selectedId = null, activeHabits = listOf(gym)))
+        assertTrue(HabitWrites.takesSelection(selectedId = null, activeHabits = emptyList()))
+        assertTrue(HabitWrites.takesSelection(selectedId = "gone", activeHabits = listOf(gym)))
         assertFalse(HabitWrites.takesSelection(selectedId = "1", activeHabits = listOf(gym, reading)))
     }
 

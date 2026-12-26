@@ -19,7 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The merge matrices of app-data.md §9, one test per cell. */
+/** The merge matrices of docs/app-data.md §9, one test per cell. */
 class RecordMergeTest {
 
     private fun base(

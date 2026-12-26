@@ -171,10 +171,14 @@ class SessionLifecycle(
         }
     }
 
+    /**
+     * Closes [sessionId] at [atMillis], a check-out the sync server already holds. A round may pull that
+     * entry back and close the row before this does; the close is still this check-out's.
+     */
     suspend fun closeAt(sessionId: String, atMillis: Long, closedBy: ClosedBy): CheckInSession? = lock.withLock {
-        repository.checkOutAt(sessionId, atMillis, closedBy)?.also {
-            alarms.cancelAll()
-        }
+        val closed =
+            repository.checkOutAt(sessionId, atMillis, closedBy) ?: repository.closedHereAt(sessionId, atMillis)
+        closed?.also { alarms.cancelAll() }
     }
 
     /**

@@ -247,4 +247,36 @@ class SyncRoundTest {
         assertTrue(phone.account.cancelDeletion() is ApiResult.Ok)
         assertNull(phone.store.deletionDueAt)
     }
+
+    /** The server lost its newest entries to a restore: the device meets the account again and sends them. */
+    @Test
+    fun `a log that diverged is rejoined and the record sent again`() = runTest {
+        val phone = device()
+        phone.setUpFirst()
+        phone.checkIn()
+        phone.runner.sync()
+        server.log.clear()
+
+        assertEquals(SyncRunner.Outcome.Synced, phone.runner.sync())
+
+        assertTrue(server.log.isNotEmpty())
+        assertTrue(phone.outbox.queued.isEmpty())
+    }
+
+    /** A refund pauses rounds; the account read at the next launch lifts the pause once it is paid again. */
+    @Test
+    fun `a pause is lifted by the read at launch`() = runTest {
+        val phone = device()
+        phone.setUpFirst()
+        phone.checkIn()
+        val paused = SyncRunner.Outcome.Stopped(SyncTrouble.NOT_ENTITLED)
+        server.entitled = false
+        assertEquals(paused, phone.runner.sync())
+        server.entitled = true
+        assertEquals(paused, phone.runner.sync())
+
+        phone.account.readAtLaunch()
+
+        assertEquals(SyncRunner.Outcome.Synced, phone.runner.sync())
+    }
 }

@@ -22,7 +22,7 @@ struct HabitEditorFor: View {
 
     let target: HabitEditorTarget
     let habits: HabitStore
-    let settings: ReminderSettings
+    let settings: SettingsStore
     @Binding var notice: String?
     var selectsNew = false
 
@@ -31,16 +31,12 @@ struct HabitEditorFor: View {
         case .new:
             HabitEditorView(
                 title: "New Habit",
-                reminderMinute: settings.freeMinute(among: habits.active.map(\.uuid)),
+                reminderMinute: habits.freeMinute(),
                 problemFor: { HabitRules.shared.nameProblem(name: $0, activeHabits: habits.active, forId: nil) },
-                minuteProblem: { ReminderText.taken(minute: $0, active: habits.active, excluding: nil, settings: settings) },
-                onSave: { try? habits.create(name: $0) },
-                onSaved: { on, minute, snooze in
-                    // Created last, so it is the newest active habit.
-                    guard let created = habits.active.max(by: { $0.id < $1.id }) else { return }
-                    settings.setMinute(minute, for: created.uuid)
-                    settings.setSnoozeMinutes(snooze, for: created.uuid)
-                    settings.setOn(on, for: created.uuid)
+                minuteProblem: { ReminderText.taken(minute: $0, habits: habits, excluding: nil) },
+                onSave: { try? habits.create(name: $0, minute: $1, snoozeMinutes: $2) },
+                onSaved: { created, on in
+                    settings.setRemindersOn(on, for: created.id)
                     // Shown at once; nothing holds the selection, since the switcher opens on no session.
                     if selectsNew {
                         do { _ = try habits.select(created.id) } catch { notice = HabitText.saveFailed }
@@ -51,21 +47,15 @@ struct HabitEditorFor: View {
             HabitEditorView(
                 title: "Edit Habit",
                 initialName: habit.name ?? "",
-                reminderOn: settings.isOn(habit.uuid),
-                reminderMinute: settings.minute(habit.uuid),
-                snoozeMinutes: settings.snoozeMinutes(habit.uuid),
+                reminderOn: settings.remindersOn(habit.id),
+                reminderMinute: habit.reminderMinute,
+                snoozeMinutes: habit.snoozeMinutes,
                 problemFor: {
-                    HabitRules.shared.nameProblem(name: $0, activeHabits: habits.active, forId: KotlinLong(value: habit.id))
+                    HabitRules.shared.nameProblem(name: $0, activeHabits: habits.active, forId: habit.id)
                 },
-                minuteProblem: {
-                    ReminderText.taken(minute: $0, active: habits.active, excluding: habit.uuid, settings: settings)
-                },
-                onSave: { try? habits.rename(habit.id, to: $0) },
-                onSaved: { on, minute, snooze in
-                    settings.setMinute(minute, for: habit.uuid)
-                    settings.setSnoozeMinutes(snooze, for: habit.uuid)
-                    settings.setOn(on, for: habit.uuid)
-                },
+                minuteProblem: { ReminderText.taken(minute: $0, habits: habits, excluding: habit.id) },
+                onSave: { try? habits.edit(habit.id, name: $0, minute: $1, snoozeMinutes: $2) },
+                onSaved: { _, on in settings.setRemindersOn(on, for: habit.id) },
                 archive: HabitEditorView.Archive(
                     refusal: { archiveRefusal(habit) },
                     perform: { archive(habit) }
@@ -79,7 +69,7 @@ struct HabitEditorFor: View {
     private func archiveRefusal(_ habit: HabitRow) -> String? {
         HabitWrites.shared.archiveRefusal(
             habitId: habit.id,
-            runningHabitId: habits.runningHabitId.map { KotlinLong(value: $0) }
+            runningHabitId: habits.runningHabitId
         )
         .flatMap { HabitText.archiveRefused($0, habit) }
     }

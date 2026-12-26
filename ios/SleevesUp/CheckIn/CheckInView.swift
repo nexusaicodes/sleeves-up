@@ -36,6 +36,9 @@ struct CheckInView: View {
 
     private enum GateAction: Identifiable {
         case checkIn, checkOut
+        /// A check-in begun from a habit's reminder, and one begun from the widget or its picker:
+        /// each recorded as the session's `StartSource`.
+        case checkInFromReminder, checkInFromWidget
         /// A check-out asked for from the session reminder, recorded as `ClosedBy.reminderNotification`.
         case checkOutFromReminder
         /// A check-out asked for from the Live Activity, recorded as `ClosedBy.timerNotification`.
@@ -43,6 +46,16 @@ struct CheckInView: View {
         /// A check-out asked for from the home-screen widget, recorded as `ClosedBy.widget`.
         case checkOutFromWidget
         var id: Self { self }
+
+        /// Where a check-in began; nil for a check-out.
+        var startSource: StartSource? {
+            switch self {
+            case .checkIn: .inApp
+            case .checkInFromReminder: .nudge
+            case .checkInFromWidget: .widget
+            default: nil
+            }
+        }
     }
 
     var body: some View {
@@ -59,8 +72,8 @@ struct CheckInView: View {
                 if store.openSession != nil { gateFor = .checkOutFromActivity }
             case .widget:
                 fromWidget()
-            case .checkIn(let habitUuid):
-                checkInFromReminder(habitUuid)
+            case .checkIn(let habitId):
+                checkInFromReminder(habitId)
             case .reminderSettings:
                 openHabits = true
             case nil:
@@ -101,7 +114,7 @@ struct CheckInView: View {
             pendingCelebration = nil
         }) { action in
             PresenceGateView(
-                title: actionLabel(running: action != .checkIn),
+                title: actionLabel(running: action.startSource == nil),
                 onPassed: {
                     gateClosing = true
                     gateFor = nil
@@ -301,26 +314,24 @@ struct CheckInView: View {
     /// A habit reminder's tap, routed by the rows at the tap: an archived or unknown habit, or one
     /// already running, asks nothing; another habit running says so; otherwise the habit is shown and
     /// the gate opens for it.
-    private func checkInFromReminder(_ habitUuid: String) {
-        let habit = (habits.active + habits.archived).first { $0.uuid == habitUuid }
-        route(TapRouting.shared.forHabit(habit: habit, runningHabitId: runningHabitId))
+    private func checkInFromReminder(_ habitId: String) {
+        let habit = (habits.active + habits.archived).first { $0.id == habitId }
+        route(TapRouting.shared.forHabit(habit: habit, runningHabitId: habits.runningHabitId), from: .nudge)
     }
 
     /// The widget's tap, routed by the rows at the tap, so a face drawn before a change cannot ask
     /// for the wrong thing.
     private func fromWidget() {
-        route(TapRouting.shared.forWidget(active: habits.active, runningHabitId: runningHabitId))
+        route(TapRouting.shared.forWidget(active: habits.active, runningHabitId: habits.runningHabitId), from: .widget)
     }
 
     /// A habit picked in the widget's picker, routed as its reminder's tap would be.
     private func picked(_ habit: HabitRow) {
         choosing = false
-        route(TapRouting.shared.forHabit(habit: habit, runningHabitId: runningHabitId))
+        route(TapRouting.shared.forHabit(habit: habit, runningHabitId: habits.runningHabitId), from: .widget)
     }
 
-    private var runningHabitId: KotlinLong? { habits.runningHabitId.map { KotlinLong(value: $0) } }
-
-    private func route(_ outcome: TapOutcome) {
+    private func route(_ outcome: TapOutcome, from source: StartSource) {
         if outcome is TapOutcomeCheckOut {
             if store.openSession != nil { gateFor = .checkOutFromWidget }
         } else if outcome is TapOutcomeChooseHabit {
@@ -336,7 +347,7 @@ struct CheckInView: View {
                 guard try habits.select(checkIn.habitId) else { return }
                 try store.show(habitId: checkIn.habitId)
                 failure = nil
-                gateFor = .checkIn
+                gateFor = source == .nudge ? .checkInFromReminder : .checkInFromWidget
             } catch {
                 failure = HabitText.saveFailed
             }
@@ -353,8 +364,8 @@ struct CheckInView: View {
         do {
             var closed: SessionRow?
             switch action {
-            case .checkIn:
-                switch try await store.checkIn(asking: sync) {
+            case .checkIn, .checkInFromReminder, .checkInFromWidget:
+                switch try await store.checkIn(from: action.startSource ?? .inApp, asking: sync) {
                 case .opened:
                     // A skipped tour asked nothing, so the first check-in asks, as Android's gate does.
                     Task { await NotificationAsk.ifUndetermined() }
@@ -367,7 +378,7 @@ struct CheckInView: View {
             case .checkOutFromActivity: closed = try await store.checkOut(closedBy: .timerNotification, asking: sync)
             case .checkOutFromWidget: closed = try await store.checkOut(closedBy: .widget, asking: sync)
             }
-            if action != .checkIn, closed == nil, store.openSession != nil { return }
+            if action.startSource == nil, closed == nil, store.openSession != nil { return }
             try habits.reload()
             // Every gated check-out celebrates, shown once the gate has gone (at once when it went
             // while sync was asked); a close that closed nothing (another closer got there first)

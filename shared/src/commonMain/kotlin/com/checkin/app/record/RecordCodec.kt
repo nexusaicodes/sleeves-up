@@ -102,6 +102,7 @@ object RecordCodec {
     }
 
     /** [changeSet] as JSON; throws [IllegalArgumentException] when a row breaks a rule. */
+    @Throws(IllegalArgumentException::class)
     fun encode(changeSet: ChangeSet): String {
         RecordValidation.problem(changeSet)?.let { throw IllegalArgumentException("refused change set: $it") }
         return json.encodeToString(ChangeSet.serializer(), changeSet)

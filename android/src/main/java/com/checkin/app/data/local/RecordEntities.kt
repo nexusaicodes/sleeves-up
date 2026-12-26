@@ -22,7 +22,7 @@ import com.checkin.app.record.StartSource
 import com.checkin.app.record.recordEnumOf
 
 /*
- * The record's tables (docs/target/app-data.md §4), as Room declares them. Each entity mirrors the
+ * The record's tables (docs/app-data.md §4), as Room declares them. Each entity mirrors the
  * shared row of the same table (`record/RecordRows`), which is what everything above the DAO reads:
  * the entities exist only because Room needs its annotations on the class it maps.
  *
@@ -185,7 +185,7 @@ data class NudgeEventEntity(
     }
 }
 
-/** One local transaction's rows, waiting to be pushed (app-data.md §9, The outbox). */
+/** One local transaction's rows, waiting to be pushed (docs/app-data.md §9, The outbox). */
 @Entity(tableName = "outbox")
 data class OutboxEntity(
     @PrimaryKey val id: String,

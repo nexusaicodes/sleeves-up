@@ -3730,6 +3730,126 @@
           }
         }
       }
+    },
+    "Delete sync account" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف حساب المزامنة"
+          }
+        }
+      }
+    },
+    "In seven days the server’s copy of your record and your sync account are deleted. Your record stays on this device, and your purchase can be restored on a new account." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد سبعة أيام تُحذف نسخة سجلك على الخادم وحساب المزامنة. يبقى سجلك على هذا الجهاز، ويمكن استعادة شرائك على حساب جديد."
+          }
+        }
+      }
+    },
+    "Keep my account" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإبقاء على حسابي"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة"
+          }
+        }
+      }
+    },
+    "Set up a screen lock to delete your sync account." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضبط قفل الشاشة لحذف حساب المزامنة."
+          }
+        }
+      }
+    },
+    "Setting up sync" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ إعداد المزامنة"
+          }
+        }
+      }
+    },
+    "Sync stopped at a change this device couldn’t read." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توقفت المزامنة عند تغيير تعذّرت على هذا الجهاز قراءته."
+          }
+        }
+      }
+    },
+    "This purchase belongs to another sync account. Cancel, then sign in with the email you bought it with." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الشراء مرتبط بحساب مزامنة آخر. ألغِ، ثم سجّل الدخول بالبريد الإلكتروني الذي اشتريت به."
+          }
+        }
+      }
+    },
+    "Unlock to confirm it’s you" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح القفل لتأكيد هويتك"
+          }
+        }
+      }
+    },
+    "Your record is too large for a full copy on the server. Syncing goes on." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجلك أكبر من أن تُحفظ نسخة كاملة منه على الخادم. تستمر المزامنة."
+          }
+        }
+      }
+    },
+    "Your sync account was deleted. Your record is still on this device." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُذف حساب المزامنة. سجلك ما زال على هذا الجهاز."
+          }
+        }
+      }
+    },
+    "Your sync account will be deleted on %@." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيُحذف حساب المزامنة في %@."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

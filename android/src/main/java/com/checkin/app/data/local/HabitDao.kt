@@ -43,7 +43,7 @@ interface HabitDao {
     fun archivedFlow(): Flow<List<HabitEntity>>
 
     /**
-     * The one change of a habit's id (app-data.md §9, Joining): an unused habit takes an account
+     * The one change of a habit's id (docs/app-data.md §9, Joining): an unused habit takes an account
      * habit's id. Only for a habit no session and no nudge names, so no foreign key is left dangling.
      */
     @Query("UPDATE habits SET id = :newId WHERE id = :oldId")

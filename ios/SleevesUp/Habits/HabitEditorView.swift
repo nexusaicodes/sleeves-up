@@ -148,8 +148,10 @@ struct HabitEditorView: View {
     let problemFor: (String) -> NameProblem?
     /// Under the time when another active habit already holds that minute; nil when it is free.
     let minuteProblem: (Int) -> String?
-    let onSave: (String) -> HabitStore.Edit?
-    let onSaved: (_ reminderOn: Bool, _ reminderMinute: Int, _ snoozeMinutes: Int) -> Void
+    /// Writes the habit with the name, minute and snooze length given; nil when the write failed.
+    let onSave: (_ name: String, _ reminderMinute: Int, _ snoozeMinutes: Int) -> HabitStore.Edit?
+    /// Hears the habit saved and whether its reminders are on.
+    let onSaved: (HabitRow, _ reminderOn: Bool) -> Void
     /// Nil for a new habit.
     let archive: Archive?
 
@@ -172,8 +174,8 @@ struct HabitEditorView: View {
         snoozeMinutes: Int = Int(NudgeConfig.shared.DEFAULT_SNOOZE_MINUTES),
         problemFor: @escaping (String) -> NameProblem?,
         minuteProblem: @escaping (Int) -> String?,
-        onSave: @escaping (String) -> HabitStore.Edit?,
-        onSaved: @escaping (_ reminderOn: Bool, _ reminderMinute: Int, _ snoozeMinutes: Int) -> Void,
+        onSave: @escaping (_ name: String, _ reminderMinute: Int, _ snoozeMinutes: Int) -> HabitStore.Edit?,
+        onSaved: @escaping (HabitRow, _ reminderOn: Bool) -> Void,
         archive: Archive? = nil
     ) {
         self.title = title
@@ -273,13 +275,13 @@ struct HabitEditorView: View {
     private func save() {
         saveAttempted = true
         guard refused == nil, problemFor(name) == nil, minuteProblem(reminderMinute) == nil else { return }
-        switch onSave(name) {
-        case .saved:
-            onSaved(reminderOn, reminderMinute, snoozeMinutes)
+        switch onSave(name, reminderMinute, snoozeMinutes) {
+        case let .saved(habit, _):
+            onSaved(habit, reminderOn)
             dismiss()
         case .rejected(let problem): refused = problem
-        case .missing: failure = HabitText.saveFailed
-        case nil: failure = HabitText.saveFailed
+        case let .timeTaken(holder): failure = ReminderText.taken(by: holder)
+        case .missing, nil: failure = HabitText.saveFailed
         }
     }
 }

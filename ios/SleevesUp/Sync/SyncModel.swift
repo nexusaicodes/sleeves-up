@@ -2,57 +2,67 @@ import Foundation
 import Observation
 import Shared
 
-/// The Sync screen's state, as Android's `SyncViewModel`: the shared setup flow (`SyncSetup`) step
-/// by step, then where sync stands once it is on. Each step's server call runs here; the step moves
-/// only when the call succeeds, and the progress is saved after every move, so leaving the screen
-/// and coming back resumes at the same step. One instance lives as long as the app, so a purchase
-/// approved later (Ask to Buy) is taken up whether or not the screen is open, and a call still running
-/// when the screen is left finishes all the same.
+/// What the Sync screen shows of setup, as Android's `SetupStep`; worked out from `SyncAccount.stage`.
+enum SetupStep: Equatable {
+    case email, code, purchase
+    /// The account is being read, uploaded to or downloaded.
+    case working
+    case mergePreview, done
+}
+
+/// The Sync screen's state, as Android's `SyncViewModel`: setup step by step (`SyncAccount.stage`), then
+/// where sync stands once it is on. The stage is worked out from facts after every call, so leaving the
+/// screen and coming back resumes where setup really is. One instance lives as long as the app, so a
+/// call still running when the screen is left finishes all the same.
 ///
 /// While a call runs, `working` names the action, whose button says so in its own words: the app
-/// draws no spinner. Nothing else waits on it. A call that fails leaves a `Problem` and the step where
-/// it was, so the step's own button is the retry; nothing is retried by itself. Once setup has finished
-/// there is no way back out: sync stays on. Before then Cancel abandons the sign-in
-/// (`SyncRunner.abandonSetup`) and the flow starts over, interrupting any call still running.
+/// draws no spinner. A call that fails leaves a `Problem` and the step where it was, so the step's own
+/// button is the retry. Once setup has finished there is no way back out: sync stays on, or the account
+/// is deleted. Before then Cancel abandons the sign-in, interrupting any call still running.
 ///
 /// The same flow serves first run's sign-in (`JoinAccountView`) while `joining` is set. The device
-/// there holds nothing of its own, so the merge preview is not drawn: reaching it, or `.done`,
-/// starts the download, which is retried until the account's record has arrived.
+/// there holds nothing of its own, so no merge preview is drawn and the download is retried until the
+/// account's record has arrived.
 @MainActor
 @Observable
 final class SyncModel {
     /// A call failed, or the last round did; the screen says which way and offers the way on.
-    enum Problem: Equatable {
+    enum Problem: Equatable, CaseIterable {
         /// No network, or the server's name did not resolve.
         case offline
-        /// The server took too long.
         case timeout
         /// The server failed, or refused in a way the app has no answer to.
         case server
         /// Too many codes asked for; a new one waits out `resendWaitSeconds`.
         case rateLimited
-        case badCode, codeExpired, notPaid, purchaseFailed, updateNeeded
+        case badCode, codeExpired, notPaid, purchaseFailed, purchaseClaimed, updateNeeded
+        /// A change this device cannot read stopped the pull.
+        case unreadable
+        /// The record is past a snapshot's cap; rounds go on.
+        case tooLarge
         /// The server no longer knows this device's sign-in; the flow has started over.
         case signedOut
+        case accountDeleted
         /// Something on this device failed: its database or Keychain.
         case device
     }
 
     /// The action a running call belongs to, which its button names while it runs.
     enum Action: Equatable {
-        case sendCode, resendCode, signIn, buy, restore, merge, sync, cancel
+        case sendCode, resendCode, signIn, buy, restore, merge, sync, cancel, delete, keep, remove
     }
 
     /// One device of the account, for the list on the finished page.
-    struct DeviceRow: Equatable, Identifiable {
+    struct DeviceRow: Identifiable {
         let id: String
         let name: String?
         let platform: String?
-        let lastSeenAt: Int64
+        let lastSeenAt: Int64?
         let isThisDevice: Bool
+        let device: DeviceRep
     }
 
-    /// Where sync stands here, for the finished page (`SyncRunner.Status`).
+    /// Where sync stands here, for the finished page.
     struct Status: Equatable {
         let lastSyncedAt: Int64?
         let problem: Problem?
@@ -62,20 +72,22 @@ final class SyncModel {
     /// How long a new code waits after one was sent, or after too many were asked for.
     static let resendWaitSeconds = 60
 
-    private(set) var progress = SetupProgress(step: .email, email: nil, accountHasRecord: false)
+    private(set) var step = SetupStep.email
+    /// The email a code was sent to.
+    private(set) var email: String?
     private(set) var loaded = false
     private(set) var working: Action?
     private(set) var problem: Problem?
+    /// Why sync last ended on this device, said on the email step.
+    private(set) var note: Problem?
     /// The store's price, on the introduction and the purchase step.
     private(set) var price: String?
     /// On the merge preview: what the account's record adds here.
-    private(set) var preview: SyncRunner.Preview?
-    /// The merge preview is on its way; Merge waits for it, and for nothing once it has answered.
-    private(set) var loadingPreview = false
+    private(set) var preview: LocalRecord.Preview?
     /// A purchase waiting on approval or a slow payment method.
     private(set) var pending = false
-    /// Whether first run is joining an account, kept in `sync.sqlite` across launches.
-    private(set) var joining = false
+    /// Whether first run is joining an account; nil until the facts have been read.
+    private var joiningChoice: Bool?
     /// Failed attempts at a first-run join's download, since the app opened.
     private(set) var downloadFailures = 0
     /// Seconds until a code may be asked for again; 0 when it may.
@@ -84,6 +96,10 @@ final class SyncModel {
     private(set) var status: Status?
     /// On `.done`: the account's devices, this one first; nil when the server could not say.
     private(set) var devices: [DeviceRow]?
+    /// When the account will be deleted, once that was asked for.
+    private(set) var deletionDueAt: Int64?
+
+    var joining: Bool { joiningChoice ?? false }
 
     var busy: Bool { working != nil }
 
@@ -94,97 +110,195 @@ final class SyncModel {
     var roundsEnded: Int { runner.roundsEnded }
 
     /// On a first-run join: the account's record is being fetched, and there is no way back.
-    var downloading: Bool { joining && (progress.step == .mergePreview || progress.step == .done) }
+    var downloading: Bool { joining && [.working, .mergePreview, .done].contains(step) }
 
-    @ObservationIgnored private let api: SyncAPI
-    @ObservationIgnored private let store: SyncStore
+    /// The account's purchase was refunded or revoked, so the finished page offers it again.
+    var offersPurchase: Bool { step == .done && status?.problem == .notPaid }
+
+    @ObservationIgnored private let account: SyncAccount
+    @ObservationIgnored private let store: DeviceStore
     @ObservationIgnored private let runner: SyncRunner
     @ObservationIgnored private let purchases: SyncPurchases
+    @ObservationIgnored private let settler: PurchaseSettler
+    @ObservationIgnored private let habitOwedName: () throws -> Bool
     /// Waits one second of the code's countdown; tests pass their own.
     @ObservationIgnored private let tick: () async -> Void
+    @ObservationIgnored private var plan: SyncAccount.JoinPlan?
     /// The step running now, for Cancel and the join's Back to interrupt.
     @ObservationIgnored private var current: Task<Void, Error>?
     @ObservationIgnored private var countdown: Task<Void, Never>?
 
     init(
-        api: SyncAPI, store: SyncStore, runner: SyncRunner, purchases: SyncPurchases,
+        account: SyncAccount, store: DeviceStore, runner: SyncRunner, purchases: SyncPurchases,
+        settler: PurchaseSettler, habitOwedName: @escaping () throws -> Bool,
         tick: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(1)) }
     ) {
-        self.api = api
+        self.account = account
         self.store = store
         self.runner = runner
         self.purchases = purchases
+        self.settler = settler
+        self.habitOwedName = habitOwedName
         self.tick = tick
-        joining = (try? store.joiningFromFirstRun()) ?? false
-        purchases.listen { [weak self] proof in await self?.purchased(elsewhere: proof) }
+        try? readJoining()
+        settler.onSettled = { [weak self] in Task { await self?.purchaseSettled() } }
     }
 
-    /// Reads where setup stands, then loads what the step shows (the price, the merge preview, the
-    /// finished page's status) without holding the screen busy: the store or the server may take
-    /// seconds to answer, and the screen and its back button stay live meanwhile. A join that stopped
-    /// on its download picks it up again, busy, as it has no way back.
-    func onAppear() async {
-        if problem != .signedOut { problem = nil }
-        do {
-            progress = try store.progress()
-        } catch {
-            problem = .device
-            return
-        }
-        loaded = true
-        await enter(progress.step)
-        if downloading { await step(nil) { try await self.download() } }
+    // MARK: Where setup stands
+
+    func onAppear() async { await run(nil) { try await self.advance() } }
+
+    /// Whether first run is still joining an account, read from facts once and then kept.
+    private func readJoining() throws {
+        guard joiningChoice == nil else { return }
+        joiningChoice = SyncSetupRules.shared.showsFirstRunJoin(
+            habitOwedName: try habitOwedName(), hasToken: store.token != nil, pendingEmail: store.pendingSignInEmail,
+            isSetUp: try account.stage() == .done
+        )
     }
+
+    /// Reads where setup stands and does what that stage asks for: a stage with nothing to ask the user
+    /// runs at once.
+    private func advance() async throws {
+        try Task.checkCancellation()
+        let stage = try account.stage()
+        try readJoining()
+        loaded = true
+        note = Self.note(store.lastSyncProblem)
+        deletionDueAt = store.deletionDueAt
+        switch stage {
+        case .email:
+            show(.email)
+            loadPrice()
+        case .code: show(.code)
+        case .readingAccount: try await readAccount()
+        case .purchase: try await purchase()
+        case .upload: try await upload()
+        case .join: try await join()
+        default:
+            show(.done)
+            joiningChoice = false
+            Task { await refreshStatus() }
+        }
+    }
+
+    private func show(_ next: SetupStep) {
+        step = next
+        email = store.pendingSignInEmail
+        preview = nil
+        if next != .purchase { pending = false }
+    }
+
+    private func loadPrice() {
+        Task { price = await purchases.price() }
+    }
+
+    private func readAccount() async throws {
+        show(.working)
+        let read = await account.refresh()
+        if case let .ok(found) = read {
+            if found != nil { try await advance() }
+        } else {
+            try await failStarting(read)
+        }
+    }
+
+    private func purchase() async throws {
+        show(.purchase)
+        loadPrice()
+        // A purchase paid earlier and settled since: no need to buy again.
+        if await settler.settleUnfinished() { try await settled() }
+    }
+
+    private func upload() async throws {
+        show(.working)
+        switch try await account.upload() {
+        case .done: try await advance()
+        // Another device set the account up meanwhile: read it again and join.
+        case .accountHasRecord:
+            let read = await account.refresh()
+            if case .ok = read { try await advance() } else { try await failStarting(read) }
+        case let .failed(outcome): try await show(outcome)
+        }
+    }
+
+    private func join() async throws {
+        let ready: SyncAccount.JoinPlan
+        if let plan {
+            ready = plan
+        } else {
+            if joining { show(.working) }
+            switch try await account.prepareJoin() {
+            case let .success(prepared):
+                try Task.checkCancellation()
+                plan = prepared
+                ready = prepared
+            case let .failure(failed):
+                try Task.checkCancellation()
+                show(.working)
+                downloadFailures += 1
+                return try await show(failed.outcome)
+            }
+        }
+        if ready.skipsPreview || joining {
+            show(.working)
+            try await commitJoin(ready)
+        } else {
+            show(.mergePreview)
+            preview = ready.preview
+        }
+    }
+
+    private func commitJoin(_ ready: SyncAccount.JoinPlan) async throws {
+        let outcome = try await account.join(ready)
+        plan = nil
+        try await advance()
+        if case let .stopped(trouble) = outcome, trouble != nil { problem = Self.problem(trouble) }
+        if outcome == .failed { problem = .device }
+    }
+
+    // MARK: The steps
 
     func submitEmail(_ email: String) async {
-        await step(.sendCode) {
+        await run(.sendCode) {
             guard self.codeWait == 0 else { return }
-            let trimmed = email.trimmingCharacters(in: .whitespacesAndNewlines)
-            switch await self.api.sendCode(email: trimmed) {
-            case .ok:
-                try await self.move(SetupEventCodeSent(email: trimmed))
-                self.startCodeWait()
-            case let other: try self.fail(other)
-            }
+            let sent = await self.account.requestCode(email: email.trimmingCharacters(in: .whitespacesAndNewlines))
+            guard case .ok = sent else { return try await self.fail(sent) }
+            self.startCodeWait()
+            try await self.advance()
         }
     }
 
     /// "Send a new code" on the code step: the same email, the step unchanged.
     func resendCode() async {
-        await step(.resendCode) {
-            guard let email = self.progress.email, self.codeWait == 0 else { return }
-            switch await self.api.sendCode(email: email) {
-            case .ok: self.startCodeWait()
-            case let other: try self.fail(other)
-            }
+        await run(.resendCode) {
+            guard let email = self.store.pendingSignInEmail, self.codeWait == 0 else { return }
+            let sent = await self.account.requestCode(email: email)
+            guard case .ok = sent else { return try await self.fail(sent) }
+            self.startCodeWait()
         }
     }
 
     func changeEmail() async {
-        await step(nil) { try await self.move(SetupEventChangeEmail.shared) }
+        await run(nil) {
+            self.account.changeEmail()
+            try await self.advance()
+        }
     }
 
     func submitCode(_ code: String) async {
-        await step(.signIn) {
-            guard let email = self.progress.email else { return }
-            let deviceId = try self.store.deviceId()
-            let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
-            switch await self.api.signIn(email: email, code: trimmed, deviceId: deviceId) {
-            case let .ok(reply):
-                try Task.checkCancellation()
-                self.store.setToken(reply.token)
-                try self.store.setAccountId(reply.accountId)
-                try await self.move(SetupEventSignedIn(entitled: reply.entitled, accountHasRecord: reply.accountHasRecord))
-            case let other: try self.fail(other)
-            }
+        await run(.signIn) {
+            let signedIn = await self.account.signIn(code: code.trimmingCharacters(in: .whitespacesAndNewlines))
+            guard case .ok = signedIn else { return try await self.fail(signedIn) }
+            try await self.advance()
         }
     }
 
     func buy() async {
-        await step(.buy) {
-            guard let accountId = try self.store.accountId() else { return }
+        await run(.buy) {
+            guard let accountId = self.store.accountId else { return }
             switch await self.purchases.buy(accountId: accountId) {
-            case let .purchased(proof): try await self.verify(proof)
+            case let .purchased(proof): try await self.register(proof)
             case .pending: self.pending = true
             case .cancelled: break
             case .failed: self.problem = .purchaseFailed
@@ -194,39 +308,66 @@ final class SyncModel {
 
     /// "Restore purchase": the account's own entitlement, else a purchase this Apple Account holds.
     func restore() async {
-        await step(.restore) {
-            guard let token = self.store.token else { return }
-            switch await self.api.entitlement(token: token) {
-            case .ok(true): try await self.entitle()
-            case .ok(false):
-                if let proof = await self.purchases.owned() { try await self.verify(proof) } else { self.problem = .notPaid }
-            case let other: try self.fail(other)
+        await run(.restore) {
+            let read = await self.account.refresh()
+            guard case let .ok(found) = read else { return try await self.fail(read) }
+            if found?.entitled == true {
+                try await self.settled()
+            } else if let proof = await self.purchases.owned() {
+                try await self.register(proof)
+            } else {
+                self.problem = .notPaid
             }
         }
     }
 
-    /// Joins the account: the seed habit is settled first (`SyncRunner.join`), and only then is sync on.
+    private func register(_ proof: String) async throws {
+        let registered = await account.registerPurchase(proof: proof)
+        guard case .ok = registered else { return try await fail(registered) }
+        await purchases.finish(proof)
+        runner.resume(entitled: true)
+        try await settled()
+    }
+
+    /// The account holds its purchase: setup goes on, or a paused sync picks up again.
+    private func settled() async throws {
+        if account.account?.entitled != true { _ = await account.refresh() }
+        if try account.stage() == .done { await runner.sync() }
+        try await advance()
+    }
+
+    /// A purchase registered outside this flow: taken up when the flow waits on one.
+    private func purchaseSettled() async {
+        while let current { _ = await current.result }
+        guard step == .purchase || offersPurchase else { return }
+        await run(nil) {
+            _ = await self.account.refresh()
+            try await self.settled()
+        }
+    }
+
     func confirmMerge() async {
-        await step(.merge) {
-            let joined = await self.runner.join()
-            guard joined == .synced else { return try self.show(joined) }
-            try await self.move(SetupEventMergeConfirmed.shared)
+        await run(.merge) {
+            guard let plan = self.plan else { return try await self.advance() }
+            try await self.commitJoin(plan)
         }
     }
 
     func syncNow() async {
-        await step(.sync) {
-            try self.show(await self.runner.sync())
+        await run(.sync) {
+            let outcome = await self.runner.sync()
+            if outcome == .signedOut { try await self.advance() }
+            if outcome == .failed { self.problem = .device }
             await self.refreshStatus()
         }
     }
 
     /// First run's sign-in: the setup flow begins, and the app stays on it until the record arrives.
     func startJoin() async {
-        await step(nil) {
-            try self.store.setJoiningFromFirstRun(true)
-            self.joining = true
+        await run(nil) {
+            self.joiningChoice = true
             self.downloadFailures = 0
+            try await self.advance()
         }
     }
 
@@ -236,194 +377,132 @@ final class SyncModel {
         await interrupt { try await self.abandon() }
     }
 
+    /// "Try again" on the download page.
+    func retryDownload() async { await run(nil) { try await self.advance() } }
+
     /// "Cancel" before setup has finished: the sign-in is abandoned, and the flow starts over.
     func cancelSetup() async {
-        guard progress.step != .done else { return }
+        guard step != .done else { return }
         await interrupt { try await self.abandon() }
     }
 
-    /// Signs out only a setup that is still unfinished: one interrupted after it reached `.done` keeps
-    /// sync on, and the page shows it.
     private func abandon() async throws {
-        if await runner.abandonSetup() {
-            try signOutHere()
-        } else {
-            progress = try store.progress()
-            await enter(progress.step)
-        }
-    }
-
-    /// A round started anywhere has ended while the finished page is open. One that found the
-    /// sign-in gone (the runner has already forgotten the account) starts the flow over, saying why.
-    func roundEnded() async {
-        guard progress.step == .done, !joining else { return }
-        if runner.status() == nil {
-            do { try signedOut() } catch { problem = .device }
-        } else {
-            await refreshStatus()
-        }
-    }
-
-    /// "Try again" on the download page.
-    func retryDownload() async {
-        await step(nil) { try await self.download() }
-    }
-
-    /// Brings the account's record here: the seed habit takes its account's identity
-    /// (`SyncRunner.join`), then a full round pulls the rest. Only a round that synced ends the join.
-    private func download() async throws {
-        switch progress.step {
-        case .mergePreview:
-            let joined = await runner.join()
-            // Arriving at `.done` runs the round, through `move`.
-            guard joined == .synced else { return try downloadFailed(joined) }
-            try await move(SetupEventMergeConfirmed.shared)
-        case .done:
-            let outcome = await runner.sync()
-            guard outcome == .synced else { return try downloadFailed(outcome) }
-            try store.setJoiningFromFirstRun(false)
-            joining = false
-            downloadFailures = 0
-        default:
-            break
-        }
-    }
-
-    private func downloadFailed(_ outcome: SyncRunner.Outcome) throws {
-        downloadFailures += 1
-        // A round with sync off has nothing to say; it still failed to bring the record.
-        if outcome == .off { problem = .offline } else { try show(outcome) }
-    }
-
-    private func show(_ outcome: SyncRunner.Outcome) throws {
-        guard !Task.isCancelled else { return }
-        switch outcome {
-        case let .unreachable(why): problem = Self.problem(why)
-        case .updateNeeded: problem = .updateNeeded
-        // The runner has already forgotten the account; the screen starts over.
-        case .signedOut: try signedOut()
-        case .synced, .off: break
-        }
-    }
-
-    private func signOutHere() throws {
-        try store.signOut()
+        try await account.cancel()
+        plan = nil
         countdown?.cancel()
         codeWait = 0
-        progress = SetupProgress(step: .email, email: nil, accountHasRecord: false)
-        preview = nil
         pending = false
-        joining = false
-        status = nil
-        devices = nil
+        downloadFailures = 0
+        joiningChoice = false
+        try await advance()
     }
 
-    /// The server forgot this sign-in: the flow starts over, saying why.
-    private func signedOut() throws {
-        try signOutHere()
-        problem = .signedOut
-    }
+    // MARK: Devices and deletion
 
-    /// A purchase completed outside `buy` (approved later, or made on another device): taken up when
-    /// the flow is waiting on it, and its transaction finished once the server has it.
-    private func purchased(elsewhere proof: String) async {
-        guard (try? store.progress())?.step == .purchase else { return }
-        await step(nil) { try await self.verify(proof) }
-    }
-
-    /// Leaves the purchase step, asking first whether the account holds a record: another device may
-    /// have set it up while this one paid, and this one then merges into it.
-    private func entitle() async throws {
-        guard let accountHasRecord = await runner.accountHasRecord() else {
-            problem = .offline
-            return
-        }
-        try await move(SetupEventEntitled(accountHasRecord: accountHasRecord))
-    }
-
-    private func verify(_ proof: String) async throws {
-        guard let token = store.token else { return }
-        switch await api.verifyPurchase(token: token, productId: SyncProduct.id, proof: proof) {
-        case .ok(true):
-            await purchases.finish(proof)
-            try await entitle()
-        case .ok(false): problem = .purchaseFailed
-        case let other: try fail(other)
+    func deleteAccount() async {
+        await run(.delete) {
+            let asked = await self.account.requestDeletion()
+            guard case let .ok(due) = asked else { return try await self.fail(asked) }
+            self.deletionDueAt = due
         }
     }
 
-    /// Moves the flow on; arriving at `.done` runs sync's first round. On a first-run join, arriving
-    /// at the merge preview or `.done` starts the download instead. A step interrupted meanwhile moves
-    /// nothing.
-    private func move(_ event: SetupEvent) async throws {
-        try Task.checkCancellation()
-        let previous = progress.step
-        let next = SyncSetup.shared.next(progress: progress, event: event)
-        try store.saveProgress(next)
-        progress = next
-        pending = false
-        await enter(next.step)
-        if downloading {
-            if previous != next.step { try await download() }
-        } else if previous != .done && next.step == .done {
-            try show(await runner.sync())
-            await refreshStatus()
+    func keepAccount() async {
+        await run(.keep) {
+            let kept = await self.account.cancelDeletion()
+            guard case .ok = kept else { return try await self.fail(kept) }
+            self.deletionDueAt = nil
         }
     }
 
-    /// Loads what a step shows on arrival. A preview that answers after setup has moved on is dropped.
-    private func enter(_ step: SetupStep) async {
-        switch step {
-        case .email, .purchase:
-            // The email step's introduction states the price too.
-            preview = nil
-            price = await purchases.price()
-        case .mergePreview:
-            // A first-run join draws no preview: the device has nothing of its own to merge.
-            loadingPreview = !joining
-            let fetched = joining ? nil : await runner.preview()
-            loadingPreview = false
-            if progress.step == step { preview = fetched }
-        case .done:
-            preview = nil
-            if !joining { await refreshStatus() }
-        default:
-            preview = nil
+    func removeDevice(_ row: DeviceRow) async {
+        await run(.remove) {
+            let removed = await self.account.removeDevice(row.device)
+            guard case .ok = removed else { return try await self.fail(removed) }
+            await self.refreshStatus()
         }
     }
 
-    /// Reads where sync stands and the account's devices, for the finished page.
+    // MARK: State
+
+    /// A round started anywhere has ended while the finished page is open.
+    func roundEnded() async {
+        if step == .done { await refreshStatus() }
+    }
+
+    /// Reads where sync stands and the account's devices, for the finished page. A round that found the
+    /// sign-in gone has already forgotten the account, and the flow starts over, saying why.
     private func refreshStatus() async {
-        guard let found = runner.status() else { return }
-        status = Status(
-            lastSyncedAt: found.lastSyncedAt, problem: found.problem.flatMap(Self.problem(of:)), owesPush: found.owesPush
-        )
-        let deviceId = try? store.deviceId()
-        devices = await runner.devices()?
-            .map {
-                DeviceRow(
-                    id: $0.deviceId, name: $0.name, platform: $0.platform, lastSeenAt: $0.lastSeenAt,
-                    isThisDevice: $0.deviceId == deviceId
-                )
+        do {
+            if store.token != nil { try readStatus() }
+            if case let .ok(found) = await account.devices() {
+                let me = store.deviceId
+                devices = found.map {
+                    DeviceRow(
+                        id: $0.id, name: $0.model.isEmpty ? nil : $0.model, platform: $0.platform,
+                        lastSeenAt: $0.lastActiveAt?.int64Value, isThisDevice: $0.current || $0.id == me, device: $0
+                    )
+                }
+                .sorted { ($0.isThisDevice ? 1 : 0, $0.lastSeenAt ?? 0) > ($1.isThisDevice ? 1 : 0, $1.lastSeenAt ?? 0) }
             }
-            .sorted { ($0.isThisDevice ? 1 : 0, $0.lastSeenAt) > ($1.isThisDevice ? 1 : 0, $1.lastSeenAt) }
+            if store.token != nil {
+                try readStatus()
+            } else if step == .done {
+                status = nil
+                devices = nil
+                try await advance()
+            }
+        } catch {
+            problem = .device
+        }
     }
 
-    private func fail<T>(_ result: APIResult<T>) throws {
-        guard !Task.isCancelled else { return }
+    private func readStatus() throws {
+        status = Status(
+            lastSyncedAt: store.lastSyncedAt, problem: Self.problem(store.lastSyncProblem), owesPush: try runner.owesPush()
+        )
+        deletionDueAt = store.deletionDueAt
+        if offersPurchase, price == nil { loadPrice() }
+    }
+
+    private func show(_ outcome: SyncRunner.Outcome) async throws {
+        try Task.checkCancellation()
+        switch outcome {
+        case .signedOut:
+            try await advance()
+            problem = note ?? .signedOut
+        case let .stopped(trouble): problem = Self.problem(trouble)
+        case .failed: problem = .device
+        case .off, .synced: break
+        }
+    }
+
+    /// `fail`, on a stage that runs by itself: the download page counts the attempt.
+    private func failStarting<T>(_ result: APIResult<T>) async throws {
+        if joining { downloadFailures += 1 }
+        try await fail(result)
+    }
+
+    private func fail<T>(_ result: APIResult<T>) async throws {
+        try Task.checkCancellation()
         switch result {
         case .ok: return
         case let .unreachable(why): problem = Self.problem(why)
-        case let .refused(error):
-            switch error {
-            case APIErrors.badCode: problem = .badCode
-            case APIErrors.codeExpired: problem = .codeExpired
-            case APIErrors.notEntitled: problem = .notPaid
-            case APIErrors.purchaseInvalid: problem = .purchaseFailed
-            case APIErrors.rateLimited:
+        case let .refused(refusal):
+            switch refusal.code {
+            case .badCode: problem = .badCode
+            case .codeExpired: problem = .codeExpired
+            case .notEntitled: problem = .notPaid
+            case .purchaseInvalid: problem = .purchaseFailed
+            case .purchaseClaimed: problem = .purchaseClaimed
+            case .updateNeeded: problem = .updateNeeded
+            case .rateLimited:
                 problem = .rateLimited
                 startCodeWait()
-            case APIErrors.signedOut: try signedOut()
+            case .signedOut:
+                try runner.forgetAccount(signedOut: true)
+                try await advance()
+                problem = .signedOut
             default: problem = .server
             }
         }
@@ -446,10 +525,10 @@ final class SyncModel {
 
     /// Runs one step's work with `action` working, clearing the last problem first. One at a time: a
     /// tap while a step runs is dropped. A database or Keychain failure is said as this device's.
-    private func step(_ action: Action?, _ work: @escaping () async throws -> Void) async {
+    private func run(_ action: Action?, _ work: @escaping () async throws -> Void) async {
         guard !busy, current == nil else { return }
         working = action
-        if problem != .signedOut || action != nil { problem = nil }
+        problem = nil
         let task = Task { try await work() }
         current = task
         do {
@@ -489,11 +568,23 @@ final class SyncModel {
         }
     }
 
-    private static func problem(of outcome: SyncRunner.Outcome) -> Problem? {
-        switch outcome {
-        case let .unreachable(why): problem(why)
+    /// Why sync ended here, for a device that is signed out.
+    private static func note(_ trouble: SyncTrouble?) -> Problem? {
+        trouble == .signedOut || trouble == .accountDeleted ? problem(trouble) : nil
+    }
+
+    private static func problem(_ trouble: SyncTrouble?) -> Problem? {
+        guard let trouble else { return nil }
+        return switch trouble {
+        case .noNetwork: .offline
+        case .rateLimited: .rateLimited
+        case .snapshotTooLarge: .tooLarge
+        case .undecodableEntry: .unreadable
         case .updateNeeded: .updateNeeded
-        default: nil
+        case .notEntitled: .notPaid
+        case .signedOut: .signedOut
+        case .accountDeleted: .accountDeleted
+        default: .server
         }
     }
 }

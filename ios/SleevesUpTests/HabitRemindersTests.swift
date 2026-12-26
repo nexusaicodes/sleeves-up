@@ -5,8 +5,8 @@ import XCTest
 @testable import SleevesUp
 
 /// Habit reminders on iOS: each habit's ladder planned by the shared `NudgePlan.planLadders` against
-/// the in-memory record and ledger, one request per ring under a thread per habit, replanned after a
-/// check-in, a check-out, a Snooze or a Skip today, settled into the ledger once each ring's instant
+/// an in-memory record, one request per ring under a thread per habit, replanned after a
+/// check-in, a check-out, a Snooze or a Skip today, settled into the record as shown once each ring's instant
 /// passes, cleaned out of Notification Center down to each still-ringing habit's newest ring, and left
 /// out for a habit whose reminders are off or that is archived. All in UTC, from 09:00 on 2026-06-15.
 @MainActor
@@ -18,43 +18,43 @@ final class HabitRemindersTests: XCTestCase {
     private let tomorrow = "2026-06-16"
 
     private var nowMs: Int64 = 0
-    private var defaults: UserDefaults!
     private var center: FakeNotificationCenter!
-    private var uuids = 0
 
     override func setUp() async throws {
-        defaults = UserDefaults(suiteName: "HabitRemindersTests")!
-        defaults.removePersistentDomain(forName: "HabitRemindersTests")
         nowMs = at(9)
         center = FakeNotificationCenter()
-        uuids = 0
     }
 
     private struct Stores {
-        let database: DatabaseQueue
+        let record: RecordStores
         let reminders: HabitReminders
         let sessions: SessionStore
         let habits: HabitStore
-        let settings: ReminderSettings
-        let ledger: NudgeLedger
+        let plan: ReminderPlan
     }
 
     private func makeStores() throws -> Stores {
-        let database = try RecordDatabase.openInMemory(nowMs: 0)
         let now = { [unowned self] in Clock.date(ms: self.nowMs) }
         let utc = { TimeZone(identifier: "UTC")! }
-        let settings = ReminderSettings(defaults: defaults)
-        let ledger = try NudgeLedger.openInMemory()
-        let reminders = HabitReminders(
-            record: database, ledger: ledger, settings: settings, center: center, now: now, zone: utc
-        )
-        let sessions = SessionStore(database: database, zones: SessionZones(defaults: defaults), now: now, zone: utc)
-        let habits = HabitStore(database: database, now: now) { [unowned self] in
-            uuids += 1
-            return "uuid-\(uuids)"
-        }
+        let record = try RecordStores.inMemory(now: now)
+        let plan = try ReminderPlan.inMemory()
+        self.plan = plan
+        let reminders = HabitReminders(stores: record, plan: plan, center: center, now: now, zone: utc)
+        let habits = HabitStore(stores: record, now: now)
         try habits.reload()
-        return Stores(database: database, reminders: reminders, sessions: sessions, habits: habits, settings: settings, ledger: ledger)
+        let sessions = SessionStore(stores: record, now: now, zone: utc, habitId: habits.active.first?.id)
+        return Stores(record: record, reminders: reminders, sessions: sessions, habits: habits, plan: plan)
+    }
+
+    private var plan: ReminderPlan!
+
+    /// The instants `habitId`'s rings of `day` were recorded as shown.
+    private func shownAt(_ stores: Stores, _ habitId: String, on day: String = "2026-06-15") throws -> [Int64] {
+        try events(stores, habitId, on: day).filter { $0.kind == .shown }.map(\.occurredAt)
+    }
+
+    private func events(_ stores: Stores, _ habitId: String, on day: String = "2026-06-15") throws -> [NudgeEventRow] {
+        try stores.record.database.read { try Nudges.events($0, habitId: habitId, day: day) }
     }
 
     /// The instant `hours`:`minutes` UTC, `days` after 2026-06-15.
@@ -62,46 +62,51 @@ final class HabitRemindersTests: XCTestCase {
         jun15 + days * 86_400_000 + hours * 3_600_000 + minutes * 60_000
     }
 
-    private func seedUuid(_ stores: Stores) throws -> String {
-        try XCTUnwrap(stores.habits.active.first?.uuid)
+    private func seedId(_ stores: Stores) throws -> String {
+        try XCTUnwrap(stores.habits.active.first?.id)
     }
 
-    private func uuid(_ stores: Stores, named name: String) throws -> String {
-        try XCTUnwrap(stores.habits.active.first { $0.name == name }?.uuid)
+    private func habitId(_ stores: Stores, named name: String) throws -> String {
+        try XCTUnwrap(stores.habits.active.first { $0.name == name }?.id)
     }
 
-    /// `habitUuid`'s pending rings for `dateKey`, soonest first.
-    private func rings(_ habitUuid: String, on dateKey: String) -> [UNNotificationRequest] {
-        center.pending(forHabit: habitUuid).filter {
-            $0.content.userInfo[NotificationKinds.dateKeyKey] as? String == dateKey
+    /// `habitId`'s pending rings for `day`, soonest first.
+    private func rings(_ habitId: String, on day: String) -> [UNNotificationRequest] {
+        center.pending(forHabit: habitId).filter {
+            $0.content.userInfo[NotificationKinds.dateKeyKey] as? String == day
         }
     }
 
-    /// The instant each pending ring of `habitUuid` on `dateKey` fires, read from its identifier.
-    private func fireTimes(_ habitUuid: String, on dateKey: String) -> [Int64] {
-        rings(habitUuid, on: dateKey).compactMap { $0.identifier.split(separator: "-").last.flatMap { Int64($0) } }
+    /// The instant each planned ring of `habitId` on `day` fires, each checked to be pending.
+    private func fireTimes(_ habitId: String, on day: String) throws -> [Int64] {
+        let planned = try plan.rings().filter { $0.habitId == habitId && $0.day == day }
+        XCTAssertEqual(
+            planned.map { HabitReminders.identifier(habitId: habitId, day: day, step: $0.step) },
+            rings(habitId, on: day).map(\.identifier)
+        )
+        return planned.map(\.fireAt)
     }
 
-    private func ringId(_ habitUuid: String, _ fireAtMs: Int64) -> String {
-        HabitReminders.identifier(habitUuid: habitUuid, fireAtMs: fireAtMs)
+    private func ringId(_ habitId: String, _ step: Int, on day: String = "2026-06-15") -> String {
+        HabitReminders.identifier(habitId: habitId, day: day, step: step)
     }
 
     // MARK: - The ladder
 
     func testTheFirstRingComesAtTheMinuteUnderTheHabitsName() throws {
         let stores = try makeStores()
-        XCTAssertEqual(try stores.habits.rename(RecordDatabase.seedHabitId, to: "Gym"), .saved)
+        assertSaved(try stores.habits.rename(try seedId(stores), to: "Gym"))
         try stores.reminders.replan()
 
-        let uuid = try seedUuid(stores)
+        let id = try seedId(stores)
         let first = try XCTUnwrap(center.request(firingAfter: 3600))
-        XCTAssertEqual(first.identifier, ringId(uuid, at(10)))
+        XCTAssertEqual(first.identifier, ringId(id, 0))
         XCTAssertTrue(first.content.title.hasPrefix("Gym: "), first.content.title)
         XCTAssertFalse(first.content.body.isEmpty)
         XCTAssertEqual(first.content.categoryIdentifier, NotificationKinds.habitReminder)
-        XCTAssertEqual(first.content.userInfo[NotificationKinds.habitUuidKey] as? String, uuid)
+        XCTAssertEqual(first.content.userInfo[NotificationKinds.habitIdKey] as? String, id)
         XCTAssertEqual(first.content.userInfo[NotificationKinds.dateKeyKey] as? String, today)
-        XCTAssertEqual(center.threadIdentifier(of: first.identifier), "habit-\(uuid)")
+        XCTAssertEqual(center.threadIdentifier(of: first.identifier), "habit-\(id)")
     }
 
     func testAnUnnamedHabitTakesTheUnnamedTitle() throws {
@@ -114,64 +119,64 @@ final class HabitRemindersTests: XCTestCase {
 
     func testAnIgnoredLadderBacksOffUntilMidnight() throws {
         let stores = try makeStores()
-        let uuid = try seedUuid(stores)
-        stores.settings.setMinute(21 * 60, for: uuid)
+        let id = try seedId(stores)
+        try stores.habits.setReminder(id, in: stores.record, minute: 21 * 60)
         try stores.reminders.replan()
 
         // 21:00, then 10, 20, 40 and 60 minutes apart; nothing at or past midnight.
-        XCTAssertEqual(fireTimes(uuid, on: today), [at(21), at(21, 10), at(21, 30), at(22, 10), at(23, 10)])
-        let todays = rings(uuid, on: today)
+        XCTAssertEqual(try fireTimes(id, on: today), [at(21), at(21, 10), at(21, 30), at(22, 10), at(23, 10)])
+        let todays = rings(id, on: today)
         XCTAssertEqual(Set(todays.map(\.content.title)).count, 1, "one wording a day")
         XCTAssertEqual(Set(todays.map(\.content.body)).count, 1, "one wording a day")
-        XCTAssertEqual(Set(todays.map { $0.content.threadIdentifier }), ["habit-\(uuid)"])
+        XCTAssertEqual(Set(todays.map { $0.content.threadIdentifier }), ["habit-\(id)"])
     }
 
     func testAReplanAfterRingsLeftAloneContinuesTheBackOff() throws {
         let stores = try makeStores()
-        let uuid = try seedUuid(stores)
+        let id = try seedId(stores)
         try stores.reminders.replan()
 
         // 10:00, 10:10 and 10:30 have rung unanswered (a Clear runs no code), so the next waits 40 minutes.
         nowMs = at(10, 35)
         try stores.reminders.replan()
-        XCTAssertEqual(try stores.ledger.rings(habitUuid: uuid, sinceMs: jun15).map(\.at), [at(10), at(10, 10), at(10, 30)])
-        XCTAssertEqual(fireTimes(uuid, on: today).prefix(3), [at(11, 10), at(12, 10), at(13, 10)])
+        XCTAssertEqual(try shownAt(stores, id), [at(10), at(10, 10), at(10, 30)])
+        XCTAssertEqual(try fireTimes(id, on: today).prefix(3), [at(11, 10), at(12, 10), at(13, 10)])
     }
 
     func testARingPastItsInstantSettlesAndLaterRingsKeepTheWording() throws {
         let stores = try makeStores()
-        let uuid = try seedUuid(stores)
+        let id = try seedId(stores)
         try stores.reminders.replan()
-        let shown = try XCTUnwrap(center.pending[ringId(uuid, at(10))])
+        let shown = try XCTUnwrap(center.pending[ringId(id, 0)])
 
         nowMs = at(10, 5)
         try stores.reminders.replan()
-        XCTAssertNil(center.pending[ringId(uuid, at(10))], "a ring past its instant is not planned again")
-        XCTAssertEqual(try stores.ledger.rings(habitUuid: uuid, sinceMs: jun15).map(\.at), [at(10)])
-        let later = rings(uuid, on: today)
-        XCTAssertEqual(later.first?.identifier, ringId(uuid, at(10, 10)), "one snooze length after the ring")
+        XCTAssertNil(center.pending[ringId(id, 0)], "a ring past its instant is not planned again")
+        XCTAssertEqual(try shownAt(stores, id), [at(10)])
+        let later = rings(id, on: today)
+        XCTAssertEqual(later.first?.identifier, ringId(id, 1), "one snooze length after the ring")
         XCTAssertTrue(later.allSatisfy { $0.content.title == shown.content.title && $0.content.body == shown.content.body })
     }
 
     func testTomorrowsWordingMovesOn() throws {
         let stores = try makeStores()
-        let uuid = try seedUuid(stores)
+        let id = try seedId(stores)
         try stores.reminders.replan()
-        let shownTitle = try XCTUnwrap(center.pending[ringId(uuid, at(10))]?.content.title)
+        let shownTitle = try XCTUnwrap(center.pending[ringId(id, 0)]?.content.title)
 
         nowMs = at(10, 5)
         try stores.reminders.replan()
-        let tomorrowsFirst = try XCTUnwrap(center.pending[ringId(uuid, at(10, days: 1))])
+        let tomorrowsFirst = try XCTUnwrap(center.pending[ringId(id, 0, on: tomorrow)])
         XCTAssertNotEqual(tomorrowsFirst.content.title, shownTitle, "a shown title waits its turn")
     }
 
     func testRemindersOffOrArchivedPlanNothing() throws {
         let stores = try makeStores()
-        XCTAssertEqual(try stores.habits.rename(RecordDatabase.seedHabitId, to: "Gym"), .saved)
-        XCTAssertEqual(try stores.habits.create(name: "Reading"), .saved)
-        XCTAssertEqual(try stores.habits.create(name: "Guitar"), .saved)
-        stores.settings.setOn(false, for: try uuid(stores, named: "Reading"))
-        XCTAssertEqual(try stores.habits.archive(3), .archived)
+        assertSaved(try stores.habits.rename(try seedId(stores), to: "Gym"))
+        assertSaved(try stores.habits.create(name: "Reading"))
+        assertSaved(try stores.habits.create(name: "Guitar"))
+        stores.record.settings.setRemindersOn(false, for: try habitId(stores, named: "Reading"))
+        XCTAssertEqual(try stores.habits.archive(try habitId(stores, named: "Guitar")), .archived)
         try stores.reminders.replan()
 
         let titles = center.pending.values.map(\.content.title)
@@ -182,89 +187,88 @@ final class HabitRemindersTests: XCTestCase {
 
     func testALateMinuteIsKeptAndRingsAtIt() throws {
         let stores = try makeStores()
-        let uuid = try seedUuid(stores)
-        stores.settings.setMinute(23 * 60, for: uuid)
-        XCTAssertEqual(stores.settings.minute(uuid), 23 * 60)
+        let id = try seedId(stores)
+        try stores.habits.setReminder(id, in: stores.record, minute: 23 * 60)
         try stores.reminders.replan()
         XCTAssertNotNil(center.request(firingAfter: 14 * 3600), "23:00 today, fourteen hours from 09:00")
     }
 
     func testTheDaysLastMinuteRingsOnce() throws {
         let stores = try makeStores()
-        let uuid = try seedUuid(stores)
-        stores.settings.setMinute(23 * 60 + 59, for: uuid)
+        let id = try seedId(stores)
+        try stores.habits.setReminder(id, in: stores.record, minute: 23 * 60 + 59)
         try stores.reminders.replan()
-        XCTAssertEqual(fireTimes(uuid, on: today), [at(23, 59)])
+        XCTAssertEqual(try fireTimes(id, on: today), [at(23, 59)])
     }
 
     // MARK: - Answers
 
     func testSnoozeReanchorsTheLadderToTheTap() throws {
         let stores = try makeStores()
-        let uuid = try seedUuid(stores)
-        stores.settings.setSnoozeMinutes(15, for: uuid)
+        let id = try seedId(stores)
+        try stores.habits.setReminder(id, in: stores.record, snoozeMinutes: 15)
         try stores.reminders.replan()
-        XCTAssertEqual(fireTimes(uuid, on: today).prefix(2), [at(10), at(10, 15)])
+        XCTAssertEqual(try fireTimes(id, on: today).prefix(2), [at(10), at(10, 15)])
 
         nowMs = at(10, 3)
-        try stores.reminders.respond(.snooze, habitUuid: uuid, ringDateKey: today)
-        XCTAssertEqual(fireTimes(uuid, on: today).prefix(2), [at(10, 18), at(10, 33)])
+        try stores.reminders.respond(.snoozed, habitId: id, ringDay: today, step: 0)
+        XCTAssertEqual(try fireTimes(id, on: today).prefix(2), [at(10, 18), at(10, 33)])
     }
 
     func testSkipTodayClearsTodayAndKeepsTomorrow() throws {
         let stores = try makeStores()
-        let uuid = try seedUuid(stores)
+        let id = try seedId(stores)
         try stores.reminders.replan()
 
         nowMs = at(10, 3)
-        try stores.reminders.respond(.skip, habitUuid: uuid, ringDateKey: today)
-        XCTAssertTrue(rings(uuid, on: today).isEmpty)
-        XCTAssertEqual(fireTimes(uuid, on: tomorrow).first, at(10, days: 1))
-        XCTAssertTrue(center.removedDelivered.contains(ringId(uuid, at(10))), "the skipped ring leaves Notification Center")
-        XCTAssertNotNil(try stores.ledger.lastResponse(habitUuid: uuid, response: .skip, sinceMs: jun15))
+        try stores.reminders.respond(.skipped, habitId: id, ringDay: today, step: 0)
+        XCTAssertTrue(rings(id, on: today).isEmpty)
+        XCTAssertEqual(try fireTimes(id, on: tomorrow).first, at(10, days: 1))
+        XCTAssertTrue(center.removedDelivered.contains(ringId(id, 0)), "the skipped ring leaves Notification Center")
+        XCTAssertTrue(try events(stores, id).contains { $0.kind == .skipped })
     }
 
     func testAResponseToYesterdaysRingIsIgnored() throws {
         let stores = try makeStores()
-        let uuid = try seedUuid(stores)
+        let id = try seedId(stores)
         try stores.reminders.replan()
 
         nowMs = at(10, 3)
-        try stores.reminders.respond(.skip, habitUuid: uuid, ringDateKey: "2026-06-14")
-        XCTAssertNil(try stores.ledger.lastResponse(habitUuid: uuid, response: .skip, sinceMs: 0))
-        XCTAssertEqual(fireTimes(uuid, on: today).first, at(10, 10), "today's ladder rings on")
+        try stores.reminders.respond(.skipped, habitId: id, ringDay: "2026-06-14", step: 0)
+        XCTAssertFalse(try events(stores, id).contains { $0.kind == .skipped })
+        XCTAssertEqual(try fireTimes(id, on: today).first, at(10, 10), "today's ladder rings on")
     }
 
     /// A ring planned just past midnight, then a westward zone change, carries tomorrow's date while
     /// today's ladder already counts it; dropping its Skip today would leave the ladder ringing.
     func testAResponseToALaterDaysRingCountsAsTodays() throws {
         let stores = try makeStores()
-        let uuid = try seedUuid(stores)
+        let id = try seedId(stores)
         try stores.reminders.replan()
 
         nowMs = at(10, 3)
-        try stores.reminders.respond(.skip, habitUuid: uuid, ringDateKey: tomorrow)
-        XCTAssertNotNil(try stores.ledger.lastResponse(habitUuid: uuid, response: .skip, sinceMs: jun15))
-        XCTAssertTrue(rings(uuid, on: today).isEmpty, "today's ladder stops")
-        XCTAssertEqual(fireTimes(uuid, on: tomorrow).first, at(10, days: 1))
+        try stores.reminders.respond(.skipped, habitId: id, ringDay: tomorrow, step: 0)
+        XCTAssertTrue(try events(stores, id).contains { $0.kind == .skipped })
+        XCTAssertTrue(rings(id, on: today).isEmpty, "today's ladder stops")
+        XCTAssertEqual(try fireTimes(id, on: tomorrow).first, at(10, days: 1))
     }
 
     func testACheckInRemovesEveryRingTodayAndCleansDeliveredOnes() throws {
         let stores = try makeStores()
-        let uuid = try seedUuid(stores)
+        let id = try seedId(stores)
         try stores.reminders.replan()
 
         nowMs = at(10, 35)
         try stores.reminders.replan()
-        XCTAssertTrue(center.removedDelivered.contains(ringId(uuid, at(10))))
-        XCTAssertTrue(center.removedDelivered.contains(ringId(uuid, at(10, 10))))
-        XCTAssertFalse(center.removedDelivered.contains(ringId(uuid, at(10, 30))), "the newest ring stays")
+        XCTAssertTrue(center.removedDelivered.contains(ringId(id, 0)))
+        XCTAssertTrue(center.removedDelivered.contains(ringId(id, 1)))
+        XCTAssertFalse(center.removedDelivered.contains(ringId(id, 2)), "the newest ring stays")
 
         _ = try stores.sessions.checkIn()
         try stores.reminders.replan()
-        XCTAssertTrue(rings(uuid, on: today).isEmpty)
-        XCTAssertTrue(center.removedDelivered.contains(ringId(uuid, at(10, 30))))
-        XCTAssertEqual(fireTimes(uuid, on: tomorrow).first, at(10, days: 1))
+        XCTAssertTrue(rings(id, on: today).isEmpty)
+        XCTAssertTrue(center.removedDelivered.contains(ringId(id, 2)))
+        XCTAssertEqual(try fireTimes(id, on: tomorrow).first, at(10, days: 1))
     }
 
     // MARK: - The Hold
@@ -272,10 +276,10 @@ final class HabitRemindersTests: XCTestCase {
     /// Gym checks in at 09:00 and stays; Reading's reminder is at 12:00.
     private func heldStores() throws -> (Stores, reading: String) {
         let stores = try makeStores()
-        XCTAssertEqual(try stores.habits.rename(RecordDatabase.seedHabitId, to: "Gym"), .saved)
-        XCTAssertEqual(try stores.habits.create(name: "Reading"), .saved)
-        let reading = try uuid(stores, named: "Reading")
-        stores.settings.setMinute(12 * 60, for: reading)
+        assertSaved(try stores.habits.rename(try seedId(stores), to: "Gym"))
+        assertSaved(try stores.habits.create(name: "Reading"))
+        let reading = try habitId(stores, named: "Reading")
+        try stores.habits.setReminder(reading, in: stores.record, minute: 12 * 60)
         XCTAssertEqual(try stores.sessions.checkIn(), .opened)
         return (stores, reading)
     }
@@ -283,13 +287,13 @@ final class HabitRemindersTests: XCTestCase {
     func testAHeldHabitKeepsItsFirstRingAndDropsReRings() throws {
         let (stores, reading) = try heldStores()
         try stores.reminders.replan()
-        XCTAssertEqual(fireTimes(reading, on: today), [at(12)], "the first ring still comes, and nothing after it")
+        XCTAssertEqual(try fireTimes(reading, on: today), [at(12)], "the first ring still comes, and nothing after it")
 
         nowMs = at(12, 5)
         try stores.reminders.replan()
         XCTAssertTrue(rings(reading, on: today).isEmpty)
-        XCTAssertEqual(fireTimes(reading, on: tomorrow).first, at(12, days: 1))
-        XCTAssertTrue(rings(try seedUuid(stores), on: today).isEmpty, "the habit checked in to is done")
+        XCTAssertEqual(try fireTimes(reading, on: tomorrow).first, at(12, days: 1))
+        XCTAssertTrue(rings(try seedId(stores), on: today).isEmpty, "the habit checked in to is done")
     }
 
     func testTheLadderResumesOneIntervalAfterTheOtherCheckOut() throws {
@@ -301,15 +305,15 @@ final class HabitRemindersTests: XCTestCase {
         nowMs = at(12, 30)
         XCTAssertNotNil(try stores.sessions.checkOut())
         try stores.reminders.replan()
-        XCTAssertEqual(fireTimes(reading, on: today).first, at(12, 40))
+        XCTAssertEqual(try fireTimes(reading, on: today).first, at(12, 40))
     }
 
     func testAnEarlierDaysOpenSessionHoldsNothing() throws {
         let stores = try makeStores()
-        XCTAssertEqual(try stores.habits.rename(RecordDatabase.seedHabitId, to: "Gym"), .saved)
-        XCTAssertEqual(try stores.habits.create(name: "Reading"), .saved)
-        let reading = try uuid(stores, named: "Reading")
-        stores.settings.setMinute(12 * 60, for: reading)
+        assertSaved(try stores.habits.rename(try seedId(stores), to: "Gym"))
+        assertSaved(try stores.habits.create(name: "Reading"))
+        let reading = try habitId(stores, named: "Reading")
+        try stores.habits.setReminder(reading, in: stores.record, minute: 12 * 60)
         nowMs = at(22, days: -1)
         XCTAssertEqual(try stores.sessions.checkIn(), .opened)
 
@@ -317,8 +321,8 @@ final class HabitRemindersTests: XCTestCase {
         try stores.reminders.replan()
         nowMs = at(12, 5)
         try stores.reminders.replan()
-        XCTAssertEqual(fireTimes(reading, on: today).first, at(12, 10))
-        XCTAssertFalse(rings(try seedUuid(stores), on: today).isEmpty, "yesterday's session is not today's")
+        XCTAssertEqual(try fireTimes(reading, on: today).first, at(12, 10))
+        XCTAssertFalse(rings(try seedId(stores), on: today).isEmpty, "yesterday's session is not today's")
     }
 
     // MARK: - The budget
@@ -326,7 +330,7 @@ final class HabitRemindersTests: XCTestCase {
     func testHabitRequestsNeverExceedTheBudget() throws {
         let stores = try makeStores()
         for name in ["Reading", "Guitar", "Running"] {
-            XCTAssertEqual(try stores.habits.create(name: name), .saved)
+            assertSaved(try stores.habits.create(name: name))
         }
         try stores.reminders.replan()
         XCTAssertLessThanOrEqual(center.pending.count, Int(NudgePlan.shared.BUDGET))
@@ -339,19 +343,19 @@ final class HabitRemindersTests: XCTestCase {
     func testFiveHabitsShareTheBudget() throws {
         let stores = try makeStores()
         for name in ["Reading", "Guitar", "Running", "Writing"] {
-            XCTAssertEqual(try stores.habits.create(name: name), .saved)
+            assertSaved(try stores.habits.create(name: name))
         }
         for (index, habit) in stores.habits.active.enumerated() {
-            stores.settings.setMinute((10 + index) * 60, for: habit.uuid)
+            try stores.habits.setReminder(habit.id, in: stores.record, minute: (10 + index) * 60)
         }
         try stores.reminders.replan()
 
         XCTAssertEqual(center.pending.count, Int(NudgePlan.shared.BUDGET))
         for habit in stores.habits.active {
-            let all = center.pending(forHabit: habit.uuid)
+            let all = center.pending(forHabit: habit.id)
             let days = Set(all.compactMap { $0.content.userInfo[NotificationKinds.dateKeyKey] as? String })
-            XCTAssertEqual(days.count, 5, "five days of first rings for \(habit.uuid)")
-            XCTAssertGreaterThanOrEqual(rings(habit.uuid, on: today).count, 6, "a first ring and five re-rings")
+            XCTAssertEqual(days.count, 5, "five days of first rings for \(habit.id)")
+            XCTAssertGreaterThanOrEqual(rings(habit.id, on: today).count, 6, "a first ring and five re-rings")
         }
     }
 
@@ -361,94 +365,111 @@ final class HabitRemindersTests: XCTestCase {
     private func fiveHabits() throws -> Stores {
         let stores = try makeStores()
         for name in ["Reading", "Guitar", "Running", "Writing"] {
-            XCTAssertEqual(try stores.habits.create(name: name), .saved)
+            assertSaved(try stores.habits.create(name: name))
         }
         for (index, habit) in stores.habits.active.enumerated() {
-            stores.settings.setMinute((10 + index) * 60, for: habit.uuid)
+            try stores.habits.setReminder(habit.id, in: stores.record, minute: (10 + index) * 60)
         }
         return stores
     }
 
-    func testReplanStoresTheCutInTheLedger() throws {
+    func testReplanStoresTheCut() throws {
         let stores = try makeStores()
         try stores.reminders.replan()
         // One habit's 14 first rings and both backed-off ladders, 15 re-rings each, fit in the budget.
-        XCTAssertNil(try stores.ledger.planCutMs())
+        XCTAssertNil(try stores.plan.cutMs())
     }
 
-    func testReplanStoresFiveHabitsCutInTheLedger() throws {
+    func testReplanStoresFiveHabitsCut() throws {
         let stores = try fiveHabits()
         try stores.reminders.replan()
         // 25 first rings leave 27 re-rings, shared round-robin; the first left out is at 15:10.
-        XCTAssertEqual(try stores.ledger.planCutMs(), at(15, 10))
+        XCTAssertEqual(try stores.plan.cutMs(), at(15, 10))
     }
 
     func testReplanReportsTheCut() throws {
         let stores = try fiveHabits()
         XCTAssertEqual(try stores.reminders.replan(), at(15, 10))
         nowMs = at(10, 3)
-        let cut = try stores.reminders.respond(.snooze, habitUuid: try seedUuid(stores), ringDateKey: today)
+        let cut = try stores.reminders.respond(.snoozed, habitId: try seedId(stores), ringDay: today, step: 0)
         XCTAssertNotNil(cut)
-        XCTAssertEqual(cut, try stores.ledger.planCutMs())
+        XCTAssertEqual(cut, try stores.plan.cutMs())
     }
 
     // MARK: - Notification Center
 
-    func testOneZeroIdentifiersAreRemovedByTheFirstReplan() throws {
-        let queue = try DatabaseQueue()
-        try NudgeLedger.migrator.migrate(queue, upTo: "v1")
-        let stores = try makeStores()
-        let uuid = try seedUuid(stores)
-        let pendingIds = (0..<3).map { HabitReminders.dayIdentifier(habitUuid: uuid, dateKey: "2026-06-1\(5 + $0)") }
-        try queue.write { db in
-            for (offset, identifier) in pendingIds.enumerated() {
-                try db.execute(
-                    sql: "INSERT INTO planned (identifier, habit_uuid, fire_at, title_key, body_key) VALUES (?, ?, ?, ?, ?)",
-                    arguments: [identifier, uuid, at(10, days: Int64(offset)), "steady.t1", "steady.b1"]
-                )
-            }
-            try db.execute(
-                sql: "INSERT INTO shown (habit_uuid, at, title_key, body_key) VALUES (?, ?, ?, ?)",
-                arguments: [uuid, at(10, days: -1), "steady.t2", "steady.b2"]
-            )
-        }
-        for identifier in pendingIds {
-            center.add(UNNotificationRequest(identifier: identifier, content: UNNotificationContent(), trigger: nil))
-        }
-        let reminders = HabitReminders(
-            record: stores.database,
-            ledger: try NudgeLedger.open(queue), settings: stores.settings, center: center,
-            now: { [unowned self] in Clock.date(ms: self.nowMs) }, zone: { TimeZone(identifier: "UTC")! }
-        )
-        try reminders.replan()
-
-        for identifier in pendingIds { XCTAssertNil(center.pending[identifier], identifier) }
-        XCTAssertTrue(center.removedDelivered.contains(HabitReminders.dayIdentifier(habitUuid: uuid, dateKey: "2026-06-14")))
-        XCTAssertEqual(center.pending.count, 44, "one habit's plan, as in testRemindersOffOrArchivedPlanNothing")
-    }
-
     func testEarlierDaysDeliveredRingsAreCleaned() throws {
         let stores = try makeStores()
-        let uuid = try seedUuid(stores)
+        let id = try seedId(stores)
         try stores.reminders.replan()
         nowMs = at(10, 35)
         try stores.reminders.replan()
 
         nowMs = at(9, days: 1)
         try stores.reminders.replan()
-        for ring in [at(10), at(10, 10), at(10, 30)] {
-            XCTAssertTrue(center.removedDelivered.contains(ringId(uuid, ring)), "\(ring)")
+        for step in 0...2 {
+            XCTAssertTrue(center.removedDelivered.contains(ringId(id, step)), "\(step)")
         }
     }
 
-    // MARK: - Shared minutes
+    // MARK: - The record
 
-    func testSharedMinutesAreResolvedOldestFirst() throws {
+    func testASettledRingIsRecordedOnceWithItsWording() throws {
         let stores = try makeStores()
-        XCTAssertEqual(try stores.habits.create(name: "Reading"), .saved)
-        XCTAssertEqual(try stores.habits.create(name: "Guitar"), .saved)
+        let id = try seedId(stores)
+        try stores.reminders.replan()
+        let planned = try XCTUnwrap(try stores.plan.rings().first { $0.habitId == id })
+
+        nowMs = at(10, 5)
+        try stores.reminders.replan()
         try stores.reminders.replan()
 
-        XCTAssertEqual(stores.habits.active.map { stores.settings.minute($0.uuid) }, [10 * 60, 10 * 60 + 15, 9 * 60 + 45])
+        let shown = try events(stores, id)
+        XCTAssertEqual(shown.map(\.step), [0])
+        XCTAssertEqual(shown.first?.titleKey, planned.titleKey)
+        XCTAssertEqual(shown.first?.bodyKey, planned.bodyKey)
+        XCTAssertEqual(shown.first?.deviceId, stores.record.device.deviceId)
+    }
+
+    /// The tap comes before any replan has settled the ring, and is still recorded against it.
+    func testATapSettlesItsRingFirst() throws {
+        let stores = try makeStores()
+        let id = try seedId(stores)
+        try stores.reminders.replan()
+
+        nowMs = at(10, 1)
+        try stores.reminders.respond(.tapped, habitId: id, ringDay: today, step: 0)
+        XCTAssertEqual(try events(stores, id).map(\.kind), [.shown, .tapped])
+        XCTAssertTrue(center.removedDelivered.contains(ringId(id, 0)), "an answered ring asks nothing more")
+    }
+
+    func testARingAnsweredOnAnotherDeviceIsTakenOut() throws {
+        let stores = try makeStores()
+        let id = try seedId(stores)
+        try stores.reminders.replan()
+        nowMs = at(10, 5)
+        try stores.reminders.replan()
+        XCTAssertFalse(center.removedDelivered.contains(ringId(id, 0)))
+
+        try stores.record.database.write { db in
+            try Nudges.insert(db, NudgeEventRow(
+                id: stores.record.writer.newId(), habitId: id, day: today, step: 0, kind: .skipped,
+                deviceId: Uuid7.shared.at(ms: 1), titleKey: nil, bodyKey: nil, occurredAt: nowMs
+            ))
+        }
+        try stores.reminders.replan()
+        XCTAssertTrue(center.removedDelivered.contains(ringId(id, 0)))
+        XCTAssertTrue(rings(id, on: today).isEmpty)
+    }
+
+    func testAnArchivedHabitsAnswerRecordsNothing() throws {
+        let stores = try makeStores()
+        let id = try seedId(stores)
+        try stores.reminders.replan()
+        XCTAssertEqual(try stores.habits.archive(id), .archived)
+
+        nowMs = at(10, 1)
+        try stores.reminders.respond(.skipped, habitId: id, ringDay: today, step: 0)
+        XCTAssertFalse(try events(stores, id).contains { $0.kind == .skipped })
     }
 }

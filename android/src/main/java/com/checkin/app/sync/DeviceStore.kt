@@ -6,7 +6,7 @@ import com.checkin.app.record.Uuid7
 import kotlinx.coroutines.flow.Flow
 
 /**
- * The `device` store: what never leaves this install (docs/target/app-data.md §8). Its file is
+ * The `device` store: what never leaves this install (docs/app-data.md §8). Its file is
  * excluded from every backup and transfer, so a restored install mints a new [deviceId] and holds
  * no token, and the record's open check then drops the sync position the old install wrote.
  *
@@ -72,7 +72,7 @@ class DeviceStore(
     fun changes(): Flow<String> = values.changes()
 
     /**
-     * Leaving the account (app-data.md §9, Leaving): the token, the account, the address, the lease
+     * Leaving the account (docs/app-data.md §9, Leaving): the token, the account, the address, the lease
      * note, the links and the pending deletion go; [note] (`signed_out` or `account_deleted`) stays
      * as the last problem, the one that outlives the account. The device id stays.
      */

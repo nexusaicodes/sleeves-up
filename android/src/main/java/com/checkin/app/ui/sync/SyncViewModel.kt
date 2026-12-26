@@ -41,7 +41,7 @@ data class SetupProgress(val step: SetupStep = SetupStep.EMAIL, val email: Strin
 
 /**
  * The Sync screen: setup step by step ([SyncAccount]), each step worked out from facts on every
- * resume, then sync's state once it is on (app-data.md §9, Setup).
+ * resume, then sync's state once it is on (docs/app-data.md §9, Setup).
  *
  * While a call runs, [UiState.working] names the action, whose button says so in its own words: the
  * app draws no spinner. A call that fails leaves a [Problem] and the step where it was, so the
@@ -125,6 +125,9 @@ class SyncViewModel(
 
         /** On a first-run join: the account's record is on its way, and there is no way back. */
         val downloading: Boolean get() = joining == true && progress.step in DOWNLOAD_STEPS
+
+        /** The account's purchase was refunded or revoked, so the finished page offers it again. */
+        val offersPurchase: Boolean get() = progress.step == SetupStep.DONE && status?.problem == Problem.NOT_PAID
     }
 
     private val steps = Mutex()
@@ -136,13 +139,18 @@ class SyncViewModel(
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     init {
+        // `AppRoot` draws nothing until this is known, so it waits on no screen and no network call.
+        viewModelScope.launch {
+            val owes = owesJoin(account.stage())
+            _uiState.update { if (it.joining == null) it.copy(joining = owes) else it }
+        }
         viewModelScope.launch {
             settler.settled.collect {
                 steps.withLock {
                     runStep(null) {
-                        if (_uiState.value.progress.step == SetupStep.PURCHASE) {
+                        if (_uiState.value.run { progress.step == SetupStep.PURCHASE || offersPurchase }) {
                             account.refresh()
-                            advance()
+                            paid()
                         }
                     }
                 }
@@ -162,12 +170,7 @@ class SyncViewModel(
     /** Works out the step from the facts, running the steps that need no answer. */
     private suspend fun advance() {
         val stage = account.stage()
-        val joining = _uiState.value.joining ?: SyncSetupRules.showsFirstRunJoin(
-            habitOwedName = habitOwedName(),
-            hasToken = store.token() != null,
-            pendingEmail = store.pendingSignInEmail,
-            isSetUp = stage == SetupStage.DONE,
-        )
+        val joining = _uiState.value.joining ?: owesJoin(stage)
         _uiState.update {
             it.copy(
                 loaded = true,
@@ -191,6 +194,13 @@ class SyncViewModel(
             }
         }
     }
+
+    private suspend fun owesJoin(stage: SetupStage): Boolean = SyncSetupRules.showsFirstRunJoin(
+        habitOwedName = habitOwedName(),
+        hasToken = store.token() != null,
+        pendingEmail = store.pendingSignInEmail,
+        isSetUp = stage == SetupStage.DONE,
+    )
 
     private suspend fun readAccount() {
         show(SetupStep.WORKING)
@@ -298,7 +308,7 @@ class SyncViewModel(
     fun restore() = launchStep(Action.RESTORE) {
         when (val read = account.refresh()) {
             is ApiResult.Ok -> if (read.value?.entitled == true) {
-                advance()
+                paid()
             } else {
                 purchases.owned()?.let { register(it) } ?: _uiState.update { it.copy(problem = Problem.NOT_PAID) }
             }
@@ -311,10 +321,16 @@ class SyncViewModel(
             is ApiResult.Ok -> {
                 purchases.acknowledge(purchaseToken)
                 runner.resume(entitled = true)
-                advance()
+                paid()
             }
             else -> fail(result)
         }
+    }
+
+    /** The purchase is in: setup goes on, or a device already set up syncs what waited. */
+    private suspend fun paid() {
+        if (_uiState.value.offersPurchase) runner.sync()
+        advance()
     }
 
     fun confirmMerge() = launchStep(Action.MERGE) {
@@ -397,6 +413,7 @@ class SyncViewModel(
                 hasToken = store.token() != null,
             )
         }
+        if (_uiState.value.run { offersPurchase && price == null }) loadPrice()
         if (store.token() == null && _uiState.value.progress.step == SetupStep.DONE) advance()
     }
 

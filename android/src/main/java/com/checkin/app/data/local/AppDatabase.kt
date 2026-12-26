@@ -13,7 +13,7 @@ import java.util.UUID
 
 /**
  * The record database, file `record.sqlite`: `habits`, `sessions`, `session_meta`, `nudges`,
- * `nudge_events`, `outbox` and `sync_position` (docs/target/app-data.md §4). The record's schema
+ * `nudge_events`, `outbox` and `sync_position` (docs/app-data.md §4). The record's schema
  * version on the wire is [RecordSchema.VERSION]; Room's own version here is [VERSION], one ahead,
  * because version 3 (the session uuid) already existed on the unreleased v5.0 branch.
  *

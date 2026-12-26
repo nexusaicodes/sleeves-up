@@ -7,8 +7,8 @@ import Shared
 /// cannot be written (before the first unlock after a restart) leaves the planned ladder ringing.
 @MainActor
 enum HabitReminderResponses {
-    static func record(_ response: NudgeResponse, habitUuid: String, ringDateKey: String) {
-        _ = try? BackgroundRefresh.refresh(responding: (response, habitUuid, ringDateKey))
+    static func record(_ kind: NudgeEventKind, habitId: String, ringDay: String, step: Int) {
+        _ = try? BackgroundRefresh.refresh(responding: (kind, habitId, ringDay, step))
         BackgroundRefresh.schedule()
     }
 }

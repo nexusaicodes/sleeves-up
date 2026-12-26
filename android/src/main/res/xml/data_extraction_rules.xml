@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  What Android's own backup carries (app-data.md §8). Everything not excluded here travels: the
+  What Android's own backup carries (docs/app-data.md §8). Everything not excluded here travels: the
   record (`record.sqlite`, with its `-wal` and `-shm`, so a restore lands a consistent set and
   SQLite replays the WAL on open) and the `settings` store (the habit shown). A backup taken before
   the record's update holds `_app` instead, with `reminder_prefs` and `session_zone_prefs`; those

@@ -34,6 +34,7 @@ object OutboxSplit {
     data class NudgeGroup(val nudge: NudgeRow?, val events: List<NudgeEventRow>)
 
     /** [habits], [sessions] and [nudges] as change sets in apply order, each within [maxBytes]. */
+    @Throws(IllegalArgumentException::class)
     fun split(
         habits: List<HabitRow>,
         sessions: List<SessionWithMeta>,

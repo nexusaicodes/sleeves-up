@@ -13,7 +13,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 /**
- * The values derived from sessions (app-data.md §6). Nothing here is stored: a session's day is
+ * The values derived from sessions (docs/app-data.md §6). Nothing here is stored: a session's day is
  * the local date of its start in its own zone, its midnight the start of the day after, and a day's
  * totals the sum of its closed sessions. Both apps read through here, so they derive the same day
  * for the same row.

@@ -132,6 +132,14 @@ class SyncSessionsTest {
         val pushed = server.log.last()
         assertEquals(tablet.device.store.deviceId, pushed.deviceId)
         assertTrue(opened.id in pushed.changeSet)
+
+        // A round pulls that entry back before the check-out writes it: the close is still its own.
+        tablet.device.runner.sync()
+        val checkIns = tablet.device.checkIns
+        assertNull(checkIns.checkOutAt(there.id, time.now, ClosedBy.IN_APP))
+        assertEquals(there.id, checkIns.closedHereAt(there.id, time.now)?.id)
+        phone.device.runner.sync()
+        assertNull(phone.device.checkIns.closedHereAt(there.id, time.now))
     }
 
     @Test

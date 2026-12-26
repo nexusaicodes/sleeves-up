@@ -11,7 +11,7 @@ import javax.xml.parsers.DocumentBuilderFactory
  * Pins what Android's backup carries, read from the shipped rule files: an exclusion added or dropped
  * there changes what a restored install holds, and nothing else would notice.
  *
- * The record and `settings` travel (app-data.md §8); `onboarding` and `device` never do, in a cloud
+ * The record and `settings` travel (docs/app-data.md §8); `onboarding` and `device` never do, in a cloud
  * backup or a device transfer, and nor does the live session's render mirror. Gradle runs unit tests
  * from the module directory, so the paths are relative to `android/`.
  */

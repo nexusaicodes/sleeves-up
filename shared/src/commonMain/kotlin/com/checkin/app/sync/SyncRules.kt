@@ -6,7 +6,7 @@ import com.checkin.app.sync.SyncProblem.Code
 
 /**
  * Where an unfinished setup stands, worked out from facts each time it is asked, never stored
- * (app-data.md §9, Setup). A stored step could disagree with the facts after a crash; these cannot.
+ * (docs/app-data.md §9, Setup). A stored step could disagree with the facts after a crash; these cannot.
  */
 enum class SetupStage {
     /** No token and no address: ask for the email. */
@@ -85,7 +85,7 @@ enum class SyncTrouble(val key: String) {
     }
 }
 
-/** What a round does about a refusal or a stop (app-data.md §9, A round). */
+/** What a round does about a refusal or a stop (docs/app-data.md §9, A round). */
 enum class RoundAction {
     /** Stop; the next trigger retries. The outbox is kept. */
     STOP,
@@ -162,7 +162,7 @@ object RoundRules {
     private const val MS_PER_SECOND = 1000L
 }
 
-/** The lease's rules on the device (app-data.md §9, The lease; api.md Leases). */
+/** The lease's rules on the device (docs/app-data.md §9, The lease; api.md Leases). */
 object LeaseRules {
 
     /** A lease ends at the session's own midnight, when the day boundary closes it anyway. */

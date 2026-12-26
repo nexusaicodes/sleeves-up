@@ -4,7 +4,7 @@ import com.checkin.app.notify.nudge.PostedNudges
 import com.checkin.app.platform.SettingsStore
 
 /**
- * Setup and leaving (app-data.md §9, Setup, Joining, Leaving): each step one call, its next step
+ * Setup and leaving (docs/app-data.md §9, Setup, Joining, Leaving): each step one call, its next step
  * worked out from facts ([SyncSetupRules.stage]), never stored. The Sync screen and first run's join
  * drive it.
  *
@@ -31,6 +31,8 @@ class SyncAccount(
     @Volatile var account: AccountRep? = null
         private set
 
+    @Volatile private var readThisLaunch = false
+
     suspend fun stage(): SetupStage = SyncSetupRules.stage(
         SetupFacts(
             isSetUp = local.isOn(),
@@ -47,6 +49,20 @@ class SyncAccount(
         if (result is ApiResult.Ok) {
             account = result.value
             result.value?.let { runner.resume(it.entitled) }
+        }
+    }
+
+    /**
+     * The account's read at each launch while sync is on: it refreshes the kept links and the deletion
+     * date, and lifts a pause. One that got no answer is asked again the next time.
+     */
+    suspend fun readAtLaunch() {
+        if (readThisLaunch || store.token() == null || !local.isOn()) return
+        when (val read = refresh()) {
+            is ApiResult.Ok -> readThisLaunch = true
+            is ApiResult.Refused ->
+                if (read.problem.code == SyncProblem.Code.SIGNED_OUT) runner.forgetAccount(signedOut = true)
+            is ApiResult.Unreachable -> Unit
         }
     }
 

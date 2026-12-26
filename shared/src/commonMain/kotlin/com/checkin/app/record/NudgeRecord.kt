@@ -6,7 +6,7 @@ import com.checkin.app.notify.nudge.RingWording
 
 /**
  * How a habit's reminder day reads from the record's `nudges` and `nudge_events`, every device's
- * alike (app-data.md §4). Nothing stores a nudge's state: it is the latest of its events, and the
+ * alike (docs/app-data.md §4). Nothing stores a nudge's state: it is the latest of its events, and the
  * ladder ([com.checkin.app.notify.nudge.NudgeDay]) reads the day's events.
  *
  * A ring posted on several devices holds one `nudges` row (its key) and one `shown` event per device.

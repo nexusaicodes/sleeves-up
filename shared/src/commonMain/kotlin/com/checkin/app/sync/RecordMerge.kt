@@ -58,7 +58,7 @@ data class MergePlan(
 }
 
 /**
- * The merge rules per table (app-data.md §9). Every device runs them on the same rows and reaches
+ * The merge rules per table (docs/app-data.md §9). Every device runs them on the same rows and reaches
  * the same record, whatever order the rows arrive in, except habits, whose rule is order-sensitive
  * by design: the later entry in server order wins.
  *

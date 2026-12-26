@@ -10,6 +10,7 @@ object UriTemplate {
 
     class UnsupportedTemplate(message: String) : IllegalArgumentException(message)
 
+    @Throws(IllegalArgumentException::class)
     fun expand(template: String, values: Map<String, String?>): String {
         val out = StringBuilder()
         var i = 0

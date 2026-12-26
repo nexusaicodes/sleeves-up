@@ -48,7 +48,7 @@ sealed interface CheckInResult {
 /**
  * The one gateway to `sessions` and `session_meta`: every read and every local write of them goes
  * through here (a merge's writes are sync's). Each write is one transaction through [RecordWriter],
- * with one outbox entry while sync is on (docs/target/app-data.md §7).
+ * with one outbox entry while sync is on (docs/app-data.md §7).
  *
  * **No day is stored.** A session's day is its start in its own `time_zone`, so a read of some days
  * asks for the widened instant window (`RecordDays.window`) and keeps the sessions whose derived day
@@ -107,6 +107,11 @@ class CheckInRepository(
      */
     suspend fun checkOutAt(sessionId: String, atMillis: Long, closedBy: ClosedBy): CheckInSession? =
         dao.byId(sessionId)?.let { close(it, atMillis, closedBy) }
+
+    /** [sessionId], if this device's check-out at [atMillis] is already its close; null for any other. */
+    suspend fun closedHereAt(sessionId: String, atMillis: Long): CheckInSession? =
+        dao.byId(sessionId)?.let(CheckInSession::of)
+            ?.takeIf { it.stoppedAt == atMillis && it.row.meta.endDeviceId == deviceId() }
 
     /** Closes [session] now as [closedBy]; null if it closed since it was read. */
     suspend fun checkOut(session: CheckInSession, closedBy: ClosedBy): CheckInSession? =

@@ -18,7 +18,7 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
 /**
- * A round of sync (app-data.md §9, A round): push the outbox in pages, pull the log a page at a time,
+ * A round of sync (docs/app-data.md §9, A round): push the outbox in pages, pull the log a page at a time,
  * applying each in one transaction, ask for or release the lease, then upload a snapshot when a push
  * reply asked for one. A refusal or a stop ends the round where it happens and `last_sync_problem`
  * records it; nothing already committed is undone.
@@ -115,12 +115,16 @@ class SyncRunner(
     }
 
     suspend fun sync(): Outcome = lock.withLock {
-        var outcome: Outcome
-        do {
-            again.set(false)
-            outcome = runRound()
-        } while (again.get() && outcome == Outcome.Synced)
+        var outcome = nextRound()
+        // A round that met its account again (`rejoin`) stops there, and is run once more.
+        if (outcome == REJOINED && again.get()) outcome = nextRound()
+        while (again.get() && outcome == Outcome.Synced) outcome = nextRound()
         outcome
+    }
+
+    private suspend fun nextRound(): Outcome {
+        again.set(false)
+        return runRound()
     }
 
     /** Whether changes made here wait on a push, for the Sync screen. */
@@ -166,7 +170,7 @@ class SyncRunner(
     /**
      * Setup on an account that holds no record: this record uploaded as the first snapshot, then the
      * position inserted. Past the snapshot cap, the record is pushed as entries instead, the first
-     * page without an anchor (app-data.md §9, Setup).
+     * page without an anchor (docs/app-data.md §9, Setup).
      */
     suspend fun setupUpload(): SetupResult = try {
         val id = uploadSnapshot(0, null)
@@ -416,7 +420,7 @@ class SyncRunner(
             } catch (_: HasRecord) {
                 // Another device rejoined first: the next round takes the other path.
                 again.set(true)
-                throw Stop(Outcome.Stopped(null))
+                throw Stop(REJOINED)
             } ?: throw Stop(Outcome.Stopped(store.lastSyncProblem))
             local.start(0, Anchor(0, id))
         } else {
@@ -486,7 +490,7 @@ class SyncRunner(
             }
             RoundAction.REJOIN -> {
                 rejoin()
-                throw Stop(Outcome.Stopped(null))
+                throw Stop(REJOINED)
             }
             RoundAction.REREAD_ACCOUNT -> {
                 api.account()
@@ -536,6 +540,9 @@ class SyncRunner(
         private const val MAX_SNAPSHOT_BYTES = 16 * MIB
         private const val MAX_UNPACKED_BYTES = 64 * MIB
         private const val UPLOAD_ATTEMPTS = 2
+
+        /** A round that ended in a rejoin: nothing to report, and one more round to run. */
+        private val REJOINED = Outcome.Stopped(null)
         private val PAUSES = setOf(SyncTrouble.NOT_ENTITLED, SyncTrouble.UPDATE_NEEDED)
 
         fun gzip(bytes: ByteArray): ByteArray =

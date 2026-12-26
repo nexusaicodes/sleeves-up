@@ -3,25 +3,27 @@ import XCTest
 @testable import SleevesUp
 
 /// How a response to a notification is routed: a habit ring's tap and Check In open the gate, its
-/// Snooze snoozes and its Skip today skips, each only with the ring's day; the
+/// Snooze snoozes and its Skip today skips, each only for a ring that says which it was; the
 /// session reminder checks out and its Dismiss asks for nothing, as anything else does. And the two
 /// categories those actions come from.
 final class NotificationResponseRouteTests: XCTestCase {
 
-    private func route(_ action: String, dateKey: String? = "2026-06-15", uuid: String? = "a") -> NotificationResponseRoute? {
-        NotificationResponseRoute.route(category: NotificationKinds.habitReminder, action: action, habitUuid: uuid, dateKey: dateKey)
+    private func route(_ action: String, day: String? = "2026-06-15", id: String? = "a", step: Int? = 2) -> NotificationResponseRoute? {
+        NotificationResponseRoute.route(
+            category: NotificationKinds.habitReminder, action: action, habitId: id, day: day, step: step
+        )
     }
 
     func testATapOpensTheGate() {
-        XCTAssertEqual(route(UNNotificationDefaultActionIdentifier), .habit(uuid: "a", dateKey: "2026-06-15", .open))
+        XCTAssertEqual(route(UNNotificationDefaultActionIdentifier), .habit(id: "a", day: "2026-06-15", step: 2, .open))
     }
 
     func testCheckInOpensTheGate() {
-        XCTAssertEqual(route(NotificationKinds.checkInAction), .habit(uuid: "a", dateKey: "2026-06-15", .open))
+        XCTAssertEqual(route(NotificationKinds.checkInAction), .habit(id: "a", day: "2026-06-15", step: 2, .open))
     }
 
     func testSnoozeSnoozes() {
-        XCTAssertEqual(route(NotificationKinds.snoozeAction), .habit(uuid: "a", dateKey: "2026-06-15", .snooze))
+        XCTAssertEqual(route(NotificationKinds.snoozeAction), .habit(id: "a", day: "2026-06-15", step: 2, .snooze))
     }
 
     /// A Clear is a ring left alone: the category asks for no dismissal, and one that arrived would route nowhere.
@@ -30,19 +32,19 @@ final class NotificationResponseRouteTests: XCTestCase {
     }
 
     func testSkipTodaySkips() {
-        XCTAssertEqual(route(NotificationKinds.skipTodayAction), .habit(uuid: "a", dateKey: "2026-06-15", .skip))
+        XCTAssertEqual(route(NotificationKinds.skipTodayAction), .habit(id: "a", day: "2026-06-15", step: 2, .skip))
     }
 
     func testTheSessionReminderChecksOut() {
         for action in [UNNotificationDefaultActionIdentifier, NotificationKinds.checkOutAction] {
             XCTAssertEqual(
-                NotificationResponseRoute.route(category: NotificationKinds.sessionReminder, action: action, habitUuid: nil, dateKey: nil),
+                NotificationResponseRoute.route(category: NotificationKinds.sessionReminder, action: action, habitId: nil, day: nil, step: nil),
                 .checkOut
             )
         }
         for action in [UNNotificationDismissActionIdentifier, NotificationKinds.dismissAction] {
             XCTAssertNil(NotificationResponseRoute.route(
-                category: NotificationKinds.sessionReminder, action: action, habitUuid: nil, dateKey: nil
+                category: NotificationKinds.sessionReminder, action: action, habitId: nil, day: nil, step: nil
             ))
         }
     }
@@ -60,29 +62,19 @@ final class NotificationResponseRouteTests: XCTestCase {
         )
     }
 
-    func testAMissingUuidAsksForNothing() {
-        XCTAssertNil(route(UNNotificationDefaultActionIdentifier, uuid: nil))
-        XCTAssertNil(route(NotificationKinds.snoozeAction, uuid: nil))
+    func testARingThatDoesNotSayWhichItWasAsksForNothing() {
+        for action in [UNNotificationDefaultActionIdentifier, NotificationKinds.snoozeAction, NotificationKinds.skipTodayAction] {
+            XCTAssertNil(route(action, id: nil))
+            XCTAssertNil(route(action, day: nil))
+            XCTAssertNil(route(action, step: nil))
+        }
     }
 
     func testAnUnknownActionOrCategoryAsksForNothing() {
         XCTAssertNil(route("SOMETHING_ELSE"))
         XCTAssertNil(NotificationResponseRoute.route(
-            category: "OTHER", action: UNNotificationDefaultActionIdentifier, habitUuid: "a", dateKey: "2026-06-15"
+            category: "OTHER", action: UNNotificationDefaultActionIdentifier, habitId: "a", day: "2026-06-15", step: 0
         ))
-    }
-
-    func testAOneZeroSkipWithoutDateKeyIsIgnored() {
-        XCTAssertNil(route(NotificationKinds.skipTodayAction, dateKey: nil))
-    }
-
-    func testAOneZeroSnoozeWithoutDateKeyIsIgnored() {
-        XCTAssertNil(route(NotificationKinds.snoozeAction, dateKey: nil))
-    }
-
-    func testAOneZeroTapWithoutDateKeyStillOpens() {
-        XCTAssertEqual(route(UNNotificationDefaultActionIdentifier, dateKey: nil), .habit(uuid: "a", dateKey: nil, .open))
-        XCTAssertEqual(route(NotificationKinds.checkInAction, dateKey: nil), .habit(uuid: "a", dateKey: nil, .open))
     }
 
     func testTheHabitCategoryHasThreeActionsAndNoCustomDismiss() throws {
@@ -100,8 +92,8 @@ final class NotificationResponseRouteTests: XCTestCase {
         // The frozen identifiers a delivered ring carries across an update.
         XCTAssertEqual(
             [NotificationKinds.checkInAction, NotificationKinds.snoozeAction, NotificationKinds.skipTodayAction,
-             NotificationKinds.dateKeyKey, NotificationKinds.habitUuidKey, NotificationKinds.habitReminder],
-            ["CHECK_IN", "SNOOZE", "SKIP_TODAY", "dateKey", "habitUuid", "HABIT_REMINDER"]
+             NotificationKinds.dateKeyKey, NotificationKinds.habitIdKey, NotificationKinds.stepKey, NotificationKinds.habitReminder],
+            ["CHECK_IN", "SNOOZE", "SKIP_TODAY", "dateKey", "habitUuid", "step", "HABIT_REMINDER"]
         )
     }
 }

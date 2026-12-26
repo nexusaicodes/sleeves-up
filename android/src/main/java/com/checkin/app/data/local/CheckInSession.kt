@@ -5,7 +5,7 @@ import com.checkin.app.record.SessionWithMeta
 
 /**
  * A session as the app reads it: its `sessions` row and its `session_meta` together ([row]), with the
- * values the record no longer stores worked out from them (docs/target/app-data.md §6).
+ * values the record no longer stores worked out from them (docs/app-data.md §6).
  *
  * - [dateKey]: the day the session started, in the zone it started in (`time_zone`), ISO. Never
  *   stored, so a session's day cannot disagree with its start.

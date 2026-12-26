@@ -4,7 +4,7 @@ import com.checkin.app.record.HabitRow
 
 /**
  * A joining device's unused habits take the account's habits instead of joining as duplicates
- * (app-data.md §9, Joining). "Unused" is an active habit with no sessions whose id the account does
+ * (docs/app-data.md §9, Joining). "Unused" is an active habit with no sessions whose id the account does
  * not hold. Each is matched against the latest copies of the account's habits, before any of them is
  * applied:
  *

@@ -164,8 +164,7 @@ jobs:
 
   # The shared code's tests built for iOS, and the iOS app's unit tests, on a simulator. Advisory
   # until it has run green for a while: it is not a required check, and a skipped run passes.
-  # Like the Android job, it runs when the detection fails. The UI tests stay local
-  # (ios/README.md), since they keep state between runs.
+  # Like the Android job, it runs when the detection fails.
   ios:
     name: iOS shared tests and app tests
     needs: changes

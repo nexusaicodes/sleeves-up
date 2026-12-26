@@ -119,7 +119,7 @@ class MainActivity : FragmentActivity() {
             container.sessionWatchdog.reviveIfNeeded()
         }
         // Coming to the foreground is when another device's check-in or check-out matters here.
-        container.syncSessions.syncSoon()
+        container.syncSessions.syncSoon(container.syncAccount)
         container.purchaseSettler.settleSoon()
     }
 

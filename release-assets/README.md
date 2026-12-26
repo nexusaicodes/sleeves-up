@@ -14,7 +14,7 @@ src/release_assets/
   icons.py            the brand mark → Android drawables, splash, Play icon, iOS asset catalogs
   feature_graphic.py  → brand/feature-graphic/<locale>.png        (untracked)
   screenshots.py      <store>/screenshots/<locale>/raw/<device>/ → .../<device>/   (untracked)
-  seed_demo.py        demo record for both stores' captures (Room _app or iOS record.sqlite)
+  seed_demo.py        demo record for both stores' captures (either app's record.sqlite)
 brand/listing/        copy every store shares: the feature graphic's tagline
 play-store/           Play: LISTING.md index, listing/, screenshots/ (phone, tablet); its README
 app-store/            App Store: LISTING.md index + review notes, listing/, screenshots/ (iphone, ipad); its README

@@ -105,7 +105,7 @@ object RecordSchema {
         id("NEW.anchor_id"),
     )
 
-    /** The invariant triggers, as app-data.md §5 spells them. */
+    /** The invariant triggers, as docs/app-data.md §5 spells them. */
     val INVARIANTS: List<String> = listOf(
         "CREATE TRIGGER IF NOT EXISTS sessions_one_open BEFORE INSERT ON sessions " +
             "WHEN NEW.ended_at IS NULL AND EXISTS (SELECT 1 FROM sessions WHERE ended_at IS NULL) " +

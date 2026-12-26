@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 
 class SyncRulesTest {
 
-    // Joining (app-data.md §9's matrix)
+    // Joining (docs/app-data.md §9's matrix)
 
     private val account = listOf(
         habit(id(10), name = "Guitar", createdAt = T0),

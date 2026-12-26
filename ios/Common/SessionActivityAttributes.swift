@@ -12,7 +12,7 @@ struct SessionActivityAttributes: ActivityAttributes {
     }
 
     /// The session's row id, which says which session an activity belongs to.
-    var sessionId: Int64
+    var sessionId: String
     var startedAt: Date
     /// The session's own midnight, where the day-boundary close stamps it and the clock stops.
     var endsAt: Date

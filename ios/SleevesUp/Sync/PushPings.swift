@@ -1,59 +1,42 @@
 import UIKit
 
-/// The server's ping to sync now (`docs/sync-api.md`, Pings): a background push with no content,
-/// sent to an account's other devices when a batch arrives, so a check-in made elsewhere reaches
-/// this device's planned reminders and widget before it is opened. Only with sync on: the device
-/// asks for pings after a round that synced, and its token goes to the server once per process.
+/// The server's pings, on iPhones only: a background push with no content that asks for a sync round.
+/// The registration is asked for once a launch, by the first round that synced, and sent to the server
+/// whenever iOS answers with a token. Nothing depends on a ping arriving.
 @MainActor
 enum PushPings {
 
-    /// The app's sync, while its scene has built one; a ping without it builds its own, whose rounds
-    /// still queue behind the scene's (`SyncRounds.process`).
-    static weak var live: AppSync?
-
-    /// Asks iOS for the device token, which arrives at `AppDelegate`; tests ask nothing.
+    /// Asks iOS for this device's push token; tests pass their own.
     static var register: () -> Void = { UIApplication.shared.registerForRemoteNotifications() }
 
+    /// Asked since the app opened, or since sync last went off.
     private static var asked = false
-    private static var sent: String?
 
-    /// After every round: one that synced asks iOS for this device's push token, once while sync
-    /// stays on. Signing out drops the token on the server, so a round that finds sync off or signed
-    /// out lets the next sign-in hand it over again.
     static func roundEnded(_ outcome: SyncRunner.Outcome) {
-        if outcome == .off || outcome == .signedOut {
-            asked = false
-            sent = nil
-        }
+        if outcome == .off || outcome == .signedOut { asked = false }
         guard outcome == .synced, !asked else { return }
         asked = true
         register()
     }
 
-    /// Hands the server `deviceToken`, unless this process already has.
     static func received(deviceToken: Data) async {
-        let hex = deviceToken.map { String(format: "%02x", $0) }.joined()
-        guard hex != sent, let sync = live ?? background(), let token = sync.store.token else { return }
-        if case .ok = await sync.api.registerPushToken(token: token, pushToken: hex) { sent = hex }
+        await received(deviceToken: deviceToken, sync: AppSync.sharedOnDisk())
     }
 
-    /// A ping: one round, through the app's sync or, launched in the background, one of its own whose
-    /// merges replan reminders and redraw the widget as a background refresh does.
-    static func ping() async -> UIBackgroundFetchResult {
-        guard let sync = live ?? background() else { return .noData }
+    static func received(deviceToken: Data, sync: AppSync?) async {
+        guard let sync, sync.device.token != nil else { return }
+        // A failed registration is sent again at the next launch.
+        _ = await sync.api.registerPush(token: deviceToken.map { String(format: "%02x", $0) }.joined())
+    }
+
+    static func ping() async -> UIBackgroundFetchResult { await ping(AppSync.sharedOnDisk()) }
+
+    static func ping(_ sync: AppSync?) async -> UIBackgroundFetchResult {
+        guard let sync else { return .noData }
         switch await sync.runner.sync() {
         case .synced: return .newData
-        case .unreachable: return .failed
-        case .off, .signedOut, .updateNeeded: return .noData
+        case .stopped, .failed: return .failed
+        case .off, .signedOut: return .noData
         }
-    }
-
-    private static func background() -> AppSync? {
-        guard let database = try? RecordDatabase.sharedOnDisk() else { return nil }
-        return AppSync.open(
-            database: database,
-            sessions: SessionStore(database: database, reminders: SessionReminders(), activity: SessionActivity()),
-            settings: ReminderSettings()
-        ) { _ = try? BackgroundRefresh.refresh() }
     }
 }

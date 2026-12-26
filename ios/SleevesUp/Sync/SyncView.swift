@@ -31,7 +31,8 @@ struct SyncView: View {
         Group {
             if !model.loaded {
                 Color.clear
-            } else if model.progress.step == .email && !introDone && !model.joining && model.problem != .signedOut {
+            } else if model.step == .email && !introDone && !model.joining
+                && model.problem != .signedOut && model.note == nil {
                 SyncIntroView(price: model.price) { introDone = true }
             } else if onSignIn {
                 signIn
@@ -49,10 +50,10 @@ struct SyncView: View {
 
     /// The email or code step is on screen, past the introduction.
     private var onSignIn: Bool {
-        model.loaded && (model.progress.step == .email || model.progress.step == .code)
+        model.loaded && (model.step == .email || model.step == .code)
     }
 
-    private var onCode: Bool { model.progress.step == .code }
+    private var onCode: Bool { model.step == .code }
 
     /// The email or code step, as Android's `FullScreenMessage` with `anchorTop`: the hero icon's top at
     /// the full-screen anchor, 24 to the title, 16 to the line under it, 24 to the field, the problem
@@ -78,7 +79,7 @@ struct SyncView: View {
                             .padding(.top, Spacing.xl)
                         Text(
                             onCode
-                                ? String(app: "Enter the 6-digit code sent to \(model.progress.email ?? "").")
+                                ? String(app: "Enter the 6-digit code sent to \(model.email ?? "").")
                                 : String(app: "We'll send you a 6-digit code to sign in. A new email starts a new account.")
                         )
                         .font(AppFont.bodyMedium)
@@ -139,7 +140,7 @@ struct SyncView: View {
         }
         .readableWidth()
         .onAppear { focused = onCode ? .code : .email }
-        .onChange(of: model.progress.step) { focused = onCode ? .code : .email }
+        .onChange(of: model.step) { focused = onCode ? .code : .email }
         .onChange(of: code) { _, typed in
             let digits = String(typed.filter(\.isNumber).prefix(6))
             if digits != typed { code = digits }
@@ -184,11 +185,11 @@ struct SyncView: View {
                 Section {
                     content
                 } footer: {
-                    if model.progress.step != .done { problemLine(centred: false) }
+                    if model.step != .done { problemLine(centred: false) }
                 }
                 .rowOnPaper()
-                if model.progress.step == .done { finished }
-                if model.progress.step != .done && !model.joining {
+                if model.step == .done { finished }
+                if model.step != .done && !model.joining {
                     Section {
                         action("Cancel", style: .tertiary) { await model.cancelSetup() }
                     }
@@ -200,21 +201,11 @@ struct SyncView: View {
     }
 
     @ViewBuilder private var content: some View {
-        switch model.progress.step {
+        switch model.step {
         case .purchase:
-            heading("Unlock Sync")
-            body("One purchase, yours for good. It covers every device you sign in on with this email.")
-            if model.pending { body("Your payment is pending. Sync unlocks once it goes through.") }
-            if let price = model.price {
-                translatedAction(String(app: "Buy for \(price)")) { await model.buy() }
-            } else {
-                action("Buy") { await model.buy() }
-            }
-            Button(model.working == .restore ? String(app: "Checking…") : String(app: "Restore purchase")) {
-                Task { await model.restore() }
-            }
-            .buttonStyle(.tertiary)
-            .disabled(model.busy)
+            purchase
+        case .working:
+            heading("Setting up sync")
         case .mergePreview:
             heading("Merge Records")
             if let preview = model.preview {
@@ -222,16 +213,32 @@ struct SyncView: View {
                 let habits = String(app: "\(preview.newHabits) habits")
                 translated(String(app: "Your account adds \(sessions) and \(habits) to this device. Nothing here is removed."))
             }
-            // Held while the preview is on its way, so the merge follows what it adds when it can say.
             Button(model.working == .merge ? String(app: "Merging…") : String(app: "Merge")) {
                 Task { await model.confirmMerge() }
             }
             .buttonStyle(.primary)
-            .disabled(model.loadingPreview || model.busy)
+            .disabled(model.busy)
         default:
             heading("Sync Is On")
-            translated(String(app: "Signed in as \(model.progress.email ?? "")."))
+            if let email = model.email { translated(String(app: "Signed in as \(email).")) }
         }
+    }
+
+    /// The purchase, with Restore under it.
+    @ViewBuilder private var purchase: some View {
+        heading("Unlock Sync")
+        body("One purchase, yours for good. It covers every device you sign in on with this email.")
+        if model.pending { body("Your payment is pending. Sync unlocks once it goes through.") }
+        if let price = model.price {
+            translatedAction(String(app: "Buy for \(price)")) { await model.buy() }
+        } else {
+            action("Buy") { await model.buy() }
+        }
+        Button(model.working == .restore ? String(app: "Checking…") : String(app: "Restore purchase")) {
+            Task { await model.restore() }
+        }
+        .buttonStyle(.tertiary)
+        .disabled(model.busy)
     }
 
     /// Sync once on, as Android's: when this device last synced and whether changes made here wait on
@@ -246,6 +253,7 @@ struct SyncView: View {
             if let problem = model.problem ?? status?.problem { problemBlock(problem, centred: false) }
         }
         .rowOnPaper()
+        if model.offersPurchase { Section { purchase }.rowOnPaper() }
         Section {
             Button(model.syncing || model.working == .sync ? String(app: "Syncing…") : String(app: "Sync now")) {
                 Task { await model.syncNow() }
@@ -264,15 +272,48 @@ struct SyncView: View {
                         VStack(alignment: .leading, spacing: Spacing.xxs) {
                             Text(verbatim: device.name ?? fallbackName(device.platform))
                                 .font(AppFont.bodyMedium)
-                            Text(verbatim: device.isThisDevice ? String(app: "This device") : lastActive(device.lastSeenAt))
-                                .font(AppFont.bodySmall)
-                                .foregroundStyle(Palette.inkMuted)
+                            if let detail = detail(device) {
+                                Text(verbatim: detail)
+                                    .font(AppFont.bodySmall)
+                                    .foregroundStyle(Palette.inkMuted)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        if !device.isThisDevice, device.device.remove != nil {
+                            Spacer()
+                            action("Remove", style: .ghost) { await model.removeDevice(device) }
                         }
                     }
-                    .accessibilityElement(children: .combine)
                 }
             }
+            .rowOnPaper()
         }
+        Section { deletion }.rowOnPaper()
+    }
+
+    /// The account's deletion: under way, its day and Keep my account; otherwise what deleting does, and
+    /// Delete sync account behind device unlock, or the way to set up a screen lock when there is none.
+    @ViewBuilder private var deletion: some View {
+        if let due = model.deletionDueAt {
+            translated(String(app: "Your sync account will be deleted on \(Self.date(Clock.date(ms: due)))."))
+            action("Keep my account", style: .secondary) { await model.keepAccount() }
+        } else {
+            body("In seven days the server’s copy of your record and your sync account are deleted. Your record stays on this device, and your purchase can be restored on a new account.")
+            if DeviceUnlock.isAvailable() {
+                action("Delete sync account", style: .tertiary) {
+                    if await DeviceUnlock.ask(reason: String(app: "Unlock to confirm it’s you")) {
+                        await model.deleteAccount()
+                    }
+                }
+            } else {
+                body("Set up a screen lock to delete your sync account.")
+            }
+        }
+    }
+
+    /// What a device's row says under its name; nil when the server has not heard from it.
+    private func detail(_ device: SyncModel.DeviceRow) -> String? {
+        device.isThisDevice ? String(app: "This device") : device.lastSeenAt.map(lastActive)
     }
 
     private func fallbackName(_ platform: String?) -> String {
@@ -301,16 +342,20 @@ struct SyncView: View {
     private static func moment(_ millis: Int64) -> (day: String?, clock: String) {
         let date = Clock.date(ms: millis)
         guard !Calendar.current.isDateInToday(date) else { return (nil, AppLocale.clock(date)) }
+        return (Self.date(date), AppLocale.clock(date))
+    }
+
+    private static func date(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = AppLocale.current
         formatter.dateFormat = String(app: "d MMM yyyy")
-        return (formatter.string(from: date), AppLocale.clock(date))
+        return formatter.string(from: date)
     }
 
     /// The current problem under a field or a list section, or a line's space held when there is none
     /// on the full-screen pages, so the field does not move.
     @ViewBuilder private func problemLine(centred: Bool) -> some View {
-        if let problem = model.problem {
+        if let problem = model.problem ?? (model.step == .email ? model.note : nil) {
             problemBlock(problem, centred: centred)
         } else if centred {
             Text(verbatim: " ").font(AppFont.bodySmall).accessibilityHidden(true)
@@ -394,6 +439,10 @@ struct SyncView: View {
         case .codeExpired: String(app: "That code has expired. Send a new one.")
         case .notPaid: String(app: "No purchase found for this account.")
         case .purchaseFailed: String(app: "The purchase didn't go through.")
+        case .purchaseClaimed: String(app: "This purchase belongs to another sync account. Cancel, then sign in with the email you bought it with.")
+        case .unreadable: String(app: "Sync stopped at a change this device couldn’t read.")
+        case .tooLarge: String(app: "Your record is too large for a full copy on the server. Syncing goes on.")
+        case .accountDeleted: String(app: "Your sync account was deleted. Your record is still on this device.")
         case .updateNeeded: String(app: "Another device uses a newer version. Update the app to keep syncing.")
         case .signedOut: String(app: "You were signed out. Sign in again to keep syncing.")
         case .device: String(app: "Something went wrong on this device. Try again.")

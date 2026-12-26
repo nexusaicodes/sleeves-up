@@ -6,15 +6,19 @@ import XCTest
 @MainActor
 final class SeenPromptsTests: XCTestCase {
 
-    private var defaults: UserDefaults!
+    private var file: InstallFile!
+    private var legacy: UserDefaults!
 
     override func setUp() async throws {
-        defaults = UserDefaults(suiteName: "SeenPromptsTests")!
-        defaults.removePersistentDomain(forName: "SeenPromptsTests")
+        file = .inMemory()
+        legacy = UserDefaults(suiteName: "SeenPromptsTests")!
+        legacy.removePersistentDomain(forName: "SeenPromptsTests")
     }
 
+    private func prompts() -> SeenPrompts { SeenPrompts(file: file, legacy: legacy) }
+
     func testAFinishedTourLeavesTheAskOwed() {
-        let prompts = SeenPrompts(defaults: defaults)
+        let prompts = self.prompts()
         prompts.endWelcome(asksNotifications: true)
         XCTAssertTrue(prompts.welcomeSeen)
         XCTAssertFalse(prompts.widgetPageSeen, "the widget page waits for the first check-out")
@@ -22,19 +26,29 @@ final class SeenPromptsTests: XCTestCase {
     }
 
     func testASkippedTourMarksTheAskWithoutAsking() {
-        let prompts = SeenPrompts(defaults: defaults)
+        let prompts = self.prompts()
         prompts.endWelcome(asksNotifications: false)
         XCTAssertTrue(prompts.notificationsAsked)
     }
 
     func testMarksSurviveARestartUnderAndroidsKeys() {
-        let prompts = SeenPrompts(defaults: defaults)
+        let prompts = self.prompts()
         prompts.endWelcome(asksNotifications: false)
         prompts.markWidgetPageSeen()
-        let restarted = SeenPrompts(defaults: defaults)
+        let restarted = self.prompts()
         XCTAssertTrue(restarted.welcomeSeen && restarted.notificationsAsked && restarted.widgetPageSeen)
-        XCTAssertTrue(defaults.bool(forKey: "welcome_seen"))
-        XCTAssertTrue(defaults.bool(forKey: "notifications_asked"))
-        XCTAssertTrue(defaults.bool(forKey: "widget_page_seen"))
+        XCTAssertTrue(file.bool("welcome_seen"))
+        XCTAssertTrue(file.bool("notifications_asked"))
+        XCTAssertTrue(file.bool("widget_page_seen"))
+    }
+
+    func testFlagsAnEarlierBuildKeptMoveOnce() {
+        legacy.set(true, forKey: "welcome_seen")
+        legacy.set(false, forKey: "widget_page_seen")
+        let moved = prompts()
+        XCTAssertTrue(moved.welcomeSeen)
+        XCTAssertFalse(moved.widgetPageSeen)
+        XCTAssertNil(legacy.object(forKey: "welcome_seen"))
+        XCTAssertTrue(prompts().welcomeSeen)
     }
 }

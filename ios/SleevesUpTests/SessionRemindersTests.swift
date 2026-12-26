@@ -13,23 +13,21 @@ final class SessionRemindersTests: XCTestCase {
     private let hour: Int64 = 3_600_000
 
     private var nowMs: Int64 = 0
-    private var defaults: UserDefaults!
     private var center: FakeNotificationCenter!
 
     override func setUp() async throws {
-        defaults = UserDefaults(suiteName: "SessionRemindersTests")!
-        defaults.removePersistentDomain(forName: "SessionRemindersTests")
         nowMs = utcJun15At0900
         center = FakeNotificationCenter()
     }
 
     private func makeStore() throws -> SessionStore {
-        SessionStore(
-            database: try RecordDatabase.openInMemory(nowMs: 0),
-            zones: SessionZones(defaults: defaults),
-            now: { [unowned self] in Clock.date(ms: self.nowMs) },
+        let now = { [unowned self] in Clock.date(ms: self.nowMs) }
+        let stores = try RecordStores.inMemory(now: now)
+        return SessionStore(
+            stores: stores, now: now,
             zone: { TimeZone(identifier: "UTC")! },
-            reminders: SessionReminders(center: center)
+            reminders: SessionReminders(center: center),
+            habitId: try stores.database.read(Habits.all).first?.id
         )
     }
 
@@ -63,7 +61,7 @@ final class SessionRemindersTests: XCTestCase {
         nowMs += hour
         let closed = try store.checkOut(closedBy: .reminderNotification)
 
-        XCTAssertEqual(closed?.closedBy, ClosedBy.reminderNotification.storedValue)
+        XCTAssertEqual(closed?.closedBy, .reminderNotification)
         XCTAssertTrue(center.pending.isEmpty)
     }
 

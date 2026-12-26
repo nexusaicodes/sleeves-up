@@ -13,11 +13,11 @@ final class CheckOutCelebrationTests: XCTestCase {
 
     func testTheDaySummaryCountsCompletedSessionsOfThatHabitAndDay() throws {
         var nowMs = utcJun15At0900
-        let defaults = UserDefaults(suiteName: "CheckOutCelebrationTests")!
-        defaults.removePersistentDomain(forName: "CheckOutCelebrationTests")
+        let now = { Clock.date(ms: nowMs) }
+        let stores = try RecordStores.inMemory(now: now)
         let store = SessionStore(
-            database: try RecordDatabase.openInMemory(nowMs: 0), zones: SessionZones(defaults: defaults),
-            now: { Clock.date(ms: nowMs) }, zone: { TimeZone(identifier: "UTC")! }
+            stores: stores, now: now, zone: { TimeZone(identifier: "UTC")! },
+            habitId: try stores.database.read(Habits.all).first?.id
         )
         _ = try store.checkIn()
         nowMs += hour
@@ -32,7 +32,7 @@ final class CheckOutCelebrationTests: XCTestCase {
         let day = try store.daySummary(habitId: second.habitId, dateKey: second.dateKey)
         XCTAssertEqual(day.count, 2, "the open session counts for nothing")
         XCTAssertEqual(day.totalMs, (first.duration ?? 0) + (second.duration ?? 0))
-        XCTAssertEqual(try store.daySummary(habitId: 2, dateKey: second.dateKey).count, 0)
+        XCTAssertEqual(try store.daySummary(habitId: "another", dateKey: second.dateKey).count, 0)
     }
 
     /// The settle's schedule is the shared `BrandGridMotion`'s, tested in `:shared`; this pins that

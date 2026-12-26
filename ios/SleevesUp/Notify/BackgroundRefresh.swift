@@ -49,31 +49,33 @@ enum BackgroundRefresh {
     static func schedule() {
         let request = BGAppRefreshTaskRequest(identifier: identifier)
         request.earliestBeginDate = earliestBegin(
-            nowMs: Clock.nowMs(Date()), cutMs: (try? NudgeLedger.sharedOnDisk().planCutMs()) ?? nil
+            nowMs: Clock.nowMs(Date()), cutMs: (try? ReminderPlan.sharedOnDisk().cutMs()) ?? nil
         )
         try? BGTaskScheduler.shared.submit(request)
     }
 
     /// Closes a forgotten session, re-syncs the open session's reminders and Live Activity, records
-    /// `responding` (a reminder's answer: what, which habit, the ring's day) if given, replans the
+    /// `responding` (a reminder's answer and the ring it is to) if given, replans the
     /// habits' reminders and redraws the widget. The one sequence a background refresh and a
     /// reminder's background action both run. Every step runs even when one before it fails, and the
     /// first failure is rethrown. Returns the new plan's cut.
     @MainActor
     @discardableResult
-    static func refresh(responding: (NudgeResponse, String, String)? = nil) throws -> Int64? {
-        let record = try RecordDatabase.sharedOnDisk()
+    static func refresh(responding: (kind: NudgeEventKind, habitId: String, ringDay: String, step: Int)? = nil) throws -> Int64? {
+        let stores = try RecordStores.sharedOnDisk()
         var firstError: Error?
         do {
-            try SessionStore(database: record, reminders: SessionReminders(), activity: SessionActivity()).refresh()
+            try SessionStore(stores: stores, reminders: SessionReminders(), activity: SessionActivity()).refresh()
         } catch {
             firstError = error
         }
         var cut: Int64?
         do {
-            let reminders = HabitReminders(record: record, ledger: try NudgeLedger.sharedOnDisk(), settings: ReminderSettings())
-            if case let (response, habitUuid, ringDateKey)? = responding {
-                cut = try reminders.respond(response, habitUuid: habitUuid, ringDateKey: ringDateKey)
+            let reminders = HabitReminders(stores: stores, plan: try ReminderPlan.sharedOnDisk())
+            if let answer = responding {
+                cut = try reminders.respond(
+                    answer.kind, habitId: answer.habitId, ringDay: answer.ringDay, step: answer.step
+                )
             } else {
                 cut = try reminders.replan()
             }

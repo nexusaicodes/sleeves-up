@@ -1,204 +1,369 @@
 import Foundation
 import Shared
 
-/// The sync server as this app sees it, as Android's `SyncApi`; `docs/sync-api.md` is the
-/// contract. `HTTPSyncAPI` is the one implementation, and tests stand up a fake. Every call answers
-/// with an `APIResult` and never throws: a device that cannot reach the server keeps working on its
-/// own record.
-protocol SyncAPI: Sendable {
-    func sendCode(email: String) async -> APIResult<Void>
-    func signIn(email: String, code: String, deviceId: String) async -> APIResult<SyncWire.SignInReply>
-    /// Hands a store purchase to the server, which verifies it with the store; true when entitled.
-    func verifyPurchase(token: String, productId: String, proof: String) async -> APIResult<Bool>
-    /// Whether the account holds the purchase: "Restore purchase".
-    func entitlement(token: String) async -> APIResult<Bool>
-    func pull(token: String, after: Int64) async -> APIResult<SyncWire.BatchesReply>
-    /// Stores one batch, `record` as `SyncCodec.encode` wrote it; answers its sequence number.
-    func push(token: String, record: String) async -> APIResult<Int64>
-    func acquireLease(token: String, lease: SessionLease, replacing: String?) async -> APIResult<SyncWire.LeaseReply>
-    func releaseLease(token: String, sessionUuid: String) async -> APIResult<Void>
-    func signOut(token: String) async -> APIResult<Void>
-    /// Every device signed in to the account, this one included.
-    func devices(token: String) async -> APIResult<[SyncWire.Device]>
-    /// Where the server pings this device to sync now: its APNs device token, as hex.
-    func registerPushToken(token: String, pushToken: String) async -> APIResult<Void>
-}
-
-/// Why a call got no answer, as Android's `NoAnswer`. Every reason means the same to sync's rules
-/// (no answer is not a refusal); only the words the user reads differ.
-enum NoAnswer: Equatable {
-    /// The request never reached the server: no network, or its name did not resolve.
-    case offline
-    /// The server did not answer in time.
-    case timeout
-    /// The server failed: a 5xx, or a reply it should never send.
-    case server
-}
-
 enum APIResult<Value> {
     case ok(Value)
-    /// No answer, for the reason given. Worth trying again later.
+    /// The server said no, and why.
+    case refused(SyncProblem)
     case unreachable(NoAnswer)
-    /// The server answered no, with one of `docs/sync-api.md`'s error codes.
-    case refused(String)
 
     var value: Value? {
         if case let .ok(value) = self { return value }
         return nil
     }
-}
 
-/// The error codes this app acts on; any other is shown as a general failure.
-enum APIErrors {
-    static let badCode = "bad_code"
-    static let codeExpired = "code_expired"
-    static let signedOut = "signed_out"
-    static let notEntitled = "not_entitled"
-    static let purchaseInvalid = "purchase_invalid"
-    /// Too many codes asked for, by this email or this network; any 429 reads as this too.
-    static let rateLimited = "rate_limited"
-}
-
-/// `SyncAPI` over HTTPS with `URLSession`. Bodies are the shared `SyncWire`'s, so both apps send the
-/// same JSON. A timeout is `.unreachable(.timeout)`, any other network failure `.unreachable(.offline)`,
-/// and a 5xx or a 2xx whose body does not parse `.unreachable(.server)`; a 4xx is `.refused` with the
-/// body's error code (a 429 without one is `APIErrors.rateLimited`). Sign-in names the device to the
-/// account's device list by `deviceName`, its model, and the platform `ios`.
-struct HTTPSyncAPI: SyncAPI {
-    let baseURL: URL
-    let deviceName: String?
-    var session: URLSession = .shared
-
-    private static let store = "app_store"
-    private static let platform = "ios"
-    private static let timeout: TimeInterval = 10
-
-    func sendCode(email: String) async -> APIResult<Void> {
-        await call("POST", "/v1/code", body: encode(SyncWire.CodeRequest(email: email), SyncWire.CodeRequest.companion.serializer())) { _ in () }
+    var problem: SyncProblem? {
+        if case let .refused(problem) = self { return problem }
+        return nil
     }
 
-    func signIn(email: String, code: String, deviceId: String) async -> APIResult<SyncWire.SignInReply> {
-        let body = encode(
-            SyncWire.SignInRequest(
-                email: email, code: code, deviceId: deviceId, name: deviceName, platform: Self.platform
-            ),
-            SyncWire.SignInRequest.companion.serializer()
+    /// An answer turned into another; nil from `read` is an answer the app cannot read, a server failure.
+    func map<T>(_ read: (Value) -> T?) -> APIResult<T> {
+        switch self {
+        case let .ok(value): read(value).map(APIResult<T>.ok) ?? .unreachable(.server)
+        case let .refused(problem): .refused(problem)
+        case let .unreachable(why): .unreachable(why)
+        }
+    }
+}
+
+/// The newest log entry this device holds, which the server checks its log against.
+struct Anchor: Equatable {
+    let seq: Int64
+    let id: String
+}
+
+/// The platform's HAL API, as Android's `SyncApi`: every call is a request to a link the server gave,
+/// kept in the `device` store and never built here. Only the root's address is known. A kept link that
+/// answers 308 is replaced by where it points.
+@MainActor
+final class SyncAPI {
+
+    static let store = "app_store"
+    static let platform = "ios"
+
+    private static let json = "application/json"
+    private static let octetStream = "application/octet-stream"
+
+    private let transport: SyncTransport
+    private let rootURL: String
+    private let store: DeviceStore
+
+    init(transport: SyncTransport, rootURL: String, store: DeviceStore) {
+        self.transport = transport
+        self.rootURL = rootURL
+        self.store = store
+    }
+
+    // MARK: Links
+
+    /// Reads the root's links, then, signed in, the account and its links; nil when signed out.
+    func refreshLinks() async -> APIResult<AccountRep?> {
+        switch await get(rootURL, token: store.token) {
+        case let .ok(root):
+            store.links = store.links.with(document: root.doc, resolve: root.resolve, replaceAccount: false)
+            guard store.token != nil, store.links.get(rel: SyncRelations.shared.ACCOUNT) != nil else { return .ok(nil) }
+            return await account().map { .some($0) }
+        case let .refused(problem): return .refused(problem)
+        case let .unreachable(why): return .unreachable(why)
+        }
+    }
+
+    func account() async -> APIResult<AccountRep> {
+        await getKept(SyncRelations.shared.ACCOUNT).map(adoptAccount)
+    }
+
+    private func adoptAccount(_ located: Located) -> AccountRep? {
+        guard let account = AccountRep.companion.of(doc: located.doc) else { return nil }
+        store.links = store.links.with(document: located.doc, resolve: located.resolve, replaceAccount: true)
+        store.deletionDueAt = account.deletionDueAt?.int64Value
+        return account
+    }
+
+    private func keep(_ rel: String, at href: String) {
+        var links = store.links.links
+        links[rel] = StoredLink(href: href, templated: false)
+        store.links = SyncLinks(links: links)
+    }
+
+    // MARK: Sign-in
+
+    func requestCode(email: String) async -> APIResult<Void> {
+        await sendKept(
+            SyncRelations.shared.SIGN_IN_CODES, "POST", SyncBodies.shared.signInCode(email: email), authenticated: false
+        ).map { _ in () }
+    }
+
+    func token(email: String, code: String, model: String) async -> APIResult<TokenRep> {
+        let body = SyncBodies.shared.token(
+            email: email, code: code, deviceId: store.deviceId, platform: Self.platform, model: model
         )
-        return await call("POST", "/v1/sign-in", body: body) {
-            decode($0, SyncWire.SignInReply.companion.serializer())
+        return await sendKept(SyncRelations.shared.TOKENS, "POST", body, authenticated: false).map { located in
+            guard let token = TokenRep.companion.of(doc: located.doc) else { return nil }
+            let account = SyncRelations.shared.ACCOUNT
+            if let embedded = located.doc.embedded(rel: account).first {
+                store.links = store.links.with(document: embedded, resolve: located.resolve, replaceAccount: true)
+                if let link = located.doc.link(rel: account) { keep(account, at: located.resolve(link.href)) }
+            }
+            return token
         }
     }
 
-    func verifyPurchase(token: String, productId: String, proof: String) async -> APIResult<Bool> {
-        let body = encode(
-            SyncWire.PurchaseRequest(store: Self.store, productId: productId, proof: proof),
-            SyncWire.PurchaseRequest.companion.serializer()
+    func revokeToken() async -> APIResult<Void> {
+        await sendKept(SyncRelations.shared.CURRENT_TOKEN, "DELETE", nil).map { _ in () }
+    }
+
+    // MARK: Devices
+
+    func devices() async -> APIResult<[DeviceRep]> {
+        await getKept(SyncRelations.shared.DEVICES).map { located in
+            DeviceRep.companion.listOf(doc: located.doc).map { device in
+                DeviceRep(
+                    id: device.id, platform: device.platform, model: device.model, current: device.current,
+                    lastActiveAt: device.lastActiveAt, remove: device.remove.map(located.resolved)
+                )
+            }
+        }
+    }
+
+    func removeDevice(_ link: HalLink) async -> APIResult<Void> {
+        await send(link.href, "DELETE", nil).map { _ in () }
+    }
+
+    /// Stores where the server pings this device. The link is on the current device's representation,
+    /// read first.
+    func registerPush(token: String) async -> APIResult<Void> {
+        switch await getKept(SyncRelations.shared.CURRENT_DEVICE) {
+        case let .ok(device):
+            guard let link = device.doc.link(rel: SyncRelations.shared.PUSH_REGISTRATION) else { return badRequest() }
+            return await send(device.resolve(link.href), "PUT", SyncBodies.shared.pushRegistration(token: token))
+                .map { _ in () }
+        case let .refused(problem): return .refused(problem)
+        case let .unreachable(why): return .unreachable(why)
+        }
+    }
+
+    // MARK: The log
+
+    func push(_ entries: [OutgoingEntry], anchor: Anchor?) async -> APIResult<PushReplyRep> {
+        guard let url = expandKept(SyncRelations.shared.LOG, values(anchor)) else { return badRequest() }
+        return await send(url, "POST", SyncBodies.shared.push(entries: entries)).map { located in
+            let reply = PushReplyRep.companion.of(doc: located.doc)
+            return PushReplyRep(
+                seqs: reply.seqs, latestSeq: reply.latestSeq, snapshotDue: reply.snapshotDue.map(located.resolved)
+            )
+        }
+    }
+
+    /// The entries after `after`, or the page `next` names.
+    func pull(after: Int64, anchor: Anchor?, next: HalLink?) async -> APIResult<LogPageRep> {
+        let url = if let next {
+            expand(next, values(anchor))
+        } else {
+            expandKept(SyncRelations.shared.LOG, values(anchor).merging(["after": String(after)]) { $1 })
+        }
+        guard let url else { return badRequest() }
+        return await get(url, token: store.token).map { located in
+            let page = LogPageRep.companion.of(doc: located.doc)
+            return LogPageRep(latestSeq: page.latestSeq, entries: page.entries, next: page.next.map(located.resolved))
+        }
+    }
+
+    // MARK: Snapshots
+
+    /// The account's latest snapshot, or nil when it holds none. The account is read just before: its
+    /// link names one snapshot, and is never kept.
+    func latestSnapshot() async -> APIResult<SnapshotRep?> {
+        switch await getKept(SyncRelations.shared.ACCOUNT) {
+        case let .ok(account):
+            _ = adoptAccount(account)
+            guard let link = account.doc.link(rel: SyncRelations.shared.LATEST_SNAPSHOT) else { return .ok(nil) }
+            return await get(account.resolve(link.href), token: store.token).map { located in
+                guard let found = SnapshotRep.companion.of(doc: located.doc) else { return nil }
+                return .some(SnapshotRep(
+                    snapshotId: found.snapshotId, throughSeq: found.throughSeq,
+                    recordSchemaVersion: found.recordSchemaVersion, partCount: found.partCount,
+                    sizeBytes: found.sizeBytes, part: found.part.map(located.resolved), deviceId: found.deviceId
+                ))
+            }
+        case let .refused(problem): return .refused(problem)
+        case let .unreachable(why): return .unreachable(why)
+        }
+    }
+
+    func snapshotPart(_ snapshot: SnapshotRep, _ partNo: Int) async -> APIResult<Data> {
+        guard let link = snapshot.part, let url = expand(link, ["part_no": String(partNo)]) else { return badRequest() }
+        switch await transport.exchange(SyncRequest(method: "GET", url: url, token: store.token)) {
+        case let .noAnswer(why): return .unreachable(why)
+        case let .answered(status, _, body) where Self.isOk(status): return .ok(body)
+        case let .answered(status, headers, body): return refusal(status, headers, body)
+        }
+    }
+
+    func sendPart(snapshotId: String, _ partNo: Int, _ bytes: Data) async -> APIResult<Void> {
+        let values = ["snapshot_id": snapshotId, "part_no": String(partNo)]
+        guard let url = expandKept(SyncRelations.shared.SNAPSHOT_PART, values) else { return badRequest() }
+        return located(await exchange(SyncRequest(
+            method: "PUT", url: url, body: bytes, contentType: Self.octetStream, token: store.token
+        ))).map { _ in () }
+    }
+
+    /// Completes the snapshot `body` describes, through the push reply's `due` link when it gave one.
+    func storeSnapshot(_ body: String, anchor: Anchor?, due: HalLink?) async -> APIResult<Void> {
+        let url = if let due {
+            expand(due, values(anchor))
+        } else {
+            expandKept(SyncRelations.shared.SNAPSHOTS, values(anchor))
+        }
+        guard let url else { return badRequest() }
+        return await send(url, "POST", body).map { _ in () }
+    }
+
+    // MARK: The lease
+
+    func takeLease(sessionId: String, expiresAtMs: Int64, ifMatch: String? = nil) async -> APIResult<LeaseRep> {
+        guard let url = keptURL(SyncRelations.shared.LEASE) else { return badRequest() }
+        let body = SyncBodies.shared.lease(sessionId: sessionId, expiresAtMs: expiresAtMs)
+        let request = SyncRequest(
+            method: "PUT", url: url, body: Data(body.utf8), contentType: Self.json, token: store.token, ifMatch: ifMatch
         )
-        return await call("POST", "/v1/purchase", token: token, body: body) {
-            (decode($0, SyncWire.EntitlementReply.companion.serializer()) as SyncWire.EntitlementReply?)?.entitled
+        switch await exchange(request).reply {
+        case let .noAnswer(why): return .unreachable(why)
+        case let .answered(status, headers, body) where Self.isOk(status):
+            let lease = SyncBodies.shared.leaseOf(body: String(decoding: body, as: UTF8.self), etag: headers["etag"])
+            return lease.map(APIResult.ok) ?? .unreachable(.server)
+        case let .answered(status, headers, body): return refusal(status, headers, body)
         }
     }
 
-    func entitlement(token: String) async -> APIResult<Bool> {
-        await call("GET", "/v1/entitlement", token: token) {
-            (decode($0, SyncWire.EntitlementReply.companion.serializer()) as SyncWire.EntitlementReply?)?.entitled
+    func releaseLease(sessionId: String) async -> APIResult<Void> {
+        guard let url = keptURL(SyncRelations.shared.LEASE) else { return badRequest() }
+        let ifMatch = LeaseRules.shared.etagOf(sessionId: sessionId)
+        switch await exchange(SyncRequest(method: "DELETE", url: url, token: store.token, ifMatch: ifMatch)).reply {
+        case let .noAnswer(why): return .unreachable(why)
+        case let .answered(status, _, _) where Self.isOk(status): return .ok(())
+        case let .answered(status, headers, body): return refusal(status, headers, body)
         }
     }
 
-    func pull(token: String, after: Int64) async -> APIResult<SyncWire.BatchesReply> {
-        await call("GET", "/v1/batches?after=\(after)", token: token) {
-            decode($0, SyncWire.BatchesReply.companion.serializer())
+    // MARK: Purchases and deletion
+
+    func purchase(productId: String, proof: String) async -> APIResult<AccountRep> {
+        let body = SyncBodies.shared.purchase(store: Self.store, productId: productId, proof: proof)
+        return await sendKept(SyncRelations.shared.PURCHASES, "POST", body).map(adoptAccount)
+    }
+
+    /// When the account will be deleted.
+    func requestDeletion() async -> APIResult<Int64?> {
+        await sendKept(SyncRelations.shared.DELETION_REQUEST, "PUT", nil).map { located in
+            let due = located.doc.string(name: "due_at").flatMap { SyncInstants.shared.parse(text: $0)?.int64Value }
+            store.deletionDueAt = due
+            return .some(due)
         }
     }
 
-    func push(token: String, record: String) async -> APIResult<Int64> {
-        let body = encode(SyncWire.PushRequest(record: record), SyncWire.PushRequest.companion.serializer())
-        return await call("POST", "/v1/batches", token: token, body: body) {
-            (decode($0, SyncWire.PushReply.companion.serializer()) as SyncWire.PushReply?)?.seq
+    func cancelDeletion() async -> APIResult<Void> {
+        await sendKept(SyncRelations.shared.DELETION_REQUEST, "DELETE", nil).map { _ in store.deletionDueAt = nil }
+    }
+
+    // MARK: Requests
+
+    /// A document and the address it came from, which its links resolve against.
+    private struct Located {
+        let doc: HalDocument
+        let url: String
+
+        func resolve(_ href: String) -> String { SyncAPI.resolve(href, against: url) }
+
+        func resolved(_ link: HalLink) -> HalLink {
+            HalLink(href: resolve(link.href), templated: link.templated)
         }
     }
 
-    func acquireLease(token: String, lease: SessionLease, replacing: String?) async -> APIResult<SyncWire.LeaseReply> {
-        let body = encode(
-            SyncWire.LeaseRequest(lease: SyncWire.LeaseCompanion.shared.of(lease: lease), replacing: replacing),
-            SyncWire.LeaseRequest.companion.serializer()
+    /// `href` against `base`, a template's expressions left as they are.
+    nonisolated static func resolve(_ href: String, against base: String) -> String {
+        let head = String(href.prefix { $0 != "{" })
+        let resolved = head.isEmpty ? base : URL(string: head, relativeTo: URL(string: base))?.absoluteString ?? head
+        return resolved + href.dropFirst(head.count)
+    }
+
+    private func keptURL(_ rel: String) -> String? {
+        store.links.get(rel: rel).flatMap { $0.templated ? nil : $0.href }
+    }
+
+    private func expandKept(_ rel: String, _ values: [String: String]) -> String? {
+        store.links.get(rel: rel).flatMap { expand(HalLink(href: $0.href, templated: $0.templated), values) }
+    }
+
+    private func expand(_ link: HalLink, _ values: [String: String]) -> String? {
+        link.templated ? try? UriTemplate.shared.expand(template: link.href, values: values) : link.href
+    }
+
+    private func values(_ anchor: Anchor?) -> [String: String] {
+        anchor.map { ["anchor_seq": String($0.seq), "anchor_id": $0.id] } ?? [:]
+    }
+
+    private func getKept(_ rel: String) async -> APIResult<Located> {
+        guard let url = keptURL(rel) else { return badRequest() }
+        return await get(url, token: store.token, keptRel: rel)
+    }
+
+    private func sendKept(
+        _ rel: String, _ method: String, _ body: String?, authenticated: Bool = true
+    ) async -> APIResult<Located> {
+        guard let url = keptURL(rel) else { return badRequest() }
+        return await send(url, method, body, authenticated: authenticated, keptRel: rel)
+    }
+
+    private func get(_ url: String, token: String?, keptRel: String? = nil) async -> APIResult<Located> {
+        located(await exchange(SyncRequest(method: "GET", url: url, token: token), keptRel: keptRel))
+    }
+
+    private func send(
+        _ url: String, _ method: String, _ body: String?, authenticated: Bool = true, keptRel: String? = nil
+    ) async -> APIResult<Located> {
+        let request = SyncRequest(
+            method: method, url: url, body: body.map { Data($0.utf8) }, contentType: body == nil ? nil : Self.json,
+            token: authenticated ? store.token : nil
         )
-        return await call("POST", "/v1/lease", token: token, body: body) {
-            decode($0, SyncWire.LeaseReply.companion.serializer())
+        return located(await exchange(request, keptRel: keptRel))
+    }
+
+    /// One exchange, following a 308 once; the link kept under `keptRel` then points where it said.
+    private func exchange(_ request: SyncRequest, keptRel: String? = nil) async -> (reply: SyncReply, url: String) {
+        let first = await transport.exchange(request)
+        guard case let .answered(308, headers, _) = first, let location = headers["location"] else {
+            return (first, request.url)
+        }
+        var again = request
+        again.url = Self.resolve(location, against: request.url)
+        if let keptRel { keep(keptRel, at: again.url) }
+        return (await transport.exchange(again), again.url)
+    }
+
+    private func located(_ exchanged: (reply: SyncReply, url: String)) -> APIResult<Located> {
+        switch exchanged.reply {
+        case let .noAnswer(why): return .unreachable(why)
+        case let .answered(status, _, body) where Self.isOk(status):
+            let text = body.isEmpty ? "{}" : String(decoding: body, as: UTF8.self)
+            guard let doc = try? HalDocument.companion.parse(text: text) else { return .unreachable(.server) }
+            return .ok(Located(doc: doc, url: exchanged.url))
+        case let .answered(status, headers, body): return refusal(status, headers, body)
         }
     }
 
-    func releaseLease(token: String, sessionUuid: String) async -> APIResult<Void> {
-        await call("DELETE", "/v1/lease/\(sessionUuid)", token: token) { _ in () }
+    private func refusal<T>(_ status: Int, _ headers: [String: String], _ body: Data) -> APIResult<T> {
+        guard (400...499).contains(status) else { return .unreachable(.server) }
+        return .refused(SyncProblem.companion.of(
+            status: Int32(status), body: String(decoding: body, as: UTF8.self),
+            retryAfterSeconds: headers["retry-after"].flatMap(Int64.init).map { KotlinLong(value: $0) }
+        ))
     }
 
-    func signOut(token: String) async -> APIResult<Void> {
-        await call("POST", "/v1/sign-out", token: token) { _ in () }
+    /// A call whose link is not held: nothing was sent.
+    private func badRequest<T>() -> APIResult<T> {
+        .refused(SyncProblem(code: .badRequest, status: 0, held: nil, retryAfterSeconds: nil))
     }
 
-    func devices(token: String) async -> APIResult<[SyncWire.Device]> {
-        await call("GET", "/v1/devices", token: token) {
-            (decode($0, SyncWire.DevicesReply.companion.serializer()) as SyncWire.DevicesReply?)?.devices
-        }
-    }
-
-    func registerPushToken(token: String, pushToken: String) async -> APIResult<Void> {
-        let body = encode(
-            SyncWire.PushTokenRequest(platform: "apns", token: pushToken),
-            SyncWire.PushTokenRequest.companion.serializer()
-        )
-        return await call("PUT", "/v1/push-token", token: token, body: body) { _ in () }
-    }
-
-    private func call<T>(
-        _ method: String, _ path: String, token: String? = nil, body: String? = nil, read: (String) -> T?
-    ) async -> APIResult<T> {
-        guard let url = URL(string: baseURL.absoluteString.trimmingSuffix("/") + path) else {
-            return .unreachable(.offline)
-        }
-        var request = URLRequest(url: url, timeoutInterval: Self.timeout)
-        request.httpMethod = method
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = Data(body.utf8)
-        }
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await session.data(for: request)
-        } catch {
-            return .unreachable((error as? URLError)?.code == .timedOut ? .timeout : .offline)
-        }
-        guard let status = (response as? HTTPURLResponse)?.statusCode else { return .unreachable(.server) }
-        let text = String(decoding: data, as: UTF8.self)
-        switch status {
-        case 200..<300:
-            return read(text).map(APIResult.ok) ?? .unreachable(.server)
-        case 400..<500:
-            let error = (decode(text, SyncWire.ErrorReply.companion.serializer()) as SyncWire.ErrorReply?)?.error
-            return .refused(error ?? (status == 429 ? APIErrors.rateLimited : "http_\(status)"))
-        default:
-            return .unreachable(.server)
-        }
-    }
-}
-
-/// A request body as the shared `SyncWire` writes it.
-func encode(_ value: Any, _ serializer: Kotlinx_serialization_coreKSerializer) -> String {
-    SyncWire.shared.encodeWith(serializer: serializer, value: value)
-}
-
-/// A reply body as `T`, or nil when it is not that shape.
-func decode<T>(_ body: String, _ serializer: Kotlinx_serialization_coreKSerializer) -> T? {
-    SyncWire.shared.decodeWith(serializer: serializer, body: body) as? T
-}
-
-private extension String {
-    func trimmingSuffix(_ suffix: Character) -> String {
-        var trimmed = self
-        while trimmed.last == suffix { trimmed.removeLast() }
-        return trimmed
-    }
+    private nonisolated static func isOk(_ status: Int) -> Bool { (200...299).contains(status) }
 }

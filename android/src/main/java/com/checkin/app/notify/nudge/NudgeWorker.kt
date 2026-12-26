@@ -38,7 +38,7 @@ class NudgeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             // refused arm cannot skip the prune below.
             container.nudges.runPass()
             val now = container.timeSource.nowMillis()
-            // The record keeps reminders for the 60-day window the wording rotation reads (app-data.md §4).
+            // The record keeps reminders for the 60-day window the wording rotation reads (docs/app-data.md §4).
             container.nudgeLog.prune(NudgeRecord.retentionCutoff(now))
         }.fold(
             onSuccess = { Result.success() },

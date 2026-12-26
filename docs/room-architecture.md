@@ -1,6 +1,6 @@
 # Room database (Android)
 
-One Room database, `record.sqlite` (`AppDatabase`, Room version 4), holding the record of schema 3 (`RecordSchema.VERSION`) and sync's two tables of its own. Every id is a UUIDv7 minted once and the same on every device. Foreign keys are declared and deferred, and the triggers of shared `RecordSchema` (the record's invariants and the formats of its columns) are created at every open. Schemas: `android/schemas/`. The target design is `docs/target/app-data.md`; iOS's side is [`grdb-architecture.md`](grdb-architecture.md).
+One Room database, `record.sqlite` (`AppDatabase`, Room version 4), holding the record of schema 3 (`RecordSchema.VERSION`) and sync's two tables of its own. Every id is a UUIDv7 minted once and the same on every device. Foreign keys are declared and deferred, and the triggers of shared `RecordSchema` (the record's invariants and the formats of its columns) are created at every open. Schemas: `android/schemas/`. What each column holds, and every rule on it, is [`app-data.md`](app-data.md); iOS's side is [`grdb-architecture.md`](grdb-architecture.md).
 
 | Table | Holds | Synced |
 |---|---|---|

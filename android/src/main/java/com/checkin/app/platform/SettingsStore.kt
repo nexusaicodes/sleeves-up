@@ -3,7 +3,7 @@ package com.checkin.app.platform
 import kotlinx.coroutines.flow.Flow
 
 /**
- * The `settings` store, backed up with the record (docs/target/app-data.md §8): the habit last chosen
+ * The `settings` store, backed up with the record (docs/app-data.md §8): the habit last chosen
  * in the switcher or by a tap. A hint only: what is shown is derived (`RecordDays.selectionShown`),
  * so a stale or missing id falls back to the first active habit.
  */

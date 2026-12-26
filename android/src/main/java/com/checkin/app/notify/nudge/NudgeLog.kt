@@ -11,7 +11,7 @@ import com.checkin.app.record.NudgeRow
 
 /**
  * The habit reminders this account's devices rang and what each ring met, as the record holds them
- * (`nudges` and `nudge_events`, docs/target/app-data.md §4): the ladder's input and the wording
+ * (`nudges` and `nudge_events`, docs/app-data.md §4): the ladder's input and the wording
  * rotation's history. A nudge is keyed by habit, local day and step, so the same ring written on two
  * devices is one row; its events are what happened to it on each device.
  *

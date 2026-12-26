@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -54,6 +55,16 @@ class SyncViewModelTest {
         PurchaseSettler(device.api, device.store, purchases, scope),
         habitOwedName = { false },
     )
+
+    /** `AppRoot` holds the whole app on this answer, before any sync screen has been shown. */
+    @Test
+    fun `whether first run is joining is known with no screen shown and no call made`() = runTest {
+        val vm = viewModel(SyncDevice(server, time), FakePurchases(), backgroundScope)
+        runCurrent()
+
+        assertEquals(false, vm.uiState.value.joining)
+        assertTrue(server.requests.isEmpty())
+    }
 
     @Test
     fun `setup runs from the email to sync on`() = runTest {
@@ -134,5 +145,30 @@ class SyncViewModelTest {
         assertEquals(SetupStep.EMAIL, vm.uiState.value.progress.step)
         assertEquals(SyncViewModel.Problem.SIGNED_OUT, vm.uiState.value.note)
         assertEquals(SyncTrouble.SIGNED_OUT, phone.store.lastSyncProblem)
+    }
+
+    /** Refunded: the finished page offers the purchase again, and paying picks sync back up. */
+    @Test
+    fun `a revoked purchase is offered again on the finished page`() = runTest {
+        server.entitled = true
+        val purchases = FakePurchases(held = "play-token")
+        val phone = SyncDevice(server, time, "Reading")
+        phone.signIn()
+        phone.account.upload()
+        server.entitled = false
+        val vm = viewModel(phone, purchases, backgroundScope)
+        vm.onResumed()
+        runCurrent()
+        vm.syncNow()
+        runCurrent()
+        assertTrue(vm.uiState.value.offersPurchase)
+        assertEquals("₹199", vm.uiState.value.price)
+
+        vm.restore()
+        runCurrent()
+
+        assertFalse(vm.uiState.value.offersPurchase)
+        assertEquals(listOf("play-token"), purchases.acknowledged)
+        assertNull(phone.store.lastSyncProblem)
     }
 }
