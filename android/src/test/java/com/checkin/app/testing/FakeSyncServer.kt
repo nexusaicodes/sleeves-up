@@ -56,7 +56,7 @@ class FakeSyncServer(var nowMillis: Long = 0L, private val pageSize: Int = 2) {
     /** Entries at or below this seq are gone from the log: a pull from before them is `log_trimmed`. */
     var trimmedThrough = 0L
 
-    var intercept: (SyncRequest) -> SyncReply? = { null }
+    var intercept: suspend (SyncRequest) -> SyncReply? = { null }
 
     val requests = mutableListOf<SyncRequest>()
 
@@ -77,7 +77,8 @@ class FakeSyncServer(var nowMillis: Long = 0L, private val pageSize: Int = 2) {
         intercept(request) ?: answer(request)
     }
 
-    private fun answer(request: SyncRequest): SyncReply {
+    /** The server's own answer; an [intercept] calls it to have a request land and its reply lost. */
+    fun answer(request: SyncRequest): SyncReply {
         val uri = URI(request.url)
         val path = uri.path.trimEnd('/').ifEmpty { "/" }
         val query = queryOf(uri.rawQuery)

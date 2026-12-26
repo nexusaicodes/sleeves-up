@@ -94,6 +94,13 @@ object RecordMerge {
         return state.values.filter { base.habits[it.id] != it }.sortedWith(HabitRow.SHARED_ORDER)
     }
 
+    /**
+     * The habits of [held] whose edit is newer than the account's copy: a join or a rejoin queues
+     * them in the transaction that merges the download, so its merge counts them as pending.
+     */
+    fun newerHere(held: List<HabitRow>, account: Map<String, HabitRow>): Set<String> =
+        held.filter { local -> account[local.id]?.let { it.updatedAt < local.updatedAt } == true }.map { it.id }.toSet()
+
     /** The clash rule: no two active habits share a reminder minute; the older keeps it. */
     fun separateReminders(state: MutableMap<String, HabitRow>) {
         val active = state.values.filter { it.isActive }.sortedWith(HabitRow.SHARED_ORDER)

@@ -154,7 +154,9 @@ final class SyncRunner {
         try await pull()
         try await lease()
         if let due, !snapshotTooLarge, try local.outboxEntries().isEmpty, let position = try local.position() {
-            _ = try await uploadSnapshot(throughSeq: position.appliedSeq, anchor: position.anchor, due: due)
+            _ = try await uploadSnapshot(
+                try local.snapshot(), throughSeq: position.appliedSeq, anchor: position.anchor, due: due
+            )
         }
         store.lastSyncedAt = Clock.nowMs(now())
         // A snapshot past the cap is the one note a round that went through keeps.
@@ -168,11 +170,12 @@ final class SyncRunner {
     /// log entries; sync is then on.
     func setupUpload() async throws -> SetupResult {
         do {
-            if let id = try await uploadSnapshot(throughSeq: 0, anchor: nil, due: nil) {
-                try local.start(appliedSeq: 0, anchor: Anchor(seq: 0, id: id))
+            let record = try local.snapshot()
+            if let id = try await uploadSnapshot(record, throughSeq: 0, anchor: nil, due: nil) {
+                try local.start(sent: record, appliedSeq: 0, anchor: Anchor(seq: 0, id: id))
                 return .done
             }
-            return snapshotTooLarge ? try await setupPush() : .failed(.stopped(store.lastSyncProblem))
+            return snapshotTooLarge ? try await setupPush(record) : .failed(.stopped(store.lastSyncProblem))
         } catch is HasRecord {
             return .accountHasRecord
         } catch let stop as Stop {
@@ -180,8 +183,8 @@ final class SyncRunner {
         }
     }
 
-    private func setupPush() async throws -> SetupResult {
-        let entries = try local.recordEntries().map {
+    private func setupPush(_ record: ChangeSet) async throws -> SetupResult {
+        let entries = try record.split().map {
             OutgoingEntry(
                 entryId: newId(), recordSchemaVersion: RecordSchema.shared.VERSION,
                 changeSet: try RecordCodec.shared.encode(changeSet: $0)
@@ -198,7 +201,7 @@ final class SyncRunner {
             }
         }
         guard let anchor else { return .failed(.stopped(.clientError)) }
-        try local.start(appliedSeq: 0, anchor: anchor)
+        try local.start(sent: record, appliedSeq: 0, anchor: anchor)
         return .done
     }
 
@@ -319,9 +322,11 @@ final class SyncRunner {
 
     // MARK: Snapshots
 
-    /// Uploads the record as a snapshot in parts; returns its id, or nil when it is dropped or past the cap.
-    private func uploadSnapshot(throughSeq: Int64, anchor: Anchor?, due: HalLink?) async throws -> String? {
-        let text = try RecordCodec.shared.encode(changeSet: try local.snapshot())
+    /// Uploads `record` as a snapshot in parts; returns its id, or nil when it is dropped or past the cap.
+    private func uploadSnapshot(
+        _ record: ChangeSet, throughSeq: Int64, anchor: Anchor?, due: HalLink?
+    ) async throws -> String? {
+        let text = try RecordCodec.shared.encode(changeSet: record)
         guard let content = await Gzip.pack(Data(text.utf8)) else { throw Stop(outcome: .failed) }
         guard content.count <= Self.maxSnapshotBytes else { return pastCap() }
         let id = newId()
@@ -395,11 +400,12 @@ final class SyncRunner {
         if let anchor = download.anchor {
             onApplied(try local.rejoin(download.entries, appliedSeq: download.appliedSeq, anchor: anchor))
         } else {
+            let record = try local.snapshot()
             do {
-                guard let id = try await uploadSnapshot(throughSeq: 0, anchor: nil, due: nil) else {
+                guard let id = try await uploadSnapshot(record, throughSeq: 0, anchor: nil, due: nil) else {
                     throw Stop(outcome: .stopped(store.lastSyncProblem))
                 }
-                try local.start(appliedSeq: 0, anchor: Anchor(seq: 0, id: id))
+                try local.start(sent: record, appliedSeq: 0, anchor: Anchor(seq: 0, id: id))
             } catch is HasRecord {
                 // Another device rejoined first: the next round takes the other path.
                 requestRound()

@@ -190,6 +190,98 @@ class SyncRoundTest {
         assertFalse(tablet.local.isOn())
     }
 
+    /** Runs [write] once, while the first request [during] matches is on its way. */
+    private fun whileSending(during: (SyncRequest) -> Boolean, write: suspend () -> Unit) {
+        var written = false
+        val before = server.intercept
+        server.intercept = { request ->
+            if (!written && during(request)) {
+                written = true
+                write()
+            }
+            before(request)
+        }
+    }
+
+    /** A session checked in and out, and the seed habit renamed. */
+    private suspend fun SyncDevice.useTheApp() {
+        time.now += 60_000L
+        val opened = checkIn()
+        time.now += 60_000L
+        checkIns.checkOutAt(opened, time.now, ClosedBy.IN_APP)
+        habitRepository.rename(seedId, "Guitar")
+    }
+
+    private suspend fun assertASecondDeviceMatches(phone: SyncDevice) {
+        assertTrue(phone.outbox.queued.isEmpty())
+        val tablet = device()
+        tablet.signIn()
+        tablet.account.join((tablet.account.prepareJoin() as SyncAccount.Prepared.Ready).plan)
+        assertEquals(1, phone.sessions.sessions.size)
+        assertEquals(phone.sessions.sessions.map { it.row }, tablet.sessions.sessions.map { it.row })
+        assertEquals("Guitar", tablet.habits.habits.single { it.id == phone.seedId }.name)
+    }
+
+    @Test
+    fun `what is written while the first snapshot uploads reaches the account`() = runTest {
+        val phone = device()
+        whileSending({ "/snapshot-parts/" in it.url }) { phone.useTheApp() }
+
+        phone.setUpFirst()
+
+        assertASecondDeviceMatches(phone)
+    }
+
+    @Test
+    fun `nothing is queued when nothing was written during the upload`() = runTest {
+        val phone = device()
+        phone.checkIn().let { phone.checkIns.checkOutAt(it, time.now + 1, ClosedBy.IN_APP) }
+
+        phone.setUpFirst()
+
+        assertTrue(server.log.isEmpty())
+    }
+
+    @Test
+    fun `what is written while a record too large for a snapshot is pushed reaches the account`() = runTest {
+        val phone = device()
+        server.intercept = { request ->
+            if (request.method == "POST" && request.url.endsWith("/snapshots")) {
+                FakeSyncServer.problem(413, "too_large")
+            } else {
+                null
+            }
+        }
+        whileSending({ it.method == "POST" && "/log" in it.url }) { phone.useTheApp() }
+
+        phone.setUpFirst()
+
+        assertASecondDeviceMatches(phone)
+    }
+
+    @Test
+    fun `what is written during an upload whose answer was lost reaches the account`() = runTest {
+        val phone = device()
+        server.intercept = { request ->
+            if (request.method == "POST" && request.url.endsWith("/snapshots")) {
+                server.answer(request)
+                SyncReply.NoAnswer(NoAnswer.TIMEOUT)
+            } else {
+                null
+            }
+        }
+        whileSending({ "/snapshot-parts/" in it.url }) { phone.useTheApp() }
+        phone.signIn()
+        assertTrue(phone.account.upload() is SyncRunner.SetupResult.Failed)
+        server.intercept = { null }
+
+        phone.account.refresh()
+        assertEquals(SetupStage.JOIN, phone.account.stage())
+        phone.account.join((phone.account.prepareJoin() as SyncAccount.Prepared.Ready).plan)
+
+        assertASecondDeviceMatches(phone)
+    }
+
     @Test
     fun `cancel before setup completes revokes the token and keeps the record`() = runTest {
         val phone = device()
@@ -264,6 +356,26 @@ class SyncRoundTest {
     }
 
     /** A refund pauses rounds; the account read at the next launch lifts the pause once it is paid again. */
+    @Test
+    fun `a rejoin keeps an edit newer than the restored server's copy`() = runTest {
+        val phone = device()
+        phone.setUpFirst()
+        val tablet = device()
+        tablet.signIn()
+        tablet.account.join((tablet.account.prepareJoin() as SyncAccount.Prepared.Ready).plan)
+        time.now += 60_000L
+        tablet.habitRepository.rename(phone.seedId, "Guitar")
+        tablet.runner.sync()
+        // The restore takes the server back to the phone's snapshot, before the edit.
+        server.log.clear()
+
+        tablet.runner.sync()
+
+        assertEquals("Guitar", tablet.habits.habits.single().name)
+        phone.runner.sync()
+        assertEquals("Guitar", phone.habits.habits.single().name)
+    }
+
     @Test
     fun `a pause is lifted by the read at launch`() = runTest {
         val phone = device()

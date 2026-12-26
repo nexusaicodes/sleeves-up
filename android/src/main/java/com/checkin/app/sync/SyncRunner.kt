@@ -150,7 +150,8 @@ class SyncRunner(
             lease()
             if (due != null && local.outboxEntries().isEmpty() && !snapshotTooLarge) {
                 local.position()?.let { position ->
-                    uploadSnapshot(position.appliedSeq, Anchor(position.anchorSeq, position.anchorId), due)
+                    val anchor = Anchor(position.anchorSeq, position.anchorId)
+                    uploadSnapshot(local.snapshot(), position.appliedSeq, anchor, due)
                 }
             }
             store.lastSyncedAt = nowMillis()
@@ -173,13 +174,14 @@ class SyncRunner(
      * page without an anchor (docs/app-data.md §9, Setup).
      */
     suspend fun setupUpload(): SetupResult = try {
-        val id = uploadSnapshot(0, null)
+        val record = local.snapshot()
+        val id = uploadSnapshot(record, 0, null)
         when {
             id != null -> {
-                local.start(0, Anchor(0, id))
+                local.start(record, 0, Anchor(0, id))
                 SetupResult.Done
             }
-            snapshotTooLarge -> setupPush()
+            snapshotTooLarge -> setupPush(record)
             else -> SetupResult.Failed(Outcome.Stopped(store.lastSyncProblem))
         }
     } catch (_: HasRecord) {
@@ -188,8 +190,8 @@ class SyncRunner(
         SetupResult.Failed(stop.outcome)
     }
 
-    private suspend fun setupPush(): SetupResult {
-        val entries = local.recordEntries().map { OutgoingEntry(newId(), RecordSchema.VERSION, RecordCodec.encode(it)) }
+    private suspend fun setupPush(record: ChangeSet): SetupResult {
+        val entries = local.split(record).map { OutgoingEntry(newId(), RecordSchema.VERSION, RecordCodec.encode(it)) }
         var anchor: Anchor? = null
         for (page in OutboxSplit.pages(entries)) {
             when (val result = api.push(page, anchor)) {
@@ -202,7 +204,7 @@ class SyncRunner(
                 is ApiResult.Unreachable -> unreachable(result.why)
             }
         }
-        local.start(0, anchor ?: return SetupResult.Failed(Outcome.Stopped(SyncTrouble.CLIENT_ERROR)))
+        local.start(record, 0, anchor ?: return SetupResult.Failed(Outcome.Stopped(SyncTrouble.CLIENT_ERROR)))
         return SetupResult.Done
     }
 
@@ -332,13 +334,18 @@ class SyncRunner(
     // Snapshots -------------------------------------------------------------------------------------
 
     /**
-     * Uploads the record as of [throughSeq]: gzip-compressed, in parts of at most 2 MiB, then stored.
+     * Uploads [record], as of [throughSeq]: gzip-compressed, in parts of at most 2 MiB, then stored.
      * Answers the snapshot's id, or null when it was dropped (stale, or past the cap).
      */
     // Each way an upload ends returns where it is decided: stored, dropped, past the cap.
     @Suppress("ReturnCount")
-    private suspend fun uploadSnapshot(throughSeq: Long, anchor: Anchor?, due: HalLink? = null): String? {
-        val content = gzip(RecordCodec.encode(local.snapshot()).encodeToByteArray())
+    private suspend fun uploadSnapshot(
+        record: ChangeSet,
+        throughSeq: Long,
+        anchor: Anchor?,
+        due: HalLink? = null,
+    ): String? {
+        val content = gzip(RecordCodec.encode(record).encodeToByteArray())
         if (content.size > MAX_SNAPSHOT_BYTES) {
             snapshotTooLarge = true
             store.lastSyncProblem = SyncTrouble.SNAPSHOT_TOO_LARGE
@@ -415,14 +422,15 @@ class SyncRunner(
         val download = download()
         val anchor = download.anchor
         if (anchor == null) {
+            val record = local.snapshot()
             val id = try {
-                uploadSnapshot(0, null)
+                uploadSnapshot(record, 0, null)
             } catch (_: HasRecord) {
                 // Another device rejoined first: the next round takes the other path.
                 again.set(true)
                 throw Stop(REJOINED)
             } ?: throw Stop(Outcome.Stopped(store.lastSyncProblem))
-            local.start(0, Anchor(0, id))
+            local.start(record, 0, Anchor(0, id))
         } else {
             onApplied(local.rejoin(download.entries, download.appliedSeq, anchor))
         }

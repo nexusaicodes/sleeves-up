@@ -148,6 +148,22 @@ data class ChangeSet(
         nudgeEvents + other.nudgeEvents,
     )
 
+    /**
+     * The rows here that [earlier], the same record read before, lacks or holds otherwise. Rows that
+     * apply together stay together: a session comes with its meta when either changed, and a nudge
+     * with a new event of its own. A row only [earlier] holds is not a change.
+     */
+    fun since(earlier: ChangeSet): ChangeSet {
+        val events = nudgeEvents - earlier.nudgeEvents.toSet()
+        val answered = events.map { it.nudgeKey }.toSet()
+        val heldNudges = earlier.nudges.toSet()
+        return of(sessionsWithMeta - earlier.sessionsWithMeta.toSet()).copy(
+            habits = habits - earlier.habits.toSet(),
+            nudges = nudges.filter { it !in heldNudges || it.key in answered },
+            nudgeEvents = events,
+        )
+    }
+
     companion object {
         fun of(sessions: List<SessionWithMeta>) =
             ChangeSet(sessions = sessions.map { it.session }, sessionMeta = sessions.map { it.meta })

@@ -35,6 +35,82 @@ final class SyncRoundTests: XCTestCase {
         XCTAssertEqual(try phone.outboxCount(), 0)
     }
 
+    // MARK: Writes made while the first upload is on its way
+
+    /// A session checked in and out, and the seed habit renamed.
+    private func useTheApp(_ device: SyncDevice) {
+        do {
+            clock.nowMs += 60_000
+            try session(on: device)
+            assertSaved(try device.habits.rename(try device.habits.id(nil), to: "Guitar"))
+        } catch {
+            XCTFail("\(error)")
+        }
+    }
+
+    private func assertASecondDeviceMatchesThePhone() async throws {
+        server.comeBack()
+        XCTAssertEqual(try phone.outboxCount(), 0)
+        await tablet.turnOn()
+        XCTAssertEqual(try phone.all().count, 1)
+        XCTAssertEqual(try tablet.all(), try phone.all())
+        XCTAssertEqual(tablet.habits.active.map(\.name), ["Guitar"])
+        XCTAssertEqual(tablet.habits.active.map(\.id), phone.habits.active.map(\.id))
+    }
+
+    func testWhatIsWrittenWhileTheFirstSnapshotUploadsReachesTheAccount() async throws {
+        var written = false
+        server.intercept = { [self] request in
+            if !written, request.url.contains("/snapshot-parts/") {
+                written = true
+                useTheApp(phone)
+            }
+            return nil
+        }
+        await phone.turnOn()
+        try await assertASecondDeviceMatchesThePhone()
+    }
+
+    func testWhatIsWrittenWhileARecordTooLargeForASnapshotIsPushedReachesTheAccount() async throws {
+        var written = false
+        server.intercept = { [self] request in
+            if request.method == "POST", request.url.hasSuffix("/snapshots") {
+                return FakeSyncServer.problem(413, "too_large")
+            }
+            if !written, request.method == "POST", request.url.contains("/log") {
+                written = true
+                useTheApp(phone)
+            }
+            return nil
+        }
+        await phone.turnOn()
+        try await assertASecondDeviceMatchesThePhone()
+    }
+
+    func testWhatIsWrittenDuringAnUploadWhoseAnswerWasLostReachesTheAccount() async throws {
+        var written = false
+        server.intercept = { [self] request in
+            if !written, request.url.contains("/snapshot-parts/") {
+                written = true
+                useTheApp(phone)
+            }
+            guard request.method == "POST", request.url.hasSuffix("/snapshots") else { return nil }
+            _ = server.answer(request)
+            return .noAnswer(.timeout)
+        }
+        await phone.model.onAppear()
+        await phone.model.submitEmail("a@example.com")
+        await phone.model.submitCode(FakeSyncServer.code)
+        XCTAssertNotEqual(phone.model.step, .done)
+        XCTAssertNotNil(server.snapshot)
+        server.comeBack()
+
+        _ = await phone.sync.account.refresh()
+        guard case let .success(plan) = try await phone.sync.account.prepareJoin() else { return XCTFail("no download") }
+        _ = try await phone.sync.account.join(plan)
+        try await assertASecondDeviceMatchesThePhone()
+    }
+
     func testAWriteMadeOnceSyncIsOnReachesTheOtherDevice() async throws {
         await phone.turnOn()
         assertSaved(try phone.habits.rename(try phone.habits.id(nil), to: "Gym"))
@@ -140,6 +216,21 @@ final class SyncRoundTests: XCTestCase {
         XCTAssertFalse(server.log.isEmpty, "the round after the rejoin pushes the record again")
         await tablet.turnOn()
         XCTAssertEqual(try tablet.all(), try phone.all())
+    }
+
+    /// The restore takes the server back to the phone's snapshot, before the tablet's edit.
+    func testARejoinKeepsAnEditNewerThanTheRestoredServersCopy() async throws {
+        await phone.turnOn()
+        await tablet.turnOn()
+        clock.nowMs += 60_000
+        assertSaved(try tablet.habits.rename(try XCTUnwrap(tablet.habits.active.first?.id), to: "Guitar"))
+        await tablet.round()
+        server.log = []
+
+        await tablet.round()
+        XCTAssertEqual(tablet.habits.active.map(\.name), ["Guitar"])
+        await phone.round()
+        XCTAssertEqual(phone.habits.active.map(\.name), ["Guitar"])
     }
 
     func testAReminderAnsweredOnOneDeviceArrivesOnTheOther() async throws {

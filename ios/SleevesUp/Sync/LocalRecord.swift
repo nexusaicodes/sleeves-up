@@ -83,9 +83,14 @@ final class LocalRecord {
         }
     }
 
-    /// Sync is on from here, the account holding this device's record.
-    func start(appliedSeq: Int64, anchor: Anchor) throws {
-        try writer.database.write { db in try setPosition(db, appliedSeq, anchor) }
+    /// Sync is on from here, the account holding `sent`. What was written since `sent` was read is
+    /// queued in the same transaction, since no write queues itself until the position exists. A
+    /// rejoin's upload has a position already, and its writes queued.
+    func start(sent: ChangeSet, appliedSeq: Int64, anchor: Anchor) throws {
+        try writer.database.write { db in
+            if try position(db) == nil { try queue(db, try snapshot(db).since(earlier: sent)) }
+            try setPosition(db, appliedSeq, anchor)
+        }
     }
 
     /// Sync is off: no position, and nothing waiting on a push.
@@ -96,7 +101,7 @@ final class LocalRecord {
     // MARK: Joining
 
     /// Joins the account `downloaded` holds: each unused habit in `matches` takes its account habit's
-    /// id and values, the download is applied, and what the account lacks is queued.
+    /// id and values, the download is applied, and what the account lacks, or holds older, is queued.
     func join(
         _ downloaded: [IncomingEntry], matches: [String: Shared.HabitRow], appliedSeq: Int64, anchor: Anchor
     ) throws -> Applied {
@@ -107,9 +112,7 @@ final class LocalRecord {
                 try db.execute(sql: "UPDATE habits SET id = ? WHERE id = ?", arguments: [accountHabit.id, oldId])
                 try HabitRow(accountHabit).put(db)
             }
-            var applied = try merge(db, downloaded)
-            let accountHabitIds = Set(downloaded.flatMap { $0.changeSet.habits.map(\.id) })
-            try queueRecord(db) { !accountHabitIds.contains($0.id) }
+            var applied = try mergeAndQueue(db, downloaded)
             try setPosition(db, appliedSeq, anchor)
             applied.habitsChanged = applied.habitsChanged || !matches.isEmpty
             return applied
@@ -119,10 +122,8 @@ final class LocalRecord {
     /// Meets an account whose log no longer matches this device's place in it: the download is applied
     /// and the whole record queued again, except habits the server holds as new or newer.
     func rejoin(_ downloaded: [IncomingEntry], appliedSeq: Int64, anchor: Anchor) throws -> Applied {
-        let server = Self.latestHabits(downloaded)
-        return try writer.database.write { db in
-            let applied = try merge(db, downloaded)
-            try queueRecord(db) { local in server[local.id].map { $0.updatedAt < local.updatedAt } ?? true }
+        try writer.database.write { db in
+            let applied = try mergeAndQueue(db, downloaded)
             try setPosition(db, appliedSeq, anchor)
             return applied
         }
@@ -162,9 +163,6 @@ final class LocalRecord {
         )
     }
 
-    /// The whole record as change sets within an entry's limit.
-    func recordEntries() throws -> [ChangeSet] { try snapshot().split() }
-
     func sessionCount() throws -> Int {
         try writer.database.read { db in try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM sessions") ?? 0 }
     }
@@ -179,7 +177,9 @@ final class LocalRecord {
 
     /// Applies `entries` by the shared `RecordMerge`: closes before inserts, so a session handed over
     /// makes way for the one that takes its place.
-    private func merge(_ db: Database, _ entries: [IncomingEntry]) throws -> Applied {
+    private func merge(
+        _ db: Database, _ entries: [IncomingEntry], aboutToQueue: Set<String> = []
+    ) throws -> Applied {
         guard !entries.isEmpty else { return Applied() }
         let named = RecordMerge.shared.named(entries: entries)
         var sessions: [String: SessionWithMeta] = [:]
@@ -195,7 +195,7 @@ final class LocalRecord {
             sessions: sessions,
             nudgeKeys: Set(try Nudges.due(db, sinceMs: .min).map(\.key)),
             eventIds: eventIds,
-            pendingHabitIds: try pendingHabitIds(db),
+            pendingHabitIds: try pendingHabitIds(db).union(aboutToQueue),
             deviceId: deviceId,
             retentionCutoffMs: cutoff
         )
@@ -223,9 +223,20 @@ final class LocalRecord {
         })
     }
 
-    private func queueRecord(_ db: Database, _ takesHabit: (Shared.HabitRow) -> Bool) throws {
+    /// Merges the account's whole record and queues this one, less the habits the account holds as new
+    /// or newer. A habit edited later here keeps its edit.
+    private func mergeAndQueue(_ db: Database, _ downloaded: [IncomingEntry]) throws -> Applied {
+        let account = Self.latestHabits(downloaded)
+        let newer = RecordMerge.shared.newerHere(held: try Habits.all(db).map(\.shared), account: account)
+        let applied = try merge(db, downloaded, aboutToQueue: newer)
         let record = try snapshot(db)
-        for part in try record.split(habits: record.habits.filter(takesHabit)) { try writer.queue(db, part) }
+        let habits = record.habits.filter { account[$0.id] == nil || newer.contains($0.id) }
+        for part in try record.split(habits: habits) { try writer.queue(db, part) }
+        return applied
+    }
+
+    private func queue(_ db: Database, _ changes: ChangeSet) throws {
+        for part in try changes.split() { try writer.queue(db, part) }
     }
 
     private func setPosition(_ db: Database, _ appliedSeq: Int64, _ anchor: Anchor) throws {

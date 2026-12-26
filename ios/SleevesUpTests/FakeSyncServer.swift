@@ -59,7 +59,8 @@ final class FakeSyncServer {
         return await intercept(request) ?? answer(request)
     }
 
-    private func answer(_ request: SyncRequest) -> SyncReply {
+    /// The server's own answer; an `intercept` calls it to have a request land and its reply lost.
+    func answer(_ request: SyncRequest) -> SyncReply {
         let url = URLComponents(string: request.url)!
         let query = Dictionary(uniqueKeysWithValues: (url.queryItems ?? []).map { ($0.name, $0.value ?? "") })
         let path = url.path.split(separator: "/").map(String.init)
