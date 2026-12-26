@@ -7,12 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.checkin.app.notify.nudge.NudgeConfig
-import com.checkin.app.notify.nudge.NudgeSchedule
-import com.checkin.app.record.HabitStatus
-import com.checkin.app.record.RecordFormats
 import com.checkin.app.record.RecordSchema
-import com.checkin.app.record.Uuid7
 import java.io.File
 import java.util.UUID
 
@@ -39,7 +34,7 @@ import java.util.UUID
  *   travels in a backup and a device transfer; `device_id` does not.
  *
  * Each version's schema is exported to `android/schemas/` and committed. There is **no
- * `androidTest`**; `RecordDatabaseSqlTest` runs [RecordTables], the triggers and [RecordMigration]
+ * `androidTest`**; `RecordMigrationTest` runs [RecordTables], the triggers and [RecordMigration]
  * against a bundled SQLite on the JVM. Verify a migration on a device too: install the previous
  * build, seed it, install over it.
  *
@@ -114,7 +109,8 @@ abstract class AppDatabase : RoomDatabase() {
         private const val SESSION_UUID_VERSION = 3
 
         private fun recordMigration(from: Int, legacy: RecordMigration.Legacy) = object : Migration(from, VERSION) {
-            override fun migrate(db: SupportSQLiteDatabase) = RecordMigration(legacy).migrate(db.asMigrationSql())
+            override fun migrate(db: SupportSQLiteDatabase) =
+                RecordMigration(legacy, System::currentTimeMillis).migrate(db.asMigrationSql())
         }
 
         /** Every migration, oldest first; together they lead from version 1 to [VERSION]. */
@@ -127,32 +123,11 @@ abstract class AppDatabase : RoomDatabase() {
         private const val V2_CREATE_APP_STATE = "CREATE TABLE IF NOT EXISTS `app_state` (" +
             "`id` INTEGER NOT NULL, `selected_habit_id` INTEGER NOT NULL, PRIMARY KEY(`id`))"
 
-        /**
-         * Gives a record with no habits its seed habit: unnamed (owed a name at first run), active,
-         * at the default reminder time. Idempotent, and run at creation and every open, so every
-         * install starts with one habit. The selection needs no row: with none stored, the first
-         * active habit is shown.
-         */
-        fun seedIfEmpty(sql: MigrationSql, nowMillis: Long) {
-            sql.exec(
-                "INSERT INTO `habits` (`id`, `name`, `status`, `reminder_time`, `snooze_duration`, `created_at`, " +
-                    "`updated_at`) SELECT ?, NULL, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM `habits`)",
-                listOf(
-                    Uuid7.at(nowMillis),
-                    HabitStatus.ACTIVE.key,
-                    RecordFormats.reminderTime(NudgeSchedule.DEFAULT_MINUTE),
-                    RecordFormats.snoozeDuration(NudgeConfig.DEFAULT_SNOOZE_MINUTES),
-                    nowMillis,
-                    nowMillis,
-                ),
-            )
-        }
+        /** [RecordTables.seedIfEmpty], at creation and every open. */
+        fun seedIfEmpty(sql: MigrationSql, nowMillis: Long) = RecordTables.seedIfEmpty(sql, nowMillis)
 
-        /** The open check: another install's sync position goes, and with no position, the outbox. */
-        fun openCheck(sql: MigrationSql, deviceId: String) {
-            sql.exec("DELETE FROM `sync_position` WHERE `device_id` <> ?", listOf(deviceId))
-            sql.exec("DELETE FROM `outbox` WHERE NOT EXISTS (SELECT 1 FROM `sync_position`)")
-        }
+        /** [RecordTables.openCheck], at every open. */
+        fun openCheck(sql: MigrationSql, deviceId: String) = RecordTables.openCheck(sql, deviceId)
 
         /**
          * Before Room first opens the record: `_app` (with its `-wal`, `-shm` and `-journal`) becomes
@@ -230,43 +205,4 @@ fun SupportSQLiteDatabase.asMigrationSql(): MigrationSql = object : MigrationSql
             }
         }
     }
-}
-
-/** The record's tables as Room creates them; [RecordMigration] builds the same. */
-object RecordTables {
-    val CREATE: List<String> = listOf(
-        "CREATE TABLE IF NOT EXISTS `habits` (`id` TEXT NOT NULL, `name` TEXT, `status` TEXT NOT NULL, " +
-            "`reminder_time` TEXT NOT NULL, `snooze_duration` TEXT NOT NULL, `created_at` INTEGER NOT NULL, " +
-            "`updated_at` INTEGER NOT NULL, PRIMARY KEY(`id`))",
-        "CREATE TABLE IF NOT EXISTS `sessions` (`id` TEXT NOT NULL, `habit_id` TEXT NOT NULL, " +
-            "`started_at` INTEGER NOT NULL, " +
-            "`ended_at` INTEGER, `time_zone` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`habit_id`) REFERENCES " +
-            "`habits`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED)",
-        "CREATE INDEX IF NOT EXISTS `index_sessions_habit_id_started_at` ON `sessions` (`habit_id`, `started_at`)",
-        "CREATE INDEX IF NOT EXISTS `index_sessions_ended_at` ON `sessions` (`ended_at`)",
-        "CREATE TABLE IF NOT EXISTS `session_meta` (`session_id` TEXT NOT NULL, `start_source` TEXT, " +
-            "`start_device_id` TEXT, `end_reason` TEXT, `end_source` TEXT, `end_device_id` TEXT, " +
-            "PRIMARY KEY(`session_id`), " +
-            "FOREIGN KEY(`session_id`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION " +
-            "DEFERRABLE INITIALLY DEFERRED)",
-        "CREATE TABLE IF NOT EXISTS `nudges` (`habit_id` TEXT NOT NULL, `day` TEXT NOT NULL, " +
-            "`step` INTEGER NOT NULL, " +
-            "`due_at` INTEGER NOT NULL, PRIMARY KEY(`habit_id`, `day`, `step`), FOREIGN KEY(`habit_id`) REFERENCES " +
-            "`habits`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED)",
-        "CREATE INDEX IF NOT EXISTS `index_nudges_due_at` ON `nudges` (`due_at`)",
-        "CREATE TABLE IF NOT EXISTS `nudge_events` (`id` TEXT NOT NULL, `habit_id` TEXT NOT NULL, " +
-            "`day` TEXT NOT NULL, " +
-            "`step` INTEGER NOT NULL, `kind` TEXT NOT NULL, `device_id` TEXT NOT NULL, `title_key` TEXT, " +
-            "`body_key` TEXT, " +
-            "`occurred_at` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`habit_id`, `day`, `step`) REFERENCES " +
-            "`nudges`(`habit_id`, `day`, " +
-            "`step`) ON UPDATE NO ACTION ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED)",
-        "CREATE INDEX IF NOT EXISTS `index_nudge_events_habit_id_day_step` ON `nudge_events` (`habit_id`, `day`, " +
-            "`step`)",
-        "CREATE INDEX IF NOT EXISTS `index_nudge_events_occurred_at` ON `nudge_events` (`occurred_at`)",
-        "CREATE TABLE IF NOT EXISTS `outbox` (`id` TEXT NOT NULL, `change_set` TEXT NOT NULL, " +
-            "`record_schema_version` INTEGER NOT NULL, PRIMARY KEY(`id`))",
-        "CREATE TABLE IF NOT EXISTS `sync_position` (`device_id` TEXT NOT NULL, `applied_seq` INTEGER NOT NULL, " +
-            "`anchor_seq` INTEGER NOT NULL, `anchor_id` TEXT NOT NULL, PRIMARY KEY(`device_id`))",
-    )
 }
