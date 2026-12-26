@@ -63,7 +63,7 @@ class SyncRulesTest {
     // Splitting
 
     @Test
-    fun `a split keeps groups together, habits first, each within the limit`() {
+    fun `a split keeps groups together with habits first and each within the limit`() {
         val habits = List(3) { habit(id(100 + it), name = "H$it") }
         val sessions = List(200) { session(id(1000 + it), endedAt = T0 + 1) }
         val groups = OutboxSplit.groupNudges(

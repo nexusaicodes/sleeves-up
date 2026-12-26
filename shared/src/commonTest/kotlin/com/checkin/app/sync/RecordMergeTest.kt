@@ -98,7 +98,7 @@ class RecordMergeTest {
     }
 
     @Test
-    fun `merged habits on one minute are separated, the older keeping it`() {
+    fun `merged habits on one minute are separated and the older keeps it`() {
         val older = habit(HABIT_1, createdAt = T0)
         val newer = habit(HABIT_2, name = "Run", createdAt = T0 + 1)
         val plan = RecordMerge.plan(base(listOf(older)), listOf(entry(1, ChangeSet(habits = listOf(newer)))))
@@ -160,7 +160,7 @@ class RecordMergeTest {
     }
 
     @Test
-    fun `then the earlier end, then the lower device, a null one first`() {
+    fun `then the earlier end and then the lower device with a null one first`() {
         val early =
             session(endedAt = T0 + HOUR, endReason = EndReason.DAY_BOUNDARY, endDevice = DEVICE_B, startDevice = id(77))
         val late =
@@ -195,7 +195,7 @@ class RecordMergeTest {
     }
 
     @Test
-    fun `two open sessions hand over, closes written before the insert`() {
+    fun `two open sessions hand over with closes written before the insert`() {
         val mine = session(id(1), startedAt = T0)
         val theirs = session(id(2), habitId = HABIT_2, startedAt = T0 + HOUR, startDevice = DEVICE_B)
         val plan = RecordMerge.plan(base(sessions = listOf(mine)), listOf(entry(1, ChangeSet.of(listOf(theirs)))))
@@ -243,7 +243,7 @@ class RecordMergeTest {
     // Nudges and events
 
     @Test
-    fun `nudges insert once, the first copy winning`() {
+    fun `nudges insert once and the first copy wins`() {
         val first = nudge(dueAt = T0)
         val second = nudge(dueAt = T0 + 5)
         val plan = RecordMerge.plan(
