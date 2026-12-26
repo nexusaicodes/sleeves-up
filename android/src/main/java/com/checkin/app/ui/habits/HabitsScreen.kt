@@ -24,7 +24,6 @@ import com.adevinta.spark.icons.BoxOutline
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.Plus
 import com.checkin.app.R
-import com.checkin.app.data.ArchiveResult
 import com.checkin.app.ui.components.ActionRow
 import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.RowGroup
@@ -49,7 +48,7 @@ fun HabitsScreen(innerPadding: PaddingValues, viewModel: HabitsViewModel, onOpen
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val editLabel = stringResource(R.string.habit_edit)
     // Whose editor sheet is up: an existing habit's row id, or a new habit while adding.
-    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
@@ -57,22 +56,24 @@ fun HabitsScreen(innerPadding: PaddingValues, viewModel: HabitsViewModel, onOpen
         contentPadding = screenContentPadding(innerPadding),
         verticalArrangement = Arrangement.spacedBy(Spacing.L),
     ) {
-        item {
-            // Untitled: the screen's title already says Habits.
-            RowGroup {
-                uiState.active.forEach { entry ->
-                    row {
-                        ActionRow(
-                            label = entry.habit.name ?: stringResource(R.string.habit_unnamed),
-                            icon = AppIcons.ChevronEnd,
-                            contentDescription = null,
-                            value = reminderTimeSummary(entry.reminderMinute),
-                            onClickLabel = editLabel,
-                            onClick = {
-                                adding = false
-                                editingId = entry.habit.id
-                            },
-                        )
+        if (uiState.active.isNotEmpty()) {
+            item {
+                // Untitled: the screen's title already says Habits.
+                RowGroup {
+                    uiState.active.forEach { entry ->
+                        row {
+                            ActionRow(
+                                label = entry.habit.name ?: stringResource(R.string.habit_unnamed),
+                                icon = AppIcons.ChevronEnd,
+                                contentDescription = null,
+                                value = reminderTimeSummary(entry.reminderMinute),
+                                onClickLabel = editLabel,
+                                onClick = {
+                                    adding = false
+                                    editingId = entry.habit.id
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -144,10 +145,11 @@ internal fun HabitEventSnackbars(viewModel: HabitsViewModel, snackbarHostState: 
             val message = when (event) {
                 is HabitsEvent.Archived -> event.name?.let { resources.getString(R.string.habit_archived, it) }
                     ?: resources.getString(R.string.habit_archived_unnamed)
-                is HabitsEvent.ArchiveRefused -> when (event.result) {
-                    ArchiveResult.RUNNING -> resources.getString(R.string.habit_archive_running, event.name ?: unnamed)
-                    else -> resources.getString(R.string.habit_archive_last)
-                }
+                // The one refusal: the habit holds the open session.
+                is HabitsEvent.ArchiveRefused -> resources.getString(
+                    R.string.habit_archive_running,
+                    event.name ?: unnamed,
+                )
                 is HabitsEvent.RestoreRefused -> resources.getString(
                     R.string.habit_restore_duplicate,
                     event.name ?: unnamed,

@@ -20,7 +20,7 @@ final class ReportsStore {
     /// The habit's first session day, or nil while it has none.
     private(set) var trackingStart: Kotlinx_datetimeLocalDate?
     private(set) var today: Kotlinx_datetimeLocalDate
-    private(set) var habitId: Int64
+    private(set) var habitId: String
     /// Whether the last read of the record failed, so the screen says so rather than showing what
     /// the read before it left.
     private(set) var readFailed = false
@@ -33,7 +33,7 @@ final class ReportsStore {
         database: DatabaseQueue,
         now: @escaping () -> Date = Date.init,
         zone: @escaping () -> TimeZone = { TimeZone.current },
-        habitId: Int64 = RecordDatabase.seedHabitId
+        habitId: String = ""
     ) {
         self.database = database
         self.now = now
@@ -51,7 +51,7 @@ final class ReportsStore {
 
     /// Shows `habitId`. A month stepped to under one habit means nothing under the next, so a switch
     /// returns to the month in progress.
-    func show(habitId: Int64) throws {
+    func show(habitId: String) throws {
         guard habitId != self.habitId || readFailed else { return }
         self.habitId = habitId
         scope = ReportScopeKt.currentMonthScope(today: today)
@@ -97,27 +97,19 @@ final class ReportsStore {
     }
 
     private func read() throws {
-        let today = Clock.localDate(now(), in: zone())
-        let (start, window) = try resolveWindow(today: today)
+        let now = self.now()
+        let today = Clock.localDate(now, in: zone())
+        let (start, window) = try resolveWindow(now: now)
 
         var figures: ReportFigures?
         if let window {
-            let firstKey = window.start.description()
-            let lastKey = window.end.description()
             // Both read over the identical range, so the start-time split describes exactly the
             // sessions the rest of the screen counts.
             let (days, starts) = try database.read { [habitId] db in
                 (
-                    try DailyAggregates.fetch(db, habitId: habitId, from: firstKey, through: lastKey),
-                    try Int64.fetchAll(
-                        db,
-                        sql: """
-                            SELECT started_at FROM sessions
-                            WHERE habit_id = ? AND date_key BETWEEN ? AND ? AND stopped_at IS NOT NULL
-                            ORDER BY started_at ASC
-                            """,
-                        arguments: [habitId, firstKey, lastKey]
-                    )
+                    try DailyAggregates.fetch(db, habitId: habitId, from: window.start, through: window.end),
+                    try Sessions.onDays(db, habitId: habitId, from: window.start, through: window.end)
+                        .filter { $0.stoppedAt != nil }.map(\.startedAt)
                 )
             }
             figures = ReportFigures.companion.of(
@@ -143,12 +135,11 @@ final class ReportsStore {
         habitName: String?,
         into folder: URL = FileManager.default.temporaryDirectory.appendingPathComponent("exports")
     ) throws -> Export {
-        let today = Clock.localDate(now(), in: zone())
-        guard case let (_, window?) = try resolveWindow(today: today) else { return .nothing }
+        guard case let (_, window?) = try resolveWindow(now: now()) else { return .nothing }
         let startKey = window.start.description()
         let endKey = window.end.description()
         let days = try database.read { [habitId] db in
-            try DailyAggregates.fetch(db, habitId: habitId, from: startKey, through: endKey)
+            try DailyAggregates.fetch(db, habitId: habitId, from: window.start, through: window.end)
         }
         guard !days.isEmpty else { return .nothing }
 
@@ -168,22 +159,18 @@ final class ReportsStore {
         return .file(file)
     }
 
-    /// The habit's first session day and the window the scope resolves to on `today`: shading ends
-    /// at `ConsistencyStats.countedThrough`, so the window ends at yesterday until today is checked
-    /// out of.
-    private func resolveWindow(today: Kotlinx_datetimeLocalDate) throws
+    /// The habit's first session day and the window the scope resolves to at `now`: shading ends
+    /// at `DailyAggregates.countedThrough`, so the window ends at yesterday until today is checked
+    /// out of, and an archived habit's at its archive.
+    private func resolveWindow(now: Date) throws
         -> (Kotlinx_datetimeLocalDate?, ReportWindow?) {
-        let todayKey = today.description()
-        let (startKey, todayDays) = try database.read { [habitId] db in
+        let (startKey, countedThrough) = try database.read { [habitId] db in
             (
-                try String.fetchOne(db, sql: "SELECT MIN(date_key) FROM sessions WHERE habit_id = ?", arguments: [habitId]),
-                try DailyAggregates.fetch(db, habitId: habitId, from: todayKey, through: todayKey)
+                try Sessions.trackingStart(db, habitId: habitId),
+                try DailyAggregates.countedThrough(db, habitId: habitId, now: now, zone: zone())
             )
         }
         let start = startKey.flatMap(Clock.localDate(key:))
-        let countedThrough = ConsistencyStats.shared.countedThrough(
-            summaries: DailyAggregates.byDateKey(todayDays), today: today
-        )
         return (start, ReportScopeKt.resolve(scope, trackingStart: start, countedThrough: countedThrough))
     }
 }

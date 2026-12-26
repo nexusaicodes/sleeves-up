@@ -96,16 +96,16 @@ class ReportsViewModel(
         MutableStateFlow<ReportScope>(currentMonthScope(timeSource.today().toKotlinLocalDate()))
 
     // The habit the figures last described, so a switch can be told apart from the first emission.
-    private var shownHabitId: Long? = null
+    private var shownHabitId: String? = null
 
-    // The habit on screen, deduped at source, so it emits on a switch and on nothing else. A month
-    // stepped to under one habit means nothing under the next — each habit's record has its own
-    // span — so a switch returns to the month in progress, where the tab opens. Reset here, before
-    // the pipeline rebuilds for the new habit, so the switch is one rebuild rather than two, and
-    // nothing holds the subscription open while the tab is off screen.
-    private val habitId = habits.selectedHabitIdFlow().onEach { id ->
-        if (shownHabitId != null && id != shownHabitId) showCurrentMonth()
-        shownHabitId = id
+    // The habit on screen, deduped at source, so it emits on a switch, an archive or a restore alone. A
+    // month stepped to under one habit means nothing under the next — each habit's record has its own
+    // span — so a switch returns to the month in progress, where the tab opens. Reset here, before the
+    // pipeline rebuilds for the new habit, so the switch is one rebuild rather than two, and nothing
+    // holds the subscription open while the tab is off screen.
+    private val record = habits.shownRecordFlow().onEach { shown ->
+        if (shownHabitId != null && shown.habitId != shownHabitId) showCurrentMonth()
+        shownHabitId = shown.habitId
     }
 
     // One-shot export outcomes — a Channel (not a StateFlow) so a config-change re-collect can't replay
@@ -119,19 +119,24 @@ class ReportsViewModel(
      * The tracking start is a DB read rather than a setting, so a record with no sessions behind it
      * cannot report days the user failed to show up for.
      */
-    private val statsFlow: Flow<ReportsUiState> = combine(day, habitId) { today, habit ->
-        today to habit
+    private val statsFlow: Flow<ReportsUiState> = combine(day, record) { today, shown ->
+        today to shown
     }
-        .flatMapLatest { (today, habit) -> repository.trackingStartFlow(habit).map { Triple(today, habit, it) } }
-        .flatMapLatest { (today, habit, start) ->
+        .flatMapLatest { (today, shown) ->
+            repository.trackingStartFlow(shown.habitId).map { Triple(today, shown, it) }
+        }
+        .flatMapLatest { (today, shown, start) ->
             // Deduplicated so the same window does not re-subscribe both window queries below.
-            combine(scope, repository.countedThroughFlow(habit, today)) { activeScope, countedThrough ->
+            combine(
+                scope,
+                repository.countedThroughFlow(shown.habitId, today, shown.archivedAt),
+            ) { activeScope, countedThrough ->
                 activeScope to activeScope.resolve(start?.toKotlinLocalDate(), countedThrough.toKotlinLocalDate())
             }.distinctUntilChanged().flatMapLatest { (activeScope, window) ->
                 if (window == null) {
                     flowOf(ReportsUiState(loading = false, scope = activeScope, trackingStartDate = start))
                 } else {
-                    windowStats(habit, activeScope, start, window)
+                    windowStats(shown.habitId, activeScope, start, window)
                 }
             }.map { state -> state.copy(hasNextMonth = state.scope.hasMonthAfter(today.toKotlinLocalDate())) }
         }
@@ -155,7 +160,7 @@ class ReportsViewModel(
      * each day's *first* session, so a day worked in three blocks would contribute one start.
      */
     private fun windowStats(
-        habitId: Long,
+        habitId: String,
         activeScope: ReportScope,
         trackingStart: LocalDate?,
         window: ReportWindow,
@@ -250,7 +255,7 @@ class ReportsViewModel(
                 exportChannel.send(ExportResult.Nothing)
                 return@launch
             }
-            val countedThrough = repository.countedThrough(habit.id, today)
+            val countedThrough = repository.countedThrough(habit.id, today, habit.archivedAt)
             // Tracking that began today, or a scope holding no counted day, leaves nothing to write.
             val window =
                 scope.value.resolve(trackingStart.toKotlinLocalDate(), countedThrough.toKotlinLocalDate()) ?: run {

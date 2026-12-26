@@ -74,7 +74,7 @@ class CheckInService : Service() {
     private var reconcileJob: Job? = null
 
     private var startTime: Long = 0
-    private var sessionId: Long = -1
+    private var sessionId: String? = null
 
     /** The running habit's name for the title, or null before the first read or for an unnamed one. */
     private var habitName: String? = null
@@ -108,7 +108,12 @@ class CheckInService : Service() {
         const val EXTRA_SESSION_ID = "SESSION_ID"
         const val EXTRA_START_TIME = "START_TIME"
         const val PREFS_NAME = "checkin_timer_prefs"
-        const val KEY_SESSION_ID = "session_id"
+
+        /** The open session's id (a UUIDv7). A new key: the old one held the integer row id. */
+        const val KEY_SESSION_ID = "timer_session_id"
+
+        /** The integer session row id earlier builds stored; removed on the next write. */
+        const val RETIRED_KEY_SESSION_ID = "session_id"
         const val KEY_START_TIME = "start_time"
         const val KEY_HABIT_NAME = "habit_name"
     }
@@ -129,7 +134,7 @@ class CheckInService : Service() {
     }
 
     private fun handleStart(intent: Intent): Int {
-        sessionId = intent.getLongExtra(EXTRA_SESSION_ID, -1)
+        sessionId = intent.getStringExtra(EXTRA_SESSION_ID)
         // Share the DB row's check-in instant so this notification and the on-screen ticker agree;
         // fall back to now only if the extra is missing.
         startTime = intent.getLongExtra(EXTRA_START_TIME, timeSource.nowMillis())
@@ -164,7 +169,7 @@ class CheckInService : Service() {
         // corrects either way.
         if (startTime == 0L) restoreState()
         if (startTime == 0L) {
-            sessionId = intent.getLongExtra(EXTRA_SESSION_ID, -1)
+            sessionId = intent.getStringExtra(EXTRA_SESSION_ID)
             startTime = intent.getLongExtra(EXTRA_START_TIME, 0L)
         }
         return reconcileAndPost()
@@ -321,7 +326,8 @@ class CheckInService : Service() {
 
     private fun saveState() {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit {
-            putLong(KEY_SESSION_ID, sessionId)
+            putString(KEY_SESSION_ID, sessionId)
+            remove(RETIRED_KEY_SESSION_ID)
             putLong(KEY_START_TIME, startTime)
             putString(KEY_HABIT_NAME, habitName)
         }
@@ -331,11 +337,12 @@ class CheckInService : Service() {
     private fun clearState() {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit {
             remove(KEY_SESSION_ID)
+            remove(RETIRED_KEY_SESSION_ID)
             remove(KEY_START_TIME)
             remove(KEY_HABIT_NAME)
         }
         startTime = 0
-        sessionId = -1
+        sessionId = null
         habitName = null
     }
 
@@ -345,7 +352,7 @@ class CheckInService : Service() {
         val savedStartTime = prefs.getLong(KEY_START_TIME, -1)
         if (savedStartTime == -1L) return
 
-        sessionId = prefs.getLong(KEY_SESSION_ID, -1)
+        sessionId = prefs.getString(KEY_SESSION_ID, null)
         startTime = savedStartTime
         habitName = prefs.getString(KEY_HABIT_NAME, null)
     }

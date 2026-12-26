@@ -12,6 +12,10 @@ import android.content.Intent
  * `MainActivity.handlePresenceIntent` consumes whichever is set and clears it, so an Activity
  * recreation cannot replay a tap the user has already answered. It reads them only from an intent
  * started through [TAP_ENTRY], which no other app can start.
+ *
+ * A nudge tap carries a `checkin://nudge/<uuid>` data URI beside the habit's uuid: `PendingIntent`
+ * equality ignores extras, so the URI is what keeps each habit's tap distinct under the one request
+ * code.
  */
 object LaunchExtras {
 

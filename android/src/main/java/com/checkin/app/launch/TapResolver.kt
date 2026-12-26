@@ -56,7 +56,7 @@ class TapResolver(
      * rather than over the gate. A uuid no habit carries does nothing and records nothing.
      */
     fun nudgeTapped(habitUuid: String) = resolve {
-        val habit = habits.byUuid(habitUuid)
+        val habit = habits.byId(habitUuid)
         val runningHabitId = sessions.getActiveSession()?.habitId
         habit?.let { responses.tapped(it) }
         TapRouting.forHabit(habit, runningHabitId)
@@ -77,7 +77,7 @@ class TapResolver(
      * rather than leaving the picker up. A second pick landing before the first has resolved is
      * ignored, since it would race the first to the gate.
      */
-    fun habitPicked(habitId: Long) {
+    fun habitPicked(habitId: String) {
         if (PresenceCheckSignal.resolvingTaps.value > 0) return
         resolve {
             PresenceCheckSignal.clear()

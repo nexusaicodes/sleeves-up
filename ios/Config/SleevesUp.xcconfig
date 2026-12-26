@@ -1,0 +1,5 @@
+// The app target's build settings that come from outside the repo. Sync.xcconfig, beside this file
+// and git-ignored, names the sync server (docs/build-and-ci.md); write it with
+// `Config/write-sync-config.sh https://…`, as CI does from its secret. Without it the app's first
+// build phase fails. `xcodebuild … SYNC_BASE_URL=https://…` overrides it for one build.
+#include? "Sync.xcconfig"

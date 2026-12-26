@@ -28,14 +28,14 @@ class SessionRulesTest {
 
     @Test
     fun `a check-in with nothing open may write`() {
-        assertEquals(OpenConflict.NONE, SessionRules.conflictFor(openHabitId = null, habitId = 1))
+        assertEquals(OpenConflict.NONE, SessionRules.conflictFor(openHabitId = null, habitId = "1"))
     }
 
     /** One open session across all habits: another habit's blocks the check-in, its own is no error. */
     @Test
     fun `an open session is this habit's or another's`() {
-        assertEquals(OpenConflict.SAME_HABIT, SessionRules.conflictFor(openHabitId = 1, habitId = 1))
-        assertEquals(OpenConflict.OTHER_HABIT, SessionRules.conflictFor(openHabitId = 2, habitId = 1))
+        assertEquals(OpenConflict.SAME_HABIT, SessionRules.conflictFor(openHabitId = "1", habitId = "1"))
+        assertEquals(OpenConflict.OTHER_HABIT, SessionRules.conflictFor(openHabitId = "2", habitId = "1"))
     }
 
     // --- Duration ---

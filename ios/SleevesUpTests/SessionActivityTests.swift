@@ -1,4 +1,3 @@
-import GRDB
 import XCTest
 @testable import SleevesUp
 
@@ -9,11 +8,11 @@ import XCTest
 final class SessionActivityTests: XCTestCase {
 
     private final class FakeHost: LiveActivityHost {
-        var shown: [Int64: (attributes: SessionActivityAttributes, name: String?)] = [:]
+        var shown: [String: (attributes: SessionActivityAttributes, name: String?)] = [:]
         var refuses = false
         var starts = 0
 
-        func running() -> [(sessionId: Int64, habitName: String?)] {
+        func running() -> [(sessionId: String, habitName: String?)] {
             shown.map { ($0.key, $0.value.name) }
         }
 
@@ -24,8 +23,8 @@ final class SessionActivityTests: XCTestCase {
             return true
         }
 
-        func rename(sessionId: Int64, to habitName: String?) { shown[sessionId]?.name = habitName }
-        func end(sessionId: Int64) { shown[sessionId] = nil }
+        func rename(sessionId: String, to habitName: String?) { shown[sessionId]?.name = habitName }
+        func end(sessionId: String) { shown[sessionId] = nil }
     }
 
     // 2026-06-15 09:00 UTC.
@@ -45,22 +44,23 @@ final class SessionActivityTests: XCTestCase {
 
     private var install = "first"
 
-    private func makeStores(database existing: DatabaseQueue? = nil) throws -> (SessionStore, HabitStore) {
-        let database = try existing ?? RecordDatabase.openInMemory(nowMs: 0)
+    private func makeStores(stores existing: RecordStores? = nil) throws -> (SessionStore, HabitStore) {
         let now = { [unowned self] in Clock.date(ms: self.nowMs) }
+        let stores = try existing ?? RecordStores.inMemory(now: now)
         let sessions = SessionStore(
-            database: database, zones: SessionZones(defaults: defaults), now: now,
+            stores: stores, now: now,
             zone: { TimeZone(identifier: "UTC")! },
             activity: SessionActivity(host: host, defaults: defaults, install: install)
         )
-        let habits = HabitStore(database: database, now: now)
+        let habits = HabitStore(stores: stores, now: now)
         try habits.reload()
+        try sessions.show(habitId: try XCTUnwrap(habits.active.first?.id))
         return (sessions, habits)
     }
 
     func testACheckInStartsOneUnderTheHabitsNameEndingAtMidnight() throws {
         let (sessions, habits) = try makeStores()
-        XCTAssertEqual(try habits.rename(RecordDatabase.seedHabitId, to: "Gym"), .saved)
+        assertSaved(try habits.rename(try habits.id(nil), to: "Gym"))
         XCTAssertEqual(try sessions.checkIn(), .opened)
 
         let shown = try XCTUnwrap(host.shown.values.first)
@@ -75,7 +75,7 @@ final class SessionActivityTests: XCTestCase {
         _ = try sessions.checkIn()
         XCTAssertNil(host.shown.values.first?.name)
 
-        XCTAssertEqual(try habits.rename(RecordDatabase.seedHabitId, to: "Gym"), .saved)
+        assertSaved(try habits.rename(try habits.id(nil), to: "Gym"))
         try sessions.refresh()
         XCTAssertEqual(host.shown.values.first?.name, "Gym")
 
@@ -102,13 +102,13 @@ final class SessionActivityTests: XCTestCase {
     }
 
     func testANewInstallStartsItAgainForTheSessionStillOpen() throws {
-        let database = try RecordDatabase.openInMemory(nowMs: 0)
-        let (sessions, _) = try makeStores(database: database)
+        let stores = try RecordStores.inMemory(now: { [unowned self] in Clock.date(ms: self.nowMs) })
+        let (sessions, _) = try makeStores(stores: stores)
         _ = try sessions.checkIn()
         host.shown.removeAll()
 
         install = "second"
-        let (updated, _) = try makeStores(database: database)
+        let (updated, _) = try makeStores(stores: stores)
         try updated.refresh()
         XCTAssertEqual(host.starts, 2)
         XCTAssertEqual(host.shown.count, 1)

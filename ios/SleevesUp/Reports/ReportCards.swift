@@ -217,7 +217,7 @@ private struct Legend: View {
     let values: [Int]
 
     /// The design system's dot.
-    private static let dot: CGFloat = 8
+    private static let dot = Size.dot
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s) {

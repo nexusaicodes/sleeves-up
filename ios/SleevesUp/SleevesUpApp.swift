@@ -13,12 +13,14 @@ struct SleevesUpApp: App {
     @State private var habits: HabitStore?
     @State private var history: HistoryStore?
     @State private var reports: ReportsStore?
-    /// Nil only when the reminder ledger cannot be opened, which costs reminders and nothing else.
+    /// Nil only when the reminder plan cannot be opened, which costs reminders and nothing else.
     @State private var habitReminders: HabitReminders?
-    @State private var reminderSettings = ReminderSettings()
+    @State private var settings: SettingsStore?
     @State private var prompts = SeenPrompts()
     @State private var showWidgetPage = false
     @State private var openFailed = false
+    /// Paid sync; nil only when it could not be opened (`AppSync.open`).
+    @State private var sync: AppSync?
 
     init() {
         AppChrome.install()
@@ -28,34 +30,42 @@ struct SleevesUpApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if let store, let habits, let history, let reports {
+                if let store, let habits, let history, let reports, let settings {
                     Group {
                         let step = firstRunStep(habits)
                         if step == .welcome {
                             WelcomeView { exit in
                                 prompts.endWelcome(asksNotifications: FirstRun.shared.asksNotificationsAfter(exit: exit))
                             }
+                        } else if step == .joinAccount, let sync {
+                            JoinAccountView(model: sync.model)
                         } else if step == .nameHabit, let unnamed = habits.needingName {
-                            NameHabitView(habits: habits, habit: unnamed, settings: reminderSettings)
+                            NameHabitView(
+                                habits: habits, habit: unnamed,
+                                onSignIn: sync.flatMap { sync in
+                                    habits.needingNameIsFresh ? { Task { await sync.model.startJoin() } } : nil
+                                }
+                            )
                         } else {
                             TabView(selection: $tab) {
                                 CheckInView(
                                     store: store, habits: habits, taps: delegate.taps,
-                                    onCelebrationEnded: { Task { await offerWidgetPage(store, habits) } }
+                                    onCelebrationEnded: { Task { await offerWidgetPage(store, habits) } },
+                                    sync: sync?.sessions ?? NoSync()
                                 )
-                                    .environment(reminderSettings)
+                                    .environment(settings)
                                     .tabItem { tabLabel("Check In", "clock") }
                                     .tag(Tab.checkIn)
                                 HistoryView(history: history, habits: habits)
-                                    .environment(reminderSettings)
+                                    .environment(settings)
                                     .tabItem { tabLabel("History", "calendar") }
                                     .tag(Tab.history)
                                 ReportsView(reports: reports, habits: habits)
-                                    .environment(reminderSettings)
+                                    .environment(settings)
                                     .tabItem { tabLabel("Reports", "chart.bar") }
                                     .tag(Tab.reports)
-                                SettingsView(habits: habits)
-                                    .environment(reminderSettings)
+                                SettingsView(habits: habits, sync: sync)
+                                    .environment(settings)
                                     .tabItem { tabLabel("Settings", "gearshape") }
                                     .tag(Tab.settings)
                             }
@@ -75,14 +85,16 @@ struct SleevesUpApp: App {
                             .sheet(isPresented: $showWidgetPage, onDismiss: prompts.markWidgetPageSeen) {
                                 WidgetPageView { showWidgetPage = false }
                             }
-                            // Whatever the plan reads: the open session, today's sessions, the habits.
-                            .onChange(of: PlanInputs(store, habits, reminderSettings)) { replanReminders() }
-                            // The widget reads the habits' names and the open session.
-                            .onChange(of: WidgetInputs(store, habits), initial: true) { WidgetRedraw.ask() }
                             // A rename of the running habit reaches its Live Activity.
                             .onChange(of: habits.active.map(\.name)) { try? store.refresh() }
                         }
                     }
+                    // On the group rather than the tab view, so a habit named on the naming page still
+                    // replans and redraws while no tab is drawn.
+                    // Whatever the plan reads: the open session, today's sessions, the habits.
+                    .onChange(of: PlanInputs(store, habits, settings)) { replanReminders() }
+                    // The widget reads the habits' names and the open session.
+                    .onChange(of: WidgetInputs(store, habits), initial: true) { WidgetRedraw.ask() }
                     .task(id: store.openSession?.id) { await closeAtBoundary(store, habits, history, reports) }
                     .task { await followMidnight(store, habits, history, reports) }
                     .onChange(of: habits.selected?.id) { _, id in
@@ -91,6 +103,11 @@ struct SleevesUpApp: App {
                             try? history.show(habitId: id)
                             try? reports.show(habitId: id)
                         }
+                    }
+                    // An archive or a restore of the habit shown moves where its counting ends.
+                    .onChange(of: habits.selected?.archivedAt) {
+                        try? history.reload()
+                        try? reports.reload()
                     }
                 } else if openFailed {
                     Text("Sleeves Up couldn't open its record.").padding(Spacing.l)
@@ -104,6 +121,10 @@ struct SleevesUpApp: App {
             .onReceive(NotificationCenter.default.publisher(for: UIContentSizeCategory.didChangeNotification)) { _ in
                 AppChrome.refreshLiveBars()
             }
+            .onAppear { KeyboardDismiss.installOnWindows() }
+            .onReceive(NotificationCenter.default.publisher(for: UIWindow.didBecomeKeyNotification)) { note in
+                if let window = note.object as? UIWindow { KeyboardDismiss.install(on: window) }
+            }
             .task { open() }
             .onOpenURL { url in
                 // Any app can open the scheme; only this install's widget and Live Activity sign it.
@@ -116,6 +137,7 @@ struct SleevesUpApp: App {
             if phase == .active { delegate.taps.expireIfStale(nowMs: Clock.nowMs(Date())) }
             if phase == .active, let store, let habits, let history, let reports {
                 try? refresh(store, habits, history, reports)
+                sync?.cameToFront()
                 Task { await offerWidgetPage(store, habits) }
             }
             if phase == .background { BackgroundRefresh.schedule() }
@@ -126,13 +148,15 @@ struct SleevesUpApp: App {
         case checkIn, history, reports, settings
     }
 
-    /// Which first-run step is owed, by the shared `FirstRun`: the tour, the naming step, then the
-    /// launch-time notification ask over the app.
+    /// Which first-run step is owed, by the shared `FirstRun`: the tour, an account join begun from
+    /// the naming step, the naming step for a habit with no name, then the launch-time notification
+    /// ask over the app.
     private func firstRunStep(_ habits: HabitStore) -> FirstRun.Step {
         FirstRun.shared.step(
             seenWelcome: prompts.welcomeSeen,
-            habitNeedsName: KotlinBoolean(bool: habits.needingName != nil),
-            askedNotifications: prompts.notificationsAsked
+            habitOwed: KotlinBoolean(bool: habits.needingName != nil),
+            askedNotifications: prompts.notificationsAsked,
+            joiningAccount: KotlinBoolean(bool: sync?.model.joining ?? false)
         )
     }
 
@@ -163,15 +187,17 @@ struct SleevesUpApp: App {
     private func open() {
         guard store == nil else { return }
         do {
-            let database = try RecordDatabase.sharedOnDisk()
-            let openedHabits = HabitStore(database: database)
-            let openedStore = SessionStore(database: database, reminders: SessionReminders(), activity: SessionActivity())
-            let openedHistory = HistoryStore(database: database)
-            let openedReports = ReportsStore(database: database)
-            habitReminders = (try? NudgeLedger.sharedOnDisk()).map {
-                HabitReminders(record: database, ledger: $0, settings: reminderSettings)
-            }
+            let stores = try RecordStores.sharedOnDisk()
+            let openedHabits = HabitStore(stores: stores)
+            let openedStore = SessionStore(stores: stores, reminders: SessionReminders(), activity: SessionActivity())
+            let openedHistory = HistoryStore(database: stores.database)
+            let openedReports = ReportsStore(database: stores.database)
+            habitReminders = (try? ReminderPlan.sharedOnDisk()).map { HabitReminders(stores: stores, plan: $0) }
             try refresh(openedStore, openedHabits, openedHistory, openedReports)
+            sync = AppSync.sharedOnDisk()
+            sync?.onApplied = { try? refresh(openedStore, openedHabits, openedHistory, openedReports) }
+            sync?.cameToFront()
+            settings = stores.settings
             habits = openedHabits
             store = openedStore
             history = openedHistory
@@ -213,7 +239,7 @@ struct SleevesUpApp: App {
 
     /// What the widget's face reads, so any change to it redraws the widget.
     private struct WidgetInputs: Equatable {
-        let openSessionId: Int64?
+        let openSessionId: String?
         let habits: [String]
 
         @MainActor
@@ -225,16 +251,16 @@ struct SleevesUpApp: App {
 
     /// What the reminder plan depends on, so any change to it replans.
     private struct PlanInputs: Equatable {
-        let openSessionId: Int64?
+        let openSessionId: String?
         let todaySessions: Int
         let habits: [String]
         let settingsRevision: Int
 
         @MainActor
-        init(_ store: SessionStore, _ habits: HabitStore, _ settings: ReminderSettings) {
+        init(_ store: SessionStore, _ habits: HabitStore, _ settings: SettingsStore) {
             openSessionId = store.openSession?.id
             todaySessions = store.todaySessions.count
-            self.habits = habits.active.map { "\($0.uuid):\($0.name ?? "")" }
+            self.habits = habits.active.map { "\($0.id):\($0.name ?? ""):\($0.reminderMinute):\($0.snoozeMinutes)" }
             settingsRevision = settings.revision
         }
     }
@@ -245,7 +271,7 @@ struct SleevesUpApp: App {
         _ store: SessionStore, _ habits: HabitStore, _ history: HistoryStore, _ reports: ReportsStore
     ) async {
         guard let open = store.openSession else { return }
-        let waitMs = store.dayBoundary(of: open) - Clock.nowMs(Date())
+        let waitMs = open.dayBoundary - Clock.nowMs(Date())
         if waitMs > 0 {
             try? await Task.sleep(for: .milliseconds(waitMs))
         }

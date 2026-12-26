@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// The feedback email: a draft the user reads before sending, never a request the app makes. The
 /// subject and footer stay English, as on Android, since they are read by the developer.
@@ -21,6 +22,14 @@ enum Feedback {
                 + "Device: \(model)\n"
                 + "iOS: \(system)\n"
         )
+    }
+
+    /// The `mailto:` link for this build on this device, as every Send feedback opens it.
+    @MainActor static func thisDeviceLink() -> URL? {
+        link(draft(
+            version: AppBuild.version, build: AppBuild.build,
+            model: AppBuild.model, system: UIDevice.current.systemVersion
+        ))
     }
 
     /// The `mailto:` link opening the draft in a mail app.

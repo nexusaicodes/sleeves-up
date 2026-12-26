@@ -4,8 +4,8 @@ import XCTest
 
 /// The tour's shape, as Android's `WelcomePagesTest` holds it: the clip then the typed page when it
 /// plays, the typed page alone when it stands still, three lines in a fixed element order, the clip
-/// bundled, and each line counted in graphemes; and the typed page's clock, which counts only while it
-/// runs.
+/// bundled, each line counted in graphemes, and the stage timed by the app's own motion tokens; and
+/// the typed page's clock, which counts only while it runs.
 @MainActor
 final class WelcomeTourTests: XCTestCase {
 
@@ -27,9 +27,20 @@ final class WelcomeTourTests: XCTestCase {
 
     func testALineIsTimedByItsGraphemes() {
         // An accented letter written as a letter and a combining mark is one grapheme, typed as one.
-        let line = TypedLine(text: "Cafe\u{301}", element: .week)
-        let timeline = WelcomeTour.timeline([line])
+        let lines = [
+            TypedLine(text: "Cafe\u{301}", element: .week),
+            TypedLine(text: "b", element: .reminder),
+            TypedLine(text: "c", element: .presence),
+        ]
+        let timeline = WelcomeTour.stage(lines).timeline
         XCTAssertEqual(timeline.typingMs(line: 0), 4 * TypingTimeline.companion.LETTER_MS)
+    }
+
+    /// The shared stage restates three of the app's motion tokens; each must stay equal to its token.
+    func testTheStageTimesItselfByTheAppsOwnTokens() {
+        XCTAssertEqual(Double(GlimpseStage.companion.QUICK_MS), MotionCurve.quickMs)
+        XCTAssertEqual(Double(GlimpseStage.companion.CROSSFADE_MS), MotionCurve.crossfadeMs)
+        XCTAssertEqual(Double(GlimpseStage.companion.BREATH_MS), Viewfinder.breath * 1000, accuracy: 0.001)
     }
 
     private let start = Date(timeIntervalSinceReferenceDate: 1_000)

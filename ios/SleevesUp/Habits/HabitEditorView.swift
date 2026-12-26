@@ -47,6 +47,8 @@ struct HabitNameField: View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             field
                 .textInputAutocapitalization(.sentences)
+                // Return only puts the keyboard away: the screen's own button saves.
+                .submitLabel(.done)
                 // A fixed name for VoiceOver: the placeholder cycles through the habit examples.
                 .accessibilityLabel(titled ? Text("Habit name") : Text("Name"))
                 .focused($focused)
@@ -57,10 +59,13 @@ struct HabitNameField: View {
             if titled {
                 // Laid out with or without a problem, so the line's space is held and nothing
                 // beneath the field moves as a problem comes and goes.
+                // Centred under the centred title, as on Android.
                 Text(heldProblem.map(HabitText.problem) ?? " ")
                     .font(AppFont.bodySmall)
                     .foregroundStyle(Palette.vermilion)
+                    .multilineTextAlignment(.center)
                     .padding(.horizontal, Spacing.l)
+                    .frame(maxWidth: .infinity)
                     .opacity(shownProblem == nil ? 0 : 1)
                     .animation(problemFade, value: shownProblem)
                     .accessibilityHidden(shownProblem == nil)
@@ -133,7 +138,7 @@ struct HabitNameField: View {
 struct HabitEditorView: View {
 
     /// The editor's Archive button. `refusal` is the shared rule: non-nil while the habit holds
-    /// the open session or is the last active one, when a tap archives nothing and shows it instead.
+    /// the open session, when a tap archives nothing and shows it instead.
     struct Archive {
         let refusal: () -> String?
         let perform: () -> Void
@@ -143,8 +148,10 @@ struct HabitEditorView: View {
     let problemFor: (String) -> NameProblem?
     /// Under the time when another active habit already holds that minute; nil when it is free.
     let minuteProblem: (Int) -> String?
-    let onSave: (String) -> HabitStore.Edit?
-    let onSaved: (_ reminderOn: Bool, _ reminderMinute: Int, _ snoozeMinutes: Int) -> Void
+    /// Writes the habit with the name, minute and snooze length given; nil when the write failed.
+    let onSave: (_ name: String, _ reminderMinute: Int, _ snoozeMinutes: Int) -> HabitStore.Edit?
+    /// Hears the habit saved and whether its reminders are on.
+    let onSaved: (HabitRow, _ reminderOn: Bool) -> Void
     /// Nil for a new habit.
     let archive: Archive?
 
@@ -167,8 +174,8 @@ struct HabitEditorView: View {
         snoozeMinutes: Int = Int(NudgeConfig.shared.DEFAULT_SNOOZE_MINUTES),
         problemFor: @escaping (String) -> NameProblem?,
         minuteProblem: @escaping (Int) -> String?,
-        onSave: @escaping (String) -> HabitStore.Edit?,
-        onSaved: @escaping (_ reminderOn: Bool, _ reminderMinute: Int, _ snoozeMinutes: Int) -> Void,
+        onSave: @escaping (_ name: String, _ reminderMinute: Int, _ snoozeMinutes: Int) -> HabitStore.Edit?,
+        onSaved: @escaping (HabitRow, _ reminderOn: Bool) -> Void,
         archive: Archive? = nil
     ) {
         self.title = title
@@ -193,7 +200,6 @@ struct HabitEditorView: View {
                             placeholder: example.name, problemFor: problemFor
                         )
                     }
-                    .onSubmit(save)
                     if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
                 } header: {
                     // A group's label: Body in ink-muted above the tiles, as Android's `RowGroup`.
@@ -269,13 +275,13 @@ struct HabitEditorView: View {
     private func save() {
         saveAttempted = true
         guard refused == nil, problemFor(name) == nil, minuteProblem(reminderMinute) == nil else { return }
-        switch onSave(name) {
-        case .saved:
-            onSaved(reminderOn, reminderMinute, snoozeMinutes)
+        switch onSave(name, reminderMinute, snoozeMinutes) {
+        case let .saved(habit, _):
+            onSaved(habit, reminderOn)
             dismiss()
         case .rejected(let problem): refused = problem
-        case .missing: failure = HabitText.saveFailed
-        case nil: failure = HabitText.saveFailed
+        case let .timeTaken(holder): failure = ReminderText.taken(by: holder)
+        case .missing, nil: failure = HabitText.saveFailed
         }
     }
 }

@@ -19,7 +19,7 @@ final class NotificationTaps {
         case widget
         /// A habit's reminder: that habit shown, then the presence gate for a check-in to it, as the
         /// shared `TapRouting.forHabit` decides.
-        case checkIn(habitUuid: String)
+        case checkIn(habitId: String)
         /// iOS Settings' link to the app's notification settings: the Habits screen, where each
         /// habit's reminders are switched and timed (iOS rule 1).
         case reminderSettings

@@ -27,15 +27,21 @@ data class ReminderSlot(val habitUuid: String, val minute: Int)
  * A reminder time is a **minute of the day** (0–1439, local), so 10:15 is 615. Every function takes
  * the habit's chosen minute as a parameter rather than reading it, so this stays pure, like
  * [com.checkin.app.session.SessionSchedule]: `kotlinx-datetime` only, no clock, no `Context`, and the
- * zone threaded through explicitly. The stored value lives in each app's `ReminderSettings`, which
- * clamps it on read and write — something only a value outside the day ever meets — so the band
- * functions take the minute as already valid. The same-minute functions ([clashFor], [freeMinute],
+ * zone threaded through explicitly. The stored value is the habit row's `reminder_time`, which a
+ * record trigger holds to a real `HH:MM`, so the band functions take the minute as already valid. The same-minute functions ([clashFor], [freeMinute],
  * [clashMoves]) clamp what they compare themselves, since their slots are other habits' stored minutes.
  *
  * Any minute of the day may be chosen, and a band runs from it to midnight however short that leaves
  * it: a late minute's ladder may ring only once, and on Android, where a first ring can land up to an
  * hour after its trigger, a band shorter than that may close before it rings at all. The habit's own
  * time comes first; a reminder that rings once, or not that day, is the accepted cost.
+ *
+ * **The minute is kept, never rounded**: per AOSP's `AlarmManagerService.maxTriggerTime` a one-off
+ * inexact alarm lands within an hour after its trigger, never early; the standby quotas bound the
+ * re-rings. Copy says "around" the time, and no notification names it.
+ *
+ * **Do not unify this with `SessionRhythm`'s start buckets**: one describes when a session began,
+ * the other decides when to send.
  */
 object NudgeSchedule {
 

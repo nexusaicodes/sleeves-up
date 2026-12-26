@@ -14,23 +14,28 @@ data class VoiceKeys(val titles: List<NudgeVariant>, val bodies: List<NudgeVaria
 
 /** One habit as [NudgePlan.planLadders] reads it. */
 data class LadderHabit(
-    val habitId: Long,
-    /** The permanent identity, which seeds the wording's tie-break as on Android. */
-    val uuid: String,
+    /** The habit's id, which also seeds the wording's tie-break as on Android. */
+    val habitId: String,
     /** Today's facts. Their `nowMillis` is ignored: the plan reads every habit at its own now. */
     val today: NudgeFacts,
     /** The last day before today holding a session of this habit, open ones included; null for none. */
     val lastSessionDayBeforeToday: LocalDate?,
+    /** The step the next ring of today takes (`NudgeRecord.nextStep`): 0 when none has rung. */
+    val nextStepToday: Int,
     /** The keys today's first shown ring carried, which today's later rings repeat; null when none rang. */
     val todaysWording: RingWording?,
     /** Every wording key shown for this habit within `NudgeVoice.HISTORY_MS`, and when last shown. */
     val shownWording: Map<String, Long>,
 )
 
-/** One ring of a ladder to schedule: the habit, the instant, which ring of its day, and the wording. */
+/**
+ * One ring of a ladder to schedule: the habit, the instant, which ring of its day, and the wording.
+ * [habitId], [date] and [step] are the key its `nudges` row takes once it has rung.
+ */
 data class PlannedRing(
-    val habitId: Long,
+    val habitId: String,
     val date: LocalDate,
+    val step: Int,
     val fireAtMs: Long,
     val ring: NudgeDay.Ring,
     val voice: Voice,
@@ -98,7 +103,7 @@ object NudgePlan {
      *
      * Each habit's first rings are fixed: today's if today's ladder has not rung yet, and the band
      * opening of each later day within [daysAhead]. What the budget has left goes to today's
-     * re-rings, one per live ladder per round, in habit-id order, the last partial round
+     * re-rings, one per live ladder per round, in the order [habits] are given, the last partial round
      * soonest-next-ring first; so a ladder that runs out early (a long snooze, a late minute) leaves
      * its share to the others. What is still left goes the same way to tomorrow's re-rings, whose
      * first rings are fixed whenever [daysAhead] reaches two, so tomorrow keeps a ladder even when no
@@ -112,18 +117,20 @@ object NudgePlan {
      * day's first planned ring. Every future day is planned as if no session happens before it, so a
      * later day's voice turns returning as the empty days add up.
      *
+     * @param habits in the order every device shares (`created_at`, then `id`).
      * @param copy each voice's pools of wording keys.
      */
     fun planLadders(habits: List<LadderHabit>, nowMs: Long, zone: TimeZone, copy: (Voice) -> VoiceKeys): RingPlan {
         if (habits.isEmpty()) return RingPlan(emptyList(), null)
         val today = Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(zone).date
         val days = daysAhead(habits.size)
-        val ladders = habits.sortedBy { it.habitId }.map { ladderFor(it, today, nowMs, zone, days) }
+        val ladders = habits.map { ladderFor(it, today, nowMs, zone, days) }
         val fixed = ladders.flatMap { it.firstRings }
         val todays = shareReRings(ladders.map { it.todaysReRings }, BUDGET - fixed.size)
         val tomorrows = shareReRings(ladders.map { it.tomorrowsReRings }, BUDGET - fixed.size - todays.size)
+        val order = habits.withIndex().associate { (index, habit) -> habit.habitId to index }
         val chosen = (fixed + todays + tomorrows)
-            .sortedWith(compareBy<Slot>({ it.fireAtMs }, { it.habit.habitId }))
+            .sortedWith(compareBy<Slot>({ it.fireAtMs }, { order.getValue(it.habit.habitId) }))
             .take(BUDGET)
         val planned = chosen.toSet()
         val tomorrow = today.plus(1, DateTimeUnit.DAY)
@@ -233,11 +240,21 @@ object NudgePlan {
                 val voice = NudgeVoice.voiceFor(lastSession, date)
                 val pools = copy(voice)
                 val todays = habit.todaysWording.takeIf { date == today && first.ring == NudgeDay.Ring.AGAIN }
-                val (title, body) = NudgeVoice.word(habit.uuid, date, pools.titles, pools.bodies, history, todays)
+                val (title, body) = NudgeVoice.word(habit.habitId, date, pools.titles, pools.bodies, history, todays)
                 history[title.key] = first.fireAtMs
                 history[body.key] = first.fireAtMs
-                daySlots.forEach {
-                    worded[it] = PlannedRing(habit.habitId, date, it.fireAtMs, it.ring, voice, title.key, body.key)
+                val firstStep = if (date == today) habit.nextStepToday else 0
+                daySlots.sortedBy { it.fireAtMs }.forEachIndexed { index, slot ->
+                    worded[slot] = PlannedRing(
+                        habitId = habit.habitId,
+                        date = date,
+                        step = firstStep + index,
+                        fireAtMs = slot.fireAtMs,
+                        ring = slot.ring,
+                        voice = voice,
+                        titleKey = title.key,
+                        bodyKey = body.key,
+                    )
                 }
             }
         }

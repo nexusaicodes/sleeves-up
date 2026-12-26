@@ -115,16 +115,14 @@ enum ReminderText {
     /// the record, so a plural rather than `SessionText`.
     static func snoozeChoice(_ minutes: Int) -> String { String(app: "\(minutes) minutes") }
 
-    /// Under the time when another habit in `active` other than `habitUuid` already holds `minute`
+    /// Under the time when an active habit of `habits` other than `habitId` already holds `minute`
     /// (reminders-off habits included), naming the holder when it has a name; nil when it is free.
-    static func taken(
-        minute: Int, active: [HabitRow], excluding habitUuid: String?, settings: ReminderSettings
-    ) -> String? {
-        settings.clash(minute: minute, among: active.map(\.uuid), excluding: habitUuid).map { holder in
-            if let name = active.first(where: { $0.uuid == holder })?.name {
-                return String(app: "\(name) already has this time")
-            }
-            return String(app: "Another habit already has this time")
-        }
+    @MainActor
+    static func taken(minute: Int, habits: HabitStore, excluding habitId: String?) -> String? {
+        habits.holder(of: minute, excluding: habitId).map(taken(by:))
+    }
+
+    static func taken(by holder: HabitRow) -> String {
+        holder.name.map { String(app: "\($0) already has this time") } ?? String(app: "Another habit already has this time")
     }
 }

@@ -26,6 +26,11 @@ import kotlinx.coroutines.sync.withLock
  * Never throws except to cancel: its callers launch on the application scope, which has no exception
  * handler. A failed read is retried by the collector with backoff ([syncRetryDelayMs]); a failed draw
  * leaves the face already shown.
+ *
+ * Android broadcasts no change to the animation setting, so one made while the process is dead
+ * shows at the next process start, and a stale face costs nothing since the tap is routed from the
+ * rows. A periodic `updatePeriodMillis` would close that gap by waking the device every 30 minutes
+ * for a cosmetic state; don't add one.
  */
 class WidgetSync(
     private val widgets: HomeWidgets,

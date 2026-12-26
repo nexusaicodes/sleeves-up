@@ -50,16 +50,20 @@ import com.checkin.app.util.TimeFormat
  * Shared by the Check-In screen's today list and the History tab's selected day, which are the same
  * ledger over different days — a second copy is how the two would come to render a session
  * differently depending on which tab you were looking at it from.
+ *
+ * **No third column**: a time-of-day word restates the start time, an ordinal restates the row
+ * order and count, and a length label grades the session.
  */
 @Composable
 internal fun SessionIntervalRow(session: CheckInSession) {
     val patterns = LocalTimePatterns.current
-    val running = session.stoppedAt == null
+    val stoppedAt = session.stoppedAt
+    val running = stoppedAt == null
     val color = if (running) SparkTheme.colors.main else SparkTheme.colors.onSurface
-    val end = if (running) {
+    val end = if (stoppedAt == null) {
         stringResource(R.string.session_in_progress)
     } else {
-        TimeFormat.clock(session.stoppedAt, patterns)
+        TimeFormat.clock(stoppedAt, patterns)
     }
     val range = stringResource(R.string.session_range, TimeFormat.clock(session.startedAt, patterns), end)
     // Spoken form of the row. An open one needs no join: the pulse carries no text, and `range`

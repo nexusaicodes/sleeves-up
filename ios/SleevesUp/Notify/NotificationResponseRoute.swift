@@ -6,8 +6,8 @@ enum NotificationResponseRoute: Equatable {
 
     /// What a response to a habit's ring does.
     enum Kind: Equatable {
-        /// A tap or Check In: the presence gate for the habit. It counts as a snooze, so no ring
-        /// lands over the gate.
+        /// A tap or Check In: the presence gate for the habit. The ladder reads it as a
+        /// snooze, so no ring lands over the gate.
         case open
         /// Snooze.
         case snooze
@@ -17,33 +17,29 @@ enum NotificationResponseRoute: Equatable {
 
     /// The session reminder or its Check Out action.
     case checkOut
-    /// A habit's ring, for the day `dateKey` names (nil on a ring planned before the ladder).
-    case habit(uuid: String, dateKey: String?, Kind)
+    /// A habit's ring, named by the record's key for it.
+    case habit(id: String, day: String, step: Int, Kind)
 
-    /// The response's meaning, or nil when it asks for nothing: the session reminder's Dismiss, or
-    /// a dismissal (no category asks for one, and a Clear is a ring left alone). A Snooze or Skip today on a ring carrying no
-    /// day records nothing: it cannot say which day it was for, so recording it
-    /// could move or end today's ladder. Its tap or Check In still opens the gate.
-    static func route(category: String, action: String, habitUuid: String?, dateKey: String?) -> NotificationResponseRoute? {
+    /// The response's meaning, or nil when it asks for nothing: the session reminder's Dismiss, a
+    /// dismissal (no category asks for one, and a Clear is a ring left alone), or a ring that does not
+    /// say which it was.
+    static func route(category: String, action: String, habitId: String?, day: String?, step: Int?) -> NotificationResponseRoute? {
         switch category {
         case NotificationKinds.sessionReminder
             where action == NotificationKinds.checkOutAction || action == UNNotificationDefaultActionIdentifier:
             return .checkOut
         case NotificationKinds.habitReminder:
-            guard let habitUuid else { return nil }
-            let kind: Kind
+            guard let habitId, let day, let step else { return nil }
             switch action {
             case UNNotificationDefaultActionIdentifier, NotificationKinds.checkInAction:
-                return .habit(uuid: habitUuid, dateKey: dateKey, .open)
+                return .habit(id: habitId, day: day, step: step, .open)
             case NotificationKinds.snoozeAction:
-                kind = .snooze
+                return .habit(id: habitId, day: day, step: step, .snooze)
             case NotificationKinds.skipTodayAction:
-                kind = .skip
+                return .habit(id: habitId, day: day, step: step, .skip)
             default:
                 return nil
             }
-            guard let dateKey else { return nil }
-            return .habit(uuid: habitUuid, dateKey: dateKey, kind)
         default:
             return nil
         }

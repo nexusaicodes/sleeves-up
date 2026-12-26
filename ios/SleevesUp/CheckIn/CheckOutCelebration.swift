@@ -65,6 +65,7 @@ struct CheckOutCelebrationView: View {
                 Text("Tap to close")
                     .font(AppFont.bodySmallEmphasis)
                     .foregroundStyle(Palette.inkMuted)
+                    .multilineTextAlignment(.center)
                     .padding(.bottom, Spacing.dismissHintBottom)
             }
         }

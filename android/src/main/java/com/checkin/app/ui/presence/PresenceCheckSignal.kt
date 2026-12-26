@@ -11,6 +11,10 @@ import kotlinx.coroutines.flow.asStateFlow
  * [MainActivity][com.checkin.app.MainActivity] flips this to the matching [Reason] on the resulting
  * intent, and the root composable shows the auth gate regardless of the active tab — or, for a
  * check-in whose habit is still the user's to choose, the habit picker ahead of it.
+ *
+ * **Expiry is checked on start, never on stop** (`MainActivity.onStart`), because leaving for
+ * system settings and back is the gate's legitimate path. Without it a nudge abandoned at 09:00
+ * reopens that evening and writes a check-in on the wrong day onto a row nothing can edit.
  */
 object PresenceCheckSignal {
     /**
@@ -48,7 +52,7 @@ object PresenceCheckSignal {
      * so the reason and its habit can never be read from two different moments. Check-out needs no
      * habit: it closes the one open session, whichever habit holds it.
      */
-    data class Request(val reason: Reason, val habitId: Long? = null) {
+    data class Request(val reason: Reason, val habitId: String? = null) {
         /**
          * A check-in whose habit is not chosen yet: the root draws the picker rather than the gate.
          * The same request rather than a second flag beside it, so the stage and the reason cannot be
@@ -88,7 +92,7 @@ object PresenceCheckSignal {
 
     /** Raises the gate, stamping when it was asked for so [expireIfStale] can retire it. */
     @Synchronized
-    fun raise(reason: Reason, nowMillis: Long, habitId: Long? = null) {
+    fun raise(reason: Reason, nowMillis: Long, habitId: String? = null) {
         raisedAtMillis = nowMillis
         mutableRequest.value = Request(reason, habitId)
     }

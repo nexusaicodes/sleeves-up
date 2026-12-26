@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Paid sync only: the sync server, once the user finishes setup (SyncRunner). -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!--
@@ -225,6 +227,18 @@
             tools:ignore="MissingClass"
             tools:node="remove" />
 
+
+        <!-- Play Billing brings Google's datatransport, whose CCT backend uploads the library's own
+             logs to Google. Its declaration is removed so no backend is found and nothing is sent;
+             the transport's scheduler stays declared (scheduling a job for an undeclared service
+             would crash), with nothing to upload. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="merge">
+            <meta-data
+                android:name="backend:com.google.android.datatransport.cct.CctBackendFactory"
+                tools:node="remove" />
+        </service>
     </application>
 
 </manifest>

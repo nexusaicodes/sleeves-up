@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * Guards the shape of a hand-maintained list. These tests cannot see the Gradle graph, so they
@@ -32,31 +33,46 @@ class OpenSourceLibrariesTest {
 
     /**
      * Presence detection runs on the camera HAL, which is the platform rather than a dependency, so
-     * no ML stack is on the classpath. Re-adding one would bring its proprietary terms and, with
-     * datatransport, a network path.
+     * no ML stack is on the classpath. Re-adding one would bring its proprietary terms.
      */
     @Test
-    fun `no ml or telemetry stack is on the list`() {
-        listOf(
-            "com.google.mlkit",
-            "com.google.android.odml",
-            "com.google.android.datatransport",
-            "com.google.firebase",
-        ).forEach { group ->
+    fun `no ml stack is on the list`() {
+        listOf("com.google.mlkit", "com.google.android.odml").forEach { group ->
             assertFalse(group, OPEN_SOURCE_LIBRARIES.any { it.coordinates.startsWith(group) })
         }
     }
 
     /**
-     * The in-app update stack is the only proprietary code shipped, and it needs exactly two Play
-     * services artifacts. `verifyLicenseCoverage` matches by group, so it would let a third gms
-     * artifact through under this entry; this pins the entry to the two it names.
+     * Play Billing brings Google's datatransport, whose CCT backend uploads the library's logs. It
+     * ships only with that backend's declaration removed from the merged manifest, so the transport
+     * finds nowhere to send anything.
      */
     @Test
-    fun `play services is limited to what in-app updates needs`() {
+    fun `datatransport ships only with its upload backend removed`() {
+        assertTrue(OPEN_SOURCE_LIBRARIES.any { it.coordinates.startsWith("com.google.android.datatransport") })
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        assertTrue(
+            Regex(
+                """android:name="backend:com\.google\.android\.datatransport\.cct\.CctBackendFactory"\s+""" +
+                    """tools:node="remove"""",
+            ).containsMatchIn(manifest),
+        )
+    }
+
+    /**
+     * The in-app update stack and Play Billing are the only proprietary code shipped, with the Play
+     * services artifacts they require. `verifyLicenseCoverage` matches by group, so it would let
+     * another gms artifact through under this entry; this pins the entry to the ones it names.
+     */
+    @Test
+    fun `play services is limited to what in-app updates and billing need`() {
         val proprietary = setOf(LibraryLicense.PLAY_CORE_TOS, LibraryLicense.ANDROID_SDK_LICENSE)
         assertEquals(
-            setOf("com.google.android.play:*", "com.google.android.gms:play-services-basement,play-services-tasks"),
+            setOf(
+                "com.google.android.play:*",
+                "com.google.android.gms:play-services-base,play-services-basement,play-services-location,play-services-places-placereport,play-services-tasks",
+                "com.android.billingclient:billing",
+            ),
             OPEN_SOURCE_LIBRARIES.filter { library -> library.licenses.any { it in proprietary } }
                 .map { it.coordinates }.toSet(),
         )

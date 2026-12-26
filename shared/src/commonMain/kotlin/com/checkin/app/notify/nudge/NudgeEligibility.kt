@@ -37,6 +37,14 @@ import kotlin.time.Instant
  * Two questions are asked of the same derivation: [ringNow] — what rings now — and [nextRingAt] —
  * when this habit's alarm should next fire. [nextRingAcross] is the minimum over every habit,
  * because the habits share one alarm.
+ *
+ * Only active habits are read: an archived habit is never read, which is all that "an archived
+ * habit sends no nudges" means. There is no tracking-started gate either, since a "you haven't
+ * checked in" reminder exists for the user who has not started.
+ *
+ * **Nudges default on**: the user who has not formed the habit is the one who never goes looking
+ * for a switch. Nothing attributes a check-in to a reminder; if effectiveness ever needs measuring,
+ * build the reader first.
  */
 object NudgeEligibility {
 

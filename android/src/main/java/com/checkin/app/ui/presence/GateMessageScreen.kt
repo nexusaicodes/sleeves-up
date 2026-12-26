@@ -29,6 +29,9 @@ import com.checkin.app.ui.components.Spacing
  *
  * The disclosure and the camera-recovery screen are the same words apart, and both are drawn from
  * here so a change to either lands on both.
+ *
+ * Every gate stop drawn here carries a **Not now** exit ([onDismiss]), so the gate is never a dead
+ * end.
  */
 @Composable
 fun GateMessageScreen(

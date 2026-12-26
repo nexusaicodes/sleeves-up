@@ -6,11 +6,11 @@ import Foundation
 @MainActor
 protocol LiveActivityHost {
     /// The activities still showing, by session id, with the name each shows.
-    func running() -> [(sessionId: Int64, habitName: String?)]
+    func running() -> [(sessionId: String, habitName: String?)]
     /// Starts one, returning whether the system took it (Live Activities can be switched off).
     func start(_ attributes: SessionActivityAttributes, habitName: String?) -> Bool
-    func rename(sessionId: Int64, to habitName: String?)
-    func end(sessionId: Int64)
+    func rename(sessionId: String, to habitName: String?)
+    func end(sessionId: String)
 }
 
 /// The open session's Live Activity (iOS rule 4), re-synced on every read of the record as its
@@ -51,15 +51,15 @@ final class SessionActivity {
         for activity in running where activity.sessionId != open?.id {
             host.end(sessionId: activity.sessionId)
         }
-        guard let open, let id = open.id, let dayBoundaryMs else { return }
-        if let shown = running.first(where: { $0.sessionId == id }) {
-            if shown.habitName != habitName { host.rename(sessionId: id, to: habitName) }
+        guard let open, let dayBoundaryMs else { return }
+        if let shown = running.first(where: { $0.sessionId == open.id }) {
+            if shown.habitName != habitName { host.rename(sessionId: open.id, to: habitName) }
             return
         }
-        let startedFor = "\(id)@\(install)"
+        let startedFor = "\(open.id)@\(install)"
         guard defaults.string(forKey: Self.startedForKey) != startedFor else { return }
         let attributes = SessionActivityAttributes(
-            sessionId: id, startedAt: Clock.date(ms: open.startedAt), endsAt: Clock.date(ms: dayBoundaryMs)
+            sessionId: open.id, startedAt: Clock.date(ms: open.startedAt), endsAt: Clock.date(ms: dayBoundaryMs)
         )
         if host.start(attributes, habitName: habitName) {
             defaults.set(startedFor, forKey: Self.startedForKey)
@@ -77,7 +77,7 @@ struct ActivityKitHost: LiveActivityHost {
         }
     }
 
-    func running() -> [(sessionId: Int64, habitName: String?)] {
+    func running() -> [(sessionId: String, habitName: String?)] {
         activities.map { ($0.attributes.sessionId, $0.content.state.habitName) }
     }
 
@@ -89,7 +89,7 @@ struct ActivityKitHost: LiveActivityHost {
         return (try? Activity.request(attributes: attributes, content: content, pushType: nil)) != nil
     }
 
-    func rename(sessionId: Int64, to habitName: String?) {
+    func rename(sessionId: String, to habitName: String?) {
         for activity in activities where activity.attributes.sessionId == sessionId {
             let content = ActivityContent(
                 state: SessionActivityAttributes.ContentState(habitName: habitName),
@@ -99,7 +99,7 @@ struct ActivityKitHost: LiveActivityHost {
         }
     }
 
-    func end(sessionId: Int64) {
+    func end(sessionId: String) {
         for activity in activities where activity.attributes.sessionId == sessionId {
             Task { await activity.end(nil, dismissalPolicy: .immediate) }
         }

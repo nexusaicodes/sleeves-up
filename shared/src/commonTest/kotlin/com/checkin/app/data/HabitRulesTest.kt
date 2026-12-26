@@ -7,14 +7,12 @@ import kotlin.test.assertNull
 class HabitRulesTest {
 
     private data class TestHabit(
-        override val id: Long,
+        override val id: String,
         override val name: String?,
         override val archived: Boolean = false,
-    ) : HabitFacts {
-        override val uuid: String = "u$id"
-    }
+    ) : HabitFacts
 
-    private fun habit(id: Long, name: String?, archived: Boolean = false) = TestHabit(id, name, archived)
+    private fun habit(id: Int, name: String?, archived: Boolean = false) = TestHabit(id.toString(), name, archived)
 
     @Test
     fun `names are trimmed and their inner whitespace collapsed`() {
@@ -49,17 +47,43 @@ class HabitRulesTest {
 
         assertEquals(NameProblem.DUPLICATE, HabitRules.nameProblem(" gym ", active))
         // Renaming a habit to its own name is not a clash with itself.
-        assertNull(HabitRules.nameProblem("GYM", active, forId = 1))
+        assertNull(HabitRules.nameProblem("GYM", active, forId = "1"))
     }
 
     @Test
     fun `the open session's habit outranks the stored selection`() {
         val active = listOf(habit(1, "Gym"), habit(2, "Writing"))
 
-        assertEquals(2L, HabitRules.effectiveSelection(storedId = 1, runningHabitId = 2, activeHabits = active)?.id)
-        assertEquals(1L, HabitRules.effectiveSelection(storedId = 1, runningHabitId = null, activeHabits = active)?.id)
-        assertEquals(1L, HabitRules.effectiveSelection(storedId = 9, runningHabitId = null, activeHabits = active)?.id)
-        assertNull(HabitRules.effectiveSelection(storedId = 1, runningHabitId = null, activeHabits = emptyList()))
+        assertEquals(
+            "2",
+            HabitRules.effectiveSelection(storedId = "1", runningHabitId = "2", activeHabits = active)?.id,
+        )
+        assertEquals(
+            "1",
+            HabitRules.effectiveSelection(storedId = "1", runningHabitId = null, activeHabits = active)?.id,
+        )
+        assertEquals(
+            "1",
+            HabitRules.effectiveSelection(storedId = "9", runningHabitId = null, activeHabits = active)?.id,
+        )
+        assertNull(HabitRules.effectiveSelection(storedId = "1", runningHabitId = null, activeHabits = emptyList()))
+    }
+
+    @Test
+    fun `with no habit active the shown habit is the stored one and then the last written`() {
+        val gym = habit(1, "Gym").copy(archived = true)
+        val writing = habit(2, "Writing").copy(archived = true)
+        val changed = mapOf("1" to 20L, "2" to 10L)
+        fun shown(stored: String?, running: String?, vararg habits: TestHabit) =
+            HabitRules.shownHabit(stored, running, habits.toList()) { changed.getValue(it.id) }?.id
+
+        assertEquals("2", shown("2", null, gym, writing))
+        assertEquals("1", shown(null, null, gym, writing))
+        assertEquals("1", shown("9", null, gym, writing))
+        // An active habit outranks an archived one still stored; the open session's outranks both.
+        assertEquals("1", shown("2", null, gym.copy(archived = false), writing))
+        assertEquals("2", shown("1", "2", gym.copy(archived = false), writing))
+        assertNull(shown("1", null))
     }
 
     /**
@@ -102,5 +126,15 @@ class HabitRulesTest {
             assertEquals(problem, HabitRules.shownNameProblem(problem, saveAttempted = true))
         }
         assertNull(HabitRules.shownNameProblem(null, saveAttempted = true))
+    }
+
+    @Test
+    fun `a habit keeps a name longer than the limit but cannot be given one`() {
+        val longName = "A".repeat(HabitRules.MAX_NAME_LENGTH + 2)
+        val habits = listOf(habit(1, longName), habit(2, "Gym"))
+        assertNull(HabitRules.nameProblem(longName, habits, forId = "1"))
+        assertEquals(NameProblem.TOO_LONG, HabitRules.nameProblem(longName + "B", habits, forId = "1"))
+        assertEquals(NameProblem.TOO_LONG, HabitRules.nameProblem(longName, habits, forId = "2"))
+        assertEquals(NameProblem.TOO_LONG, HabitRules.nameProblem(longName, habits))
     }
 }

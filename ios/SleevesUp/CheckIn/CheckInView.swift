@@ -5,6 +5,7 @@ import SwiftUI
 /// counting up from zero, and the habit's sessions today. Every check-in and check-out goes through
 /// the presence gate first. As on Android, the readout is the current session, never the day's
 /// total, and nothing here grades a session or a day. The habit's name at the top is the switcher.
+/// With every habit archived it asks for one instead (`noActiveHabit`).
 struct CheckInView: View {
 
     let store: SessionStore
@@ -12,6 +13,8 @@ struct CheckInView: View {
     let taps: NotificationTaps
     /// Called once a check-out's celebration has gone, so the root can follow it with the widget page.
     var onCelebrationEnded: () -> Void = {}
+    /// What each gated write asks first: paid sync's lease and check-out route, or nothing.
+    var sync: any SessionSync = NoSync()
 
     @State private var gateFor: GateAction?
     /// The widget's picker, open while there is a habit to choose.
@@ -19,8 +22,11 @@ struct CheckInView: View {
     @State private var celebration: CheckOutCompleted?
     /// A check-out's celebration, waiting for the gate to finish going.
     @State private var pendingCelebration: CheckOutCompleted?
+    /// Whether the passed gate is still going; a write sync made wait may finish after it has gone.
+    @State private var gateClosing = false
     @State private var failure: String?
-    @State private var openHabits = false
+    /// A habit screen to open, which the switcher does.
+    @State private var door: HabitDoor?
     @State private var sessionsExpanded = false
     /// The opened list's rows at their natural height, which the list takes up to its cap.
     @State private var rowsHeight: CGFloat = 0
@@ -32,6 +38,9 @@ struct CheckInView: View {
 
     private enum GateAction: Identifiable {
         case checkIn, checkOut
+        /// A check-in begun from a habit's reminder, and one begun from the widget or its picker:
+        /// each recorded as the session's `StartSource`.
+        case checkInFromReminder, checkInFromWidget
         /// A check-out asked for from the session reminder, recorded as `ClosedBy.reminderNotification`.
         case checkOutFromReminder
         /// A check-out asked for from the Live Activity, recorded as `ClosedBy.timerNotification`.
@@ -39,11 +48,25 @@ struct CheckInView: View {
         /// A check-out asked for from the home-screen widget, recorded as `ClosedBy.widget`.
         case checkOutFromWidget
         var id: Self { self }
+
+        /// Where a check-in began; nil for a check-out.
+        var startSource: StartSource? {
+            switch self {
+            case .checkIn: .inApp
+            case .checkInFromReminder: .nudge
+            case .checkInFromWidget: .widget
+            default: nil
+            }
+        }
     }
 
     var body: some View {
         NavigationStack {
-            screen.habitSwitcher(habits, open: $openHabits)
+            screen.habitSwitcher(habits, open: $door, title: nothingToCheckInTo ? String(app: "Check In") : nil)
+        }
+        // A gate whose habit was archived under it is dropped, never left to open for the next habit.
+        .onChange(of: nothingToCheckInTo) { _, nothing in
+            if nothing { gateFor = nil }
         }
         .onChange(of: taps.pending, initial: true) { _, pending in
             guard pending != nil else { return }
@@ -55,15 +78,18 @@ struct CheckInView: View {
                 if store.openSession != nil { gateFor = .checkOutFromActivity }
             case .widget:
                 fromWidget()
-            case .checkIn(let habitUuid):
-                checkInFromReminder(habitUuid)
+            case .checkIn(let habitId):
+                checkInFromReminder(habitId)
             case .reminderSettings:
-                openHabits = true
+                door = .habits
             case nil:
                 break
             }
         }
     }
+
+    /// Every habit is archived and no session is open: there is nothing to check in to.
+    private var nothingToCheckInTo: Bool { habits.active.isEmpty && store.openSession == nil }
 
     /// One viewport with the action in thumb reach; on a short screen or at an accessibility text
     /// size the same content scrolls instead, since a fixed layout would clip rather than shrink.
@@ -77,10 +103,10 @@ struct CheckInView: View {
             Group {
                 if compact {
                     ScrollView {
-                        content(compact: true, markSide: mark).frame(minHeight: proxy.size.height)
+                        page(compact: true, markSide: mark).frame(minHeight: proxy.size.height)
                     }
                 } else {
-                    content(compact: false, markSide: mark).frame(height: proxy.size.height)
+                    page(compact: false, markSide: mark).frame(height: proxy.size.height)
                 }
             }
         }
@@ -92,12 +118,14 @@ struct CheckInView: View {
             CheckOutCelebrationView(completed: completed) { celebration = nil }
         }
         .fullScreenCover(item: $gateFor, onDismiss: {
+            gateClosing = false
             celebration = pendingCelebration
             pendingCelebration = nil
         }) { action in
             PresenceGateView(
-                title: actionLabel(running: action != .checkIn),
+                title: actionLabel(running: action.startSource == nil),
                 onPassed: {
+                    gateClosing = true
                     gateFor = nil
                     write(action)
                 },
@@ -112,6 +140,45 @@ struct CheckInView: View {
     /// Android's `COMPACT_HEIGHT_THRESHOLD`: below it the screen scrolls.
     private static let compactHeight: CGFloat = 560
 
+    @ViewBuilder private func page(compact: Bool, markSide: CGFloat) -> some View {
+        if nothingToCheckInTo { noActiveHabit } else { content(compact: compact, markSide: markSide) }
+    }
+
+    /// With every habit archived: the empty state where the gauge stands, over Restore habit and New
+    /// habit, the action where Check In stands. New habit keeps the primary's ink, since brass is the
+    /// check-in's own colour. A habit is never deleted, so with none active there is always one to restore.
+    private var noActiveHabit: some View {
+        VStack(spacing: 0) {
+            emptyState(
+                title: String(app: "No active habit"), message: String(app: "Add a habit or restore one to check in.")
+            )
+            .padding(Spacing.xl)
+            .frame(maxHeight: .infinity)
+            problem
+            Button(String(app: "Restore habit")) { door = .archived }
+                .buttonStyle(.ghost)
+                .accessibilityIdentifier("restoreHabit")
+            Button { door = .new } label: {
+                Text("New habit").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(AppButtonStyle(kind: .primary, height: Self.actionHeight, font: AppFont.actionLabel))
+            .padding(.top, Spacing.xl)
+            .accessibilityIdentifier("newHabit")
+        }
+        .padding(.horizontal, Spacing.gutter)
+        .padding(.vertical, Spacing.l)
+        .readableWidth()
+    }
+
+    /// What went wrong with the last write or read, above the action.
+    @ViewBuilder private var problem: some View {
+        if let message = failure ?? (store.readFailed ? HistoryText.readFailed : nil) {
+            Text(message).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
+                .multilineTextAlignment(.center)
+                .padding(.bottom, Spacing.m)
+        }
+    }
+
     /// The free height splits 0.6 above the gauge to 1 below it, Android's weights, so the gauge sits
     /// a little above the middle of the space it has; a scrolling screen takes fixed gaps instead.
     private func content(compact: Bool, markSide: CGFloat) -> some View {
@@ -122,11 +189,7 @@ struct CheckInView: View {
             if compact { Spacer().frame(height: Spacing.s) } else { Color.clear.layoutValue(key: Weight.self, value: 0.6) }
             if store.hasEverTracked { gauge(markSide: markSide) } else { welcome }
             if compact { Spacer().frame(height: Spacing.m) } else { Color.clear.layoutValue(key: Weight.self, value: 1) }
-            if let message = failure ?? (store.readFailed ? HistoryText.readFailed : nil) {
-                Text(message).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
-                    .multilineTextAlignment(.center)
-                    .padding(.bottom, Spacing.m)
-            }
+            problem
             if !store.todaySessions.isEmpty {
                 sessions(scrollsInside: !compact).padding(.bottom, Spacing.m)
             }
@@ -142,14 +205,24 @@ struct CheckInView: View {
     /// The first-run empty state, in place of a gauge that would only ever read zero: the mark at the
     /// hero size and a title, as Android's `EmptyState`, no message, since the action below already
     /// says what to do.
-    private var welcome: some View {
-        VStack(spacing: Spacing.m) {
+    private var welcome: some View { emptyState(title: String(app: "Ready when you are")) }
+
+    /// `EmptyState` under the brand mark in ink rather than a symbol.
+    private func emptyState(title: String, message: String? = nil) -> some View {
+        VStack(spacing: 0) {
             BrandMark(color: Palette.ink).frame(width: Size.heroIcon, height: Size.heroIcon)
-            Text("Ready when you are")
+            Text(title)
                 .font(AppFont.titleMedium)
                 .foregroundStyle(Palette.ink)
-                .multilineTextAlignment(.center)
+                .padding(.top, Spacing.m)
+            if let message {
+                Text(message)
+                    .font(AppFont.bodyMedium)
+                    .foregroundStyle(Palette.inkMuted)
+                    .padding(.top, Spacing.xs)
+            }
         }
+        .multilineTextAlignment(.center)
     }
 
     /// The brand lattice breathing while a session is open, still at rest, above the open session's
@@ -295,32 +368,30 @@ struct CheckInView: View {
     /// A habit reminder's tap, routed by the rows at the tap: an archived or unknown habit, or one
     /// already running, asks nothing; another habit running says so; otherwise the habit is shown and
     /// the gate opens for it.
-    private func checkInFromReminder(_ habitUuid: String) {
-        let habit = (habits.active + habits.archived).first { $0.uuid == habitUuid }
-        route(TapRouting.shared.forHabit(habit: habit, runningHabitId: runningHabitId))
+    private func checkInFromReminder(_ habitId: String) {
+        let habit = (habits.active + habits.archived).first { $0.id == habitId }
+        route(TapRouting.shared.forHabit(habit: habit, runningHabitId: habits.runningHabitId), from: .nudge)
     }
 
     /// The widget's tap, routed by the rows at the tap, so a face drawn before a change cannot ask
     /// for the wrong thing.
     private func fromWidget() {
-        route(TapRouting.shared.forWidget(active: habits.active, runningHabitId: runningHabitId))
+        route(TapRouting.shared.forWidget(active: habits.active, runningHabitId: habits.runningHabitId), from: .widget)
     }
 
     /// A habit picked in the widget's picker, routed as its reminder's tap would be.
     private func picked(_ habit: HabitRow) {
         choosing = false
-        route(TapRouting.shared.forHabit(habit: habit, runningHabitId: runningHabitId))
+        route(TapRouting.shared.forHabit(habit: habit, runningHabitId: habits.runningHabitId), from: .widget)
     }
 
-    private var runningHabitId: KotlinLong? { habits.runningHabitId.map { KotlinLong(value: $0) } }
-
-    private func route(_ outcome: TapOutcome) {
+    private func route(_ outcome: TapOutcome, from source: StartSource) {
         if outcome is TapOutcomeCheckOut {
             if store.openSession != nil { gateFor = .checkOutFromWidget }
         } else if outcome is TapOutcomeChooseHabit {
             choosing = true
-        } else if let running = outcome as? TapOutcomeRunningElsewhere {
-            if let name = habits.active.first(where: { $0.id == running.runningHabitId }).map(HabitText.name) {
+        } else if outcome is TapOutcomeRunningElsewhere {
+            if let name = habits.running.map(HabitText.name) {
                 failure = String(app: "You're checked in to \(name). Check out of it first.")
             } else {
                 failure = String(app: "You're checked in to another habit. Check out of it first.")
@@ -330,7 +401,7 @@ struct CheckInView: View {
                 guard try habits.select(checkIn.habitId) else { return }
                 try store.show(habitId: checkIn.habitId)
                 failure = nil
-                gateFor = .checkIn
+                gateFor = source == .nudge ? .checkInFromReminder : .checkInFromWidget
             } catch {
                 failure = HabitText.saveFailed
             }
@@ -338,27 +409,42 @@ struct CheckInView: View {
     }
 
     private func write(_ action: GateAction) {
+        Task { await writeAsking(action) }
+    }
+
+    /// The gated write, sync asked first. A refusal (a session open on another device, or a
+    /// check-out sync could not route) writes nothing; `SyncRefusals` says why.
+    private func writeAsking(_ action: GateAction) async {
         do {
             var closed: SessionRow?
             switch action {
-            case .checkIn:
-                // A skipped tour asked nothing, so the first check-in asks, as Android's gate does.
-                if try store.checkIn() == .opened { Task { await NotificationAsk.ifUndetermined() } }
-            case .checkOut: closed = try store.checkOut()
-            case .checkOutFromReminder: closed = try store.checkOut(closedBy: .reminderNotification)
-            case .checkOutFromActivity: closed = try store.checkOut(closedBy: .timerNotification)
-            case .checkOutFromWidget: closed = try store.checkOut(closedBy: .widget)
+            case .checkIn, .checkInFromReminder, .checkInFromWidget:
+                switch try await store.checkIn(from: action.startSource ?? .inApp, asking: sync) {
+                case .opened:
+                    // A skipped tour asked nothing, so the first check-in asks, as Android's gate does.
+                    Task { await NotificationAsk.ifUndetermined() }
+                case .openElsewhere:
+                    return
+                default: break
+                }
+            case .checkOut: closed = try await store.checkOut(closedBy: .inApp, asking: sync)
+            case .checkOutFromReminder: closed = try await store.checkOut(closedBy: .reminderNotification, asking: sync)
+            case .checkOutFromActivity: closed = try await store.checkOut(closedBy: .timerNotification, asking: sync)
+            case .checkOutFromWidget: closed = try await store.checkOut(closedBy: .widget, asking: sync)
             }
+            if action.startSource == nil, closed == nil, store.openSession != nil { return }
             try habits.reload()
-            // Every gated check-out celebrates, shown once the gate has gone; a close that closed
-            // nothing (another closer got there first) does not, and nor does the midnight close.
+            // Every gated check-out celebrates, shown once the gate has gone (at once when it went
+            // while sync was asked); a close that closed nothing (another closer got there first)
+            // does not, and nor does the midnight close.
             if let closed {
                 let day = try store.daySummary(habitId: closed.habitId, dateKey: closed.dateKey)
-                pendingCelebration = CheckOutCompleted(
+                let completed = CheckOutCompleted(
                     sessionMs: closed.duration ?? 0, dayTotalMs: day.totalMs, daySessionCount: day.count,
                     habitName: (habits.active + habits.archived).first { $0.id == closed.habitId }?.name,
                     raisedAt: Date()
                 )
+                if gateClosing { pendingCelebration = completed } else { celebration = completed }
             }
             failure = nil
         } catch {

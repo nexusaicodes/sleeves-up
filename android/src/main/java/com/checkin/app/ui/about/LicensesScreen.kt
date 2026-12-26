@@ -19,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,13 +37,12 @@ import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.tokens.highlight
 import com.checkin.app.R
 import com.checkin.app.ui.components.AppIcons
-import com.checkin.app.ui.components.LocalSnackbarHostState
+import com.checkin.app.ui.components.LocalAppMessages
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.SectionCard
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.screenContentPadding
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -60,8 +58,7 @@ fun LicensesScreen(innerPadding: PaddingValues) {
     // The context is for the intent launchers; the licence text is read through LocalResources.
     val context = LocalContext.current
     val resources = LocalResources.current
-    val snackbarHostState = LocalSnackbarHostState.current
-    val scope = rememberCoroutineScope()
+    val messages = LocalAppMessages.current
     val noBrowser = stringResource(R.string.about_no_browser)
     val noHandler = stringResource(R.string.about_no_handler)
 
@@ -139,7 +136,7 @@ fun LicensesScreen(innerPadding: PaddingValues) {
                                         text = license.url,
                                     )
                                     val message = if (copied) noBrowser else noHandler
-                                    scope.launch { snackbarHostState.showSnackbar(message) }
+                                    messages.show(message)
                                 }
                             },
                         )

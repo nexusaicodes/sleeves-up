@@ -41,6 +41,9 @@ private struct ToastPresenter: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drag: CGFloat = 0
     @State private var height: CGFloat = 0
+    /// A finger dragging the toast, whose time waits until it lets go and then starts over. A gesture
+    /// state, so a drag the system cancels lets go too.
+    @GestureState private var dragging = false
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
@@ -55,6 +58,9 @@ private struct ToastPresenter: ViewModifier {
                         .task(id: notice) {
                             drag = 0
                             AccessibilityNotification.Announcement(notice).post()
+                        }
+                        .task(id: Hold(notice: notice, dragging: dragging)) {
+                            guard !dragging else { return }
                             try? await Task.sleep(for: Toast.hold)
                             guard !Task.isCancelled else { return }
                             self.notice = nil
@@ -69,8 +75,15 @@ private struct ToastPresenter: ViewModifier {
         }
     }
 
+    /// What the toast's time runs on: a new notice, or a drag ending, starts it over.
+    private struct Hold: Equatable {
+        let notice: String
+        let dragging: Bool
+    }
+
     private var swipeUp: some Gesture {
         DragGesture()
+            .updating($dragging) { _, isDragging, _ in isDragging = true }
             .onChanged { drag = $0.translation.height }
             .onEnded { value in
                 if -value.translation.height > height / 2 || -value.predictedEndTranslation.height > height {

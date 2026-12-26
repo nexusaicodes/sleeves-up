@@ -1,16 +1,16 @@
 import Shared
 import SwiftUI
 
-/// The archived habits, reached from the Habits screen's Archived row: each by name with Restore.
-/// Once the last is restored there is nothing left to show, so it returns to the Habits screen. Its
-/// notices are the Habits screen's, so one about the last restore is still read there.
+/// The archived habits, reached from the Habits screen's Archived row, and from Check-In while every
+/// habit is archived: each by name with Restore. It returns once the last is restored, when there is
+/// nothing left to show, and once the first is restored with none active, which is what it was opened
+/// for. Its notices are its opener's, so one about the last restore is still read there.
 struct ArchivedHabitsView: View {
 
     let habits: HabitStore
     @Binding var notice: String?
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(ReminderSettings.self) private var settings
 
     var body: some View {
         List {
@@ -35,33 +35,33 @@ struct ArchivedHabitsView: View {
         .screenBackground()
         .navigationTitle("Archived")
         .toast($notice)
-        .onChange(of: habits.archived.isEmpty) { _, empty in
-            if empty { dismiss() }
+        // One change for both, so a restore that is the last and the first at once leaves only once.
+        .onChange(of: Emptied(habits)) { was, now in
+            if now.archived || (was.active && !now.active) { dismiss() }
         }
     }
 
-    /// Brings a habit back. When another active habit has taken its reminder minute meanwhile, the
-    /// restored habit moves to the nearest free time before it is unarchived, so the reconcile never
-    /// moves the habit that kept the minute, and the move is undone when the restore is refused.
+    /// Which of the two lists hold nothing.
+    private struct Emptied: Equatable {
+        let active: Bool
+        let archived: Bool
+
+        @MainActor
+        init(_ habits: HabitStore) {
+            active = habits.active.isEmpty
+            archived = habits.archived.isEmpty
+        }
+    }
+
     private func restore(_ habit: HabitRow) {
-        let active = habits.active.map(\.uuid)
-        let stored = settings.minute(habit.uuid)
-        let moved = settings.clash(minute: stored, among: active, excluding: habit.uuid) == nil
-            ? nil : settings.freeMinute(near: stored, among: active, excluding: habit.uuid)
-        if let moved { settings.setMinute(moved, for: habit.uuid) }
-        let undoMove = { if moved != nil { settings.setMinute(stored, for: habit.uuid) } }
         do {
             switch try habits.restore(habit.id) {
-            case .saved: notice = moved.map { HabitText.restoredTimeMoved(habit, minute: $0) }
-            case .rejected:
-                undoMove()
-                notice = HabitText.restoreRefused(habit)
-            case .missing:
-                undoMove()
-                notice = HabitText.saveFailed
+            case let .saved(_, moved):
+                notice = moved.map { HabitText.restoredTimeMoved(habit, minute: $0) }
+            case .rejected: notice = HabitText.restoreRefused(habit)
+            case .missing, .timeTaken: notice = HabitText.saveFailed
             }
         } catch {
-            undoMove()
             notice = HabitText.saveFailed
         }
     }

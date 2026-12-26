@@ -17,8 +17,9 @@ data class RingWording(val titleKey: String, val bodyKey: String)
  * `NudgeVoiceTest`.
  *
  * The voice is read from one fact, the habit's last session day before today, and picks a pool of
- * copy, nothing more. **The text never reveals it**: no line says how long it has been, names a
- * missed day, or reads as noticing a lapse, so any line from any pool reads naturally to anyone. A
+ * copy, nothing more. **The text never states it**: no line says how long it has been, names a
+ * missed day or counts. A returning line may say nothing is owed, which reads as reassurance, so
+ * any line from any pool reads naturally to anyone. A
  * lapse gets gentler, smaller asks, never louder ones — the user who has drifted is the one guilt
  * sends away. Nothing here sees hours or counts, and nothing it returns is displayed.
  */

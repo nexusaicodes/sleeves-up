@@ -48,11 +48,12 @@ interface NudgeAlarms {
 /**
  * What to arm when the habits or the day's rings cannot be read: [NudgeSchedule.fallbackAfter] over
  * the earliest band any habit could have — one shortest snooze length on while it is open, else its
- * next opening. It needs no database — the times are prefs — and waking early costs one pass, which
+ * next opening. [earliestMinute] is the earliest reminder minute as last read from the habits (held
+ * in memory by `HabitSync`), so this needs no database read; waking early costs one pass, which
  * re-arms from the real state if it can read it, where waking late costs a reminder.
  */
-fun NudgeAlarms.armFallback(nowMs: Long, zone: ZoneId, settings: ReminderSettings) =
-    arm(NudgeSchedule.fallbackAfter(nowMs, zone.toKotlinTimeZone(), settings.earliestMinute()))
+fun NudgeAlarms.armFallback(nowMs: Long, zone: ZoneId, earliestMinute: Int) =
+    arm(NudgeSchedule.fallbackAfter(nowMs, zone.toKotlinTimeZone(), earliestMinute))
 
 class AndroidNudgeAlarms(private val context: Context) : NudgeAlarms {
 

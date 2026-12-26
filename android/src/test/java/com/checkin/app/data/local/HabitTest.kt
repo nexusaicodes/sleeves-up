@@ -2,16 +2,21 @@ package com.checkin.app.data.local
 
 import com.checkin.app.notify.NotificationChannels
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class HabitTest {
 
-    /**
-     * The seed habit's channel is the one a pre-habits install already had, so the database must seed
-     * exactly that id — `data/` restates it rather than importing it from `notify/`.
-     */
+    /** A habit's channel is named from its id, so it is the same on every device the record reaches. */
     @Test
-    fun `the seed habit keeps the pre-habits reminder channel`() {
-        assertEquals(NotificationChannels.NUDGE, Habit.SEED_CHANNEL_ID)
+    fun `a habit's channel is built from its id`() {
+        val habit = Habit(id = "0190f6a2-6c1e-7a00-8000-000000000001", name = "Gym", createdAt = 0L)
+        assertEquals("nudge_h_0190f6a2-6c1e-7a00-8000-000000000001", habit.channelId)
+    }
+
+    /** The pre-habits channel is retired, never reused for a habit: its settings were the old habit's. */
+    @Test
+    fun `no habit takes the pre-habits reminder channel`() {
+        assertNotEquals(NotificationChannels.NUDGE, Habit(id = "", name = null, createdAt = 0L).channelId)
     }
 }

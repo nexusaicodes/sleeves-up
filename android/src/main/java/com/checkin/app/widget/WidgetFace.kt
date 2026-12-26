@@ -33,7 +33,7 @@ sealed interface WidgetFace {
 
     companion object {
         /** [active] is the active habits in display order; [runningHabitId] is the open session's habit. */
-        fun of(active: List<Habit>, runningHabitId: Long?, animationsOn: Boolean): WidgetFace = when {
+        fun of(active: List<Habit>, runningHabitId: String?, animationsOn: Boolean): WidgetFace = when {
             runningHabitId != null -> Running(active.firstOrNull { it.id == runningHabitId }?.name)
             active.size == 1 -> Single(active.single().name)
             active.size > 1 && animationsOn -> Cycling(active.map { it.name })
@@ -47,7 +47,7 @@ sealed interface WidgetFace {
          */
         fun faces(
             activeHabits: Flow<List<Habit>>,
-            runningHabitId: Flow<Long?>,
+            runningHabitId: Flow<String?>,
             animationsOn: Flow<Boolean>,
         ): Flow<WidgetFace> = combine(activeHabits, runningHabitId, animationsOn) { habits, running, animations ->
             of(habits, running, animations)

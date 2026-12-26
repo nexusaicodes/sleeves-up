@@ -78,9 +78,12 @@ class PresenceCheckSignalTest {
     /** The habit rides with the reason in one value, so the two cannot be read from different moments. */
     @Test
     fun `a check-in request carries its habit, and clearing drops both`() {
-        PresenceCheckSignal.raise(Reason.CHECK_IN, raisedAt, habitId = 4L)
+        PresenceCheckSignal.raise(Reason.CHECK_IN, raisedAt, habitId = "habit-4")
 
-        assertEquals(PresenceCheckSignal.Request(Reason.CHECK_IN, habitId = 4L), PresenceCheckSignal.request.value)
+        assertEquals(
+            PresenceCheckSignal.Request(Reason.CHECK_IN, habitId = "habit-4"),
+            PresenceCheckSignal.request.value,
+        )
 
         PresenceCheckSignal.clear()
         assertEquals(PresenceCheckSignal.Request.NONE, PresenceCheckSignal.request.value)
@@ -94,7 +97,7 @@ class PresenceCheckSignalTest {
         assertTrue(PresenceCheckSignal.request.value.choosingHabit)
         assertEquals(Reason.CHECK_IN, PresenceCheckSignal.request.value.reason)
 
-        PresenceCheckSignal.raise(Reason.CHECK_IN, raisedAt, habitId = 4L)
+        PresenceCheckSignal.raise(Reason.CHECK_IN, raisedAt, habitId = "habit-4")
         assertFalse(PresenceCheckSignal.request.value.choosingHabit)
         PresenceCheckSignal.raise(Reason.CHECK_OUT_FROM_WIDGET, raisedAt)
         assertFalse(PresenceCheckSignal.request.value.choosingHabit)
@@ -114,9 +117,9 @@ class PresenceCheckSignalTest {
     fun `a pick restamps the request`() {
         PresenceCheckSignal.choose(raisedAt)
         val pickedAt = raisedAt + PresenceCheckSignal.EXPIRY_MS - 1
-        PresenceCheckSignal.raise(Reason.CHECK_IN, pickedAt, habitId = 4L)
+        PresenceCheckSignal.raise(Reason.CHECK_IN, pickedAt, habitId = "habit-4")
 
         assertTrue(PresenceCheckSignal.expireIfStale(pickedAt + PresenceCheckSignal.EXPIRY_MS))
-        assertEquals(4L, PresenceCheckSignal.request.value.habitId)
+        assertEquals("habit-4", PresenceCheckSignal.request.value.habitId)
     }
 }

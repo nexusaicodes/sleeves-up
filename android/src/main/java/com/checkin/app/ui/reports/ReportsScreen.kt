@@ -26,7 +26,7 @@ import com.checkin.app.R
 import com.checkin.app.platform.ExportResult
 import com.checkin.app.ui.components.ChartCard
 import com.checkin.app.ui.components.EmptyState
-import com.checkin.app.ui.components.LocalSnackbarHostState
+import com.checkin.app.ui.components.LocalAppMessages
 import com.checkin.app.ui.components.MonthStepper
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.screenContentPadding
@@ -56,7 +56,8 @@ fun ReportsScreen(
 
     // Surface each export outcome once as an auto-dismissing snackbar. The event flow is
     // non-replaying, so a config-change re-collect can't re-show a past result.
-    val snackbarHostState = LocalSnackbarHostState.current
+    // Posted from the scaffold's scope, so a result is not cut short by leaving the tab.
+    val messages = LocalAppMessages.current
     // The failure case interpolates a runtime message, so this reads resources rather than hoisting
     // three `stringResource` values, one of which cannot be resolved ahead of the event.
     val resources = LocalResources.current
@@ -67,7 +68,7 @@ fun ReportsScreen(
                 ExportResult.Nothing -> resources.getString(R.string.export_nothing)
                 is ExportResult.Failure -> resources.getString(R.string.export_failed, event.message ?: "")
             }
-            snackbarHostState.showSnackbar(message)
+            messages.show(message)
         }
     }
 

@@ -11,6 +11,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -34,14 +37,23 @@ import com.checkin.app.ui.components.screenContentPadding
  * active habit has taken meanwhile moves to the nearest free one, and the scaffold's snackbar says
  * where. Names only, in creation order, like every list of habits.
  *
- * Reached from the Habits screen's Archived row, which shows only while something is archived; once
- * the last one is restored there is nothing left here, and the screen calls [onEmpty].
+ * Reached from the Habits screen's Archived row, which shows only while something is archived, and from
+ * Check-In while every habit is. It calls [onDone] once the last one is restored, when there is nothing
+ * left here, and once the first is restored with none active, which is what it was opened for.
  */
 @Composable
-fun ArchivedHabitsScreen(innerPadding: PaddingValues, viewModel: HabitsViewModel, onEmpty: () -> Unit) {
+fun ArchivedHabitsScreen(innerPadding: PaddingValues, viewModel: HabitsViewModel, onDone: () -> Unit) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     if (!uiState.loading && uiState.archived.isEmpty()) {
-        LaunchedEffect(Unit) { onEmpty() }
+        LaunchedEffect(Unit) { onDone() }
+    }
+    var sawNoneActive by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(uiState.loading, uiState.noneActive) {
+        when {
+            uiState.loading -> Unit
+            uiState.noneActive -> sawNoneActive = true
+            sawNoneActive -> onDone()
+        }
     }
 
     LazyColumn(

@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import java.time.format.DateTimeFormatter
@@ -39,7 +40,7 @@ enum class PresenceAction { CHECK_IN, CHECK_OUT }
 data class CheckInUiState(
     val loading: Boolean = true,
     /** The habit on screen, which the Check In button names. Null only until the first read lands. */
-    val habitId: Long? = null,
+    val habitId: String? = null,
     val habitName: String? = null,
     val isRunning: Boolean = false,
     val currentSessionStartTime: Long? = null,
@@ -47,6 +48,8 @@ data class CheckInUiState(
     val todaySessions: List<CheckInSession> = emptyList(),
     val hasEverTracked: Boolean = false,
     val showPresenceGate: Boolean = false,
+    /** Every habit is archived and no session is open: there is nothing to check in to. */
+    val noActiveHabit: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -103,6 +106,8 @@ class CheckInViewModel(
                 // it is this habit's; the switcher lock means it always is, and this is the backstop.
                 val openToday = sessions.firstOrNull { it.stoppedAt == null }
                 val ticker = openToday ?: active?.takeIf { it.dateKey != todayKey && it.habitId == habitId }
+                // The habit shown is archived only when none is active, or while its session is open.
+                val noActiveHabit = habit.archived && ticker == null
                 CheckInUiState(
                     loading = false,
                     habitId = habitId,
@@ -112,10 +117,14 @@ class CheckInViewModel(
                     todayDateKey = todayKey,
                     todaySessions = sessions,
                     hasEverTracked = trackingStart != null,
-                    showPresenceGate = action != null,
+                    showPresenceGate = action != null && !noActiveHabit,
+                    noActiveHabit = noActiveHabit,
                 )
             }
-        }.stateIn(
+        }
+        // A gate whose habit was archived under it is dropped, never left to open for the next habit.
+        .onEach { if (it.noActiveHabit) pendingAction.value = null }
+        .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5000),
             // `hasEverTracked` comes from the sessions table, so it cannot be seeded synchronously.

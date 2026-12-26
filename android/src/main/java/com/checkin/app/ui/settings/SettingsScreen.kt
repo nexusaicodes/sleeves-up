@@ -4,28 +4,33 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.List
 import com.adevinta.spark.icons.LockOutline
+import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.CheckInApplication
 import com.checkin.app.R
-import com.checkin.app.ui.about.AboutCard
+import com.checkin.app.ui.about.AboutSection
 import com.checkin.app.ui.components.ActionRow
 import com.checkin.app.ui.components.AppIcons
-import com.checkin.app.ui.components.LocalSnackbarHostState
+import com.checkin.app.ui.components.LocalAppMessages
 import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.screenContentPadding
-import kotlinx.coroutines.launch
 
 /**
- * Settings holds a link to the habits, the app language, and About, and the shortness is by design.
+ * Settings holds three groups on both platforms: what applies to the whole app (Sync and the app
+ * language, untitled, since their own labels say what they are), what applies to each habit
+ * (Habits), and the links about the app ([AboutSection]). A header names a group's kind, not its
+ * size, so Habits keeps its header with one row here and two on iOS, where the notifications row
+ * joins it. The shortness is by design.
  *
  * There is no daily target to configure, sessions are immutable, and a notification's opt-out is its
  * channel — an in-app switch beside one could only ever agree with it or lie about it, and Android
@@ -35,8 +40,8 @@ import kotlinx.coroutines.launch
  * the habit they belong to, so this screen holds no state of its own; [runningHabitName] is passed in
  * only to lock the Habits link while a session runs. The language is the platform's per-app
  * setting: [LanguageRow] reads and writes it through `LocaleManager`, so its short list and
- * Android's own screen cannot disagree. Below API 33 there is no per-app setting, so the section is
- * absent and the app follows the system language.
+ * Android's own screen cannot disagree. Below API 33 there is no per-app setting, so the row is
+ * absent, the first group holds Sync alone, and the app follows the system language.
  */
 @Composable
 fun SettingsScreen(
@@ -44,17 +49,17 @@ fun SettingsScreen(
     runningHabitName: String?,
     onOpenHabits: () -> Unit,
     onOpenLicenses: () -> Unit,
+    onOpenSync: () -> Unit,
 ) {
-    // Screen-scoped, not item-scoped: the About card that posts these messages is a lazy item, and a
-    // scope remembered inside it is cancelled the moment the card scrolls away.
-    val snackbarHostState = LocalSnackbarHostState.current
-    val scope = rememberCoroutineScope()
+    // Posted from the scaffold's scope, never one remembered in the About section, a lazy item whose
+    // scope is cancelled the moment it scrolls away.
+    val messages = LocalAppMessages.current
     val context = LocalContext.current
     val languageSettings = remember(context) {
         (context.applicationContext as CheckInApplication).container.languageSettings
     }
     val showMessage: (String) -> Unit = { message ->
-        scope.launch { snackbarHostState.showSnackbar(message) }
+        messages.show(message)
     }
 
     LazyColumn(
@@ -62,6 +67,22 @@ fun SettingsScreen(
         contentPadding = screenContentPadding(innerPadding),
         verticalArrangement = Arrangement.spacedBy(Spacing.L),
     ) {
+        item {
+            RowGroup {
+                row {
+                    ActionRow(
+                        label = stringResource(R.string.sync_row),
+                        icon = AppIcons.ChevronEnd,
+                        contentDescription = null,
+                        leadingIcon = SparkIcon.Vector(Icons.Outlined.Devices),
+                        onClick = onOpenSync,
+                    )
+                }
+                languageSettings?.let { settings ->
+                    row { LanguageRow(settings) }
+                }
+            }
+        }
         item {
             RowGroup(label = stringResource(R.string.habits_section)) {
                 row {
@@ -80,15 +101,8 @@ fun SettingsScreen(
                 }
             }
         }
-        languageSettings?.let { settings ->
-            item {
-                RowGroup(label = stringResource(R.string.language_section)) {
-                    row { LanguageRow(settings) }
-                }
-            }
-        }
         item {
-            AboutCard(
+            AboutSection(
                 onOpenLicenses = onOpenLicenses,
                 showMessage = showMessage,
             )

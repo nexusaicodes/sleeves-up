@@ -19,6 +19,22 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
+    /// Where the server pings this device to sync (`PushPings`).
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        Task { @MainActor in await PushPings.received(deviceToken: deviceToken) }
+    }
+
+    /// No token, no pings: the device syncs when opened, as without them.
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {}
+
+    /// The server's ping, a background push with no content: one sync round before returning, since
+    /// iOS may suspend the app the moment this does.
+    func application(
+        _ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]
+    ) async -> UIBackgroundFetchResult {
+        await PushPings.ping()
+    }
+
     /// Returns only once the response is acted on: iOS may suspend a background launch the moment
     /// this returns, so a Snooze or Skip today is written and replanned first.
     nonisolated func userNotificationCenter(
@@ -29,8 +45,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let routed = NotificationResponseRoute.route(
             category: content.categoryIdentifier,
             action: response.actionIdentifier,
-            habitUuid: content.userInfo[NotificationKinds.habitUuidKey] as? String,
-            dateKey: content.userInfo[NotificationKinds.dateKeyKey] as? String
+            habitId: content.userInfo[NotificationKinds.habitIdKey] as? String,
+            day: content.userInfo[NotificationKinds.dateKeyKey] as? String,
+            step: content.userInfo[NotificationKinds.stepKey] as? Int
         )
         guard let routed else { return }
         await act(on: routed)
@@ -41,16 +58,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         switch routed {
         case .checkOut:
             taps.receive(.checkOut)
-        case let .habit(uuid, dateKey, .open):
-            taps.receive(.checkIn(habitUuid: uuid))
-            if let dateKey { HabitReminderResponses.record(.snooze, habitUuid: uuid, ringDateKey: dateKey) }
-        case let .habit(uuid, dateKey?, .snooze):
-            HabitReminderResponses.record(.snooze, habitUuid: uuid, ringDateKey: dateKey)
-        case let .habit(uuid, dateKey?, .skip):
-            HabitReminderResponses.record(.skip, habitUuid: uuid, ringDateKey: dateKey)
-        case .habit(_, nil, _):
-            // `route` gives a Snooze or Skip today only with a day; nothing to record without one.
-            break
+        case let .habit(id, day, step, .open):
+            taps.receive(.checkIn(habitId: id))
+            HabitReminderResponses.record(.tapped, habitId: id, ringDay: day, step: step)
+        case let .habit(id, day, step, .snooze):
+            HabitReminderResponses.record(.snoozed, habitId: id, ringDay: day, step: step)
+        case let .habit(id, day, step, .skip):
+            HabitReminderResponses.record(.skipped, habitId: id, ringDay: day, step: step)
         }
     }
 

@@ -161,12 +161,40 @@ val OPEN_SOURCE_LIBRARIES: List<OpenSourceLibrary> = listOf(
         licenses = listOf(LibraryLicense.PLAY_CORE_TOS),
         note = R.string.licenses_note_play,
     ),
+    // One literal, however long: verifyLicenseCoverage reads each entry's coordinates as one string.
+    @Suppress("ktlint:standard:max-line-length")
     OpenSourceLibrary(
         name = "Google Play services",
-        coordinates = "com.google.android.gms:play-services-basement,play-services-tasks",
+        coordinates = "com.google.android.gms:play-services-base,play-services-basement,play-services-location,play-services-places-placereport,play-services-tasks",
         copyright = "Copyright © Google LLC",
         licenses = listOf(LibraryLicense.ANDROID_SDK_LICENSE),
         note = R.string.licenses_note_play_services,
+    ),
+    OpenSourceLibrary(
+        name = "Play Billing",
+        coordinates = "com.android.billingclient:billing",
+        copyright = "Copyright © Google LLC",
+        licenses = listOf(LibraryLicense.ANDROID_SDK_LICENSE),
+        note = R.string.licenses_note_play_billing,
+    ),
+    OpenSourceLibrary(
+        name = "Google Datatransport",
+        coordinates = "com.google.android.datatransport:*",
+        copyright = "Copyright © Google LLC",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
+        note = R.string.licenses_note_datatransport,
+    ),
+    OpenSourceLibrary(
+        name = "Firebase Encoders",
+        coordinates = "com.google.firebase:firebase-encoders,firebase-encoders-json,firebase-encoders-proto",
+        copyright = "Copyright © Google LLC",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
+    ),
+    OpenSourceLibrary(
+        name = "javax.inject",
+        coordinates = "javax.inject:javax.inject",
+        copyright = "Copyright © The JSR-330 Expert Group",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
     ),
     OpenSourceLibrary(
         name = "Spark",

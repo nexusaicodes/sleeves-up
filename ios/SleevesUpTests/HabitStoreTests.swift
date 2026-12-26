@@ -9,45 +9,34 @@ import XCTest
 final class HabitStoreTests: XCTestCase {
 
     private let utcJun15At0900: Int64 = 1_781_514_000_000
-    private var defaults: UserDefaults!
-    private var uuids = 0
 
-    override func setUp() async throws {
-        defaults = UserDefaults(suiteName: "HabitStoreTests")!
-        defaults.removePersistentDomain(forName: "HabitStoreTests")
-    }
+    private var stores: RecordStores!
 
     private func makeStores() throws -> (HabitStore, SessionStore) {
-        let database = try RecordDatabase.openInMemory(nowMs: 0)
         let now = { [utcJun15At0900] in Clock.date(ms: utcJun15At0900) }
-        let habits = HabitStore(database: database, now: now) { [unowned self] in
-            uuids += 1
-            return "uuid-\(uuids)"
-        }
-        let sessions = SessionStore(
-            database: database,
-            zones: SessionZones(defaults: defaults),
-            now: now,
-            zone: { TimeZone(identifier: "UTC")! }
-        )
+        stores = try RecordStores.inMemory(now: now)
+        let habits = HabitStore(stores: stores, now: now)
         try habits.reload()
+        let sessions = SessionStore(
+            stores: stores, now: now, zone: { TimeZone(identifier: "UTC")! }, habitId: habits.active.first?.id
+        )
         return (habits, sessions)
     }
 
-    /// Names the seed habit Gym and adds Reading and Guitar, ids 1, 2 and 3.
+    /// Names the seed habit Gym and adds Reading and Guitar.
     private func threeHabits(_ habits: HabitStore) throws {
-        XCTAssertEqual(try habits.rename(RecordDatabase.seedHabitId, to: "Gym"), .saved)
-        XCTAssertEqual(try habits.create(name: "Reading"), .saved)
-        XCTAssertEqual(try habits.create(name: "Guitar"), .saved)
+        assertSaved(try habits.rename(try habits.id(nil), to: "Gym"))
+        assertSaved(try habits.create(name: "Reading"))
+        assertSaved(try habits.create(name: "Guitar"))
     }
 
     func testAFreshRecordShowsTheUnnamedSeedHabit() throws {
         let (habits, _) = try makeStores()
-        XCTAssertEqual(habits.active.map(\.id), [RecordDatabase.seedHabitId])
-        XCTAssertEqual(habits.selected?.id, RecordDatabase.seedHabitId)
-        XCTAssertEqual(habits.needingName?.id, RecordDatabase.seedHabitId)
+        XCTAssertEqual(habits.active.map(\.name), [nil])
+        XCTAssertEqual(habits.selected?.id, try habits.id(nil))
+        XCTAssertEqual(habits.needingName?.id, try habits.id(nil))
 
-        XCTAssertEqual(try habits.rename(RecordDatabase.seedHabitId, to: "  Morning   run "), .saved)
+        assertSaved(try habits.rename(try habits.id(nil), to: "  Morning   run "))
         XCTAssertEqual(habits.selected?.name, "Morning run")
         XCTAssertNil(habits.needingName)
     }
@@ -56,7 +45,7 @@ final class HabitStoreTests: XCTestCase {
         let (habits, _) = try makeStores()
         try threeHabits(habits)
         XCTAssertEqual(habits.active.map(\.name), ["Gym", "Reading", "Guitar"])
-        XCTAssertEqual(habits.selected?.id, 1)
+        XCTAssertEqual(habits.selected?.name, "Gym")
         XCTAssertEqual(try habits.create(name: " gYM "), .rejected(.duplicate))
         XCTAssertEqual(try habits.create(name: "   "), .rejected(.blank))
         XCTAssertEqual(habits.active.count, 3)
@@ -65,63 +54,113 @@ final class HabitStoreTests: XCTestCase {
     func testRenamingKeepsItsOwnNameAndRefusesAnother() throws {
         let (habits, _) = try makeStores()
         try threeHabits(habits)
-        XCTAssertEqual(try habits.rename(2, to: "reading"), .saved)
-        XCTAssertEqual(try habits.rename(2, to: "Gym"), .rejected(.duplicate))
-        XCTAssertEqual(try habits.rename(99, to: "Swim"), .missing)
+        assertSaved(try habits.rename(try habits.id("Reading"), to: "reading"))
+        XCTAssertEqual(try habits.rename(try habits.id("reading"), to: "Gym"), .rejected(.duplicate))
+        XCTAssertEqual(try habits.rename("missing", to: "Swim"), .missing)
     }
 
     func testTheSelectionIsLockedToTheRunningHabit() throws {
         let (habits, sessions) = try makeStores()
         try threeHabits(habits)
-        XCTAssertTrue(try habits.select(2))
-        try sessions.show(habitId: 2)
+        XCTAssertTrue(try habits.select(try habits.id("Reading")))
+        try sessions.show(habitId: try habits.id("Reading"))
         XCTAssertEqual(try sessions.checkIn(), .opened)
         try habits.reload()
 
         XCTAssertTrue(habits.isLocked)
-        XCTAssertFalse(try habits.select(1))
-        XCTAssertEqual(habits.selected?.id, 2)
+        XCTAssertFalse(try habits.select(try habits.id("Gym")))
+        XCTAssertEqual(habits.selected?.name, "Reading")
 
         try sessions.checkOut()
         try habits.reload()
         XCTAssertFalse(habits.isLocked)
-        XCTAssertTrue(try habits.select(1))
-        XCTAssertEqual(habits.selected?.id, 1)
+        XCTAssertTrue(try habits.select(try habits.id("Gym")))
+        XCTAssertEqual(habits.selected?.name, "Gym")
     }
 
-    func testArchiveRefusesTheRunningAndTheLastHabit() throws {
+    func testArchiveRefusesTheRunningHabit() throws {
         let (habits, sessions) = try makeStores()
-        XCTAssertEqual(try habits.archive(1), .lastActive)
-
-        XCTAssertEqual(try habits.create(name: "Reading"), .saved)
+        assertSaved(try habits.create(name: "Reading"))
         _ = try sessions.checkIn()
         try habits.reload()
-        XCTAssertEqual(try habits.archive(1), .running)
+        XCTAssertEqual(try habits.archive(try habits.id(nil)), .running)
         XCTAssertEqual(habits.archived.count, 0)
+    }
+
+    /// With none active, the archived habit stays shown for its record, and a new habit takes over.
+    func testTheLastHabitArchivesAndStaysShownUntilANewOne() throws {
+        let (habits, _) = try makeStores()
+        assertSaved(try habits.rename(try habits.id(nil), to: "Gym"))
+        XCTAssertNil(habits.selected?.archivedAt)
+        XCTAssertEqual(try habits.archive(try habits.id("Gym")), .archived)
+        XCTAssertTrue(habits.active.isEmpty)
+        XCTAssertNil(habits.needingName, "no naming step is owed")
+        XCTAssertEqual(habits.selected?.name, "Gym")
+        XCTAssertNotNil(habits.selected?.archivedAt)
+
+        assertSaved(try habits.create(name: "Reading"))
+        XCTAssertEqual(habits.selected?.name, "Reading")
+
+        // Restoring the old habit later leaves the screen on the one made since.
+        assertSaved(try habits.restore(try habits.id("Gym")))
+        XCTAssertEqual(habits.selected?.name, "Reading")
+    }
+
+    func testRestoringTheOnlyHabitShowsItActive() throws {
+        let (habits, _) = try makeStores()
+        assertSaved(try habits.rename(try habits.id(nil), to: "Gym"))
+        XCTAssertEqual(try habits.archive(try habits.id("Gym")), .archived)
+        assertSaved(try habits.restore(try habits.id("Gym")))
+        XCTAssertEqual(habits.selected?.name, "Gym")
+        XCTAssertNil(habits.selected?.archivedAt)
+    }
+
+    /// Another device's archive of the habit running here, as sync applies it: the row alone changes.
+    func testAHabitArchivedElsewhereWhileRunningStaysShownUntilCheckOut() throws {
+        let stores = try RecordStores.inMemory(now: Date.init)
+        let habits = HabitStore(stores: stores)
+        try habits.reload()
+        assertSaved(try habits.rename(try habits.id(nil), to: "Gym"))
+        assertSaved(try habits.create(name: "Reading"))
+        let gym = try habits.id("Gym")
+        let sessions = SessionStore(stores: stores, habitId: gym)
+        XCTAssertEqual(try sessions.checkIn(), .opened)
+        try stores.database.write { db in
+            let row = try XCTUnwrap(try Habits.byId(db, gym))
+            try row.with(archived: true, updatedAt: Clock.nowMs(Date()) + 1).put(db)
+        }
+        try habits.reload()
+        XCTAssertEqual(habits.selected?.id, gym)
+        XCTAssertEqual(habits.running?.id, gym)
+
+        try sessions.checkOut()
+        try habits.reload()
+        XCTAssertNil(habits.running)
+        XCTAssertEqual(habits.selected?.name, "Reading")
     }
 
     func testArchivingTheSelectedHabitMovesTheSelectionToTheFirstLeft() throws {
         let (habits, _) = try makeStores()
         try threeHabits(habits)
-        XCTAssertEqual(try habits.archive(1), .archived)
-        XCTAssertEqual(habits.selected?.id, 2)
-        XCTAssertEqual(habits.archived.map(\.id), [1])
+        XCTAssertEqual(try habits.archive(try habits.id("Gym")), .archived)
+        XCTAssertEqual(habits.selected?.name, "Reading")
+        XCTAssertEqual(habits.archived.map(\.name), ["Gym"])
 
-        XCTAssertEqual(try habits.archive(3), .archived)
-        XCTAssertEqual(habits.selected?.id, 2)
-        XCTAssertFalse(try habits.select(3), "an archived habit cannot be selected")
+        XCTAssertEqual(try habits.archive(try habits.id("Guitar")), .archived)
+        XCTAssertEqual(habits.selected?.name, "Reading")
+        XCTAssertFalse(try habits.select(try habits.id("Guitar")), "an archived habit cannot be selected")
     }
 
     func testRestoreIsRefusedWhenItsNameWasTakenSince() throws {
         let (habits, _) = try makeStores()
         try threeHabits(habits)
-        XCTAssertEqual(try habits.archive(3), .archived)
-        XCTAssertEqual(try habits.create(name: "guitar"), .saved)
-        XCTAssertEqual(try habits.restore(3), .rejected(.duplicate))
+        XCTAssertEqual(try habits.archive(try habits.id("Guitar")), .archived)
+        assertSaved(try habits.create(name: "guitar"))
+        XCTAssertEqual(try habits.restore(try habits.id("Guitar")), .rejected(.duplicate))
 
-        XCTAssertEqual(try habits.rename(4, to: "Bass"), .saved)
-        XCTAssertEqual(try habits.restore(3), .saved)
-        XCTAssertEqual(habits.active.map(\.id), [1, 2, 3, 4])
+        assertSaved(try habits.rename(try habits.id("guitar"), to: "Bass"))
+        assertSaved(try habits.restore(try habits.id("Guitar")))
+        XCTAssertEqual(habits.active.map(\.name), ["Gym", "Reading", "Guitar", "Bass"])
     }
 
     func testCheckInWritesToTheShownHabitAndTodayListsOnlyItsSessions() throws {
@@ -130,30 +169,50 @@ final class HabitStoreTests: XCTestCase {
         _ = try sessions.checkIn()
         try sessions.checkOut()
 
-        try sessions.show(habitId: 2)
+        try sessions.show(habitId: try habits.id("Reading"))
         XCTAssertEqual(sessions.todaySessions.count, 0)
         XCTAssertEqual(try sessions.checkIn(), .opened)
-        XCTAssertEqual(sessions.openSession?.habitId, 2)
-        XCTAssertEqual(sessions.todaySessions.map(\.habitId), [2])
+        XCTAssertEqual(sessions.openSession?.habitId, try habits.id("Reading"))
+        XCTAssertEqual(sessions.todaySessions.map(\.habitId), [try habits.id("Reading")])
 
-        try sessions.show(habitId: 1)
+        try sessions.show(habitId: try habits.id("Gym"))
         XCTAssertEqual(try sessions.checkIn(), .otherHabitOpen)
-        XCTAssertEqual(sessions.todaySessions.map(\.habitId), [1])
+        XCTAssertEqual(sessions.todaySessions.map(\.habitId), [try habits.id("Gym")])
     }
 
-    func testTheSelectionSurvivesReopeningTheRecord() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let path = folder.appendingPathComponent("record.sqlite").path
+    func testNoTwoActiveHabitsShareAReminderMinute() throws {
+        let (habits, _) = try makeStores()
+        try threeHabits(habits)
+        XCTAssertEqual(habits.active.map(\.reminderMinute), [600, 615, 585], "each new one the nearest free minute")
 
-        let first = HabitStore(database: try RecordDatabase.open(path: path, nowMs: 0))
-        try first.reload()
-        _ = try first.create(name: "Reading")
-        XCTAssertTrue(try first.select(2))
+        let gym = try XCTUnwrap(habits.active.first)
+        XCTAssertEqual(try habits.create(name: "Swim", minute: 600), .timeTaken(by: gym))
+        XCTAssertEqual(
+            try habits.edit(try habits.id("Guitar"), name: "Guitar", minute: 600, snoozeMinutes: 10), .timeTaken(by: gym)
+        )
+        XCTAssertEqual(habits.active.count, 3)
+    }
 
-        let second = HabitStore(database: try RecordDatabase.open(path: path, nowMs: 0))
+    func testARestoreMovesOffAMinuteTakenSince() throws {
+        let (habits, _) = try makeStores()
+        try threeHabits(habits)
+        let guitar = try habits.id("Guitar")
+        XCTAssertEqual(try habits.archive(guitar), .archived)
+        assertSaved(try habits.create(name: "Swim", minute: 585))
+
+        guard case let .saved(restored, moved) = try habits.restore(guitar) else { return XCTFail("not restored") }
+        XCTAssertEqual(moved, restored.reminderMinute)
+        XCTAssertNotEqual(restored.reminderMinute, 585)
+        XCTAssertEqual(Set(habits.active.map(\.reminderMinute)).count, 4)
+    }
+
+    func testTheSelectionIsReadBackByANewStore() throws {
+        let (habits, _) = try makeStores()
+        assertSaved(try habits.create(name: "Reading"))
+        XCTAssertTrue(try habits.select(try habits.id("Reading")))
+
+        let second = HabitStore(stores: stores)
         try second.reload()
-        XCTAssertEqual(second.selected?.id, 2)
+        XCTAssertEqual(second.selected?.name, "Reading")
     }
 }

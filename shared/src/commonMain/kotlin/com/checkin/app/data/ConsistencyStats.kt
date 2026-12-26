@@ -34,10 +34,20 @@ object ConsistencyStats {
      * The test is free because the aggregate queries keep only completed sessions: a key for [today]
      * in [summaries] *is* "today has ended a session", so an open one correctly counts for nothing.
      * It follows that [summaries] can hold no key later than the returned day, which is why
-     * [totalDurationMs] and [showedUpDays] need no range of their own.
+     * [totalDurationMs] and [showedUpDays] need no range of their own. Callers ask for today with a
+     * one-day query, never by reading the whole record.
      */
     fun countedThrough(summaries: Map<String, DailyAggregate>, today: LocalDate): LocalDate =
         if (showedUp(summaries, today)) today else today.minus(1, DateTimeUnit.DAY)
+
+    /**
+     * [countedThrough] for a habit archived on [archivedOn], where its counting ends: no day after it is
+     * one the user missed. [summaries] covers [archivedOn] to today. The archive's own day counts only
+     * when shown up for, and a later session, brought by another device or open as it was archived,
+     * carries the count to its day, so no recorded day is ever left out.
+     */
+    fun countedThroughArchived(summaries: Map<String, DailyAggregate>, archivedOn: LocalDate): LocalDate =
+        summaries.keys.maxOrNull()?.let(LocalDate::parse) ?: archivedOn.minus(1, DateTimeUnit.DAY)
 
     fun showedUpDays(summaries: Map<String, DailyAggregate>): Int = summaries.size
 
