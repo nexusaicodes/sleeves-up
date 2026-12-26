@@ -230,6 +230,8 @@ dependencies {
     // nothing, standing every seam up with a hand-written fake instead (android/src/test/.../Fakes.kt).
     // There is no androidTest source set, so no instrumentation dependency has anything to run.
     testImplementation("junit:junit:4.13.2")
+    // A real SQLite for the record's migration and trigger tests, on the JVM; never packaged.
+    testImplementation("androidx.sqlite:sqlite-bundled-jvm:2.6.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

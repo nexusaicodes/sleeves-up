@@ -1,15 +1,16 @@
 package com.checkin.app.data.local
 
-import com.checkin.app.data.local.ClosedBy
+import com.checkin.app.data.repository.CheckInRepository
+import com.checkin.app.record.RecordDays
+import com.checkin.app.record.SessionMetaRow
+import com.checkin.app.record.StartSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.io.File
 
 /**
- * The stored strings are frozen: they are CSV cells, and the DAO's aggregate queries spell each one
- * out literally. A renamed value would orphan every row already written under the old one, and a
- * value the SQL does not count would drop its sessions from the CSV's ending columns.
+ * The export strings are frozen: they are CSV cells. The record stores an ending as `end_reason`
+ * and `end_source`, and each must read back as the ending it was written from.
  */
 class ClosedByTest {
 
@@ -32,24 +33,13 @@ class ClosedByTest {
         assertNull(ClosedBy.fromStored("pause"))
     }
 
-    /** Both aggregate queries count every ending, so each value appears in the DAO once per query. */
+    /** Every ending writes one record close, and that close reads back as the same ending. */
     @Test
-    fun `the DAO's aggregates count every ending and nothing else`() {
-        val dao = File("src/main/java/com/checkin/app/data/local/CheckInSessionDao.kt").readText()
-        val counted = Regex("""closed_by = '([a-z_]+)'""").findAll(dao).map { it.groupValues[1] }.toList()
-        val queries = AGGREGATE_QUERIES
-
-        assertEquals(
-            ClosedBy.entries.map { it.storedValue }.sorted(),
-            counted.distinct().sorted(),
-        )
-        ClosedBy.entries.forEach { value ->
-            assertEquals(value.name, queries, counted.count { it == value.storedValue })
+    fun `every ending round-trips through the record's close`() {
+        ClosedBy.entries.forEach { closedBy ->
+            val (reason, source) = CheckInRepository.closeOf(closedBy)
+            val meta = SessionMetaRow("s", StartSource.IN_APP, "d", reason, source, "d")
+            assertEquals(closedBy, RecordDays.closedBy(meta))
         }
-    }
-
-    private companion object {
-        /** `getDailyAggregates` and its flow twin. */
-        const val AGGREGATE_QUERIES = 2
     }
 }

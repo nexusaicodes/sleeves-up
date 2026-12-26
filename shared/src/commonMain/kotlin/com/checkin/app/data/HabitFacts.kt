@@ -1,14 +1,12 @@
 package com.checkin.app.data
 
 /**
- * What the shared habit rules read of a habit: its row id, its permanent uuid, its name (null while
- * it is owed one) and whether it is archived. The Android app's Room entity `Habit` implements it,
- * so the rules take the stored rows as they are, with no mapping and no storage type in `:shared`.
- * Platform-only fields, such as Android's notification channel id, stay on the platform's own type.
+ * What the shared habit rules read of a habit: its id (a UUIDv7, permanent, the same on every
+ * device), its name (null while it is owed one) and whether it is archived. Each app's habit type
+ * implements it, so the rules take habits as the app holds them, with no storage type in `:shared`.
  */
 interface HabitFacts {
-    val id: Long
-    val uuid: String
+    val id: String
     val name: String?
     val archived: Boolean
 }

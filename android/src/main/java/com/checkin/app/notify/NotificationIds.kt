@@ -62,7 +62,8 @@ object NotificationIds {
 
     /**
      * Where habit nudge ids start: far above every fixed id, so no habit's block can reach one.
-     * Each habit owns [HABIT_NUDGE_SLOTS] ids from `base + habitId * slots`, one per nudge slot.
+     * Each habit owns [HABIT_NUDGE_SLOTS] ids from `base + block * slots`, one per nudge slot, where
+     * the block comes from the habit's id ([habitNudge]).
      */
     const val HABIT_NUDGE_BASE = 100_000
 
@@ -73,14 +74,18 @@ object NotificationIds {
     const val HABIT_NUDGE_SLOTS = 4
 
     /**
-     * The id [slot]'s nudge for [habitId] posts under. Built from the row id rather than the uuid,
-     * because an id is only ever held by the tray, which does not survive the fresh database a
-     * restore lands on — the one case where a row id is reassigned.
+     * The id [slot]'s nudge for [habitId] posts under. Habit ids are UUIDv7 strings, so the block is
+     * the id's `String.hashCode` (fixed by the Java spec, the same on every run) folded into
+     * [HABIT_NUDGE_BLOCKS]. Two habits on one block is possible but needs thousands of habits to be
+     * likely; it would make one habit's ring replace the other's in the tray, never lose a record.
      */
-    fun habitNudge(habitId: Long, slot: Int): Int {
+    fun habitNudge(habitId: String, slot: Int): Int {
         require(slot in 0 until HABIT_NUDGE_SLOTS) { "slot $slot outside a habit's block" }
-        return Math.toIntExact(HABIT_NUDGE_BASE + habitId * HABIT_NUDGE_SLOTS + slot)
+        return HABIT_NUDGE_BASE + habitId.hashCode().mod(HABIT_NUDGE_BLOCKS) * HABIT_NUDGE_SLOTS + slot
     }
+
+    /** Blocks the habit ids fold into; keeps every nudge id well inside an `Int`. */
+    const val HABIT_NUDGE_BLOCKS = 1_000_000
 
     /**
      * Ids earlier builds posted nudges under and nothing posts under now: v3.0's three checkpoints,
@@ -93,4 +98,4 @@ object NotificationIds {
 }
 
 /** The id this nudge posts under for [habitId]: its habit's block plus its fixed [Nudge.slot]. */
-fun Nudge.notificationIdFor(habitId: Long): Int = NotificationIds.habitNudge(habitId, slot)
+fun Nudge.notificationIdFor(habitId: String): Int = NotificationIds.habitNudge(habitId, slot)

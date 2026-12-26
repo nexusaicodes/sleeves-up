@@ -75,7 +75,7 @@ import kotlinx.coroutines.launch
 internal fun HabitEditorSheet(
     state: HabitsUiState,
     viewModel: HabitsViewModel,
-    habitId: Long?,
+    habitId: String?,
     onDismiss: () -> Unit,
 ) {
     // The form takes its initial values once, so it waits for the first list rather than opening on
@@ -110,7 +110,7 @@ internal fun HabitEditorSheet(
         initialMinute = entry?.reminderMinute ?: state.freeMinute,
         initialSnoozeMinutes = entry?.snoozeMinutes ?: NudgeConfig.DEFAULT_SNOOZE_MINUTES,
         nameProblem = { viewModel.nameProblem(it, habitId) },
-        timeClash = { viewModel.timeClash(it, entry?.habit?.uuid) },
+        timeClash = { viewModel.timeClash(it, entry?.habit?.id) },
         onSave = { name, minute, snooze, onResult ->
             // Once the sheet is sliding away, a further Save writes nothing: the first has landed.
             if (closing) {

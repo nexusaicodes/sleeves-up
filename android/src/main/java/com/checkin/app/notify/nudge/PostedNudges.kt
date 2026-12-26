@@ -17,7 +17,7 @@ import com.checkin.app.data.local.Habit
  * Cancelling only — this seam records nothing; see [NudgeSendLog] for why.
  */
 interface PostedNudges {
-    fun retire(habitId: Long)
+    fun retire(habitId: String)
 }
 
 /**

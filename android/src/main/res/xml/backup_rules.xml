@@ -3,9 +3,8 @@
     <!-- Read below API 31 only, and the app's minSdk is 31, so data_extraction_rules.xml is
          authoritative and carries the reasoning. Its cloud-backup exclusions are mirrored here so the
          two cannot describe different policies. -->
-    <exclude domain="sharedpref" path="checkin_timer_prefs.xml" />
+    <exclude domain="sharedpref" path="device.xml" />
+    <exclude domain="sharedpref" path="onboarding.xml" />
     <exclude domain="sharedpref" path="prompt_prefs.xml" />
-    <exclude domain="database" path="sync.db" />
-    <exclude domain="database" path="sync.db-wal" />
-    <exclude domain="database" path="sync.db-shm" />
+    <exclude domain="sharedpref" path="checkin_timer_prefs.xml" />
 </full-backup-content>

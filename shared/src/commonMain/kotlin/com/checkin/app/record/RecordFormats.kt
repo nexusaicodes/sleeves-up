@@ -54,6 +54,14 @@ object RecordFormats {
     }
 
     /** Whether [id] names a zone this platform knows: an IANA id, never an offset. */
+    /**
+     * A stored name as the record holds it: control characters become spaces, the ends are trimmed,
+     * and a blank name becomes null, owed a name. The migration maps today's names through this,
+     * since the validation triggers refuse an empty one.
+     */
+    fun habitName(raw: String?): String? =
+        raw?.map { if (it.isISOControl()) ' ' else it }?.joinToString("")?.trim()?.takeIf { it.isNotEmpty() }
+
     fun isZone(id: String?): Boolean {
         if (id.isNullOrEmpty()) return false
         return try {

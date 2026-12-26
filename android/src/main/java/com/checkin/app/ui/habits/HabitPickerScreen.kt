@@ -37,7 +37,7 @@ import com.checkin.app.ui.theme.LocalAppTypography
  * **Not now** and back both drop the request, landing in the app with nothing selected or written.
  */
 @Composable
-fun HabitPickerScreen(active: List<HabitEntry>, onPick: (habitId: Long) -> Unit, onDismiss: () -> Unit) {
+fun HabitPickerScreen(active: List<HabitEntry>, onPick: (habitId: String) -> Unit, onDismiss: () -> Unit) {
     ConstrainedContent {
         Column(
             modifier = Modifier

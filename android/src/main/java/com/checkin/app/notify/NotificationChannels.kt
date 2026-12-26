@@ -31,12 +31,9 @@ object NotificationChannels {
     const val SYNC = "sync_channel"
 
     /**
-     * The seed habit's reminder channel — the id the single pre-habits nudge channel had, kept so an
-     * updated install's channel, and every setting the user made on it, becomes that habit's. Every
-     * later habit's channel is built from its uuid instead (see [HabitChannels]). The ids live on the
-     * habit row, so nothing posts by this constant; it stays as the frozen record of the id, and
-     * `HabitTest` pins it equal to `Habit.SEED_CHANNEL_ID`, which is what the database seeds.
-     * Frozen for the reasons in the object doc, like every habit's id.
+     * The single pre-habits reminder channel, later the seed habit's. Retired with the record's
+     * migration, which names every habit's channel from its id; the habit reconcile deletes it
+     * (`AndroidHabitChannels.sync`). Kept as the frozen record of the id, never reused.
      */
     const val NUDGE = "nudge_channel"
 

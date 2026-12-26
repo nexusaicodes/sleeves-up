@@ -9,16 +9,14 @@ import kotlin.test.assertTrue
 class HabitWritesTest {
 
     private data class TestHabit(
-        override val id: Long,
+        override val id: String,
         override val name: String?,
         override val archived: Boolean = false,
-    ) : HabitFacts {
-        override val uuid: String = "u$id"
-    }
+    ) : HabitFacts
 
-    private val gym = TestHabit(1, "Gym")
-    private val reading = TestHabit(2, "Reading")
-    private val guitar = TestHabit(3, "Guitar")
+    private val gym = TestHabit("1", "Gym")
+    private val reading = TestHabit("2", "Reading")
+    private val guitar = TestHabit("3", "Guitar")
 
     @Test
     fun `an active habit can be selected with nothing running`() {
@@ -27,12 +25,12 @@ class HabitWritesTest {
 
     @Test
     fun `the running habit can be selected`() {
-        assertTrue(HabitWrites.canSelect(reading, runningHabitId = 2))
+        assertTrue(HabitWrites.canSelect(reading, runningHabitId = "2"))
     }
 
     @Test
     fun `no other habit can be selected while one is running`() {
-        assertFalse(HabitWrites.canSelect(reading, runningHabitId = 1))
+        assertFalse(HabitWrites.canSelect(reading, runningHabitId = "1"))
     }
 
     @Test
@@ -43,58 +41,58 @@ class HabitWritesTest {
 
     @Test
     fun `the running habit cannot be archived`() {
-        assertEquals(ArchiveResult.RUNNING, HabitWrites.archiveRefusal(2, runningHabitId = 2))
+        assertEquals(ArchiveResult.RUNNING, HabitWrites.archiveRefusal("2", runningHabitId = "2"))
     }
 
     @Test
     fun `the last active habit can be archived`() {
-        assertNull(HabitWrites.archiveRefusal(1, runningHabitId = null))
-        assertNull(HabitWrites.selectionAfterArchive(1, selectedId = 1, listOf(gym)))
+        assertNull(HabitWrites.archiveRefusal("1", runningHabitId = null))
+        assertNull(HabitWrites.selectionAfterArchive("1", selectedId = "1", listOf(gym)))
     }
 
     @Test
     fun `a habit made or restored with none active takes the selection`() {
-        assertTrue(HabitWrites.takesSelection(selectedId = 1, activeHabits = emptyList()))
+        assertTrue(HabitWrites.takesSelection(selectedId = "1", activeHabits = emptyList()))
         assertTrue(HabitWrites.takesSelection(selectedId = null, activeHabits = listOf(gym)))
-        assertFalse(HabitWrites.takesSelection(selectedId = 1, activeHabits = listOf(gym, reading)))
+        assertFalse(HabitWrites.takesSelection(selectedId = "1", activeHabits = listOf(gym, reading)))
     }
 
     @Test
     fun `a habit can be archived while another one runs`() {
-        assertNull(HabitWrites.archiveRefusal(2, runningHabitId = 1))
+        assertNull(HabitWrites.archiveRefusal("2", runningHabitId = "1"))
     }
 
     @Test
     fun `archiving the selected habit moves the selection to the first habit left`() {
-        assertEquals(1L, HabitWrites.selectionAfterArchive(2, selectedId = 2, listOf(gym, reading, guitar)))
-        assertEquals(2L, HabitWrites.selectionAfterArchive(1, selectedId = 1, listOf(gym, reading, guitar)))
+        assertEquals("1", HabitWrites.selectionAfterArchive("2", selectedId = "2", listOf(gym, reading, guitar)))
+        assertEquals("2", HabitWrites.selectionAfterArchive("1", selectedId = "1", listOf(gym, reading, guitar)))
     }
 
     @Test
     fun `archiving another habit leaves the selection alone`() {
-        assertNull(HabitWrites.selectionAfterArchive(3, selectedId = 1, listOf(gym, reading, guitar)))
-        assertNull(HabitWrites.selectionAfterArchive(3, selectedId = null, listOf(gym, reading, guitar)))
+        assertNull(HabitWrites.selectionAfterArchive("3", selectedId = "1", listOf(gym, reading, guitar)))
+        assertNull(HabitWrites.selectionAfterArchive("3", selectedId = null, listOf(gym, reading, guitar)))
     }
 
     @Test
     fun `a restored habit whose name an active habit took since is refused`() {
-        val archived = TestHabit(4, " gym ", archived = true)
+        val archived = TestHabit("4", " gym ", archived = true)
         assertEquals(NameProblem.DUPLICATE, HabitWrites.restoreProblem(archived, listOf(gym, reading)))
     }
 
     @Test
     fun `a restored habit with a free name or none is allowed`() {
-        assertNull(HabitWrites.restoreProblem(TestHabit(4, "Swim", archived = true), listOf(gym, reading)))
-        assertNull(HabitWrites.restoreProblem(TestHabit(4, null, archived = true), listOf(gym, reading)))
+        assertNull(HabitWrites.restoreProblem(TestHabit("4", "Swim", archived = true), listOf(gym, reading)))
+        assertNull(HabitWrites.restoreProblem(TestHabit("4", null, archived = true), listOf(gym, reading)))
     }
 
     @Test
     fun `a habit is restored under a name longer than today's limit`() {
-        val long = TestHabit(4, "A".repeat(HabitRules.MAX_NAME_LENGTH + 4), archived = true)
+        val long = TestHabit("4", "A".repeat(HabitRules.MAX_NAME_LENGTH + 4), archived = true)
         assertNull(HabitWrites.restoreProblem(long, listOf(gym)))
         assertEquals(
             NameProblem.DUPLICATE,
-            HabitWrites.restoreProblem(TestHabit(5, "gym", archived = true), listOf(gym)),
+            HabitWrites.restoreProblem(TestHabit("5", "gym", archived = true), listOf(gym)),
         )
     }
 }

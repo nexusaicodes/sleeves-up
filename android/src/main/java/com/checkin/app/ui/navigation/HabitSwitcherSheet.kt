@@ -48,7 +48,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun HabitSwitcherSheet(
     state: HabitsUiState,
-    onSelect: (habitId: Long) -> Unit,
+    onSelect: (habitId: String) -> Unit,
     onManage: () -> Unit,
     onDismiss: () -> Unit,
 ) {

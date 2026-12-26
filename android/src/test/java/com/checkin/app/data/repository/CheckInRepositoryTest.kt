@@ -2,15 +2,17 @@
 
 package com.checkin.app.data.repository
 
-import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.data.local.CheckInSessionDao
 import com.checkin.app.data.local.ClosedBy
-import com.checkin.app.data.local.Habit
+import com.checkin.app.data.local.SessionJoin
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.CheckInResult
+import com.checkin.app.record.Uuid7
 import com.checkin.app.testing.FakeCheckInSessionDao
 import com.checkin.app.testing.FakeTimeSource
+import com.checkin.app.testing.SEED_HABIT_ID
 import com.checkin.app.testing.open
+import com.checkin.app.testing.testCheckInRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -34,13 +36,17 @@ class CheckInRepositoryTest {
     @Test
     fun `checkIn attributes the session to the check-in local date`() = runBlocking {
         val dao = FakeCheckInSessionDao()
-        val repo = CheckInRepository(dao, FakeTimeSource(1_700_000_000_000L, LocalDate.of(2026, 6, 15)))
+        // 23:30 on the 15th in Karachi is 18:30 UTC: the day is read in the zone checked in under.
+        val karachi = java.time.ZoneId.of("Asia/Karachi")
+        val now = LocalDate.of(2026, 6, 15).atTime(23, 30).atZone(karachi).toInstant().toEpochMilli()
+        val repo = testCheckInRepository(dao, FakeTimeSource(now, LocalDate.of(2026, 6, 15), karachi))
 
         val id = repo.open().id
-        val session = dao.getSessionById(id)!!
+        val session = dao.session(id)!!
 
         assertEquals("2026-06-15", session.dateKey)
-        assertEquals(1_700_000_000_000L, session.startedAt)
+        assertEquals(now, session.startedAt)
+        assertEquals("Asia/Karachi", session.timeZone)
         assertNull(session.stoppedAt)
     }
 
@@ -52,10 +58,10 @@ class CheckInRepositoryTest {
     @Test
     fun `checkIn returns the open session rather than opening a second`() = runBlocking {
         val dao = FakeCheckInSessionDao()
-        val repo = CheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
+        val repo = testCheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
 
         val first = repo.open()
-        val second = repo.checkIn(Habit.SEED_ID)
+        val second = repo.checkIn(SEED_HABIT_ID)
 
         assertEquals(CheckInResult.AlreadyOpen(first), second)
         assertEquals(1, dao.sessions.size)
@@ -64,42 +70,48 @@ class CheckInRepositoryTest {
     @Test
     fun `checkIn opens a new session once the previous one is closed`() = runBlocking {
         val dao = FakeCheckInSessionDao()
-        val repo = CheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
+        val repo = testCheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
 
         val first = repo.open()
-        repo.checkOutAt(first.id, 1000L, ClosedBy.IN_APP)
+        repo.checkOutAt(first.id, at(1000L), ClosedBy.IN_APP)
         val second = repo.open()
 
         assertEquals(2, dao.sessions.size)
-        assertEquals(first.id + 1, second.id)
+        assertNotEquals(first.id, second.id)
     }
 
-    /** The uuid is the session's identity beyond this database: minted once, distinct, never rewritten. */
+    /** The id is the session's identity beyond this database: minted once, distinct, never rewritten. */
     @Test
-    fun `each check-in mints its own lowercase v4 uuid and check-out keeps it`() = runBlocking {
+    fun `each check-in mints its own lowercase v7 id and check-out keeps it`() = runBlocking {
         val dao = FakeCheckInSessionDao()
-        val repo = CheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
-        val v4 = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+        val time = FakeTimeSource(1000L, LocalDate.of(2026, 6, 15))
+        val repo = testCheckInRepository(dao, time, newId = Uuid7.Minter(time::nowMillis)::next)
+        val v4 = Regex("[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 
         val first = repo.open()
-        val closed = repo.checkOutAt(first.id, 2000L, ClosedBy.IN_APP)!!
+        val closed = repo.checkOutAt(first.id, at(2000L), ClosedBy.IN_APP)!!
         val second = repo.open()
 
-        assertTrue(first.uuid, v4.matches(first.uuid))
-        assertTrue(second.uuid, v4.matches(second.uuid))
-        assertNotEquals(first.uuid, second.uuid)
-        assertEquals(first.uuid, closed.uuid)
+        assertTrue(first.id, v4.matches(first.id))
+        assertTrue(second.id, v4.matches(second.id))
+        assertNotEquals(first.id, second.id)
+        assertEquals(first.id, closed.id)
     }
 
     @Test
     fun `checkOut records duration but keeps the check-in day even across midnight`() = runBlocking {
         val dao = FakeCheckInSessionDao()
         val checkInDay = LocalDate.of(2026, 6, 15)
-        val id = CheckInRepository(dao, FakeTimeSource(1000L, checkInDay)).open().id
+        val lateEvening = at(24 * HOUR - 1000L, checkInDay)
+        val id = testCheckInRepository(dao, FakeTimeSource(lateEvening, checkInDay)).open().id
 
         // Check out the next calendar day: attribution stays on the check-in day (immutable).
-        CheckInRepository(dao, FakeTimeSource(6000L, checkInDay.plusDays(1))).checkOutAt(id, 6000L, ClosedBy.IN_APP)
-        val session = dao.getSessionById(id)!!
+        val nextMorning = lateEvening + 5000L
+        testCheckInRepository(
+            dao,
+            FakeTimeSource(nextMorning, checkInDay.plusDays(1)),
+        ).checkOutAt(id, nextMorning, ClosedBy.IN_APP)
+        val session = dao.session(id)!!
 
         assertEquals(5000L, session.duration)
         assertEquals("2026-06-15", session.dateKey)
@@ -114,13 +126,13 @@ class CheckInRepositoryTest {
     fun `checkOutAt stamps the given instant rather than now`() = runBlocking {
         val dao = FakeCheckInSessionDao()
         val day = LocalDate.of(2026, 6, 15)
-        val id = CheckInRepository(dao, FakeTimeSource(1000L, day)).open().id
+        val id = testCheckInRepository(dao, FakeTimeSource(1000L, day)).open().id
 
         // "Now" is 60_000 — the alarm landed very late; the boundary it closes at is 9000.
-        CheckInRepository(dao, FakeTimeSource(60_000L, day)).checkOutAt(id, 9000L, ClosedBy.IN_APP)
-        val session = dao.getSessionById(id)!!
+        testCheckInRepository(dao, FakeTimeSource(60_000L, day)).checkOutAt(id, at(9000L), ClosedBy.IN_APP)
+        val session = dao.session(id)!!
 
-        assertEquals(9000L, session.stoppedAt)
+        assertEquals(at(9000L), session.stoppedAt)
         assertEquals(8000L, session.duration)
     }
 
@@ -132,11 +144,11 @@ class CheckInRepositoryTest {
     fun `checkOutAt floors a backwards duration at zero`() = runBlocking {
         val dao = FakeCheckInSessionDao()
         val day = LocalDate.of(2026, 6, 15)
-        val id = CheckInRepository(dao, FakeTimeSource(5000L, day)).open().id
+        val id = testCheckInRepository(dao, FakeTimeSource(5000L, day)).open().id
 
-        CheckInRepository(dao, FakeTimeSource(5000L, day)).checkOutAt(id, 1000L, ClosedBy.IN_APP)
+        testCheckInRepository(dao, FakeTimeSource(5000L, day)).checkOutAt(id, at(1000L), ClosedBy.IN_APP)
 
-        assertEquals(0L, dao.getSessionById(id)!!.duration)
+        assertEquals(0L, dao.session(id)!!.duration)
     }
 
     /**
@@ -148,13 +160,13 @@ class CheckInRepositoryTest {
     @Test
     fun `checkOutAt records that the boundary closed the session`() = runBlocking {
         val dao = FakeCheckInSessionDao()
-        val repo = CheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
+        val repo = testCheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
         val session = repo.open()
 
-        val closed = repo.checkOutAt(session.id, 5000L, ClosedBy.DAY_BOUNDARY)!!
+        val closed = repo.checkOutAt(session.id, at(5000L), ClosedBy.DAY_BOUNDARY)!!
 
         assertEquals(ClosedBy.DAY_BOUNDARY, closed.closedBy)
-        assertEquals(ClosedBy.DAY_BOUNDARY, dao.getSessionById(session.id)!!.closedBy)
+        assertEquals(ClosedBy.DAY_BOUNDARY, dao.session(session.id)!!.closedBy)
         // Recording it changes nothing else about the row.
         assertEquals(4000L, closed.duration)
         assertEquals("2026-06-15", closed.dateKey)
@@ -164,17 +176,17 @@ class CheckInRepositoryTest {
     @Test
     fun `each gated surface records its own ending`() = runBlocking {
         val dao = FakeCheckInSessionDao()
-        val repo = CheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
+        val repo = testCheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
         val first = repo.open()
         assertEquals(
             ClosedBy.TIMER_NOTIFICATION,
-            repo.checkOutAt(first.id, 1000L, ClosedBy.TIMER_NOTIFICATION)!!.closedBy,
+            repo.checkOutAt(first.id, at(1000L), ClosedBy.TIMER_NOTIFICATION)!!.closedBy,
         )
 
         val second = repo.open()
         assertEquals(
             ClosedBy.REMINDER_NOTIFICATION,
-            repo.checkOutAt(second.id, 9000L, ClosedBy.REMINDER_NOTIFICATION)!!.closedBy,
+            repo.checkOutAt(second.id, at(9000L), ClosedBy.REMINDER_NOTIFICATION)!!.closedBy,
         )
     }
 
@@ -185,16 +197,16 @@ class CheckInRepositoryTest {
     @Test
     fun `a second close leaves the first standing`() = runBlocking {
         val dao = FakeCheckInSessionDao()
-        val repo = CheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
+        val repo = testCheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
         val session = repo.open()
 
-        val first = repo.checkOutAt(session.id, 5000L, ClosedBy.DAY_BOUNDARY)
-        val second = repo.checkOutAt(session.id, 9000L, ClosedBy.IN_APP)
+        val first = repo.checkOutAt(session.id, at(5000L), ClosedBy.DAY_BOUNDARY)
+        val second = repo.checkOutAt(session.id, at(9000L), ClosedBy.IN_APP)
 
         assertNotNull(first)
         assertNull(second)
-        val stored = dao.getSessionById(session.id)!!
-        assertEquals(5000L, stored.stoppedAt)
+        val stored = dao.session(session.id)!!
+        assertEquals(at(5000L), stored.stoppedAt)
         assertEquals(4000L, stored.duration)
         assertEquals(ClosedBy.DAY_BOUNDARY, stored.closedBy)
     }
@@ -203,12 +215,12 @@ class CheckInRepositoryTest {
     @Test
     fun `the conditional write refuses a row already closed`() = runBlocking {
         val dao = FakeCheckInSessionDao()
-        val repo = CheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
+        val repo = testCheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
         val session = repo.open()
-        repo.checkOutAt(session.id, 5000L, ClosedBy.DAY_BOUNDARY)
+        repo.checkOutAt(session.id, session.startedAt + 4000L, ClosedBy.IN_APP)
 
-        assertEquals(0, dao.closeIfOpen(session.id, 9000L, 8000L, ClosedBy.IN_APP))
-        assertEquals(5000L, dao.getSessionById(session.id)!!.stoppedAt)
+        assertEquals(0, dao.closeIfOpen(session.id, session.startedAt + 8000L))
+        assertEquals(session.startedAt + 4000L, dao.session(session.id)!!.stoppedAt)
     }
 
     /**
@@ -221,17 +233,17 @@ class CheckInRepositoryTest {
         runTest(UnconfinedTestDispatcher()) {
             val today = LocalDate.of(2026, 6, 15)
             val dao = FakeCheckInSessionDao()
-            val repo = CheckInRepository(dao, FakeTimeSource(1000L, today))
+            val repo = testCheckInRepository(dao, FakeTimeSource(1000L, today))
             val seen = mutableListOf<LocalDate>()
-            backgroundScope.launch { repo.countedThroughFlow(Habit.SEED_ID, today).toList(seen) }
+            backgroundScope.launch { repo.countedThroughFlow(SEED_HABIT_ID, today).toList(seen) }
 
             val first = repo.open()
-            repo.checkOutAt(first.id, 2000L, ClosedBy.IN_APP)
+            repo.checkOutAt(first.id, at(2000L), ClosedBy.IN_APP)
             val second = repo.open()
-            repo.checkOutAt(second.id, 3000L, ClosedBy.IN_APP)
+            repo.checkOutAt(second.id, at(3000L), ClosedBy.IN_APP)
 
             assertEquals(listOf(today.minusDays(1), today), seen)
-            assertEquals(today, repo.countedThrough(Habit.SEED_ID, today))
+            assertEquals(today, repo.countedThrough(SEED_HABIT_ID, today))
         }
 
     /**
@@ -242,12 +254,12 @@ class CheckInRepositoryTest {
     @Test
     fun `an open session has recorded no ending`() = runBlocking {
         val dao = FakeCheckInSessionDao()
-        val repo = CheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
+        val repo = testCheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
 
         val session = repo.open()
 
         assertNull(session.closedBy)
-        assertNull(dao.getSessionById(session.id)!!.closedBy)
+        assertNull(dao.session(session.id)!!.closedBy)
     }
 
     /**
@@ -258,7 +270,7 @@ class CheckInRepositoryTest {
     @Test
     fun `checkIn to another habit while one is open writes nothing`() = runBlocking {
         val dao = FakeCheckInSessionDao()
-        val repo = CheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
+        val repo = testCheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
         val gym = repo.open(habitId = GYM)
 
         assertEquals(CheckInResult.OtherHabitOpen(gym), repo.checkIn(WRITING))
@@ -270,9 +282,9 @@ class CheckInRepositoryTest {
     fun `concurrent check-ins open one session`() = runBlocking {
         val fake = FakeCheckInSessionDao()
         val interleaving = object : CheckInSessionDao by fake {
-            override suspend fun getActiveSession(): CheckInSession? = fake.getActiveSession().also { yield() }
+            override suspend fun open(): SessionJoin? = fake.open().also { yield() }
         }
-        val repo = CheckInRepository(interleaving, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
+        val repo = testCheckInRepository(interleaving, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
 
         val results = listOf(async { repo.checkIn(GYM) }, async { repo.checkIn(WRITING) }).awaitAll()
 
@@ -284,7 +296,7 @@ class CheckInRepositoryTest {
     @Test
     fun `a check-in is filed under the habit it was made for`() = runBlocking {
         val dao = FakeCheckInSessionDao()
-        val repo = CheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
+        val repo = testCheckInRepository(dao, FakeTimeSource(1000L, LocalDate.of(2026, 6, 15)))
 
         assertEquals(WRITING, repo.open(habitId = WRITING).habitId)
     }
@@ -327,7 +339,10 @@ class CheckInRepositoryTest {
     fun `session starts never include another habit's`() = runBlocking {
         val repo = twoHabitRepository()
 
-        assertEquals(listOf(GYM_START), repo.sessionStartsFlow(GYM, "2026-06-01", "2026-06-30").first())
+        assertEquals(
+            listOf(at(GYM_START, LocalDate.of(2026, 6, 10))),
+            repo.sessionStartsFlow(GYM, "2026-06-01", "2026-06-30").first(),
+        )
     }
 
     /** Each habit's record begins at its own first session, not at whichever habit started first. */
@@ -357,13 +372,18 @@ class CheckInRepositoryTest {
         dao.seedCompleted("2026-06-10", startedAt = 2_000L, durationMs = WRITING_MS, habitId = WRITING)
         dao.seedCompleted("2026-06-12", startedAt = 3_000L, durationMs = WRITING_MS, habitId = WRITING)
         dao.seedOpen("2026-06-08", startedAt = 500L, habitId = WRITING)
-        return CheckInRepository(dao, FakeTimeSource(10_000L, LocalDate.of(2026, 6, 15)))
+        return testCheckInRepository(dao, FakeTimeSource(10_000L, LocalDate.of(2026, 6, 15)))
     }
 
+    /** [ms] after [day]'s midnight in UTC, the fake clock's zone. */
+    private fun at(ms: Long, day: LocalDate = LocalDate.of(2026, 6, 15)): Long =
+        day.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli() + ms
+
     private companion object {
-        const val GYM = Habit.SEED_ID
-        const val WRITING = 2L
-        const val UNUSED = 3L
+        const val HOUR = 3_600_000L
+        const val GYM = SEED_HABIT_ID
+        const val WRITING = "writing"
+        const val UNUSED = "unused"
         const val GYM_START = 1_000L
         const val GYM_MS = 40 * 60_000L
         const val WRITING_MS = 90 * 60_000L

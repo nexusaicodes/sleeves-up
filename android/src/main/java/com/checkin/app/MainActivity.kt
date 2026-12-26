@@ -118,9 +118,6 @@ class MainActivity : FragmentActivity() {
         container.applicationScope.launch {
             container.sessionWatchdog.reviveIfNeeded()
         }
-        // Coming to the foreground is when another device's check-in or check-out matters here.
-        container.syncSessions.syncSoon()
-        container.purchaseSettler.settleSoon()
     }
 
     private fun handlePresenceIntent(intent: Intent?) {

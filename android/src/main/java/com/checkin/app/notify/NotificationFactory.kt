@@ -125,6 +125,7 @@ class NotificationFactory(private val context: Context) {
             .setIdentifier("$uuid/$day")
             .putExtra(NudgeResponseReceiver.EXTRA_HABIT_UUID, uuid)
             .putExtra(NudgeResponseReceiver.EXTRA_DAY, day)
+            .apply { spec.responseStep?.let { putExtra(NudgeResponseReceiver.EXTRA_STEP, it) } }
         return PendingIntent.getBroadcast(
             context,
             responseRequestCode(response),

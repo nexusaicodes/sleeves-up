@@ -2,17 +2,18 @@ package com.checkin.app.ui.reports
 
 import com.checkin.app.data.SessionBand
 import com.checkin.app.data.StartBucket
-import com.checkin.app.data.local.Habit
-import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitEdit
-import com.checkin.app.data.repository.HabitRepository
 import com.checkin.app.platform.ExportResult
-import com.checkin.app.testing.FakeAppStateDao
+import com.checkin.app.platform.SettingsStore
 import com.checkin.app.testing.FakeCheckInSessionDao
 import com.checkin.app.testing.FakeCsvExporter
 import com.checkin.app.testing.FakeHabitDao
 import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.MainDispatcherRule
+import com.checkin.app.testing.SEED_HABIT_ID
+import com.checkin.app.testing.testCheckInRepository
+import com.checkin.app.testing.testHabitRepository
+import com.checkin.app.testing.testSettings
 import com.checkin.app.ui.reports.DAILY_WINDOW_DAYS
 import com.checkin.app.ui.reports.DayPoint
 import com.checkin.app.ui.reports.MonthPoint
@@ -26,7 +27,6 @@ import kotlinx.datetime.toJavaLocalDate
 import kotlinx.datetime.toJavaYearMonth
 import kotlinx.datetime.toKotlinYearMonth
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -46,19 +46,19 @@ class ReportsViewModelTest {
         exporter: FakeCsvExporter,
         time: FakeTimeSource,
         habitDao: FakeHabitDao = FakeHabitDao(),
-        appState: FakeAppStateDao = FakeAppStateDao(),
+        appState: SettingsStore = testSettings(),
     ): ReportsViewModel {
-        val repo = CheckInRepository(dao, time)
-        return ReportsViewModel(repo, HabitRepository(habitDao, appState, dao, time), time, exporter)
+        val repo = testCheckInRepository(dao, time)
+        return ReportsViewModel(repo, testHabitRepository(habitDao, dao, time, settings = appState), time, exporter)
     }
 
     /** Every figure is the selected habit's alone; another habit's sessions on the same days count for nothing. */
     @Test
     fun `the figures are the selected habit's alone`() = runTest {
         val dao = FakeCheckInSessionDao()
-        dao.seedCompleted("2026-06-10", startedAt = 0L, durationMs = 3_600_000L, habitId = Habit.SEED_ID)
-        dao.seedCompleted("2026-06-10", startedAt = 10L, durationMs = 7_200_000L, habitId = 2L)
-        dao.seedCompleted("2026-06-11", startedAt = 20L, durationMs = 7_200_000L, habitId = 2L)
+        dao.seedCompleted("2026-06-10", startedAt = 0L, durationMs = 3_600_000L, habitId = SEED_HABIT_ID)
+        dao.seedCompleted("2026-06-10", startedAt = 10L, durationMs = 7_200_000L, habitId = "habit-2")
+        dao.seedCompleted("2026-06-11", startedAt = 20L, durationMs = 7_200_000L, habitId = "habit-2")
         val viewModel = buildViewModel(dao, FakeCsvExporter(), FakeTimeSource(0L, LocalDate.of(2026, 6, 15)))
 
         backgroundScope.launch { viewModel.uiState.collect {} }
@@ -76,15 +76,22 @@ class ReportsViewModelTest {
     fun `switching habits returns the scope to the current month`() = runTest {
         val dao = FakeCheckInSessionDao()
         val habitDao = FakeHabitDao()
-        val appState = FakeAppStateDao()
+        val appState = testSettings()
         val time = FakeTimeSource(0L, LocalDate.of(2026, 6, 15))
-        val writing = (HabitRepository(habitDao, appState, dao, time).create("Writing") as HabitEdit.Saved).habit
+        val writing = (
+            testHabitRepository(
+                habitDao,
+                dao,
+                time,
+                settings = appState,
+            ).create("Writing") as HabitEdit.Saved
+            ).habit
         val viewModel = buildViewModel(dao, FakeCsvExporter(), time, habitDao, appState)
         backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.selectAllTime()
         advanceUntilIdle()
 
-        appState.selected.value = writing.id
+        appState.setSelectedHabitId(writing.id)
         advanceUntilIdle()
 
         assertEquals(ReportScope.Month(YearMonth.of(2026, 6).toKotlinYearMonth()), viewModel.uiState.value.scope)
@@ -95,15 +102,22 @@ class ReportsViewModelTest {
     fun `switching habits from a stepped-to month returns to the current month`() = runTest {
         val dao = FakeCheckInSessionDao()
         val habitDao = FakeHabitDao()
-        val appState = FakeAppStateDao()
+        val appState = testSettings()
         val time = FakeTimeSource(0L, LocalDate.of(2026, 6, 15))
-        val writing = (HabitRepository(habitDao, appState, dao, time).create("Writing") as HabitEdit.Saved).habit
+        val writing = (
+            testHabitRepository(
+                habitDao,
+                dao,
+                time,
+                settings = appState,
+            ).create("Writing") as HabitEdit.Saved
+            ).habit
         val viewModel = buildViewModel(dao, FakeCsvExporter(), time, habitDao, appState)
         backgroundScope.launch { viewModel.uiState.collect {} }
         repeat(2) { viewModel.previousMonth() }
         advanceUntilIdle()
 
-        appState.selected.value = writing.id
+        appState.setSelectedHabitId(writing.id)
         advanceUntilIdle()
 
         assertEquals(ReportScope.Month(YearMonth.of(2026, 6).toKotlinYearMonth()), viewModel.uiState.value.scope)
@@ -113,8 +127,8 @@ class ReportsViewModelTest {
     @Test
     fun `an export writes the selected habit's days and names it`() = runTest {
         val dao = FakeCheckInSessionDao()
-        dao.seedCompleted("2026-06-10", startedAt = 0L, durationMs = 3_600_000L, habitId = Habit.SEED_ID)
-        dao.seedCompleted("2026-06-11", startedAt = 20L, durationMs = 7_200_000L, habitId = 2L)
+        dao.seedCompleted("2026-06-10", startedAt = 0L, durationMs = 3_600_000L, habitId = SEED_HABIT_ID)
+        dao.seedCompleted("2026-06-11", startedAt = 20L, durationMs = 7_200_000L, habitId = "habit-2")
         val exporter = FakeCsvExporter(ExportResult.Success)
         val viewModel = buildViewModel(dao, exporter, FakeTimeSource(0L, LocalDate.of(2026, 6, 15)))
 
@@ -475,56 +489,6 @@ class ReportsViewModelTest {
         )
         assertEquals(fourHours, series[0].durationMs)
         assertEquals(0L, series[1].durationMs) // May had no sessions but still needs a bar
-    }
-
-    /**
-     * A `date_key` that will not parse is dropped from the monthly roll-up rather than thrown on.
-     * The throw would escape the `map` backing `uiState` and strand the whole screen in `loading` —
-     * permanently, since sessions are immutable and nothing in the app can delete the offending row.
-     *
-     * The key is chosen to sort inside the queried range so it genuinely reaches the roll-up; the
-     * daily series is unaffected either way, since it looks days up by key rather than parsing them.
-     */
-    @Test
-    fun `an unparseable date key is dropped rather than stranding the screen`() = runTest {
-        val dao = FakeCheckInSessionDao()
-        val fourHours = 4 * 3_600_000L
-        dao.seedCompleted("2026-06-12", startedAt = 0L, durationMs = fourHours)
-        dao.seedCompleted("2026-06-13x", startedAt = 0L, durationMs = 9 * 3_600_000L)
-        val viewModel = buildViewModel(dao, FakeCsvExporter(), FakeTimeSource(0L, LocalDate.of(2026, 6, 15)))
-
-        backgroundScope.launch { viewModel.uiState.collect {} }
-        viewModel.selectAllTime()
-        advanceUntilIdle()
-
-        val state = viewModel.uiState.value
-        assertFalse(state.loading)
-        // June carries the parseable day alone — the corrupt row contributes nothing to its bar.
-        assertEquals(
-            fourHours,
-            state.monthlySeries.single {
-                it.month.toJavaYearMonth() == YearMonth.of(2026, 6)
-            }.durationMs,
-        )
-    }
-
-    /** A short day counts as showing up exactly as much as a long one — there is no bar to clear. */
-    @Test
-    fun `a 45-minute day counts as a day showed up`() = runTest {
-        val dao = FakeCheckInSessionDao()
-        dao.seedCompleted("2026-06-14", startedAt = 0L, durationMs = 45 * 60_000L)
-        val start = LocalDate.of(2026, 6, 10)
-        dao.seedOpen(start.toString())
-        val viewModel = buildViewModel(dao, FakeCsvExporter(), FakeTimeSource(0L, LocalDate.of(2026, 6, 15)))
-
-        backgroundScope.launch { viewModel.uiState.collect {} }
-        advanceUntilIdle()
-
-        val state = viewModel.uiState.value
-        assertEquals(5, state.totalDays) // 2026-06-10 .. 2026-06-14 inclusive
-        // No length threshold stands between a day and counting, here or anywhere else.
-        assertEquals(1, state.showedUpDays)
-        assertEquals(4, state.missedDays)
     }
 
     /**

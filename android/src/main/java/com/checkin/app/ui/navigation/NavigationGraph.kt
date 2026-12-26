@@ -25,7 +25,6 @@ import com.checkin.app.ui.habits.HabitsViewModel
 import com.checkin.app.ui.history.HistoryScreen
 import com.checkin.app.ui.reports.ReportsScreen
 import com.checkin.app.ui.settings.SettingsScreen
-import com.checkin.app.ui.sync.SyncScreen
 
 @Composable
 internal fun NavigationGraph(
@@ -78,7 +77,7 @@ internal fun NavigationGraph(
             }
         }
         composable(Screen.Sync.route) {
-            ConstrainedContent { SyncScreen(innerPadding = innerPadding) }
+            // The Sync screen returns with the new sync client.
         }
         composable(Screen.Habits.route) {
             ClosesWhileRunning(navController, runningHabitName)

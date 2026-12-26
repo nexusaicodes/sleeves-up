@@ -36,7 +36,7 @@ class NudgeResponseReceiver : BroadcastReceiver() {
         val pending = goAsync()
         container.applicationScope.launch {
             try {
-                container.nudges.respond(answer.habitUuid, answer.response, answer.day)
+                container.nudges.respond(answer.habitId, answer.response.eventKind, answer.day, answer.step)
             } finally {
                 pending.finish()
             }
@@ -44,7 +44,7 @@ class NudgeResponseReceiver : BroadcastReceiver() {
     }
 
     /** What one broadcast answers: which habit, how, and the day of the ring. */
-    private class Answer(val habitUuid: String, val response: NudgeResponse, val day: String)
+    private class Answer(val habitId: String, val response: NudgeResponse, val day: String, val step: Int?)
 
     /** The answer [intent] carries, or null for an unknown action or a missing extra. */
     private fun answerOf(intent: Intent): Answer? {
@@ -55,7 +55,15 @@ class NudgeResponseReceiver : BroadcastReceiver() {
         }
         val habitUuid = intent.getStringExtra(EXTRA_HABIT_UUID)
         val day = intent.getStringExtra(EXTRA_DAY)
-        return if (response == null || habitUuid == null || day == null) null else Answer(habitUuid, response, day)
+        val step = intent.getIntExtra(EXTRA_STEP, -1).takeIf { it >= 0 }
+        return if (response == null ||
+            habitUuid == null ||
+            day == null
+        ) {
+            null
+        } else {
+            Answer(habitUuid, response, day, step)
+        }
     }
 
     companion object {
@@ -65,11 +73,14 @@ class NudgeResponseReceiver : BroadcastReceiver() {
         /** Frozen once shipped: a posted reminder's Skip today names it. */
         const val ACTION_SKIP = "com.checkin.app.NUDGE_SKIP_TODAY"
 
-        /** The uuid of the habit answered. */
+        /** The id of the habit answered. Its value is frozen: a posted reminder's intents carry it. */
         const val EXTRA_HABIT_UUID = "habit_uuid"
 
         /** The `yyyy-MM-dd` the answered ring rang on. */
         const val EXTRA_DAY = "nudge_day"
+
+        /** The step of the ring answered; absent on a ring posted before steps were recorded. */
+        const val EXTRA_STEP = "nudge_step"
 
         /** The action a [response] is sent under. */
         fun actionFor(response: NudgeResponse): String = when (response) {

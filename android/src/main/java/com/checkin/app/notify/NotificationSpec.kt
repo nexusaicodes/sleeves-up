@@ -79,6 +79,8 @@ data class NotificationSpec(
      * identity, so an answer to an earlier day's ring is told apart and not recorded.
      */
     val responseDay: String? = null,
+    /** The ring's step that day, carried by its responses, so an answer names its `nudges` row. */
+    val responseStep: Int? = null,
     /** A `NotificationCompat.CATEGORY_*`, which Do Not Disturb's exceptions read; null sets none. */
     val category: String? = null,
 )

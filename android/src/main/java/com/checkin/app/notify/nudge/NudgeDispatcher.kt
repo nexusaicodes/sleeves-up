@@ -12,8 +12,8 @@ import com.checkin.app.notify.NotificationSpec
 import com.checkin.app.notify.Notifier
 import com.checkin.app.notify.StringResolver
 import com.checkin.app.notify.notificationIdFor
-import com.checkin.app.notify.nudge.ledger.NudgeSendLog
-import com.checkin.app.notify.nudge.ledger.NudgeSending
+import com.checkin.app.record.NudgeEventKind
+import com.checkin.app.record.NudgeRecord
 import com.checkin.app.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -58,9 +58,10 @@ class NudgeDispatcher(
      * A provider, not the ledger: [retire] is a notification-only path called from both check-in
      * writers, and constructing this class must not build a database it will never read.
      */
-    private val sendLog: () -> NudgeSendLog,
+    private val log: () -> NudgeLog,
     private val timeSource: TimeSource,
-    private val reminderSettings: ReminderSettings,
+    /** The earliest reminder minute of any active habit, as last read: the fallback alarm's input. */
+    private val earliestMinute: () -> Int,
     private val alarms: NudgeAlarms,
     private val channels: HabitChannels,
 ) : PostedNudges {
@@ -70,7 +71,12 @@ class NudgeDispatcher(
     }
 
     /** One habit as a pass sees it, with the keys its first ring today carried, if it has rung. */
-    private data class HabitState(val habit: Habit, val facts: NudgeFacts, val todaysWording: RingWording?)
+    private data class HabitState(
+        val habit: Habit,
+        val facts: NudgeFacts,
+        val todaysWording: RingWording?,
+        val nextStep: Int,
+    )
 
     /** Every active habit's state, and the zone and day they were read in, from one clock read. */
     private data class Day(val zone: ZoneId, val today: LocalDate, val states: List<HabitState>)
@@ -153,16 +159,18 @@ class NudgeDispatcher(
      * rather than clearing a ring whose answer was lost. Throws on a failed read or write; callers go
      * through [GuardedNudges.respond].
      */
-    suspend fun respond(habitUuid: String, response: NudgeResponse, day: String?) = passLock.withLock {
+    suspend fun respond(habitId: String, kind: NudgeEventKind, day: String?, step: Int?) = passLock.withLock {
         val now = timeSource.nowMillis()
         val todayKey = Instant.ofEpochMilli(now).atZone(timeSource.zone()).toLocalDate().format(dateFormatter)
-        val habit = habits.activeHabits().firstOrNull { it.uuid == habitUuid } ?: return@withLock
+        val habit = habits.activeHabits().firstOrNull { it.id == habitId } ?: return@withLock
         // ISO dates order as strings.
         if (day != null && day < todayKey) {
             retire(habit.id)
             return@withLock
         }
-        sendLog().recordResponse(habitUuid, response, now)
+        // A ring dated after today is answered as today's latest, since its own key names no ring here.
+        val answered = if (day != null && day == todayKey) step else null
+        log().answer(habitId, todayKey, answered, kind, now)
         retire(habit.id)
         armFromLedger()
     }
@@ -171,7 +179,7 @@ class NudgeDispatcher(
      * Cancels [habitId]'s reminder: a reminder asking for a check-in is stale the moment that habit
      * gets one, and an answered one has done its job.
      */
-    override fun retire(habitId: Long) {
+    override fun retire(habitId: String) {
         Nudge.entries.forEach { notifier.cancel(it.notificationIdFor(habitId)) }
     }
 
@@ -204,11 +212,11 @@ class NudgeDispatcher(
         val nudge = Nudge.NOT_CHECKED_IN
         val copy = NudgeCatalog.copyFor(nudge, voiceOf(habit, today))
         val (title, body) = NudgeVoice.word(
-            habitUuid = habit.uuid,
+            habitUuid = habit.id,
             day = today.toKotlinLocalDate(),
             titles = copy.titles,
             bodies = copy.bodies,
-            history = shownWording(habit.uuid, nowMillis),
+            history = shownWording(habit.id, nowMillis),
             todays = state.todaysWording.takeIf { ring == NudgeDay.Ring.AGAIN },
         )
         // A post to a channel that does not exist is discarded — and recorded below as a refusal,
@@ -224,7 +232,7 @@ class NudgeDispatcher(
                 title = name?.let { strings.format(title.titleRes, it) } ?: strings.get(title.unnamedTitleRes),
                 body = strings.get(body.bodyRes),
                 launchExtra = LaunchExtras.NUDGE_TAP,
-                launchHabitUuid = habit.uuid,
+                launchHabitUuid = habit.id,
                 actions = listOf(
                     // The tap itself: the gate for this habit, and a snooze should it be abandoned.
                     NotificationAction.SameAsTap(R.drawable.ic_stat_check_in, strings.get(R.string.check_in)),
@@ -242,6 +250,7 @@ class NudgeDispatcher(
                 // Past midnight the reminder asks about a day that is over.
                 timeoutAfterMs = midnight - nowMillis,
                 responseDay = today.format(dateFormatter),
+                responseStep = state.nextStep,
                 // Lets Do Not Disturb's "Reminders" exception through, as the user set it.
                 category = NotificationCompat.CATEGORY_REMINDER,
             ),
@@ -249,7 +258,7 @@ class NudgeDispatcher(
         // Notifications can be refused (permission revoked, notifications off, the habit's channel or
         // their group blocked). The ring is recorded either way, flagged, so a refusal ends the
         // habit's ladder for the day rather than re-ringing into a channel that refuses it.
-        sendLog().record(habit.uuid, nudge, nowMillis, posted, title.key, body.key)
+        log().ring(habit.id, today.format(dateFormatter), state.nextStep, nowMillis, posted, title.key, body.key)
         return posted
     }
 
@@ -276,11 +285,8 @@ class NudgeDispatcher(
      * is an empty history, which still yields a seeded pick.
      */
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private suspend fun shownWording(habitUuid: String, nowMillis: Long): Map<String, Long> = try {
-        sendLog().shownSince(habitUuid, nowMillis - NudgeVoice.HISTORY_MS)
-            .flatMap { row -> listOfNotNull(row.titleKey, row.bodyKey).map { it to row.atMillis } }
-            .groupingBy { it.first }
-            .fold(Long.MIN_VALUE) { latest, (_, at) -> maxOf(latest, at) }
+    private suspend fun shownWording(habitId: String, nowMillis: Long): Map<String, Long> = try {
+        NudgeRecord.wordingHistory(log().shownSince(habitId, nowMillis - NudgeVoice.HISTORY_MS))
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -308,7 +314,7 @@ class NudgeDispatcher(
     }
 
     private fun armFallback() {
-        runCatching { alarms.armFallback(timeSource.nowMillis(), timeSource.zone(), reminderSettings) }
+        runCatching { alarms.armFallback(timeSource.nowMillis(), timeSource.zone(), earliestMinute()) }
     }
 
     /** Every active habit's state, or null when they cannot be read. Cancellation propagates. */
@@ -328,49 +334,33 @@ class NudgeDispatcher(
         // the date can land past midnight while `now` did not, reading tomorrow's empty ledger and
         // rows against today's band.
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        val startOfDay = today.atStartOfDay(zone).toInstant().toEpochMilli()
-        val log = sendLog()
-        // One read of each table answers every habit, so none can disagree about where the day
-        // started. A row whose key is no longer a nudge is not a ring.
-        val rings = log.attemptsSince(startOfDay).filter {
-            Nudge.fromStoredKey(it.key) != null
-        }.groupBy { it.habitUuid }
-        val responses = log.responsesSince(startOfDay).groupBy { it.habitUuid }
+        val todayKey = today.format(dateFormatter)
         // Today's rows, every habit's, and deliberately not `getActiveSession()`: a session still
         // open from an earlier day is a lost day-boundary close, not a user who is present, so it
         // neither marks a habit done nor holds another's re-rings.
         val rows = repository.sessionsOn(today)
         val open = rows.firstOrNull { it.stoppedAt == null }
         val lastCheckOut = rows.mapNotNull { it.stoppedAt }.maxOrNull()
+        val log = log()
 
         val states = habits.activeHabits().map { habit ->
-            val own = rings[habit.uuid].orEmpty()
-            val answers = responses[habit.uuid].orEmpty()
-            fun latest(response: NudgeResponse) =
-                answers.filter { NudgeResponse.fromKey(it.key) == response }.maxOfOrNull { it.atMillis }
+            // Every device's events of this habit's rings today: a ring shown on two devices counts once.
+            val events = log.eventsOn(habit.id, todayKey)
             HabitState(
                 habit = habit,
-                facts = NudgeFacts(
-                    nowMillis = now,
-                    reminderMinute = reminderSettings.reminderMinute(habit.uuid),
-                    snoozeMinutes = reminderSettings.snoozeMinutes(habit.uuid),
+                facts = NudgeRecord.facts(
+                    nowMs = now,
+                    reminderMinute = habit.reminderMinute,
+                    snoozeMinutes = habit.snoozeMinutes,
+                    todaysEvents = events,
                     hasCheckedInToday = rows.any { it.habitId == habit.id },
-                    skippedToday = latest(NudgeResponse.SKIP) != null,
-                    refusedToday = own.any { !it.posted },
-                    ringsTodayMs = own.map { it.atMillis }.sorted(),
-                    lastSnoozeAtMs = latest(NudgeResponse.SNOOZE),
                     heldByOtherSession = open != null && open.habitId != habit.id,
                     lastCheckOutTodayMs = lastCheckOut,
                 ),
-                todaysWording = own.firstNotNullOfOrNull { it.wording() },
+                todaysWording = NudgeRecord.todaysWording(events),
+                nextStep = (events.maxOfOrNull { it.step } ?: -1) + 1,
             )
         }
         return Day(zone, today, states)
-    }
-
-    private fun NudgeSending.wording(): RingWording? {
-        val title = titleKey ?: return null
-        val body = bodyKey ?: return null
-        return RingWording(title, body)
     }
 }

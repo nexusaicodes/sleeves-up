@@ -1,6 +1,6 @@
 # Sync server contract
 
-What the apps expect of the paid-sync server. The server is private and lives elsewhere; this page is the app side of the contract, and the request and reply bodies are `SyncWire` in `:shared` (`shared/src/commonMain/kotlin/com/checkin/app/sync/SyncWire.kt`). The clients are Android's `HttpSyncApi` and iOS's `HTTPSyncAPI`; each app's tests use a `FakeSyncServer` that behaves as described here. For real devices, `sync-mock/` serves this contract's happy path over https from AWS (`sync-mock/README.md`).
+What the apps expect of the paid-sync server. The server is private and lives elsewhere; this page is the app side of the contract, and the representations and request bodies are `SyncResources` in `:shared` (`shared/src/commonMain/kotlin/com/checkin/app/sync/SyncResources.kt`), following the platform's `docs/api.md`. The clients are Android's `HttpSyncApi` and iOS's `HTTPSyncAPI`; each app's tests use a `FakeSyncServer` that behaves as described here. For real devices, `sync-mock/` serves this contract's happy path over https from AWS (`sync-mock/README.md`).
 
 ## What the server can see
 

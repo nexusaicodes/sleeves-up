@@ -39,7 +39,7 @@ enum class PresenceAction { CHECK_IN, CHECK_OUT }
 data class CheckInUiState(
     val loading: Boolean = true,
     /** The habit on screen, which the Check In button names. Null only until the first read lands. */
-    val habitId: Long? = null,
+    val habitId: String? = null,
     val habitName: String? = null,
     val isRunning: Boolean = false,
     val currentSessionStartTime: Long? = null,

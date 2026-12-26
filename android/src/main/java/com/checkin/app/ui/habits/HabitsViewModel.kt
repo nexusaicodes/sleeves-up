@@ -15,9 +15,7 @@ import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitEdit
 import com.checkin.app.data.repository.HabitRepository
 import com.checkin.app.notify.nudge.NudgeSchedule
-import com.checkin.app.notify.nudge.ReminderSettings
 import com.checkin.app.notify.nudge.ReminderSlot
-import com.checkin.app.notify.nudge.chooseReminder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -56,7 +54,7 @@ data class HabitsUiState(
     val needingName: HabitEntry? get() = active.firstOrNull { it.habit.name == null }
 
     /** Every active habit's reminder minute, which no other active habit may take. */
-    val slots: List<ReminderSlot> get() = active.map { ReminderSlot(it.habit.uuid, it.reminderMinute) }
+    val slots: List<ReminderSlot> get() = active.map { ReminderSlot(it.habit.id, it.reminderMinute) }
 
     /** The time a new habit opens on: the nearest free step to the default, so it never starts out taken. */
     val freeMinute: Int get() = NudgeSchedule.freeMinute(NudgeSchedule.DEFAULT_MINUTE, slots)
@@ -65,7 +63,7 @@ data class HabitsUiState(
      * Why [habitId] cannot be archived as last listed — it holds the open session — or null when it
      * can. The repository asks again at the write.
      */
-    fun archiveRefusal(habitId: Long): ArchiveResult? = HabitWrites.archiveRefusal(habitId, running?.id)
+    fun archiveRefusal(habitId: String): ArchiveResult? = HabitWrites.archiveRefusal(habitId, running?.id)
 }
 
 /** Why a save stored nothing. */
@@ -99,19 +97,17 @@ sealed interface HabitsEvent {
  * the activity**, so a write started on a screen outlives the pop that follows it, and [events] are
  * shown by the nav scaffold's snackbar host whichever screen is up when they land.
  *
- * Every reminder setting of an existing habit goes through [chooseReminder], and every name through
- * [HabitRules] — checked here so the editor can say what is wrong before anything is written, and
- * again in [HabitRepository] at the write, since another write can land between the two. **No two active
- * habits share a reminder minute**: [timeClash] answers the screens from the last emitted list, and
- * [save] asks again of freshly read habits and times before it writes anything. A restore that would
- * land on a taken minute moves the restored habit first ([restore]); `HabitSync`'s reconcile repairs
- * whatever gets past both.
+ * Every habit write goes through [HabitRepository], which checks the name ([HabitRules]) and the
+ * reminder minute inside the write's own transaction. The same rules are asked here first, from the
+ * last emitted list, so the editor can say what is wrong before anything is written. **No two active
+ * habits share a reminder minute**: [timeClash] answers the screens, and the write asks again of
+ * what it reads. A restore that would land on a taken minute moves the restored habit in the same
+ * write ([restore]); the merge's clash rule repairs whatever arrives from another device.
  */
 class HabitsViewModel(
     private val habits: HabitRepository,
     repository: CheckInRepository,
-    private val reminderSettings: ReminderSettings,
-    /** Launches the nudge re-arm off the main thread; see [chooseReminder]. */
+    /** Launches the nudge re-arm off the main thread, after a reminder setting was written. */
     private val rearmNudges: () -> Unit,
 ) : ViewModel() {
 
@@ -139,13 +135,11 @@ class HabitsViewModel(
         habits.archivedHabitsFlow(),
         habits.selectionFlow(activeSession = activeSession, activeHabits = activeHabits),
         activeSession,
-        // Re-reads every reminder setting when one changes: SharedPreferences has no flow of its own.
-        reminderSettings.changes(),
-    ) { (active, fresh), archived, selected, open, _ ->
+    ) { (active, fresh), archived, selected, open ->
         HabitsUiState(
             loading = false,
             active = active.map {
-                HabitEntry(it, reminderSettings.reminderMinute(it.uuid), reminderSettings.snoozeMinutes(it.uuid))
+                HabitEntry(it, it.reminderMinute, it.snoozeMinutes)
             },
             archived = archived,
             selected = selected,
@@ -155,17 +149,17 @@ class HabitsViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HabitsUiState())
 
     /** What is wrong with [name] for habit [forId] (null for a new one), or null when it may be saved. */
-    fun nameProblem(name: String, forId: Long?): NameProblem? =
+    fun nameProblem(name: String, forId: String?): NameProblem? =
         HabitRules.nameProblem(name, uiState.value.active.map { it.habit }, forId)
 
     /**
-     * The active habit other than [forUuid] (null for a new habit) whose reminder is at [minute], or
-     * null when the minute is free. Read from the last emitted list, so [save] asks again at the write.
+     * The active habit other than [forId] (null for a new habit) whose reminder is at [minute], or
+     * null when the minute is free. Read from the last emitted list, so the write asks again.
      */
-    fun timeClash(minute: Int, forUuid: String?): Habit? {
+    fun timeClash(minute: Int, forId: String?): Habit? {
         val state = uiState.value
-        val holder = NudgeSchedule.clashFor(minute, state.slots, forUuid) ?: return null
-        return state.active.firstOrNull { it.habit.uuid == holder.habitUuid }?.habit
+        val holder = NudgeSchedule.clashFor(minute, state.slots, forId) ?: return null
+        return state.active.firstOrNull { it.habit.id == holder.habitUuid }?.habit
     }
 
     /**
@@ -181,49 +175,42 @@ class HabitsViewModel(
      * write elsewhere can have overtaken: the caller keeps its fields until the write has landed.
      */
     fun save(
-        habitId: Long?,
+        habitId: String?,
         name: String,
         minute: Int,
         snoozeMinutes: Int,
         onResult: (HabitSaveProblem?) -> Unit = {},
     ) {
         viewModelScope.launch {
-            // A rename of a habit that is gone skips the time check and is reported missing below.
-            val forUuid = habitId?.let { habits.byId(it)?.uuid }
-            if (habitId == null || forUuid != null) {
-                val active = habits.activeHabits()
-                val slots = active.map { ReminderSlot(it.uuid, reminderSettings.reminderMinute(it.uuid)) }
-                NudgeSchedule.clashFor(minute, slots, forUuid)?.let { holder ->
-                    val by = active.first { it.uuid == holder.habitUuid }
-                    return@launch onResult(HabitSaveProblem.TimeTaken(by))
-                }
+            // Name and minute are checked again inside the write's transaction, against what it reads.
+            val before = habitId?.let { habits.byId(it) }
+            val edit = if (habitId == null) {
+                habits.create(name, minute, snoozeMinutes)
+            } else {
+                habits.edit(habitId, name, minute, snoozeMinutes)
             }
-            val edit = if (habitId == null) habits.create(name) else habits.rename(habitId, name)
-            val saved = when (edit) {
-                is HabitEdit.Saved -> edit.habit
-                is HabitEdit.Rejected -> return@launch onResult(HabitSaveProblem.Name(edit.problem))
+            when (edit) {
+                is HabitEdit.Saved -> {
+                    // A rename alone moves no reminder; anything else re-arms.
+                    val sameReminder = before != null &&
+                        before.reminderMinute == edit.habit.reminderMinute &&
+                        before.snoozeMinutes == edit.habit.snoozeMinutes
+                    if (!sameReminder) rearmNudges()
+                    onResult(null)
+                }
+                is HabitEdit.Rejected -> onResult(HabitSaveProblem.Name(edit.problem))
+                is HabitEdit.TimeTaken -> onResult(HabitSaveProblem.TimeTaken(edit.by))
                 // Nothing to rename and no problem with the name: the editor sheet closes and a snackbar says why.
                 HabitEdit.Missing -> {
                     eventChannel.send(HabitsEvent.SaveFailed)
-                    return@launch onResult(null)
+                    onResult(null)
                 }
             }
-            if (habitId == null) {
-                // Stored outright and re-armed unconditionally: a new habit is a new band whatever
-                // its settings, and the re-arm the insert itself triggers may have read the prefs
-                // before these writes landed.
-                reminderSettings.setReminderMinute(saved.uuid, minute)
-                reminderSettings.setSnoozeMinutes(saved.uuid, snoozeMinutes)
-                rearmNudges()
-            } else {
-                reminderSettings.chooseReminder(saved.uuid, minute, snoozeMinutes, rearmNudges)
-            }
-            onResult(null)
         }
     }
 
     /** Shows [habitId] on every tab, then calls [onSelected] once the selection is stored. */
-    fun select(habitId: Long, onSelected: () -> Unit = {}) {
+    fun select(habitId: String, onSelected: () -> Unit = {}) {
         viewModelScope.launch {
             habits.select(habitId)
             onSelected()
@@ -254,39 +241,21 @@ class HabitsViewModel(
     @Suppress("TooGenericExceptionCaught")
     fun restore(habit: Habit) {
         viewModelScope.launch {
-            val stored = reminderSettings.reminderMinute(habit.uuid)
-            var moved: Int? = null
             val result = try {
-                val slots = habits.activeHabits().map {
-                    ReminderSlot(it.uuid, reminderSettings.reminderMinute(it.uuid))
-                }
-                moved = NudgeSchedule.clashFor(stored, slots, habit.uuid)
-                    ?.let { NudgeSchedule.freeMinute(stored, slots, habit.uuid) }
-                moved?.let { reminderSettings.setReminderMinute(habit.uuid, it) }
                 habits.restore(habit.id)
             } catch (e: CancellationException) {
-                moved?.let { reminderSettings.setReminderMinute(habit.uuid, stored) }
                 throw e
             } catch (_: Exception) {
-                moved?.let { reminderSettings.setReminderMinute(habit.uuid, stored) }
                 eventChannel.send(HabitsEvent.SaveFailed)
                 return@launch
             }
             when (result) {
-                is HabitEdit.Saved -> {
-                    if (moved != null) {
-                        eventChannel.send(HabitsEvent.RestoredTimeMoved(habit.name, moved))
-                        rearmNudges()
-                    }
+                is HabitEdit.Saved -> result.movedToMinute?.let { moved ->
+                    eventChannel.send(HabitsEvent.RestoredTimeMoved(habit.name, moved))
+                    rearmNudges()
                 }
-                is HabitEdit.Rejected -> {
-                    moved?.let { reminderSettings.setReminderMinute(habit.uuid, stored) }
-                    eventChannel.send(HabitsEvent.RestoreRefused(habit.name))
-                }
-                HabitEdit.Missing -> {
-                    moved?.let { reminderSettings.setReminderMinute(habit.uuid, stored) }
-                    eventChannel.send(HabitsEvent.SaveFailed)
-                }
+                is HabitEdit.Rejected -> eventChannel.send(HabitsEvent.RestoreRefused(habit.name))
+                is HabitEdit.TimeTaken, HabitEdit.Missing -> eventChannel.send(HabitsEvent.SaveFailed)
             }
         }
     }
@@ -298,7 +267,6 @@ class HabitsViewModel(
                 HabitsViewModel(
                     container.habitRepository,
                     container.checkInRepository,
-                    container.reminderSettings,
                     container.nudges::launchRearm,
                 )
             }

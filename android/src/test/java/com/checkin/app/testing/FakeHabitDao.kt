@@ -2,73 +2,72 @@ package com.checkin.app.testing
 
 import com.checkin.app.data.local.Habit
 import com.checkin.app.data.local.HabitDao
+import com.checkin.app.data.local.HabitEntity
+import com.checkin.app.record.HabitStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
 /**
  * In-memory habits table, seeded the way every real install starts: with the seed habit — the shape
- * `AppDatabase.seedIfEmpty` gives a fresh install and an upgraded one alike. Named by default, since
- * most tests are about a habit past the naming step; pass a null [seedName] for one still owed it.
+ * `AppDatabase.seedIfEmpty` gives a fresh install. Named by default, since most tests are about a
+ * habit past the naming step; pass a null [seedName] for one still owed it. Ordered as the real
+ * queries are, by `created_at` then `id`.
  */
-class FakeHabitDao(seedName: String? = "Seed", seedUuid: String = SEED_UUID) : HabitDao {
-    private val store = MutableStateFlow(
-        listOf(
-            Habit(
-                id = Habit.SEED_ID,
-                uuid = seedUuid,
-                name = seedName,
-                createdAt = 0L,
-                channelId = Habit.SEED_CHANNEL_ID,
-            ),
-        ),
-    )
-    val habits: List<Habit> get() = store.value
-    private var nextId = Habit.SEED_ID + 1
+class FakeHabitDao(seedName: String? = "Seed", seedId: String = SEED_HABIT_ID) : HabitDao {
+    private val store =
+        MutableStateFlow(listOf(HabitEntity.of(Habit(id = seedId, name = seedName, createdAt = 0L).row())))
 
-    /** Makes [setArchived] throw, as a failed database write would. */
-    var failArchiveWrites = false
+    val habits: List<Habit> get() = sorted(store.value).map(Habit::of)
 
-    override suspend fun insert(habit: Habit): Long {
-        val stored = habit.copy(id = nextId++)
-        store.value = store.value + stored
-        return stored.id
+    /** Makes every update throw, as a failed database write would. */
+    var failWrites = false
+
+    /** [id]'s habit as the app reads it, for assertions. */
+    fun habit(id: String): Habit? = habits.firstOrNull { it.id == id }
+
+    /** The active habits as the app reads them, in the shared order. */
+    fun activeHabits(): List<Habit> = habits.filterNot { it.archived }
+
+    /** Changes [id]'s row as it stands, for a test's setup: no rule is asked. */
+    fun edit(id: String, change: (Habit) -> Habit) {
+        store.value = store.value.map { if (it.id == id) HabitEntity.of(change(Habit.of(it)).row()) else it }
     }
 
-    override suspend fun rename(id: Long, name: String) {
-        store.value = store.value.map { if (it.id == id) it.copy(name = name) else it }
+    /** Adds [habit] as it stands, for a test's setup. */
+    fun seed(habit: Habit) {
+        store.value = store.value + HabitEntity.of(habit.row())
     }
 
-    override suspend fun allHabits(): List<Habit> = store.value.sortedBy { it.id }
-
-    override suspend fun putSynced(id: Long, name: String?, archived: Boolean) {
-        store.value = store.value.map { if (it.id == id) it.copy(name = name, archived = archived) else it }
+    override suspend fun insert(habit: HabitEntity) {
+        check(store.value.none { it.id == habit.id }) { "UNIQUE constraint failed: habits.id" }
+        store.value = store.value + habit
     }
 
-    override suspend fun adoptIdentity(id: Long, uuid: String, name: String?, archived: Boolean, createdAt: Long) {
-        store.value = store.value.map {
-            if (it.id == id) it.copy(uuid = uuid, name = name, archived = archived, createdAt = createdAt) else it
-        }
+    override suspend fun update(habit: HabitEntity): Int {
+        check(!failWrites) { "write failed" }
+        if (store.value.none { it.id == habit.id }) return 0
+        store.value = store.value.map { if (it.id == habit.id) habit else it }
+        return 1
     }
 
-    override suspend fun setArchived(id: Long, archived: Boolean) {
-        check(!failArchiveWrites) { "write failed" }
-        store.value = store.value.map { if (it.id == id) it.copy(archived = archived) else it }
+    override suspend fun put(habit: HabitEntity) {
+        store.value = store.value.filterNot { it.id == habit.id } + habit
     }
 
-    override suspend fun byId(id: Long): Habit? = store.value.firstOrNull { it.id == id }
+    override suspend fun byId(id: String): HabitEntity? = store.value.firstOrNull { it.id == id }
 
-    override suspend fun byUuid(uuid: String): Habit? = store.value.firstOrNull { it.uuid == uuid }
+    override suspend fun all(): List<HabitEntity> = sorted(store.value)
 
-    override suspend fun activeHabits(): List<Habit> = store.value.filter { !it.archived }
+    override fun allFlow(): Flow<List<HabitEntity>> = store.map(::sorted)
 
-    override fun activeHabitsFlow(): Flow<List<Habit>> = store.map { list -> list.filter { !it.archived } }
+    override suspend fun active(): List<HabitEntity> = sorted(store.value).filter { it.status == HabitStatus.ACTIVE }
 
-    override fun archivedHabitsFlow(): Flow<List<Habit>> = store.map { list -> list.filter { it.archived } }
+    override fun activeFlow(): Flow<List<HabitEntity>> =
+        store.map { list -> sorted(list).filter { it.status == HabitStatus.ACTIVE } }
 
-    override fun allHabitsFlow(): Flow<List<Habit>> = store
+    override fun archivedFlow(): Flow<List<HabitEntity>> =
+        store.map { list -> sorted(list).filter { it.status == HabitStatus.ARCHIVED } }
 
-    companion object {
-        const val SEED_UUID = "seed-uuid"
-    }
+    private fun sorted(list: List<HabitEntity>) = list.sortedWith(compareBy({ it.createdAt }, { it.id }))
 }
