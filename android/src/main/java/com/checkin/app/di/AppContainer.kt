@@ -10,6 +10,7 @@ import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitRepository
 import com.checkin.app.data.repository.RecordWriter
 import com.checkin.app.data.repository.Transactions
+import com.checkin.app.launch.PresenceCheckSignal
 import com.checkin.app.notify.AndroidHabitChannels
 import com.checkin.app.notify.AndroidNotifier
 import com.checkin.app.notify.AndroidStringResolver
@@ -42,6 +43,8 @@ import com.checkin.app.service.AndroidServiceController
 import com.checkin.app.service.CheckInService
 import com.checkin.app.service.ServiceController
 import com.checkin.app.session.AndroidSessionAlarms
+import com.checkin.app.session.CheckOutCelebrator
+import com.checkin.app.session.CheckOutSignal
 import com.checkin.app.session.SessionActions
 import com.checkin.app.session.SessionAlarms
 import com.checkin.app.session.SessionLifecycle
@@ -60,7 +63,6 @@ import com.checkin.app.sync.SyncRunner
 import com.checkin.app.sync.SyncSessions
 import com.checkin.app.time.SystemTimeSource
 import com.checkin.app.time.TimeSource
-import com.checkin.app.ui.checkin.raiseCheckOutCelebration
 import com.checkin.app.util.MILLIS_PER_SECOND
 import com.checkin.app.widget.AndroidHomeWidgets
 import com.checkin.app.widget.HomeWidgets
@@ -148,6 +150,12 @@ interface AppContainer {
     // alarm seam itself is not exposed — everything goes through the runner, which owns the ordering.
     val sessionLifecycle: SessionLifecycle
     val sessionWatchdog: SessionWatchdog
+
+    /** What a tap from outside the app has asked the root to show; one for the process. */
+    val presenceCheck: PresenceCheckSignal
+
+    /** The check-out the root still has to celebrate; one for the process. */
+    val checkOutSignal: CheckOutSignal
 
     // The gated check-in and check-out, shared by the Check-In screen and the root gate.
     val sessionActions: SessionActions
@@ -317,6 +325,10 @@ class DefaultAppContainer(context: Context) : AppContainer {
         )
     }
 
+    override val presenceCheck = PresenceCheckSignal()
+
+    override val checkOutSignal = CheckOutSignal()
+
     override val sessionActions: SessionActions by lazy {
         SessionActions(
             repository = checkInRepository,
@@ -325,9 +337,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             postedNudges = postedNudges,
             rearmHabitReminders = nudges::launchRearm,
             scope = applicationScope,
-            onCheckedOut = { closed ->
-                raiseCheckOutCelebration(checkInRepository, habitRepository, closed, timeSource.nowMillis())
-            },
+            checkOuts = CheckOutCelebrator(checkInRepository, habitRepository, checkOutSignal, timeSource),
             sync = syncSessions,
         )
     }

@@ -3,6 +3,8 @@ package com.checkin.app.ui.checkin
 import com.checkin.app.data.repository.HabitEdit
 import com.checkin.app.notify.StringResolver
 import com.checkin.app.platform.SettingsStore
+import com.checkin.app.session.CheckOutCelebrator
+import com.checkin.app.session.CheckOutSignal
 import com.checkin.app.session.SessionActions
 import com.checkin.app.session.SessionLifecycle
 import com.checkin.app.testing.FakeCheckInSessionDao
@@ -19,8 +21,6 @@ import com.checkin.app.testing.testCheckInRepository
 import com.checkin.app.testing.testHabitRepository
 import com.checkin.app.testing.testSettings
 import com.checkin.app.ui.checkin.CheckInViewModel
-import com.checkin.app.ui.checkin.CheckOutSignal
-import com.checkin.app.ui.checkin.raiseCheckOutCelebration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,6 +51,7 @@ class CheckInViewModelTest {
         habitDao: FakeHabitDao = FakeHabitDao(),
         appState: SettingsStore = testSettings(),
         onRearm: () -> Unit = {},
+        checkOutSignal: CheckOutSignal = CheckOutSignal(),
     ): CheckInViewModel {
         val repo = testCheckInRepository(dao, time)
         val habits = testHabitRepository(habitDao, dao, time, settings = appState)
@@ -71,7 +72,7 @@ class CheckInViewModelTest {
             postedNudges = nudges,
             rearmHabitReminders = onRearm,
             scope = CoroutineScope(Dispatchers.Main),
-            onCheckedOut = { raiseCheckOutCelebration(repo, habits, it, time.nowMillis()) },
+            checkOuts = CheckOutCelebrator(repo, habits, checkOutSignal, time),
             sync = FakeSessionSync(),
         )
         return CheckInViewModel(repo, habits, time, actions)
@@ -139,31 +140,28 @@ class CheckInViewModelTest {
      */
     @Test
     fun `checking out from the screen raises the celebration`() = runTest {
-        CheckOutSignal.clear()
-        try {
-            val dao = FakeCheckInSessionDao()
-            val viewModel = buildViewModel(
-                dao,
-                FakeServiceController(),
-                FakeTimeSource(0L, LocalDate.of(2026, 6, 15)),
-            )
+        val signal = CheckOutSignal()
+        val dao = FakeCheckInSessionDao()
+        val viewModel = buildViewModel(
+            dao,
+            FakeServiceController(),
+            FakeTimeSource(0L, LocalDate.of(2026, 6, 15)),
+            checkOutSignal = signal,
+        )
 
-            backgroundScope.launch { viewModel.uiState.collect {} }
-            viewModel.requestCheckIn()
-            viewModel.onAuthSuccess()
-            advanceUntilIdle()
-            // Nothing to celebrate while the session is still open.
-            assertNull(CheckOutSignal.completed.value)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.requestCheckIn()
+        viewModel.onAuthSuccess()
+        advanceUntilIdle()
+        // Nothing to celebrate while the session is still open.
+        assertNull(signal.completed.value)
 
-            viewModel.requestCheckOut()
-            viewModel.onAuthSuccess()
-            advanceUntilIdle()
+        viewModel.requestCheckOut()
+        viewModel.onAuthSuccess()
+        advanceUntilIdle()
 
-            assertNotNull(CheckOutSignal.completed.value)
-            assertEquals(1, CheckOutSignal.completed.value?.daySessionCount)
-        } finally {
-            CheckOutSignal.clear()
-        }
+        assertNotNull(signal.completed.value)
+        assertEquals(1, signal.completed.value?.daySessionCount)
     }
 
     /**

@@ -1,4 +1,4 @@
-package com.checkin.app.ui.presence
+package com.checkin.app.launch
 
 import com.checkin.app.data.local.ClosedBy
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,8 +15,11 @@ import kotlinx.coroutines.flow.asStateFlow
  * **Expiry is checked on start, never on stop** (`MainActivity.onStart`), because leaving for
  * system settings and back is the gate's legitimate path. Without it a nudge abandoned at 09:00
  * reopens that evening and writes a check-in on the wrong day onto a row nothing can edit.
+ *
+ * One instance for the process, held by the app container, so a request outlives the activity that
+ * raised it.
  */
-object PresenceCheckSignal {
+class PresenceCheckSignal {
     /**
      * Why the root gate is showing — decides what a successful auth does.
      *
@@ -58,8 +61,8 @@ object PresenceCheckSignal {
          * The same request rather than a second flag beside it, so the stage and the reason cannot be
          * read from two moments. A picker abandoned on the home screen expires exactly as a gate does;
          * a pick is a fresh answer from someone present, so it re-raises with the habit and restamps,
-         * giving the gate its own [EXPIRY_MS]. Nothing can check in from this stage: a passed gate
-         * with no habit writes nothing.
+         * giving the gate its own [GateExpiry.REQUEST_EXPIRY_MS]. Nothing can check in from this
+         * stage: a passed gate with no habit writes nothing.
          */
         val choosingHabit: Boolean get() = reason == Reason.CHECK_IN && habitId == null
 
@@ -67,9 +70,6 @@ object PresenceCheckSignal {
             val NONE = Request(Reason.NONE)
         }
     }
-
-    /** How long an unanswered request stays live: the shared rule both apps expire gates by. */
-    const val EXPIRY_MS = PresenceCheckRules.REQUEST_EXPIRY_MS
 
     private val mutableRequest = MutableStateFlow(Request.NONE)
 
@@ -86,7 +86,7 @@ object PresenceCheckSignal {
      */
     val resolvingTaps = MutableStateFlow(0)
 
-    // Written under this object's lock with the request: writers span two threads, and a request
+    // Written under this signal's lock with the request: writers span two threads, and a request
     // left stamped 0 would expire at the next start.
     private var raisedAtMillis = 0L
 
@@ -111,14 +111,14 @@ object PresenceCheckSignal {
      * Drops a request the user walked away from, and reports whether one is still live.
      *
      * The gate can park indefinitely — on the disclosure, on the camera-recovery screen, or on the
-     * check itself — and pressing Home leaves the reason set on a process-global flow that nothing
-     * else clears. Without this a nudge tapped at 09:00 and abandoned would reopen its gate on the
+     * check itself — and pressing Home leaves the reason set on a flow that
+     * outlives the activity and nothing else clears. Without this a nudge tapped at 09:00 and abandoned would reopen its gate on the
      * next launch and, on success, write a check-in stamped at whatever time and day it had become —
      * onto a row the app deliberately gives no way to edit or delete.
      */
     @Synchronized
     fun expireIfStale(nowMillis: Long): Boolean {
-        if (request.value.reason != Reason.NONE && PresenceCheckRules.isStale(raisedAtMillis, nowMillis)) {
+        if (request.value.reason != Reason.NONE && GateExpiry.isStale(raisedAtMillis, nowMillis)) {
             clear()
         }
         return request.value.reason != Reason.NONE

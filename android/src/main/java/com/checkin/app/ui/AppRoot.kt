@@ -18,17 +18,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
 import com.checkin.app.CheckInApplication
+import com.checkin.app.launch.PresenceCheckSignal.Reason
 import com.checkin.app.notify.holdsNotificationPermission
 import com.checkin.app.notify.notificationsNeedRuntimeGrant
 import com.checkin.app.platform.SeenPrompts
 import com.checkin.app.ui.checkin.CheckOutCelebration
-import com.checkin.app.ui.checkin.CheckOutSignal
 import com.checkin.app.ui.habits.HabitPickerScreen
 import com.checkin.app.ui.habits.HabitsViewModel
 import com.checkin.app.ui.habits.NameHabitScreen
 import com.checkin.app.ui.navigation.AppNavScaffold
-import com.checkin.app.ui.presence.PresenceCheckSignal
-import com.checkin.app.ui.presence.PresenceCheckSignal.Reason
 import com.checkin.app.ui.presence.PresenceGate
 import com.checkin.app.ui.presence.gateTitle
 import com.checkin.app.ui.sync.JoinAccountScreen
@@ -74,9 +72,11 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: String) -> Unit) 
     val context = LocalContext.current
     val container = remember(context) { (context.applicationContext as CheckInApplication).container }
     val settings = container.prompts
-    val gateRequest by PresenceCheckSignal.request.collectAsStateWithLifecycle()
-    val resolvingTaps by PresenceCheckSignal.resolvingTaps.collectAsStateWithLifecycle()
-    val completed by CheckOutSignal.completed.collectAsStateWithLifecycle()
+    val presenceCheck = container.presenceCheck
+    val checkOutSignal = container.checkOutSignal
+    val gateRequest by presenceCheck.request.collectAsStateWithLifecycle()
+    val resolvingTaps by presenceCheck.resolvingTaps.collectAsStateWithLifecycle()
+    val completed by checkOutSignal.completed.collectAsStateWithLifecycle()
     // Activity-scoped, shared with the nav scaffold's switcher: the naming step reads the
     // habits from the same instance, so a habit named there is the one the switcher then shows.
     val habitsViewModel: HabitsViewModel = viewModel(factory = HabitsViewModel.Factory)
@@ -161,11 +161,11 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: String) -> Unit) 
         // A check-in whose habit is still the user's to say: the picker stands where the gate will,
         // and a pick replaces it with the gate for that habit. Back drops the request, as on the gate.
         gateRequest.choosingHabit -> {
-            BackHandler { PresenceCheckSignal.clear() }
+            BackHandler { presenceCheck.clear() }
             HabitPickerScreen(
                 active = habits.active,
                 onPick = onHabitPicked,
-                onDismiss = { PresenceCheckSignal.clear() },
+                onDismiss = { presenceCheck.clear() },
             )
         }
 
@@ -173,7 +173,7 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: String) -> Unit) 
             // Full-screen modal gate: the nav host is not composed underneath, so nothing behind
             // it is reachable by touch, accessibility focus, or the camera. Back dismisses the
             // gate rather than the (absent) host.
-            BackHandler { PresenceCheckSignal.clear() }
+            BackHandler { presenceCheck.clear() }
             val checkingIn = gateRequest.reason == Reason.CHECK_IN
             val gateHabit = if (checkingIn) {
                 habits.active.firstOrNull { it.habit.id == gateRequest.habitId }?.habit
@@ -183,7 +183,7 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: String) -> Unit) 
             PresenceGate(
                 title = gateTitle(checkingOut = !checkingIn, habitName = gateHabit?.name),
                 onAuthSuccess = onGatePassed,
-                onDismiss = { PresenceCheckSignal.clear() },
+                onDismiss = { presenceCheck.clear() },
             )
         }
 
@@ -223,8 +223,8 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: String) -> Unit) 
     // sits outside the switch because a check-out written from the notification resolves the
     // gate first, and the gate clears before the write it started completes.
     completed?.let {
-        BackHandler { CheckOutSignal.clear() }
-        CheckOutCelebration(completed = it, onDismiss = { CheckOutSignal.clear() })
+        BackHandler { checkOutSignal.clear() }
+        CheckOutCelebration(completed = it, onDismiss = { checkOutSignal.clear() })
     }
 }
 

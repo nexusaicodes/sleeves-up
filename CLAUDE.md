@@ -92,19 +92,19 @@ Every package, by what it holds and the types to start from; `verifyDocMap` hold
 - **`platform/`** — seams over Android's side effects: `Diagnostics` (`guarded`, the broad catch that records), `KeyValues` and the stores on it (`SettingsStore`, `SeenPrompts`), `LanguageSettings`, `CsvExporter`, `AppUpdates`. Shared: `CsvFormat` (frozen columns).
 - **`widget/`** — the home-screen widget and the Quick Settings tile: `CheckInWidgetProvider` and `CheckInTileService` (paths frozen), `WidgetFace` (all it may show), `WidgetSync`.
 - **`service/`** — `CheckInService`, the timer notification only, with `ServiceController` and `ServiceReconciler`.
-- **`session/`** — what happens to a session: `SessionActions` (gated check-in and check-out with every side effect), `SessionLifecycle` (package map in its KDoc), `SessionWatchdog`, `SessionAlarms`. Shared: `SessionRules` (the record's invariants), `SessionSchedule`, `SessionClock`.
+- **`session/`** — what happens to a session: `SessionActions` (gated check-in and check-out with every side effect), `CheckOutSignal` (the check-out the root celebrates), `SessionLifecycle` (package map in its KDoc), `SessionWatchdog`, `SessionAlarms`. Shared: `SessionRules` (the record's invariants), `SessionSchedule`, `SessionClock`.
 - **`notify/`** — notifications: `Notifier` (guarded posting; the package map in its KDoc), `NotificationChannels`, `HabitChannels`, `HabitSync`, `NotificationIds`.
 - **`notify/nudge/`** — habit reminders: `NudgeDispatcher` (the only poster), `GuardedNudges` (what everything outside calls), `NudgeAlarms`, `NudgeLog`, `NudgeCatalog`. Shared: `NudgeDay` (the ladder), `NudgeEligibility`, `NudgeSchedule`, `NudgeConfig`, `NudgeVoice`, `NudgePlan` (iOS's planner).
-- **`launch/`** — every nudge, widget and picker tap: `TapResolver`; shared `TapRouting`.
+- **`launch/`** — every nudge, widget and picker tap: `TapResolver`, `PresenceCheckSignal` (the gate the root is asked to show). Shared: `TapRouting`, `GateExpiry`.
 - **`ui/`** — `AppRoot` (ranks tour → account join → naming → picker/gate → widget page → nav host) and `SplashExit`.
 - **`ui/update/`** — the in-app update offer: `AppUpdateOffer`, `UpdateCheckTurn`.
-- **`ui/checkin/`** — the Check-In tab and the check-out celebration: `CheckInScreen`, `CheckInViewModel`, `CheckOutSignal`.
+- **`ui/checkin/`** — the Check-In tab and the check-out celebration: `CheckInScreen`, `CheckInViewModel`.
 - **`ui/history/`** — the History tab: `HistoryScreen`, `HistoryViewModel`. Shared: `CalendarMonth`.
 - **`ui/reports/`** — the Reports tab: `ReportsScreen`, `ReportsViewModel`. Shared: `ReportScope`, `ReportFigures`, `ReportsSeries`.
 - **`ui/settings/`** — the Settings tab: `SettingsScreen`, `LanguageRow`.
 - **`ui/sync/`** — sync's setup and state: `SyncScreen`, `SyncViewModel`, `JoinAccountScreen` (first run's sign-in).
 - **`ui/habits/`** — managing, naming and picking habits: `HabitsViewModel` (one activity-scoped instance), `HabitsScreen`, `HabitEditorSheet`, `HabitForm` (the one save rule), `NameHabitScreen`, `HabitPickerScreen` (the widget's), `ReminderTimePicker` (the one Material component left).
-- **`ui/presence/`** — the gate: `PresenceGate`, `PresenceCheckSignal`, `PresenceCheckScreen`, `DeviceUnlock`, `PresenceHardware`. Shared: `PresenceCheckRules` (pass and fallback timings), `FaceDetectSupport`, `FaceBox`.
+- **`ui/presence/`** — the gate: `PresenceGate`, `PresenceCheckScreen`, `DeviceUnlock`, `PresenceHardware`. Shared: `PresenceCheckRules` (pass and fallback timings), `FaceDetectSupport`, `FaceBox`.
 - **`ui/about/`** — `OpenSourceLibraries` (the hand-maintained licence list), `ExternalLinks` (every outbound intent), `Feedback`.
 - **`ui/navigation/`** — `Screen` (`allScreens`, the one registry), `AppNavScaffold`, `NavigationGraph`, `HabitSwitcher`.
 - **`ui/welcome/`** — the tour and the widget page: `WelcomeScreen`, `WelcomePages`, `TypedLinesPage`, `WidgetPageState`. Shared: `FirstRun` (first run's order), `TypingTimeline`, `GlimpseStage`, `TourTaps`.

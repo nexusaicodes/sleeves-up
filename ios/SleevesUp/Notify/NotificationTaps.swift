@@ -37,7 +37,7 @@ final class NotificationTaps {
     /// each start: a tap abandoned in the morning must not raise a gate, and write onto the wrong
     /// day, when the app next comes to the front.
     func expireIfStale(nowMs: Int64) {
-        if pending != nil, PresenceCheckRules.shared.isStale(raisedAtMs: receivedAtMs, nowMs: nowMs) {
+        if pending != nil, GateExpiry.shared.isStale(raisedAtMs: receivedAtMs, nowMs: nowMs) {
             pending = nil
         }
     }

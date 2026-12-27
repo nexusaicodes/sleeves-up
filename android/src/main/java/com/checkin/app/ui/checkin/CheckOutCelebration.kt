@@ -26,6 +26,7 @@ import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.tokens.highlight
 import com.checkin.app.R
+import com.checkin.app.session.CheckOutSignal
 import com.checkin.app.ui.components.BrandGrid
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.CheckInAppTheme

@@ -2,11 +2,10 @@ package com.checkin.app.launch
 
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitRepository
+import com.checkin.app.launch.PresenceCheckSignal.Reason
 import com.checkin.app.notify.nudge.NudgeResponses
 import com.checkin.app.platform.guarded
 import com.checkin.app.time.TimeSource
-import com.checkin.app.ui.presence.PresenceCheckSignal
-import com.checkin.app.ui.presence.PresenceCheckSignal.Reason
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -37,10 +36,12 @@ interface TapNotices {
  * is raised for the whole of each resolution, so the root draws nothing (and a cold start keeps its
  * splash screen) until the outcome lands.
  */
+@Suppress("LongParameterList") // One seam per parameter; TapResolverTest stands each up on its own.
 class TapResolver(
     private val habits: HabitRepository,
     private val sessions: CheckInRepository,
     private val responses: NudgeResponses,
+    private val signal: PresenceCheckSignal,
     private val timeSource: TimeSource,
     private val scope: CoroutineScope,
     private val notices: TapNotices,
@@ -78,16 +79,16 @@ class TapResolver(
      * ignored, since it would race the first to the gate.
      */
     fun habitPicked(habitId: String) {
-        if (PresenceCheckSignal.resolvingTaps.value > 0) return
+        if (signal.resolvingTaps.value > 0) return
         resolve {
-            PresenceCheckSignal.clear()
+            signal.clear()
             TapRouting.forHabit(habits.byId(habitId), sessions.getActiveSession()?.habitId)
         }
     }
 
     private fun resolve(decide: suspend () -> TapOutcome) {
         // Raised before the launch, so not one frame of the nav host is drawn in between.
-        PresenceCheckSignal.resolvingTaps.update { it + 1 }
+        signal.resolvingTaps.update { it + 1 }
         scope.launch {
             try {
                 guarded(
@@ -95,7 +96,7 @@ class TapResolver(
                     onFailure = { withContext(noticeContext) { notices.notResolved() } },
                 ) { apply(decide()) }
             } finally {
-                PresenceCheckSignal.resolvingTaps.update { it - 1 }
+                signal.resolvingTaps.update { it - 1 }
             }
         }
     }
@@ -111,12 +112,12 @@ class TapResolver(
                 // A refused select means a session opened since the routing read; the repository's
                 // own check would refuse the check-in anyway.
                 if (habits.select(outcome.habitId)) {
-                    PresenceCheckSignal.raise(Reason.CHECK_IN, timeSource.nowMillis(), outcome.habitId)
+                    signal.raise(Reason.CHECK_IN, timeSource.nowMillis(), outcome.habitId)
                 } else {
                     withContext(noticeContext) { notices.notResolved() }
                 }
-            TapOutcome.CheckOut -> PresenceCheckSignal.raise(Reason.CHECK_OUT_FROM_WIDGET, timeSource.nowMillis())
-            TapOutcome.ChooseHabit -> PresenceCheckSignal.choose(timeSource.nowMillis())
+            TapOutcome.CheckOut -> signal.raise(Reason.CHECK_OUT_FROM_WIDGET, timeSource.nowMillis())
+            TapOutcome.ChooseHabit -> signal.choose(timeSource.nowMillis())
         }
     }
 }

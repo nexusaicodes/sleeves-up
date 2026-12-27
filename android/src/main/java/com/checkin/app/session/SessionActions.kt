@@ -39,8 +39,7 @@ class SessionActions(
     /** Re-arms the habit-reminder alarm in the background; never throws. */
     private val rearmHabitReminders: () -> Unit,
     private val scope: CoroutineScope,
-    /** Called with the row a person closed, for the celebration. */
-    private val onCheckedOut: suspend (CheckInSession) -> Unit,
+    private val checkOuts: CheckOutListener,
     /** Asked before each write; until sync's setup finishes it answers yes at once. */
     private val sync: SessionSync,
 ) {
@@ -100,7 +99,7 @@ class SessionActions(
         // Releases the hold this session put on other habits' re-rings. Before the celebration, which
         // can throw, so a failed celebration cannot leave the hold in place.
         rearmHabitReminders()
-        onCheckedOut(closed)
+        checkOuts.onCheckedOut(closed)
         return closed
     }
 

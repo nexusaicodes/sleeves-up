@@ -1,4 +1,4 @@
-package com.checkin.app.ui.checkin
+package com.checkin.app.session
 
 import com.checkin.app.data.local.ClosedBy
 import com.checkin.app.testing.FakeCheckInSessionDao
@@ -8,49 +8,37 @@ import com.checkin.app.testing.SEED_HABIT_ID
 import com.checkin.app.testing.open
 import com.checkin.app.testing.testCheckInRepository
 import com.checkin.app.testing.testHabitRepository
-import com.checkin.app.ui.checkin.CheckOutSignal
-import com.checkin.app.ui.checkin.raiseCheckOutCelebration
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * The celebration is process-global state shared by two writers, so every test here clears it either
- * side of itself — a leaked `Completed` would otherwise congratulate the next test.
- */
 class CheckOutSignalTest {
 
-    @Before
-    fun reset() = CheckOutSignal.clear()
-
-    @After
-    fun tearDown() = CheckOutSignal.clear()
+    private val signal = CheckOutSignal()
 
     @Test
     fun `nothing is celebrated until a session closes`() {
-        assertNull(CheckOutSignal.completed.value)
+        assertNull(signal.completed.value)
     }
 
     @Test
     fun `clearing retires the celebration`() {
-        CheckOutSignal.raise(
+        signal.raise(
             sessionMs = 1000L,
             dayTotalMs = 1000L,
             daySessionCount = 1,
             habitName = null,
             nowMillis = 0L,
         )
-        assertEquals(1000L, CheckOutSignal.completed.value?.sessionMs)
+        assertEquals(1000L, signal.completed.value?.sessionMs)
 
-        CheckOutSignal.clear()
+        signal.clear()
 
-        assertNull(CheckOutSignal.completed.value)
+        assertNull(signal.completed.value)
     }
 
     /**
@@ -59,7 +47,7 @@ class CheckOutSignalTest {
      */
     @Test
     fun `a celebration nobody saw is dropped once it is stale`() {
-        CheckOutSignal.raise(
+        signal.raise(
             sessionMs = 1000L,
             dayTotalMs = 1000L,
             daySessionCount = 1,
@@ -67,15 +55,15 @@ class CheckOutSignalTest {
             nowMillis = 0L,
         )
 
-        assertFalse(CheckOutSignal.expireIfStale(CheckOutSignal.EXPIRY_MS + 1))
+        assertFalse(signal.expireIfStale(CheckOutSignal.EXPIRY_MS + 1))
 
-        assertNull(CheckOutSignal.completed.value)
+        assertNull(signal.completed.value)
     }
 
     /** The ordinary case: raised and shown in the same breath, so returning to it must not clear it. */
     @Test
     fun `a celebration inside the window survives`() {
-        CheckOutSignal.raise(
+        signal.raise(
             sessionMs = 1000L,
             dayTotalMs = 1000L,
             daySessionCount = 1,
@@ -83,15 +71,15 @@ class CheckOutSignalTest {
             nowMillis = 0L,
         )
 
-        assertTrue(CheckOutSignal.expireIfStale(CheckOutSignal.EXPIRY_MS))
+        assertTrue(signal.expireIfStale(CheckOutSignal.EXPIRY_MS))
 
-        assertEquals(1000L, CheckOutSignal.completed.value?.sessionMs)
+        assertEquals(1000L, signal.completed.value?.sessionMs)
     }
 
     /** Expiry is measured from the raise, so a second check-out gets its own full window. */
     @Test
     fun `re-raising restarts the window`() {
-        CheckOutSignal.raise(
+        signal.raise(
             sessionMs = 1000L,
             dayTotalMs = 1000L,
             daySessionCount = 1,
@@ -99,7 +87,7 @@ class CheckOutSignalTest {
             nowMillis = 0L,
         )
         val late = CheckOutSignal.EXPIRY_MS * 10
-        CheckOutSignal.raise(
+        signal.raise(
             sessionMs = 2000L,
             dayTotalMs = 3000L,
             daySessionCount = 2,
@@ -107,17 +95,17 @@ class CheckOutSignalTest {
             nowMillis = late,
         )
 
-        assertTrue(CheckOutSignal.expireIfStale(late + 1))
+        assertTrue(signal.expireIfStale(late + 1))
 
-        assertEquals(2000L, CheckOutSignal.completed.value?.sessionMs)
+        assertEquals(2000L, signal.completed.value?.sessionMs)
     }
 
     /** Nothing raised is nothing to retire — the check must not report a celebration that isn't there. */
     @Test
     fun `expiring an empty signal reports nothing live`() {
-        assertFalse(CheckOutSignal.expireIfStale(CheckOutSignal.EXPIRY_MS * 10))
+        assertFalse(signal.expireIfStale(CheckOutSignal.EXPIRY_MS * 10))
 
-        assertNull(CheckOutSignal.completed.value)
+        assertNull(signal.completed.value)
     }
 
     /** The stored duration, not a recomputed one, so it cannot disagree with the row it describes. */
@@ -131,9 +119,10 @@ class CheckOutSignalTest {
         val session = repo.open()
         val closed = repo.checkOutAt(session.id, session.startedAt + 2 * hour, ClosedBy.IN_APP)
 
-        raiseCheckOutCelebration(repo, habitsOver(dao), closed!!, nowMillis = 0L)
+        CheckOutCelebrator(repo, habitsOver(dao), signal, FakeTimeSource(0L, LocalDate.of(2026, 6, 15)))
+            .onCheckedOut(closed!!)
 
-        val completed = CheckOutSignal.completed.value!!
+        val completed = signal.completed.value!!
         assertEquals(2 * hour, completed.sessionMs)
         // Both sessions on that day, the just-closed one included.
         assertEquals(3 * hour, completed.dayTotalMs)
@@ -156,9 +145,10 @@ class CheckOutSignalTest {
         val nextDay = FakeTimeSource(hour, startDay.plusDays(1))
         val closed = testCheckInRepository(dao, nextDay).checkOutAt(session.id, nextDay.nowMillis(), ClosedBy.IN_APP)
 
-        raiseCheckOutCelebration(repo, habitsOver(dao), closed!!, nowMillis = 0L)
+        CheckOutCelebrator(repo, habitsOver(dao), signal, FakeTimeSource(0L, LocalDate.of(2026, 6, 15)))
+            .onCheckedOut(closed!!)
 
-        val completed = CheckOutSignal.completed.value!!
+        val completed = signal.completed.value!!
         assertEquals(2 * hour, completed.sessionMs)
         assertEquals(2 * hour, completed.dayTotalMs)
         assertEquals(1, completed.daySessionCount)
@@ -175,14 +165,15 @@ class CheckOutSignalTest {
         val session = repo.open(SEED_HABIT_ID)
         val closed = repo.checkOutAt(session.id, session.startedAt + hour, ClosedBy.IN_APP)
 
-        raiseCheckOutCelebration(repo, habitsOver(dao), closed!!, nowMillis = 0L)
+        CheckOutCelebrator(repo, habitsOver(dao), signal, FakeTimeSource(0L, LocalDate.of(2026, 6, 15)))
+            .onCheckedOut(closed!!)
 
-        val completed = CheckOutSignal.completed.value!!
+        val completed = signal.completed.value!!
         assertEquals(hour, completed.dayTotalMs)
         assertEquals(1, completed.daySessionCount)
         assertEquals("Seed", completed.habitName)
     }
 
     private fun habitsOver(dao: FakeCheckInSessionDao) =
-        testHabitRepository(FakeHabitDao(), dao, FakeTimeSource(0L, java.time.LocalDate.of(2026, 6, 15)))
+        testHabitRepository(FakeHabitDao(), dao, FakeTimeSource(0L, LocalDate.of(2026, 6, 15)))
 }

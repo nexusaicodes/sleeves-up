@@ -67,7 +67,7 @@ class SessionActionsTest {
             postedNudges = nudges,
             rearmHabitReminders = { rearms++ },
             scope = scope,
-            onCheckedOut = {
+            checkOuts = {
                 celebrated += it
                 onCheckedOut(it)
             },
