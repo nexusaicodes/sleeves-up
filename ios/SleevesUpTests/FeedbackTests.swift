@@ -27,7 +27,9 @@ final class FeedbackTests: XCTestCase {
         let components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
         XCTAssertEqual(components.scheme, "mailto")
         XCTAssertEqual(components.path, Feedback.address)
-        XCTAssertEqual(components.queryItems?.first { $0.name == "body" }?.value, draft.body)
+        let body = components.queryItems?.first { $0.name == "body" }?.value
+        XCTAssertEqual(body?.replacingOccurrences(of: "\r\n", with: "\n"), draft.body)
+        XCTAssertTrue(url.absoluteString.contains("body=%0D%0A%0D%0A---%0D%0AApp:%20"), url.absoluteString)
         XCTAssertEqual(components.queryItems?.first { $0.name == "subject" }?.value, draft.subject)
     }
 
