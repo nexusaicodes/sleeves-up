@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Creates a habit when [habitId] is null, otherwise edits that one, in Spark's modal bottom sheet over
- * the Habits screen or, from the top bar's sheet, over the tab, titled **Edit Habit** or **New Habit** ([SheetHeader]): the name in a labelled
+ * the tab, titled **Edit Habit** or **New Habit** ([SheetHeader]): the name in a labelled
  * field with its character count ([HabitFields] in its sheet style, with the cycling example standing
  * in while it is empty), the reminder time and snooze length as value rows beneath,
  * and one row of actions at the bottom — **Save** at the end, and for an existing habit **Archive** at
@@ -60,7 +60,7 @@ import kotlinx.coroutines.launch
  *
  * **Save** is the primary button with a check. **Archive** is the outlined button with the
  * archive box, in ink, never the error colour, since archiving destroys nothing: the record is kept,
- * and Restore is on the Archived screen. It needs no confirmation. Where
+ * and Restore is in the archived habits' sheet. It needs no confirmation. Where
  * it cannot happen — the habit holds the open session — it stays
  * enabled, and a tap archives nothing and says why in a line above the actions. Otherwise a tap
  * slides the sheet away and then archives, and the scaffold's snackbar says it was archived (or, if

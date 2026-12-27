@@ -70,7 +70,7 @@ import com.checkin.app.ui.components.dismissKeyboardOnTap
  * The time is held to the same rule as the editor's — a minute another active habit holds is refused,
  * naming it — though on a fresh install the habit being named is the only one. The snooze length is not
  * offered here, to keep the step's fit budget: the habit's stored length (the default, on a fresh
- * install) passes through unchanged, and the Habits screen's editor changes it.
+ * install) passes through unchanged, and the habit's editor changes it.
  *
  * It enters by rising [ENTRANCE_RISE] into place as it fades in, the typed tour's rising lines carried
  * on into the step that follows them; once per showing, kept across rotation, and not at all with

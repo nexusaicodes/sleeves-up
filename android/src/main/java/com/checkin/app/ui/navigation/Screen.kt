@@ -32,10 +32,14 @@ sealed class Screen(val route: String, val titleRes: Int) {
     data object Reports : Tab("reports", R.string.nav_reports, LeboncoinIcons.GraphOutline)
     data object Settings : Tab("settings", R.string.nav_settings, LeboncoinIcons.GearOutline)
     data object Licenses : Detail("licenses", R.string.nav_licenses, Settings)
-    data object Habits : Detail("habits", R.string.nav_habits, Settings)
-    data object HabitsArchived : Detail("habits_archived", R.string.habits_archived_section, Settings)
     data object Sync : Detail("sync", R.string.nav_sync, Settings)
 }
+
+/**
+ * Don't remove: a route a released build (v4.2) had, whose screen the graph has none of. A back stack
+ * saved on it is restored into this build, so [NavigationGraph] keeps a page for it that goes back.
+ */
+internal const val RETIRED_HABITS_ROUTE = "habits"
 
 /**
  * Every destination, in bottom-nav order with details after their parents. The one list a new screen
@@ -49,8 +53,6 @@ internal val allScreens: List<Screen> = listOf(
     Screen.History,
     Screen.Reports,
     Screen.Settings,
-    Screen.Habits,
-    Screen.HabitsArchived,
     Screen.Sync,
     Screen.Licenses,
 )

@@ -99,6 +99,7 @@ sealed interface HabitSaveResult {
 sealed interface HabitsEvent {
     data class Archived(val name: String?) : HabitsEvent
     data class ArchiveRefused(val result: ArchiveResult, val name: String?) : HabitsEvent
+    data class Restored(val name: String?) : HabitsEvent
     data class RestoreRefused(val name: String?) : HabitsEvent
 
     /** A habit came back with its reminder moved to [minute], since another active habit had its old one. */
@@ -113,8 +114,8 @@ sealed interface HabitsEvent {
 
 /**
  * The habits and their reminder settings, for everything that lists or edits them: the switcher and
- * its sheet, the Habits and Archived screens, the editor sheet, and the naming step. **One instance, scoped to
- * the activity**, so a write started on a screen outlives the pop that follows it, and [events] are
+ * its sheets, the editor, Settings' lock, and the naming step. **One instance, scoped to
+ * the activity**, so a write started in a sheet outlives the sheet, and [events] are
  * shown by the nav scaffold's snackbar host whichever screen is up when they land.
  *
  * Every habit write goes through [HabitRepository], which checks the name ([HabitRules]) and the
@@ -240,19 +241,25 @@ class HabitsViewModel(
     }
 
     /**
-     * Brings [habit] back. When another active habit has taken its reminder minute meanwhile, the
-     * restored habit moves to the nearest free time in the write that unarchives it, so the habit the
-     * user did not touch keeps its time, and the screen says so ([HabitsEvent.RestoredTimeMoved]). A
-     * refused or failed restore writes nothing, so an archived habit keeps the time it was put away
-     * with; a failed one, or one whose habit is gone, says so ([HabitsEvent.SaveFailed]), as iOS does.
+     * Brings [habit] back and says so ([HabitsEvent.Restored]). When another active habit has taken its
+     * reminder minute meanwhile, the restored habit moves to the nearest free time in the write that
+     * unarchives it, so the habit the user did not touch keeps its time, and the message says where
+     * ([HabitsEvent.RestoredTimeMoved]). A refused or failed restore writes nothing, so an archived habit
+     * keeps the time it was put away with; a failed one, or one whose habit is gone, says so
+     * ([HabitsEvent.SaveFailed]), as iOS does.
      */
     fun restore(habit: Habit) {
         viewModelScope.launch {
             val result = guarded("HabitsViewModel.restore", fallback = null) { habits.restore(habit.id) }
             when (result) {
-                is HabitEdit.Saved -> result.movedToMinute?.let { moved ->
-                    eventChannel.send(HabitsEvent.RestoredTimeMoved(habit.name, moved))
-                    habitReminders.launchRearm()
+                is HabitEdit.Saved -> {
+                    val moved = result.movedToMinute
+                    if (moved == null) {
+                        eventChannel.send(HabitsEvent.Restored(habit.name))
+                    } else {
+                        eventChannel.send(HabitsEvent.RestoredTimeMoved(habit.name, moved))
+                        habitReminders.launchRearm()
+                    }
                 }
                 is HabitEdit.Rejected -> eventChannel.send(HabitsEvent.RestoreRefused(habit.name))
                 is HabitEdit.TimeTaken, HabitEdit.Missing, null -> eventChannel.send(HabitsEvent.SaveFailed)

@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -19,9 +18,6 @@ import com.checkin.app.ui.checkin.CheckInViewModel
 import com.checkin.app.ui.components.ConstrainedContent
 import com.checkin.app.ui.components.QUICK_MS
 import com.checkin.app.ui.components.animationsEnabled
-import com.checkin.app.ui.habits.ArchivedHabitsScreen
-import com.checkin.app.ui.habits.HabitsScreen
-import com.checkin.app.ui.habits.HabitsViewModel
 import com.checkin.app.ui.history.HistoryScreen
 import com.checkin.app.ui.reports.ReportsScreen
 import com.checkin.app.ui.settings.SettingsScreen
@@ -32,11 +28,14 @@ internal fun NavigationGraph(
     navController: NavHostController,
     innerPadding: PaddingValues,
     checkInViewModel: CheckInViewModel,
-    habitsViewModel: HabitsViewModel,
     /** The habit with the open session, named; null when none is open. Managing habits waits for it. */
     runningHabitName: String?,
     /** Opens the editor on a new habit, which every tab then shows. */
     onNewHabit: () -> Unit,
+    /** Opens the archived habits' sheet. */
+    onRestoreHabit: () -> Unit,
+    /** Opens the switcher's sheet over Settings. */
+    onManageHabits: () -> Unit,
 ) {
     // With animations off a destination swaps in at once rather than fading.
     val animated = animationsEnabled()
@@ -55,9 +54,7 @@ internal fun NavigationGraph(
                 CheckInScreen(
                     innerPadding = innerPadding,
                     onNewHabit = onNewHabit,
-                    onRestoreHabit = {
-                        navController.navigate(Screen.HabitsArchived.route) { launchSingleTop = true }
-                    },
+                    onRestoreHabit = onRestoreHabit,
                     viewModel = checkInViewModel,
                 )
             }
@@ -74,9 +71,7 @@ internal fun NavigationGraph(
                 SettingsScreen(
                     innerPadding = innerPadding,
                     runningHabitName = runningHabitName,
-                    onOpenHabits = {
-                        navController.navigate(Screen.Habits.route) { launchSingleTop = true }
-                    },
+                    onManageHabits = onManageHabits,
                     // launchSingleTop: a double tap on a row would otherwise push two identical
                     // entries, so the first back press appears to do nothing.
                     onOpenLicenses = {
@@ -91,50 +86,11 @@ internal fun NavigationGraph(
         composable(Screen.Sync.route) {
             ConstrainedContent { SyncScreen(innerPadding = innerPadding) }
         }
-        composable(Screen.Habits.route) {
-            ClosesWhileRunning(navController, runningHabitName)
-            ConstrainedContent {
-                HabitsScreen(
-                    innerPadding = innerPadding,
-                    viewModel = habitsViewModel,
-                    onOpenArchived = {
-                        navController.navigate(Screen.HabitsArchived.route) { launchSingleTop = true }
-                    },
-                )
-            }
-        }
-        composable(Screen.HabitsArchived.route) { entry ->
-            ClosesWhileRunning(navController, runningHabitName)
-            ConstrainedContent {
-                ArchivedHabitsScreen(
-                    innerPadding = innerPadding,
-                    viewModel = habitsViewModel,
-                    onDone = { navController.leave(entry) },
-                )
-            }
+        composable(RETIRED_HABITS_ROUTE) {
+            LaunchedEffect(Unit) { navController.popBackStack(RETIRED_HABITS_ROUTE, inclusive = true) }
         }
         composable(Screen.Licenses.route) {
             ConstrainedContent { LicensesScreen(innerPadding = innerPadding) }
         }
     }
-}
-
-/**
- * Closes the Habits screen and everything above it once a session runs. Every way in is locked while
- * one runs, but a session can still start under an open habit screen — a nudge tap checks in through
- * the root gate — and managing habits waits for it to end.
- */
-@Composable
-private fun ClosesWhileRunning(navController: NavHostController, runningHabitName: String?) {
-    if (runningHabitName != null) {
-        LaunchedEffect(Unit) { navController.popBackStack(Screen.Habits.route, inclusive = true) }
-    }
-}
-
-/**
- * Pops [entry] only while it is the top of the stack, so a screen that leaves on two signals at once —
- * the last restore landing and a session starting — never pops the screen beneath it as well.
- */
-private fun NavHostController.leave(entry: NavBackStackEntry) {
-    if (currentBackStackEntry?.id == entry.id) popBackStack()
 }

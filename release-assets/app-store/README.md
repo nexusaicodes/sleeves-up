@@ -34,7 +34,7 @@ iPhone 6.9" 1320×2868 (iPhone 17 Pro Max sim) and iPad 13" 2064×2752 (iPad Pro
 | `01-calendar` | `none`: History, last month |
 | `02-face-check` | `none`: the tour's presence page (the sim has no camera) |
 | `03-summary` | `none`: Reports, last month |
-| `04-habits` | `none`: Habits, from the switcher |
+| `04-habits` | `none`: the switcher's sheet |
 | `05-running` | `open`: Check In |
 | `06-start-times` | `none`: Reports, scrolled to the start times |
 | `07-day` | `none`: History, a day with 2+ sessions (a Wednesday or Friday, `evening_days()`) |

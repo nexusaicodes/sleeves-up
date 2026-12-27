@@ -20,7 +20,7 @@ grade: a day counts because you turned up for it, not because its hours cleared 
 - **Habits** — a separate record for each thing you're showing up for. The top-bar switcher picks
   the habit every tab shows; nothing compares one habit with another. One session runs at a time,
   and the switcher stays on its habit until you check out. Habits are archived rather than deleted
-  and can be restored, records intact, from the Habits screen.
+  and can be restored, records intact, from the switcher's sheet.
 - **Check-in reminders** — on by default, one per habit, around the time you choose, only on a day
   that habit has no session, then again after 10 minutes (10–45, chosen per habit), less often each
   time it is left alone (up to an hour apart), until you check in, skip the day or the day ends. Check In, Snooze and Skip today sit on the reminder; skipping is

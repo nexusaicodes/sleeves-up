@@ -407,7 +407,7 @@ class HabitsViewModelTest {
     }
 
     @Test
-    fun `restoring onto a free time keeps it and says nothing`() = runTest {
+    fun `restoring onto a free time keeps it and says the habit is back`() = runTest {
         val gym = (habits.create("Gym") as HabitEdit.Saved).habit
         reminders.setReminderMinute(gym.id, 8 * 60)
         habits.archive(gym.id)
@@ -419,7 +419,7 @@ class HabitsViewModelTest {
         viewModel.restore(habitDao.habit(gym.id)!!)
         advanceUntilIdle()
 
-        assertEquals(emptyList<HabitsEvent>(), events)
+        assertEquals(listOf<HabitsEvent>(HabitsEvent.Restored("Gym")), events)
         assertFalse(habitDao.habit(gym.id)!!.archived)
         assertEquals(8 * 60, reminders.reminderMinute(gym.id))
     }

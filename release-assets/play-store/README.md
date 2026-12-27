@@ -17,7 +17,7 @@ Phone (1080×1920 out, 8). Slots 1–3 must sell alone: Play shows the first two
 | `02-face-check` | The gate's camera disclosure |
 | `03-summary` | Reports month: days shown up of tracked (caption states 23 of 30) |
 | `04-sync` | Sync screen, set up (build with `SYNC_BASE_URL`, signed in) |
-| `05-habits` | Habits screen: three names and reminder times, nothing else |
+| `05-habits` | The switcher's sheet: three names, the shown one filled and ticked, nothing else |
 | `06-running` | Timer notification in the shade, chronometer running |
 | `07-start-times` | Reports start-time split |
 | `08-export` | Share sheet mid-export |

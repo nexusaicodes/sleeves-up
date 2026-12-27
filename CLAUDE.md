@@ -103,10 +103,10 @@ Every package, by what it holds and the types to start from; `verifyDocMap` hold
 - **`ui/reports/`** — the Reports tab: `ReportsScreen`, `ReportsViewModel`. Shared: `ReportScope`, `ReportFigures`, `ReportsSeries`.
 - **`ui/settings/`** — the Settings tab: `SettingsScreen`, `LanguageRow`.
 - **`ui/sync/`** — sync's setup and state: `SyncScreen`, `SyncViewModel`, `JoinAccountScreen` (first run's sign-in).
-- **`ui/habits/`** — managing, naming and picking habits: `HabitsViewModel` (one activity-scoped instance), `HabitsScreen`, `HabitEditorSheet`, `HabitForm` (the one save rule), `NameHabitScreen`, `HabitPickerScreen` (the widget's), `ReminderTimePicker` (the one Material component left).
+- **`ui/habits/`** — managing, naming and picking habits: `HabitsViewModel` (one activity-scoped instance), `HabitEventSnackbars`, `HabitEditorSheet`, `HabitForm` (the one save rule), `NameHabitScreen`, `HabitPickerScreen` (the widget's), `ReminderTimePicker` (the one Material component left).
 - **`ui/presence/`** — the gate: `PresenceGate`, `PresenceCheckScreen` (over `PresenceCheckState`, `FaceCamera` and `PresenceCheckContent`), `DeviceUnlock`, `PresenceHardware`. Shared: `PresenceCheckRules` (pass and fallback timings), `FaceDetectSupport`, `FaceBox`.
 - **`ui/about/`** — `OpenSourceLibraries` (the hand-maintained licence list), `ExternalLinks` (every outbound intent), `Feedback`.
-- **`ui/navigation/`** — `Screen` (`allScreens`, the one registry), `AppNavScaffold`, `NavigationGraph`, `HabitSwitcher`.
+- **`ui/navigation/`** — `Screen` (`allScreens`, the one registry), `AppNavScaffold`, `NavigationGraph`, `HabitSwitcher`, `HabitDrawer` (the sheet the switcher and the archived habits share).
 - **`ui/welcome/`** — the tour and the widget page: `WelcomeScreen`, `WelcomeTour` (how it moves), `WelcomePages`, `TypedLinesPage`, `WidgetPageState`. Shared: `FirstRun` (first run's order), `TypingTimeline`, `GlimpseStage`, `TourTaps`.
 - **`ui/components/`** — building blocks several screens share, `DesignTokens` (spacing, size and motion) first. Shared: `BrandGridMotion`.
 - **`ui/components/charts/`** — `DonutChart`, `LineChart`, `BarChart`. Shared: `ChartGeometry`.
@@ -140,5 +140,5 @@ Detail and reasoning for each are in [`docs/conventions.md`](docs/conventions.md
 - **Typography**: Outfit for display, headline and title, read through `LocalAppTypography`; Manrope for body and label, through Spark's typography; Plex Arabic replaces both under Arabic. Ticking figures need `tabularFigures()`.
 - **Reminder naming.** A *session reminder* is the open session's "Still checked in?"; a *habit reminder* is a habit's daily ladder (`notify/nudge/`).
 - **String casing** follows the header of `strings.xml`. **A count the user reads goes through `<plurals>`.**
-- **Spark** over Material 3 in mudda's palette. `CheckInAppTheme` builds the only `SparkTheme`. Use Spark's buttons, cards and `LeboncoinIcons`, and route icon buttons through `AppIconButton`.
+- **Spark** over Material 3 in mudda's palette. `CheckInAppTheme` builds the only `SparkTheme`. Use Spark's buttons, cards and `LeboncoinIcons`, and route icon buttons through `AppIconButton` (a habit sheet's row through `RowIconButton`).
 - **The brand mark is generated** by `release-assets/src/release_assets/icons.py` (`uv run --project release-assets icons`), never hand-edited. Store copy, screenshots and the feature graphic are in `release-assets/`.

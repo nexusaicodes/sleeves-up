@@ -14,7 +14,7 @@ enum HabitEditorTarget: Identifiable {
     }
 }
 
-/// The habit editor sheet both the Habits screen and the switcher's sheet open: a new habit's on the
+/// The habit editor sheet `habitSheets` opens: a new habit's on the
 /// nearest free reminder time, or an existing habit's with Archive. What an archive did is said in
 /// `notice`, the opener's toast. A habit it creates is shown on every tab when `selectsNew`, as one
 /// added from the switcher's sheet is.
