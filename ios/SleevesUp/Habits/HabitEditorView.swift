@@ -151,7 +151,7 @@ struct HabitEditorView: View {
     /// Writes the habit as filled in; nil when the write failed.
     let onSave: (HabitDraft) -> HabitStore.Edit?
     /// Hears the habit saved and whether its reminders are on.
-    let onSaved: (HabitRow, _ reminderOn: Bool) -> Void
+    let onSaved: (StoredHabit, _ reminderOn: Bool) -> Void
     /// Nil for a new habit.
     let archive: Archive?
 
@@ -173,7 +173,7 @@ struct HabitEditorView: View {
         problemFor: @escaping (String) -> NameProblem?,
         minuteProblem: @escaping (Int) -> String?,
         onSave: @escaping (HabitDraft) -> HabitStore.Edit?,
-        onSaved: @escaping (HabitRow, _ reminderOn: Bool) -> Void,
+        onSaved: @escaping (StoredHabit, _ reminderOn: Bool) -> Void,
         archive: Archive? = nil
     ) {
         self.title = title

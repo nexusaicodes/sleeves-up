@@ -53,7 +53,7 @@ struct ArchivedHabitsView: View {
         }
     }
 
-    private func restore(_ habit: HabitRow) {
+    private func restore(_ habit: StoredHabit) {
         do {
             switch try habits.restore(habit.id) {
             case let .saved(_, moved):

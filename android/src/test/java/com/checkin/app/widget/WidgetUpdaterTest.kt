@@ -3,7 +3,7 @@ package com.checkin.app.widget
 import com.checkin.app.testing.FakeHomeWidgets
 import com.checkin.app.widget.HomeWidgets
 import com.checkin.app.widget.WidgetFace
-import com.checkin.app.widget.WidgetSync
+import com.checkin.app.widget.WidgetUpdater
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -20,13 +20,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class WidgetSyncTest {
+class WidgetUpdaterTest {
 
     private val single = WidgetFace.Single("Writing")
     private val running = WidgetFace.Running("Writing")
 
     private fun TestScope.syncOver(widgets: FakeHomeWidgets, faces: () -> Flow<WidgetFace>) =
-        WidgetSync(widgets, faces, backgroundScope, retryDelayMs = { 1_000L })
+        WidgetUpdater(widgets, faces, backgroundScope, retryDelayMs = { 1_000L })
 
     @Test
     fun `the collector draws each change once, skipping identical faces`() = runTest(UnconfinedTestDispatcher()) {

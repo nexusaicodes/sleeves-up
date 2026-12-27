@@ -34,7 +34,7 @@ import kotlinx.coroutines.sync.withLock
  * rows. A periodic `updatePeriodMillis` would close that gap by waking the device every 30 minutes
  * for a cosmetic state; don't add one.
  */
-class WidgetSync(
+class WidgetUpdater(
     private val widgets: HomeWidgets,
     private val faces: () -> Flow<WidgetFace>,
     private val scope: CoroutineScope,
@@ -56,11 +56,11 @@ class WidgetSync(
             collector = scope.launch {
                 if (!placed()) return@launch
                 faces()
-                    // A transient read failure must not end the sync for the life of the process: in
+                    // A transient read failure must not end the watch for the life of the process: in
                     // one a broadcast created, no activity start would ever redraw the widget.
                     .retryWhen { cause, attempt ->
                         if (cause is CancellationException) return@retryWhen false
-                        Diagnostics.record("WidgetSync.faces", cause)
+                        Diagnostics.record("WidgetUpdater.faces", cause)
                         delay(retryDelayMs(attempt))
                         true
                     }
@@ -95,7 +95,7 @@ class WidgetSync(
      */
     private suspend fun drawGuarded(face: WidgetFace?, force: Boolean) {
         // When it fails the face already shown stands; the next table change or start draws it again.
-        guarded("WidgetSync.draw") {
+        guarded("WidgetUpdater.draw") {
             lock.withLock {
                 val next = face ?: faces().first()
                 if ((force || next != drawn) && widgets.show(next)) drawn = next
@@ -104,5 +104,5 @@ class WidgetSync(
     }
 
     // Unknown counts as placed: following the tables for nothing is cheaper than a widget left stale.
-    private fun placed(): Boolean = guarded("WidgetSync.placed", fallback = true) { widgets.placed() }
+    private fun placed(): Boolean = guarded("WidgetUpdater.placed", fallback = true) { widgets.placed() }
 }

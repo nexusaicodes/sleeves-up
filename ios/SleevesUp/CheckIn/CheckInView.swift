@@ -380,7 +380,7 @@ struct CheckInView: View {
     }
 
     /// A habit picked in the widget's picker, routed as its reminder's tap would be.
-    private func picked(_ habit: HabitRow) {
+    private func picked(_ habit: StoredHabit) {
         choosing = false
         route(TapRouting.shared.forHabit(habit: habit, runningHabitId: habits.runningHabitId), from: .widget)
     }
@@ -417,7 +417,7 @@ struct CheckInView: View {
     /// check-out sync could not route) writes nothing; `SyncRefusals` says why.
     private func writeAsking(_ action: GateAction) async {
         do {
-            var closed: SessionRow?
+            var closed: StoredSession?
             switch action {
             case .checkIn, .checkInFromReminder, .checkInFromWidget:
                 switch try await store.checkIn(from: action.startSource ?? .inApp, asking: sync) {

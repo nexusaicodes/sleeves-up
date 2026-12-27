@@ -49,7 +49,7 @@ struct HabitsView: View {
         }
     }
 
-    private func activeRow(_ habit: HabitRow) -> some View {
+    private func activeRow(_ habit: StoredHabit) -> some View {
         Button {
             editing = .edit(habit)
         } label: {

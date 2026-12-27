@@ -25,7 +25,7 @@ sealed interface SyncReply {
 /** Why a request had no answer the client can use: said differently on the Sync screen. */
 enum class NoAnswer { OFFLINE, TIMEOUT, SERVER }
 
-/** Sends one request. [HttpSyncApi] is the app's; tests answer from a fake server. */
+/** Sends one request. [HttpSyncTransport] is the app's; tests answer from a fake server. */
 fun interface SyncTransport {
     suspend fun exchange(request: SyncRequest): SyncReply
 }

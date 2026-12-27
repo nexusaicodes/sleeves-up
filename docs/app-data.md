@@ -236,7 +236,7 @@ Every write is one transaction. While sync is on, it also writes **one outbox en
 | **Forget the account** | `signed_out`, or Cancel ([§9](#leaving)) | `sync_position` deleted; `outbox` emptied | none |
 | **Open check** | Every open of the record | A `sync_position` row another install wrote deleted; the `outbox` emptied when no row is left ([§9](#sync-position)) | none |
 
-Side effects (alarms, the service, notification channels, the widget, the reminder pass) follow the committed write (`SessionActions` and `HabitSync` on Android).
+Side effects (alarms, the service, notification channels, the widget, the reminder pass) follow the committed write (`SessionActions` and `HabitFollower` on Android).
 
 ## 8. Local key-value stores
 

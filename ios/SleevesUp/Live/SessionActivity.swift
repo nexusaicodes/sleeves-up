@@ -46,7 +46,7 @@ final class SessionActivity {
     }
 
     /// Ends every activity but `open`'s, then starts `open`'s if it never had one, or renames it.
-    func sync(open: SessionRow?, habitName: String?, dayBoundaryMs: Int64?) {
+    func sync(open: StoredSession?, habitName: String?, dayBoundaryMs: Int64?) {
         let running = host.running()
         for activity in running where activity.sessionId != open?.id {
             host.end(sessionId: activity.sessionId)

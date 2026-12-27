@@ -122,7 +122,7 @@ enum ReminderText {
         habits.holder(of: minute, excluding: habitId).map(taken(by:))
     }
 
-    static func taken(by holder: HabitRow) -> String {
+    static func taken(by holder: StoredHabit) -> String {
         holder.name.map { String(app: "\($0) already has this time") } ?? String(app: "Another habit already has this time")
     }
 }

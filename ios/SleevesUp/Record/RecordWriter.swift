@@ -64,11 +64,11 @@ extension ChangeSet {
 
     static var empty: ChangeSet { ChangeSet(habits: [], sessions: [], sessionMeta: [], nudges: [], nudgeEvents: []) }
 
-    static func of(habits: [HabitRow]) -> ChangeSet {
+    static func of(habits: [StoredHabit]) -> ChangeSet {
         ChangeSet(habits: habits.map(\.shared), sessions: [], sessionMeta: [], nudges: [], nudgeEvents: [])
     }
 
-    static func of(session: SessionRow) -> ChangeSet {
+    static func of(session: StoredSession) -> ChangeSet {
         let row = session.shared
         return ChangeSet(habits: [], sessions: [row.session], sessionMeta: [row.meta], nudges: [], nudgeEvents: [])
     }

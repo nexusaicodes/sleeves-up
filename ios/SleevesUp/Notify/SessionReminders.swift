@@ -19,7 +19,7 @@ final class SessionReminders {
 
     /// Schedules `open`'s reminders still ahead of `nowMs`, up to `dayBoundaryMs`, or clears them
     /// all when no session is open. Safe to call after every write and every refresh.
-    func sync(open: SessionRow?, dayBoundaryMs: Int64?, nowMs: Int64) {
+    func sync(open: StoredSession?, dayBoundaryMs: Int64?, nowMs: Int64) {
         center.removePending(Self.identifiers)
         guard let open, let dayBoundaryMs else { return }
         let first = SessionSchedule.shared.nextReminderAt(fromMs: open.startedAt)

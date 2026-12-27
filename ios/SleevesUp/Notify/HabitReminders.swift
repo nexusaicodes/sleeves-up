@@ -186,7 +186,7 @@ final class HabitReminders {
 
     /// One active habit as the plan reads it from the record.
     private struct HabitDay {
-        let habit: HabitRow
+        let habit: StoredHabit
         let ladder: LadderHabit
         /// Today's newest ring, while it still asks: the one reminder of this habit left in
         /// Notification Center.

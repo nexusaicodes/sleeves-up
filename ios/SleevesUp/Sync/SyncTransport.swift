@@ -30,7 +30,7 @@ protocol SyncTransport: Sendable {
     func exchange(_ request: SyncRequest) async -> SyncReply
 }
 
-/// The transport over `URLSession`, as Android's `HttpSyncApi`: nothing cached and no cookie kept, no
+/// The transport over `URLSession`, as Android's `HttpSyncTransport`: nothing cached and no cookie kept, no
 /// redirect followed by itself (`SyncAPI` follows a 308 by hand, keeping the new link), and a body past
 /// 64 MiB refused.
 struct HTTPSyncTransport: SyncTransport {

@@ -4,7 +4,7 @@ import SwiftUI
 /// Which editor a habit sheet opens: a new habit's, or `habit`'s.
 enum HabitEditorTarget: Identifiable {
     case new
-    case edit(HabitRow)
+    case edit(StoredHabit)
 
     var id: String {
         switch self {
@@ -64,7 +64,7 @@ struct HabitEditorFor: View {
 
     /// Why `habit` cannot be archived now, from the shared rule the write itself asks, worded as
     /// the refusal notice; nil while it can be.
-    private func archiveRefusal(_ habit: HabitRow) -> String? {
+    private func archiveRefusal(_ habit: StoredHabit) -> String? {
         HabitWrites.shared.archiveRefusal(
             habitId: habit.id,
             runningHabitId: habits.runningHabitId
@@ -72,7 +72,7 @@ struct HabitEditorFor: View {
         .flatMap { HabitText.archiveRefused($0, habit) }
     }
 
-    private func archive(_ habit: HabitRow) {
+    private func archive(_ habit: StoredHabit) {
         do {
             let result = try habits.archive(habit.id)
             notice = HabitText.archiveRefused(result, habit) ?? HabitText.archived(habit)

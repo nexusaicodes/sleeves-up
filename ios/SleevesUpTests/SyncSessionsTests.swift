@@ -25,7 +25,7 @@ final class SyncSessionsTests: XCTestCase {
         try await device.sessions.checkIn(from: .inApp, asking: device.sync.sessions)
     }
 
-    private func checkOut(_ device: SyncDevice) async throws -> SleevesUp.SessionRow? {
+    private func checkOut(_ device: SyncDevice) async throws -> SleevesUp.StoredSession? {
         try await device.sessions.checkOut(closedBy: .inApp, asking: device.sync.sessions)
     }
 

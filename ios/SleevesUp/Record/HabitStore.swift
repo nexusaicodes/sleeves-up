@@ -17,21 +17,21 @@ final class HabitStore {
     /// What a habit write did.
     enum Edit: Equatable {
         /// Written; `movedToMinute` is set when a restore moved its reminder off a taken minute.
-        case saved(HabitRow, movedToMinute: Int?)
+        case saved(StoredHabit, movedToMinute: Int?)
         case rejected(NameProblem)
         /// Another active habit, `by`, holds the reminder minute asked for; nothing was written.
-        case timeTaken(by: HabitRow)
+        case timeTaken(by: StoredHabit)
         /// No habit has the id; nothing was written.
         case missing
     }
 
     /// Active habits in the order every device shares, the switcher's order.
-    private(set) var active: [HabitRow] = []
-    private(set) var archived: [HabitRow] = []
+    private(set) var active: [StoredHabit] = []
+    private(set) var archived: [StoredHabit] = []
     /// The habit every screen shows: the running habit while a session is open, otherwise the
     /// stored choice, falling back to the first active habit. With none active it is an archived one,
     /// so its record stays readable (`HabitRules.shownHabit`).
-    private(set) var selected: HabitRow?
+    private(set) var selected: StoredHabit?
     /// The habit with the open session, which locks the selection to it.
     private(set) var runningHabitId: String?
     /// Whether `needingName` has never held a session: a fresh install's seed, which first run may
@@ -50,11 +50,11 @@ final class HabitStore {
     }
 
     /// The first active habit still owed a name, which the naming step asks for.
-    var needingName: HabitRow? { active.first { $0.name == nil } }
+    var needingName: StoredHabit? { active.first { $0.name == nil } }
 
     /// The habit with the open session, archived too: another device may have archived the habit whose
     /// session is open here.
-    var running: HabitRow? { (active + archived).first { $0.id == runningHabitId } }
+    var running: StoredHabit? { (active + archived).first { $0.id == runningHabitId } }
 
     /// Whether the selection is locked to a running session.
     var isLocked: Bool { runningHabitId != nil }
@@ -73,8 +73,8 @@ final class HabitStore {
         needingNameIsFresh = needingName.map { !used.contains($0.id) } ?? false
         selected = HabitRules.shared.shownHabit(
             storedId: settings.selectedHabitId, runningHabitId: running, habits: all,
-            changedAt: { KotlinLong(value: ($0 as? HabitRow)?.shared.updatedAt ?? 0) }
-        ) as? HabitRow
+            changedAt: { KotlinLong(value: ($0 as? StoredHabit)?.shared.updatedAt ?? 0) }
+        ) as? StoredHabit
     }
 
     /// Stores `habitId` as the selection. False, storing nothing, when another habit is running or
@@ -99,7 +99,7 @@ final class HabitStore {
     }
 
     /// The active habit other than `excluding` already holding `minute`, or nil when it is free.
-    func holder(of minute: Int, excluding: String?) -> HabitRow? {
+    func holder(of minute: Int, excluding: String?) -> StoredHabit? {
         Self.clash(minute, active, excluding: excluding)
     }
 
@@ -114,9 +114,9 @@ final class HabitStore {
             }
             if let holder = Self.clash(draft.minute, active, excluding: nil) { return .timeTaken(by: holder) }
             let nowMs = Clock.nowMs(now())
-            let habit = HabitRow(Shared.HabitRow(
+            let habit = StoredHabit(Shared.HabitRow(
                 id: writer.newId(), name: HabitRules.shared.normalise(name: draft.name), status: .active,
-                reminderTime: HabitRow.time(draft.minute), snoozeDuration: HabitRow.snooze(draft.snooze),
+                reminderTime: StoredHabit.time(draft.minute), snoozeDuration: StoredHabit.snooze(draft.snooze),
                 createdAt: nowMs, updatedAt: nowMs
             ))
             try habit.put(db)
@@ -153,7 +153,7 @@ final class HabitStore {
 
     /// Puts `habitId` away. Its sessions stay exactly as they are, and the selection moves off it.
     func archive(_ habitId: String) throws -> ArchiveResult {
-        let (result, wasActive): (ArchiveResult, [HabitRow]) = try writer.write { db, changes in
+        let (result, wasActive): (ArchiveResult, [StoredHabit]) = try writer.write { db, changes in
             let active = try Habits.active(db)
             if let refusal = HabitWrites.shared.archiveRefusal(
                 habitId: habitId, runningHabitId: try Sessions.open(db)?.habitId
@@ -199,12 +199,12 @@ final class HabitStore {
     }
 
     private enum Change {
-        case put(HabitRow, movedToMinute: Int? = nil)
+        case put(StoredHabit, movedToMinute: Int? = nil)
         case refused(Edit)
     }
 
     /// One habit re-read, decided on and put back whole in one transaction.
-    private func change(_ habitId: String, _ decide: (HabitRow, [HabitRow]) -> Change) throws -> Edit {
+    private func change(_ habitId: String, _ decide: (StoredHabit, [StoredHabit]) -> Change) throws -> Edit {
         let edit: Edit = try writer.write { db, changes in
             guard let habit = try Habits.byId(db, habitId) else { return .missing }
             switch decide(habit, try Habits.active(db)) {
@@ -222,13 +222,13 @@ final class HabitStore {
     /// Stores `habitId` as the selection when, before it became active, the stored one named none of
     /// `wasActive`: the id left on the last habit archived, which would take the screen back on its
     /// restore.
-    private func takeSelectionIfStale(_ habitId: String, wasActive: [HabitRow]) {
+    private func takeSelectionIfStale(_ habitId: String, wasActive: [StoredHabit]) {
         if HabitWrites.shared.takesSelection(selectedId: settings.selectedHabitId, activeHabits: wasActive) {
             settings.selectedHabitId = habitId
         }
     }
 
-    private static func clash(_ minute: Int, _ active: [HabitRow], excluding: String?) -> HabitRow? {
+    private static func clash(_ minute: Int, _ active: [StoredHabit], excluding: String?) -> StoredHabit? {
         NudgeSchedule.shared.clashFor(minute: Int32(clamping: minute), slots: active.map(\.slot), forUuid: excluding)
             .flatMap { holder in active.first { $0.id == holder.habitUuid } }
     }

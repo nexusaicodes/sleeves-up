@@ -4,7 +4,7 @@
     and upwards, where a label wrapped to two lines at a large font scale gets the height one cell
     may not have; the content stays centred in whatever it is given. updatePeriodMillis is 0: the
     widget changes only when the habits or the open session do, and the app pushes those itself
-    (WidgetSync), so a periodic wake would redraw nothing.
+    (WidgetUpdater), so a periodic wake would redraw nothing.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_description"

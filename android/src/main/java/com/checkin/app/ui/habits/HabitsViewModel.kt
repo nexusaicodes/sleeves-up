@@ -241,12 +241,10 @@ class HabitsViewModel(
 
     /**
      * Brings [habit] back. When another active habit has taken its reminder minute meanwhile, the
-     * restored habit moves to the nearest free time **before** it is unarchived and the screen says
-     * so ([HabitsEvent.RestoredTimeMoved]); moved after, `HabitSync`'s reconcile would keep the older
-     * habit's minute, which is often the restored one's, and move the habit the user did not touch. A
-     * refused or failed restore puts the old minute back, so an archived habit keeps the time it was
-     * put away with; a failed one, or one whose habit is gone, says so ([HabitsEvent.SaveFailed]), as
-     * iOS does.
+     * restored habit moves to the nearest free time in the write that unarchives it, so the habit the
+     * user did not touch keeps its time, and the screen says so ([HabitsEvent.RestoredTimeMoved]). A
+     * refused or failed restore writes nothing, so an archived habit keeps the time it was put away
+     * with; a failed one, or one whose habit is gone, says so ([HabitsEvent.SaveFailed]), as iOS does.
      */
     fun restore(habit: Habit) {
         viewModelScope.launch {

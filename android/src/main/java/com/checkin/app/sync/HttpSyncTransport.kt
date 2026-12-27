@@ -25,7 +25,7 @@ import java.util.zip.GZIPInputStream
  * A failure to connect is [NoAnswer.OFFLINE], a read that timed out [NoAnswer.TIMEOUT]; any status
  * at all is an answer, which [SyncApi] reads.
  */
-class HttpSyncApi(private val buildCode: Long, private val language: () -> String) : SyncTransport {
+class HttpSyncTransport(private val buildCode: Long, private val language: () -> String) : SyncTransport {
 
     /**
      * One request. The blocking exchange runs on [Dispatchers.IO]; a caller that stops waiting (a

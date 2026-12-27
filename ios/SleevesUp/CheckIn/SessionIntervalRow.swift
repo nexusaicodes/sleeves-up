@@ -6,7 +6,7 @@ import SwiftUI
 /// into columns. Nothing in it ticks and nothing grades the session.
 struct SessionIntervalRow: View {
 
-    let session: SessionRow
+    let session: StoredSession
 
     /// The duration column: wide enough for "12h 59m" in either language at the default size, and
     /// growing with Dynamic Type to twice that. The duration always keeps its full width; only the

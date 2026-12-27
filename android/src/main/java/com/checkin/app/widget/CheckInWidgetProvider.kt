@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
  * shows and [WidgetViews] for its single, state-free tap intent.
  *
  * The system calls [onUpdate] when a widget is placed, after a reboot or an update, and when the
- * launcher restarts; every change made while the app runs reaches the widget through [WidgetSync]
+ * launcher restarts; every change made while the app runs reaches the widget through [WidgetUpdater]
  * instead, so no write path has to remember it. [onUpdate] also starts that sync, which does not run
  * while no widget is placed, and [onDisabled] — the last widget removed — stops it.
  *
@@ -26,11 +26,11 @@ class CheckInWidgetProvider : AppWidgetProvider() {
         // The faces come off the database, so the render runs off the main thread and holds the
         // broadcast open until it lands.
         val pending = goAsync()
-        container.widgetSync.start()
+        container.widgetUpdater.start()
         container.applicationScope.launch {
             try {
                 // The system is asking for these widgets' views, which may never have been drawn.
-                container.widgetSync.redraw()
+                container.widgetUpdater.redraw()
             } finally {
                 pending.finish()
             }
@@ -38,6 +38,6 @@ class CheckInWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onDisabled(context: Context) {
-        (context.applicationContext as CheckInApplication).container.widgetSync.stop()
+        (context.applicationContext as CheckInApplication).container.widgetUpdater.stop()
     }
 }

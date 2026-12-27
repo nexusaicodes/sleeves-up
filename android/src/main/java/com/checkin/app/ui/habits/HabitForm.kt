@@ -169,9 +169,9 @@ class HabitForm internal constructor(
 }
 
 /**
- * A [HabitForm] opening on [initial], whose fields survive a configuration change. [nameProblem] is asked on every read of
- * [HabitForm.problem], [timeClash] on every read of [HabitForm.clash], and [onSave] performs the
- * write; each is read at the moment it is used.
+ * A [HabitForm] opening on [initial], whose fields survive a configuration change. [nameProblem] is
+ * asked on every read of [HabitForm.problem], [timeClash] on every read of [HabitForm.clash], and
+ * [onSave] performs the write; each is read at the moment it is used.
  */
 @Composable
 fun rememberHabitForm(

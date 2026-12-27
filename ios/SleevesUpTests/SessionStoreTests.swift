@@ -200,7 +200,7 @@ final class SessionStoreTests: XCTestCase {
 
     /// The sessions of the day holding `instant`, read as the screen reads them: by moving the clock
     /// back to that day and refreshing. Nothing is open by then, so the refresh closes nothing.
-    private func sessionsOnDay(at instant: Int64, of store: SessionStore) throws -> [SleevesUp.SessionRow] {
+    private func sessionsOnDay(at instant: Int64, of store: SessionStore) throws -> [SleevesUp.StoredSession] {
         nowMs = instant
         try store.refresh()
         return store.todaySessions

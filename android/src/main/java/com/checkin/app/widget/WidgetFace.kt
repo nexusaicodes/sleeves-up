@@ -42,7 +42,7 @@ sealed interface WidgetFace {
 
         /**
          * The face for every change to the habits, the open session or the animation setting. Not
-         * deduplicated here: `WidgetSync` skips a face identical to the one on screen, which a dedupe
+         * deduplicated here: `WidgetUpdater` skips a face identical to the one on screen, which a dedupe
          * against this flow's own last emission cannot know.
          */
         fun faces(

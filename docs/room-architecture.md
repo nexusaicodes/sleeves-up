@@ -96,7 +96,7 @@ flowchart LR
     HR --> ST
 
     SYS --> SR["SyncRunner"]
-    SR <-->|"push / pull change sets<br/>snapshots, lease"| API["SyncApi → HttpSyncApi → platform"]
+    SR <-->|"push / pull change sets<br/>snapshots, lease"| API["SyncApi → HttpSyncTransport → platform"]
     SR --> LREC["LocalRecord"]
     LREC -- "merge a page<br/>(RecordMerge)" --> H & S & N
     LREC -- "confirm, move anchor" --> O & P

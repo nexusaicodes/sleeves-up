@@ -24,13 +24,13 @@ import java.time.LocalDate
  * retried after a wait rather than ending the sync.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class HabitSyncTest {
+class HabitFollowerTest {
 
     private val time = FakeTimeSource(0L, LocalDate.of(2026, 6, 15))
     private val channels = FakeHabitChannels()
     private val alarms = FakeNudgeAlarms()
     private val events = mutableListOf<String>()
-    private lateinit var sync: HabitSync
+    private lateinit var sync: HabitFollower
 
     private fun habit(n: Int, minute: Int = 10 * 60 + n, archived: Boolean = false) =
         Habit(id = "h$n", name = "H$n", archived = archived, createdAt = 0L, reminderMinute = minute)
@@ -49,7 +49,7 @@ class HabitSyncTest {
         runTest(UnconfinedTestDispatcher()) {
             val table = MutableStateFlow(listOf(habit(5), habit(2, archived = true)))
 
-            sync = HabitSync({ table }, channels, coordinator(backgroundScope), backgroundScope)
+            sync = HabitFollower({ table }, channels, coordinator(backgroundScope), backgroundScope)
             sync.start()
 
             assertEquals(listOf(listOf(habit(5), habit(2, archived = true))), channels.synced)
@@ -64,7 +64,7 @@ class HabitSyncTest {
     @Test
     fun `with no habit active the earliest minute is the default`() = runTest(UnconfinedTestDispatcher()) {
         sync =
-            HabitSync({
+            HabitFollower({
                 MutableStateFlow(listOf(habit(1, archived = true)))
             }, channels, coordinator(backgroundScope), backgroundScope)
         sync.start()
@@ -81,7 +81,7 @@ class HabitSyncTest {
         }
 
         sync =
-            HabitSync({
+            HabitFollower({
                 MutableStateFlow(listOf(habit(1)))
             }, failingChannels, coordinator(backgroundScope), backgroundScope)
         sync.start()
@@ -98,7 +98,7 @@ class HabitSyncTest {
         }
         val waits = mutableListOf<Long>()
 
-        sync = HabitSync({ table }, channels, coordinator(backgroundScope), backgroundScope, retryDelayMs = {
+        sync = HabitFollower({ table }, channels, coordinator(backgroundScope), backgroundScope, retryDelayMs = {
             waits += it
             1L
         })

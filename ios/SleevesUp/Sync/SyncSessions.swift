@@ -90,7 +90,7 @@ final class SyncSessions: SessionSync {
 
     /// A session checked in here, or before sync was set up (no device stamped), closes at once. One
     /// begun on another device closes only once the server has the close, so the two cannot disagree.
-    func beforeCheckOut(_ session: SessionRow, closedBy: ClosedBy) async -> CheckOutPermit {
+    func beforeCheckOut(_ session: StoredSession, closedBy: ClosedBy) async -> CheckOutPermit {
         guard recorded("SyncSessions.isOn", { try local.isOn() }) == true,
               let startedOn = session.startDeviceId, startedOn != store.deviceId
         else { return .now }
@@ -122,7 +122,7 @@ final class SyncSessions: SessionSync {
         return .refused
     }
 
-    func afterCheckOut(_ closed: SessionRow) {
+    func afterCheckOut(_ closed: StoredSession) {
         refusals.clear()
         runner.requestRound()
     }

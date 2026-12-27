@@ -97,7 +97,7 @@ private struct HabitSwitcher: ViewModifier {
     }
 
     /// Shows `habit` on every tab and closes the sheet, staying on the current tab.
-    private func pick(_ habit: HabitRow) {
+    private func pick(_ habit: StoredHabit) {
         do {
             if try !habits.select(habit.id) { notice = HabitText.switchLocked(habits.running) }
         } catch {
@@ -129,8 +129,8 @@ private struct HabitSwitcher: ViewModifier {
 private struct HabitSwitcherSheet: View {
 
     let habits: HabitStore
-    let onPick: (HabitRow) -> Void
-    let onEdit: (HabitRow) -> Void
+    let onPick: (StoredHabit) -> Void
+    let onEdit: (StoredHabit) -> Void
     let onAdd: () -> Void
 
     var body: some View {
@@ -173,7 +173,7 @@ private struct HabitSwitcherSheet: View {
 
     /// The habit's name, picking it, and its pencil at the end, editing it: two buttons in one row,
     /// each borderless so a tap takes only its own (a list row otherwise fires every button in it).
-    private func habitRow(_ habit: HabitRow, shown: Bool) -> some View {
+    private func habitRow(_ habit: StoredHabit, shown: Bool) -> some View {
         HStack(spacing: Spacing.m) {
             Button {
                 onPick(habit)

@@ -32,9 +32,9 @@ import kotlinx.coroutines.launch
  *
  * Never throws: a database that will not open still arms the fallback, and a failed channel write
  * costs that emission's channels, which the dispatcher re-ensures before it posts. A failed read
- * re-subscribes with backoff ([syncRetryDelayMs]) rather than ending the sync.
+ * re-subscribes with backoff ([syncRetryDelayMs]) rather than ending the watch.
  */
-class HabitSync(
+class HabitFollower(
     /**
      * Every habit, archived ones included: an archived habit's channel is deleted. Called on the
      * collector, so opening the database stays off the main thread and inside the retry.
@@ -60,13 +60,13 @@ class HabitSync(
         flow { emitAll(habits()) }
             .retryWhen { cause, attempt ->
                 if (cause is CancellationException) return@retryWhen false
-                Diagnostics.record("HabitSync.habits", cause)
+                Diagnostics.record("HabitFollower.habits", cause)
                 nudges.armFallback()
                 delay(retryDelayMs(attempt))
                 true
             }
             .collect { all ->
-                guarded("HabitSync.channels") { channels.sync(all) }
+                guarded("HabitFollower.channels") { channels.sync(all) }
                 earliest =
                     all.filterNot { it.archived }.minOfOrNull { it.reminderMinute } ?: NudgeSchedule.DEFAULT_MINUTE
                 nudges.rearmNow()

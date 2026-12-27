@@ -110,7 +110,7 @@ final class LocalRecord {
                 try db.execute(sql: "DELETE FROM nudge_events WHERE habit_id = ?", arguments: [oldId])
                 try db.execute(sql: "DELETE FROM nudges WHERE habit_id = ?", arguments: [oldId])
                 try db.execute(sql: "UPDATE habits SET id = ? WHERE id = ?", arguments: [accountHabit.id, oldId])
-                try HabitRow(accountHabit).put(db)
+                try StoredHabit(accountHabit).put(db)
             }
             var applied = try mergeAndQueue(db, downloaded)
             try setPosition(db, appliedSeq, anchor)
@@ -167,7 +167,7 @@ final class LocalRecord {
         try writer.database.read { db in try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM sessions") ?? 0 }
     }
 
-    func openSession() throws -> SessionRow? { try writer.database.read(Sessions.open) }
+    func openSession() throws -> StoredSession? { try writer.database.read(Sessions.open) }
 
     func isClosedHere(_ sessionId: String) throws -> Bool {
         try writer.database.read { db in try Sessions.byId(db, sessionId)?.stoppedAt != nil }
@@ -200,7 +200,7 @@ final class LocalRecord {
             retentionCutoffMs: cutoff
         )
         let plan = RecordMerge.shared.plan(base: base, entries: entries)
-        for habit in plan.habits { try HabitRow(habit).put(db) }
+        for habit in plan.habits { try StoredHabit(habit).put(db) }
         for update in plan.updates { try update.writeEnd(db, onlyIfOpen: false) }
         for insert in plan.inserts { try insert.insert(db) }
         for nudge in plan.nudges { try Nudges.insert(db, nudge) }

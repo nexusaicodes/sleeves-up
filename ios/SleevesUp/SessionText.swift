@@ -15,7 +15,7 @@ enum SessionText {
         return parts.hoursAndMinutes ? String(app: "\(first)h \(second)m") : String(app: "\(first)m \(second)s")
     }
 
-    static func range(_ session: SessionRow) -> String {
+    static func range(_ session: StoredSession) -> String {
         let start = AppLocale.clock(Clock.date(ms: session.startedAt))
         let end = session.stoppedAt.map { AppLocale.clock(Clock.date(ms: $0)) } ?? String(app: "ongoing")
         return String(app: "\(start) – \(end)")

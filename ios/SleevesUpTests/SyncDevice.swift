@@ -81,7 +81,7 @@ final class SyncDevice {
     @discardableResult
     func round() async -> SyncRunner.Outcome { await runner.sync() }
 
-    func all() throws -> [SleevesUp.SessionRow] { try stores.database.read(Sessions.all) }
+    func all() throws -> [SleevesUp.StoredSession] { try stores.database.read(Sessions.all) }
 
     func events(of habitId: String, on day: String) throws -> [NudgeEventRow] {
         try stores.database.read { try Nudges.events($0, habitId: habitId, day: day) }
