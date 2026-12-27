@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,23 +56,51 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun LicensesScreen(innerPadding: PaddingValues) {
-    // The context is for the intent launchers; the licence text is read through LocalResources.
-    val context = LocalContext.current
-    val resources = LocalResources.current
-    val messages = LocalAppMessages.current
-    val noBrowser = stringResource(R.string.about_no_browser)
-    val noHandler = stringResource(R.string.about_no_handler)
-
     val bundledLicenses = remember { LibraryLicense.entries.filter { it.bundled } }
-    // Both hoisted above the lazy list so each paragraph can stay a real lazy item — Apache-2.0 alone
-    // splits into 33 of them, and composing them all on the frame the toggle flips is long enough to
-    // see.
-    // Expansion is saveable (a rotation mid-licence would lose the reader's place); the text is not,
-    // since holding 11 KB per licence in the state bundle costs more than reading the file again.
+    // Saved, since a rotation mid-licence would otherwise lose the reader's place.
     var expanded by rememberSaveable { mutableStateOf(emptySet<String>()) }
-    val paragraphs = remember { mutableStateMapOf<String, List<String>>() }
+    val paragraphs = rememberLicenseParagraphs(expanded)
 
-    // Read on expand, not at screen entry, and off the main thread: the common visit opens neither.
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = screenContentPadding(innerPadding),
+        verticalArrangement = Arrangement.spacedBy(Spacing.L),
+    ) {
+        item {
+            Text(
+                text = stringResource(R.string.licenses_intro),
+                style = SparkTheme.typography.caption,
+                color = SparkTheme.colors.onBackgroundVariant,
+            )
+        }
+
+        items(OPEN_SOURCE_LIBRARIES) { library -> LibraryCard(library) }
+
+        // Driven by the `bundled` flag rather than a hardcoded Apache block, so a third bundled
+        // licence becomes an enum entry and a raw file, not another copy of this section.
+        bundledLicenses.forEach { license ->
+            fullTextItems(
+                license = license,
+                open = license.name in expanded,
+                paragraphs = paragraphs[license.name].orEmpty(),
+                onToggle = { open ->
+                    expanded = if (open) expanded + license.name else expanded - license.name
+                },
+            )
+        }
+    }
+}
+
+/**
+ * The paragraphs of each licence in [expanded], by [LibraryLicense] name, absent until read. Read on
+ * expand, not at screen entry, and off the main thread: the common visit opens none. Held for the
+ * screen but never saved, since 11 KB per licence in the state bundle costs more than reading the
+ * file again.
+ */
+@Composable
+private fun rememberLicenseParagraphs(expanded: Set<String>): Map<String, List<String>> {
+    val resources = LocalResources.current
+    val paragraphs = remember { mutableStateMapOf<String, List<String>>() }
     LaunchedEffect(expanded) {
         expanded.forEach { name ->
             if (paragraphs[name] == null) {
@@ -87,94 +116,94 @@ fun LicensesScreen(innerPadding: PaddingValues) {
             }
         }
     }
+    return paragraphs
+}
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = screenContentPadding(innerPadding),
-        verticalArrangement = Arrangement.spacedBy(Spacing.L),
-    ) {
-        item {
+/** One upstream project: its artifacts, its copyright line, its note and its licences' links. */
+@Composable
+private fun LibraryCard(library: OpenSourceLibrary) {
+    // The context is for the intent launchers.
+    val context = LocalContext.current
+    val messages = LocalAppMessages.current
+    val noBrowser = stringResource(R.string.about_no_browser)
+    val noHandler = stringResource(R.string.about_no_handler)
+
+    // Every card ends in its links' 48 targets, so its bottom padding gives up their overhang.
+    SectionCard(title = library.name, endsWithTarget = true) {
+        // Maven coordinates are code, so they take monospace, the app's one code face. They and
+        // the copyright line are Latin text in either language, so each is isolated left to right
+        // and keeps its order ("androidx.*", a closing full stop) on an Arabic page.
+        Text(
+            text = isolatedLtr(library.coordinates),
+            style = SparkTheme.typography.caption,
+            fontFamily = FontFamily.Monospace,
+            color = SparkTheme.colors.onBackgroundVariant,
+        )
+        Text(
+            text = isolatedLtr(library.copyright),
+            style = SparkTheme.typography.caption,
+            color = SparkTheme.colors.onBackgroundVariant,
+        )
+        library.note?.let {
+            Spacer(modifier = Modifier.height(Spacing.S))
+            Text(text = stringResource(it), style = SparkTheme.typography.caption)
+        }
+        // Kept wide: the two CameraX licences sit side by side, and adjacent tap targets
+        // this small are easy to confuse for one another. A row that runs out of width wraps.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.L)) {
+            library.licenses.forEach { license ->
+                LicenseLink(
+                    license = license,
+                    onClick = {
+                        if (!ExternalLinks.openUrl(context, license.url)) {
+                            val copied = ExternalLinks.copyToClipboard(
+                                context,
+                                label = license.displayName,
+                                text = license.url,
+                            )
+                            val message = if (copied) noBrowser else noHandler
+                            messages.show(message)
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * [license]'s toggle and, while [open], its full text. Each paragraph is a lazy item of its own:
+ * Apache-2.0 alone splits into 33, and composing them all on the frame the toggle flips is long
+ * enough to see. [onToggle] takes whether the text should be open.
+ */
+private fun LazyListScope.fullTextItems(
+    license: LibraryLicense,
+    open: Boolean,
+    paragraphs: List<String>,
+    onToggle: (open: Boolean) -> Unit,
+) {
+    item(key = "toggle-${license.name}") {
+        Button.Tertiary(
+            onClick = { onToggle(!open) },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Text(
-                text = stringResource(R.string.licenses_intro),
-                style = SparkTheme.typography.caption,
-                color = SparkTheme.colors.onBackgroundVariant,
+                stringResource(
+                    if (open) R.string.licenses_hide_full_text else R.string.licenses_show_full_text,
+                    license.displayName,
+                ),
             )
         }
-
-        items(OPEN_SOURCE_LIBRARIES) { library ->
-            // Every card ends in its links' 48 targets, so its bottom padding gives up their overhang.
-            SectionCard(title = library.name, endsWithTarget = true) {
-                // Maven coordinates are code, so they take monospace, the app's one code face. They and
-                // the copyright line are Latin text in either language, so each is isolated left to right
-                // and keeps its order ("androidx.*", a closing full stop) on an Arabic page.
-                Text(
-                    text = isolatedLtr(library.coordinates),
-                    style = SparkTheme.typography.caption,
-                    fontFamily = FontFamily.Monospace,
-                    color = SparkTheme.colors.onBackgroundVariant,
-                )
-                Text(
-                    text = isolatedLtr(library.copyright),
-                    style = SparkTheme.typography.caption,
-                    color = SparkTheme.colors.onBackgroundVariant,
-                )
-                library.note?.let {
-                    Spacer(modifier = Modifier.height(Spacing.S))
-                    Text(text = stringResource(it), style = SparkTheme.typography.caption)
-                }
-                // Kept wide: the two CameraX licences sit side by side, and adjacent tap targets
-                // this small are easy to confuse for one another. A row that runs out of width wraps.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.L)) {
-                    library.licenses.forEach { license ->
-                        LicenseLink(
-                            license = license,
-                            onClick = {
-                                if (!ExternalLinks.openUrl(context, license.url)) {
-                                    val copied = ExternalLinks.copyToClipboard(
-                                        context,
-                                        label = license.displayName,
-                                        text = license.url,
-                                    )
-                                    val message = if (copied) noBrowser else noHandler
-                                    messages.show(message)
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-        }
-
-        // Driven by the `bundled` flag rather than a hardcoded Apache block, so a third bundled
-        // licence becomes an enum entry and a raw file, not another copy of this section.
-        bundledLicenses.forEach { license ->
-            val open = license.name in expanded
-            item(key = "toggle-${license.name}") {
-                Button.Tertiary(
-                    onClick = {
-                        expanded = if (open) expanded - license.name else expanded + license.name
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        stringResource(
-                            if (open) R.string.licenses_hide_full_text else R.string.licenses_show_full_text,
-                            license.displayName,
-                        ),
-                    )
-                }
-            }
-            if (open) {
-                // The licence texts are English documents in either language, so they read left to right,
-                // each paragraph the list's full width so a one-line paragraph sits at the left edge too.
-                items(paragraphs[license.name].orEmpty()) { paragraph ->
-                    Text(
-                        text = paragraph,
-                        style = SparkTheme.typography.caption.copy(textDirection = TextDirection.Ltr),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
+    }
+    if (open) {
+        // The licence texts are English documents in either language, so they read left to right,
+        // each paragraph the list's full width so a one-line paragraph sits at the left edge too.
+        items(paragraphs) { paragraph ->
+            Text(
+                text = paragraph,
+                style = SparkTheme.typography.caption.copy(textDirection = TextDirection.Ltr),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

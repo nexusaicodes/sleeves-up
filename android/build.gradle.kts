@@ -258,7 +258,6 @@ tasks.named<VerifyComposableLength>("verifyComposableLength") {
             "AppNavScaffold.kt: AppNavScaffold",
             "AppRoot.kt: AppRoot",
             "CheckInScreen.kt: CheckInScreen",
-            "LicensesScreen.kt: LicensesScreen",
             "PresenceCheckScreen.kt: PresenceCheckScreen",
             "WelcomeScreen.kt: WelcomeScreen",
         ),
