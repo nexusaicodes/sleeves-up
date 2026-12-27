@@ -19,7 +19,6 @@ enum Feedback {
             subject: "Sleeves Up feedback (\(version))",
             // Leading blank lines put the cursor above the footer.
             body: "\n\n---\n"
-                + "These lines help me reproduce problems. Delete them if you'd rather not share.\n"
                 + "App: Sleeves Up \(version) (\(build))\n"
                 + "Device: \(model)\n"
                 + "iOS: \(system)\n"
@@ -35,14 +34,15 @@ enum Feedback {
         ))
     }
 
-    /// The `mailto:` link opening the draft in a mail app.
+    /// The `mailto:` link (RFC 6068) opening the draft in a mail app, a line break in it `%0D%0A` as the
+    /// standard asks.
     static func link(_ draft: Draft) -> URL? {
         var components = URLComponents()
         components.scheme = "mailto"
         components.path = address
         components.queryItems = [
             URLQueryItem(name: "subject", value: draft.subject),
-            URLQueryItem(name: "body", value: draft.body),
+            URLQueryItem(name: "body", value: draft.body.replacingOccurrences(of: "\n", with: "\r\n")),
         ]
         return components.url
     }

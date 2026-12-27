@@ -1,9 +1,21 @@
 package com.checkin.app.ui.about
 
 import com.checkin.app.diagnostics.Failure
+import java.net.URLEncoder
 
 /** The subject and body handed to the user's mail app. */
-data class FeedbackDraft(val subject: String, val body: String)
+data class FeedbackDraft(val subject: String, val body: String) {
+
+    /** The `mailto:` link (RFC 6068) opening the whole draft: its address, subject and body. */
+    val mailto: String
+        get() = "mailto:${Feedback.ADDRESS}?subject=${encoded(subject)}&body=${encoded(body)}"
+
+    /**
+     * Percent-encoded. Java's `URLEncoder` writes a space as `+`, which a `mailto:` link means
+     * literally, so it becomes `%20`; a line break is `%0D%0A`, as the link's standard asks.
+     */
+    private fun encoded(text: String) = URLEncoder.encode(text.replace("\n", "\r\n"), "UTF-8").replace("+", "%20")
+}
 
 /** The build the report came from, as the user would read it in the store listing. */
 data class AppBuild(val versionName: String, val versionCode: Int)
@@ -17,7 +29,7 @@ data class DeviceBuild(val manufacturer: String, val model: String, val androidR
  * The app makes no network calls of its own (see [ExternalLinks]), so feedback leaves through the
  * user's own mail app and nothing is transmitted until they press send. The diagnostics sit in the
  * body as plain text rather than an attachment or a hidden header for the same reason: the user
- * reads exactly what they are about to send, and the footer invites them to delete it.
+ * reads exactly what they are about to send.
  */
 object Feedback {
 
@@ -31,7 +43,6 @@ object Feedback {
         body = buildString {
             append("\n\n")
             append("---\n")
-            append("These lines help me reproduce problems. Delete them if you'd rather not share.\n")
             append("App: Sleeves Up ${app.versionName} (${app.versionCode})\n")
             append("Device: ${deviceName(device.manufacturer, device.model)}\n")
             append("Android: ${device.androidRelease} (API ${device.sdkInt})\n")

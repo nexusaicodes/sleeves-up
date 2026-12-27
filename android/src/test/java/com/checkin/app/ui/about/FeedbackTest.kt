@@ -5,9 +5,11 @@ import com.checkin.app.diagnostics.FailureLog
 import com.checkin.app.ui.about.AppBuild
 import com.checkin.app.ui.about.DeviceBuild
 import com.checkin.app.ui.about.Feedback
+import com.checkin.app.ui.about.FeedbackDraft
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.URLDecoder
 
 class FeedbackTest {
 
@@ -45,8 +47,8 @@ class FeedbackTest {
     }
 
     @Test
-    fun `footer tells the user the diagnostics are optional`() {
-        assertTrue(draft().body.contains("Delete them if you'd rather not share"))
+    fun `the details follow the divider directly`() {
+        assertTrue(draft().body.startsWith("\n\n---\nApp: "))
     }
 
     @Test
@@ -86,6 +88,17 @@ class FeedbackTest {
     fun `a blank manufacturer or model never leaves a dangling space`() {
         assertTrue(draft(manufacturer = "", model = "Pixel 8").body.contains("Device: Pixel 8\n"))
         assertTrue(draft(manufacturer = "Google", model = "").body.contains("Device: Google\n"))
+    }
+
+    @Test
+    fun `mailto link carries the whole draft`() {
+        val draft = FeedbackDraft(subject = "Sleeves Up (5.0)", body = "\n\nA+B & C?\nعادة 100%")
+        val (address, query) = draft.mailto.removePrefix("mailto:").split("?")
+        assertEquals(Feedback.ADDRESS, address)
+        // A space is %20, never the + a mail app would show, and nothing in the text ends its field early.
+        assertTrue(query.startsWith("subject=Sleeves%20Up%20%285.0%29&body=%0D%0A%0D%0AA%2BB%20%26%20C%3F%0D%0A"))
+        val body = query.substringAfter("&body=")
+        assertEquals(draft.body, URLDecoder.decode(body, "UTF-8").replace("\r\n", "\n"))
     }
 
     @Test
