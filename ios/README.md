@@ -201,8 +201,8 @@ the email address and the purchase; the widget's collects nothing.
   language; iOS lists one there only while the device has more than one preferred language, so the
   row shows only then.
 - **`Sync/`**: paid sync, Android's `sync/` on iOS (`docs/sync-api.md` is the server contract).
-  `LocalRecord` holds sync's reads and transactions on the record, by the shared `RecordMerge`,
-  `SyncRunner` runs one round at a time, with setup's upload and download, `SyncAccount` takes setup's
+  `LocalRecord` holds sync's reads and transactions on the record, by the shared `RecordMerge`, for
+  the shared `SyncRunner`, whose rounds `SyncRounds` observes for the screens; `SyncAccount` takes setup's
   steps, the devices and the deletion, `SyncSessions` asks the server's lease before a check-in
   and routes a check-out (`SessionStore.checkIn(asking:)`, `checkOut(closedBy:asking:)`, which
   `CheckInView` calls), `SyncAPI` calls the shared `SyncApi` over `HTTPSyncTransport`, and

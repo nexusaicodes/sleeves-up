@@ -83,7 +83,7 @@ final class SyncModel {
     /// The store's price, on the introduction and the purchase step.
     private(set) var price: String?
     /// On the merge preview: what the account's record adds here.
-    private(set) var preview: LocalRecord.Preview?
+    private(set) var preview: JoinPreview?
     /// A purchase waiting on approval or a slow payment method.
     private(set) var pending = false
     /// Whether first run is joining an account; nil until the facts have been read.
@@ -104,10 +104,10 @@ final class SyncModel {
     var busy: Bool { working != nil }
 
     /// A round is under way, whoever started it.
-    var syncing: Bool { runner.running }
+    var syncing: Bool { rounds.running }
 
-    /// Rounds ended since the app opened, whoever started them (`SyncRunner.roundsEnded`).
-    var roundsEnded: Int { runner.roundsEnded }
+    /// Rounds ended since the app opened, whoever started them (`SyncRounds`).
+    var roundsEnded: Int64 { rounds.ended }
 
     /// On a first-run join: the account's record is being fetched, and there is no way back.
     var downloading: Bool { joining && [.working, .mergePreview, .done].contains(step) }
@@ -118,6 +118,7 @@ final class SyncModel {
     @ObservationIgnored private let account: SyncAccount
     @ObservationIgnored private let store: DeviceStore
     @ObservationIgnored private let runner: SyncRunner
+    private let rounds: SyncRounds
     @ObservationIgnored private let purchases: SyncPurchases
     @ObservationIgnored private let settler: PurchaseSettler
     @ObservationIgnored private let habitOwedName: () throws -> Bool
@@ -129,13 +130,14 @@ final class SyncModel {
     @ObservationIgnored private var countdown: Task<Void, Never>?
 
     init(
-        account: SyncAccount, store: DeviceStore, runner: SyncRunner, purchases: SyncPurchases,
-        settler: PurchaseSettler, habitOwedName: @escaping () throws -> Bool,
+        account: SyncAccount, store: DeviceStore, runner: SyncRunner, rounds: SyncRounds,
+        purchases: SyncPurchases, settler: PurchaseSettler, habitOwedName: @escaping () throws -> Bool,
         tick: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(1)) }
     ) {
         self.account = account
         self.store = store
         self.runner = runner
+        self.rounds = rounds
         self.purchases = purchases
         self.settler = settler
         self.habitOwedName = habitOwedName
@@ -213,12 +215,12 @@ final class SyncModel {
     private func upload() async throws {
         show(.working)
         switch try await account.upload() {
-        case .done: try await advance()
         // Another device set the account up meanwhile: read it again and join.
-        case .accountHasRecord:
+        case is UploadResult.AccountHasRecord:
             let read = await account.refresh()
             if case .ok = read { try await advance() } else { try await failStarting(read) }
-        case let .failed(outcome): try await show(outcome)
+        case let failed as UploadResult.Failed: try await show(failed.outcome)
+        default: try await advance()
         }
     }
 
@@ -229,15 +231,15 @@ final class SyncModel {
         } else {
             if joining { show(.working) }
             switch try await account.prepareJoin() {
-            case let .success(prepared):
+            case let .ready(prepared):
                 try Task.checkCancellation()
                 plan = prepared
                 ready = prepared
-            case let .failure(failed):
+            case let .failed(outcome):
                 try Task.checkCancellation()
                 show(.working)
                 downloadFailures += 1
-                return try await show(failed.outcome)
+                return try await show(outcome)
             }
         }
         if ready.skipsPreview || joining {
@@ -253,8 +255,8 @@ final class SyncModel {
         let outcome = try await account.join(ready)
         plan = nil
         try await advance()
-        if case let .stopped(trouble) = outcome, trouble != nil { problem = Self.problem(trouble) }
-        if outcome == .failed { problem = .device }
+        if let trouble = (outcome as? RoundOutcome.Stopped)?.trouble { problem = Self.problem(trouble) }
+        if outcome is RoundOutcome.Failed { problem = .device }
     }
 
     // MARK: The steps
@@ -332,7 +334,7 @@ final class SyncModel {
     /// The account holds its purchase: setup goes on, or a paused sync picks up again.
     private func settled() async throws {
         if account.account?.entitled != true { _ = await account.refresh() }
-        if try account.stage() == .done { await runner.sync() }
+        if try account.stage() == .done { await runner.round() }
         try await advance()
     }
 
@@ -355,9 +357,9 @@ final class SyncModel {
 
     func syncNow() async {
         await run(.sync) {
-            let outcome = await self.runner.sync()
-            if outcome == .signedOut { try await self.advance() }
-            if outcome == .failed { self.problem = .device }
+            let outcome = await self.runner.round()
+            if outcome is RoundOutcome.SignedOut { try await self.advance() }
+            if outcome is RoundOutcome.Failed { self.problem = .device }
             await self.refreshStatus()
         }
     }
@@ -434,7 +436,7 @@ final class SyncModel {
     /// sign-in gone has already forgotten the account, and the flow starts over, saying why.
     private func refreshStatus() async {
         do {
-            if store.token != nil { try readStatus() }
+            if store.token != nil { try await readStatus() }
             if case let .ok(found) = await account.devices() {
                 let me = store.deviceId
                 devices = found.map {
@@ -446,7 +448,7 @@ final class SyncModel {
                 .sorted { ($0.isThisDevice ? 1 : 0, $0.lastSeenAt ?? 0) > ($1.isThisDevice ? 1 : 0, $1.lastSeenAt ?? 0) }
             }
             if store.token != nil {
-                try readStatus()
+                try await readStatus()
             } else if step == .done {
                 status = nil
                 devices = nil
@@ -458,23 +460,24 @@ final class SyncModel {
         }
     }
 
-    private func readStatus() throws {
+    private func readStatus() async throws {
         status = Status(
-            lastSyncedAt: store.lastSyncedAt?.int64Value, problem: Self.problem(store.lastSyncProblem), owesPush: try runner.owesPush()
+            lastSyncedAt: store.lastSyncedAt?.int64Value, problem: Self.problem(store.lastSyncProblem),
+            owesPush: try await runner.owesPush().boolValue
         )
         deletionDueAt = store.deletionDueAt?.int64Value
         if offersPurchase, price == nil { loadPrice() }
     }
 
-    private func show(_ outcome: SyncRunner.Outcome) async throws {
+    private func show(_ outcome: RoundOutcome) async throws {
         try Task.checkCancellation()
         switch outcome {
-        case .signedOut:
+        case is RoundOutcome.SignedOut:
             try await advance()
             problem = note ?? .signedOut
-        case let .stopped(trouble): problem = Self.problem(trouble)
-        case .failed: problem = .device
-        case .off, .synced: break
+        case let stopped as RoundOutcome.Stopped: problem = Self.problem(stopped.trouble)
+        case is RoundOutcome.Failed: problem = .device
+        default: break
         }
     }
 
@@ -501,7 +504,7 @@ final class SyncModel {
                 problem = .rateLimited
                 startCodeWait()
             case .signedOut:
-                try runner.forgetAccount(signedOut: true)
+                try await runner.forgetAccount(signedOut: true)
                 try await advance()
                 problem = .signedOut
             default: problem = .server

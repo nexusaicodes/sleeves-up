@@ -4,7 +4,9 @@ import com.checkin.app.record.ChangeSet
 import com.checkin.app.record.RecordCodec
 import com.checkin.app.record.RecordSchema
 import com.checkin.app.record.SessionWithMeta
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,10 +14,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
+import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 
 /**
  * A round of sync (docs/app-data.md §9, A round): push the outbox in pages, pull the log a page at a time,
@@ -24,32 +24,43 @@ import java.util.zip.GZIPOutputStream
  * records it; nothing already committed is undone.
  *
  * - **One round at a time.** [requestRound] while one runs marks one more to follow it, so triggers
- *   never stack; [sync] waits its turn and answers how the round went.
+ *   never stack, and one made as a round ends is never lost; [sync] waits its turn and answers how
+ *   the round went.
+ * - **Where it runs.** On [scope]'s dispatcher, whoever calls. A coroutine that calls [sync] and is
+ *   cancelled ends its round, which commits page by page; a Swift task that goes away leaves it to
+ *   finish.
+ * - **A failure of this device's own**, its database most likely, ends a round as
+ *   [RoundOutcome.Failed] and goes to [SyncEffects.onFailure].
  * - **Catching up** on `log_trimmed` applies the latest snapshot by the merge rules, never replacing
  *   the record, and pulls on from it.
  * - **The rejoin** on `log_diverged` downloads the account's record without an anchor and replaces
- *   the position whole ([LocalRecord.rejoin]).
+ *   the position whole ([SyncRecord.rejoin]).
  * - **Paused** rounds (`not_entitled`, `update_needed`) do nothing until [resume] clears them: an
  *   account read that shows the purchase, or the first launch of a build.
  */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LongParameterList") // One seam per parameter; the sync tests fake each.
 class SyncRunner(
     private val api: SyncApi,
-    private val store: DeviceStore,
-    private val local: LocalRecord,
+    private val store: SyncStore,
+    private val local: SyncRecord,
+    private val compressor: SnapshotCompressor,
+    private val effects: SyncEffects,
+    private val scope: CoroutineScope,
     private val newId: () -> String,
-    private val nowMillis: () -> Long = System::currentTimeMillis,
-    /** The side effects of what a merge wrote: timer, alarms, reminders, the widget. */
-    private val onApplied: suspend (LocalRecord.Applied) -> Unit,
+    private val nowMs: () -> Long,
 ) {
     private val lock = Mutex()
-    private val again = AtomicBoolean(false)
+
+    /** A round was asked for since the last one began. */
+    @Volatile private var again = false
 
     /** `Retry-After`'s hold on the next round, in memory: a relaunch tries once more. */
     @Volatile private var holdUntil = 0L
 
     /** A snapshot refused as past the cap is not uploaded again on this build (held for the process). */
     @Volatile private var snapshotTooLarge = false
+
+    private val setup = AbandonableCalls()
 
     private val _running = MutableStateFlow(false)
 
@@ -61,73 +72,103 @@ class SyncRunner(
     /** How many rounds have ended since the app opened; a count, so no end is lost to conflation. */
     val roundsEnded: StateFlow<Long> = _roundsEnded.asStateFlow()
 
-    sealed interface Outcome {
-        /** Sync is not set up here. */
-        data object Off : Outcome
-
-        data object Synced : Outcome
-
-        /** Stopped: unreachable, refused, or paused; [trouble] is what `last_sync_problem` holds. */
-        data class Stopped(val trouble: SyncTrouble?) : Outcome
-
-        /** The token is gone; the account was forgotten. */
-        data object SignedOut : Outcome
-    }
-
-    /** The account's record as downloaded, nothing applied: setup's and the rejoin's input. */
-    class Download(
-        val entries: List<IncomingEntry>,
-        val appliedSeq: Long,
-        val anchor: Anchor?,
-        val snapshotDeviceId: String?,
-        val logAfterSnapshotEmpty: Boolean,
-    )
-
-    /** How setup's first upload went. */
-    sealed interface SetupResult {
-        /** Sync is on. */
-        data object Done : SetupResult
-
-        /** Another device set the account up meanwhile: join it instead. */
-        data object AccountHasRecord : SetupResult
-
-        data class Failed(val outcome: Outcome) : SetupResult
-    }
-
-    /** The account's record fetched, or why not. */
-    sealed interface Fetched {
-        class Ok(val download: Download) : Fetched
-
-        data class Failed(val outcome: Outcome) : Fetched
-    }
-
-    private class Stop(val outcome: Outcome) : Exception()
+    private class Stop(val outcome: RoundOutcome) : Exception()
 
     private class HasRecord : Exception()
 
     /** A round in the background; one asked for while another runs follows it once. */
-    fun requestRound(scope: CoroutineScope) {
-        if (lock.isLocked) {
-            again.set(true)
-            return
+    fun requestRound() {
+        again = true
+        if (!lock.isLocked) startAsked()
+    }
+
+    /** Runs a round, after the one running if there is one, and answers how it went. */
+    @Throws(Exception::class)
+    suspend fun sync(): RoundOutcome = holdingRounds { rounds() }
+
+    private fun startAsked() {
+        // A round begun meanwhile has already answered the request.
+        scope.launch { holdingRounds { if (again) rounds() } }
+    }
+
+    /** [block] with no other round running, on [scope]'s dispatcher. */
+    private suspend fun <T> holdingRounds(block: suspend () -> T): T =
+        withContext(scope.coroutineContext.minusKey(Job)) {
+            try {
+                lock.withLock { block() }
+            } finally {
+                // Asked for after the last round looked and before the lock was free.
+                if (again && !lock.isLocked) startAsked()
+            }
         }
-        scope.launch { sync() }
+
+    private suspend fun rounds(): RoundOutcome {
+        var rejoins = 0
+        while (true) {
+            again = false
+            val outcome = round()
+            // A round that met its account again (`rejoin`) stops there, and is run once more.
+            val goesOn = outcome == RoundOutcome.Synced || (outcome == REJOINED && rejoins++ == 0)
+            // One that stopped leaves what was asked for to the next trigger.
+            if (!goesOn) again = false
+            if (!again) return outcome
+        }
     }
 
-    suspend fun sync(): Outcome = lock.withLock {
-        var outcome = nextRound()
-        // A round that met its account again (`rejoin`) stops there, and is run once more.
-        if (outcome == REJOINED && again.get()) outcome = nextRound()
-        while (again.get() && outcome == Outcome.Synced) outcome = nextRound()
-        outcome
+    private suspend fun round(): RoundOutcome {
+        val held = ended("SyncRunner.round", { it }) { heldBack() }
+        if (held != null && held != RoundOutcome.Failed) {
+            if (held == RoundOutcome.Off) effects.onRound(held)
+            return held
+        }
+        val outcome = try {
+            _running.value = true
+            held ?: ended("SyncRunner.round", { it }) { steps() }
+        } finally {
+            _running.value = false
+            _roundsEnded.update { it + 1 }
+        }
+        effects.onRound(outcome)
+        return outcome
     }
 
-    private suspend fun nextRound(): Outcome {
-        again.set(false)
-        return runRound()
+    /** Why no round may run now, or null when one may. */
+    private suspend fun heldBack(): RoundOutcome? = when {
+        !local.isOn() || store.token == null -> RoundOutcome.Off
+        nowMs() < holdUntil -> RoundOutcome.Stopped(SyncTrouble.RATE_LIMITED)
+        else -> store.lastSyncProblem?.takeIf { it in PAUSES }?.let { RoundOutcome.Stopped(it) }
+    }
+
+    private suspend fun steps(): RoundOutcome {
+        if (store.links[SyncRelations.LOG] == null) step(RoundRules.Step.OTHER) { api.refreshLinks() }
+        val due = push()
+        pull()
+        lease()
+        if (due != null && local.outboxEntries().isEmpty() && !snapshotTooLarge) {
+            local.position()?.let { uploadSnapshot(local.snapshot(), it.appliedSeq, it.anchor, due) }
+        }
+        store.lastSyncedAt = nowMs()
+        // A snapshot past the cap is the one note a round that went through keeps.
+        store.lastSyncProblem = SyncTrouble.SNAPSHOT_TOO_LARGE.takeIf { snapshotTooLarge }
+        return RoundOutcome.Synced
+    }
+
+    /** [block]'s answer, or [onEnd]'s for the outcome it ended on: a failure of this device's own is recorded under [place]. */
+    // The round's one broad catch: whatever a store or a database throws ends the round, not the app.
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun <T> ended(place: String, onEnd: (RoundOutcome) -> T, block: suspend () -> T): T = try {
+        block()
+    } catch (stop: Stop) {
+        onEnd(stop.outcome)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        effects.onFailure(place, failure)
+        onEnd(RoundOutcome.Failed)
     }
 
     /** Whether changes made here wait on a push, for the Sync screen. */
+    @Throws(Exception::class)
     suspend fun owesPush(): Boolean = local.outboxEntries().isNotEmpty()
 
     /** Clears a pause: called when an account read shows the purchase, and at each launch. */
@@ -138,34 +179,6 @@ class SyncRunner(
         }
     }
 
-    private suspend fun runRound(): Outcome {
-        if (local.position() == null || store.token == null) return Outcome.Off
-        if (nowMillis() < holdUntil) return Outcome.Stopped(SyncTrouble.RATE_LIMITED)
-        store.lastSyncProblem?.takeIf { it in PAUSES }?.let { return Outcome.Stopped(it) }
-        _running.value = true
-        return try {
-            if (store.links[SyncRelations.LOG] == null) step(RoundRules.Step.OTHER) { api.refreshLinks() }
-            val due = push()
-            pull()
-            lease()
-            if (due != null && local.outboxEntries().isEmpty() && !snapshotTooLarge) {
-                local.position()?.let { position ->
-                    val anchor = Anchor(position.anchorSeq, position.anchorId)
-                    uploadSnapshot(local.snapshot(), position.appliedSeq, anchor, due)
-                }
-            }
-            store.lastSyncedAt = nowMillis()
-            // A snapshot past the cap is the one note a round that went through keeps.
-            store.lastSyncProblem = SyncTrouble.SNAPSHOT_TOO_LARGE.takeIf { snapshotTooLarge }
-            Outcome.Synced
-        } catch (stop: Stop) {
-            stop.outcome
-        } finally {
-            _running.value = false
-            _roundsEnded.update { it + 1 }
-        }
-    }
-
     // Setup ----------------------------------------------------------------------------------------
 
     /**
@@ -173,61 +186,74 @@ class SyncRunner(
      * position inserted. Past the snapshot cap, the record is pushed as entries instead, the first
      * page without an anchor (docs/app-data.md §9, Setup).
      */
-    suspend fun setupUpload(): SetupResult = try {
-        val record = local.snapshot()
-        val id = uploadSnapshot(record, 0, null)
-        when {
-            id != null -> {
-                local.start(record, 0, Anchor(0, id))
-                SetupResult.Done
+    @Throws(Exception::class)
+    suspend fun setupUpload(): UploadResult = abandonable {
+        ended("SyncRunner.setupUpload", { UploadResult.Failed(it) }) {
+            try {
+                firstUpload()
+            } catch (_: HasRecord) {
+                UploadResult.AccountHasRecord
             }
-            snapshotTooLarge -> setupPush(record)
-            else -> SetupResult.Failed(Outcome.Stopped(store.lastSyncProblem))
         }
-    } catch (_: HasRecord) {
-        SetupResult.AccountHasRecord
-    } catch (stop: Stop) {
-        SetupResult.Failed(stop.outcome)
     }
 
-    private suspend fun setupPush(record: ChangeSet): SetupResult {
-        val entries = local.split(record).map { OutgoingEntry(newId(), RecordSchema.VERSION, RecordCodec.encode(it)) }
+    private suspend fun firstUpload(): UploadResult {
+        val record = local.snapshot()
+        val id = uploadSnapshot(record, 0, null)
+        return when {
+            id != null -> {
+                local.start(record, 0, Anchor(0, id))
+                UploadResult.Done
+            }
+            snapshotTooLarge -> setupPush(record)
+            else -> UploadResult.Failed(RoundOutcome.Stopped(store.lastSyncProblem))
+        }
+    }
+
+    private suspend fun setupPush(record: ChangeSet): UploadResult {
+        val entries = OutboxSplit.split(record).map {
+            OutgoingEntry(newId(), RecordSchema.VERSION, RecordCodec.encode(it))
+        }
         var anchor: Anchor? = null
         for (page in OutboxSplit.pages(entries)) {
             when (val result = api.push(page, anchor)) {
                 is ApiResult.Ok -> result.value.seqs.maxByOrNull { it.value }?.let { anchor = Anchor(it.value, it.key) }
                 is ApiResult.Refused -> if (result.problem.code == SyncProblem.Code.ACCOUNT_HAS_RECORD) {
-                    return SetupResult.AccountHasRecord
+                    return UploadResult.AccountHasRecord
                 } else {
                     refused(result.problem, RoundRules.Step.PUSH)
                 }
                 is ApiResult.Unreachable -> unreachable(result.why)
             }
         }
-        local.start(record, 0, anchor ?: return SetupResult.Failed(Outcome.Stopped(SyncTrouble.CLIENT_ERROR)))
-        return SetupResult.Done
+        local.start(record, 0, anchor ?: return UploadResult.Failed(RoundOutcome.Stopped(SyncTrouble.CLIENT_ERROR)))
+        return UploadResult.Done
     }
 
     /** The account's record, downloaded and applied nowhere, for setup's preview and transaction. */
-    suspend fun fetch(): Fetched = try {
-        Fetched.Ok(download())
-    } catch (stop: Stop) {
-        Fetched.Failed(stop.outcome)
+    @Throws(Exception::class)
+    suspend fun fetch(): FetchResult = abandonable {
+        ended("SyncRunner.fetch", { FetchResult.Failed(it) }) { FetchResult.Ok(download()) }
     }
+
+    /** Ends [setupUpload] and [fetch] where they stand, each throwing a cancellation to its caller. */
+    fun abandonSetup() = setup.cancelAll()
+
+    private suspend fun <T> abandonable(call: suspend () -> T): T =
+        withContext(scope.coroutineContext.minusKey(Job)) { setup.run(call) }
 
     // Push ---------------------------------------------------------------------------------------
 
     /** Sends the outbox oldest first; answers the snapshot-due link a reply carried, if any. */
     private suspend fun push(): HalLink? {
-        val entries = local.outboxEntries().map { OutgoingEntry(it.id, it.recordSchemaVersion, it.changeSet) }
         var due: HalLink? = null
-        OutboxSplit.pages(entries).forEach { page -> pushPage(page)?.let { due = it } }
+        OutboxSplit.pages(local.outboxEntries()).forEach { page -> pushPage(page)?.let { due = it } }
         return due
     }
 
     private suspend fun pushPage(page: List<OutgoingEntry>): HalLink? {
-        val position = local.position() ?: throw Stop(Outcome.Off)
-        return when (val result = api.push(page, Anchor(position.anchorSeq, position.anchorId))) {
+        val position = local.position() ?: throw Stop(RoundOutcome.Off)
+        return when (val result = api.push(page, position.anchor)) {
             is ApiResult.Ok -> {
                 confirm(result.value)
                 result.value.snapshotDue
@@ -253,9 +279,8 @@ class SyncRunner(
         var next: HalLink? = null
         var caughtUp = false
         while (true) {
-            val position = local.position() ?: throw Stop(Outcome.Off)
-            val anchor = Anchor(position.anchorSeq, position.anchorId)
-            when (val result = api.pull(position.appliedSeq, anchor, next)) {
+            val position = local.position() ?: throw Stop(RoundOutcome.Off)
+            when (val result = api.pull(position.appliedSeq, position.anchor, next)) {
                 is ApiResult.Ok -> {
                     applyPage(result.value)
                     next = result.value.next?.takeIf { result.value.entries.isNotEmpty() } ?: return
@@ -276,7 +301,7 @@ class SyncRunner(
     private suspend fun applyPage(page: LogPageRep) {
         val (readable, stop) = decode(page.entries)
         readable.lastOrNull()?.let { last ->
-            onApplied(local.applyPage(readable, last.seq, Anchor(last.seq, last.entryId)))
+            effects.onApplied(local.applyPage(readable, last.seq, Anchor(last.seq, last.entryId)))
         }
         if (stop != null) stopWith(stop)
     }
@@ -289,7 +314,8 @@ class SyncRunner(
             is ApiResult.Unreachable -> unreachable(result.why)
         }
         val entry = snapshotEntry(snapshot)
-        onApplied(local.applyPage(listOf(entry), snapshot.throughSeq, Anchor(snapshot.throughSeq, snapshot.snapshotId)))
+        val anchor = Anchor(snapshot.throughSeq, snapshot.snapshotId)
+        effects.onApplied(local.applyPage(listOf(entry), snapshot.throughSeq, anchor))
     }
 
     // The lease -----------------------------------------------------------------------------------
@@ -345,14 +371,16 @@ class SyncRunner(
         anchor: Anchor?,
         due: HalLink? = null,
     ): String? {
-        val content = gzip(RecordCodec.encode(record).encodeToByteArray())
+        val content = compressor.pack(RecordCodec.encode(record).encodeToByteArray()) ?: throw Stop(RoundOutcome.Failed)
         if (content.size > MAX_SNAPSHOT_BYTES) {
             snapshotTooLarge = true
             store.lastSyncProblem = SyncTrouble.SNAPSHOT_TOO_LARGE
             return null
         }
         val id = newId()
-        val parts = content.toList().chunked(PART_BYTES).map { it.toByteArray() }
+        val parts = (content.indices step PART_BYTES).map {
+            content.copyOfRange(it, minOf(it + PART_BYTES, content.size))
+        }
         val body = SyncBodies.snapshot(id, throughSeq, RecordSchema.VERSION, parts.size, content.size.toLong())
         repeat(UPLOAD_ATTEMPTS) { attempt ->
             parts.forEachIndexed { i, part -> step(RoundRules.Step.SNAPSHOT_UPLOAD) { api.sendPart(id, i + 1, part) } }
@@ -382,7 +410,7 @@ class SyncRunner(
      * The account's latest snapshot and the log after it, applied nowhere: setup's join and the
      * rejoin both start here. Sends no anchor, since neither holds one yet.
      */
-    private suspend fun download(): Download {
+    private suspend fun download(): AccountDownload {
         val snapshot = when (val result = api.latestSnapshot()) {
             is ApiResult.Ok -> result.value
             is ApiResult.Refused -> refused(result.problem, RoundRules.Step.OTHER)
@@ -414,7 +442,7 @@ class SyncRunner(
             }
             next = page.next?.takeIf { page.entries.isNotEmpty() } ?: break
         }
-        return Download(entries, after, anchor, snapshot?.deviceId, logAfterSnapshotEmpty = logEntries == 0)
+        return AccountDownload(entries, after, anchor, snapshot?.deviceId, logAfterSnapshotEmpty = logEntries == 0)
     }
 
     /** The rejoin after a server restore, or setup's upload when the account holds no record at all. */
@@ -427,25 +455,25 @@ class SyncRunner(
                 uploadSnapshot(record, 0, null)
             } catch (_: HasRecord) {
                 // Another device rejoined first: the next round takes the other path.
-                again.set(true)
+                again = true
                 throw Stop(REJOINED)
-            } ?: throw Stop(Outcome.Stopped(store.lastSyncProblem))
+            } ?: throw Stop(RoundOutcome.Stopped(store.lastSyncProblem))
             local.start(record, 0, Anchor(0, id))
         } else {
-            onApplied(local.rejoin(download.entries, download.appliedSeq, anchor))
+            effects.onApplied(local.rejoin(download.entries, download.appliedSeq, anchor))
         }
         store.leaseSessionId = null
-        again.set(true)
+        again = true
     }
 
     private suspend fun snapshotEntry(snapshot: SnapshotRep): IncomingEntry {
-        val content = ByteArrayOutputStream()
-        for (partNo in 1..snapshot.partCount) {
-            val bytes = step(RoundRules.Step.PULL) { api.snapshotPart(snapshot, partNo) }
-            content.write(bytes)
+        val parts = (1..snapshot.partCount).map { partNo ->
+            step(RoundRules.Step.PULL) { api.snapshotPart(snapshot, partNo) }
         }
-        if (content.size().toLong() != snapshot.sizeBytes) unreachable(NoAnswer.SERVER)
-        val text = gunzip(content.toByteArray())?.decodeToString() ?: stopWith(SyncTrouble.UNDECODABLE_ENTRY)
+        val content = joined(parts)
+        if (content.size.toLong() != snapshot.sizeBytes) unreachable(NoAnswer.SERVER)
+        val text = compressor.unpack(content, MAX_UNPACKED_BYTES)?.decodeToString()
+            ?: stopWith(SyncTrouble.UNDECODABLE_ENTRY)
         return when (val decoded = RecordCodec.decode(text, snapshot.recordSchemaVersion)) {
             is RecordCodec.Decoded.Valid ->
                 IncomingEntry(snapshot.throughSeq, snapshot.snapshotId, SNAPSHOT_DEVICE, decoded.changeSet)
@@ -479,7 +507,7 @@ class SyncRunner(
 
     private fun stopWith(trouble: SyncTrouble): Nothing {
         store.lastSyncProblem = trouble
-        throw Stop(Outcome.Stopped(trouble))
+        throw Stop(RoundOutcome.Stopped(trouble))
     }
 
     private fun unreachable(why: NoAnswer): Nothing =
@@ -490,10 +518,10 @@ class SyncRunner(
         when (val action = RoundRules.actionFor(problem.code, step)) {
             RoundAction.FORGET -> {
                 forgetAccount(signedOut = true)
-                throw Stop(Outcome.SignedOut)
+                throw Stop(RoundOutcome.SignedOut)
             }
             RoundAction.HOLD -> {
-                holdUntil = nowMillis() + RoundRules.holdMs(problem.retryAfterSeconds)
+                holdUntil = nowMs() + RoundRules.holdMs(problem.retryAfterSeconds)
                 stopWith(SyncTrouble.RATE_LIMITED)
             }
             RoundAction.REJOIN -> {
@@ -513,12 +541,13 @@ class SyncRunner(
      * A device that was set up keeps a note of why sync stopped: `account_deleted` when it last saw
      * a deletion due and that date has passed, `signed_out` otherwise.
      */
+    @Throws(Exception::class)
     suspend fun forgetAccount(signedOut: Boolean) {
-        val wasSetUp = local.position() != null
+        val wasSetUp = local.isOn()
         val due = store.deletionDueAt
         val note = when {
             !signedOut || !wasSetUp -> null
-            due != null && due <= nowMillis() -> SyncTrouble.ACCOUNT_DELETED
+            due != null && due <= nowMs() -> SyncTrouble.ACCOUNT_DELETED
             else -> SyncTrouble.SIGNED_OUT
         }
         local.forget()
@@ -531,44 +560,37 @@ class SyncRunner(
      * answer was lost returns the stored seq. The close is then written by the ordinary check-out,
      * whose outbox entry repeats it harmlessly on the next round.
      */
+    @Throws(Exception::class)
     suspend fun pushNow(entryId: String, changeSet: ChangeSet): ApiResult<Long> {
         val position = local.position() ?: return ApiResult.Unreachable(NoAnswer.OFFLINE)
         val entry = OutgoingEntry(entryId, RecordSchema.VERSION, RecordCodec.encode(changeSet))
-        return api.push(listOf(entry), Anchor(position.anchorSeq, position.anchorId)).map { reply ->
+        return api.push(listOf(entry), position.anchor).map { reply ->
             reply.seqs[entryId] ?: return ApiResult.Unreachable(NoAnswer.SERVER)
         }
     }
 
-    companion object {
+    private companion object {
         /** The id a snapshot's rows carry as their writer: no device, so its habits are never skipped. */
         const val SNAPSHOT_DEVICE = ""
 
-        private const val MIB = 1024 * 1024
-        private const val PART_BYTES = 2 * MIB
-        private const val MAX_SNAPSHOT_BYTES = 16 * MIB
-        private const val MAX_UNPACKED_BYTES = 64 * MIB
-        private const val UPLOAD_ATTEMPTS = 2
+        const val MIB = 1024 * 1024
+        const val PART_BYTES = 2 * MIB
+        const val MAX_SNAPSHOT_BYTES = 16 * MIB
+        const val MAX_UNPACKED_BYTES = 64 * MIB
+        const val UPLOAD_ATTEMPTS = 2
 
         /** A round that ended in a rejoin: nothing to report, and one more round to run. */
-        private val REJOINED = Outcome.Stopped(null)
-        private val PAUSES = setOf(SyncTrouble.NOT_ENTITLED, SyncTrouble.UPDATE_NEEDED)
+        val REJOINED = RoundOutcome.Stopped(null)
+        val PAUSES = setOf(SyncTrouble.NOT_ENTITLED, SyncTrouble.UPDATE_NEEDED)
 
-        fun gzip(bytes: ByteArray): ByteArray =
-            ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bytes) } }.toByteArray()
-
-        /** Unpacks at most 64 MiB, a snapshot no build writes past; null for one that is not gzip or past it. */
-        fun gunzip(bytes: ByteArray): ByteArray? = runCatching {
-            GZIPInputStream(bytes.inputStream()).use { input ->
-                val out = ByteArrayOutputStream()
-                val buffer = ByteArray(PART_BYTES / 2)
-                while (true) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    out.write(buffer, 0, n)
-                    require(out.size() <= MAX_UNPACKED_BYTES)
-                }
-                out.toByteArray()
+        fun joined(parts: List<ByteArray>): ByteArray {
+            val all = ByteArray(parts.sumOf { it.size })
+            var at = 0
+            parts.forEach { part ->
+                part.copyInto(all, at)
+                at += part.size
             }
-        }.getOrNull()
+            return all
+        }
     }
 }

@@ -45,3 +45,19 @@ Android decides each ring when it is due. iOS plans every ring ahead, since a du
 7. **The gate.** For a check-in the habit is selected first. Android: `TapResolver` raises `PresenceCheckSignal` with the habit, `AppRoot` draws `PresenceGate`, and the pass calls `SessionActions.checkIn` from `MainActivity`. iOS: `CheckInView` presents `PresenceGateView`. From here it is the check-in above, from step 4.
 
 The widget's button and the Quick Settings tile enter at step 6 through `TapResolver.widgetTapped`, with no reminder to clear, and may open the habit picker (`HabitPickerScreen`) ahead of the gate; on iOS the widget and the Control Center control reach the same `NotificationTaps`.
+
+## A round of sync
+
+One path for both apps, in `:shared`; each app brings its database (`SyncRecord`, which is its `LocalRecord`), its `device` store (`SyncStore`, its `DeviceStore`), its HTTP client (`SyncTransport`) and what a merge sets moving (`SyncEffects`). A round starts only once setup has finished.
+
+1. **The trigger.** Each asks `SyncRunner.requestRound`, or waits on `SyncRunner.sync`. Android: the app coming to the front, a write that queued an outbox entry (`RecordWriter`), a check-in or check-out, `NudgeCatchUp` before a reminder pass (five seconds at most, then the round is cancelled), and Sync now. iOS: the same but the reminder pass, whose place the server's ping takes (`PushPings`), which waits for the round to end before it answers iOS.
+2. **Its turn.** One round runs at a time, on the process scope Android's `AppContainer` gives it, on the main thread on iOS. A round asked for while one runs follows it once.
+3. **May it run.** Sync set up and signed in, no hold from the server's `Retry-After`, and no pause (`not_entitled`, `update_needed`). A device with no link to the log reads the account first.
+4. **Push.** The outbox goes up in pages (`OutboxSplit`), and each page the server stored leaves the outbox and moves the anchor in one transaction.
+5. **Pull.** The log comes down a page at a time. `LocalRecord.applyPage` merges a page by the shared `RecordMerge` and moves the position in one transaction.
+6. **What a page moved.** `SyncEffects.onApplied`, once the page has committed. Android: `AppContainer` stops the timer for a session closed elsewhere, revives it for one opened there, re-arms the reminders and redraws the widget. iOS: `AppSync` has the stores read the record again, and the Live Activity, the reminders and the widget follow them.
+7. **The lease** is taken for a session opened here without one, and released for one that has closed.
+8. **A snapshot** goes up in parts when a push reply asked for one and nothing waits to be pushed.
+9. **The end.** The round's outcome (`RoundOutcome`) goes to whoever waited, and the `device` store keeps when it last went through or what stopped it, which the Sync screen reads at each round's end. A failure of this device's own, its database most likely, ends the round and is recorded by `Diagnostics`.
+
+A refusal ends the round at the step that met it, by the shared `RoundRules`; the table is in [`app-data.md`](app-data.md) §9.

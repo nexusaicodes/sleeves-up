@@ -79,7 +79,7 @@ final class SyncDevice {
     }
 
     @discardableResult
-    func round() async -> SyncRunner.Outcome { await runner.sync() }
+    func round() async -> RoundOutcome { await runner.round() }
 
     func all() throws -> [SleevesUp.StoredSession] { try stores.database.read(Sessions.all) }
 

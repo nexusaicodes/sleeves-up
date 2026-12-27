@@ -106,7 +106,7 @@ final class SyncRoundTests: XCTestCase {
         server.comeBack()
 
         _ = await phone.sync.account.refresh()
-        guard case let .success(plan) = try await phone.sync.account.prepareJoin() else { return XCTFail("no download") }
+        guard case let .ready(plan) = try await phone.sync.account.prepareJoin() else { return XCTFail("no download") }
         _ = try await phone.sync.account.join(plan)
         try await assertASecondDeviceMatchesThePhone()
     }
@@ -139,7 +139,7 @@ final class SyncRoundTests: XCTestCase {
         await tablet.model.submitEmail("a@example.com")
         await tablet.model.submitCode(FakeSyncServer.code)
         XCTAssertEqual(tablet.model.step, .mergePreview)
-        XCTAssertEqual(tablet.model.preview, LocalRecord.Preview(newSessions: 1, newHabits: 1))
+        XCTAssertEqual(tablet.model.preview, JoinPreview(newSessions: 1, newHabits: 1))
         XCTAssertEqual(try tablet.all().count, 1, "nothing is applied before Merge")
         await tablet.model.confirmMerge()
         await phone.round()
@@ -201,7 +201,7 @@ final class SyncRoundTests: XCTestCase {
         server.trimmedThrough = server.latestSeq
 
         let outcome = await tablet.round()
-        XCTAssertEqual(outcome, .synced)
+        XCTAssertEqual(outcome, RoundOutcome.Synced.shared)
         XCTAssertEqual(try tablet.all(), try phone.all())
     }
 
@@ -267,11 +267,11 @@ final class SyncRoundTests: XCTestCase {
         try session(on: phone)
         server.goDown()
         let outcome = await phone.round()
-        XCTAssertEqual(outcome, .stopped(.noNetwork))
-        XCTAssertTrue(try phone.runner.owesPush())
+        XCTAssertEqual(outcome, RoundOutcome.Stopped(trouble: .noNetwork))
+        XCTAssertGreaterThan(try phone.outboxCount(), 0)
         server.comeBack()
         await phone.round()
-        XCTAssertFalse(try phone.runner.owesPush())
+        XCTAssertEqual(try phone.outboxCount(), 0)
         XCTAssertNil(phone.stores.device.lastSyncProblem)
     }
 
@@ -280,7 +280,7 @@ final class SyncRoundTests: XCTestCase {
         await phone.turnOn()
         server.revokeTokens()
         let outcome = await phone.round()
-        XCTAssertEqual(outcome, .signedOut)
+        XCTAssertEqual(outcome, RoundOutcome.SignedOut.shared)
         XCTAssertNil(phone.stores.device.token)
         XCTAssertEqual(phone.stores.device.lastSyncProblem, .signedOut)
         XCTAssertEqual(try phone.all().count, 1)
@@ -291,14 +291,14 @@ final class SyncRoundTests: XCTestCase {
         await phone.turnOn()
         server.entitled = false
         var outcome = await phone.round()
-        XCTAssertEqual(outcome, .stopped(.notEntitled))
+        XCTAssertEqual(outcome, RoundOutcome.Stopped(trouble: .notEntitled))
         server.entitled = true
         outcome = await phone.round()
-        XCTAssertEqual(outcome, .stopped(.notEntitled), "a paused round asks nothing")
+        XCTAssertEqual(outcome, RoundOutcome.Stopped(trouble: .notEntitled), "a paused round asks nothing")
 
         await phone.sync.account.readAtLaunch()
         outcome = await phone.round()
-        XCTAssertEqual(outcome, .synced)
+        XCTAssertEqual(outcome, RoundOutcome.Synced.shared)
     }
 
     func testAKeptLinkThatMovedIsFollowedOnceAndReplaced() async throws {

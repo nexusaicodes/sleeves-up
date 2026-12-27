@@ -95,7 +95,7 @@ flowchart LR
     RW -->|"while P exists"| O
     HR --> ST
 
-    SYS --> SR["SyncRunner"]
+    SYS --> SR["SyncRunner (shared)"]
     SR <-->|"push / pull change sets<br/>snapshots, lease"| API["SyncApi (shared) → HttpSyncTransport → platform"]
     SR --> LREC["LocalRecord"]
     LREC -- "merge a page<br/>(RecordMerge)" --> H & S & N
@@ -105,4 +105,4 @@ flowchart LR
 
 - **Every write is one transaction** through `RecordWriter`, with one outbox entry holding every row it made while sync is on. A write whose rows are refused by a trigger rolls back whole.
 - **A pulled page is one transaction**: its rows merged by `RecordMerge`'s per-table rules, `applied_seq` and the anchor moved with them, so a crash leaves the position and the rows it describes together. Habits with an outbox entry not yet pushed keep their local edit.
-- **The side effects run after the commit** (the timer, alarms, reminders, the widget), from what the merge reports (`LocalRecord.Applied`).
+- **The side effects run after the commit** (the timer, alarms, reminders, the widget), from what the merge reports (`AppliedChanges`).

@@ -7,9 +7,14 @@ import Shared
 final class SyncAccount {
 
     struct JoinPlan {
-        let download: SyncRunner.Download
-        let preview: LocalRecord.Preview
+        let download: AccountDownload
+        let preview: JoinPreview
         let skipsPreview: Bool
+    }
+
+    enum Prepared {
+        case ready(JoinPlan)
+        case failed(RoundOutcome)
     }
 
     /// The account as last read since the app opened.
@@ -21,12 +26,12 @@ final class SyncAccount {
     private let runner: SyncRunner
     private let settings: SettingsStore
     private let model: String
-    private let onApplied: (LocalRecord.Applied) -> Void
+    private let onApplied: (AppliedChanges) -> Void
     private var readThisLaunch = false
 
     init(
         api: SyncAPI, store: DeviceStore, local: LocalRecord, runner: SyncRunner, settings: SettingsStore, model: String,
-        onApplied: @escaping (LocalRecord.Applied) -> Void
+        onApplied: @escaping (AppliedChanges) -> Void
     ) {
         self.api = api
         self.store = store
@@ -61,7 +66,7 @@ final class SyncAccount {
         switch await refresh() {
         case .ok: readThisLaunch = true
         case let .refused(problem) where problem.code == .signedOut:
-            recorded("SyncAccount.forgetAccount") { try runner.forgetAccount(signedOut: true) }
+            await recorded("SyncAccount.forgetAccount") { try await runner.forgetAccount(signedOut: true) }
         case .refused, .unreachable: break
         }
     }
@@ -110,43 +115,44 @@ final class SyncAccount {
     // MARK: Setting up
 
     /// Downloads the account's record and works out what joining it adds, applying nothing.
-    func prepareJoin() async throws -> Result<JoinPlan, SyncRunner.FetchFailure> {
-        try await runner.fetch().flatMap { download in
-            do {
-                return .success(JoinPlan(
-                    download: download,
-                    preview: try local.preview(download.entries),
-                    skipsPreview: SyncSetupRules.shared.skipsPreview(
-                        localSessionCount: Int32(try local.sessionCount()),
-                        snapshotIsOwn: download.snapshotDeviceId == store.deviceId,
-                        logAfterSnapshotEmpty: download.logAfterSnapshotEmpty
-                    )
-                ))
-            } catch {
-                Diagnostics.record("SyncAccount.prepareJoin", error)
-                return .failure(SyncRunner.FetchFailure(outcome: .failed))
-            }
+    func prepareJoin() async throws -> Prepared {
+        let fetched = try await abandonable({ [runner] in runner.abandonSetup() }) { [runner] in try await runner.fetch() }
+        if let failed = fetched as? FetchResult.Failed { return .failed(failed.outcome) }
+        guard let download = (fetched as? FetchResult.Ok)?.download else { return .failed(RoundOutcome.Failed.shared) }
+        do {
+            return .ready(JoinPlan(
+                download: download,
+                preview: try await local.preview(downloaded: download.entries),
+                skipsPreview: SyncSetupRules.shared.skipsPreview(
+                    localSessionCount: try await local.sessionCount().int32Value,
+                    snapshotIsOwn: download.snapshotDeviceId == store.deviceId,
+                    logAfterSnapshotEmpty: download.logAfterSnapshotEmpty
+                )
+            ))
+        } catch {
+            Diagnostics.record("SyncAccount.prepareJoin", error)
+            return .failed(RoundOutcome.Failed.shared)
         }
     }
 
     /// Joins the account in one transaction, then runs sync's first round. An unused habit matched to
     /// one of the account's takes its id, and this device's settings for it move along.
-    func join(_ plan: JoinPlan) async throws -> SyncRunner.Outcome {
-        guard let anchor = plan.download.anchor else { return .stopped(.clientError) }
+    func join(_ plan: JoinPlan) async throws -> RoundOutcome {
+        guard let anchor = plan.download.anchor else { return RoundOutcome.Stopped(trouble: .clientError) }
         let matches = AccountJoin.shared.matches(
-            local: try local.habitsForJoin(), account: Array(LocalRecord.latestHabits(plan.download.entries).values)
+            local: try await local.habitsForJoin(), account: Array(LocalRecord.latestHabits(plan.download.entries).values)
         )
-        let applied = try local.join(
-            plan.download.entries, matches: matches, appliedSeq: plan.download.appliedSeq, anchor: anchor
+        let applied = try await local.join(
+            downloaded: plan.download.entries, matches: matches, appliedSeq: plan.download.appliedSeq, anchor: anchor
         )
         for (oldId, habit) in matches { settings.habitMoved(from: oldId, to: habit.id) }
         onApplied(applied)
-        return await runner.sync()
+        return await runner.round()
     }
 
-    func upload() async throws -> SyncRunner.SetupResult {
-        let result = try await runner.setupUpload()
-        if case .done = result { await runner.sync() }
+    func upload() async throws -> UploadResult {
+        let result = try await abandonable({ [runner] in runner.abandonSetup() }) { [runner] in try await runner.setupUpload() }
+        if result is UploadResult.Done { await runner.round() }
         return result
     }
 
@@ -155,7 +161,7 @@ final class SyncAccount {
         guard try !local.isOn() else { return }
         if store.token != nil { _ = await api.revokeToken() }
         account = nil
-        try runner.forgetAccount(signedOut: false)
+        try await runner.forgetAccount(signedOut: false)
     }
 
     // MARK: Devices and deletion

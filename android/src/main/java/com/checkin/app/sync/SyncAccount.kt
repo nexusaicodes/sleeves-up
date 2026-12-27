@@ -20,12 +20,12 @@ import com.checkin.app.platform.SettingsStore
 class SyncAccount(
     private val api: SyncApi,
     private val store: DeviceStore,
-    private val local: LocalRecord,
+    private val local: SyncRecord,
     private val runner: SyncRunner,
     private val settings: SettingsStore,
     private val posted: PostedNudges,
     private val model: String,
-    private val onApplied: suspend (LocalRecord.Applied) -> Unit,
+    private val effects: SyncEffects,
 ) {
     /** The account as last read this process, for [stage]. */
     @Volatile var account: AccountRep? = null
@@ -101,17 +101,17 @@ class SyncAccount(
         api.purchase(productId, proof).also { if (it is ApiResult.Ok) account = it.value }
 
     /** The account's record, downloaded, with what merging it would add here. */
-    class JoinPlan(val download: SyncRunner.Download, val preview: LocalRecord.Preview, val skipsPreview: Boolean)
+    class JoinPlan(val download: AccountDownload, val preview: JoinPreview, val skipsPreview: Boolean)
 
     sealed interface Prepared {
         class Ready(val plan: JoinPlan) : Prepared
 
-        data class Failed(val outcome: SyncRunner.Outcome) : Prepared
+        data class Failed(val outcome: RoundOutcome) : Prepared
     }
 
     suspend fun prepareJoin(): Prepared = when (val fetched = runner.fetch()) {
-        is SyncRunner.Fetched.Failed -> Prepared.Failed(fetched.outcome)
-        is SyncRunner.Fetched.Ok -> {
+        is FetchResult.Failed -> Prepared.Failed(fetched.outcome)
+        is FetchResult.Ok -> {
             val download = fetched.download
             val skips = SyncSetupRules.skipsPreview(
                 localSessionCount = local.sessionCount(),
@@ -126,9 +126,9 @@ class SyncAccount(
      * Setup's transaction on an account that holds a record, then the first round. After the commit
      * the selection follows a matched habit to its new id and its posted reminders are cancelled.
      */
-    suspend fun join(plan: JoinPlan): SyncRunner.Outcome {
+    suspend fun join(plan: JoinPlan): RoundOutcome {
         val download = plan.download
-        val anchor = download.anchor ?: return SyncRunner.Outcome.Stopped(SyncTrouble.CLIENT_ERROR)
+        val anchor = download.anchor ?: return RoundOutcome.Stopped(SyncTrouble.CLIENT_ERROR)
         val accountHabits = download.entries.sortedBy { it.seq }.flatMap { it.changeSet.habits }
             .associateBy { it.id }.values.toList()
         val matches = AccountJoin.matches(local.habitsForJoin(), accountHabits)
@@ -137,13 +137,13 @@ class SyncAccount(
             if (settings.selectedHabitId() == oldId) settings.setSelectedHabitId(accountHabit.id)
             posted.retire(oldId)
         }
-        onApplied(applied)
+        effects.onApplied(applied)
         return runner.sync()
     }
 
     /** Setup on an account with no record: this record uploaded as its first snapshot, then a round. */
-    suspend fun upload(): SyncRunner.SetupResult = runner.setupUpload().also {
-        if (it == SyncRunner.SetupResult.Done) runner.sync()
+    suspend fun upload(): UploadResult = runner.setupUpload().also {
+        if (it == UploadResult.Done) runner.sync()
     }
 
     /** Cancel before setup completes: the token revoked where the server answers, the account forgotten. */

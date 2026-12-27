@@ -39,7 +39,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class SyncSessions(
     private val api: SyncApi,
     private val store: DeviceStore,
-    private val local: LocalRecord,
+    private val local: SyncRecord,
     private val runner: SyncRunner,
     private val timeSource: TimeSource,
     private val refusals: SyncRefusals,
@@ -94,7 +94,7 @@ class SyncSessions(
         if (opened) refusals.clear()
         // A lease taken for a check-in that did not open is released by the round, which sees no
         // open session of that id.
-        runner.requestRound(scope)
+        runner.requestRound()
     }
 
     override suspend fun beforeCheckOut(session: CheckInSession, closedBy: ClosedBy): CheckOutPermit =
@@ -137,20 +137,20 @@ class SyncSessions(
 
     private fun refuseCheckOut(): CheckOutPermit {
         refusals.show(SyncRefusals.Refusal.CHECK_OUT_ON_OTHER_DEVICE)
-        runner.requestRound(scope)
+        runner.requestRound()
         return CheckOutPermit.Refused
     }
 
     override fun afterCheckOut(closed: CheckInSession) {
         refusals.clear()
-        runner.requestRound(scope)
+        runner.requestRound()
     }
 
     /** An app returning to the foreground: the launch's account read, then a round, in the background. */
     fun syncSoon(account: SyncAccount) {
         scope.launch {
             guarded("SyncSessions.syncSoon") { account.readAtLaunch() }
-            runner.requestRound(scope)
+            runner.requestRound()
         }
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 import zlib
 
 /// A snapshot's encoding: gzip, both ways, off the main actor.
@@ -48,5 +49,16 @@ enum Gzip {
                 if status == Z_STREAM_END { return result }
             }
         }
+    }
+}
+
+/// The shared `SnapshotCompressor`, by `Gzip`.
+final class GzipCompressor: SnapshotCompressor {
+    func pack(bytes: KotlinByteArray) async throws -> KotlinByteArray? {
+        await Gzip.pack(bytes.toNSData()).map { BytesKt.bytesOf(data: $0) }
+    }
+
+    func unpack(bytes: KotlinByteArray, limit: Int32) async throws -> KotlinByteArray? {
+        await Gzip.unpack(bytes.toNSData(), limit: Int(limit)).map { BytesKt.bytesOf(data: $0) }
     }
 }

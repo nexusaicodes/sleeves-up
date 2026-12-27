@@ -4,6 +4,7 @@ import android.app.Activity
 import com.checkin.app.sync.PurchaseSettler
 import com.checkin.app.sync.SyncPurchases
 import com.checkin.app.sync.SyncTrouble
+import com.checkin.app.sync.isOn
 import com.checkin.app.testing.FakeSyncServer
 import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.MainDispatcherRule

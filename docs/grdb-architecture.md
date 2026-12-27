@@ -66,7 +66,7 @@ flowchart LR
     HR --> PL & PC
     HR -. reads .-> ST
 
-    SYS --> SR["SyncRunner"]
+    SYS --> SR["SyncRunner (shared)"]
     SR <-->|"push / pull change sets<br/>snapshots, lease"| API["SyncApi (shared) → HTTPSyncTransport → platform"]
     SR --> LREC["LocalRecord"]
     LREC -- "merge a page<br/>(RecordMerge)" --> H & S & N

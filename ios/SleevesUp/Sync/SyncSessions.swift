@@ -55,13 +55,13 @@ final class SyncSessions: SessionSync {
                 return id
             case let .refused(problem):
                 if problem.code == .signedOut {
-                    recorded("SyncSessions.forgetAccount") { try runner.forgetAccount(signedOut: true) }
+                    await recorded("SyncSessions.forgetAccount") { try await runner.forgetAccount(signedOut: true) }
                     return id
                 }
                 let decision = LeaseRules.shared.onRefusal(
                     problem: problem,
                     heldSessionClosedHere: { [local] held in
-                        KotlinBoolean(bool: recorded("SyncSessions.isClosedHere") { try local.isClosedHere(held) } ?? false)
+                        KotlinBoolean(bool: recorded("SyncSessions.isClosedHere") { try local.isClosed(held) } ?? false)
                     },
                     afterTakeover: ifMatch != nil
                 )
@@ -99,18 +99,17 @@ final class SyncSessions: SessionSync {
         let entryId = newId()
         // Sent again under the same entry id, a push whose answer was lost returns the stored seq.
         for _ in 0..<Self.pushAttempts {
-            let sent = await bounded { () -> APIResult<Int64>? in
-                await recorded("SyncSessions.pushNow") { try await self.runner.pushNow(entryId: entryId, close) }
+            let sent = await bounded { () -> ApiResult<KotlinLong>? in
+                await recorded("SyncSessions.pushNow") { try await self.runner.pushNow(entryId: entryId, changeSet: close) }
             }
             // This device's own failure answers as sync being off would.
             if case .some(.none) = sent { return .now }
-            switch sent ?? nil {
-            case .ok: return .at(atMs)
-            case let .refused(problem):
+            guard let answer = sent ?? nil else { continue }
+            if answer.isOk { return .at(atMs) }
+            if let problem = answer.refusal {
                 guard problem.code == .signedOut else { return refuseCheckOut() }
-                recorded("SyncSessions.forgetAccount") { try runner.forgetAccount(signedOut: true) }
+                await recorded("SyncSessions.forgetAccount") { try await runner.forgetAccount(signedOut: true) }
                 return .now
-            case nil, .unreachable: continue
             }
         }
         return refuseCheckOut()

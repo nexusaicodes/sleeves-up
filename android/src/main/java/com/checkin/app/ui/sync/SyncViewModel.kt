@@ -11,9 +11,10 @@ import com.checkin.app.platform.guarded
 import com.checkin.app.sync.ApiResult
 import com.checkin.app.sync.DeviceRep
 import com.checkin.app.sync.DeviceStore
-import com.checkin.app.sync.LocalRecord
+import com.checkin.app.sync.JoinPreview
 import com.checkin.app.sync.NoAnswer
 import com.checkin.app.sync.PurchaseSettler
+import com.checkin.app.sync.RoundOutcome
 import com.checkin.app.sync.SetupStage
 import com.checkin.app.sync.SyncAccount
 import com.checkin.app.sync.SyncProblem
@@ -21,6 +22,7 @@ import com.checkin.app.sync.SyncPurchases
 import com.checkin.app.sync.SyncRunner
 import com.checkin.app.sync.SyncSetupRules
 import com.checkin.app.sync.SyncTrouble
+import com.checkin.app.sync.UploadResult
 import com.checkin.app.util.MILLIS_PER_SECOND
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -106,7 +108,7 @@ class SyncViewModel(
         val working: Action? = null,
         val problem: Problem? = null,
         val price: String? = null,
-        val preview: LocalRecord.Preview? = null,
+        val preview: JoinPreview? = null,
         val pending: Boolean = false,
         /** First run is joining an account; null until known. */
         val joining: Boolean? = null,
@@ -222,10 +224,10 @@ class SyncViewModel(
     private suspend fun upload() {
         show(SetupStep.WORKING)
         when (val result = account.upload()) {
-            SyncRunner.SetupResult.Done -> advance()
+            UploadResult.Done -> advance()
             // Another device set the account up meanwhile: read it again and join.
-            SyncRunner.SetupResult.AccountHasRecord -> account.refresh().also { advance() }
-            is SyncRunner.SetupResult.Failed -> showOutcome(result.outcome)
+            UploadResult.AccountHasRecord -> account.refresh().also { advance() }
+            is UploadResult.Failed -> showOutcome(result.outcome)
         }
     }
 
@@ -249,8 +251,9 @@ class SyncViewModel(
     private suspend fun commitJoin(ready: SyncAccount.JoinPlan) {
         val outcome = account.join(ready)
         plan = null
-        if (outcome is SyncRunner.Outcome.Stopped && outcome.trouble != null) showOutcome(outcome)
+        if (outcome is RoundOutcome.Stopped && outcome.trouble != null) showOutcome(outcome)
         advance()
+        if (outcome == RoundOutcome.Failed) sayDeviceProblem()
     }
 
     private suspend fun show(step: SetupStep, onArrive: suspend () -> Unit = {}) {
@@ -340,8 +343,9 @@ class SyncViewModel(
 
     fun syncNow() = launchStep(Action.SYNC) {
         val outcome = runner.sync()
-        if (outcome is SyncRunner.Outcome.SignedOut) advance()
+        if (outcome is RoundOutcome.SignedOut) advance()
         refreshStatus()
+        if (outcome == RoundOutcome.Failed) sayDeviceProblem()
     }
 
     /** First run's sign-in: the setup flow begins, held until the account's record arrives. */
@@ -417,14 +421,15 @@ class SyncViewModel(
         if (store.token == null && _uiState.value.progress.step == SetupStep.DONE) advance()
     }
 
-    private suspend fun showOutcome(outcome: SyncRunner.Outcome) {
+    private suspend fun showOutcome(outcome: RoundOutcome) {
         when (outcome) {
-            SyncRunner.Outcome.SignedOut -> {
+            RoundOutcome.SignedOut -> {
                 _uiState.update { it.copy(problem = noteOf(store.lastSyncProblem) ?: Problem.SIGNED_OUT) }
                 advance()
             }
-            is SyncRunner.Outcome.Stopped -> _uiState.update { it.copy(problem = troubleProblem(outcome.trouble)) }
-            SyncRunner.Outcome.Off, SyncRunner.Outcome.Synced -> Unit
+            is RoundOutcome.Stopped -> _uiState.update { it.copy(problem = troubleProblem(outcome.trouble)) }
+            RoundOutcome.Failed -> sayDeviceProblem()
+            RoundOutcome.Off, RoundOutcome.Synced -> Unit
         }
     }
 

@@ -1,3 +1,4 @@
+import Shared
 import UIKit
 
 /// The server's pings, on iPhones only: a background push with no content that asks for a sync round.
@@ -12,9 +13,9 @@ enum PushPings {
     /// Asked since the app opened, or since sync last went off.
     private static var asked = false
 
-    static func roundEnded(_ outcome: SyncRunner.Outcome) {
-        if outcome == .off || outcome == .signedOut { asked = false }
-        guard outcome == .synced, !asked else { return }
+    static func roundEnded(_ outcome: RoundOutcome) {
+        if outcome is RoundOutcome.Off || outcome is RoundOutcome.SignedOut { asked = false }
+        guard outcome is RoundOutcome.Synced, !asked else { return }
         asked = true
         register()
     }
@@ -33,10 +34,10 @@ enum PushPings {
 
     static func ping(_ sync: AppSync?) async -> UIBackgroundFetchResult {
         guard let sync else { return .noData }
-        switch await sync.runner.sync() {
-        case .synced: return .newData
-        case .stopped, .failed: return .failed
-        case .off, .signedOut: return .noData
+        switch await sync.runner.round() {
+        case is RoundOutcome.Synced: return .newData
+        case is RoundOutcome.Stopped, is RoundOutcome.Failed: return .failed
+        default: return .noData
         }
     }
 }

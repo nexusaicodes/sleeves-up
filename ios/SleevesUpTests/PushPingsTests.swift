@@ -15,12 +15,12 @@ final class PushPingsTests: XCTestCase {
         server = FakeSyncServer(nowMs: clock.nowMs)
         device = try SyncDevice(server, clock: clock)
         PushPings.register = { [unowned self] in asked += 1 }
-        PushPings.roundEnded(.off)
+        PushPings.roundEnded(RoundOutcome.Off.shared)
     }
 
     override func tearDown() async throws {
         PushPings.register = {}
-        PushPings.roundEnded(.off)
+        PushPings.roundEnded(RoundOutcome.Off.shared)
     }
 
     func testAPingIsOneRoundOnceSyncIsOn() async throws {
@@ -43,11 +43,11 @@ final class PushPingsTests: XCTestCase {
     }
 
     func testTheRegistrationIsAskedForOnceALaunchAndAgainAfterASignOut() {
-        PushPings.roundEnded(.synced)
-        PushPings.roundEnded(.synced)
+        PushPings.roundEnded(RoundOutcome.Synced.shared)
+        PushPings.roundEnded(RoundOutcome.Synced.shared)
         XCTAssertEqual(asked, 1)
-        PushPings.roundEnded(.signedOut)
-        PushPings.roundEnded(.synced)
+        PushPings.roundEnded(RoundOutcome.SignedOut.shared)
+        PushPings.roundEnded(RoundOutcome.Synced.shared)
         XCTAssertEqual(asked, 2)
     }
 }

@@ -28,7 +28,7 @@ class SyncRoundTest {
     private suspend fun SyncDevice.setUpFirst() {
         signIn()
         assertEquals(SetupStage.UPLOAD, account.stage())
-        assertEquals(SyncRunner.SetupResult.Done, account.upload())
+        assertEquals(UploadResult.Done, account.upload())
     }
 
     private suspend fun SyncDevice.checkIn(): String = (checkIns.checkIn(seedId) as CheckInResult.Opened).session.id
@@ -43,7 +43,7 @@ class SyncRoundTest {
         assertEquals(0L, snapshot.throughSeq)
         assertEquals(phone.store.deviceId, snapshot.deviceId)
         val position = checkNotNull(phone.local.position())
-        assertEquals(snapshot.id, position.anchorId)
+        assertEquals(snapshot.id, position.anchor.id)
         assertEquals(SetupStage.DONE, phone.account.stage())
     }
 
@@ -54,13 +54,13 @@ class SyncRoundTest {
 
         phone.checkIn()
         assertEquals(1, phone.outbox.queued.size)
-        assertEquals(SyncRunner.Outcome.Synced, phone.runner.sync())
+        assertEquals(RoundOutcome.Synced, phone.runner.sync())
 
         assertTrue(phone.outbox.queued.isEmpty())
         assertEquals(1, server.log.size)
         val position = phone.local.position()!!
-        assertEquals(server.log.last().seq, position.anchorSeq)
-        assertEquals(server.log.last().entryId, position.anchorId)
+        assertEquals(server.log.last().seq, position.anchor.seq)
+        assertEquals(server.log.last().entryId, position.anchor.id)
     }
 
     @Test
@@ -78,7 +78,7 @@ class SyncRoundTest {
         val prepared = tablet.account.prepareJoin() as SyncAccount.Prepared.Ready
         // The tablet holds no session, so the preview is skipped.
         assertTrue(prepared.plan.skipsPreview)
-        assertEquals(SyncRunner.Outcome.Synced, tablet.account.join(prepared.plan))
+        assertEquals(RoundOutcome.Synced, tablet.account.join(prepared.plan))
 
         val joined = tablet.sessions.sessions.single()
         assertEquals(opened, joined.id)
@@ -149,7 +149,7 @@ class SyncRoundTest {
         phone.checkIn()
         server.intercept = { FakeSyncServer.problem(401, "signed_out") }
 
-        assertEquals(SyncRunner.Outcome.SignedOut, phone.runner.sync())
+        assertEquals(RoundOutcome.SignedOut, phone.runner.sync())
 
         assertNull(phone.local.position())
         assertTrue(phone.outbox.queued.isEmpty())
@@ -174,7 +174,7 @@ class SyncRoundTest {
         assertEquals(server.log.last().seq, server.snapshot!!.throughSeq)
         server.trimmedThrough = server.snapshot!!.throughSeq
 
-        assertEquals(SyncRunner.Outcome.Synced, tablet.runner.sync())
+        assertEquals(RoundOutcome.Synced, tablet.runner.sync())
         assertEquals(opened, tablet.sessions.sessions.single().id)
         assertEquals(server.snapshot!!.throughSeq, tablet.local.position()!!.appliedSeq)
     }
@@ -186,7 +186,7 @@ class SyncRoundTest {
         val tablet = device()
         tablet.signIn()
         // As if the tablet read the account before the phone set it up.
-        assertEquals(SyncRunner.SetupResult.AccountHasRecord, tablet.runner.setupUpload())
+        assertEquals(UploadResult.AccountHasRecord, tablet.runner.setupUpload())
         assertFalse(tablet.local.isOn())
     }
 
@@ -272,7 +272,7 @@ class SyncRoundTest {
         }
         whileSending({ "/snapshot-parts/" in it.url }) { phone.useTheApp() }
         phone.signIn()
-        assertTrue(phone.account.upload() is SyncRunner.SetupResult.Failed)
+        assertTrue(phone.account.upload() is UploadResult.Failed)
         server.intercept = { null }
 
         phone.account.refresh()
@@ -349,7 +349,7 @@ class SyncRoundTest {
         phone.runner.sync()
         server.log.clear()
 
-        assertEquals(SyncRunner.Outcome.Synced, phone.runner.sync())
+        assertEquals(RoundOutcome.Synced, phone.runner.sync())
 
         assertTrue(server.log.isNotEmpty())
         assertTrue(phone.outbox.queued.isEmpty())
@@ -381,7 +381,7 @@ class SyncRoundTest {
         val phone = device()
         phone.setUpFirst()
         phone.checkIn()
-        val paused = SyncRunner.Outcome.Stopped(SyncTrouble.NOT_ENTITLED)
+        val paused = RoundOutcome.Stopped(SyncTrouble.NOT_ENTITLED)
         server.entitled = false
         assertEquals(paused, phone.runner.sync())
         server.entitled = true
@@ -389,6 +389,6 @@ class SyncRoundTest {
 
         phone.account.readAtLaunch()
 
-        assertEquals(SyncRunner.Outcome.Synced, phone.runner.sync())
+        assertEquals(RoundOutcome.Synced, phone.runner.sync())
     }
 }

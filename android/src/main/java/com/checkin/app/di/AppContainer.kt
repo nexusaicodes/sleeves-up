@@ -50,14 +50,18 @@ import com.checkin.app.session.SessionActions
 import com.checkin.app.session.SessionAlarms
 import com.checkin.app.session.SessionLifecycle
 import com.checkin.app.session.SessionWatchdog
+import com.checkin.app.sync.AppliedChanges
 import com.checkin.app.sync.DeviceStore
+import com.checkin.app.sync.GzipCompressor
 import com.checkin.app.sync.HttpSyncTransport
 import com.checkin.app.sync.KeystoreSecretBox
 import com.checkin.app.sync.LocalRecord
 import com.checkin.app.sync.PlayPurchases
 import com.checkin.app.sync.PurchaseSettler
+import com.checkin.app.sync.RoundOutcome
 import com.checkin.app.sync.SyncAccount
 import com.checkin.app.sync.SyncApi
+import com.checkin.app.sync.SyncEffects
 import com.checkin.app.sync.SyncPlatform
 import com.checkin.app.sync.SyncPurchases
 import com.checkin.app.sync.SyncRefusals
@@ -214,7 +218,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             outbox = database.outboxDao(),
             newId = newId,
             // A write that queued an outbox entry asks for a round, which follows any running one.
-            listener = { syncRunner.requestRound(applicationScope) },
+            listener = { syncRunner.requestRound() },
         )
     }
 
@@ -354,7 +358,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             BuildConfig.SYNC_BASE_URL,
             deviceStore,
             SyncPlatform.ANDROID,
-            Diagnostics::record,
+            syncEffects::onFailure,
         )
     }
 
@@ -372,11 +376,30 @@ class DefaultAppContainer(context: Context) : AppContainer {
     }
 
     override val syncRunner: SyncRunner by lazy {
-        SyncRunner(syncApi, deviceStore, localRecord, newId, timeSource::nowMillis, ::afterSyncApplied)
+        SyncRunner(
+            api = syncApi,
+            store = deviceStore,
+            local = localRecord,
+            compressor = GzipCompressor,
+            effects = syncEffects,
+            scope = applicationScope,
+            newId = newId,
+            nowMs = timeSource::nowMillis,
+        )
+    }
+
+    private val syncEffects: SyncEffects by lazy {
+        object : SyncEffects {
+            override suspend fun onApplied(changes: AppliedChanges) = afterSyncApplied(changes)
+
+            override fun onRound(outcome: RoundOutcome) = Unit
+
+            override fun onFailure(place: String, failure: Throwable) = Diagnostics.record(place, failure)
+        }
     }
 
     /** What a merge written here sets moving: the timer and alarms, then reminders and the widget. */
-    private suspend fun afterSyncApplied(applied: LocalRecord.Applied) {
+    private suspend fun afterSyncApplied(applied: AppliedChanges) {
         if (!applied.any) return
         if (applied.closed) serviceController.stop()
         // Re-armed even when the revive is cancelled, as a round a caller stopped waiting on is.
@@ -397,7 +420,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             settings = settingsStore,
             posted = postedNudges,
             model = Build.MODEL.orEmpty().ifBlank { "Android" }.take(MAX_MODEL_LENGTH),
-            onApplied = ::afterSyncApplied,
+            effects = syncEffects,
         )
     }
 
