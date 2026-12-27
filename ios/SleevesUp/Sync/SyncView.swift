@@ -5,7 +5,7 @@ import SwiftUI
 /// purchase, merge preview), then where sync stands once it is on. Its state is `SyncModel`'s, as
 /// Android's `SyncScreen` reads `SyncViewModel`'s. On the email step it opens on `SyncIntroView` each
 /// time; the email and code steps are full-screen pages in Android's `FullScreenMessage` rhythm, and the
-/// steps after them a list. First run's sign-in (`JoinAccountView`) shows it too, with no introduction
+/// steps after them a column on the paper, a list once sync is on. First run's sign-in (`JoinAccountView`) shows it too, with no introduction
 /// (the naming page's button already said what this is) and no Cancel, since its Back is the way out.
 ///
 /// While a call runs, its own button says what it is doing and only the step's actions wait on it:
@@ -18,14 +18,9 @@ struct SyncView: View {
     @State private var code = ""
     /// The introduction has been read through, for as long as this screen is open.
     @State private var introDone = false
-    @State private var noEmailApp = false
     /// The page's one field, by which it is: each page's field takes focus on arrival.
     private enum Field { case email, code }
     @FocusState private var focused: Field?
-    @Environment(\.openURL) private var openURL
-
-    /// The App Store's page for the app, where an update is found.
-    private static let listing = URL(string: "https://apps.apple.com/app/id\(SettingsView.appStoreId)")!
 
     var body: some View {
         Group {
@@ -100,17 +95,19 @@ struct SyncView: View {
                             }
                         }
                         .padding(.top, Spacing.xl)
-                        problemLine(centred: true)
+                        problemLine
                             .padding(.top, Spacing.xs)
                         if onCode {
                             Button(resendLabel) { Task { await model.resendCode() } }
                                 .buttonStyle(.ghost)
                                 .disabled(model.busy || model.codeWait > 0)
                                 .padding(.top, Spacing.s)
-                            action("Use another email", style: .ghost) {
+                            Button(String(app: "Use another email")) {
                                 code = ""
-                                await model.changeEmail()
+                                Task { await model.changeEmail() }
                             }
+                            .buttonStyle(.ghost)
+                            .disabled(model.busy)
                         }
                         // Keeps the last link clear of the action when the keyboard leaves little room.
                         Spacer().frame(height: Spacing.m)
@@ -178,135 +175,166 @@ struct SyncView: View {
             }
     }
 
-    /// The steps after sign-in, as a list.
-    private var steps: some View {
-        List {
-            if model.loaded {
-                Section {
-                    content
-                } footer: {
-                    if model.step != .done { problemLine(centred: false) }
-                }
-                .rowOnPaper()
-                if model.step == .done { finished }
-                if model.step != .done && !model.joining {
-                    Section {
-                        action("Cancel", style: .tertiary) { await model.cancelSetup() }
+    /// The steps after sign-in: the purchase and the merge a plain column on the paper, as Android's, and
+    /// the finished page a list, for its tiles.
+    @ViewBuilder private var steps: some View {
+        if model.step == .done {
+            finished
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.l) {
+                    step
+                    if let problem = model.problem { SyncProblemView(problem: problem) }
+                    if !model.joining {
+                        // Never held by a call under way: it stops one.
+                        Button(model.working == .cancel ? String(app: "Cancelling…") : String(app: "Cancel")) {
+                            Task { await model.cancelSetup() }
+                        }
+                        .buttonStyle(.tertiary)
+                        .disabled(model.working == .cancel)
                     }
-                    .rowOnPaper()
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // First run's page keeps a full-screen message's sides.
+                .padding(.horizontal, model.joining ? Spacing.xxl - Spacing.gutter : 0)
+                .screenPadding()
+                .readableWidth()
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .font(AppFont.bodyMedium)
     }
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private var step: some View {
         switch model.step {
         case .purchase:
             purchase
-        case .working:
-            heading("Setting up sync")
         case .mergePreview:
-            heading("Merge Records")
+            title(String(app: "Merge Records"))
             if let preview = model.preview {
                 let sessions = String(app: "\(preview.newSessions) sessions")
                 let habits = String(app: "\(preview.newHabits) habits")
-                translated(String(app: "Your account adds \(sessions) and \(habits) to this device. Nothing here is removed."))
+                line(String(app: "Your account adds \(sessions) and \(habits) to this device. Nothing here is removed."))
             }
-            Button(model.working == .merge ? String(app: "Merging…") : String(app: "Merge")) {
-                Task { await model.confirmMerge() }
-            }
-            .buttonStyle(.primary)
-            .disabled(model.busy)
+            action(String(app: "Merge"), .merge, String(app: "Merging…"), style: .primary) { await model.confirmMerge() }
         default:
-            heading("Sync Is On")
-            if let email = model.email { translated(String(app: "Signed in as \(email).")) }
+            title(String(app: "Setting up sync"))
         }
     }
 
     /// The purchase, with Restore under it.
     @ViewBuilder private var purchase: some View {
-        heading("Unlock Sync")
-        body("One purchase, yours for good. It covers every device you sign in on with this email.")
-        if model.pending { body("Your payment is pending. Sync unlocks once it goes through.") }
-        if let price = model.price {
-            translatedAction(String(app: "Buy for \(price)")) { await model.buy() }
-        } else {
-            action("Buy") { await model.buy() }
+        title(String(app: "Unlock Sync"))
+        line(String(app: "One purchase, yours for good. It covers every device you sign in on with this email."))
+        if model.pending { line(String(app: "Your payment is pending. Sync unlocks once it goes through.")) }
+        action(
+            model.price.map { String(app: "Buy for \($0)") } ?? String(app: "Buy"),
+            .buy, String(app: "Buying…"), style: .primary
+        ) { await model.buy() }
+        action(String(app: "Restore purchase"), .restore, String(app: "Checking…"), style: .secondary) {
+            await model.restore()
         }
-        Button(model.working == .restore ? String(app: "Checking…") : String(app: "Restore purchase")) {
-            Task { await model.restore() }
-        }
-        .buttonStyle(.tertiary)
-        .disabled(model.busy)
     }
 
-    /// Sync once on, as Android's: when this device last synced and whether changes made here wait on
-    /// a push; the problem of this screen's call, else of the last round, with its way on; Sync now,
-    /// which says so while any round runs; then the account's devices, when the server can list them.
-    @ViewBuilder private var finished: some View {
-        let status = model.status
-        Section {
-            Text(verbatim: lastSynced(status?.lastSyncedAt))
-            if status?.owesPush == true { body("Changes made here are waiting to sync.") }
-        } footer: {
-            if let problem = model.problem ?? status?.problem { problemBlock(problem, centred: false) }
-        }
-        .rowOnPaper()
-        if model.offersPurchase { Section { purchase }.rowOnPaper() }
-        Section {
-            Button(model.syncing || model.working == .sync ? String(app: "Syncing…") : String(app: "Sync now")) {
-                Task { await model.syncNow() }
-            }
-            .buttonStyle(.secondary)
-            .disabled(model.busy || model.syncing)
-        }
-        .rowOnPaper()
-        if let devices = model.devices, !devices.isEmpty {
-            Section(String(app: "Devices")) {
-                ForEach(devices) { device in
-                    HStack(spacing: Spacing.m) {
-                        Image(systemName: device.platform == "android" ? "smartphone" : "iphone")
-                            .foregroundStyle(Palette.ink)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: Spacing.xxs) {
-                            Text(verbatim: device.name ?? fallbackName(device.platform))
-                                .font(AppFont.bodyMedium)
-                            if let detail = detail(device) {
-                                Text(verbatim: detail)
-                                    .font(AppFont.bodySmall)
-                                    .foregroundStyle(Palette.inkMuted)
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
-                        if !device.isThisDevice, device.device.remove != nil {
-                            Spacer()
-                            action("Remove", style: .ghost) { await model.removeDevice(device) }
-                        }
+    /// Sync once on, as Android's: who is signed in; when this device last synced and whether changes made
+    /// here wait on a push; the problem of this screen's call, else of the last round, with its way on;
+    /// Sync now, which says so while any round runs; then the account's devices, when the server can list
+    /// them, and the account's deletion. Only the status and the devices are tiles.
+    private var finished: some View {
+        List {
+            Section {
+                Text(verbatim: lastSynced(model.status?.lastSyncedAt))
+                if model.status?.owesPush == true { Text(String(app: "Changes made here are waiting to sync.")) }
+            } header: {
+                onPaper {
+                    title(String(app: "Sync Is On"))
+                    if let email = model.email { line(String(app: "Signed in as \(email).")) }
+                }
+                .padding(.vertical, Spacing.l)
+            } footer: {
+                onPaper {
+                    if let problem = model.problem ?? model.status?.problem { SyncProblemView(problem: problem) }
+                    if model.offersPurchase { purchase }
+                    Button(model.syncing || model.working == .sync ? String(app: "Syncing…") : String(app: "Sync now")) {
+                        Task { await model.syncNow() }
                     }
+                    .buttonStyle(.secondary)
+                    .disabled(model.busy || model.syncing)
+                }
+                .padding(.top, Spacing.l)
+                .padding(.bottom, Spacing.m)
+            }
+            .foregroundStyle(Palette.ink)
+            .rowOnPaper()
+            if let devices = model.devices, !devices.isEmpty {
+                Section {
+                    ForEach(devices) { deviceRow($0) }
+                } header: {
+                    SectionHeader("Devices")
+                } footer: {
+                    onPaper { deletion }.padding(.top, Spacing.xl)
+                }
+                .rowOnPaper()
+            } else {
+                Section {} footer: { onPaper { deletion } }
+            }
+        }
+        .font(AppFont.bodyMedium)
+    }
+
+    /// Content between the list's tiles, on the paper itself: Android's column between its `RowGroup`s. A
+    /// section's header or footer, never a row, whose rounded corners would clip it.
+    private func onPaper(@ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.l, content: content)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .textCase(nil)
+            .listRowInsets(EdgeInsets())
+    }
+
+    private func deviceRow(_ device: SyncModel.DeviceRow) -> some View {
+        HStack(spacing: Spacing.m) {
+            Image(systemName: device.platform == "android" ? "smartphone" : "iphone")
+                .foregroundStyle(Palette.ink)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text(verbatim: device.name ?? fallbackName(device.platform))
+                    .font(AppFont.bodyMedium)
+                    .foregroundStyle(Palette.ink)
+                if let detail = detail(device) {
+                    Text(verbatim: detail)
+                        .font(AppFont.bodySmall)
+                        .foregroundStyle(Palette.inkMuted)
                 }
             }
-            .rowOnPaper()
+            .accessibilityElement(children: .combine)
+            if !device.isThisDevice, device.device.remove != nil {
+                Spacer()
+                Button(model.removing == device.id ? String(app: "Removing…") : String(app: "Remove")) {
+                    Task { await model.removeDevice(device) }
+                }
+                .buttonStyle(.ghost)
+                .disabled(model.busy)
+            }
         }
-        Section { deletion }.rowOnPaper()
     }
 
     /// The account's deletion: under way, its day and Keep my account; otherwise what deleting does, and
     /// Delete sync account behind device unlock, or the way to set up a screen lock when there is none.
     @ViewBuilder private var deletion: some View {
         if let due = model.deletionDueAt {
-            translated(String(app: "Your sync account will be deleted on \(Self.date(Clock.date(ms: due)))."))
-            action("Keep my account", style: .secondary) { await model.keepAccount() }
+            line(String(app: "Your sync account will be deleted on \(Self.date(Clock.date(ms: due)))."))
+            action(String(app: "Keep my account"), .keep, String(app: "Keeping…"), style: .secondary) {
+                await model.keepAccount()
+            }
         } else {
-            body("In seven days the server’s copy of your record and your sync account are deleted. Your record stays on this device, and your purchase can be restored on a new account.")
+            line(String(app: "In seven days the server’s copy of your record and your sync account are deleted. Your record stays on this device, and your purchase can be restored on a new account."))
             if DeviceUnlock.isAvailable() {
-                action("Delete sync account", style: .tertiary) {
+                action(String(app: "Delete sync account"), .delete, String(app: "Deleting…"), style: .tertiary) {
                     if await DeviceUnlock.ask(reason: String(app: "Unlock to confirm it’s you")) {
                         await model.deleteAccount()
                     }
                 }
             } else {
-                body("Set up a screen lock to delete your sync account.")
+                line(String(app: "Set up a screen lock to delete your sync account."))
             }
         }
     }
@@ -352,80 +380,34 @@ struct SyncView: View {
         return formatter.string(from: date)
     }
 
-    /// The current problem under a field or a list section, or a line's space held when there is none
-    /// on the full-screen pages, so the field does not move.
-    @ViewBuilder private func problemLine(centred: Bool) -> some View {
+    /// The current problem under a field, or a line's space held when there is none, so what is under the
+    /// field does not move.
+    @ViewBuilder private var problemLine: some View {
         if let problem = model.problem ?? (model.step == .email ? model.note : nil) {
-            problemBlock(problem, centred: centred)
-        } else if centred {
-            Text(verbatim: " ").font(AppFont.bodySmall).accessibilityHidden(true)
+            SyncProblemView(problem: problem, centred: true)
+        } else {
+            Text(verbatim: " ").font(AppFont.bodyMedium).accessibilityHidden(true)
         }
     }
 
-    /// A problem in vermilion, and its way on when retrying the step's own button is not it: Update
-    /// the app for a newer record format, Send feedback for a purchase that failed.
-    private func problemBlock(_ problem: SyncModel.Problem, centred: Bool) -> some View {
-        VStack(alignment: centred ? .center : .leading, spacing: Spacing.s) {
-            Text(Self.text(problem))
-                .font(AppFont.bodySmall)
-                .foregroundStyle(Palette.vermilion)
-                .multilineTextAlignment(centred ? .center : .leading)
-            switch problem {
-            case .updateNeeded:
-                Button(String(app: "Update the app")) { openURL(Self.listing) }
-                    .buttonStyle(.secondary)
-            case .purchaseFailed:
-                Button(String(app: "Send feedback"), action: sendFeedback)
-                    .buttonStyle(.secondary)
-                if noEmailApp {
-                    Text(String(app: "No email app found. Address copied: \(Feedback.address)"))
-                        .font(AppFont.bodySmall)
-                        .foregroundStyle(Palette.inkMuted)
-                }
-            default:
-                EmptyView()
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: centred ? .center : .leading)
+    private func title(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(AppFont.headlineSmall)
+            .foregroundStyle(Palette.ink)
+            .accessibilityAddTraits(.isHeader)
     }
 
-    /// Opens the draft in a mail app, or with none, copies the address, as Settings does.
-    private func sendFeedback() {
-        guard let url = Feedback.thisDeviceLink() else { return }
-        openURL(url) { opened in
-            if !opened {
-                UIPasteboard.general.string = Feedback.address
-                noEmailApp = true
-            }
-        }
+    private func line(_ text: String) -> some View {
+        Text(verbatim: text).font(AppFont.bodyLarge).foregroundStyle(Palette.ink)
     }
 
-    private func heading(_ key: String.LocalizationValue) -> some View {
-        Text(String(app: key)).font(AppFont.titleLarge)
-    }
-
-    private func body(_ key: String.LocalizationValue) -> some View {
-        Text(String(app: key)).font(AppFont.bodyMedium).foregroundStyle(Palette.inkMuted)
-    }
-
-    /// Text already in the app's language.
-    private func translated(_ text: String) -> some View {
-        Text(verbatim: text).font(AppFont.bodyMedium).foregroundStyle(Palette.inkMuted)
-    }
-
+    /// A step's button: `busyLabel` while its own `doing` runs, and held while any call does.
     private func action(
-        _ key: String.LocalizationValue, style: AppButtonStyle = .primary, enabled: Bool = true,
+        _ label: String, _ doing: SyncModel.Action, _ busyLabel: String, style: AppButtonStyle,
         _ run: @escaping () async -> Void
     ) -> some View {
-        Button(String(app: key)) { Task { await run() } }
+        Button(model.working == doing ? busyLabel : label) { Task { await run() } }
             .buttonStyle(style)
-            .disabled(!enabled || model.busy)
-    }
-
-    /// A primary button whose label is already in the app's language.
-    private func translatedAction(_ label: String, _ run: @escaping () async -> Void) -> some View {
-        Button { Task { await run() } } label: { Text(verbatim: label) }
-            .buttonStyle(.primary)
             .disabled(model.busy)
     }
 

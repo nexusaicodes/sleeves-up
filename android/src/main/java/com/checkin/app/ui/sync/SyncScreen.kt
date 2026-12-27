@@ -146,7 +146,12 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
             }
             if (state.progress.step != SetupStep.DONE) {
                 state.problem?.let { Problem(it) }
-                Button.Tertiary(onClick = viewModel::cancelSetup, text = stringResource(R.string.action_cancel))
+                val cancelling = state.working == Action.CANCEL
+                Button.Tertiary(
+                    onClick = viewModel::cancelSetup,
+                    text = stringResource(if (cancelling) R.string.sync_cancelling else R.string.action_cancel),
+                    enabled = !cancelling,
+                )
             }
         }
     }
@@ -368,7 +373,11 @@ internal fun PurchaseStep(state: SyncViewModel.UiState, onBuy: (android.app.Acti
     if (state.pending) Body(stringResource(R.string.sync_pending))
     Button.Primary(
         onClick = { activity?.let(onBuy) },
-        text = state.price?.let { stringResource(R.string.sync_buy, it) } ?: stringResource(R.string.sync_buy_unpriced),
+        text = when {
+            state.working == Action.BUY -> stringResource(R.string.sync_buying)
+            state.price != null -> stringResource(R.string.sync_buy, state.price)
+            else -> stringResource(R.string.sync_buy_unpriced)
+        },
         enabled = !state.busy && activity != null,
     )
     Button.Secondary(
@@ -439,34 +448,44 @@ private fun OnStep(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
         Spacer(modifier = Modifier.height(Spacing.S))
         RowGroup(label = stringResource(R.string.sync_devices_title)) {
             devices.forEach { device ->
-                row {
-                    InfoRow(
-                        icon = deviceIcon(device.platform),
-                        text = device.name ?: deviceFallbackName(device.platform),
-                        detail = when {
-                            device.isThisDevice -> stringResource(R.string.sync_this_device)
-                            device.lastSeenAt == null -> null
-                            else -> moment(
-                                device.lastSeenAt,
-                                today,
-                                R.string.sync_device_active_today,
-                                R.string.sync_device_active,
-                            )
-                        },
-                    )
-                    if (!device.isThisDevice && device.device.remove != null) {
-                        Button.Ghost(
-                            onClick = { viewModel.removeDevice(device) },
-                            text = stringResource(R.string.sync_remove_device),
-                            enabled = !state.busy,
-                        )
-                    }
-                }
+                row { DeviceInfoRow(device, today, state, onRemove = { viewModel.removeDevice(device) }) }
             }
         }
     }
     Spacer(modifier = Modifier.height(Spacing.S))
     DeletionPart(state, viewModel)
+}
+
+/** One of the account's devices: its name over "This device" or when it was last active, and **Remove** at its end. */
+@Composable
+private fun DeviceInfoRow(
+    device: SyncViewModel.DeviceRow,
+    today: LocalDate,
+    state: SyncViewModel.UiState,
+    onRemove: () -> Unit,
+) {
+    val removable = !device.isThisDevice && device.device.remove != null
+    InfoRow(
+        icon = deviceIcon(device.platform),
+        text = device.name ?: deviceFallbackName(device.platform),
+        detail = when {
+            device.isThisDevice -> stringResource(R.string.sync_this_device)
+            device.lastSeenAt == null -> null
+            else -> moment(device.lastSeenAt, today, R.string.sync_device_active_today, R.string.sync_device_active)
+        },
+        trailing = if (removable) {
+            {
+                val removing = state.removing == device.device.id
+                Button.Ghost(
+                    onClick = onRemove,
+                    text = stringResource(if (removing) R.string.sync_removing else R.string.sync_remove_device),
+                    enabled = !state.busy,
+                )
+            }
+        } else {
+            null
+        },
+    )
 }
 
 /**
@@ -481,9 +500,10 @@ private fun DeletionPart(state: SyncViewModel.UiState, viewModel: SyncViewModel)
     if (due != null) {
         val day = Instant.ofEpochMilli(due).atZone(ZoneId.systemDefault()).toLocalDate()
         Body(stringResource(R.string.sync_deletion_pending, TimeFormat.dateWithYear(day, LocalTimePatterns.current)))
+        val keeping = state.working == Action.KEEP
         Button.Secondary(
             onClick = viewModel::keepAccount,
-            text = stringResource(R.string.sync_deletion_keep),
+            text = stringResource(if (keeping) R.string.sync_keeping else R.string.sync_deletion_keep),
             enabled = !state.busy,
         )
         return
@@ -499,19 +519,17 @@ private fun DeletionPart(state: SyncViewModel.UiState, viewModel: SyncViewModel)
         onEnded = {},
         onError = { problem = it },
     )
-    Text(
-        stringResource(R.string.sync_delete_body),
-        style = SparkTheme.typography.body2,
-        color = SparkTheme.colors.onBackgroundVariant,
-    )
+    Body(stringResource(R.string.sync_delete_body))
     if (deviceUnlockStatus(context) == BiometricManager.BIOMETRIC_SUCCESS) {
         Button.Tertiary(
             onClick = unlock,
-            text = stringResource(R.string.sync_delete_account),
+            text = stringResource(
+                if (state.working == Action.DELETE) R.string.sync_deleting else R.string.sync_delete_account,
+            ),
             enabled = !state.busy,
         )
     } else {
-        Text(stringResource(R.string.sync_delete_no_lock), style = SparkTheme.typography.body2)
+        Body(stringResource(R.string.sync_delete_no_lock))
     }
     problem?.let { Text(it, style = SparkTheme.typography.body2, color = SparkTheme.colors.error) }
 }
@@ -547,24 +565,25 @@ private fun deviceFallbackName(platform: String?): String = stringResource(
 )
 
 /**
- * A row that states something and takes no tap: an optional leading icon, [text] in `body2`, and
- * [detail] under it in `caption` and `onBackgroundVariant`, [MIN_TOUCH_TARGET] tall at least.
+ * A row that states something and takes no tap: an optional leading icon, [text] in `body2`, [detail]
+ * under it in `caption` and `onBackgroundVariant`, and [trailing] centred at its end, which the text
+ * wraps before. [MIN_TOUCH_TARGET] tall at least, padded as an `ActionRow` of its shape is.
  */
 @Composable
-private fun InfoRow(text: String, icon: SparkIcon? = null, detail: String? = null) {
+private fun InfoRow(
+    text: String,
+    icon: SparkIcon? = null,
+    detail: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val verticalPadding = if (icon != null && detail == null) Spacing.M else ROW_VERTICAL_PADDING
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = MIN_TOUCH_TARGET)
             .padding(
-                horizontal = LocalRowInset.current,
-                vertical = if (icon !=
-                    null
-                ) {
-                    Spacing.M
-                } else {
-                    ROW_VERTICAL_PADDING
-                },
+                start = LocalRowInset.current,
+                end = if (trailing != null) Spacing.S else LocalRowInset.current,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -572,7 +591,7 @@ private fun InfoRow(text: String, icon: SparkIcon? = null, detail: String? = nul
             Icon(sparkIcon = icon, contentDescription = null, tint = SparkTheme.colors.onSurface)
             Spacer(modifier = Modifier.width(Spacing.M))
         }
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).padding(vertical = verticalPadding)) {
             Text(text = text, style = SparkTheme.typography.body2)
             if (detail != null) {
                 Text(
@@ -582,6 +601,7 @@ private fun InfoRow(text: String, icon: SparkIcon? = null, detail: String? = nul
                 )
             }
         }
+        trailing?.invoke()
     }
 }
 

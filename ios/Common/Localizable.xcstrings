@@ -3404,6 +3404,61 @@
         }
       }
     },
+    "Buying…" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الشراء…"
+          }
+        }
+      }
+    },
+    "Cancelling…" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الإلغاء…"
+          }
+        }
+      }
+    },
+    "Removing…" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الإزالة…"
+          }
+        }
+      }
+    },
+    "Keeping…" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الإبقاء…"
+          }
+        }
+      }
+    },
+    "Deleting…" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الحذف…"
+          }
+        }
+      }
+    },
     "Syncing…" : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {

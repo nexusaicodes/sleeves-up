@@ -147,6 +147,27 @@ final class SyncScreenTests: XCTestCase {
         XCTAssertEqual(other.model.note, .signedOut)
     }
 
+    func testOnlyTheDeviceBeingRemovedSaysSo() async throws {
+        await device.turnOn()
+        let other = try SyncDevice(server, clock: clock)
+        await other.turnOn()
+        await model.syncNow()
+        let row = try XCTUnwrap(model.devices?.first { !$0.isThisDevice })
+        let (held, answer) = AsyncStream.makeStream(of: Void.self)
+        server.intercept = { _ in
+            for await _ in held {}
+            return nil
+        }
+        let removal = Task { await model.removeDevice(row) }
+        await settle { self.model.removing == row.id }
+        XCTAssertEqual(model.working, .remove)
+        answer.finish()
+        await removal.value
+        XCTAssertNil(model.removing)
+        XCTAssertNil(model.working)
+        XCTAssertEqual(model.devices?.count, 1)
+    }
+
     func testARoundThatFailsIsThePagesProblemUntilOneSyncs() async {
         await device.turnOn()
         server.goDown()

@@ -80,6 +80,8 @@ private fun SignInSteps(state: SyncViewModel.UiState, viewModel: SyncViewModel) 
             icon = AppIcons.Back,
             contentDescription = stringResource(R.string.join_back),
             onClick = viewModel::leaveJoin,
+            // The arrow is drawn 12 inside its target, so its glyph stands on the 20 gutter.
+            modifier = Modifier.padding(start = Spacing.S),
         )
         val page = Modifier.weight(1f)
         when (state.progress.step) {
@@ -125,7 +127,10 @@ private fun DownloadPage(state: SyncViewModel.UiState, onRetry: () -> Unit) {
                     Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
                     Problem(it, centred = true)
                 }
-                if (state.downloadFailures >= FEEDBACK_AFTER) {
+                // A failed purchase brings its own Send feedback.
+                if (state.downloadFailures >= FEEDBACK_AFTER &&
+                    state.problem != SyncViewModel.Problem.PURCHASE_FAILED
+                ) {
                     Spacer(modifier = Modifier.height(Spacing.L))
                     Button.Secondary(
                         onClick = {

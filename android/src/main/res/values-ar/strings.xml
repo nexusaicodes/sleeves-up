@@ -443,6 +443,11 @@
     <string name="sync_signing_in">جارٍ تسجيل الدخول…</string>
     <string name="sync_checking">جارٍ التحقّق…</string>
     <string name="sync_merging">جارٍ الدمج…</string>
+    <string name="sync_buying">جارٍ الشراء…</string>
+    <string name="sync_cancelling">جارٍ الإلغاء…</string>
+    <string name="sync_removing">جارٍ الإزالة…</string>
+    <string name="sync_keeping">جارٍ الإبقاء…</string>
+    <string name="sync_deleting">جارٍ الحذف…</string>
     <string name="sync_syncing">جارٍ المزامنة…</string>
     <string name="sync_resend">أرسل رمزًا جديدًا</string>
     <plurals name="sync_resend_wait">

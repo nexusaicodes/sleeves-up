@@ -601,6 +601,11 @@
     <string name="sync_signing_in">Signing in…</string>
     <string name="sync_checking">Checking…</string>
     <string name="sync_merging">Merging…</string>
+    <string name="sync_buying">Buying…</string>
+    <string name="sync_cancelling">Cancelling…</string>
+    <string name="sync_removing">Removing…</string>
+    <string name="sync_keeping">Keeping…</string>
+    <string name="sync_deleting">Deleting…</string>
     <string name="sync_syncing">Syncing…</string>
     <string name="sync_resend">Send a new code</string>
     <plurals name="sync_resend_wait">

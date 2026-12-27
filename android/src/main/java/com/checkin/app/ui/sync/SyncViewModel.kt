@@ -116,6 +116,8 @@ class SyncViewModel(
         val codeWait: Int = 0,
         val status: Status? = null,
         val devices: List<DeviceRow>? = null,
+        /** The id of the device being removed, whose row alone says so. */
+        val removing: String? = null,
         val syncing: Boolean = false,
         /** The account's pending deletion, shown with Keep my account. */
         val deletionDueAt: Long? = null,
@@ -394,6 +396,7 @@ class SyncViewModel(
     }
 
     fun removeDevice(row: DeviceRow) = launchStep(Action.REMOVE) {
+        _uiState.update { it.copy(removing = row.device.id) }
         when (val result = account.removeDevice(row.device)) {
             is ApiResult.Ok -> refreshStatus()
             else -> fail(result)
@@ -497,7 +500,7 @@ class SyncViewModel(
         try {
             guarded("SyncViewModel.runStep", onFailure = { sayDeviceProblem() }) { block() }
         } finally {
-            _uiState.update { it.copy(working = null) }
+            _uiState.update { it.copy(working = null, removing = null) }
         }
     }
 
