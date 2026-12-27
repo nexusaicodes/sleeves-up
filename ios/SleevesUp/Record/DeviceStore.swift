@@ -17,6 +17,7 @@ final class DeviceStore: @preconcurrency SyncStore {
     private static let accountIdKey = "account_id"
     private static let tokenName = "auth_token"
     private static let pendingEmailKey = "pending_sign_in_email"
+    private static let signedInEmailKey = "signed_in_email"
     private static let leaseKey = "lease_session_id"
     private static let linksKey = "sync_links"
     private static let deletionKey = "deletion_due_at"
@@ -63,6 +64,12 @@ final class DeviceStore: @preconcurrency SyncStore {
         set { file.set(newValue, for: Self.pendingEmailKey) }
     }
 
+    /// The address this device signed in with, for the Sync screen: the server never says it.
+    var signedInEmail: String? {
+        get { file.string(Self.signedInEmailKey) }
+        set { file.set(newValue, for: Self.signedInEmailKey) }
+    }
+
     /// The session this device was last granted the lease for.
     var leaseSessionId: String? {
         get { file.string(Self.leaseKey) }
@@ -94,7 +101,8 @@ final class DeviceStore: @preconcurrency SyncStore {
     func forgetAccount(note: SyncTrouble?) {
         token = nil
         file.remove([
-            Self.accountIdKey, Self.pendingEmailKey, Self.leaseKey, Self.linksKey, Self.deletionKey, Self.lastSyncedKey,
+            Self.accountIdKey, Self.pendingEmailKey, Self.signedInEmailKey, Self.leaseKey, Self.linksKey, Self.deletionKey,
+            Self.lastSyncedKey,
         ])
         lastSyncProblem = note
     }
