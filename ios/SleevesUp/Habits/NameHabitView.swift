@@ -131,6 +131,7 @@ struct NameHabitView: View {
             case .missing: failure = HabitText.saveFailed
             }
         } catch {
+            Diagnostics.record("HabitStore.name", error)
             failure = HabitText.saveFailed
         }
     }

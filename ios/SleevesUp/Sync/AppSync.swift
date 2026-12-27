@@ -22,7 +22,7 @@ final class AppSync {
 
     @MainActor
     private final class Hook {
-        var run: () -> Void = { _ = try? BackgroundRefresh.refresh() }
+        var run: () -> Void = { recorded("BackgroundRefresh.refresh") { try BackgroundRefresh.refresh() } }
     }
 
     private let applied: Hook
@@ -76,7 +76,7 @@ final class AppSync {
     /// The process's one sync; nil when the build names no server or the record cannot be opened.
     static func sharedOnDisk() -> AppSync? {
         if let shared { return shared }
-        guard let baseURL, let stores = try? RecordStores.sharedOnDisk() else { return nil }
+        guard let baseURL, let stores = recorded("AppSync.open", { try RecordStores.sharedOnDisk() }) else { return nil }
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
         let sync = AppSync(
             transport: HTTPSyncTransport(build: build, language: { AppLocale.current.identifier(.bcp47) }),

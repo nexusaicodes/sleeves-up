@@ -140,7 +140,7 @@ final class SyncModel {
         self.settler = settler
         self.habitOwedName = habitOwedName
         self.tick = tick
-        try? readJoining()
+        recorded("SyncModel.readJoining") { try readJoining() }
         settler.onSettled = { [weak self] in Task { await self?.purchaseSettled() } }
     }
 
@@ -453,6 +453,7 @@ final class SyncModel {
                 try await advance()
             }
         } catch {
+            Diagnostics.record("SyncModel.refreshStatus", error)
             problem = .device
         }
     }
@@ -535,7 +536,10 @@ final class SyncModel {
             try await task.value
         } catch is CancellationError {
         } catch {
-            if !task.isCancelled { problem = .device }
+            if !task.isCancelled {
+                Diagnostics.record("SyncModel.run", error)
+                problem = .device
+            }
         }
         // An interrupted step's place has been taken; it leaves the state to what took it.
         if current == task {
@@ -555,6 +559,7 @@ final class SyncModel {
         do {
             try await work()
         } catch {
+            Diagnostics.record("SyncModel.interrupt", error)
             problem = .device
         }
         working = nil

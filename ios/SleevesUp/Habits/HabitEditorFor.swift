@@ -34,12 +34,14 @@ struct HabitEditorFor: View {
                 reminderMinute: habits.freeMinute(),
                 problemFor: { HabitRules.shared.nameProblem(name: $0, activeHabits: habits.active, forId: nil) },
                 minuteProblem: { ReminderText.taken(minute: $0, habits: habits, excluding: nil) },
-                onSave: { try? habits.create(name: $0, minute: $1, snoozeMinutes: $2) },
+                onSave: { name, minute, snooze in
+                    recorded("HabitStore.create") { try habits.create(name: name, minute: minute, snoozeMinutes: snooze) }
+                },
                 onSaved: { created, on in
                     settings.setRemindersOn(on, for: created.id)
                     // Shown at once; nothing holds the selection, since the switcher opens on no session.
                     if selectsNew {
-                        do { _ = try habits.select(created.id) } catch { notice = HabitText.saveFailed }
+                        if recorded("HabitStore.select", { try habits.select(created.id) }) == nil { notice = HabitText.saveFailed }
                     }
                 }
             )
@@ -54,7 +56,11 @@ struct HabitEditorFor: View {
                     HabitRules.shared.nameProblem(name: $0, activeHabits: habits.active, forId: habit.id)
                 },
                 minuteProblem: { ReminderText.taken(minute: $0, habits: habits, excluding: habit.id) },
-                onSave: { try? habits.edit(habit.id, name: $0, minute: $1, snoozeMinutes: $2) },
+                onSave: { name, minute, snooze in
+                    recorded("HabitStore.edit") {
+                        try habits.edit(habit.id, name: name, minute: minute, snoozeMinutes: snooze)
+                    }
+                },
                 onSaved: { _, on in settings.setRemindersOn(on, for: habit.id) },
                 archive: HabitEditorView.Archive(
                     refusal: { archiveRefusal(habit) },
@@ -79,6 +85,7 @@ struct HabitEditorFor: View {
             let result = try habits.archive(habit.id)
             notice = HabitText.archiveRefused(result, habit) ?? HabitText.archived(habit)
         } catch {
+            Diagnostics.record("HabitStore.archive", error)
             notice = HabitText.saveFailed
         }
     }

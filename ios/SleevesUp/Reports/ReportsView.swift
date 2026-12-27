@@ -121,13 +121,14 @@ struct ReportsView: View {
                 notice = String(app: "No completed days to export yet")
             }
         } catch {
+            Diagnostics.record("ReportsView.export", error)
             notice = String(app: "Export failed: \(error.localizedDescription)")
         }
     }
 
     /// A failed read is shown from the store's `readFailed`.
     private func act(_ read: () throws -> Void) {
-        try? read()
+        recorded("ReportsView.act", read)
     }
 }
 

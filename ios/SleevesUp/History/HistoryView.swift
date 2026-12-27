@@ -122,7 +122,7 @@ struct HistoryView: View {
 
     /// A failed read is shown from the store's `readFailed`.
     private func act(_ read: () throws -> Void) {
-        try? read()
+        recorded("HistoryView.act", read)
     }
 }
 

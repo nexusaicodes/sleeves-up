@@ -142,11 +142,12 @@ final class SessionStore {
             let opened = SessionRow(row)
             changes.add(.of(session: opened))
             // Only the reminder's wording: a name that cannot be read refuses no check-in.
-            return (.opened, opened, (try? Habits.byId(db, habitId))?.name)
+            return (.opened, opened, recorded("SessionStore.habitName") { try Habits.byId(db, habitId)?.name } ?? nil)
         }
         do {
             try reload()
         } catch {
+            Diagnostics.record("SessionStore.checkIn", error)
             if let opened { follow(open: opened, name: name) }
         }
         return outcome
@@ -168,6 +169,7 @@ final class SessionStore {
         do {
             try reload()
         } catch {
+            Diagnostics.record("SessionStore.checkOut", error)
             if closed != nil { follow(open: nil, name: nil) }
         }
         return closed

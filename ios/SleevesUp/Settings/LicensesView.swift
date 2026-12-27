@@ -101,7 +101,7 @@ private struct LicenseTextView: View {
 
     static func text(_ license: OpenSourceLibrary.License) -> String {
         Bundle.main.url(forResource: license.resource, withExtension: "txt")
-            .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+            .flatMap { url in recorded("LicensesView.text") { try String(contentsOf: url, encoding: .utf8) } } ?? ""
     }
 }
 

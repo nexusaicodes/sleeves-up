@@ -57,10 +57,11 @@ final class SyncAccount {
     /// The account's read at each launch while sync is on: it refreshes the kept links and the deletion
     /// date, and lifts a pause. One that got no answer is asked again the next time.
     func readAtLaunch() async {
-        guard !readThisLaunch, store.token != nil, (try? local.isOn()) == true else { return }
+        guard !readThisLaunch, store.token != nil, recorded("SyncAccount.isOn", { try local.isOn() }) == true else { return }
         switch await refresh() {
         case .ok: readThisLaunch = true
-        case let .refused(problem) where problem.code == .signedOut: try? runner.forgetAccount(signedOut: true)
+        case let .refused(problem) where problem.code == .signedOut:
+            recorded("SyncAccount.forgetAccount") { try runner.forgetAccount(signedOut: true) }
         case .refused, .unreachable: break
         }
     }
@@ -122,6 +123,7 @@ final class SyncAccount {
                     )
                 ))
             } catch {
+                Diagnostics.record("SyncAccount.prepareJoin", error)
                 return .failure(SyncRunner.FetchFailure(outcome: .failed))
             }
         }

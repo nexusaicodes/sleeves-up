@@ -39,7 +39,7 @@ final class SyncSessions: SessionSync {
     }
 
     func beforeCheckIn(newId id: String) async -> String? {
-        guard (try? local.isOn()) == true, store.token != nil else { return id }
+        guard recorded("SyncSessions.isOn", { try local.isOn() }) == true, store.token != nil else { return id }
         let session = Shared.SessionRow(
             id: id, habitId: "", startedAt: Clock.nowMs(now()), endedAt: nil, timeZone: zone().identifier
         )
@@ -55,12 +55,14 @@ final class SyncSessions: SessionSync {
                 return id
             case let .refused(problem):
                 if problem.code == .signedOut {
-                    try? runner.forgetAccount(signedOut: true)
+                    recorded("SyncSessions.forgetAccount") { try runner.forgetAccount(signedOut: true) }
                     return id
                 }
                 let decision = LeaseRules.shared.onRefusal(
                     problem: problem,
-                    heldSessionClosedHere: { [local] held in KotlinBoolean(bool: (try? local.isClosedHere(held)) ?? false) },
+                    heldSessionClosedHere: { [local] held in
+                        KotlinBoolean(bool: recorded("SyncSessions.isClosedHere") { try local.isClosedHere(held) } ?? false)
+                    },
                     afterTakeover: ifMatch != nil
                 )
                 switch decision {
@@ -89,7 +91,8 @@ final class SyncSessions: SessionSync {
     /// A session checked in here, or before sync was set up (no device stamped), closes at once. One
     /// begun on another device closes only once the server has the close, so the two cannot disagree.
     func beforeCheckOut(_ session: SessionRow, closedBy: ClosedBy) async -> CheckOutPermit {
-        guard (try? local.isOn()) == true, let startedOn = session.startDeviceId, startedOn != store.deviceId
+        guard recorded("SyncSessions.isOn", { try local.isOn() }) == true,
+              let startedOn = session.startDeviceId, startedOn != store.deviceId
         else { return .now }
         let atMs = max(Clock.nowMs(now()), session.startedAt)
         let close = ChangeSet.of(session: session.closed(by: closedBy, at: atMs, deviceId: store.deviceId))
@@ -97,7 +100,7 @@ final class SyncSessions: SessionSync {
         // Sent again under the same entry id, a push whose answer was lost returns the stored seq.
         for _ in 0..<Self.pushAttempts {
             let sent = await bounded { () -> APIResult<Int64>? in
-                try? await self.runner.pushNow(entryId: entryId, close)
+                await recorded("SyncSessions.pushNow") { try await self.runner.pushNow(entryId: entryId, close) }
             }
             // This device's own failure answers as sync being off would.
             if case .some(.none) = sent { return .now }
@@ -105,7 +108,7 @@ final class SyncSessions: SessionSync {
             case .ok: return .at(atMs)
             case let .refused(problem):
                 guard problem.code == .signedOut else { return refuseCheckOut() }
-                try? runner.forgetAccount(signedOut: true)
+                recorded("SyncSessions.forgetAccount") { try runner.forgetAccount(signedOut: true) }
                 return .now
             case nil, .unreachable: continue
             }

@@ -66,7 +66,7 @@ final class ReminderPlan {
         if let shared { return shared }
         var file = try RecordLocation.appSupport().appendingPathComponent(fileName)
         let plan = try ReminderPlan(DatabaseQueue(path: file.path))
-        file.excludeFromBackup()
+        recorded("ReminderPlan.excludeFromBackup") { try file.excludeFromBackup() }
         shared = plan
         return plan
     }

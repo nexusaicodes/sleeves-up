@@ -5,6 +5,11 @@ import WidgetKit
 /// iOS 18, the Control Center control.
 @main
 struct SleevesUpWidgets: WidgetBundle {
+
+    init() {
+        Diagnostics.install(WidgetFailures.keep)
+    }
+
     var body: some Widget {
         CheckInWidget()
         SessionLiveActivity()

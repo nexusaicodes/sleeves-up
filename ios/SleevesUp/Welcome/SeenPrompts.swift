@@ -21,7 +21,7 @@ final class SeenPrompts {
     private(set) var notificationsAsked: Bool
     private(set) var widgetPageSeen: Bool
 
-    init(file: InstallFile = (try? .named(SeenPrompts.name)) ?? .inMemory()) {
+    init(file: InstallFile = recorded("SeenPrompts.open") { try .named(SeenPrompts.name) } ?? .inMemory()) {
         self.file = file
         welcomeSeen = file.bool(Self.welcomeSeenKey)
         notificationsAsked = file.bool(Self.notificationsAskedKey)

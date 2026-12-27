@@ -271,6 +271,8 @@ The tour seen, the camera disclosure seen, notifications asked, the widget page 
 
 Android's timer notification and session reminders keep their own cache, `checkin_timer_prefs`, which never travels either.
 
+**Failures the app carried on from** are in a file of their own, never backed up: Android's `failures.log` in `noBackupFilesDir` (`Diagnostics`), iOS's `failures.plist` (`FailureStore`), and beside the record `widget-failures.log`, which only iOS's widget extension writes (`WidgetFailures`), so no file has two writing processes. Each is the shared `FailureLog`'s text: the last 200 different failures (the widget's 50 lines), each when it last happened, how many times, the place in the code, the error's type and its code. It never holds an error's message, so nothing of the user's. The feedback email shows the newest 20 and is the only reader.
+
 `device_id` and `auth_token` must never be copied: two installs holding one device id would look like one device to every other device's merge.
 
 **A reinstall is a new device, on iOS too.** `device_id` goes with the app's files, so a reinstall mints a new one on both platforms. The token needs one step more on iOS: Keychain items outlive the app's deletion, so a reinstalled iPhone could find its previous install's `auth_token` and come back signed in on an empty record. So at launch, a `device` store without `device_id` is a fresh install: the app removes any Keychain token before anything reads it, then mints the id. An erase-and-restore onto the same iPhone takes the same path, since this store is excluded from backup. Android needs no such step: the token's Keystore key is deleted with the app, so leftover sealed bytes could never be opened.

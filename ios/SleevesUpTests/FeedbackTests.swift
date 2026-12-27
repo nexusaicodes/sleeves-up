@@ -5,7 +5,7 @@ import XCTest
 final class FeedbackTests: XCTestCase {
 
     func testTheDraftNamesTheBuildAndDeviceBelowTheCursor() {
-        let draft = Feedback.draft(version: "0.1", build: "1", model: "iPhone15,4", system: "27.2.1")
+        let draft = Feedback.draft(version: "0.1", build: "1", model: "iPhone15,4", system: "27.2.1", problems: [])
         XCTAssertEqual(draft.subject, "Sleeves Up feedback (0.1)")
         XCTAssertTrue(draft.body.hasPrefix("\n\n---\n"))
         XCTAssertTrue(draft.body.contains("App: Sleeves Up 0.1 (1)\n"))
@@ -13,8 +13,16 @@ final class FeedbackTests: XCTestCase {
         XCTAssertTrue(draft.body.contains("iOS: 27.2.1\n"))
     }
 
+    func testRecentProblemsCloseTheFooterAndNoneLeaveNoHeading() {
+        let problems = ["2025-12-21T09:41:00Z B.write CocoaError 640", "2025-12-21T09:40:00Z A.read NSError 1 x2"]
+        let with = Feedback.draft(version: "0.1", build: "1", model: "iPhone15,4", system: "27.2.1", problems: problems)
+        XCTAssertTrue(with.body.hasSuffix("iOS: 27.2.1\nRecent problems:\n\(problems[0])\n\(problems[1])\n"))
+        let without = Feedback.draft(version: "0.1", build: "1", model: "iPhone15,4", system: "27.2.1", problems: [])
+        XCTAssertTrue(without.body.hasSuffix("iOS: 27.2.1\n"))
+    }
+
     func testTheLinkCarriesTheDraftToTheAddress() throws {
-        let draft = Feedback.draft(version: "0.1", build: "1", model: "iPhone15,4", system: "27.2.1")
+        let draft = Feedback.draft(version: "0.1", build: "1", model: "iPhone15,4", system: "27.2.1", problems: [])
         let url = try XCTUnwrap(Feedback.link(draft))
         let components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
         XCTAssertEqual(components.scheme, "mailto")

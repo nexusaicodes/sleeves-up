@@ -36,7 +36,8 @@ the email address and the purchase; the widget's collects nothing.
   entry while sync is on. Beside the record are Android's three key-value stores: `SettingsStore`
   (the habit shown, the habits whose reminders are off), `SeenPrompts` and `DeviceStore` (this
   install's id, the account, sync's bookkeeping, the token in the Keychain), the last two in files
-  kept off backup (`InstallFile`).
+  kept off backup (`InstallFile`). A failure the app carries on from goes to `FailureStore` in another
+  (`Diagnostics`, in `Common/`), which the feedback email reads.
   `HistoryStore` reads a month through `DailyAggregates` (Android's daily aggregate query, as the
   shared `DailyAggregate`) and draws each day in the shared `CalendarMonth`'s states. `ReportsStore`
   resolves the scope to one window (`ReportScope.resolve`) and takes every figure from the shared
@@ -87,7 +88,8 @@ the email address and the purchase; the widget's collects nothing.
   forgotten session and replanning (the identifier is in `SleevesUpInfo.plist`, merged into the
   generated Info.plist). An answer to a reminder runs the same steps (`refresh(responding:)`).
   iOS Settings' link to the app's notification settings opens the Habits screen.
-- **`Common/`**: compiled into the app and the widget extension: `RecordLocation`,
+- **`Common/`**: compiled into the app and the widget extension: `RecordLocation`, `Diagnostics` (`recorded(…)` in
+  place of `try?` wherever a failure would otherwise leave no trace) and `WidgetFailures`,
   `SessionActivityAttributes`, `WidgetFace`, `OpenDoorIntent`, `Palette` (mudda's colours, Android's `Color.kt`
   values, following the system appearance; the `night*` colours over the camera preview are read
   from each role's dark half) and `Brand.xcassets` (the template `Mark` image).
@@ -269,7 +271,7 @@ selection locked to a running habit, archive refusals and where an archive moves
 restore held to the name rule, a day shading at check-out and per habit, the month stepper and
 week start, Reports' window ending at yesterday until today is checked out of, per habit, and its
 Month / All time steps, the exported file's name and bytes, the session reminders' instants,
-sound and clearing, the Live Activity's start, rename, end and once-per-session-per-install rule, the widget's faces, the first-run prompts, the feedback draft and the bundled licence texts, the celebration's day figures and settle, and the habit reminders' ladder (first rings, re-rings every snooze length, the Hold, Snooze,
+sound and clearing, the Live Activity's start, rename, end and once-per-session-per-install rule, the widget's faces, the first-run prompts, the feedback draft and the bundled licence texts, what is kept of a failure, the celebration's day figures and settle, and the habit reminders' ladder (first rings, re-rings every snooze length, the Hold, Snooze,
 Skip today, the budget across five habits, the plan's cut, Notification Center cleanup and the
 same-minute reconcile), against a fake notification center, the background refresh's cut-aware request and the routing of every reminder answer. `RecordDatabaseTests` reopens
 a record: nothing is lost, one habit is seeded once and another install's sync position goes. `NudgeCatalogTests` reads Android's `NudgeCatalog.kt` and

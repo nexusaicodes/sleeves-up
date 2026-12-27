@@ -62,6 +62,7 @@ struct ArchivedHabitsView: View {
             case .missing, .timeTaken: notice = HabitText.saveFailed
             }
         } catch {
+            Diagnostics.record("HabitStore.restore", error)
             notice = HabitText.saveFailed
         }
     }

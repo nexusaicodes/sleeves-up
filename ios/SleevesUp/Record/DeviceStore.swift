@@ -130,7 +130,10 @@ final class KeychainSecrets: SyncSecrets {
         var item = query(name)
         item[kSecValueData as String] = value
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(item as CFDictionary, nil)
+        let status = SecItemAdd(item as CFDictionary, nil)
+        if status != errSecSuccess {
+            Diagnostics.record("KeychainSecrets.set", NSError(domain: NSOSStatusErrorDomain, code: Int(status)))
+        }
     }
 
     func remove(_ name: String) {

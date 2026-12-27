@@ -86,7 +86,9 @@ struct ActivityKitHost: LiveActivityHost {
         let content = ActivityContent(
             state: SessionActivityAttributes.ContentState(habitName: habitName), staleDate: attributes.endsAt
         )
-        return (try? Activity.request(attributes: attributes, content: content, pushType: nil)) != nil
+        return recorded("SessionActivity.start") {
+            try Activity.request(attributes: attributes, content: content, pushType: nil)
+        } != nil
     }
 
     func rename(sessionId: String, to habitName: String?) {

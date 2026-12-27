@@ -34,7 +34,7 @@ final class StorePurchases: SyncPurchases {
     deinit { updates?.cancel() }
 
     private func product() async -> Product? {
-        try? await Product.products(for: [SyncProduct.id]).first
+        await recorded("StorePurchases.product") { try await Product.products(for: [SyncProduct.id]).first } ?? nil
     }
 
     func price() async -> String? {
@@ -57,6 +57,7 @@ final class StorePurchases: SyncPurchases {
                 return .failed
             }
         } catch {
+            Diagnostics.record("StorePurchases.buy", error)
             return .failed
         }
     }

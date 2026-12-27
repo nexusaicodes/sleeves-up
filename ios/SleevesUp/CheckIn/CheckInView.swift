@@ -403,6 +403,7 @@ struct CheckInView: View {
                 failure = nil
                 gateFor = source == .nudge ? .checkInFromReminder : .checkInFromWidget
             } catch {
+                Diagnostics.record("CheckInView.route", error)
                 failure = HabitText.saveFailed
             }
         }
@@ -448,6 +449,7 @@ struct CheckInView: View {
             }
             failure = nil
         } catch {
+            Diagnostics.record("CheckInView.write", error)
             failure = HabitText.saveFailed
         }
     }

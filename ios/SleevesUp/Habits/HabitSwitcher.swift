@@ -101,6 +101,7 @@ private struct HabitSwitcher: ViewModifier {
         do {
             if try !habits.select(habit.id) { notice = HabitText.switchLocked(habits.running) }
         } catch {
+            Diagnostics.record("HabitStore.select", error)
             notice = HabitText.saveFailed
         }
         choosing = false

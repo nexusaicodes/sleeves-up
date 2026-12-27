@@ -140,6 +140,7 @@ final class SyncRunner {
         } catch let stop as Stop {
             outcome = stop.outcome
         } catch {
+            Diagnostics.record("SyncRunner.round", error)
             outcome = .failed
         }
         running = false

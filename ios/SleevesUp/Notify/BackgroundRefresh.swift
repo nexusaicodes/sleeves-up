@@ -26,7 +26,7 @@ enum BackgroundRefresh {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
             let succeeded = MainActor.assumeIsolated { () -> Bool in
                 // The refresh stores the new plan's cut first, so the request below asks for it.
-                let succeeded = (try? refresh()) != nil
+                let succeeded = (recorded("BackgroundRefresh.refresh") { try refresh() } ?? nil) != nil
                 schedule()
                 return succeeded
             }
@@ -49,16 +49,17 @@ enum BackgroundRefresh {
     static func schedule() {
         let request = BGAppRefreshTaskRequest(identifier: identifier)
         request.earliestBeginDate = earliestBegin(
-            nowMs: Clock.nowMs(Date()), cutMs: (try? ReminderPlan.sharedOnDisk().cutMs()) ?? nil
+            nowMs: Clock.nowMs(Date()),
+            cutMs: recorded("ReminderPlan.cutMs") { try ReminderPlan.sharedOnDisk().cutMs() } ?? nil
         )
-        try? BGTaskScheduler.shared.submit(request)
+        recorded("BackgroundRefresh.schedule") { try BGTaskScheduler.shared.submit(request) }
     }
 
     /// Closes a forgotten session, re-syncs the open session's reminders and Live Activity, records
     /// `responding` (a reminder's answer and the ring it is to) if given, replans the
     /// habits' reminders and redraws the widget. The one sequence a background refresh and a
     /// reminder's background action both run. Every step runs even when one before it fails, and the
-    /// first failure is rethrown. Returns the new plan's cut.
+    /// first failure is rethrown, a second recorded. Returns the new plan's cut.
     @MainActor
     @discardableResult
     static func refresh(responding: (kind: NudgeEventKind, habitId: String, ringDay: String, step: Int)? = nil) throws -> Int64? {
@@ -80,7 +81,7 @@ enum BackgroundRefresh {
                 cut = try reminders.replan()
             }
         } catch {
-            firstError = firstError ?? error
+            if firstError == nil { firstError = error } else { Diagnostics.record("BackgroundRefresh.replan", error) }
         }
         // A forgotten session closed here changes the widget's face.
         WidgetRedraw.ask()
