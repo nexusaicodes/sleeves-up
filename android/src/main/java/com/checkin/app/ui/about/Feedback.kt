@@ -29,7 +29,7 @@ data class DeviceBuild(val manufacturer: String, val model: String, val androidR
  * The app makes no network calls of its own (see [ExternalLinks]), so feedback leaves through the
  * user's own mail app and nothing is transmitted until they press send. The diagnostics sit in the
  * body as plain text rather than an attachment or a hidden header for the same reason: the user
- * reads exactly what they are about to send, and the footer invites them to delete it.
+ * reads exactly what they are about to send.
  */
 object Feedback {
 
@@ -43,7 +43,6 @@ object Feedback {
         body = buildString {
             append("\n\n")
             append("---\n")
-            append("These lines help me reproduce problems. Delete them if you'd rather not share.\n")
             append("App: Sleeves Up ${app.versionName} (${app.versionCode})\n")
             append("Device: ${deviceName(device.manufacturer, device.model)}\n")
             append("Android: ${device.androidRelease} (API ${device.sdkInt})\n")

@@ -19,7 +19,6 @@ enum Feedback {
             subject: "Sleeves Up feedback (\(version))",
             // Leading blank lines put the cursor above the footer.
             body: "\n\n---\n"
-                + "These lines help me reproduce problems. Delete them if you'd rather not share.\n"
                 + "App: Sleeves Up \(version) (\(build))\n"
                 + "Device: \(model)\n"
                 + "iOS: \(system)\n"

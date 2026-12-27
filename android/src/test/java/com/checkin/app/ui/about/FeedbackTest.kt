@@ -47,8 +47,8 @@ class FeedbackTest {
     }
 
     @Test
-    fun `footer tells the user the diagnostics are optional`() {
-        assertTrue(draft().body.contains("Delete them if you'd rather not share"))
+    fun `the details follow the divider directly`() {
+        assertTrue(draft().body.startsWith("\n\n---\nApp: "))
     }
 
     @Test
