@@ -11,6 +11,7 @@ import com.checkin.app.testing.SyncDevice
 import com.checkin.app.testing.SyncDevice.Companion.DAY
 import com.checkin.app.testing.SyncDevice.Companion.NOON
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runCurrent
@@ -22,6 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SyncViewModelTest {
     @get:Rule val main = MainDispatcherRule()
 
