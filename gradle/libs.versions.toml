@@ -84,6 +84,7 @@ spark-icons = { module = "com.adevinta.spark:spark-icons" }
 
 app-update = { module = "com.google.android.play:app-update", version.ref = "app-update" }
 billing = { module = "com.android.billingclient:billing", version.ref = "billing" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }

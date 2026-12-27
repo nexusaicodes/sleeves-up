@@ -326,6 +326,20 @@ Swift sees the shared code through the `Shared` framework. A Kotlin `object` is 
 `.shared` (`PresenceCheckRules.shared`), a top-level function through its file's `…Kt` class
 (`ReportScopeKt.resolve`), and kotlinx-datetime types carry a prefix (`Kotlinx_datetimeLocalDate`).
 
+How a `suspend` function behaves across that line:
+
+- **An exception that leaves a Kotlin function not marked `@Throws` ends the app.** Every `suspend`
+  function Swift can reach is `@Throws(Exception::class)`, and Swift calls it with `try await`. The
+  Kotlin exception is under `KotlinException` in the `NSError`'s user info.
+- **Cancelling a Swift task does not cancel the Kotlin call it waits on.** The call runs to its end, so
+  a wait is bounded in Kotlin (`withTimeoutOrNull`), and a call the user can abandon is cancelled from
+  the Kotlin side.
+- **A Swift class can implement a Kotlin interface**, `suspend` functions as `async throws`. A
+  `@MainActor` class conforms with `@preconcurrency`, which stops the app when Kotlin calls it off the
+  main thread, so the Kotlin that calls one runs on `Dispatchers.Main`.
+- **A Swift error thrown to Kotlin stays itself** when it comes back out through `@Throws`, as when a
+  GRDB `DatabaseError` crosses a round. A Kotlin `Throwable` handed to Swift as a value is not unwrapped.
+
 The bundle ID is `com.nexusai.sleevesup`, the product's name rather than Android's `applicationId`
 (`com.nexusai.checkin.app`, which predates the rebrand), and becomes permanent at the first upload
 to Apple. The minimum iOS version is 17.0 (Live Activities need 16.1, interactive widgets 17) and

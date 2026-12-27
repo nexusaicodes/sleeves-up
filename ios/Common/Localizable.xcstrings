@@ -186,6 +186,16 @@
         }
       }
     },
+    "Atomic values, which kotlinx.coroutines depends on." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قيم ذرّية تعتمد عليها kotlinx.coroutines."
+          }
+        }
+      }
+    },
     "Dismiss" : {
       "localizations" : {
         "ar" : {
@@ -214,6 +224,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "التحقّق من الحضور يُبقيك صادقًا"
+          }
+        }
+      }
+    },
+    "What the shared sync code waits with." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما تنتظر به شيفرة المزامنة المشتركة."
           }
         }
       }

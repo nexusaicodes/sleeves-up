@@ -35,11 +35,14 @@ kotlin {
         commonMain.dependencies {
             // api, not implementation: ReportScope and MonthSteps take and return its types.
             api(libs.kotlinx.datetime)
+            // api, not implementation: sync's classes take a CoroutineScope and expose StateFlows.
+            api(libs.kotlinx.coroutines.core)
             // The encodings of the record (RecordCodec) and of sync's resources, read and written only here.
             implementation(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }
