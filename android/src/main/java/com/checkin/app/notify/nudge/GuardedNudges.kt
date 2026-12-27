@@ -16,13 +16,11 @@ import kotlinx.coroutines.launch
  * respond. Each **never throws except to cancel** — callers launch on the application scope, which
  * has no handler.
  *
- * [runOnce], [rearm], [recordResponse] and [retireNow] are `NudgeDispatcher`'s, deferred because
- * building it over both databases can throw. A pass or re-arm that fails runs [armFallback] instead,
- * so the checkpoint alarm's chain never ends. A response that fails arms nothing: the alarm in place
- * was armed from a good read, and an answer that was not recorded changed nothing it was derived
- * from, so the fallback, which knows less, would only replace it. Each is named apart from the
- * member that calls it: a member call resolves before a function-typed property's `invoke`, so a
- * parameter sharing the member's name would make the member call itself.
+ * [work] is `NudgeDispatcher`, deferred because building it over the database can throw. A pass or
+ * re-arm that fails runs [armFallback] instead, so the checkpoint alarm's chain never ends. A
+ * response that fails arms nothing: the alarm in place was armed from a good read, and an answer
+ * that was not recorded changed nothing it was derived from, so the fallback, which knows less,
+ * would only replace it.
  *
  * A pass first runs [catchUp], which the container makes a bounded sync when sync is on, so a
  * check-in made on another device is here before the pass decides whether to ring. The nudge layer
@@ -36,34 +34,32 @@ import kotlinx.coroutines.launch
  */
 @Suppress("LongParameterList") // One seam per parameter; GuardedNudgesTest fakes each on its own.
 class GuardedNudges(
-    private val runOnce: suspend () -> Unit,
-    private val rearm: suspend () -> Unit,
-    private val recordResponse: suspend (habitId: String, kind: NudgeEventKind, day: String?, step: Int?) -> Unit,
-    private val retireNow: (habitId: String) -> Unit,
+    private val work: () -> NudgeWork,
     private val alarms: NudgeAlarms,
     private val earliestMinute: () -> Int,
     private val timeSource: TimeSource,
     private val scope: CoroutineScope,
     private val firstRunPending: () -> Boolean,
-    private val catchUp: suspend () -> Unit = {},
-) : NudgeResponses {
+    private val catchUp: NudgeCatchUp = NudgeCatchUp {},
+) : NudgeResponses,
+    NudgeRearm {
 
     /** One dispatcher pass, for the checkpoint receiver and the hourly worker. */
     suspend fun runPass() = attempt("GuardedNudges.runPass") {
         // A pass that could not catch up rings from what is here.
-        guarded("GuardedNudges.catchUp") { catchUp() }
-        runOnce()
+        guarded("GuardedNudges.catchUp") { catchUp.catchUp() }
+        work().runOnce()
     }
 
     /** Re-arms the checkpoint alarm from the current habits, times, rings and responses. */
-    suspend fun rearmNow() = attempt("GuardedNudges.rearmNow", call = rearm)
+    suspend fun rearmNow() = attempt("GuardedNudges.rearmNow") { work().rearm() }
 
     /**
      * Records [response] to [habitUuid]'s reminder for the ring of [day] (`yyyy-MM-dd`, or null for a
      * tap), then clears it and re-arms; see `NudgeDispatcher.respond`.
      */
     suspend fun respond(habitId: String, kind: NudgeEventKind, day: String?, step: Int?) =
-        attempt("GuardedNudges.respond", fallBack = false) { recordResponse(habitId, kind, day, step) }
+        attempt("GuardedNudges.respond", fallBack = false) { work().respond(habitId, kind, day, step) }
 
     /**
      * Retires [habit]'s reminder at once, on the caller's thread, so it is gone before the gate the
@@ -71,7 +67,7 @@ class GuardedNudges(
      * needs no permission, so the retire is not gated on [firstRunPending]; the record is.
      */
     override fun tapped(habit: Habit) {
-        guarded("GuardedNudges.tapped") { retireNow(habit.id) }
+        guarded("GuardedNudges.tapped") { work().retire(habit.id) }
         scope.launch { respond(habit.id, NudgeEventKind.TAPPED, null, null) }
     }
 
@@ -79,7 +75,7 @@ class GuardedNudges(
      * Launches [rearmNow]; what every reminder chooser hands to `chooseReminder`, and every session
      * writer calls.
      */
-    fun launchRearm() {
+    override fun launchRearm() {
         scope.launch { rearmNow() }
     }
 

@@ -70,7 +70,7 @@ class CheckInViewModelTest {
             serviceController = service,
             lifecycle = reminder,
             postedNudges = nudges,
-            rearmHabitReminders = onRearm,
+            habitReminders = { onRearm() },
             scope = CoroutineScope(Dispatchers.Main),
             checkOuts = CheckOutCelebrator(repo, habits, checkOutSignal, time),
             sync = FakeSessionSync(),

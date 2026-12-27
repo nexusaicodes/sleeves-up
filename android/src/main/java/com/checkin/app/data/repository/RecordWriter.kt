@@ -12,6 +12,11 @@ interface Transactions {
     suspend fun <T> run(block: suspend () -> T): T
 }
 
+/** Told that a write left an outbox entry waiting for sync, after its transaction committed. */
+fun interface OutboxListener {
+    fun onQueued()
+}
+
 /**
  * Every local write of the record (docs/app-data.md §7): **one transaction**, and while sync
  * is on (a `sync_position` row exists), **one outbox entry** holding every row the write made, in
@@ -19,14 +24,14 @@ interface Transactions {
  * through [Transactions] alone: they write no entry.
  *
  * A local write is small; one past an entry's 160 KiB (never met by a single check-in or habit
- * edit) is split by [OutboxSplit] rather than refused. [onQueued] tells sync an entry waits, after
- * the transaction commits.
+ * edit) is split by [OutboxSplit] rather than refused. [listener] is told of an entry only once
+ * its transaction has committed.
  */
 class RecordWriter(
     private val transactions: Transactions,
     private val outbox: OutboxDao,
     private val newId: () -> String,
-    private val onQueued: () -> Unit = {},
+    private val listener: OutboxListener = OutboxListener {},
 ) {
     /** The rows a write collects for its outbox entry. */
     class Changes {
@@ -49,7 +54,7 @@ class RecordWriter(
             }
             value
         }
-        if (queued) onQueued()
+        if (queued) listener.onQueued()
         return result
     }
 

@@ -41,7 +41,7 @@ import java.time.format.DateTimeFormatter
  * nudges". The one record read spanning habits, [CheckInRepository.sessionsOn], answers which habits
  * are done today and whether another habit's open session holds the re-rings; it is never displayed.
  *
- * It also implements [PostedNudges], because retiring a posted reminder is cancelling notification
+ * It is the [PostedNudges] too, because retiring a posted reminder is cancelling notification
  * ids this class already owns; a second holder of the [Notifier] and of `Nudge.entries` would be free
  * to disagree with `runOnce` about which ids exist.
  *
@@ -64,7 +64,7 @@ class NudgeDispatcher(
     private val earliestMinute: () -> Int,
     private val alarms: NudgeAlarms,
     private val channels: HabitChannels,
-) : PostedNudges {
+) : NudgeWork {
 
     companion object {
         private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -102,7 +102,7 @@ class NudgeDispatcher(
      * Never throws except to cancel: every caller is a background path with nothing above it to
      * catch, and the arm below has already run.
      */
-    suspend fun runOnce(): List<Habit> = passLock.withLock {
+    override suspend fun runOnce(): List<Habit> = passLock.withLock {
         val day = readDay() ?: run {
             armFallback()
             return@withLock emptyList()
@@ -138,7 +138,7 @@ class NudgeDispatcher(
      * failed read arms the plain fallback, and a cancelled one arms nothing, leaving the alarm already
      * set in place rather than replacing it with one that knows less.
      */
-    suspend fun rearm() = passLock.withLock { armFromLedger() }
+    override suspend fun rearm() = passLock.withLock { armFromLedger() }
 
     /**
      * Records [response] to [habitUuid]'s reminder, then clears the reminder and re-arms from the
@@ -156,7 +156,7 @@ class NudgeDispatcher(
      * rather than clearing a ring whose answer was lost. Throws on a failed read or write; callers go
      * through [GuardedNudges.respond].
      */
-    suspend fun respond(habitId: String, kind: NudgeEventKind, day: String?, step: Int?) = passLock.withLock {
+    override suspend fun respond(habitId: String, kind: NudgeEventKind, day: String?, step: Int?) = passLock.withLock {
         val now = timeSource.nowMillis()
         val todayKey = Instant.ofEpochMilli(now).atZone(timeSource.zone()).toLocalDate().format(dateFormatter)
         val habit = habits.activeHabits().firstOrNull { it.id == habitId } ?: return@withLock

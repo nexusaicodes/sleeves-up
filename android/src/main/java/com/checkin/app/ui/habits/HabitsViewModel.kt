@@ -14,6 +14,7 @@ import com.checkin.app.data.local.Habit
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitEdit
 import com.checkin.app.data.repository.HabitRepository
+import com.checkin.app.notify.nudge.NudgeRearm
 import com.checkin.app.notify.nudge.NudgeSchedule
 import com.checkin.app.notify.nudge.ReminderSlot
 import com.checkin.app.platform.guarded
@@ -125,8 +126,7 @@ sealed interface HabitsEvent {
 class HabitsViewModel(
     private val habits: HabitRepository,
     repository: CheckInRepository,
-    /** Launches the nudge re-arm off the main thread, after a reminder setting was written. */
-    private val rearmNudges: () -> Unit,
+    private val habitReminders: NudgeRearm,
 ) : ViewModel() {
 
     private val eventChannel = Channel<HabitsEvent>(Channel.BUFFERED)
@@ -214,7 +214,7 @@ class HabitsViewModel(
                     val sameReminder = before != null &&
                         before.reminderMinute == edit.habit.reminderMinute &&
                         before.snoozeMinutes == edit.habit.snoozeMinutes
-                    if (!sameReminder) rearmNudges()
+                    if (!sameReminder) habitReminders.launchRearm()
                     onResult(HabitSaveResult.Saved(edit.habit.id))
                 }
                 is HabitEdit.Rejected -> onResult(HabitSaveResult.Refused(HabitSaveProblem.Name(edit.problem)))
@@ -263,7 +263,7 @@ class HabitsViewModel(
             when (result) {
                 is HabitEdit.Saved -> result.movedToMinute?.let { moved ->
                     eventChannel.send(HabitsEvent.RestoredTimeMoved(habit.name, moved))
-                    rearmNudges()
+                    habitReminders.launchRearm()
                 }
                 is HabitEdit.Rejected -> eventChannel.send(HabitsEvent.RestoreRefused(habit.name))
                 is HabitEdit.TimeTaken, HabitEdit.Missing, null -> eventChannel.send(HabitsEvent.SaveFailed)
@@ -278,7 +278,7 @@ class HabitsViewModel(
                 HabitsViewModel(
                     container.habitRepository,
                     container.checkInRepository,
-                    container.nudges::launchRearm,
+                    container.nudges,
                 )
             }
         }

@@ -212,7 +212,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             outbox = database.outboxDao(),
             newId = newId,
             // A write that queued an outbox entry asks for a round, which follows any running one.
-            onQueued = { syncRunner.requestRound(applicationScope) },
+            listener = { syncRunner.requestRound(applicationScope) },
         )
     }
 
@@ -293,10 +293,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val nudges: GuardedNudges by lazy {
         GuardedNudges(
-            runOnce = { nudgeDispatcher.runOnce() },
-            rearm = { nudgeDispatcher.rearm() },
-            recordResponse = { id, kind, day, step -> nudgeDispatcher.respond(id, kind, day, step) },
-            retireNow = { nudgeDispatcher.retire(it) },
+            work = { nudgeDispatcher },
             alarms = nudgeAlarms,
             earliestMinute = { habitSync.earliest },
             timeSource = timeSource,
@@ -335,7 +332,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             serviceController = serviceController,
             lifecycle = sessionLifecycle,
             postedNudges = postedNudges,
-            rearmHabitReminders = nudges::launchRearm,
+            habitReminders = nudges,
             scope = applicationScope,
             checkOuts = CheckOutCelebrator(checkInRepository, habitRepository, checkOutSignal, timeSource),
             sync = syncSessions,

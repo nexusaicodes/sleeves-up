@@ -94,7 +94,7 @@ Every package, by what it holds and the types to start from; `verifyDocMap` hold
 - **`service/`** — `CheckInService`, the timer notification only, with `ServiceController` and `ServiceReconciler`.
 - **`session/`** — what happens to a session: `SessionActions` (gated check-in and check-out with every side effect), `CheckOutSignal` (the check-out the root celebrates), `SessionLifecycle` (package map in its KDoc), `SessionWatchdog`, `SessionAlarms`. Shared: `SessionRules` (the record's invariants), `SessionSchedule`, `SessionClock`.
 - **`notify/`** — notifications: `Notifier` (guarded posting; the package map in its KDoc), `NotificationChannels`, `HabitChannels`, `HabitSync`, `NotificationIds`.
-- **`notify/nudge/`** — habit reminders: `NudgeDispatcher` (the only poster), `GuardedNudges` (what everything outside calls), `NudgeAlarms`, `NudgeLog`, `NudgeCatalog`. Shared: `NudgeDay` (the ladder), `NudgeEligibility`, `NudgeSchedule`, `NudgeConfig`, `NudgeVoice`, `NudgePlan` (iOS's planner).
+- **`notify/nudge/`** — habit reminders: `NudgeDispatcher` (the only poster), `GuardedNudges` (what everything outside calls), `NudgeWork` (what it guards), `NudgeAlarms`, `NudgeLog`, `NudgeCatalog`. Shared: `NudgeDay` (the ladder), `NudgeEligibility`, `NudgeSchedule`, `NudgeConfig`, `NudgeVoice`, `NudgePlan` (iOS's planner).
 - **`launch/`** — every nudge, widget and picker tap: `TapResolver`, `PresenceCheckSignal` (the gate the root is asked to show). Shared: `TapRouting`, `GateExpiry`.
 - **`ui/`** — `AppRoot` (ranks tour → account join → naming → picker/gate → widget page → nav host) and `SplashExit`.
 - **`ui/update/`** — the in-app update offer: `AppUpdateOffer`, `UpdateCheckTurn`.

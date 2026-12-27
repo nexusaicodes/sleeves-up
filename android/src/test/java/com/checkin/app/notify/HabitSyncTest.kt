@@ -5,6 +5,7 @@ import com.checkin.app.notify.nudge.GuardedNudges
 import com.checkin.app.notify.nudge.NudgeSchedule
 import com.checkin.app.testing.FakeHabitChannels
 import com.checkin.app.testing.FakeNudgeAlarms
+import com.checkin.app.testing.FakeNudgeWork
 import com.checkin.app.testing.FakeTimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,10 +36,7 @@ class HabitSyncTest {
         Habit(id = "h$n", name = "H$n", archived = archived, createdAt = 0L, reminderMinute = minute)
 
     private fun coordinator(scope: CoroutineScope) = GuardedNudges(
-        runOnce = {},
-        rearm = { events += "rearm:${sync.earliest}" },
-        recordResponse = { _, _, _, _ -> },
-        retireNow = {},
+        work = { FakeNudgeWork(onRearm = { events += "rearm:${sync.earliest}" }) },
         alarms = alarms,
         earliestMinute = { sync.earliest },
         timeSource = time,

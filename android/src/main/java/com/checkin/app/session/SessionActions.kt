@@ -4,6 +4,7 @@ import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.data.local.ClosedBy
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.CheckInResult
+import com.checkin.app.notify.nudge.NudgeRearm
 import com.checkin.app.notify.nudge.PostedNudges
 import com.checkin.app.platform.guarded
 import com.checkin.app.service.ServiceController
@@ -36,8 +37,7 @@ class SessionActions(
     private val serviceController: ServiceController,
     private val lifecycle: SessionLifecycle,
     private val postedNudges: PostedNudges,
-    /** Re-arms the habit-reminder alarm in the background; never throws. */
-    private val rearmHabitReminders: () -> Unit,
+    private val habitReminders: NudgeRearm,
     private val scope: CoroutineScope,
     private val checkOuts: CheckOutListener,
     /** Asked before each write; until sync's setup finishes it answers yes at once. */
@@ -72,7 +72,7 @@ class SessionActions(
         // A habit reminder asking for a check-in is stale however the check-in was made; the re-arm
         // ends its ladder and holds every other habit's re-rings.
         postedNudges.retire(habitId)
-        rearmHabitReminders()
+        habitReminders.launchRearm()
         return result
     }
 
@@ -98,7 +98,7 @@ class SessionActions(
         serviceController.stop()
         // Releases the hold this session put on other habits' re-rings. Before the celebration, which
         // can throw, so a failed celebration cannot leave the hold in place.
-        rearmHabitReminders()
+        habitReminders.launchRearm()
         checkOuts.onCheckedOut(closed)
         return closed
     }
