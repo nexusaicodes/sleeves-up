@@ -1,29 +1,26 @@
 import SwiftUI
 
-/// The sheet the switcher and the archived habits share: a muted heading over its content, opening as
-/// tall as that content.
+/// The sheet the switcher and the archived habits share: its content under the drag indicator, untitled,
+/// heard by VoiceOver as `name`, and opening as tall as that content.
 struct HabitDrawer<Content: View>: View {
 
-    private let title: LocalizedStringKey
+    private let name: LocalizedStringKey
     private let content: Content
 
-    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
-        self.title = title
+    init(_ name: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.name = name
         self.content = content()
     }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                SectionHeader(title)
-                    .accessibilityAddTraits(.isHeader)
-                    .frame(maxWidth: .infinity, minHeight: Size.minTouchTarget, alignment: .leading)
-                content
-            }
+            VStack(spacing: 0) { content }
             .padding(.horizontal, Spacing.gutter)
-            .padding(.top, Spacing.l)
+            .padding(.top, Spacing.xl)
             .padding(.bottom, Spacing.s)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(name)
         .scrollBounceBehavior(.basedOnSize)
         .fitsSheetToContent()
         .font(AppFont.bodyMedium)
