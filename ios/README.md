@@ -202,8 +202,8 @@ the email address and the purchase; the widget's collects nothing.
   row shows only then.
 - **`Sync/`**: paid sync, Android's `sync/` on iOS (`docs/sync-api.md` is the server contract).
   `LocalRecord` holds sync's reads and transactions on the record, by the shared `RecordMerge`, for
-  the shared `SyncRunner`, whose rounds `SyncRounds` observes for the screens; `SyncAccount` takes setup's
-  steps, the devices and the deletion, `SyncSessions` asks the server's lease before a check-in
+  the shared `SyncRunner`, whose rounds `SyncRounds` observes for the screens, and `SyncAccount`, whose
+  calls Cancel interrupts through its `ask`; `SyncSessions` asks the server's lease before a check-in
   and routes a check-out (`SessionStore.checkIn(asking:)`, `checkOut(closedBy:asking:)`, which
   `CheckInView` calls), `SyncAPI` calls the shared `SyncApi` over `HTTPSyncTransport`, and
   `StorePurchases` sells `sync_lifetime` with StoreKit 2, tied to the account by
@@ -278,10 +278,10 @@ a record: nothing is lost, one habit is seeded once and another install's sync p
 `strings.xml` from the repository and fails if the iOS copy drifts from them (the reminder's
 action titles and the snooze lengths' plural included), and
 `RecordSchemaParityTests` reads the schema Android's Room exports (`android/schemas/`) and fails if
-the record's tables, columns, defaults or indexes drift from it. `SyncRoundTests` runs two devices, each the
-app's own stores, on one `FakeSyncServer` (the first upload, a join and its preview, a session and a
-reminder's answer arriving, an open session in its own zone, a handover, paged pulls, catching up from
-the snapshot, the rejoin after a server restore, the lease, a pause lifted at launch), `PushPingsTests` a ping's round and the token handed over once, `JoinAccountTests` first run's sign-in from the naming page (the account's habits arriving with no merge preview, a failing download held and counted with no way back, a relaunch picking it up again, Back before it signing out, an account with no record leaving the habit to name), `SyncScreenTests` the Sync screen's setup, what each failure says, the purchase and its return after a refund, Cancel before setup finishes, and the finished page's status, devices and deletion, `DeviceStoreTests` what sync keeps and forgets (the device id outlives a sign-out, no secret does), and `SyncSessionsTests` the lease and the check-out routes (a revoked token letting another device's session close here, a close whose answer was lost not refused, a refusal's notification and the write that takes it away, a check-out closing the session it asked about).
+the record's tables, columns, defaults or indexes drift from it. The sync protocol's own cases are `:shared`'s tests, which run on a simulator too; here `LocalRecordTests`
+holds each of sync's transactions to the real schema (what an upload left out, a join and its preview, an open
+session in its own zone, a handover, a rejoin keeping a newer edit), `SyncEndToEndTests` runs two devices, each
+the app's own stores, on one `FakeSyncServer`, `SyncRoundsTests` what Swift sees of a round, `PushPingsTests` a ping's round and the token handed over once, `JoinAccountTests` first run's sign-in from the naming page (the account's habits arriving with no merge preview, a failing download held and counted with no way back, a relaunch picking it up again, Back before it signing out, an account with no record leaving the habit to name), `SyncScreenTests` the Sync screen's setup, what each failure says, the purchase and its return after a refund, Cancel before setup finishes, and the finished page's status, devices and deletion, `DeviceStoreTests` what sync keeps and forgets (the device id outlives a sign-out, no secret does), and `SyncSessionsTests` the lease and the check-out routes (a revoked token letting another device's session close here, a close whose answer was lost not refused, a refusal's notification and the write that takes it away, a check-out closing the session it asked about).
 
 If the simulator refuses to launch
 the test host ("Application failed preflight checks"), use another:

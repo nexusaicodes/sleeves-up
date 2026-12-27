@@ -27,7 +27,9 @@ enum PushPings {
     static func received(deviceToken: Data, sync: AppSync?) async {
         guard let sync, sync.device.token != nil else { return }
         // A failed registration is sent again at the next launch.
-        _ = await sync.api.registerPush(token: deviceToken.map { String(format: "%02x", $0) }.joined())
+        await recorded("SyncAccount.registerPush") {
+            _ = try await sync.account.registerPush(token: deviceToken.map { String(format: "%02x", $0) }.joined())
+        }
     }
 
     static func ping() async -> UIBackgroundFetchResult { await ping(AppSync.sharedOnDisk()) }

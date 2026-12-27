@@ -59,6 +59,11 @@ class SyncDevice(
             applied += changes
         }
 
+        override suspend fun onHabitMoved(oldId: String, newId: String) {
+            if (settings.selectedHabitId() == oldId) settings.setSelectedHabitId(newId)
+            posted.retire(oldId)
+        }
+
         override fun onRound(outcome: RoundOutcome) = Unit
 
         override fun onFailure(place: String, failure: Throwable) = throw AssertionError("$place failed", failure)
@@ -68,7 +73,7 @@ class SyncDevice(
     val local =
         LocalRecord(DirectTransactions, habits, sessions, nudges, outbox, { store.deviceId }, time::nowMillis, newId)
     val runner = SyncRunner(api, store, local, GzipCompressor, effects, scope, newId, time::nowMillis)
-    val account = SyncAccount(api, store, local, runner, settings, posted, "Test phone", effects)
+    val account = SyncAccount(api, store, local, runner, effects, scope, "Test phone")
 
     private val writer = RecordWriter(DirectTransactions, outbox, newId)
     val checkIns = CheckInRepository(sessions, writer, { store.deviceId }, newId, time)

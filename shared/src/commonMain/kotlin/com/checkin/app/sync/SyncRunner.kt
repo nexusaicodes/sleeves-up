@@ -60,8 +60,6 @@ class SyncRunner(
     /** A snapshot refused as past the cap is not uploaded again on this build (held for the process). */
     @Volatile private var snapshotTooLarge = false
 
-    private val setup = AbandonableCalls()
-
     private val _running = MutableStateFlow(false)
 
     /** A round is under way, whoever started it. */
@@ -187,13 +185,11 @@ class SyncRunner(
      * page without an anchor (docs/app-data.md §9, Setup).
      */
     @Throws(Exception::class)
-    suspend fun setupUpload(): UploadResult = abandonable {
-        ended("SyncRunner.setupUpload", { UploadResult.Failed(it) }) {
-            try {
-                firstUpload()
-            } catch (_: HasRecord) {
-                UploadResult.AccountHasRecord
-            }
+    suspend fun setupUpload(): UploadResult = ended("SyncRunner.setupUpload", { UploadResult.Failed(it) }) {
+        try {
+            firstUpload()
+        } catch (_: HasRecord) {
+            UploadResult.AccountHasRecord
         }
     }
 
@@ -232,15 +228,8 @@ class SyncRunner(
 
     /** The account's record, downloaded and applied nowhere, for setup's preview and transaction. */
     @Throws(Exception::class)
-    suspend fun fetch(): FetchResult = abandonable {
+    suspend fun fetch(): FetchResult =
         ended("SyncRunner.fetch", { FetchResult.Failed(it) }) { FetchResult.Ok(download()) }
-    }
-
-    /** Ends [setupUpload] and [fetch] where they stand, each throwing a cancellation to its caller. */
-    fun abandonSetup() = setup.cancelAll()
-
-    private suspend fun <T> abandonable(call: suspend () -> T): T =
-        withContext(scope.coroutineContext.minusKey(Job)) { setup.run(call) }
 
     // Push ---------------------------------------------------------------------------------------
 

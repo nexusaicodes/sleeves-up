@@ -119,6 +119,10 @@ interface SyncEffects {
     @Throws(Exception::class)
     suspend fun onApplied(changes: AppliedChanges)
 
+    /** A join gave the habit [oldId] the account's id [newId]: what this app keeps by its id follows it. */
+    @Throws(Exception::class)
+    suspend fun onHabitMoved(oldId: String, newId: String)
+
     /** A round ended, or found sync off. */
     fun onRound(outcome: RoundOutcome)
 

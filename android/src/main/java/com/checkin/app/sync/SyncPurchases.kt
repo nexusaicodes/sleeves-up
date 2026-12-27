@@ -194,7 +194,7 @@ class PlayPurchases(context: Context) : SyncPurchases {
  * server call. The store is acknowledged only once the server holds the purchase.
  */
 class PurchaseSettler(
-    private val api: SyncApi,
+    private val account: SyncAccount,
     private val store: DeviceStore,
     private val purchases: SyncPurchases,
     private val scope: CoroutineScope,
@@ -222,9 +222,7 @@ class PurchaseSettler(
 
     /** True once the server holds [purchaseToken] for this account and the store has been told. */
     suspend fun settle(purchaseToken: String): Boolean {
-        if (store.token == null) return false
-        val registered = api.purchase(SyncPurchases.PRODUCT_ID, purchaseToken)
-        if ((registered as? ApiResult.Ok)?.value?.entitled != true) return false
+        if (!account.settlePurchase(SyncPurchases.PRODUCT_ID, purchaseToken)) return false
         purchases.acknowledge(purchaseToken)
         _settled.tryEmit(Unit)
         return true

@@ -41,8 +41,15 @@ class RecordingEffects : SyncEffects {
     val rounds = mutableListOf<RoundOutcome>()
     val failures = mutableListOf<Pair<String, Throwable>>()
 
+    /** Each habit a join gave an account habit's id, from its own. */
+    val moved = mutableListOf<Pair<String, String>>()
+
     override suspend fun onApplied(changes: AppliedChanges) {
         applied += changes
+    }
+
+    override suspend fun onHabitMoved(oldId: String, newId: String) {
+        moved += oldId to newId
     }
 
     override fun onRound(outcome: RoundOutcome) {
@@ -55,8 +62,8 @@ class RecordingEffects : SyncEffects {
 }
 
 /**
- * One install talking to [server]: a record and a `device` store in memory, and the real [SyncApi]
- * and [SyncRunner] over them. It starts with one unused seed habit, named [seedName].
+ * One install talking to [server]: a record and a `device` store in memory, and the real [SyncApi],
+ * [SyncRunner] and [SyncAccount] over them. It starts with one unused seed habit, named [seedName].
  */
 class SyncInstall(
     private val server: FakeSyncServer,
@@ -74,6 +81,7 @@ class SyncInstall(
     val effects = RecordingEffects()
     val api = SyncApi(server.transport(), FakeSyncServer.ROOT, store, SyncPlatform.ANDROID, effects::onFailure)
     val runner = SyncRunner(api, store, record, compressor, effects, scope, newId) { time.now }
+    val account = SyncAccount(api, store, record, runner, effects, scope, "Test phone")
 
     /** The zone a check-in is made in. */
     var zone = "Asia/Dubai"
@@ -133,16 +141,25 @@ class SyncInstall(
 
     /** Signs in with the server's code and reads the account, as the email and code steps do. */
     suspend fun signIn(email: String = "a@example.com") {
-        api.refreshLinks()
-        assertIs<ApiResult.Ok<Unit>>(api.requestCode(email))
-        store.token = api.token(email, FakeSyncServer.CODE, "Test phone").answer?.token
-        assertIs<ApiResult.Ok<AccountRep?>>(api.refreshLinks())
+        assertIs<ApiResult.Ok<Unit>>(account.requestCode(email))
+        assertIs<ApiResult.Ok<TokenRep>>(account.signIn(FakeSyncServer.CODE))
+        assertIs<ApiResult.Ok<AccountRep?>>(account.refresh())
     }
 
     /** Sets sync up on an account that holds no record. */
     suspend fun setUpFirst() {
         signIn()
-        assertEquals(UploadResult.Done, runner.setupUpload())
-        runner.sync()
+        assertEquals(SetupStage.UPLOAD, account.stage())
+        assertEquals(UploadResult.Done, account.upload())
     }
+
+    /** Signs in to an account that holds a record and downloads it. */
+    suspend fun signInToJoin(): SyncAccount.JoinPlan {
+        signIn()
+        assertEquals(SetupStage.JOIN, account.stage())
+        return assertIs<SyncAccount.Prepared.Ready>(account.prepareJoin()).plan
+    }
+
+    /** Joins an account that holds a record. */
+    suspend fun join() = assertEquals(RoundOutcome.Synced, account.join(signInToJoin()))
 }

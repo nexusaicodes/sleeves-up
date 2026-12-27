@@ -6,7 +6,6 @@ import UIKit
 /// background check-in, so one round runs at a time.
 @MainActor
 final class AppSync {
-    let api: SyncAPI
     let device: DeviceStore
     let runner: SyncRunner
     /// The runner's rounds, as the screens observe them.
@@ -25,11 +24,16 @@ final class AppSync {
     @MainActor
     private final class Effects: @preconcurrency SyncEffects {
         var redraw: () -> Void = { recorded("BackgroundRefresh.refresh") { try BackgroundRefresh.refresh() } }
+        private let settings: SettingsStore
         private let ended: (RoundOutcome) -> Void
 
-        init(ended: @escaping (RoundOutcome) -> Void) { self.ended = ended }
+        init(settings: SettingsStore, ended: @escaping (RoundOutcome) -> Void) {
+            self.settings = settings
+            self.ended = ended
+        }
 
         func onApplied(changes: AppliedChanges) async throws { if changes.any { redraw() } }
+        func onHabitMoved(oldId: String, newId: String) async throws { settings.habitMoved(from: oldId, to: newId) }
         func onRound(outcome: RoundOutcome) { ended(outcome) }
         func onFailure(place: String, failure: KotlinThrowable) { Diagnostics.record(place, kotlin: failure) }
     }
@@ -50,38 +54,38 @@ final class AppSync {
         serverWait: Duration = .seconds(5), tick: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(1)) },
         onRound: @escaping (RoundOutcome) -> Void = { _ in }
     ) {
-        let effects = Effects(ended: onRound)
+        let effects = Effects(settings: stores.settings, ended: onRound)
         let newId = { stores.writer.newId() }
-        let api = SyncAPI(transport: transport, rootURL: rootURL, store: stores.device)
+        let api = SyncApi(
+            transport: SenderTransport(sender: transport), rootUrl: rootURL, store: stores.device, platform: .ios,
+            record: effects.onFailure
+        )
+        let scope = SwiftBridgeKt.mainSyncScope()
         let local = LocalRecord(writer: stores.writer, now: now)
         let runner = SyncRunner(
-            api: SyncApi(
-                transport: SenderTransport(sender: transport), rootUrl: rootURL, store: stores.device, platform: .ios,
-                record: effects.onFailure
-            ),
-            store: stores.device, local: local, compressor: GzipCompressor(), effects: effects,
-            scope: SwiftBridgeKt.mainSyncScope(), newId: newId, nowMs: { KotlinLong(value: Clock.nowMs(now())) }
+            api: api, store: stores.device, local: local, compressor: GzipCompressor(), effects: effects,
+            scope: scope, newId: newId, nowMs: { KotlinLong(value: Clock.nowMs(now())) }
         )
         let rounds = SyncRounds(of: runner)
         let account = SyncAccount(
-            api: api, store: stores.device, local: local, runner: runner, settings: stores.settings, model: deviceModel,
-            onApplied: { if $0.any { effects.redraw() } }
+            api: api, store: stores.device, local: local, runner: runner, effects: effects, scope: scope,
+            model: deviceModel
         )
-        let settler = PurchaseSettler(api: api, store: stores.device, purchases: purchases)
+        let settler = PurchaseSettler(account: account, store: stores.device, purchases: purchases)
         self.effects = effects
-        self.api = api
         self.device = stores.device
         self.runner = runner
         self.rounds = rounds
         self.account = account
         self.settler = settler
         sessions = SyncSessions(
-            api: api, store: stores.device, local: local, runner: runner, refusals: refusals, newId: newId, now: now,
+            api: SyncAPI(transport: transport, rootURL: rootURL, store: stores.device), store: stores.device, local: local,
+            runner: runner, refusals: refusals, newId: newId, now: now,
             zone: zone, serverWait: serverWait
         )
         model = SyncModel(
             account: account, store: stores.device, runner: runner, rounds: rounds, purchases: purchases, settler: settler,
-            habitOwedName: { try stores.database.read(Habits.active).contains { $0.name == nil } }, tick: tick
+            isOn: local.isOn, habitOwedName: { try stores.database.read(Habits.active).contains { $0.name == nil } }, tick: tick
         )
         stores.writer.onQueued = { [weak runner] in runner?.requestRound() }
     }
@@ -106,7 +110,7 @@ final class AppSync {
     func cameToFront() {
         settler.settleSoon()
         Task {
-            await account.readAtLaunch()
+            await recorded("SyncAccount.readAtLaunch") { try await account.readAtLaunch() }
             runner.requestRound()
         }
     }

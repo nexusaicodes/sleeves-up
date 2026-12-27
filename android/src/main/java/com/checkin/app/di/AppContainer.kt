@@ -392,6 +392,12 @@ class DefaultAppContainer(context: Context) : AppContainer {
         object : SyncEffects {
             override suspend fun onApplied(changes: AppliedChanges) = afterSyncApplied(changes)
 
+            /** The selection and the tray follow the habit to its new id. */
+            override suspend fun onHabitMoved(oldId: String, newId: String) {
+                if (settingsStore.selectedHabitId() == oldId) settingsStore.setSelectedHabitId(newId)
+                postedNudges.retire(oldId)
+            }
+
             override fun onRound(outcome: RoundOutcome) = Unit
 
             override fun onFailure(place: String, failure: Throwable) = Diagnostics.record(place, failure)
@@ -417,10 +423,9 @@ class DefaultAppContainer(context: Context) : AppContainer {
             store = deviceStore,
             local = localRecord,
             runner = syncRunner,
-            settings = settingsStore,
-            posted = postedNudges,
-            model = Build.MODEL.orEmpty().ifBlank { "Android" }.take(MAX_MODEL_LENGTH),
             effects = syncEffects,
+            scope = applicationScope,
+            model = Build.MODEL.orEmpty().ifBlank { "Android" }.take(MAX_MODEL_LENGTH),
         )
     }
 
@@ -440,7 +445,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
     override val syncPurchases: SyncPurchases by lazy { PlayPurchases(appContext) }
 
     override val purchaseSettler: PurchaseSettler by lazy {
-        PurchaseSettler(syncApi, deviceStore, syncPurchases, applicationScope)
+        PurchaseSettler(syncAccount, deviceStore, syncPurchases, applicationScope)
     }
 
     private companion object {

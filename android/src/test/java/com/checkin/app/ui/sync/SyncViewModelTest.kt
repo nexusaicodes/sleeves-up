@@ -55,7 +55,7 @@ class SyncViewModelTest {
         device.store,
         device.runner,
         purchases,
-        PurchaseSettler(device.api, device.store, purchases, scope),
+        PurchaseSettler(device.account, device.store, purchases, scope),
         habitOwedName = { false },
     )
 

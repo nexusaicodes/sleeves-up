@@ -60,73 +60,9 @@ final class SyncAPI {
         return .ok(result.answer)
     }
 
-    func refreshLinks() async -> APIResult<AccountRep?> { await ask { try await $0.refreshLinks() } }
-
-    func account() async -> APIResult<AccountRep> { await ask { try await $0.account() }.map { $0 } }
-
-    func requestCode(email: String) async -> APIResult<Void> {
-        await ask { try await $0.requestCode(email: email) }.map { _ in () }
-    }
-
-    func token(email: String, code: String, model: String) async -> APIResult<TokenRep> {
-        await ask { try await $0.token(email: email, code: code, model: model) }.map { $0 }
-    }
-
-    func revokeToken() async -> APIResult<Void> { await ask { try await $0.revokeToken() }.map { _ in () } }
-
-    func devices() async -> APIResult<[DeviceRep]> {
-        await ask { try await $0.devices() }.map { $0 as? [DeviceRep] }
-    }
-
-    func removeDevice(_ link: HalLink) async -> APIResult<Void> {
-        await ask { try await $0.removeDevice(link: link) }.map { _ in () }
-    }
-
-    func registerPush(token: String) async -> APIResult<Void> {
-        await ask { try await $0.registerPush(token: token) }.map { _ in () }
-    }
-
-    func push(_ entries: [OutgoingEntry], anchor: Anchor?) async -> APIResult<PushReplyRep> {
-        await ask { try await $0.push(entries: entries, anchor: anchor) }.map { $0 }
-    }
-
-    func pull(after: Int64, anchor: Anchor?, next: HalLink?) async -> APIResult<LogPageRep> {
-        await ask { try await $0.pull(after: after, anchor: anchor, next: next) }.map { $0 }
-    }
-
-    func latestSnapshot() async -> APIResult<SnapshotRep?> { await ask { try await $0.latestSnapshot() } }
-
-    func snapshotPart(_ snapshot: SnapshotRep, _ partNo: Int) async -> APIResult<Data> {
-        await ask { try await $0.snapshotPart(snapshot: snapshot, partNo: Int32(partNo)) }.map { $0?.toNSData() }
-    }
-
-    func sendPart(snapshotId: String, _ partNo: Int, _ bytes: Data) async -> APIResult<Void> {
-        await ask {
-            try await $0.sendPart(snapshotId: snapshotId, partNo: Int32(partNo), bytes: BytesKt.bytesOf(data: bytes))
-        }.map { _ in () }
-    }
-
-    func storeSnapshot(_ body: String, anchor: Anchor?, due: HalLink?) async -> APIResult<Void> {
-        await ask { try await $0.storeSnapshot(body: body, anchor: anchor, due: due) }.map { _ in () }
-    }
-
     func takeLease(sessionId: String, expiresAtMs: Int64, ifMatch: String? = nil) async -> APIResult<LeaseRep> {
         await ask { try await $0.takeLease(sessionId: sessionId, expiresAtMs: expiresAtMs, ifMatch: ifMatch) }.map { $0 }
     }
-
-    func releaseLease(sessionId: String) async -> APIResult<Void> {
-        await ask { try await $0.releaseLease(sessionId: sessionId) }.map { _ in () }
-    }
-
-    func purchase(productId: String, proof: String) async -> APIResult<AccountRep> {
-        await ask { try await $0.purchase(productId: productId, proof: proof) }.map { $0 }
-    }
-
-    func requestDeletion() async -> APIResult<Int64?> {
-        await ask { try await $0.requestDeletion() }.map { .some($0?.int64Value) }
-    }
-
-    func cancelDeletion() async -> APIResult<Void> { await ask { try await $0.cancelDeletion() }.map { _ in () } }
 }
 
 /// The requests of one call, cancelled together.

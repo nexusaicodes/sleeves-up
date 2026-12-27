@@ -1,4 +1,5 @@
 import Foundation
+import Shared
 import StoreKit
 
 /// The one-time sync purchase, as Android's `SyncPurchases`. A proof is the transaction's JWS, which the
@@ -102,13 +103,13 @@ final class PurchaseSettler {
     /// Hears that a purchase was registered.
     var onSettled: () -> Void = {}
 
-    private let api: SyncAPI
+    private let account: SyncAccount
     private let store: DeviceStore
     private let purchases: SyncPurchases
     private var listening = false
 
-    init(api: SyncAPI, store: DeviceStore, purchases: SyncPurchases) {
-        self.api = api
+    init(account: SyncAccount, store: DeviceStore, purchases: SyncPurchases) {
+        self.account = account
         self.store = store
         self.purchases = purchases
     }
@@ -128,9 +129,14 @@ final class PurchaseSettler {
     }
 
     private func settle(_ proof: String) async -> Bool {
-        guard store.token != nil,
-              await api.purchase(productId: SyncProduct.id, proof: proof).value?.entitled == true
-        else { return false }
+        do {
+            let held = try await account.ask { try await $0.settlePurchase(productId: SyncProduct.id, proof: proof) }
+            guard held.boolValue else { return false }
+        } catch {
+            // Cancel, on a flow waiting on this, is no failure.
+            if !Task.isCancelled { Diagnostics.record("PurchaseSettler.settle", error) }
+            return false
+        }
         await purchases.finish(proof)
         onSettled()
         return true

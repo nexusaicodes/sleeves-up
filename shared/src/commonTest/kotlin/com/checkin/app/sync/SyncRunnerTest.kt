@@ -2,21 +2,15 @@ package com.checkin.app.sync
 
 import com.checkin.app.sync.TestTime.Companion.MINUTE
 import com.checkin.app.testing.FakeSyncServer
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -311,23 +305,6 @@ class SyncRunnerTest {
 
         assertEquals(4, server.log.size)
         assertTrue(phone.record.outbox.isEmpty())
-    }
-
-    @Test
-    fun `setup's calls can be abandoned by a caller that cannot cancel them`() = runTest {
-        val phone = install()
-        phone.signIn()
-        server.intercept = { awaitCancellation() }
-        supervisorScope {
-            val upload = async { phone.runner.setupUpload() }
-            delay(1)
-
-            phone.runner.abandonSetup()
-
-            assertFailsWith<CancellationException> { upload.await() }
-        }
-        assertNull(phone.record.position())
-        assertTrue(phone.effects.failures.isEmpty())
     }
 
     private companion object {

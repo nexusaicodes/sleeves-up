@@ -24,25 +24,30 @@ final class SyncRounds {
     }
 }
 
+extension SyncAccount {
+    /// `call`, which the user can walk away from: cancelling this task interrupts it, and either way the
+    /// caller goes no further once cancelled. Cancelling a Swift task does not reach Kotlin by itself.
+    @MainActor
+    func ask<T>(_ call: @MainActor (SyncAccount) async throws -> T) async throws -> T {
+        let stop: @MainActor () -> Void = { self.interrupt() }
+        try Task.checkCancellation()
+        do {
+            return try await withTaskCancellationHandler {
+                try await call(self)
+            } onCancel: { Task { @MainActor in stop() } }
+        } catch {
+            try Task.checkCancellation()
+            throw error
+        }
+    }
+}
+
 extension SyncRunner {
     /// A round, after the one running if there is one. A failure of its own is an outcome, never thrown.
     @MainActor
     @discardableResult
     func round() async -> RoundOutcome {
         await recorded("SyncRunner.round") { try await sync() } ?? RoundOutcome.Failed.shared
-    }
-}
-
-/// A shared call the user can walk away from. Cancelling this task does not reach the Kotlin it waits
-/// on, so `abandon` ends it there; either way the caller goes no further once cancelled.
-@MainActor
-func abandonable<T>(_ abandon: @escaping @MainActor () -> Void, _ call: @MainActor () async throws -> T) async throws -> T {
-    try Task.checkCancellation()
-    do {
-        return try await withTaskCancellationHandler { try await call() } onCancel: { Task { @MainActor in abandon() } }
-    } catch {
-        try Task.checkCancellation()
-        throw error
     }
 }
 
