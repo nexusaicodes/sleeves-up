@@ -252,10 +252,4 @@ tasks.named<VerifyReleaseSigning>("verifyReleaseSigning") {
 
 tasks.named<VerifyComposableLength>("verifyComposableLength") {
     limit.set(120)
-    // The composables allowed past the limit. One shortened to within it fails here until its entry goes.
-    exceptions.set(
-        listOf(
-            "CheckInScreen.kt: CheckInScreen",
-        ),
-    )
 }

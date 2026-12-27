@@ -1,19 +1,26 @@
 package com.checkin.app.ui.checkin
 
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
@@ -32,22 +39,48 @@ import com.checkin.app.util.TimeFormat
 
 /**
  * The mark's side, which is what these constants size — **not** the whole gauge. The readout sits
- * below the mark rather than inside it, so the block is this plus [READOUT_HEIGHT] plus the gap
- * between them, and `CheckInScreen` pays for those two separately in its own fit budget. Splitting
- * the terms is the point: one number standing for a mark and a line of text is a number that stops
- * being true the moment the user raises their font size, since only one of the two grows.
+ * below the mark rather than inside it, and only it grows with the font scale.
  */
 internal val COMPACT_MARK = 110.dp
 internal val MARK_MIN = 150.dp
 internal val MARK_MAX = 200.dp
 
 /**
- * The gap between the mark and the readout, and the readout's own height at a font scale of 1.
- * Both are terms of `CheckInScreen`'s budget — see [COMPACT_MARK] — and the second is the one that
- * grows with the font scale, so it is charged there as text rather than as fixed chrome.
+ * The mark's side given [room] above the readout: [wanted] where it fits, less where it does not down
+ * to [least], and [compact] below that, which is as small as it goes.
  */
-internal val MARK_TO_READOUT_GAP = Spacing.M
-internal val READOUT_HEIGHT = 56.dp
+internal fun markSide(wanted: Int, room: Int, least: Int, compact: Int): Int = when {
+    room >= wanted -> wanted
+    room >= least -> room
+    else -> minOf(wanted, compact)
+}
+
+/** The mark over the readout, the mark giving way first to a height too short for both ([markSide]). */
+private class GaugeMeasurePolicy(private val markSize: Dp) : MeasurePolicy {
+
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val (mark, readout) = measurables
+        val time = readout.measure(Constraints(maxWidth = constraints.maxWidth))
+        val gap = MARK_TO_READOUT_GAP.roundToPx()
+        val side =
+            side(room = if (constraints.hasBoundedHeight) constraints.maxHeight - gap - time.height else Int.MAX_VALUE)
+        val lattice = mark.measure(Constraints.fixed(side, side))
+        val width = maxOf(side, time.width)
+        return layout(width, side + gap + time.height) {
+            lattice.place(Alignment.CenterHorizontally.align(side, width, layoutDirection), 0)
+            time.place(Alignment.CenterHorizontally.align(time.width, width, layoutDirection), side + gap)
+        }
+    }
+
+    /** With the mark as small as it goes. */
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int =
+        side(room = 0) + MARK_TO_READOUT_GAP.roundToPx() + measurables.last().minIntrinsicHeight(width)
+
+    private fun Density.side(room: Int): Int =
+        markSide(markSize.roundToPx(), room, least = MARK_MIN.roundToPx(), compact = COMPACT_MARK.roundToPx())
+}
+
+private val MARK_TO_READOUT_GAP = Spacing.M
 
 /**
  * The font scale past which the readout drops to the smaller style. It is the largest type in the
@@ -64,7 +97,7 @@ private const val READOUT_SHRINK_SCALE = 1.5f
  * A clock starting from zero and counting up is unambiguous by convention; one resuming from the
  * day's accumulated total reads as a paused stopwatch — a mechanic the app deliberately does not
  * have — and leaves a user mid-session doing arithmetic to answer "how long have I been sitting
- * here". The day's total is stated directly below, by `TodaySessions`.
+ * here". The day's total is stated directly below, by [SessionsPill].
  *
  * **The lattice is motion, not measurement**: it says only whether a session is open (see
  * [BrandGridPulse]). The description states the elapsed time and nothing about the mark.
@@ -75,38 +108,39 @@ private const val READOUT_SHRINK_SCALE = 1.5f
  * screen's: the clock is the app's largest type and at a large scale it is wider than a narrow
  * phone. So it is `maxLines = 1` and steps down a style past [READOUT_SHRINK_SCALE], since a wrapped
  * clock is a wrong number on screen rather than a small one.
+ *
+ * [markSize] is the mark's side where the height it is given holds it; short of that the mark gives way.
  */
 @Composable
-internal fun SessionTimer(elapsedMs: Long, running: Boolean, markSize: Dp = MARK_MAX) {
+internal fun SessionTimer(elapsedMs: Long, running: Boolean, modifier: Modifier = Modifier, markSize: Dp = MARK_MAX) {
     val patterns = LocalTimePatterns.current
     val description = stringResource(R.string.cd_timer_gauge, TimeFormat.durationShort(elapsedMs, patterns))
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(MARK_TO_READOUT_GAP),
+    Layout(
+        measurePolicy = remember(markSize) { GaugeMeasurePolicy(markSize) },
         // One announcement for the pair. Read as separate nodes the mark contributes nothing and
         // the readout arrives without the phrase that says which clock it is.
-        modifier = Modifier.clearAndSetSemantics { contentDescription = description },
-    ) {
-        BrandGridPulse(
-            running = running,
-            color = SparkTheme.colors.main,
-            trackColor = SparkTheme.colors.main.copy(alpha = TRACK_ALPHA),
-            modifier = Modifier.size(markSize),
-        )
-        Text(
-            text = TimeFormat.durationLive(elapsedMs, patterns),
-            // Two reasons to step down, and only the second is an overflow: a short viewport, where
-            // the screen scrolls anyway and the smaller style simply buys room; and a font scale at
-            // which the larger one no longer fits a narrow phone on one line.
-            style = if (markSize < MARK_MIN || LocalDensity.current.fontScale >= READOUT_SHRINK_SCALE) {
-                LocalAppTypography.current.readoutCompact
-            } else {
-                LocalAppTypography.current.readout
-            }.tabularFigures(),
-            maxLines = 1,
-        )
-    }
+        modifier = modifier.clearAndSetSemantics { contentDescription = description },
+        content = {
+            BrandGridPulse(
+                running = running,
+                color = SparkTheme.colors.main,
+                trackColor = SparkTheme.colors.main.copy(alpha = TRACK_ALPHA),
+            )
+            Text(
+                text = TimeFormat.durationLive(elapsedMs, patterns),
+                // Two reasons to step down, and only the second is an overflow: a short viewport, where
+                // the screen scrolls anyway and the smaller style simply buys room; and a font scale at
+                // which the larger one no longer fits a narrow phone on one line.
+                style = if (markSize < MARK_MIN || LocalDensity.current.fontScale >= READOUT_SHRINK_SCALE) {
+                    LocalAppTypography.current.readoutCompact
+                } else {
+                    LocalAppTypography.current.readout
+                }.tabularFigures(),
+                maxLines = 1,
+            )
+        },
+    )
 }
 
 @Preview(showBackground = true)

@@ -209,7 +209,7 @@ A 4-point scale. Three values sit off it, each with one job.
 | Dot | 8 | The pager and the chart legend |
 | Dot, small | 5 | The ongoing pulse and the calendar's today marker |
 | Glimpse dot | 20 | The welcome tour's week squashed into its middle cell, solid brass, before it grows into the reminder card (`GLIMPSE_DOT`; iOS `Size.glimpseDot`) |
-| Gauge mark | 150–200, compact 110 | `SessionTimer` (`MARK_MIN`/`MARK_MAX`/`COMPACT_MARK`) |
+| Gauge mark | 150–200, compact 110 | `SessionTimer` (`MARK_MIN`/`MARK_MAX`/`COMPACT_MARK`); on Android compact too wherever the rest of the Check-In screen leaves it less than 150 (`markSide`) |
 | Celebration mark | 72 | `CheckOutCelebration` |
 | Gate mark | 88 | The presence check's settled mark |
 | Session list, max | 200 | The Check-In screen's expanded list, its 8 gap below the pill included: four 40 tiles whole and about half of a fifth, so the cut reads as more to scroll |

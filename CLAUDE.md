@@ -34,7 +34,7 @@ export JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew :app:verifyDocMap          -Dorg.gradle.java.installations.paths="$JBR"  # this file and docs/ vs the tree
 ./gradlew :app:verifyMergedManifest  -Dorg.gradle.java.installations.paths="$JBR"  # release manifest vs allowlist
 ./gradlew :app:verifyPackagedFonts   -Dorg.gradle.java.installations.paths="$JBR"  # release APK fonts vs res/font
-./gradlew :app:verifyComposableLength -Dorg.gradle.java.installations.paths="$JBR"  # no composable past 120 lines, bar a list
+./gradlew :app:verifyComposableLength -Dorg.gradle.java.installations.paths="$JBR"  # no composable past 120 lines
 ./gradlew :app:bundleRelease         -Dorg.gradle.java.installations.paths="$JBR"  # Play bundle (needs SYNC_BASE_URL and keystore.properties)
 ./gradlew :app:lintDebug             -Dorg.gradle.java.installations.paths="$JBR"  # Android lint
 ./gradlew ktlintFormat           -Dorg.gradle.java.installations.paths="$JBR"  # Auto-fix formatting
@@ -98,7 +98,7 @@ Every package, by what it holds and the types to start from; `verifyDocMap` hold
 - **`launch/`** — every nudge, widget and picker tap: `TapResolver`, `PresenceCheckSignal` (the gate the root is asked to show). Shared: `TapRouting`, `GateExpiry`.
 - **`ui/`** — `AppRoot` (draws one surface at a time), `RootSurface` (ranks them: tour → account join → naming → picker/gate → widget page → nav host) and `SplashExit`.
 - **`ui/update/`** — the in-app update offer: `AppUpdateOffer`, `UpdateCheckTurn`.
-- **`ui/checkin/`** — the Check-In tab and the check-out celebration: `CheckInScreen`, `CheckInViewModel`.
+- **`ui/checkin/`** — the Check-In tab and the check-out celebration: `CheckInScreen`, `CheckInLayout` (how it fits a viewport), `CheckInViewModel`.
 - **`ui/history/`** — the History tab: `HistoryScreen`, `HistoryViewModel`. Shared: `CalendarMonth`.
 - **`ui/reports/`** — the Reports tab: `ReportsScreen`, `ReportsViewModel`. Shared: `ReportScope`, `ReportFigures`, `ReportsSeries`.
 - **`ui/settings/`** — the Settings tab: `SettingsScreen`, `LanguageRow`.

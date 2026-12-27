@@ -24,7 +24,7 @@ Gradle wrapper **9.8.2**, AGP **9.4.1** (needs Gradle 9.6+), Kotlin **2.4.21** w
 
 **Release signing.** The upload key is named by the git-ignored `keystore.properties` (`keystore.properties.template` explains it; `-PKEYSTORE_PROPERTIES=<path>` reads another file). `verifyReleaseSigning` fails `bundleRelease` without it, before the bundle is packaged, since a bundle is only built to upload. The release APK falls back to the debug key, because `check` builds one on machines that hold no key, CI's among them.
 
-**`verifyComposableLength`** fails when a top-level `@Composable` function in `android/src/main` runs past 120 lines, from its `fun` line to its closing brace. detekt's `LongMethod` leaves composables alone. The functions allowed past it are listed in `android/build.gradle.kts`, and an entry that covers no such function fails too.
+**`verifyComposableLength`** fails when a top-level `@Composable` function in `android/src/main` runs past 120 lines, from its `fun` line to its closing brace. detekt's `LongMethod` leaves composables alone. None is allowed past it: `android/build.gradle.kts` sets no `exceptions`, and one that covered no such function would fail too.
 
 ## Tests
 
