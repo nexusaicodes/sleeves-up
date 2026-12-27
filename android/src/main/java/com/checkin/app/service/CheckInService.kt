@@ -149,7 +149,7 @@ class CheckInService : Service() {
         // The session's alarms are deliberately not armed here. This start can be refused — a
         // restricted App Standby bucket, an OEM that declines a specialUse foreground service — and
         // a refusal must not cost the session its day-boundary close. Arming belongs to whoever
-        // wrote the row, which cannot be refused; see CheckInViewModel.executeCheckIn.
+        // wrote the row, which cannot be refused; see SessionActions.open.
         return START_STICKY
     }
 

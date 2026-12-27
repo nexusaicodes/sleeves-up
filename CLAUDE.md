@@ -62,7 +62,7 @@ Single test class: `./gradlew :shared:jvmTest --tests "com.checkin.app.data.Cons
 
 ## Architecture
 
-**MVVM: Jetpack Compose drawn with Spark (`com.adevinta.spark`) + Room + a foreground service + CameraX/Camera2 face detection + BiometricPrompt**, with manual DI: `CheckInApplication` holds an `AppContainer`. Each ViewModel exposes **one** `UiState` `StateFlow` over Room `Flow`s and is JVM-tested with fakes. Pure rules live in `:shared` and are used by both apps. The detail is in [`docs/architecture.md`](docs/architecture.md): the Room schema, its migrations, the stores, the service and the gate.
+**MVVM: Jetpack Compose drawn with Spark (`com.adevinta.spark`) + Room + a foreground service + CameraX/Camera2 face detection + BiometricPrompt**, with manual DI: `CheckInApplication` holds an `AppContainer`. Each ViewModel exposes **one** `UiState` `StateFlow` over Room `Flow`s and is JVM-tested with fakes. Pure rules live in `:shared` and are used by both apps. The detail is in [`docs/architecture.md`](docs/architecture.md): the Room schema, its migrations, the stores, the service and the gate. What a check-in, a notification check-out and a habit reminder pass through, hop by hop on both apps, is in [`docs/flows.md`](docs/flows.md); a change to a hop changes it too.
 
 ```
 UI (4 tabs + detail screens, Spark) → ViewModel (one UiState) → Repository → Room DAO → SQLite
