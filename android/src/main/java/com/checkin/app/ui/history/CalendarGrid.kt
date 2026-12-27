@@ -87,7 +87,6 @@ fun CalendarGrid(
     val firstDayOfWeek = WeekFields.of(locale).firstDayOfWeek
     val weekStart = firstDayOfWeek.toKotlinWeekStart()
     val startOffset = CalendarMonth.leadingBlanks(yearMonth.toKotlinYearMonth(), weekStart)
-    val weekDays = (0L..6L).map { firstDayOfWeek.plus(it) }
     val days = CalendarMonth.days(
         month = yearMonth.toKotlinYearMonth(),
         recordedKeys = summaries.keys,
@@ -97,17 +96,7 @@ fun CalendarGrid(
     )
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            weekDays.forEach { day ->
-                Text(
-                    text = day.getDisplayName(TextStyle.NARROW, locale),
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    style = SparkTheme.typography.small,
-                    color = SparkTheme.colors.onBackgroundVariant,
-                )
-            }
-        }
+        WeekdayRow()
 
         val rows = CalendarMonth.weekRows(yearMonth.toKotlinYearMonth(), weekStart)
 
@@ -136,6 +125,24 @@ fun CalendarGrid(
                     }
                 }
             }
+        }
+    }
+}
+
+/** The weekdays' initials over the grid's columns, from the locale's first day of the week. */
+@Composable
+internal fun WeekdayRow() {
+    val locale = LocalTimePatterns.current.locale
+    val firstDayOfWeek = WeekFields.of(locale).firstDayOfWeek
+    Row(modifier = Modifier.fillMaxWidth()) {
+        List(CalendarMonth.DAYS_PER_WEEK) { firstDayOfWeek.plus(it.toLong()) }.forEach { day ->
+            Text(
+                text = day.getDisplayName(TextStyle.NARROW, locale),
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center,
+                style = SparkTheme.typography.small,
+                color = SparkTheme.colors.onBackgroundVariant,
+            )
         }
     }
 }
@@ -268,7 +275,7 @@ private fun CalendarGridPreview() {
 private fun DayOfWeek.toKotlinWeekStart(): kotlinx.datetime.DayOfWeek = kotlinx.datetime.DayOfWeek(value)
 
 /**
- * Week rows [month] occupies under [locale]'s week start. `HistoryScreen` sizes a cell from it before
+ * Week rows [month] occupies under [locale]'s week start. `HistoryLayout` sizes a cell from it before
  * this grid is composed; both read [CalendarMonth.weekRows], so they count the same rows.
  */
 internal fun weekRowsIn(month: YearMonth, locale: Locale): Int =

@@ -99,7 +99,7 @@ Every package, by what it holds and the types to start from; `verifyDocMap` hold
 - **`ui/`** — `AppRoot` (draws one surface at a time), `RootSurface` (ranks them: tour → account join → naming → picker/gate → widget page → nav host) and `SplashExit`.
 - **`ui/update/`** — the in-app update offer: `AppUpdateOffer`, `UpdateCheckTurn`.
 - **`ui/checkin/`** — the Check-In tab and the check-out celebration: `CheckInScreen`, `CheckInLayout` (how it fits a viewport), `CheckInViewModel`.
-- **`ui/history/`** — the History tab: `HistoryScreen`, `HistoryViewModel`. Shared: `CalendarMonth`.
+- **`ui/history/`** — the History tab: `HistoryScreen`, `HistoryLayout` (how it fits a viewport), `HistoryViewModel`. Shared: `CalendarMonth`.
 - **`ui/reports/`** — the Reports tab: `ReportsScreen`, `ReportsViewModel`. Shared: `ReportScope`, `ReportFigures`, `ReportsSeries`.
 - **`ui/settings/`** — the Settings tab: `SettingsScreen`, `LanguageRow`.
 - **`ui/sync/`** — sync's setup and state: `SyncScreen`, `SyncViewModel`, `JoinAccountScreen` (first run's sign-in).
