@@ -12,9 +12,9 @@ data class FeedbackDraft(val subject: String, val body: String) {
 
     /**
      * Percent-encoded. Java's `URLEncoder` writes a space as `+`, which a `mailto:` link means
-     * literally, so it becomes `%20`.
+     * literally, so it becomes `%20`; a line break is `%0D%0A`, as the link's standard asks.
      */
-    private fun encoded(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+    private fun encoded(text: String) = URLEncoder.encode(text.replace("\n", "\r\n"), "UTF-8").replace("+", "%20")
 }
 
 /** The build the report came from, as the user would read it in the store listing. */

@@ -96,9 +96,9 @@ class FeedbackTest {
         val (address, query) = draft.mailto.removePrefix("mailto:").split("?")
         assertEquals(Feedback.ADDRESS, address)
         // A space is %20, never the + a mail app would show, and nothing in the text ends its field early.
-        assertTrue(query.startsWith("subject=Sleeves%20Up%20%285.0%29&body=%0A%0AA%2BB%20%26%20C%3F%0A"))
+        assertTrue(query.startsWith("subject=Sleeves%20Up%20%285.0%29&body=%0D%0A%0D%0AA%2BB%20%26%20C%3F%0D%0A"))
         val body = query.substringAfter("&body=")
-        assertEquals(draft.body, URLDecoder.decode(body, "UTF-8"))
+        assertEquals(draft.body, URLDecoder.decode(body, "UTF-8").replace("\r\n", "\n"))
     }
 
     @Test
