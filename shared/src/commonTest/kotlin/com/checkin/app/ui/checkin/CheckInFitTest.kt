@@ -1,13 +1,13 @@
 package com.checkin.app.ui.checkin
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** The Check-In column's arithmetic: what an open list gets, and where the gauge stands. */
-class CheckInLayoutTest {
+class CheckInFitTest {
 
-    private fun limit(room: Int, whole: Int) = sessionsLimit(room, whole, most = 200, least = 96)
+    private fun limit(room: Int, whole: Int) = CheckInFit.sessionsLimit(room, whole, most = 200, least = 96)
 
     @Test
     fun `a long day is capped and scrolls inside itself`() {
@@ -21,7 +21,7 @@ class CheckInLayoutTest {
     }
 
     @Test
-    fun `too little room for a long list gives it whole, so the screen scrolls`() {
+    fun `too little room for a long list gives it whole so the screen scrolls`() {
         assertEquals(420, limit(room = 95, whole = 420))
         assertEquals(420, limit(room = 0, whole = 420))
         assertEquals(420, limit(room = -80, whole = 420))
@@ -34,7 +34,7 @@ class CheckInLayoutTest {
     }
 
     @Test
-    fun `a closed list asks for nothing, whatever the room`() {
+    fun `a closed list asks for nothing whatever the room`() {
         assertEquals(0, limit(room = -80, whole = 0))
         assertTrue(limit(room = 10, whole = 0) >= 0)
     }
@@ -43,19 +43,19 @@ class CheckInLayoutTest {
     fun `a bounded list never takes more than the room left`() {
         for (room in 0..400) {
             val given = limit(room, whole = 420)
-            assertTrue("room $room gave $given", given == 420 || given <= room)
+            assertTrue(given == 420 || given <= room, "room $room gave $given")
         }
     }
 
     @Test
     fun `free height splits around the gauge six to ten`() {
-        assertEquals(GaugeGaps(above = 60, below = 100), gaugeGaps(160, leastAbove = 8, leastBelow = 12))
+        assertEquals(GaugeGaps(above = 60, below = 100), CheckInFit.gaugeGaps(160, leastAbove = 8, leastBelow = 12))
     }
 
     @Test
-    fun `the split spends exactly the free height, so the action stands at the foot`() {
+    fun `the split spends exactly the free height so the action stands at the foot`() {
         for (free in 21..500) {
-            val gaps = gaugeGaps(free, leastAbove = 8, leastBelow = 12)
+            val gaps = CheckInFit.gaugeGaps(free, leastAbove = 8, leastBelow = 12)
             assertEquals(free, gaps.above + gaps.below)
         }
     }
@@ -63,15 +63,15 @@ class CheckInLayoutTest {
     @Test
     fun `a screen with no height to spare keeps the least gaps`() {
         val least = GaugeGaps(above = 8, below = 12)
-        assertEquals(least, gaugeGaps(20, leastAbove = 8, leastBelow = 12))
-        assertEquals(least, gaugeGaps(0, leastAbove = 8, leastBelow = 12))
-        assertEquals(least, gaugeGaps(-300, leastAbove = 8, leastBelow = 12))
+        assertEquals(least, CheckInFit.gaugeGaps(20, leastAbove = 8, leastBelow = 12))
+        assertEquals(least, CheckInFit.gaugeGaps(0, leastAbove = 8, leastBelow = 12))
+        assertEquals(least, CheckInFit.gaugeGaps(-300, leastAbove = 8, leastBelow = 12))
     }
 
-    private fun mark(wanted: Int, room: Int) = markSide(wanted, room, least = 150, compact = 110)
+    private fun mark(wanted: Int, room: Int) = CheckInFit.markSide(wanted, room, least = 150, compact = 110)
 
     @Test
-    fun `the mark gives way to a short room, then steps down to its compact size`() {
+    fun `the mark gives way to a short room then steps down to its compact size`() {
         assertEquals(166, mark(wanted = 166, room = 400))
         assertEquals(158, mark(wanted = 166, room = 158))
         assertEquals(110, mark(wanted = 166, room = 149))

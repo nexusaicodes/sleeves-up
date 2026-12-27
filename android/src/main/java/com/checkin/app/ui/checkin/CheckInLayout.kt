@@ -16,7 +16,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.Spacing
-import kotlin.math.roundToInt
 
 /**
  * The Check-In tab's column: [date], [gauge], [pill] and [sessions] over the [action], which stands
@@ -25,7 +24,7 @@ import kotlin.math.roundToInt
  *
  * What is above the action fills the height left to it, the free part split around the gauge. It is
  * measured at the size it really has: the gauge's mark gives way where the rest leaves it too little,
- * and the open list gets what remains ([sessionsLimit]), growing upward into the space around the
+ * and the open list gets what remains ([CheckInFit]), growing upward into the space around the
  * gauge, so opening it moves nothing under the user's thumb. Where that is still too little, the
  * list is whole and this part scrolls above the action.
  */
@@ -83,7 +82,7 @@ private fun ScrollingPart(
         val fixed = others + gaugeBlock.height
 
         val ledger = slots[SESSIONS].firstOrNull()?.let { list ->
-            val limit = sessionsLimit(
+            val limit = CheckInFit.sessionsLimit(
                 room = viewport - fixed - leastAbove - leastBelow,
                 whole = list.maxIntrinsicHeight(constraints.maxWidth),
                 most = SESSION_LIST_MAX.roundToPx(),
@@ -92,7 +91,7 @@ private fun ScrollingPart(
             list.measure(loose.copy(maxHeight = limit))
         }
 
-        val gaps = gaugeGaps(viewport - fixed - (ledger?.height ?: 0), leastAbove, leastBelow)
+        val gaps = CheckInFit.gaugeGaps(viewport - fixed - (ledger?.height ?: 0), leastAbove, leastBelow)
         val columnWidth = constraints.maxWidth
         val columnHeight = fixed + (ledger?.height ?: 0) + gaps.above + gaps.below
         layout(columnWidth, columnHeight) {
@@ -117,33 +116,6 @@ private const val DATE = 0
 private const val GAUGE = 1
 private const val PILL = 2
 private const val SESSIONS = 3
-
-/**
- * The height an open session list may take, its gap below the pill included: the [room] left once
- * everything else is paid for, up to [most], past which it scrolls inside itself. When that would show
- * less than [least] of a list that needs more, it is [whole] and the screen scrolls instead.
- */
-internal fun sessionsLimit(room: Int, whole: Int, most: Int, least: Int): Int {
-    val offered = minOf(room, most)
-    return if (offered < minOf(whole, least)) whole else offered
-}
-
-/** The space above the gauge and below it. */
-internal data class GaugeGaps(val above: Int, val below: Int)
-
-/**
- * [free] height split around the gauge 0.6 to 1, which drops it roughly 15% of the viewport from the
- * top and leaves the action sitting in the thumb arc; never less than the two least gaps together,
- * which is what a screen that scrolls has.
- */
-internal fun gaugeGaps(free: Int, leastAbove: Int, leastBelow: Int): GaugeGaps {
-    if (free <= leastAbove + leastBelow) return GaugeGaps(leastAbove, leastBelow)
-    val above = (free * ABOVE_WEIGHT / (ABOVE_WEIGHT + BELOW_WEIGHT)).roundToInt()
-    return GaugeGaps(above, free - above)
-}
-
-private const val ABOVE_WEIGHT = 0.6f
-private const val BELOW_WEIGHT = 1f
 
 /** The least space above and below the gauge, a scrolling screen's. */
 private val GAUGE_GAP_ABOVE = Spacing.S

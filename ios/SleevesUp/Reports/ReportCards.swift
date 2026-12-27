@@ -2,17 +2,15 @@ import Shared
 import SwiftUI
 
 /// A titled card on raised paper, as Android's `SectionCard` and `ChartCard` are: the title in
-/// ink, an optional subtitle muted under it, and the content `contentSpacing` below (12, or 16 in a
-/// chart card), its parts 8 apart and muted unless they say otherwise.
+/// ink, an optional subtitle muted under it, and the content 16 below, its parts 8 apart and muted unless they say otherwise.
 struct ReportCard<Content: View>: View {
 
     let title: LocalizedStringKey
     var subtitle: String?
-    var contentSpacing: CGFloat = Spacing.m
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: contentSpacing) {
+        VStack(alignment: .leading, spacing: Spacing.l) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(AppFont.titleMedium).foregroundStyle(Palette.ink)
                     .accessibilityAddTraits(.isHeader)
@@ -66,7 +64,7 @@ struct SplitCard: View {
     let figures: ReportFigures
 
     var body: some View {
-        ReportCard(title: "Days Split", contentSpacing: Spacing.l) {
+        ReportCard(title: "Days Split") {
             HStack(spacing: Spacing.xl) {
                 DonutChartView(
                     values: [Int(figures.showedUpDays), Int(figures.missedDays)],
@@ -91,7 +89,7 @@ struct DailyHoursCard: View {
         // The subtitle names the dashed line only while there is one: an average of zero draws none,
         // and a key to a line that is not there sends the eye looking for it.
         let subtitle = average > 0 ? String(app: "\(days) days · dashed line = average") : ReportText.days(days)
-        ReportCard(title: "Daily Hours", subtitle: subtitle, contentSpacing: Spacing.l) {
+        ReportCard(title: "Daily Hours", subtitle: subtitle) {
             LineChartView(values: hours, reference: average, description: String(app: "Daily hours over \(days) days."))
                 .frame(height: 140)
             HStack {
@@ -127,7 +125,7 @@ struct MonthlyHoursCard: View {
         let label = { (point: MonthPoint) in ReportText.axisMonth(point.month, multiYear: multiYear) }
         let spoken = series.map { String(app: "\(label($0)) \(SessionText.short($0.durationMs))") }
             .joined(separator: ReportText.listSeparator)
-        ReportCard(title: "Hours by Month", contentSpacing: Spacing.l) {
+        ReportCard(title: "Hours by Month") {
             BarChartView(
                 values: series.map { Float($0.durationMs) / Float(ReportText.msPerHour) },
                 description: String(app: "Hours by month: \(spoken)")
@@ -139,7 +137,10 @@ struct MonthlyHoursCard: View {
                         ForEach(Array(series.enumerated()), id: \.offset) { _, point in
                             VStack(spacing: Spacing.xs) {
                                 Text(label(point))
-                                Text(SessionText.short(point.durationMs)).monospacedDigit()
+                                Text(SessionText.short(point.durationMs))
+                                    .font(AppFont.bodySmallEmphasis)
+                                    .monospacedDigit()
+                                    .foregroundStyle(Palette.ink)
                             }
                             .frame(maxWidth: .infinity)
                         }
@@ -165,7 +166,7 @@ struct StartTimesCard: View {
     var body: some View {
         let counts = [StartBucket.morning, .afternoon, .evening].map { Int(figures.startBuckets[$0]?.int32Value ?? 0) }
         let spoken = counts.map(ReportText.sessions)
-        ReportCard(title: "Start Times", contentSpacing: Spacing.l) {
+        ReportCard(title: "Start Times") {
             SplitRow(
                 values: counts,
                 labels: [String(app: "Morning"), String(app: "Afternoon"), String(app: "Evening")],
@@ -182,7 +183,7 @@ struct SessionsPerDayCard: View {
         let counts = [SessionBand.one, .two, .threePlus].map { Int(figures.sessionBands[$0]?.int32Value ?? 0) }
         let spoken = counts.map(ReportText.days)
         let average = ReportText.average(figures.avgSessionsPerDay)
-        ReportCard(title: "Sessions per Day", contentSpacing: Spacing.l) {
+        ReportCard(title: "Sessions per Day") {
             SplitRow(
                 values: counts,
                 labels: [ReportText.sessions(1), ReportText.sessions(2), String(app: "3 or more")],

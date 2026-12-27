@@ -28,6 +28,7 @@ struct SessionLiveActivity: Widget {
                         .font(.callout.weight(.semibold))
                         .padding(.horizontal, Spacing.l)
                         .padding(.vertical, Spacing.m)
+                        .frame(minHeight: Size.minTouchTarget)
                         .background(Palette.ink, in: Capsule())
                         .foregroundStyle(Palette.paper)
                 }
@@ -43,22 +44,28 @@ struct SessionLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.trailing) {
                     LiveSessionClock(attributes: context.attributes, alignment: .trailing)
                         .font(.title3.monospacedDigit())
+                        .foregroundStyle(Palette.nightInk)
                         .frame(maxWidth: 110)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack {
                         Text(SessionActivityText.title(context.state.habitName)).lineLimit(1)
                         Spacer()
-                        Link(SessionActivityText.checkOut, destination: LinkKey.signed(SessionActivityLink.checkOut))
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(Palette.nightInk)
+                        Link(destination: LinkKey.signed(SessionActivityLink.checkOut)) {
+                            Text(SessionActivityText.checkOut)
+                                .font(.callout.weight(.semibold))
+                                .frame(minHeight: Size.minTouchTarget)
+                                .contentShape(Rectangle())
+                        }
                     }
+                    .foregroundStyle(Palette.nightInk)
                 }
             } compactLeading: {
                 MarkImage().frame(width: 16, height: 16).foregroundStyle(Palette.nightInk)
             } compactTrailing: {
                 LiveSessionClock(attributes: context.attributes, alignment: .trailing)
                     .monospacedDigit()
+                    .foregroundStyle(Palette.nightInk)
                     .frame(maxWidth: 64)
             } minimal: {
                 MarkImage().frame(width: 16, height: 16).foregroundStyle(Palette.nightInk)

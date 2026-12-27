@@ -36,6 +36,7 @@ import com.checkin.app.ui.components.charts.LineChart
 import com.checkin.app.ui.theme.LocalTimePatterns
 import com.checkin.app.ui.theme.dayColor
 import com.checkin.app.ui.theme.descriptiveHues
+import com.checkin.app.ui.theme.tabularFigures
 import com.checkin.app.util.TimeFormat
 import com.checkin.app.util.withLatinDigits
 import kotlinx.datetime.toJavaLocalDate
@@ -202,11 +203,13 @@ internal fun MonthlyHoursCard(uiState: ReportsUiState) {
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(Spacing.Xs),
                     ) {
                         AxisLabel(label(point))
                         Text(
                             text = TimeFormat.durationShort(point.durationMs, patterns),
-                            style = SparkTheme.typography.caption.highlight,
+                            style = SparkTheme.typography.caption.highlight.tabularFigures(),
+                            color = SparkTheme.colors.onSurface,
                         )
                     }
                 }

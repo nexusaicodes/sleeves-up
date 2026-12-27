@@ -23,7 +23,7 @@ struct ReportsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.l) {
                     scopeSelector
-                    if reports.readFailed { Text(HistoryText.readFailed).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
+                    if reports.readFailed { ReadFailed() }
                     if reports.loaded {
                         if let figures = reports.figures {
                             cards(figures)
@@ -57,21 +57,10 @@ struct ReportsView: View {
                 Text("All time").tag(true)
             }
             .pickerStyle(.segmented)
-            HStack {
-                Button { act { try reports.previousMonth() } } label: { MonthArrow(systemName: "chevron.backward") }
-                    .accessibilityLabel("Previous month")
-                    .hiddenArrow(reports.isAllTime)
-                Spacer()
-                Text(scopeHeading).font(AppFont.monthTitle).foregroundStyle(Palette.ink)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button { act { try reports.nextMonth() } } label: { MonthArrow(systemName: "chevron.forward") }
-                    .accessibilityLabel("Next month")
-                    .disabled(!reports.hasNextMonth)
-                    .hiddenArrow(reports.isAllTime)
-            }
+            MonthStepper(
+                label: scopeHeading, nextEnabled: reports.hasNextMonth, arrowsHidden: reports.isAllTime,
+                onPrevious: { act { try reports.previousMonth() } }, onNext: { act { try reports.nextMonth() } }
+            )
         }
     }
 

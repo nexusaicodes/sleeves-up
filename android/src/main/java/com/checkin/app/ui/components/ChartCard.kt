@@ -105,7 +105,7 @@ fun StatsRow(label: String, value: String) {
         )
         Text(
             text = value,
-            style = SparkTheme.typography.body2.highlight,
+            style = SparkTheme.typography.body2.highlight.tabularFigures(),
             color = SparkTheme.colors.onSurface,
             maxLines = 1,
         )

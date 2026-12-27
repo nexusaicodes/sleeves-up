@@ -103,8 +103,8 @@ the email address and the purchase; the widget's collects nothing.
   `AppButtonStyle` is the primary (ink), secondary (brass), tertiary (outlined) and ghost set, 48 tall, with
   `fullScreen` the primary at 56 for the action pinned below a page; `PressedStyle` gives a control that
   draws its own shape the same pressed feedback; and
-  `Toast` and `.toast(_:)` the snackbar (the page's inverse at `Opacity.snackbar`, sliding down under the navigation bar), `MonthArrow` the month steppers' arrow (with
-  `hiddenArrow` for Reports' all time), `EmptyState` the inline empty state (History's day slot,
+  `Toast` and `.toast(_:)` the snackbar (the page's inverse at `Opacity.snackbar`, sliding down under the navigation bar), `MonthStepper` the month between its two
+  arrows (hidden under Reports' all time), `ReadFailed` a tab's line for a failed read, `EmptyState` the inline empty state (History's day slot,
   an empty Reports scope), `fitsSheetToContent()` a sheet opening at its content's height (the
   switcher's; the editor opens at full height, so the keyboard never resizes it). `Habits/HabitExample` is the cycling habit example the naming
   step's icon and the editor's placeholder share. `Common/Spacing.swift` names the design system's spacing
@@ -154,10 +154,10 @@ the email address and the purchase; the widget's collects nothing.
   Check-In screen: today's date, the mark breathing while a session is open above the session's
   time (or, until the habit holds any session, the still mark and "Ready when you are"), today's
   sessions behind a pill that states the day once, and the start/stop action, which names the
-  habit ("Check in to Gym", "Check out of Gym"). Whether it scrolls and how large the mark is both read
-  the screen's whole height, its bars included, as on Android. Below 560 points or at an accessibility text size the screen
-  scrolls instead of holding one viewport. The mark is 26% of that height within 150–200 points,
-  and 110 below 560 points, as Android's `SessionTimer` sizes it. `SessionIntervalRow`
+  habit ("Check in to Gym", "Check out of Gym"). The action is pinned at the foot, and
+  `CheckInColumn` fits the rest above it by the shared `CheckInFit`, as Android's `CheckInLayout`: the mark
+  gives way first, then the open list, then that part scrolls. The mark is 26% of the screen's whole height, its
+  bars included, within 150–200 points, and 110 below 560 points. `SessionIntervalRow`
   is a session as Check-In and History both draw it, a plain caption-size ledger row with tabular
   figures; an open one reads "… – ongoing" with three pulsing dots where its duration will be.
 - **`History/`**: the History tab: a month stepper that stops at the current month, the calendar

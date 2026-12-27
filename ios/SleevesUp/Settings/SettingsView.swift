@@ -76,7 +76,6 @@ struct SettingsView: View {
                     SectionHeader("About")
                 } footer: {
                     VStack(spacing: Spacing.xxs) {
-                        if let notice { footnote(notice).padding(.bottom, Spacing.s) }
                         Text(verbatim: "Sleeves Up").font(AppFont.bodyMediumEmphasis)
                         Text(verbatim: "Nexus AI Technology Labs").font(AppFont.bodySmall)
                         Text(String(app: "Version \(AppBuild.version) (build \(AppBuild.build))"))
@@ -94,6 +93,7 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .habitSheets(habits, open: $door)
+            .toast($notice)
         }
         .task { await refreshNotificationStatus() }
         .onChange(of: scenePhase) { _, phase in
@@ -140,11 +140,6 @@ struct SettingsView: View {
         }
         .disabled(true)
         .accessibilityValue(HabitText.switchLocked(habits.running))
-    }
-
-    /// A section's footer: small and muted under the card, whatever the list's row font.
-    private func footnote(_ text: String) -> some View {
-        Text(verbatim: text).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
     }
 
     /// Opens the App Store's write-a-review page, or when nothing opens it, copies the link, as

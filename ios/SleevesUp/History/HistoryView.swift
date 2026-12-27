@@ -23,7 +23,7 @@ struct HistoryView: View {
             ScrollView {
                 if twoPane {
                     // Halves, as Android's weights, so selecting a day never moves the calendar.
-                    HStack(alignment: .top, spacing: Spacing.xxl) {
+                    HStack(alignment: .top, spacing: Self.spacing) {
                         calendar(cellHeight: cellHeight).frame(maxWidth: .infinity)
                         daySlot.frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -48,11 +48,14 @@ struct HistoryView: View {
 
     private func calendar(cellHeight: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: Self.spacing) {
-            monthStepper
+            MonthStepper(
+                label: HistoryText.monthYear(history.month), nextEnabled: history.hasNextMonth,
+                onPrevious: { act { try history.previousMonth() } }, onNext: { act { try history.nextMonth() } }
+            )
             CalendarGridView(history: history, cellHeight: cellHeight) { key in
                 act { try history.select(key) }
             }
-            if history.readFailed { Text(HistoryText.readFailed).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
+            if history.readFailed { ReadFailed() }
         }
     }
 
@@ -71,22 +74,8 @@ struct HistoryView: View {
         let rows = CGFloat(max((history.leadingBlanks + history.days.count + 6) / 7, 1))
         // `screenPadding` above and below, the gaps either side of the grid, its header rows.
         let chrome = Spacing.l + Spacing.s + Self.spacing * 2 + Self.stepperHeight + Self.weekdayHeaderHeight
-            + (slotBelow ? Self.detailSlotHeight : 0) + CalendarGridView.spacing * rows
+            + (slotBelow ? Self.detailSlotHeight : 0)
         return min(max((viewport - chrome) / rows, Size.minTouchTarget), 80)
-    }
-
-    private var monthStepper: some View {
-        HStack {
-            Button { act { try history.previousMonth() } } label: { MonthArrow(systemName: "chevron.backward") }
-                .accessibilityLabel("Previous month")
-            Spacer()
-            Text(HistoryText.monthYear(history.month)).font(AppFont.monthTitle).foregroundStyle(Palette.ink)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Button { act { try history.nextMonth() } } label: { MonthArrow(systemName: "chevron.forward") }
-                .accessibilityLabel("Next month")
-                .disabled(!history.hasNextMonth)
-        }
     }
 
     /// Nothing selected; or a selected day, its date start-aligned over either one muted line saying
@@ -95,20 +84,23 @@ struct HistoryView: View {
     @ViewBuilder
     private var daySlot: some View {
         if let key = history.selectedKey {
-            VStack(alignment: .leading, spacing: Spacing.s) {
-                Text(HistoryText.dateWithWeekday(key)).font(AppFont.titleMedium).foregroundStyle(Palette.ink)
-                    .accessibilityAddTraits(.isHeader)
-                if history.selectedSessions.isEmpty {
-                    Text("No sessions recorded on this day.").font(AppFont.bodyMedium).foregroundStyle(Palette.inkMuted)
-                } else {
-                    Text(HistoryText.daySummary(history.selectedSessions))
-                        .font(AppFont.bodySmall)
-                        .foregroundStyle(Palette.inkMuted)
-                    VStack(spacing: Spacing.xs) {
-                        ForEach(history.selectedSessions, id: \.id) { session in
-                            SessionIntervalRow(session: session)
-                        }
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(HistoryText.dateWithWeekday(key)).font(AppFont.titleMedium).foregroundStyle(Palette.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    if history.selectedSessions.isEmpty {
+                        Text("No sessions recorded on this day.")
+                            .font(AppFont.bodyMedium)
+                            .foregroundStyle(Palette.inkMuted)
+                    } else {
+                        Text(HistoryText.daySummary(history.selectedSessions))
+                            .font(AppFont.bodySmall)
+                            .foregroundStyle(Palette.inkMuted)
                     }
+                }
+                .padding(.bottom, Spacing.xs)
+                ForEach(history.selectedSessions, id: \.id) { session in
+                    SessionIntervalRow(session: session)
                 }
             }
         } else {
@@ -128,8 +120,6 @@ struct HistoryView: View {
 
 /// History's copy and dates, in the app's language with Latin digits.
 enum HistoryText {
-
-    static var readFailed: String { String(app: "That didn't load. Try again.") }
 
     static func monthYear(_ month: HistoryStore.Month) -> String {
         let date = Calendar.current.date(from: DateComponents(year: Int(month.year), month: Int(month.month), day: 1))

@@ -10,11 +10,11 @@ struct CalendarGridView: View {
     let cellHeight: CGFloat
     let onTap: (String) -> Void
 
-    static let spacing = Spacing.xs
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: Self.spacing), count: 7)
+    // No gap between cells: each draws its shape inset, so a tap between two shapes still lands on a day.
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: Self.spacing) {
+        LazyVGrid(columns: columns, spacing: 0) {
             ForEach(Array(HistoryText.weekdayInitials().enumerated()), id: \.offset) { _, initial in
                 Text(initial).font(AppFont.labelSmall).foregroundStyle(Palette.inkMuted).accessibilityHidden(true)
             }
@@ -48,13 +48,15 @@ private struct DayCell: View {
                 Text(verbatim: "\(day.date.day)")
                     .font(day.today ? AppFont.bodyMediumBold : AppFont.bodyMedium)
                     .foregroundStyle(numberStyle)
-                Circle().frame(width: Size.dotSmall, height: Size.dotSmall).opacity(day.today ? 1 : 0)
-                    .foregroundStyle(Palette.ink)
+                if day.today {
+                    Circle().fill(Palette.ink).frame(width: Size.dotSmall, height: Size.dotSmall)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: height)
+            .frame(maxWidth: .infinity, minHeight: height - 2 * Spacing.xxs)
             .background(day.recorded ? Palette.dayColor.opacity(Palette.recordedDayAlpha) : .clear, in: shape)
             .overlay { if selected { shape.strokeBorder(Palette.ink, lineWidth: Size.emphasis) } }
-            .contentShape(shape)
+            .padding(Spacing.xxs)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.pressed)
         .accessibilityIdentifier("day-\(day.dateKey)")
