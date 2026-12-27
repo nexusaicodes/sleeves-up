@@ -1,9 +1,18 @@
 package com.checkin.app.ui.about
 
 import com.checkin.app.diagnostics.Failure
+import java.net.URLEncoder
 
 /** The subject and body handed to the user's mail app. */
-data class FeedbackDraft(val subject: String, val body: String)
+data class FeedbackDraft(val subject: String, val body: String) {
+
+    /** The `mailto:` link opening the draft, whole: Gmail reads a draft from its link alone and ignores the extras. */
+    val mailto: String
+        get() = "mailto:${Feedback.ADDRESS}?subject=${encoded(subject)}&body=${encoded(body)}"
+
+    /** Percent-encoded; `URLEncoder` writes a space as `+`, which a mail app would show as one. */
+    private fun encoded(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+}
 
 /** The build the report came from, as the user would read it in the store listing. */
 data class AppBuild(val versionName: String, val versionCode: Int)
