@@ -60,18 +60,10 @@ internal object UriReference {
     }
 
     /** RFC 3986 §5.2.3: [path] in place of the base path's last segment. */
-    private fun merged(base: Parts, path: String): String = if (base.authority != null && base.path.isEmpty()) {
-        "/$path"
-    } else {
-        base.path.substringBeforeLast('/', missingDelimiterValue = "").let {
-            if ('/' in
-                base.path
-            ) {
-                "$it/$path"
-            } else {
-                path
-            }
-        }
+    private fun merged(base: Parts, path: String): String = when {
+        base.authority != null && base.path.isEmpty() -> "/$path"
+        '/' in base.path -> base.path.substringBeforeLast('/') + "/" + path
+        else -> path
     }
 
     /** RFC 3986 §5.2.4: [path] with its `.` and `..` segments worked out. */
