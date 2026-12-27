@@ -144,8 +144,8 @@ kotlin {
     }
 }
 
-// Room writes each `_app` and `nudges.db` version's schema here, committed so a schema change shows
-// in review and `AppDatabaseSchemaTest` can hold the migration SQL to it.
+// Room writes each version of the record's schema here, committed so a schema change shows in review
+// and `AppDatabaseSchemaTest` can hold the migration SQL to it.
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
@@ -235,7 +235,7 @@ dependencies {
 
     // Testing
     // JUnit plus the coroutines test dispatcher, and nothing else: the suite is pure JVM and mocks
-    // nothing, standing every seam up with a hand-written fake instead (android/src/test/.../Fakes.kt).
+    // nothing, standing every seam up with a hand-written fake instead (`testing/`).
     // There is no androidTest source set, so no instrumentation dependency has anything to run.
     testImplementation(libs.junit)
     // A real SQLite for the record's migration and trigger tests, on the JVM; never packaged.

@@ -37,6 +37,7 @@ import kotlinx.datetime.toKotlinTimeZone
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+/** Immutable snapshot the Reports screen renders; every figure covers the scope's one window. */
 data class ReportsUiState(
     val loading: Boolean = true,
     /** What span every figure below describes. The selector sets it; nothing else may narrow it. */
@@ -73,6 +74,7 @@ data class ReportsUiState(
     val monthlySeries: List<MonthPoint> = emptyList(),
 )
 
+/** The Reports tab: one scope resolved to one window, read for the figures and for the CSV export alike. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReportsViewModel(
     private val repository: CheckInRepository,

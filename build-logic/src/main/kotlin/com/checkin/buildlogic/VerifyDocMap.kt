@@ -14,9 +14,9 @@ import java.io.File
 
 /**
  * CLAUDE.md, with the `docs/` pages it points to, is the tree's map, and the way it goes wrong is
- * mechanical: a file is added, renamed or moved and the prose keeps the old name, or a new file never
- * earns a line. That is checked rather than re-read. Only the file-name half is automated: what a
- * file *does* is prose and stays human, exactly as with the licence list.
+ * mechanical: a package, file or type is added, renamed or deleted and the prose keeps the old name.
+ * That is checked rather than re-read. Only names are automated: what a type *does* is prose and stays
+ * human, exactly as with the licence list, and lives in its KDoc.
  */
 @DisableCachingByDefault(because = "Reads text files; its only output is a stamp")
 abstract class VerifyDocMap : VerificationTask() {
@@ -28,27 +28,29 @@ abstract class VerifyDocMap : VerificationTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val pages: ConfigurableFileCollection
 
+    /** Names the prose may use that no source here declares: the platform's, a library's, a tool's. */
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val externalNames: RegularFileProperty
+
     /**
-     * Roots, each required to hold Kotlin. The app's main sources and `:shared`'s common ones are one
-     * map: a type moved into `:shared` is still the app's code, so it is documented, path-checked and
-     * member-checked like any other.
+     * Source roots, each required to hold Kotlin. The app's main sources and
+     * `:shared`'s common ones are one map: a type moved into `:shared` is still the app's code, so its
+     * package is documented and its comments checked like any other.
      */
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val mainSources: ConfigurableFileCollection
 
-    /**
-     * The map names test files too, so the dangling-path half searches both trees. Only main is
-     * required to be *documented* — a fixture is found from the test that uses it.
-     */
-    @get:InputFiles
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val testSources: ConfigurableFileCollection
-
     /** Build scripts and build-logic, whose comments are checked like the main sources'. */
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val buildSources: ConfigurableFileCollection
+
+    /** Everything else the prose may name: both Kotlin test trees and iOS's Swift. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val otherSources: ConfigurableFileCollection
 
     /** What every reported path is relative to. */
     @get:Internal
@@ -58,27 +60,31 @@ abstract class VerifyDocMap : VerificationTask() {
     fun verify() {
         // Checked per root, so a tree that silently stops holding sources fails rather than shrinking
         // the comparison.
-        val main = mainSources.files.flatMap { root ->
-            kotlinUnder(root).also {
-                check(it.isNotEmpty()) {
-                    "Found no .kt files under $root. This check would otherwise pass by finding nothing " +
-                        "to compare against."
-                }
+        val main = mainSources.files.associateWith(::sourcesUnder)
+        main.forEach { (root, files) ->
+            check(files.isNotEmpty()) {
+                "Found no sources under $root. This check would otherwise pass by finding nothing to compare against."
             }
+        }
+        val paths = main.flatMap { (root, files) ->
+            files.map { repository.get().file(it.path).asFile.relativeTo(root).path }
         }
         passed(
             compareDocMap(
-                map = map.get().asFile.readText(),
-                pages = pages.files.sorted().map { it.readText() },
-                main = main,
-                tests = testSources.files.flatMap(::kotlinUnder),
-                build = buildSources.files.flatMap(::kotlinUnder),
+                docs = Docs(
+                    map = map.get().asFile.readText(),
+                    pages = pages.files.sorted().map { it.readText() },
+                    externalNames = listedEntries(externalNames.get().asFile.readText()),
+                ),
+                packages = packagesOf(paths),
+                commented = main.values.flatten() + buildSources.files.flatMap(::sourcesUnder),
+                others = otherSources.files.flatMap(::sourcesUnder),
             ),
         )
     }
 
-    private fun kotlinUnder(root: File): List<SourceFile> = root.walkTopDown()
-        .filter { it.isFile && it.extension in setOf("kt", "kts") }
+    private fun sourcesUnder(root: File): List<SourceFile> = root.walkTopDown()
+        .filter { it.isFile && it.extension in setOf("kt", "kts", "swift") }
         .map { SourceFile(it.relativeTo(repository.get().asFile).path, it.readText()) }
         .toList()
 }
@@ -88,47 +94,119 @@ internal data class SourceFile(val path: String, val text: String) {
     val name: String get() = path.substringAfterLast('/').substringBeforeLast('.')
 }
 
-internal fun compareDocMap(
-    map: String,
-    pages: List<String>,
-    main: List<SourceFile>,
-    tests: List<SourceFile>,
-    build: List<SourceFile>,
-): String {
-    // Bare-word match, so a name counts however the prose wraps it in backticks or punctuation.
-    // CLAUDE.md alone: a file's line belongs in Key Source Paths, not in a docs/ page.
-    val words = wordsIn(map)
-    val undocumented = main.filterNot { it.name in words }.map { it.path }.sorted()
-    check(undocumented.isEmpty()) {
-        "These files exist but CLAUDE.md does not name them:\n" + bullets(undocumented) +
-            "\n\nAdd each to the Key Source Paths list with a phrase saying what it holds. A file " +
-            "the map omits is one a newcomer can only find by grepping for something they cannot name."
-    }
+/**
+ * The packages holding [paths], each relative to its source root, as Key Source Paths writes them: from
+ * `com.checkin.app` down, whose own files are its "root" line. One outside it keeps its whole path.
+ */
+internal fun packagesOf(paths: List<String>): Set<String> = paths
+    .map { it.substringBeforeLast('/', "") }
+    .filterNot { it == APP_PACKAGE }
+    .map { it.removePrefix("$APP_PACKAGE/") }
+    .toSortedSet()
 
-    // The other direction: the map naming a .kt path that no longer resolves, which is what a
-    // rename leaves behind. Only explicit paths are checked.
-    val namedPaths = (listOf(map) + pages)
-        .flatMap { page -> Regex("""`([A-Za-z0-9_/.]+\.kt)`""").findAll(page).map { it.groupValues[1] } }
-        .toSet()
-    val everyFile = main + tests + build
-    val dangling = namedPaths.filterNot { path ->
-        everyFile.any { it.path == path || it.path.endsWith("/$path") }
-    }.sorted()
+private const val APP_PACKAGE = "com/checkin/app"
+
+/** CLAUDE.md, the `docs/` pages, and the names from outside this repository they may use. */
+internal data class Docs(val map: String, val pages: List<String>, val externalNames: Set<String>)
+
+/** [commented] is the sources whose comments are checked as well; [others] only resolve names. */
+internal fun compareDocMap(
+    docs: Docs,
+    packages: Set<String>,
+    commented: List<SourceFile>,
+    others: List<SourceFile>,
+): String {
+    comparePackages(mappedPackages(docs.map), packages)
+
+    val spans = (listOf(docs.map) + docs.pages).flatMap(::codeSpans)
+    val everyFile = commented + others
+    val namedPaths = spans.filter { it.matches(Regex("""[\w/.+-]+\.(?:kt|swift)""")) }.toSet()
+    val dangling = namedPaths
+        .filterNot { path -> everyFile.any { it.path == path || it.path.endsWith("/$path") } }
+        .sorted()
     check(dangling.isEmpty()) {
         "CLAUDE.md or docs/ names these files, and none of them exists:\n" + bullets(dangling) +
             "\n\nA rename updates both ends, or the map sends a reader somewhere empty."
     }
 
-    val staleMembers = staleMembersIn(main + build)
+    val namedTypes = spans.mapNotNull(::typeNamedBy).toSortedSet()
+    compareTypes(namedTypes, declared = everyFile.flatMap(::declaredNames).toSet(), docs.externalNames)
+
+    val staleMembers = staleMembersIn(commented)
     check(staleMembers.isEmpty()) {
         "These comments name a member that no longer exists on a project type:\n" + bullets(staleMembers) +
             "\n\nA rename updates the prose beside it, or the comment sends a reader after a " +
             "symbol they cannot grep for."
     }
 
-    return "Doc map: ${main.size} main sources all named in CLAUDE.md, " +
-        "${namedPaths.size} explicit paths all resolve, no comment names a gone member."
+    return "Doc map: ${packages.size} packages all mapped in CLAUDE.md, ${namedPaths.size} file paths and " +
+        "${namedTypes.size} type names all resolve (${docs.externalNames.size} external), no comment names a gone member."
 }
+
+private fun comparePackages(mapped: Set<String>, packages: Set<String>) {
+    val unmapped = packages - mapped
+    check(unmapped.isEmpty()) {
+        "These packages hold sources but CLAUDE.md's Key Source Paths does not list them:\n" + bullets(unmapped) +
+            "\n\nAdd a line for each, `- **`package/`** — what it holds`. A package the map omits is one a " +
+            "newcomer can only find by grepping for something they cannot name."
+    }
+    val gone = mapped - packages
+    check(gone.isEmpty()) {
+        "CLAUDE.md's Key Source Paths lists these packages, and none of them holds a source:\n" + bullets(gone) +
+            "\n\nRename or delete the line."
+    }
+}
+
+private fun compareTypes(named: Set<String>, declared: Set<String>, externalNames: Set<String>) {
+    val unknown = named - declared - externalNames
+    check(unknown.isEmpty()) {
+        "CLAUDE.md or docs/ names these types, and no Kotlin or Swift source declares them:\n" + bullets(unknown) +
+            "\n\nCorrect a name that was renamed or deleted. One that belongs to a platform, a library or a " +
+            "tool goes in docs/external-names.txt."
+    }
+    val unneeded = externalNames.filter { it !in named || it in declared }
+    check(unneeded.isEmpty()) {
+        "docs/external-names.txt lists names no page uses, or that a source here declares:\n" + bullets(unneeded) +
+            "\n\nDelete them."
+    }
+}
+
+/** The packages Key Source Paths gives a line to, each opening with its path in bold code. */
+private fun mappedPackages(map: String): Set<String> =
+    Regex("""(?m)^- \*\*`([a-z/]+)/`\*\*""").findAll(map).map { it.groupValues[1] }.toSortedSet()
+
+/** The inline code of a Markdown page, its fenced blocks left out. */
+private fun codeSpans(page: String): List<String> =
+    Regex("""`([^`\n]+)`""").findAll(Regex("""(?ms)^\s*```.*?^\s*```""").replace(page, "")).map {
+        it.groupValues[1]
+    }.toList()
+
+/**
+ * The type a code span opens with, on its own, after its package path or before a member, an argument
+ * list or a wildcard: `Habit`, `util/TimeFormat`, `Step.PENDING`, `@Composable`. Null for anything else,
+ * a constant in capitals and a file or folder name included.
+ */
+internal fun typeNamedBy(span: String): String? = Regex(
+    """@?(?:[a-z]\w*/)*([A-Z]\w*[a-z]\w*)(?![\w/*-])(?!\.(?:db|md|plist|txt|xcconfig|xcprivacy|resolved|xml|kts?|swift)\b).*""",
+)
+    .matchEntire(span)?.groupValues?.get(1)
+
+/**
+ * Every capitalised name [file] declares, a composable function's included, and its own name. A
+ * function's or property's receiver is not one: extending a platform type does not declare it.
+ */
+internal fun declaredNames(file: SourceFile): List<String> {
+    // A test's string may hold a declaration of its own, as this check's tests do.
+    val code = if (file.path.endsWith(".swift")) comments.replace(file.text, " ") else maskKotlin(file.text)
+    return listOf(declaredTypes, declaredMembers)
+        .flatMap { pattern -> pattern.findAll(code).map { it.groupValues[1] } } + file.name
+}
+
+private val declaredTypes =
+    Regex("""\b(?:class|object|interface|typealias|struct|enum|protocol|actor)\s+([A-Z]\w*)""")
+
+private val declaredMembers =
+    Regex("""\b(?:fun|func|val|var|let)\s+(?:<[^>]*>\s*)?(?:\w+(?:<[^>]*>)?\.)*([A-Z]\w*)\s*[(:=]""")
 
 private val comments = Regex("""/\*(?s:.*?)\*/|//[^\n]*""")
 

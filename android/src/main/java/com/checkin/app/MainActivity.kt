@@ -30,6 +30,11 @@ import com.checkin.app.util.useLatinDigitsByDefault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+/**
+ * The app's one activity: takes the taps that arrive from outside it (notifications, the widget, the
+ * tile), and acts on what the root gate decided. A [FragmentActivity] because `BiometricPrompt`, the
+ * gate's fallback, needs one.
+ */
 class MainActivity : FragmentActivity() {
 
     /** Whether this launch's splash is gone; keys [CheckInAppTheme]'s rewrite of the system bars. */

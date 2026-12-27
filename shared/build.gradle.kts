@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// Pure Kotlin shared by the Android app and a future iOS app. The Kotlin Gradle plugin comes from
+// Pure Kotlin shared by the Android and iOS apps. The Kotlin Gradle plugin comes from
 // the root script's buildscript classpath, so no version is stated here.
 //
 // The Android app consumes the jvm() target. There is deliberately no Android target, so this
@@ -35,7 +35,7 @@ kotlin {
         commonMain.dependencies {
             // api, not implementation: ReportScope and MonthSteps take and return its types.
             api(libs.kotlinx.datetime)
-            // The sync record's encoding, read and written only by this module (SyncCodec).
+            // The encodings of the record (RecordCodec) and of sync's resources, read and written only here.
             implementation(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {

@@ -62,15 +62,23 @@ private fun modulesReachableFrom(root: ResolvedComponentResult): Set<String> {
 }
 
 private fun Project.registerDocMap(): TaskProvider<out Task> = tasks.register<VerifyDocMap>("verifyDocMap") {
-    description =
-        "Fails if CLAUDE.md or docs/ and the main sources disagree, or a comment names a gone member of a project type."
+    description = "Fails if CLAUDE.md or docs/ names a package, file or type the sources do not hold, or omits a " +
+        "package, or a comment names a gone member of a project type."
     val root = isolated.rootProject.projectDirectory
     repository.set(root)
     map.set(root.file("CLAUDE.md"))
     pages.from(fileTree(root.dir("docs")) { include("*.md") })
+    externalNames.set(root.file("docs/external-names.txt"))
     mainSources.from(layout.projectDirectory.dir("src/main/java"), root.dir("shared/src/commonMain/kotlin"))
-    testSources.from(layout.projectDirectory.dir("src/test/java"), root.dir("shared/src/commonTest/kotlin"))
     buildSources.from(layout.projectDirectory.file("build.gradle.kts"), root.dir("build-logic/src"))
+    otherSources.from(
+        layout.projectDirectory.dir("src/test/java"),
+        root.dir("shared/src/commonTest/kotlin"),
+        fileTree(root.dir("ios")) {
+            include("**/*.swift")
+            exclude("build/**")
+        },
+    )
 }
 
 private fun Project.registerMergedManifest(): TaskProvider<out Task> {

@@ -2,7 +2,7 @@
 
 The iOS app (`SleevesUp/`), a SwiftUI app on the shared Kotlin code in [`../shared`](../shared),
 which builds for `iosArm64` (devices) and `iosSimulatorArm64` (Apple-silicon simulators) as well as
-for the JVM the Android app uses. CLAUDE.md's Key Source Paths lists the shared files.
+for the JVM the Android app uses. CLAUDE.md's Key Source Paths says what each shared package holds.
 
 What it does today: the welcome tour and the naming step for the seed habit; habits, created, renamed, archived,
 restored and switched between, with one open session across all of them locking the switcher; the

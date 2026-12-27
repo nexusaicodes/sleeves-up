@@ -8,6 +8,7 @@ import com.adevinta.spark.components.appbar.NavigationBar
 import com.adevinta.spark.components.appbar.NavigationBarItem
 import com.adevinta.spark.components.text.Text
 
+/** The four tabs. Leaving a detail screen by a tab pops it, so no tab reopens on one. */
 @OptIn(ExperimentalSparkApi::class)
 @Composable
 internal fun BottomNavigationBar(navController: NavController, currentScreen: Screen, selectedTab: Screen.Tab) {

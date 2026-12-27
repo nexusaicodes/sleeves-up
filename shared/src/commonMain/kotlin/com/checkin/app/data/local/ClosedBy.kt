@@ -14,7 +14,7 @@ package com.checkin.app.data.local
  *
  * Five are the app's own ways a session can end, and on a device each has exactly one writer —
  * see the Android app's `CheckInRepository.checkOutAt`, which takes this with no default. The sixth,
- * [HANDOVER], is written only by applying a synced record (`SyncMerge`), which can also carry
+ * [HANDOVER], is written only by applying a synced record (`RecordMerge`), which can also carry
  * [DAY_BOUNDARY] on a session another device left open past its midnight: the close that device's
  * own alarm would have made.
  */

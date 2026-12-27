@@ -31,7 +31,7 @@ export JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew :app:installDebug      -Dorg.gradle.java.installations.paths="$JBR"  # Install on a device (needs SYNC_BASE_URL)
 ./gradlew staticAnalysis         -Dorg.gradle.java.installations.paths="$JBR"  # ktlint + detekt
 ./gradlew :app:verifyLicenseCoverage -Dorg.gradle.java.installations.paths="$JBR"  # licence list vs classpath
-./gradlew :app:verifyDocMap          -Dorg.gradle.java.installations.paths="$JBR"  # this file vs the tree
+./gradlew :app:verifyDocMap          -Dorg.gradle.java.installations.paths="$JBR"  # this file and docs/ vs the tree
 ./gradlew :app:verifyMergedManifest  -Dorg.gradle.java.installations.paths="$JBR"  # release manifest vs allowlist
 ./gradlew :app:verifyPackagedFonts   -Dorg.gradle.java.installations.paths="$JBR"  # release APK fonts vs res/font
 ./gradlew :app:verifyComposableLength -Dorg.gradle.java.installations.paths="$JBR"  # no composable past 120 lines, bar a list
@@ -40,7 +40,7 @@ export JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew ktlintFormat           -Dorg.gradle.java.installations.paths="$JBR"  # Auto-fix formatting
 ```
 
-Single test class: `./gradlew :app:testDebugUnitTest --tests "com.checkin.app.data.ConsistencyStatsTest"`. The iOS app: `ios/generate.sh` writes its Xcode project, `ios/test.sh` runs every iOS test as CI does; see `ios/README.md`.
+Single test class: `./gradlew :shared:jvmTest --tests "com.checkin.app.data.ConsistencyStatsTest"`, or `:app:testDebugUnitTest` for one in `android/`. The iOS app: `ios/generate.sh` writes its Xcode project, `ios/test.sh` runs every iOS test as CI does; see `ios/README.md`.
 
 - **Layout.** The Gradle root is the repo root. The Android app is in `android/` but its project path is still **`:app`** (APK `app-release.apk`). Beside it: **`shared/`** (`:shared`, Kotlin Multiplatform: `jvm()`, `iosArm64()`, `iosSimulatorArm64()`, no Android target) and **`ios/`** (SwiftUI, generated from `ios/project.yml`, linking `:shared` as `Shared`). The sync server is the separate `sleeves-up-platform` repository (`docs/sync-api.md`). Source paths in this file (`src/…`, `res/…`, `ui/…`) are under `android/`.
 - **`build-logic/`** is the included build holding the `verify*` tasks and their tests; `android/build.gradle.kts` configures them. Every plugin and library version is in `gradle/libs.versions.toml`. The configuration cache is on, so no task may read the `Project` while it runs.
@@ -56,7 +56,7 @@ Single test class: `./gradlew :app:testDebugUnitTest --tests "com.checkin.app.da
 - **Versioning.** `VERSION_CODE` in `gradle.properties` and `CURRENT_PROJECT_VERSION` in `ios/project.yml` are the build day as `YYYYMMDD` (`YYYYMMDDNN` for a same-day rebuild), strictly increasing per store. A release is tagged `android/vX.Y` or `ios/vX.Y`, **once its store has it live**, on the `main` commit the live build came from. Never tag anything else, and never move or reuse a pushed tag.
 - **Static analysis**: ktlint plus detekt (`staticAnalysis`), with **no baseline**, and every Kotlin or Swift compiler warning fails its compile. Answer a finding with a fix, or with a site-level `@Suppress` that carries the reason. `ktlintFormat` is the arbiter of style. A guard that reconciles two sets (docs vs tree, licences vs classpath) fails in **both** directions, or says in its own text which one it leaves uncovered; plant the defect and watch it fail before trusting it.
 - **Pre-commit hook** (`git config core.hooksPath githooks`): runs `staticAnalysis` when a `.kt`/`.kts` file is staged, and refuses keystores and `local.properties`. The pre-push hook refuses a tag that is misnamed or not on `main`.
-- **`verifyDocMap`** fails when a main-source `.kt` file is not named in **this file** (a `docs/` page does not count), when a backticked `….kt` path here or in `docs/` resolves to nothing, or when a source comment names a `Type.member` that no longer exists. A new file gets a line in Key Source Paths. It checks names, never values: grep the source for any version, count or SDK level a doc states.
+- **`verifyDocMap`** fails when a package is missing from Key Source Paths below or a listed one is gone, when a backticked `.kt` or `.swift` path or type name here or in `docs/` resolves to nothing, or when a source comment names a `Type.member` that no longer exists. A platform's or library's name goes in `docs/external-names.txt`, where an unused one fails too. It checks names, never values: grep the source for any version, count or SDK level a doc states.
 - **Platform API semantics come from the primary source.** Before building a rule on an API's value range, nullability or guarantee, read the platform's own source or javadoc (AOSP, since `developer.android.com` reference pages fetch empty), or probe the device with a local, never-committed log; recalled semantics have been wrong twice.
 - **CI** has one job per app, run only when a change reaches it: **Android** is `./gradlew check`, **iOS** the shared tests on a simulator and the app's own. No check is required to merge, so read the result before merging, and run `check` (and the iOS tests for a shared or iOS change) first. Rulesets, signing and action pinning: [`docs/build-and-ci.md`](docs/build-and-ci.md).
 
@@ -78,39 +78,39 @@ UI (4 tabs + detail screens, Spark) → ViewModel (one UiState) → Repository �
 
 ## Key Source Paths
 
-Packages are under `android/src/main/java/com/checkin/app/`. Files marked **shared** are under `shared/src/commonMain/kotlin/com/checkin/app/` in the same package, and are pure and used by both apps. Each file's KDoc holds its detail.
+Every package, by what it holds and the types to start from; `verifyDocMap` holds this list to the tree. What each file does is in its KDoc. A package is under `android/src/main/java/com/checkin/app/`, under `shared/src/commonMain/kotlin/com/checkin/app/` (pure, used by both apps), or split between the two under one name.
 
-- **root** — `CheckInApplication` (holds the container), `MainActivity` (`FragmentActivity` for BiometricPrompt; intents, root-gate outcomes).
-- **`time/`** — `TimeSource` (clock, zone, `dayTrigger`). Shared: `DayClock` (rollover timing).
-- **`data/`** — shared: `ConsistencyStats` (+ `countedThrough`), `MonthSteps`, `SessionRhythm`, `HabitRules`, `HabitWrites` (select/archive/restore rules), `HabitFacts`.
-- **`data/local/`** — the record (`record.sqlite`, `docs/app-data.md`). `RecordEntities` (its seven tables as Room entities, `SessionJoin`, `RecordConverters`), `AppDatabase` (`MIGRATION_1_2`, the record migration from 2 or 3, `seedIfEmpty`, `openCheck`), `LegacyStores` (the prefs files the migration folds in, then deletes), `CheckInSession` + `CheckInSessionDao`, `Habit` + `HabitDao` (no delete), `NudgeDao` (nudges and their events), `OutboxDao`. Shared: `DailyAggregate`, `ClosedBy`, `RecordMigration` (today's tables into the record, over a `MigrationSql`; `RecordTables`, the tables and the open's statements, which iOS runs too).
-- **`data/repository/`** — `CheckInRepository` (`checkIn`, `checkOut`, `checkOutAt`, `closeOf`), `HabitRepository`, `RecordWriter` (each write one transaction, with its outbox entry while sync is on).
-- **`record/`** — shared only: the record of schema 3 (`docs/app-data.md`). `RecordSchema` (the trigger text both apps run), `RecordRows` (its rows and a `ChangeSet`), `RecordValues` (enums by frozen key), `RecordFormats` (day, `HH:MM`, ISO snooze, zone), `Uuid7` (ids), `RecordCodec` (a change set's strict JSON and its validation), `RecordDays` (what is derived, never stored: day, midnight, totals, the selection shown), `NudgeRecord` (a reminder day read from nudges and their events).
-- **`sync/`** — paid sync. `DeviceStore` (the `device` store: this install's id, the account, sync's bookkeeping; never backed up), `KeystoreSecretBox` (seals the token under a Keystore key), `SyncApi` (every call a request to a link; `SyncTransport`), `HttpSyncApi` (the transport over `HttpURLConnection`), `LocalRecord` (sync's reads and transactions on the record: apply, join, rejoin, snapshot), `SyncRunner` (a round, setup's upload and download, catching up, leaving), `SyncAccount` (setup's steps, devices, deletion), `SyncSessions` (the lease and the push-first check-out; `SyncRefusals`), `SyncPurchases` (`PlayPurchases`, `PurchaseSettler`). Shared, the platform's contract (`docs/api.md` in the platform repository): `SyncRelations` (link relations), `UriTemplate` (RFC 6570's three forms), `HalDocument` (links, CURIEs, embedded), `SyncProblem` (a refusal's code), `SyncResources` (the representations, `SyncLinks`, request bodies), `RecordMerge` (the per-table merge rules), `AccountJoin` (a joining device's unused habits), `OutboxSplit` (entries and push pages within their limits), `SyncRules` (setup stage from facts, a refusal's round action, the lease).
-- **`di/`** — `AppContainer`.
-- **`platform/`** — side-effect seams: `KeyValues` (one prefs file as a key-value store), `SettingsStore` (the `settings` store: the habit shown), `SeenPrompts` (the `onboarding` store), `LanguageSettings`, `CsvExporter`, `AppUpdates`; `UpdatePrompt` (pure). Shared: `CsvFormat` (frozen columns).
-- **`widget/`** — `CheckInWidgetProvider` (path frozen), `WidgetFace` (pure), `WidgetViews`, `WidgetSync`, `HomeWidgets`; `CheckInTileService` (the Quick Settings tile, the widget's door in the shade, never offered in the app; path frozen).
-- **`service/`** — `CheckInService` (timer notification only), `ServiceReconciler` (pure), `ServiceController`.
-- **`session/`** — `SessionActions` (gated check-in/out with every side effect), `SessionSync` (what it asks sync first; `Off` when sync is), `SessionLifecycle` (package map in its KDoc), `SessionWatchdog`, `SessionAlarms`, `SessionAlarmReceiver`, `SessionRestoreReceiver`. Shared: `SessionSchedule`, `SessionRules` (the record's invariants), `SessionClock`.
-- **`notify/`** — `NotificationChannels`, `HabitChannels`, `HabitSync`, `NotificationIds`, `NotificationSpec`, `NotificationDismissReceiver`, `LaunchExtras`, `NotificationFactory`, `Notifier` (+ `NotificationDelivery`, the pure guard), `StringResolver`.
-- **`notify/nudge/`** — habit reminders: `NudgeCatalog`, `NudgeLog` (rings and answers as record rows), `NudgeAlarms` + `NudgeAlarmReceiver`, `NudgeDispatcher` (the only poster), `NudgeResponseReceiver`, `GuardedNudges`, `PostedNudges`, `NudgeWorker` (hourly backstop). Shared: `Nudge`, `NudgeVoice`, `NudgeDay`, `NudgeResponse`, `NudgeConfig`, `NudgeSchedule`, `NudgeEligibility`, `NudgePlan` (iOS's ladder planner).
-- **`launch/`** — `TapResolver` (every nudge, widget and picker tap). Shared: `TapRouting`.
-- **`ui/`** — `AppRoot` (ranks tour → account join → naming → picker/gate → widget page → nav host), `SplashExit`.
-- **`ui/update/`** — `AppUpdateOffer`, `UpdateCheckTurn`.
-- **`ui/checkin/`** — `CheckInScreen`, `CheckInViewModel`, `SessionTimer`, `DoorIcons` (the door, its path held once in `values/icon_paths.xml`), `CheckOutSignal` + `CheckOutCelebration`.
-- **`ui/history/`** — `HistoryScreen`, `HistoryViewModel`, `CalendarGrid`. Shared: `CalendarMonth`.
-- **`ui/reports/`** — `ReportsScreen`, `ReportsCards`, `ReportsViewModel`. Shared: `ReportScope`, `ReportFigures`, `ReportsSeries`.
-- **`ui/settings/`** — `SettingsScreen`, `LanguageRow`.
-- **`ui/sync/`** — `SyncScreen` (setup step by step, then sync's state, devices and deletion), `SyncViewModel`, `SyncIntro`, `JoinAccountScreen` (first run's sign-in and download).
-- **`ui/habits/`** — `HabitsViewModel` (one activity-scoped instance), `HabitsScreen`, `HabitEditorSheet`, `ArchivedHabitsScreen`, `HabitForm`, `NameHabitScreen` (first-run naming), `HabitPickerScreen` (the widget's picker), `HabitNameRow`, `ReminderTimePicker` (the one Material component left), `SnoozeLengthPicker`.
-- **`ui/presence/`** — `PresenceGate`, `PresenceCheckSignal`, `CameraDisclosureScreen`, `GateMessageScreen`, `PresenceCheckScreen`, `PresenceViewfinder`, `GateStage`, `PreviewGeometry` (pure), `DeviceUnlock`, `PresenceHardware`, `CameraReadings`. Shared: `FaceBox`, `FaceDetectSupport`, `PresenceCheckRules` (pass and fallback timings).
-- **`ui/about/`** — `AboutSection`, `LicensesScreen`, `Feedback`, `OpenSourceLibraries` (hand-maintained licence list), `ExternalLinks` (every outbound intent).
-- **`ui/navigation/`** — `Screen` (`allScreens`, the one registry), `AppNavScaffold`, `BottomNavigationBar`, `NavigationGraph`, `HabitSwitcher`, `HabitSwitcherSheet`.
-- **`ui/welcome/`** — `WelcomeScreen`, `WelcomePages`, `VideoPlayback`, `TourProgressBar`, `TypedLinesPage`, its glimpses `WeekGlimpse`, `ReminderGlimpse` and `PresenceGlimpse`, and `WidgetPageState`. Shared: `FirstRun`, `TypingTimeline`, `GlimpseStage`, `TourTap` (the playing tour's tap zones and hold).
-- **`ui/components/`** — shared building blocks: `EmptyState`, `PageDots`, `BrandGrid`, `ConstrainedContent`, `MonthStepper`, `ActionRow`, `SessionIntervalRow`, `SectionCard`, `ChartCard`, `LocalSnackbarHostState` (+ `AppMessages`, plain messages posted from the scaffold's scope), `AppSnackbar`, `FullScreenMessage`, `HabitExample`, `AnimationsEnabled`, `KeyboardDismiss` (a blank-space tap puts the keyboard away), `MirroredIcon`, `AppIcons`, `AppIconButton`, `ChoiceDialog`, `RowGroup`, `SettingRow`, `SheetHeader`, `DesignTokens` (spacing, size and motion tokens). Shared: `BrandGridMotion`.
-- **`ui/components/charts/`** — `DonutChart` + `DonutChartDefaults`, `LineChart`, `BarChart`. Shared: `ChartGeometry`.
-- **`ui/theme/`** — `Color`, `Theme` (`CheckInAppTheme`, the only `SparkTheme`), `Type`.
-- **`util/`** — `TimeFormat` (every user-facing date, clock and duration), `LatinDigits`, `DisplayLocale`, `AppLanguage`, `AnimationScale`, `RetryBackoff`. Shared: `TimeUnits`, `DurationParts`.
+- **root** — `MainActivity` (every intent, and what the root gate decided) and `CheckInApplication` (holds the container).
+- **`time/`** — the clock, the zone and the day's rollover: `TimeSource`; shared `DayClock`.
+- **`data/`** — shared: the rules over the record and the habits (`ConsistencyStats`, `SessionRhythm`, `HabitRules`, `HabitWrites`).
+- **`data/local/`** — the record in Room (`docs/app-data.md`): `AppDatabase` (its migrations and `seedIfEmpty`), the entities and DAOs, `LegacyStores`. Shared: `RecordMigration`, `DailyAggregate`, `ClosedBy`.
+- **`data/repository/`** — the one gateway to each table: `CheckInRepository`, `HabitRepository`, over `RecordWriter` (each write one transaction, with its outbox entry while sync is on).
+- **`record/`** — shared: the record of schema 3 as both apps read and write it. `RecordSchema` (the triggers), `RecordDays` (what is derived, never stored), `RecordCodec` (a change set's JSON), `NudgeRecord`.
+- **`sync/`** — paid sync. `SyncRunner` (a round, setup, joining, leaving), `SyncAccount`, `SyncSessions` (the lease, the push-first check-out), `SyncApi`, `LocalRecord`, `DeviceStore` (never backed up), `SyncPurchases`. Shared: the platform's contract (`docs/api.md` in the platform repository) and the pure rules, `RecordMerge`, `AccountJoin`, `OutboxSplit`, `SyncSetupRules`.
+- **`di/`** — `AppContainer`, where everything is built.
+- **`platform/`** — seams over Android's side effects: `KeyValues` and the stores on it (`SettingsStore`, `SeenPrompts`), `LanguageSettings`, `CsvExporter`, `AppUpdates`. Shared: `CsvFormat` (frozen columns).
+- **`widget/`** — the home-screen widget and the Quick Settings tile: `CheckInWidgetProvider` and `CheckInTileService` (paths frozen), `WidgetFace` (all it may show), `WidgetSync`.
+- **`service/`** — `CheckInService`, the timer notification only, with `ServiceController` and `ServiceReconciler`.
+- **`session/`** — what happens to a session: `SessionActions` (gated check-in and check-out with every side effect), `SessionLifecycle` (package map in its KDoc), `SessionWatchdog`, `SessionAlarms`. Shared: `SessionRules` (the record's invariants), `SessionSchedule`, `SessionClock`.
+- **`notify/`** — notifications: `Notifier` (guarded posting; the package map in its KDoc), `NotificationChannels`, `HabitChannels`, `HabitSync`, `NotificationIds`.
+- **`notify/nudge/`** — habit reminders: `NudgeDispatcher` (the only poster), `GuardedNudges` (what everything outside calls), `NudgeAlarms`, `NudgeLog`, `NudgeCatalog`. Shared: `NudgeDay` (the ladder), `NudgeEligibility`, `NudgeSchedule`, `NudgeConfig`, `NudgeVoice`, `NudgePlan` (iOS's planner).
+- **`launch/`** — every nudge, widget and picker tap: `TapResolver`; shared `TapRouting`.
+- **`ui/`** — `AppRoot` (ranks tour → account join → naming → picker/gate → widget page → nav host) and `SplashExit`.
+- **`ui/update/`** — the in-app update offer: `AppUpdateOffer`, `UpdateCheckTurn`.
+- **`ui/checkin/`** — the Check-In tab and the check-out celebration: `CheckInScreen`, `CheckInViewModel`, `CheckOutSignal`.
+- **`ui/history/`** — the History tab: `HistoryScreen`, `HistoryViewModel`. Shared: `CalendarMonth`.
+- **`ui/reports/`** — the Reports tab: `ReportsScreen`, `ReportsViewModel`. Shared: `ReportScope`, `ReportFigures`, `ReportsSeries`.
+- **`ui/settings/`** — the Settings tab: `SettingsScreen`, `LanguageRow`.
+- **`ui/sync/`** — sync's setup and state: `SyncScreen`, `SyncViewModel`, `JoinAccountScreen` (first run's sign-in).
+- **`ui/habits/`** — managing, naming and picking habits: `HabitsViewModel` (one activity-scoped instance), `HabitsScreen`, `HabitEditorSheet`, `HabitForm` (the one save rule), `NameHabitScreen`, `HabitPickerScreen` (the widget's), `ReminderTimePicker` (the one Material component left).
+- **`ui/presence/`** — the gate: `PresenceGate`, `PresenceCheckSignal`, `PresenceCheckScreen`, `DeviceUnlock`, `PresenceHardware`. Shared: `PresenceCheckRules` (pass and fallback timings), `FaceDetectSupport`, `FaceBox`.
+- **`ui/about/`** — `OpenSourceLibraries` (the hand-maintained licence list), `ExternalLinks` (every outbound intent), `Feedback`.
+- **`ui/navigation/`** — `Screen` (`allScreens`, the one registry), `AppNavScaffold`, `NavigationGraph`, `HabitSwitcher`.
+- **`ui/welcome/`** — the tour and the widget page: `WelcomeScreen`, `WelcomePages`, `TypedLinesPage`, `WidgetPageState`. Shared: `FirstRun` (first run's order), `TypingTimeline`, `GlimpseStage`, `TourTaps`.
+- **`ui/components/`** — building blocks several screens share, `DesignTokens` (spacing, size and motion) first. Shared: `BrandGridMotion`.
+- **`ui/components/charts/`** — `DonutChart`, `LineChart`, `BarChart`. Shared: `ChartGeometry`.
+- **`ui/theme/`** — `CheckInAppTheme` (the only `SparkTheme`), and the colours and type it is built from.
+- **`util/`** — `TimeFormat` (every user-facing date, clock and duration), `LatinDigits`, `AppLanguage`, `AnimationScale`. Shared: `TimeUnits`, `DurationParts`.
 
 ## Rules pages
 
