@@ -204,7 +204,7 @@ internal const val RELEASED_SCALE = 1.12f
 
 /**
  * The `overlayDim` opacity: night paper over the whole preview once the pass shows, so a face still
- * moving in it recedes, and behind the status bar throughout ([PresenceCheckScreen]'s status scrim).
+ * moving in it recedes, and behind the status bar throughout ([PresenceCheckContent]'s status scrim).
  */
 internal const val OVERLAY_DIM_ALPHA = 0.6f
 private const val FOLLOW_MS = 200

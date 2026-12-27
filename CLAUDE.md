@@ -104,7 +104,7 @@ Every package, by what it holds and the types to start from; `verifyDocMap` hold
 - **`ui/settings/`** — the Settings tab: `SettingsScreen`, `LanguageRow`.
 - **`ui/sync/`** — sync's setup and state: `SyncScreen`, `SyncViewModel`, `JoinAccountScreen` (first run's sign-in).
 - **`ui/habits/`** — managing, naming and picking habits: `HabitsViewModel` (one activity-scoped instance), `HabitsScreen`, `HabitEditorSheet`, `HabitForm` (the one save rule), `NameHabitScreen`, `HabitPickerScreen` (the widget's), `ReminderTimePicker` (the one Material component left).
-- **`ui/presence/`** — the gate: `PresenceGate`, `PresenceCheckScreen`, `DeviceUnlock`, `PresenceHardware`. Shared: `PresenceCheckRules` (pass and fallback timings), `FaceDetectSupport`, `FaceBox`.
+- **`ui/presence/`** — the gate: `PresenceGate`, `PresenceCheckScreen` (over `PresenceCheckState`, `FaceCamera` and `PresenceCheckContent`), `DeviceUnlock`, `PresenceHardware`. Shared: `PresenceCheckRules` (pass and fallback timings), `FaceDetectSupport`, `FaceBox`.
 - **`ui/about/`** — `OpenSourceLibraries` (the hand-maintained licence list), `ExternalLinks` (every outbound intent), `Feedback`.
 - **`ui/navigation/`** — `Screen` (`allScreens`, the one registry), `AppNavScaffold`, `NavigationGraph`, `HabitSwitcher`.
 - **`ui/welcome/`** — the tour and the widget page: `WelcomeScreen`, `WelcomePages`, `TypedLinesPage`, `WidgetPageState`. Shared: `FirstRun` (first run's order), `TypingTimeline`, `GlimpseStage`, `TourTaps`.
