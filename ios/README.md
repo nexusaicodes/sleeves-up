@@ -214,8 +214,8 @@ the email address and the purchase; the widget's collects nothing.
   device without sync never registers.
 - **`Habits/`**: `habitSwitcher`, the centred title of Check-In, History and Reports (the habit's name and a down
   chevron), whose sheet lists the active
-  habits by name with the shown one checked (a tap shows it and stays on the tab), titled Habits
-  with a pencil at each habit's end opening its editor over the tab and a last New habit row adding
+  habits by name in one outlined card with the shown one ticked (a tap shows it and stays on the tab),
+  under Habits and a gear that opens the Habits screen, and a last New habit row adding
   one, which is then shown (`HabitEditorFor`, the editor both open); the Habits screen, management only (a row opens its editor, New habit adds one,
   and an Archived row, while any habit is archived, opens `ArchivedHabitsView`, each with Restore,
   which returns once the last is restored); with every habit archived the app stays open on the last

@@ -388,10 +388,10 @@
     <string name="habit_editor_new_title">New Habit</string>
     <string name="habit_editor_edit_title">Edit Habit</string>
     <string name="habit_edit">Edit habit</string>
-    <!-- The switcher's sheet: its title, and each row's tap action, spoken by TalkBack, which shows
-         that habit on every tab. -->
+    <!-- The switcher's sheet: each row's tap action, spoken by TalkBack, which shows that habit on
+         every tab. -->
     <string name="habit_select">Show this habit</string>
-    <!-- Spoken on the check beside the habit every tab is showing. -->
+    <!-- Spoken on the tick beside the habit every tab is showing. -->
     <string name="habit_selected">Showing</string>
     <string name="habit_archive">Archive</string>
     <string name="habit_restore">Restore</string>

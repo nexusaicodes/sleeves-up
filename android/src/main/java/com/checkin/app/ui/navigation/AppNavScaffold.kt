@@ -131,7 +131,13 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
                 onNewHabit = { sheets.adding = true },
             )
             HabitEventSnackbars(habitsViewModel, snackbarHostState)
-            HabitSheets(sheets, habitsState, habitsViewModel, onTab = currentScreen is Screen.Tab)
+            HabitSheets(
+                state = sheets,
+                habits = habitsState,
+                viewModel = habitsViewModel,
+                onTab = currentScreen is Screen.Tab,
+                onManage = { navController.navigate(Screen.Habits.route) { launchSingleTop = true } },
+            )
             if (offerUpdates) {
                 AppUpdateOffer(turn = updateTurn, sessionOpen = habitsState.running != null)
             } else {

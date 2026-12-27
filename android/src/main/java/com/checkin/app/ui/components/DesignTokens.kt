@@ -59,7 +59,10 @@ val HERO_ICON_SIZE = 56.dp
 /** The welcome tour's glimpse dot: the week's cells met in the middle, half a cell across, solid brass. */
 val GLIMPSE_DOT = 20.dp
 
-/** The `hairline` stroke: the bar and line charts' baseline, the line chart's dashed average, and the naming step's link underline. */
+/**
+ * The `hairline` stroke: the bar and line charts' baseline, the line chart's dashed average, the naming
+ * step's link underline and the switcher sheet's card.
+ */
 val HAIRLINE = 1.dp
 
 /** The `emphasis` stroke: a focused field's line, and a field's line while it shows a problem. */

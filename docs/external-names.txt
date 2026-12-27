@@ -82,6 +82,7 @@ Card
 Check
 Checkbox
 ChevronHorizontalDown
+CircleCheckFill
 ClockArrow
 Danger
 Ghost
@@ -90,7 +91,6 @@ IconSize
 LeboncoinIcons
 LockOutline
 NeutralFace
-PenOutline
 Plus
 Popover
 Primary
