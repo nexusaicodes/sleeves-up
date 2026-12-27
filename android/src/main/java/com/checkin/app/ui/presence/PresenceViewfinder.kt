@@ -115,8 +115,10 @@ internal fun PresenceViewfinder(stage: GateStage, face: FaceBox?, modifier: Modi
             if (opacity > 0f) {
                 scale(breath * widened, pivot = frame.center) {
                     val halo = paper.copy(alpha = OVERLAY_HALO_ALPHA * opacity)
-                    brackets(frame, halo, STROKE_WIDTH.toPx() + HALO_WIDTH.toPx() * 2)
-                    brackets(frame, color.copy(alpha = color.alpha * opacity), STROKE_WIDTH.toPx())
+                    // Both on one centre line, half the halo in, so it shows evenly on either side.
+                    val haloWidth = STROKE_WIDTH.toPx() + HALO_WIDTH.toPx() * 2
+                    brackets(frame, halo, haloWidth, inset = haloWidth / 2)
+                    brackets(frame, color.copy(alpha = color.alpha * opacity), STROKE_WIDTH.toPx(), haloWidth / 2)
                 }
             }
         }
@@ -150,11 +152,12 @@ private fun targetFor(face: FaceBox?, width: Float, height: Float): Rect {
 }
 
 /**
- * The four corners of [frame], inset by half the stroke so it never clips: each an arc with a
+ * The four corners of [frame], their centre line [inset] inside it, half the stroke by default so it
+ * never clips: each an arc with a
  * straight run along both edges, sized from the shorter side so a tall frame keeps square corners.
  */
-internal fun DrawScope.brackets(frame: Rect, color: Color, width: Float) {
-    val box = frame.deflate(width / 2)
+internal fun DrawScope.brackets(frame: Rect, color: Color, width: Float, inset: Float = width / 2) {
+    val box = frame.deflate(inset)
     val short = box.minDimension
     val radius = short * CORNER_FRAC
     val run = short * BRACKET_FRAC

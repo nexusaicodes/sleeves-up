@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
@@ -19,6 +20,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.checkin.app.platform.Diagnostics
+import com.checkin.app.ui.theme.SparkDark
 import java.util.concurrent.atomic.AtomicReference
 
 private const val TAG = "FaceCamera"
@@ -45,7 +47,13 @@ internal fun FaceCamera(readings: CameraReadings, modifier: Modifier = Modifier)
     }
 
     AndroidView(
-        factory = { context -> PreviewView(context).also { binding.open(it, lifecycleOwner) } },
+        factory = { context ->
+            PreviewView(context).also {
+                // Its own default is black, which would flash before the first frame.
+                it.setBackgroundColor(SparkDark.background.toArgb())
+                binding.open(it, lifecycleOwner)
+            }
+        },
         modifier = modifier.onSizeChanged { binding.viewSize.set(it) },
     )
 }

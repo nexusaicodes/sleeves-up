@@ -6,6 +6,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +36,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Ghost
 import com.adevinta.spark.components.text.Text
@@ -143,10 +145,9 @@ fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel, offerSignIn: 
                 val density = LocalDensity.current
                 val otherWayIn = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = Spacing.Xl)
                     .onSizeChanged { size ->
                         // Hidden, the door measures 0; the room keeps the height it had.
-                        if (size.height > 0) otherWayInHeight = with(density) { size.height.toDp() } + Spacing.Xl
+                        if (size.height > 0) otherWayInHeight = with(density) { size.height.toDp() }
                     }
                 if (offerSignIn) {
                     val fade = if (animated) tween<Float>(CROSSFADE_MS) else snap()
@@ -157,7 +158,18 @@ fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel, offerSignIn: 
                         enter = fadeIn(fade),
                         exit = fadeOut(fade),
                     ) {
-                        Button.Ghost(onClick = onSignIn) { UnderlinedLabel(stringResource(R.string.first_run_sign_in)) }
+                        // On the page's paper, so fields scrolling under it at a large font never show through.
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(SparkTheme.colors.background)
+                                .padding(bottom = Spacing.Xl),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Button.Ghost(onClick = onSignIn) {
+                                UnderlinedLabel(stringResource(R.string.first_run_sign_in))
+                            }
+                        }
                     }
                 }
             }

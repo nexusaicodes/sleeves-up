@@ -57,13 +57,13 @@ struct ReminderGlimpse: View {
                             .foregroundStyle(Palette.paper200)
                             .opacity(press)
                     }
+                    .scaleEffect(1 - (1 - Self.pressedScale) * press)
                     .background(
                         Capsule()
                             .fill(Palette.supportVariant.opacity(press))
                             .padding(.horizontal, -Spacing.s)
                             .padding(.vertical, -Spacing.xxs)
                     )
-                    .scaleEffect(1 - (1 - Self.pressedScale) * press)
                 ForEach([String(app: "Snooze"), String(app: "Skip today")], id: \.self) {
                     Text($0).font(AppFont.labelLarge).foregroundStyle(Palette.supportVariant)
                 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Fingerprint
@@ -35,6 +36,7 @@ import com.adevinta.spark.icons.LockOutline
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
 import com.checkin.app.ui.components.AppIconButton
+import com.checkin.app.ui.components.CONTENT_MAX_WIDTH
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.CheckInAppTheme
@@ -101,8 +103,9 @@ internal fun PresenceCheckContent(
             shape = SparkTheme.shapes.large,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth()
                 .navigationBarsPadding()
+                .widthIn(max = CONTENT_MAX_WIDTH)
+                .fillMaxWidth()
                 .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, bottom = Spacing.L),
         ) {
             GateCard(
@@ -145,7 +148,8 @@ private fun GateCard(
 
         errorMessage?.let { StatusLine(it, SparkTheme.colors.error) }
 
-        if (cameraUsable == false) {
+        // Neither line outlives the pass: device unlock passes on a camera that cannot look.
+        if (cameraUsable == false && !passed) {
             StatusLine(
                 stringResource(
                     if (fallback.usable) R.string.presence_unsupported else R.string.presence_unsupported_no_unlock,

@@ -21,6 +21,7 @@ private struct HabitSwitcher: ViewModifier {
     let title: String?
 
     @State private var door: HabitDoor?
+    @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = Size.icon
 
     func body(content: Content) -> some View {
         content
@@ -42,7 +43,10 @@ private struct HabitSwitcher: ViewModifier {
             HStack(spacing: Spacing.s) {
                 Text(habits.selected.map(HabitText.name) ?? "").font(AppFont.titleLarge).lineLimit(1)
                 // A down chevron: the title opens a choice, as a photo album's or an account's does.
-                Image(systemName: habits.isLocked ? "lock.fill" : "chevron.down").font(AppFont.bodySmall)
+                Image(systemName: habits.isLocked ? "lock" : "chevron.down")
+                    .font(AppFont.bodyMedium)
+                    .imageScale(.large)
+                    .frame(width: iconSize, height: iconSize)
             }
             .opacity(habits.isLocked ? Opacity.muted : 1)
         }
@@ -51,7 +55,7 @@ private struct HabitSwitcher: ViewModifier {
     }
 }
 
-/// The switcher's sheet: **Habits** as a muted heading over one outlined card of the active habits by
+/// The switcher's sheet: one outlined card of the active habits by
 /// name alone (no times, as the widget's picker) and a last row, New habit; under the card, while any
 /// habit is archived, Archived habits with their number. A habit's name shows it on every tab and its
 /// three dots open its editor. The shown habit's whole row is filled as well as ticked. Nothing in it

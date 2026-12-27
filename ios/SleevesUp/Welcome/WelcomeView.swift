@@ -80,9 +80,6 @@ struct WelcomeView: View {
 
     @Environment(\.layoutDirection) private var layoutDirection
 
-    /// Which way the next page lies: the reading direction's end.
-    private var direction: CGFloat { layoutDirection == .rightToLeft ? -1 : 1 }
-
     /// Whether the tour plays, followed live: turning VoiceOver on mid-tour stills it, since typing
     /// and moving on by itself would cut a listener off.
     private var playing: Bool { !(reduceMotion || voiceOver) }
@@ -139,7 +136,8 @@ struct WelcomeView: View {
                             ClipScrim(bottom: chromeBottom)
                         }
                         .ignoresSafeArea()
-                        .offset(x: -slide * proxy.size.width * direction)
+                        // `offset` is mirrored under right-to-left, so the next page always lies at the end.
+                        .offset(x: -slide * proxy.size.width)
                     }
                     VStack(spacing: 0) {
                         VStack(spacing: 0) {
@@ -160,7 +158,10 @@ struct WelcomeView: View {
                             chromeBottom = $0
                         }
                         TypedLinesContent(lines: lines, stage: stage, elapsedMs: elapsedMs)
-                            .offset(x: (1 - slide) * proxy.size.width * direction)
+                            // The still tour's Get started, its height held empty, so the lines rest where
+                            // they do when still, as on Android.
+                            .padding(.bottom, Spacing.xl + AppButtonStyle.fullScreenHeight + Spacing.l)
+                            .offset(x: (1 - slide) * proxy.size.width)
                     }
                     .readableWidth()
                     // The whole screen below the bar and Skip takes the tour's taps, on a still
@@ -362,7 +363,8 @@ struct WelcomePageView: View {
     @AccessibilityFocusState private var addWidgetFocused: Bool
 
     /// Android's `FullScreenMessage`: the hero icon drawn bare in ink, 24 from the icon to the title,
-    /// 16 from the title to the body, 32 at the sides; it scrolls when the text outgrows the page.
+    /// 16 from the title to the body, 32 at the sides, centred down the page; it
+    /// scrolls when the text outgrows the page.
     /// The widget page's Add widget sits 24 below the body, as Android's, and opens the steps in a
     /// sheet; closing it returns VoiceOver's focus to the button. Not now sits 8 below it.
     var body: some View {
@@ -378,7 +380,6 @@ struct WelcomePageView: View {
                     }
                     .frame(width: Size.heroIcon, height: Size.heroIcon)
                     .accessibilityHidden(true)
-                    .padding(.top, proxy.size.height * Size.fullScreenAnchor)
                     Text(page.title)
                         .font(AppFont.headlineSmall)
                         .foregroundStyle(Palette.ink)
@@ -406,8 +407,8 @@ struct WelcomePageView: View {
                     }
                 }
                 .padding(.horizontal, Spacing.xxl)
-                .padding(.bottom, Spacing.xxl)
-                .frame(maxWidth: .infinity)
+                .padding(.vertical, Spacing.xxl)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
