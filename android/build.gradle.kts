@@ -6,9 +6,9 @@ import java.util.zip.ZipFile
 import javax.inject.Inject
 
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.plugin.compose")
-    id("com.google.devtools.ksp")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 // Optional release signing, populated from a git-ignored keystore.properties at the project root.
@@ -153,44 +153,44 @@ ksp {
 dependencies {
     // Core
     implementation(project(":shared"))
-    implementation("androidx.core:core-ktx:1.19.1")
-    implementation("androidx.core:core-splashscreen:1.0.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
-    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation(libs.core.ktx)
+    implementation(libs.core.splashscreen)
+    implementation(libs.lifecycle.runtime.ktx)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.activity.compose)
 
     // Compose
-    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-graphics")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material3:material3-window-size-class")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation(platform("com.adevinta.spark:spark-bom:4.2.1"))
-    implementation("com.adevinta.spark:spark")
-    implementation("com.adevinta.spark:spark-icons")
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material3.window.size)
+    implementation(libs.compose.material.icons.extended)
+    implementation(platform(libs.spark.bom))
+    implementation(libs.spark)
+    implementation(libs.spark.icons)
 
     // Navigation
-    implementation("androidx.navigation:navigation-compose:2.10.2")
+    implementation(libs.navigation.compose)
 
     // Room Database
-    implementation("androidx.room:room-runtime:2.8.5")
-    implementation("androidx.room:room-ktx:2.8.5")
-    ksp("androidx.room:room-compiler:2.8.5")
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
 
     // ViewModel
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
+    implementation(libs.lifecycle.viewmodel.compose)
 
     // CameraX
-    implementation("androidx.camera:camera-core:1.5.0")
-    implementation("androidx.camera:camera-camera2:1.5.0")
-    implementation("androidx.camera:camera-lifecycle:1.5.0")
-    implementation("androidx.camera:camera-view:1.5.0")
+    implementation(libs.camera.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.view)
 
     // Device-unlock fallback, offered when the camera cannot run a check or has looked without
     // finding anyone for DeviceUnlock.DEVICE_UNLOCK_OFFERED_AFTER_MS
-    implementation("androidx.biometric:biometric:1.1.0")
+    implementation(libs.biometric)
 
     // Declared only to raise the version biometric 1.1.0 would otherwise pin, and it is load-bearing:
     // that release depends on fragment 1.2.5, whose FragmentActivity.startActivityForResult still
@@ -202,48 +202,48 @@ dependencies {
     // biometric 1.1.0 is still the newest stable, so the floor has to be stated here.
     // A removed dependency can lower a version another relied on, as this one shows: diff
     // `:app:dependencies --configuration releaseRuntimeClasspath` after any removal.
-    implementation("androidx.fragment:fragment:1.8.2")
+    implementation(libs.fragment)
 
     // Hourly backstop pass: the session-service revive, the nudge re-arm and the send-ledger
     // prune all hang off it (see notify/nudge/NudgeWorker). Nudges are delivered by an alarm.
-    implementation("androidx.work:work-runtime-ktx:2.12.0")
+    implementation(libs.work.runtime.ktx)
 
     // Flexible in-app update prompt (platform/AppUpdates). It asks the Play Store app over IPC and
     // declares no permission; it brings core-common and gms basement/tasks, all proprietary terms
     // listed in OpenSourceLibraries. Not the -ktx artifact, whose old fragment/coroutines floors and
     // Flow wrapper this needs none of.
-    implementation("com.google.android.play:app-update:2.1.0")
+    implementation(libs.app.update)
     // Play Billing: the one-time sync purchase. Proprietary terms, listed in OpenSourceLibraries;
     // declares com.android.vending.BILLING, allowed in merged-manifest-allowlist.txt.
-    implementation("com.android.billingclient:billing:9.2.1")
+    implementation(libs.billing)
 
     // Floors for libraries that arrive only transitively, at the versions the Spark design system
     // (com.adevinta.spark 4.2.1) resolves them to, so adopting it adds artifacts without moving any
     // the app already ships. A constraint adds nothing to the graph by itself: each takes effect
     // only on a library something else already brings.
     constraints {
-        implementation("androidx.annotation:annotation-experimental:1.5.1")
-        implementation("androidx.appcompat:appcompat:1.8.0")
-        implementation("androidx.appcompat:appcompat-resources:1.8.0")
-        implementation("androidx.exifinterface:exifinterface:1.4.2")
-        implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-        implementation("androidx.startup:startup-runtime:1.2.0")
-        implementation("androidx.window:window:1.5.1")
-        implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-        implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.11.0")
+        implementation(libs.floor.annotation.experimental)
+        implementation(libs.floor.appcompat)
+        implementation(libs.floor.appcompat.resources)
+        implementation(libs.floor.exifinterface)
+        implementation(libs.floor.profileinstaller)
+        implementation(libs.floor.startup.runtime)
+        implementation(libs.floor.window)
+        implementation(libs.floor.coroutines.android)
+        implementation(libs.floor.serialization.core)
     }
 
     // Testing
     // JUnit plus the coroutines test dispatcher, and nothing else: the suite is pure JVM and mocks
     // nothing, standing every seam up with a hand-written fake instead (android/src/test/.../Fakes.kt).
     // There is no androidTest source set, so no instrumentation dependency has anything to run.
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.junit)
     // A real SQLite for the record's migration and trigger tests, on the JVM; never packaged.
-    testImplementation("androidx.sqlite:sqlite-bundled-jvm:2.6.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
+    testImplementation(libs.sqlite.bundled.jvm)
+    testImplementation(libs.kotlinx.coroutines.test)
     // The fake sync server builds its documents with the same JSON library the shared module reads them with.
-    testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
-    debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation(libs.kotlinx.serialization.json)
+    debugImplementation(libs.compose.ui.tooling)
 }
 
 // Spark's Compose Resources ship Nunito Sans a second time, as assets under

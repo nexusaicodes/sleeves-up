@@ -5,17 +5,17 @@
 // AGP documents it as the one way to choose a newer KGP.
 buildscript {
     dependencies {
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+        classpath(libs.kotlin.gradle.plugin)
     }
 }
 
 plugins {
-    id("com.android.application") version "9.4.1" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21" apply false
-    id("com.google.devtools.ksp") version "2.3.12" apply false
-    id("io.gitlab.arturbosch.detekt") version "1.23.8"
-    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.kotlin.compose) apply false
+    alias(libs.plugins.kotlin.serialization) apply false
+    alias(libs.plugins.ksp) apply false
+    alias(libs.plugins.detekt)
+    alias(libs.plugins.ktlint)
 }
 
 // Static analysis is applied to every project, including this root build script itself, so the
@@ -49,7 +49,7 @@ allprojects {
 
     ktlint {
         // Rule set and code style come from .editorconfig; the plugin only supplies the runner.
-        version.set("1.5.0")
+        version.set(rootProject.libs.versions.ktlint.engine)
         android.set(true)
         ignoreFailures.set(false)
         reporters {
