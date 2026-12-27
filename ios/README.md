@@ -247,23 +247,20 @@ rather than edit them.
 
 ## Building and running the app
 
-Needs a Mac with Xcode, an iOS simulator runtime (`xcodebuild -downloadPlatform iOS`) and
-[XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.48.0 (`brew install xcodegen`; CI pins that
-release by hash). The Xcode project is generated from `project.yml` and is not checked in. GRDB is
-pinned to a revision by `Package.resolved` here, copied into the generated project so Xcode resolves
-nothing else (after a deliberate GRDB bump, copy the new file back). Every build names the sync
+Needs a Mac with Xcode 26.3, the version CI builds with (another builds with a warning), and an iOS
+simulator runtime (`xcodebuild -downloadPlatform iOS`). The Xcode project is generated from
+`project.yml` and is not checked in: `generate.sh` writes it with a pinned
+[XcodeGen](https://github.com/yonaskolb/XcodeGen), which it downloads once, and copies in
+`Package.resolved`, which pins GRDB to a revision (after a deliberate GRDB bump, copy the new file
+back). Every build names the sync
 server, and fails without one (`docs/build-and-ci.md`): `Config/write-sync-config.sh` writes it into
 the git-ignored `Config/Sync.xcconfig` once, so Xcode's Run and the commands below need nothing more.
 
 ```bash
 cd ios
 Config/write-sync-config.sh https://…   # writes Config/Sync.xcconfig, once
-xcodegen generate                        # writes SleevesUp.xcodeproj
-mkdir -p SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
-cp Package.resolved SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
-open SleevesUp.xcodeproj   # then Run, or build and test from the command line:
-xcodebuild -project SleevesUp.xcodeproj -scheme SleevesUp \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test
+./generate.sh                            # writes SleevesUp.xcodeproj; then open it and Run
+./test.sh                                # or generate it and run every iOS test, as CI does
 ```
 
 `SleevesUpTests` runs `SessionStore`, `HabitStore` and `HistoryStore` against an in-memory record:
@@ -285,7 +282,8 @@ reminder's answer arriving, an open session in its own zone, a handover, paged p
 the snapshot, the rejoin after a server restore, the lease, a pause lifted at launch), `PushPingsTests` a ping's round and the token handed over once, `JoinAccountTests` first run's sign-in from the naming page (the account's habits arriving with no merge preview, a failing download held and counted with no way back, a relaunch picking it up again, Back before it signing out, an account with no record leaving the habit to name), `SyncScreenTests` the Sync screen's setup, what each failure says, the purchase and its return after a refund, Cancel before setup finishes, and the finished page's status, devices and deletion, `DeviceStoreTests` what sync keeps and forgets (the device id outlives a sign-out, no secret does), and `SyncSessionsTests` the lease and the check-out routes (a revoked token letting another device's session close here, a close whose answer was lost not refused, a refusal's notification and the write that takes it away, a check-out closing the session it asked about).
 
 If the simulator refuses to launch
-the test host ("Application failed preflight checks"), boot a different simulator and use that.
+the test host ("Application failed preflight checks"), use another:
+`DESTINATION='platform=iOS Simulator,arch=arm64,name=iPhone 17' ./test.sh`.
 
 **On the simulator** there is no front camera, so the gate asks for no camera permission and
 offers device unlock at once. The
