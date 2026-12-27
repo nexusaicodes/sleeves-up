@@ -98,7 +98,7 @@ struct HabitNameField: View {
                 .multilineTextAlignment(.center)
                 .padding(Spacing.l)
                 .overlay(alignment: .bottom) {
-                    Rectangle().fill(ruleColor).frame(height: focused || shownProblem != nil ? 2 : 1)
+                    Rectangle().fill(ruleColor).frame(height: focused || shownProblem != nil ? Size.emphasis : Size.hairline)
                         .animation(problemFade, value: shownProblem)
                 }
         } else {
@@ -200,8 +200,7 @@ struct HabitEditorView: View {
                     }
                     if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
                 } header: {
-                    // A group's label: Body in ink-muted above the tiles, as Android's `RowGroup`.
-                    Text("Name").font(AppFont.bodyMedium).foregroundStyle(Palette.inkMuted).textCase(nil)
+                    SectionHeader("Name")
                 }
                 .rowOnPaper()
                 Section {
@@ -249,7 +248,7 @@ struct HabitEditorView: View {
                 }
                 Spacer(minLength: 0)
                 Button(action: save) { Label("Save", systemImage: "checkmark") }
-                    .buttonStyle(AppButtonStyle(kind: .primary, height: Size.minTouchTarget))
+                    .buttonStyle(.primary)
                     .disabled(minuteProblem(reminderMinute) != nil)
             }
         }

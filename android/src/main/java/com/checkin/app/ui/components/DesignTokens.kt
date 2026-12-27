@@ -65,7 +65,10 @@ val GLIMPSE_DOT = 20.dp
  */
 val HAIRLINE = 1.dp
 
-/** The `emphasis` stroke: a focused field's line, and a field's line while it shows a problem. */
+/**
+ * The `emphasis` stroke: a focused field's line, a field's line while it shows a problem, the calendar's
+ * selected-day ring, the line chart's line and the welcome tour's progress bar.
+ */
 val EMPHASIS = 2.dp
 
 /** The pager's dots and the chart legend's swatches. */

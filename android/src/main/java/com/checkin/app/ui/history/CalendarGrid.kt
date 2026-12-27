@@ -25,19 +25,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.data.local.DailyAggregate
 import com.checkin.app.ui.components.DOT_SIZE_SMALL
+import com.checkin.app.ui.components.EMPHASIS
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.CheckInAppTheme
+import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
 import com.checkin.app.ui.theme.RECORDED_DAY_ALPHA
 import com.checkin.app.ui.theme.dayColor
@@ -148,7 +148,7 @@ internal fun WeekdayRow() {
 }
 
 /** The selected day's ring: ink, 7:1 on a recorded cell and 11:1 on the page. */
-private val SELECTION_RING = 2.dp
+private val SELECTION_RING = EMPHASIS
 
 /** The gap between neighbouring cells' drawn shapes, inside each cell's touch target. */
 private val CELL_INSET = Spacing.Xxs
@@ -233,8 +233,7 @@ private fun DayCell(
         ) {
             Text(
                 text = day.toString(),
-                style = SparkTheme.typography.body2,
-                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                style = if (isToday) LocalAppTypography.current.todayNumber else SparkTheme.typography.body2,
                 color = textColor,
             )
             if (isToday) {

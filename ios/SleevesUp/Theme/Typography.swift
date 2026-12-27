@@ -10,9 +10,7 @@ import SwiftUI
 /// Ticking figures take `.monospacedDigit()`: Outfit's `1` is half the width of its `0`.
 enum AppFont {
 
-    static let displayMedium = display(45, .regular, relativeTo: .largeTitle)
     static let displaySmall = display(36, .regular, relativeTo: .largeTitle)
-    static let headlineMedium = display(28, .regular, relativeTo: .title)
     static let headlineSmall = display(24, .regular, relativeTo: .title)
     static let titleLarge = display(22, .regular, relativeTo: .title2)
     /// Any 16-point title: a card's or a section's, an empty state's, the gate card's.

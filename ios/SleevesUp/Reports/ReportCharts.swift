@@ -14,7 +14,7 @@ struct LineChartView: View {
     let reference: Float?
     let description: String
 
-    private let stroke: CGFloat = 2
+    private let stroke = Size.emphasis
 
     var body: some View {
         Canvas { context, size in
@@ -24,7 +24,7 @@ struct LineChartView: View {
             // to the edge and an all-zero window would read as a blank chart. Inset by a full stroke,
             // and lift the plot's floor above the baseline rule, so a stretch of zero days runs just
             // above the rule and the chart's foot is always the rule, never the line.
-            let rule = ChartStroke.hairline
+            let rule = Size.hairline
             let plotHeight = max(size.height - stroke - rule, 0)
             let plotTop = stroke / 2
             context.fill(
@@ -45,7 +45,7 @@ struct LineChartView: View {
                 line.addLine(to: CGPoint(x: size.width, y: y))
                 context.stroke(
                     line, with: .color(Palette.outline),
-                    style: StrokeStyle(lineWidth: ChartStroke.hairline, dash: [ChartStroke.dash, ChartStroke.dash])
+                    style: StrokeStyle(lineWidth: Size.hairline, dash: [ChartStroke.dash, ChartStroke.dash])
                 )
             }
             // A single reading has no segment to stroke, so it is a dot.
@@ -84,7 +84,7 @@ struct BarChartView: View {
         Canvas { context, size in
             guard !values.isEmpty else { return }
             let ceiling = ChartGeometry.shared.niceMaxY(rawMax: values.max() ?? 0)
-            let rule = ChartStroke.hairline
+            let rule = Size.hairline
             let plotHeight = max(size.height - rule, 0)
             context.fill(
                 Path(CGRect(x: 0, y: plotHeight, width: size.width, height: rule)),
@@ -123,7 +123,7 @@ struct DonutChartView: View {
 
     /// Grows with Dynamic Type from 112 to at most 136 points, as Android's ring grows with font scale.
     @ScaledMetric private var scaled: CGFloat = 112
-    private let stroke: CGFloat = 12
+    private let stroke = ChartStroke.donut
 
     var body: some View {
         let side = min(max(scaled, 112), 136)
@@ -161,9 +161,9 @@ struct DonutChartView: View {
     }
 }
 
-/// `docs/design-system.md`'s strokes for the charts: the hairline every baseline and reference line
-/// is drawn in, and the dash's on and off length.
+/// `docs/design-system.md`'s strokes for the charts: the donut's ring, and the dash's on and off
+/// length.
 enum ChartStroke {
-    static let hairline: CGFloat = 1
+    static let donut: CGFloat = 12
     static let dash: CGFloat = 4
 }

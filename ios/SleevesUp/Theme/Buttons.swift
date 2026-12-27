@@ -2,16 +2,15 @@ import SwiftUI
 
 /// The app's buttons, Spark's rebranded set: `primary` is ink (one per screen), `secondary` brass,
 /// `tertiary` outlined and `ghost` text alone (`link` the same, its label underlined: the naming
-/// step's other way in), every label in Label (`labelLarge`). Each keeps a
-/// 48-point target whatever it looks like: `height` is 56 for the action pinned below a full-screen
-/// page (`primary`) and 48 in content. None is ever red: an action is coloured by what it does,
-/// never by an outcome.
+/// step's other way in), every label in Label (`labelLarge`). Each is 48 tall in content;
+/// `fullScreen` is the primary at 56, the action pinned below a full-screen page. None is ever red: an
+/// action is coloured by what it does, never by an outcome.
 struct AppButtonStyle: ButtonStyle {
 
     enum Kind { case primary, secondary, tertiary, ghost }
 
     var kind: Kind = .primary
-    var height: CGFloat = Self.fullScreenHeight
+    var height: CGFloat = Size.minTouchTarget
     var font: Font = AppFont.labelLarge
     /// A label colour other than the kind's own: the welcome tour's Skip, crossing to the night
     /// scheme's ink over the clip.
@@ -43,7 +42,7 @@ struct AppButtonStyle: ButtonStyle {
             .foregroundStyle(tint ?? labelColor)
             .background(fill, in: Capsule())
             .overlay {
-                if kind == .tertiary { Capsule().strokeBorder(Palette.outline, lineWidth: 1) }
+                if kind == .tertiary { Capsule().strokeBorder(Palette.outline, lineWidth: Size.hairline) }
             }
             .contentShape(Capsule())
             .opacity(isEnabled ? (configuration.isPressed ? Opacity.pressed : 1) : Opacity.disabled)
@@ -65,10 +64,25 @@ struct AppButtonStyle: ButtonStyle {
     }
 }
 
+/// A control that draws its own shape (the Check-In action, a calendar day, a row of the habit sheets):
+/// nothing but the app's pressed feedback.
+struct PressedStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? Opacity.pressed : 1)
+    }
+}
+
+extension ButtonStyle where Self == PressedStyle {
+    static var pressed: PressedStyle { PressedStyle() }
+}
+
 extension ButtonStyle where Self == AppButtonStyle {
     static var primary: AppButtonStyle { AppButtonStyle(kind: .primary) }
+    static var fullScreen: AppButtonStyle {
+        AppButtonStyle(kind: .primary, height: AppButtonStyle.fullScreenHeight)
+    }
     static var secondary: AppButtonStyle { AppButtonStyle(kind: .secondary) }
-    static var tertiary: AppButtonStyle { AppButtonStyle(kind: .tertiary, height: Size.minTouchTarget) }
+    static var tertiary: AppButtonStyle { AppButtonStyle(kind: .tertiary) }
     static var ghost: AppButtonStyle { AppButtonStyle(kind: .ghost) }
     static var link: AppButtonStyle { AppButtonStyle(kind: .ghost, underlined: true) }
 }

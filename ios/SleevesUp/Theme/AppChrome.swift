@@ -31,10 +31,6 @@ enum AppChrome {
         UITabBar.appearance().standardAppearance = paint.tab
         UITabBar.appearance().scrollEdgeAppearance = paint.tab
 
-        // The welcome tour's page dots.
-        UIPageControl.appearance().currentPageIndicatorTintColor = Palette.UI.ink
-        UIPageControl.appearance().pageIndicatorTintColor = Palette.UI.outline
-
         UISegmentedControl.appearance().selectedSegmentTintColor = Palette.UI.ink
         UISegmentedControl.appearance().backgroundColor = Palette.UI.paper200
         UISegmentedControl.appearance().setTitleTextAttributes(paint.segmentSelected, for: .selected)
@@ -86,10 +82,6 @@ enum AppChrome {
             // Top-bar title: Outfit 22 Regular, `titleLarge`, as Android's bar and the switcher.
             .font: AppFont.uiFont(display: true, size: 22, weight: .regular, textStyle: .title2),
         ]
-        nav.largeTitleTextAttributes = [
-            .foregroundColor: Palette.UI.ink,
-            .font: AppFont.uiFont(display: true, size: 32, weight: .semibold, textStyle: .largeTitle),
-        ]
         let button = UIBarButtonItemAppearance()
         button.normal.titleTextAttributes = [
             // Label, 14 Medium: every button's label but the Check-In action's.
@@ -122,11 +114,13 @@ enum AppChrome {
 
 extension View {
     /// A screen on the app's paper: a `List` or `Form` drops its grouped grey for it, its rows sit on
-    /// the raised paper (`rowOnPaper()`), and they stand 2 apart, each a distinct tile, as Android's
-    /// `RowGroup`.
+    /// the raised paper (`rowOnPaper()`), and they stand 2 apart, each a distinct tile at least a touch
+    /// target tall, as Android's `RowGroup`.
     func screenBackground() -> some View {
         scrollContentBackground(.hidden)
             .listRowSpacing(Spacing.xxs)
+            // Raises the system's own minimum, never lowers it: iOS 26's is already taller.
+            .transformEnvironment(\.defaultMinListRowHeight) { $0 = max($0, Size.minTouchTarget) }
             .background(Palette.paper.ignoresSafeArea())
     }
 
@@ -136,15 +130,14 @@ extension View {
     }
 }
 
-/// A grouped list's section heading as iOS draws one: a muted heading above the card, set apart
-/// from the rows a list-wide font would otherwise give it.
+/// A group's label above its tiles, as Android's `RowGroup` draws one: Body in ink-muted.
 struct SectionHeader: View {
     private let title: LocalizedStringKey
 
     init(_ title: LocalizedStringKey) { self.title = title }
 
     var body: some View {
-        Text(title).font(AppFont.titleMedium).foregroundStyle(Palette.inkMuted).textCase(nil)
+        Text(title).font(AppFont.bodyMedium).foregroundStyle(Palette.inkMuted).textCase(nil)
     }
 }
 
@@ -198,18 +191,6 @@ struct ExternalRow: View {
             .contentShape(Rectangle())
         }
         .accessibilityHint("Opens outside the app")
-    }
-}
-
-/// A row's trailing chevron where the row is a button rather than a `NavigationLink` (it opens a
-/// sheet, or pushes once a sheet has closed), drawn as the system draws a `NavigationLink`'s
-/// disclosure indicator, so these rows match Settings'. `chevron.forward` mirrors under right to left.
-struct DisclosureChevron: View {
-    var body: some View {
-        Image(systemName: "chevron.forward")
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(Color(uiColor: .tertiaryLabel))
-            .accessibilityHidden(true)
     }
 }
 

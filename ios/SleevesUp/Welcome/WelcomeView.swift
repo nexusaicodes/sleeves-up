@@ -300,7 +300,7 @@ struct WelcomeView: View {
                 } label: {
                     Text("Get started").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.primary)
+                .buttonStyle(.fullScreen)
                 .fullScreenActionPadding()
                 .accessibilityIdentifier("welcomeAction")
             }
@@ -392,7 +392,7 @@ struct WelcomePageView: View {
                     if let steps = page.widgetSteps {
                         // The page's one primary, at the in-content size.
                         Button("Add widget") { showingSteps = true }
-                            .buttonStyle(AppButtonStyle(kind: .primary, height: Size.minTouchTarget))
+                            .buttonStyle(.primary)
                             .accessibilityFocused($addWidgetFocused)
                             .padding(.top, Spacing.xl)
                             .sheet(isPresented: $showingSteps, onDismiss: { addWidgetFocused = true }) {

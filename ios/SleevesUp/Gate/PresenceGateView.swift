@@ -66,11 +66,15 @@ struct PresenceGateView: View {
             VStack(spacing: Spacing.l) {
                 HStack {
                     Spacer()
-                    Button("Not now", action: onDismiss)
-                        .font(AppFont.labelLarge)
-                        .padding(.horizontal, Spacing.l)
-                        .frame(minHeight: Size.minTouchTarget)
-                        .background(Self.panel, in: Capsule())
+                    Button(action: onDismiss) {
+                        Text("Not now")
+                            .font(AppFont.labelLarge)
+                            .padding(.horizontal, Spacing.l)
+                            .frame(minHeight: Size.minTouchTarget)
+                            .background(Self.panel, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.pressed)
                 }
                 Spacer()
                 VStack(spacing: Spacing.m) {

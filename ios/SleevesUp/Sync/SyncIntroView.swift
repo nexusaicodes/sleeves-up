@@ -60,7 +60,7 @@ struct SyncIntroView: View {
                 } label: {
                     Text(onLastPage ? String(app: "Get started") : String(app: "Next")).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.primary)
+                .buttonStyle(.fullScreen)
             }
             .fullScreenActionPadding()
         }

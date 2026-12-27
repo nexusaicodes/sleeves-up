@@ -84,7 +84,7 @@ private val MARK_TO_READOUT_GAP = Spacing.M
 
 /**
  * The font scale past which the readout drops to the smaller style. It is the largest type in the
- * app and so the first thing to outgrow a phone's width: at 2.0 a `displayMedium` "12h 34m" measures
+ * app and so the first thing to outgrow a phone's width: at 2.0 a `readout` "12h 34m" measures
  * wider than a 360dp screen's content box, and the step down is what keeps it on one line.
  */
 private const val READOUT_SHRINK_SCALE = 1.5f

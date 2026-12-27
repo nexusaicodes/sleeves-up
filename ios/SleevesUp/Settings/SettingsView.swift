@@ -124,7 +124,6 @@ struct SettingsView: View {
         }
     }
 
-    /// A section's footer: small and muted under the card, whatever the list's row font.
     /// The Habits row while a session runs, as Android's: dimmed, a lock where the disclosure
     /// indicator sits, at its size, in ink-muted at `disabled`, and no reason on screen; VoiceOver
     /// reads the reason as the row's value, in the switcher's words.
@@ -143,6 +142,7 @@ struct SettingsView: View {
         .accessibilityValue(HabitText.switchLocked(habits.running))
     }
 
+    /// A section's footer: small and muted under the card, whatever the list's row font.
     private func footnote(_ text: String) -> some View {
         Text(verbatim: text).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
     }

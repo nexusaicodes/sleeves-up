@@ -60,7 +60,7 @@ fun HabitPickerScreen(active: List<HabitEntry>, onPick: (habitId: String) -> Uni
                     )
                 }
                 item {
-                    // Untitled: the title above already names these rows, as on the Archived screen.
+                    // Untitled: the title above already names these rows.
                     RowGroup {
                         active.forEach { entry ->
                             row {
