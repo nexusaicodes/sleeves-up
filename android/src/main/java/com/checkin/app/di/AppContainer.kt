@@ -55,16 +55,17 @@ import com.checkin.app.sync.DeviceStore
 import com.checkin.app.sync.GzipCompressor
 import com.checkin.app.sync.HttpSyncTransport
 import com.checkin.app.sync.KeystoreSecretBox
+import com.checkin.app.sync.LeasedSessionSync
 import com.checkin.app.sync.LocalRecord
 import com.checkin.app.sync.PlayPurchases
 import com.checkin.app.sync.PurchaseSettler
+import com.checkin.app.sync.RefusalNotices
 import com.checkin.app.sync.RoundOutcome
 import com.checkin.app.sync.SyncAccount
 import com.checkin.app.sync.SyncApi
 import com.checkin.app.sync.SyncEffects
 import com.checkin.app.sync.SyncPlatform
 import com.checkin.app.sync.SyncPurchases
-import com.checkin.app.sync.SyncRefusals
 import com.checkin.app.sync.SyncRunner
 import com.checkin.app.sync.SyncSessions
 import com.checkin.app.time.SystemTimeSource
@@ -430,16 +431,20 @@ class DefaultAppContainer(context: Context) : AppContainer {
     }
 
     override val syncSessions: SyncSessions by lazy {
-        SyncSessions(
+        val leased = LeasedSessionSync(
             api = syncApi,
             store = deviceStore,
             local = localRecord,
             runner = syncRunner,
-            timeSource = timeSource,
-            refusals = SyncRefusals(notifier, AndroidStringResolver(appContext)),
+            refusals = RefusalNotices(notifier, AndroidStringResolver(appContext)),
+            effects = syncEffects,
             scope = applicationScope,
             newId = newId,
+            nowMs = timeSource::nowMillis,
+            zoneId = { timeSource.zone().id },
+            serverWaitMs = LeasedSessionSync.SERVER_WAIT_MS,
         )
+        SyncSessions(leased, syncRunner, applicationScope, newId)
     }
 
     override val syncPurchases: SyncPurchases by lazy { PlayPurchases(appContext) }

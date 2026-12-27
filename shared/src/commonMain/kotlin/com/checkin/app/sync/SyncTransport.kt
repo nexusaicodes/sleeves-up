@@ -36,6 +36,7 @@ enum class NoAnswer {
 /** Sends one request. Each app has its own over the platform's HTTP client; tests answer from a fake server. */
 fun interface SyncTransport {
     /** Never throws but for its caller's cancellation, which ends the request. */
+    @Throws(Exception::class)
     suspend fun exchange(request: SyncRequest): SyncReply
 }
 

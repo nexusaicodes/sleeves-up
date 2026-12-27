@@ -43,7 +43,7 @@ final class SyncDevice {
     var model: SyncModel { sync.model }
 
     init(
-        _ server: FakeSyncServer, clock: TestClock, serverWait: Duration = .milliseconds(200),
+        _ server: FakeSyncServer, clock: TestClock, serverWaitMs: Int64 = 200,
         tick: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(60)) }
     ) throws {
         self.server = server
@@ -57,8 +57,8 @@ final class SyncDevice {
         self.sessions = sessions
         sync = AppSync(
             transport: FakeSyncServer.Transport(server: server), rootURL: FakeSyncServer.root, stores: stores,
-            purchases: purchases, refusals: SyncRefusals(center: center), deviceModel: "Test iPhone", now: clock.now,
-            zone: clock.zoneNow, serverWait: serverWait, tick: tick
+            purchases: purchases, refusals: RefusalNotices(center: center), deviceModel: "Test iPhone", now: clock.now,
+            zone: clock.zoneNow, serverWaitMs: serverWaitMs, tick: tick
         )
         // As the app's own refresh.
         sync.onApplied = { [weak self] in

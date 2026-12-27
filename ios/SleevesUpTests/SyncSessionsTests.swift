@@ -1,15 +1,17 @@
+import GRDB
+import os
 import Shared
 import XCTest
 @testable import SleevesUp
 
-/// What sync says before a check-in and a check-out: the lease on another device's open session, and the
-/// close that reaches the server first or not at all.
+/// A check-in and a check-out through `SessionStore`, asking sync first. The lease's own cases are
+/// `:shared`'s `LeasedSessionSyncTest`; these hold what this app writes and says of its answers, and that
+/// the wait on the server ends here too.
 @MainActor
 final class SyncSessionsTests: XCTestCase {
 
-    // 2026-06-15 09:00 UTC, and that day's midnight.
+    // 2026-06-15 09:00 UTC.
     private let clock = TestClock(1_781_514_000_000)
-    private let midnight: Int64 = 1_781_568_000_000
     private let hour: Int64 = 3_600_000
     private var server: FakeSyncServer!
     private var phone: SyncDevice!
@@ -35,14 +37,6 @@ final class SyncSessionsTests: XCTestCase {
         XCTAssertTrue(server.requests.isEmpty)
     }
 
-    func testACheckInTakesTheLeaseUntilItsSessionsMidnight() async throws {
-        await phone.turnOn()
-        let outcome = try await checkIn(phone)
-        XCTAssertEqual(outcome, .opened)
-        XCTAssertEqual(server.lease?.sessionId, phone.sessions.openSession?.id)
-        XCTAssertEqual(server.lease.flatMap { SyncInstants.shared.parse(text: $0.expiresAt)?.int64Value }, midnight)
-    }
-
     func testAnotherDevicesLiveLeaseRefusesTheCheckInAndWritesNothing() async throws {
         await phone.turnOn()
         await tablet.turnOn()
@@ -50,39 +44,37 @@ final class SyncSessionsTests: XCTestCase {
         let outcome = try await checkIn(tablet)
         XCTAssertEqual(outcome, .openElsewhere)
         XCTAssertTrue(try tablet.all().isEmpty)
-        XCTAssertNotNil(tablet.center.pending[SyncRefusals.identifier])
+        XCTAssertNotNil(tablet.center.pending[RefusalNotices.identifier])
     }
 
-    func testALeaseWhoseSessionIsClosedHereIsTakenOver() async throws {
+    /// The wait is Kotlin's, over this app's own transport, whose request it cancels.
+    func testASlowServerCostsACheckInTheWaitAndItsRequestIsCancelled() async throws {
         await phone.turnOn()
-        await tablet.turnOn()
-        _ = try await checkIn(phone)
-        await phone.round()
-        await tablet.round()
-        let id = try XCTUnwrap(tablet.sessions.openSession?.id)
-        clock.nowMs += hour
-        let closed = try await checkOut(tablet)
-        XCTAssertEqual(closed?.id, id)
-        XCTAssertEqual(server.lease?.sessionId, id, "the phone still holds it")
-
-        let outcome = try await checkIn(tablet)
-        XCTAssertEqual(outcome, .opened)
-        XCTAssertEqual(server.lease?.sessionId, tablet.sessions.openSession?.id)
-    }
-
-    func testAnUnreachableOrSlowServerLetsTheCheckInThrough() async throws {
-        await phone.turnOn()
-        server.goDown()
-        var outcome = try await checkIn(phone)
-        XCTAssertEqual(outcome, .opened)
-        _ = try await checkOut(phone)
-
+        var cancelled = false
         server.intercept = { _ in
-            try? await Task.sleep(for: .seconds(30))
+            do { try await Task.sleep(for: .seconds(30)) } catch { cancelled = true }
             return SyncReply.Unanswered(why: .timeout)
         }
-        outcome = try await checkIn(phone)
+        let started = ContinuousClock.now
+        let outcome = try await checkIn(phone)
+
         XCTAssertEqual(outcome, .opened)
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(5))
+        XCTAssertTrue(cancelled)
+    }
+
+    func testADatabaseFailureLetsTheWriteGoAheadAndIsRecordedAsItself() async throws {
+        await phone.turnOn()
+        let kept = OSAllocatedUnfairLock(initialState: [Diagnostics.Failure]())
+        Diagnostics.install { failure in kept.withLock { $0.append(failure) } }
+        defer { Diagnostics.install(FailureStore.shared.keep) }
+        try await phone.stores.database.write { db in try db.execute(sql: "DROP TABLE sync_position") }
+
+        let id = await phone.sync.sessions.beforeCheckIn(newId: "new")
+
+        XCTAssertEqual(id, "new")
+        let failure = try XCTUnwrap(kept.withLock { $0 }.first { $0.place == "LeasedSessionSync.beforeCheckIn" })
+        XCTAssertEqual(failure.type, "DatabaseError")
     }
 
     func testAnotherDevicesSessionClosesThroughTheServerOrNotAtAll() async throws {
@@ -97,47 +89,15 @@ final class SyncSessionsTests: XCTestCase {
         let refused = try await checkOut(tablet)
         XCTAssertNil(refused)
         XCTAssertNotNil(tablet.sessions.openSession)
-        XCTAssertNotNil(tablet.center.pending[SyncRefusals.identifier])
+        XCTAssertNotNil(tablet.center.pending[RefusalNotices.identifier])
 
         server.comeBack()
         let closed = try await checkOut(tablet)
         XCTAssertEqual(closed?.stoppedAt, clock.nowMs)
-        XCTAssertNil(tablet.center.pending[SyncRefusals.identifier])
+        XCTAssertNil(tablet.center.pending[RefusalNotices.identifier])
         await phone.round()
         XCTAssertNil(phone.sessions.openSession)
         XCTAssertEqual(try phone.all().first?.endDeviceId, tablet.stores.device.deviceId)
     }
 
-    /// The push stored the close but its answer was lost: the second try, under the same entry id, says so.
-    func testACloseThatReachedTheServerUnansweredIsNotRefused() async throws {
-        await phone.turnOn()
-        await tablet.turnOn()
-        _ = try await checkIn(phone)
-        await phone.round()
-        await tablet.round()
-        clock.nowMs += hour
-        var lost = false
-        let server = server!
-        server.intercept = { request in
-            guard request.method == "POST", request.url.contains("/log"), !lost else { return nil }
-            lost = true
-            server.intercept = { _ in nil }
-            _ = server.answer(request)
-            return SyncReply.Unanswered(why: .timeout)
-        }
-        let closed = try await checkOut(tablet)
-        XCTAssertNotNil(closed)
-    }
-
-    func testARevokedTokenSignsOutHereAndLetsTheSessionClose() async throws {
-        await phone.turnOn()
-        await tablet.turnOn()
-        _ = try await checkIn(phone)
-        await phone.round()
-        await tablet.round()
-        server.revokeTokens()
-        let closed = try await checkOut(tablet)
-        XCTAssertNotNil(closed)
-        XCTAssertNil(tablet.stores.device.token)
-    }
 }

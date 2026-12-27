@@ -51,7 +51,8 @@ final class AppSync {
     init(
         transport: RequestSender, rootURL: String, stores: RecordStores, purchases: SyncPurchases, refusals: SyncRefusals,
         deviceModel: String, now: @escaping () -> Date = Date.init, zone: @escaping () -> TimeZone = { .current },
-        serverWait: Duration = .seconds(5), tick: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(1)) },
+        serverWaitMs: Int64 = LeasedSessionSync.companion.SERVER_WAIT_MS,
+        tick: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(1)) },
         onRound: @escaping (RoundOutcome) -> Void = { _ in }
     ) {
         let effects = Effects(settings: stores.settings, ended: onRound)
@@ -78,11 +79,11 @@ final class AppSync {
         self.rounds = rounds
         self.account = account
         self.settler = settler
-        sessions = SyncSessions(
-            api: SyncAPI(transport: transport, rootURL: rootURL, store: stores.device), store: stores.device, local: local,
-            runner: runner, refusals: refusals, newId: newId, now: now,
-            zone: zone, serverWait: serverWait
-        )
+        sessions = SyncSessions(leased: LeasedSessionSync(
+            api: api, store: stores.device, local: local, runner: runner, refusals: refusals, effects: effects,
+            scope: scope, newId: newId, nowMs: { KotlinLong(value: Clock.nowMs(now())) }, zoneId: { zone().identifier },
+            serverWaitMs: serverWaitMs
+        ))
         model = SyncModel(
             account: account, store: stores.device, runner: runner, rounds: rounds, purchases: purchases, settler: settler,
             isOn: local.isOn, habitOwedName: { try stores.database.read(Habits.active).contains { $0.name == nil } }, tick: tick
@@ -99,7 +100,7 @@ final class AppSync {
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
         let sync = AppSync(
             transport: HTTPSyncTransport(build: build, language: { AppLocale.current.identifier(.bcp47) }),
-            rootURL: baseURL.absoluteString, stores: stores, purchases: StorePurchases(), refusals: SyncRefusals(),
+            rootURL: baseURL.absoluteString, stores: stores, purchases: StorePurchases(), refusals: RefusalNotices(),
             deviceModel: UIDevice.current.model, onRound: PushPings.roundEnded
         )
         shared = sync

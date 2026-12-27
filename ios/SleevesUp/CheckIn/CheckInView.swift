@@ -414,7 +414,7 @@ struct CheckInView: View {
     }
 
     /// The gated write, sync asked first. A refusal (a session open on another device, or a
-    /// check-out sync could not route) writes nothing; `SyncRefusals` says why.
+    /// check-out sync could not route) writes nothing; `RefusalNotices` says why.
     private func writeAsking(_ action: GateAction) async {
         do {
             var closed: StoredSession?

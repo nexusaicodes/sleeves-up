@@ -203,13 +203,13 @@ the email address and the purchase; the widget's collects nothing.
 - **`Sync/`**: paid sync, Android's `sync/` on iOS (`docs/sync-api.md` is the server contract).
   `LocalRecord` holds sync's reads and transactions on the record, by the shared `RecordMerge`, for
   the shared `SyncRunner`, whose rounds `SyncRounds` observes for the screens, and `SyncAccount`, whose
-  calls Cancel interrupts through its `ask`; `SyncSessions` asks the server's lease before a check-in
+  calls Cancel interrupts through its `ask`; `SyncSessions` asks the shared `LeasedSessionSync` for the server's lease before a check-in
   and routes a check-out (`SessionStore.checkIn(asking:)`, `checkOut(closedBy:asking:)`, which
-  `CheckInView` calls), `SyncAPI` calls the shared `SyncApi` over `HTTPSyncTransport`, and
+  `CheckInView` calls), `HTTPSyncTransport` carries the shared `SyncApi`'s requests, and
   `StorePurchases` sells `sync_lifetime` with StoreKit 2, tied to the account by
   `appAccountToken`. `SyncModel` runs the shared setup flow for `SyncView`; `AppSync` builds it all
   against the server the build names, one instance per process;
-  `SyncRefusals` says why sync refused a check-in or check-out, as a notification, as on Android. `PushPings` answers the server's ping, a background push
+  `RefusalNotices` says why sync refused a check-in or check-out, as a notification, as on Android. `PushPings` answers the server's ping, a background push
   with no content, with one round; it asks for a device token only after a round that synced, so a
   device without sync never registers.
 - **`Habits/`**: `habitSwitcher`, the centred title of Check-In, History and Reports (the habit's name and a down
@@ -281,7 +281,7 @@ action titles and the snooze lengths' plural included), and
 the record's tables, columns, defaults or indexes drift from it. The sync protocol's own cases are `:shared`'s tests, which run on a simulator too; here `LocalRecordTests`
 holds each of sync's transactions to the real schema (what an upload left out, a join and its preview, an open
 session in its own zone, a handover, a rejoin keeping a newer edit), `SyncEndToEndTests` runs two devices, each
-the app's own stores, on one `FakeSyncServer`, `SyncRoundsTests` what Swift sees of a round, `PushPingsTests` a ping's round and the token handed over once, `JoinAccountTests` first run's sign-in from the naming page (the account's habits arriving with no merge preview, a failing download held and counted with no way back, a relaunch picking it up again, Back before it signing out, an account with no record leaving the habit to name), `SyncScreenTests` the Sync screen's setup, what each failure says, the purchase and its return after a refund, Cancel before setup finishes, and the finished page's status, devices and deletion, `DeviceStoreTests` what sync keeps and forgets (the device id outlives a sign-out, no secret does), and `SyncSessionsTests` the lease and the check-out routes (a revoked token letting another device's session close here, a close whose answer was lost not refused, a refusal's notification and the write that takes it away, a check-out closing the session it asked about).
+the app's own stores, on one `FakeSyncServer`, `SyncRoundsTests` what Swift sees of a round, `PushPingsTests` a ping's round and the token handed over once, `JoinAccountTests` first run's sign-in from the naming page (the account's habits arriving with no merge preview, a failing download held and counted with no way back, a relaunch picking it up again, Back before it signing out, an account with no record leaving the habit to name), `SyncScreenTests` the Sync screen's setup, what each failure says, the purchase and its return after a refund, Cancel before setup finishes, and the finished page's status, devices and deletion, `DeviceStoreTests` what sync keeps and forgets (the device id outlives a sign-out, no secret does), and `SyncSessionsTests` a check-in and a check-out that ask sync first (a refusal's notification and the write that takes it away, a slow server's request cancelled at the end of the wait, a database failure letting the write go ahead).
 
 If the simulator refuses to launch
 the test host ("Application failed preflight checks"), use another:

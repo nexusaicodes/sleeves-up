@@ -61,7 +61,7 @@ final class JoinAccountTests: XCTestCase {
         await signIn()
         let relaunched = AppSync(
             transport: FakeSyncServer.Transport(server: server), rootURL: FakeSyncServer.root, stores: fresh.stores,
-            purchases: FakePurchases(), refusals: SyncRefusals(center: FakeNotificationCenter()), deviceModel: "Test iPhone",
+            purchases: FakePurchases(), refusals: RefusalNotices(center: FakeNotificationCenter()), deviceModel: "Test iPhone",
             now: clock.now
         )
         relaunched.onApplied = {}

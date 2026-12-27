@@ -54,7 +54,7 @@ class SyncDevice(
     /** What each merge set moving, in order. */
     val applied = mutableListOf<AppliedChanges>()
 
-    private val effects = object : SyncEffects {
+    val effects = object : SyncEffects {
         override suspend fun onApplied(changes: AppliedChanges) {
             applied += changes
         }

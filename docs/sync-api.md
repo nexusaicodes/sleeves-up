@@ -24,7 +24,7 @@ Set at build time, and required to package either app (`docs/build-and-ci.md`): 
 
 ## A round, setup and leaving
 
-What a device does with the API is [`app-data.md`](app-data.md) §9; in `:shared`, `SyncRunner` (a round, whose steps [`flows.md`](flows.md) follows) and `SyncAccount` (setup's steps), and on both apps `SyncSessions` (the gated check-in and check-out).
+What a device does with the API is [`app-data.md`](app-data.md) §9; in `:shared`, `SyncRunner` (a round, whose steps [`flows.md`](flows.md) follows), `SyncAccount` (setup's steps) and `LeasedSessionSync` (the gated check-in and check-out).
 
 - **A round** pushes the outbox in pages and moves the anchor, pulls the log a page at a time and applies each page in one transaction, takes or releases the lease, then uploads a snapshot when a push reply asked for one. One round runs at a time; one asked for while another runs follows it once, and one asked for as it ends is never lost.
 - **Setup** reads the account, then uploads this record as the account's first snapshot when the account holds none (past the snapshot cap, it pushes the record as entries instead), or downloads the account's record, previews it and merges it in one transaction. Each step is worked out from facts on every resume, never stored.
@@ -52,7 +52,7 @@ The log is compacted by snapshots: a push reply asks for one once enough entries
 
 ## The network line, on Android
 
-**The free app makes no network call; paid sync is the one network use. Protect that line.** `INTERNET` is declared for sync alone: `SyncRunner`, `SyncSessions` and the setup flow reach the sync server (`docs/sync-api.md`), which every app build names (`SYNC_BASE_URL`), only after the user starts setup, and the record leaves only over https.
+**The free app makes no network call; paid sync is the one network use. Protect that line.** `INTERNET` is declared for sync alone: `SyncRunner`, `LeasedSessionSync` and the setup flow reach the sync server (`docs/sync-api.md`), which every app build names (`SYNC_BASE_URL`), only after the user starts setup, and the record leaves only over https.
 
 The manifest declares seven permissions, none for exact alarms. The merged release manifest adds four: `ACCESS_NETWORK_STATE` and `WAKE_LOCK` (`androidx.work`), `USE_FINGERPRINT` (`androidx.biometric`, dead at minSdk 31 but declared unconditionally) and the app-scoped `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` from `androidx.core`. Verify by grepping `android/build/outputs/logs/manifest-merger-release-report.txt` for `uses-permission` (not `strings` on the merged manifest, which also matches components' `android:permission`).
 

@@ -55,7 +55,7 @@ flowchart LR
     KC["Keychain<br/>sign-in token"]
 
     UI["Views / models"] --> SST["SessionStore"] & HS["HabitStore"] & RD["HistoryStore / ReportsStore"]
-    SST -->|"asks first"| SYS["SyncSessions<br/>(lease, check-out route)"]
+    SST -->|"asks first"| SYS["LeasedSessionSync (shared)<br/>(lease, check-out route)"]
     SST & HS & HR["HabitReminders"] --> RW["RecordWriter<br/>one transaction"]
     RW --> H & S & N
     RW -->|"while P exists"| O

@@ -88,7 +88,7 @@ flowchart LR
     end
 
     UI["ViewModels"] --> CR["CheckInRepository"] & HR["HabitRepository"]
-    SA["SessionActions"] -->|"asks first"| SYS["SyncSessions<br/>(lease, check-out route)"]
+    SA["SessionActions"] -->|"asks first"| SYS["LeasedSessionSync (shared)<br/>(lease, check-out route)"]
     SA --> CR
     CR & HR & NL["NudgeLog"] --> RW["RecordWriter<br/>one transaction"]
     RW --> S & H & N

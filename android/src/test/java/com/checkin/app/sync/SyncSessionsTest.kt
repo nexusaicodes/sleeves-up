@@ -15,12 +15,14 @@ import com.checkin.app.testing.SyncDevice.Companion.NOON
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The lease at check-in and the push-first check-out on a device that did not check in. */
+/**
+ * What this app writes and says of sync's answers around a check-in and a check-out. The lease's own
+ * cases are `:shared`'s `LeasedSessionSyncTest`.
+ */
 class SyncSessionsTest {
     private val time = FakeTimeSource(NOON, DAY)
     private val server = FakeSyncServer(NOON).apply { entitled = true }
@@ -29,16 +31,20 @@ class SyncSessionsTest {
 
     private fun TestScope.gated(device: SyncDevice): Gated {
         val notifier = FakeNotifier()
-        val sessions = SyncSessions(
+        val leased = LeasedSessionSync(
             device.api,
             device.store,
             device.local,
             device.runner,
-            time,
-            SyncRefusals(notifier, StringResolver { "copy-$it" }),
+            RefusalNotices(notifier, StringResolver { "copy-$it" }),
+            device.effects,
             backgroundScope,
             device.newId,
+            time::nowMillis,
+            { time.zone().id },
+            LeasedSessionSync.SERVER_WAIT_MS,
         )
+        val sessions = SyncSessions(leased, device.runner, backgroundScope, device.newId)
         return Gated(device, sessions, notifier)
     }
 
@@ -60,17 +66,6 @@ class SyncSessionsTest {
     }
 
     @Test
-    fun `a check-in takes the lease on its own id`() = runTest {
-        val (phone, _) = twoDevices(this)
-
-        val opened = checkNotNull(phone.checkIn())
-
-        assertEquals(opened.id, server.lease?.sessionId)
-        assertEquals(phone.device.store.deviceId, server.lease?.deviceId)
-        assertEquals(opened.id, phone.device.store.leaseSessionId)
-    }
-
-    @Test
     fun `another device's live lease refuses the check-in and says so`() = runTest {
         val (phone, tablet) = twoDevices(this)
         phone.checkIn()
@@ -79,42 +74,6 @@ class SyncSessionsTest {
 
         assertTrue(tablet.device.sessions.sessions.isEmpty())
         assertEquals(NotificationIds.SYNC_REFUSAL, tablet.notifier.shown.single().id)
-    }
-
-    @Test
-    fun `a lease whose session closed here is taken over`() = runTest {
-        val (phone, tablet) = twoDevices(this)
-        val first = phone.checkIn()!!
-        phone.device.runner.sync()
-        tablet.device.runner.sync()
-        // The tablet hears of the close before the phone releases its lease.
-        time.now += 60_000L
-        tablet.device.checkIns.checkOutAt(first.id, time.now, ClosedBy.IN_APP)
-
-        val second = tablet.checkIn()
-
-        assertNotNull(second)
-        assertEquals(second!!.id, server.lease?.sessionId)
-        assertEquals(tablet.device.store.deviceId, server.lease?.deviceId)
-    }
-
-    @Test
-    fun `an unreachable server never refuses a check-in`() = runTest {
-        val (phone, _) = twoDevices(this)
-        server.intercept = { SyncReply.Unanswered(NoAnswer.OFFLINE) }
-
-        assertNotNull(phone.checkIn())
-        assertNull(phone.device.store.leaseSessionId)
-    }
-
-    @Test
-    fun `the device that checked in closes at once`() = runTest {
-        val (phone, _) = twoDevices(this)
-        val opened = phone.checkIn()!!
-        val before = server.requests.size
-
-        assertEquals(CheckOutPermit.Now, phone.sessions.beforeCheckOut(opened, ClosedBy.IN_APP))
-        assertEquals(before, server.requests.size)
     }
 
     @Test

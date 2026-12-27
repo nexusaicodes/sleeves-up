@@ -86,8 +86,8 @@ extension StoredSession {
     /// The row as a close by `closedBy` at `stopMs` leaves it, on the device `deviceId`; a handover is
     /// no device's.
     func closed(by closedBy: ClosedBy, at stopMs: Int64, deviceId: String) -> StoredSession {
-        let (reason, source) = closedBy.end
-        let end = reason == .dayBoundary ? min(stopMs, dayBoundary) : stopMs
+        let close = RecordClose.companion.of(closedBy: closedBy)
+        let end = close.reason == .dayBoundary ? min(stopMs, dayBoundary) : stopMs
         let row = shared
         return StoredSession(SessionWithMeta(
             session: Shared.SessionRow(
@@ -96,23 +96,9 @@ extension StoredSession {
             ),
             meta: SessionMetaRow(
                 sessionId: id, startSource: row.meta.startSource, startDeviceId: startDeviceId,
-                endReason: reason, endSource: source, endDeviceId: reason == .handover ? nil : deviceId
+                endReason: close.reason, endSource: close.source, endDeviceId: close.reason == .handover ? nil : deviceId
             )
         ))
-    }
-}
-
-extension ClosedBy {
-    /// How a close is recorded: why it ended, and which control ended it.
-    var end: (reason: EndReason, source: EndSource?) {
-        switch self {
-        case .dayBoundary: (.dayBoundary, nil)
-        case .handover: (.handover, nil)
-        case .widget: (.checkedOut, .widget)
-        case .timerNotification: (.checkedOut, .timerNotification)
-        case .reminderNotification: (.checkedOut, .sessionReminder)
-        default: (.checkedOut, .inApp)
-        }
     }
 }
 
