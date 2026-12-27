@@ -8,8 +8,8 @@ enum HabitDoor {
 
 extension View {
     /// A tab's top bar: the selected habit's name as the switcher, which opens the habit sheet (pick
-    /// the habit every tab shows, edit one by its pencil, or add one by New habit, each editor opening
-    /// over the tab once the sheet has gone). While a session runs it shows a lock
+    /// the habit every tab shows, add one by New habit, or open the Habits screen by its gear, each
+    /// opening over the tab once the sheet has gone). While a session runs it shows a lock
     /// and says why it will not open. Every tab carries it. Setting `open` opens one of its screens
     /// from elsewhere, as iOS Settings' link does the Habits screen. A `title` stands in the switcher's
     /// place: Check-In's, while there is no habit to check in to.
@@ -30,8 +30,8 @@ private struct HabitSwitcher: ViewModifier {
     @State private var choosing = false
     @State private var managing = false
     @State private var restoring = false
-    /// The editor a pencil or New habit asked for in the sheet, opened once the sheet is gone.
-    @State private var editAfterSheet: HabitEditorTarget?
+    /// What New habit or the gear asked for in the sheet, opened once the sheet is gone.
+    @State private var afterSheet: HabitDoor?
     @State private var editing: HabitEditorTarget?
     @State private var notice: String?
 
@@ -44,12 +44,12 @@ private struct HabitSwitcher: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $managing) { HabitsView(habits: habits) }
             .navigationDestination(isPresented: $restoring) { ArchivedHabitsView(habits: habits, notice: $notice) }
-            .sheet(isPresented: $choosing, onDismiss: editIfAsked) {
-                HabitSwitcherSheet(habits: habits, onPick: pick, onEdit: { habit in
-                    editAfterSheet = .edit(habit)
+            .sheet(isPresented: $choosing, onDismiss: enterIfAsked) {
+                HabitSwitcherSheet(habits: habits, onPick: pick, onAdd: {
+                    afterSheet = .new
                     choosing = false
-                }, onAdd: {
-                    editAfterSheet = .new
+                }, onManage: {
+                    afterSheet = .habits
                     choosing = false
                 })
             }
@@ -90,10 +90,10 @@ private struct HabitSwitcher: ViewModifier {
         }
     }
 
-    private func editIfAsked() {
-        guard let target = editAfterSheet else { return }
-        editAfterSheet = nil
-        editing = target
+    private func enterIfAsked() {
+        guard let door = afterSheet else { return }
+        afterSheet = nil
+        enter(door)
     }
 
     /// Shows `habit` on every tab and closes the sheet, staying on the current tab.
@@ -121,94 +121,106 @@ private struct HabitSwitcher: ViewModifier {
     }
 }
 
-/// The switcher's sheet, titled Habits: the active habits by name alone (no times, as the widget's
-/// picker), the shown one checked, each with a pencil at its end that edits it, as Wi-Fi's info
-/// button details a network, and a last row, New habit, that adds one, as Reminders ends its lists
-/// with Add List. Archived habits and the Habits screen are in Settings. Nothing in it ranks or totals
-/// them.
+/// The switcher's sheet: **Habits** as a muted heading with a gear at its end, over one outlined card
+/// of the active habits by name alone (no times, as the widget's picker), a filled tick at the end of
+/// the shown one, and a last row, New habit. The gear opens the Habits screen, where a habit is edited
+/// and the archived ones are. Nothing in it ranks or totals them.
 private struct HabitSwitcherSheet: View {
 
     let habits: HabitStore
     let onPick: (StoredHabit) -> Void
-    let onEdit: (StoredHabit) -> Void
     let onAdd: () -> Void
+    let onManage: () -> Void
+
+    @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = Size.icon
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    ForEach(habits.active, id: \.id) { habit in
-                        habitRow(habit, shown: habit.id == habits.selected?.id)
-                    }
-                    // Last, under the thumb, its plus in the checks' column and its label in the names'.
-                    Button(action: onAdd) {
-                        Label {
-                            Text("New habit").foregroundStyle(Palette.ink)
-                        } icon: {
-                            Image(systemName: "plus").foregroundStyle(Palette.ink)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityIdentifier("newHabit")
-                }
-                .rowOnPaper()
+        ScrollView {
+            VStack(spacing: 0) {
+                header
+                card
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                // Centred and large, as Android's sheet header.
-                ToolbarItem(placement: .principal) {
-                    Text("Habits").font(AppFont.headlineSmall).foregroundStyle(Palette.ink)
-                        .accessibilityAddTraits(.isHeader)
-                }
-            }
-            .contentMargins(.horizontal, Spacing.gutter, for: .scrollContent)
-            .fitsSheetToContent()
-            .screenBackground()
+            .padding(.horizontal, Spacing.gutter)
+            .padding(.top, Spacing.l)
+            .padding(.bottom, Spacing.s)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .fitsSheetToContent()
         .font(AppFont.bodyMedium)
         .screenBackground()
         .presentationDragIndicator(.visible)
     }
 
-    /// The habit's name, picking it, and its pencil at the end, editing it: two buttons in one row,
-    /// each borderless so a tap takes only its own (a list row otherwise fires every button in it).
-    private func habitRow(_ habit: StoredHabit, shown: Bool) -> some View {
+    private var header: some View {
         HStack(spacing: Spacing.m) {
-            Button {
-                onPick(habit)
-            } label: {
-                Label {
-                    Text(HabitText.name(habit)).foregroundStyle(Palette.ink)
-                } icon: {
-                    // Held in place on every row, so the names stay aligned whichever is checked.
-                    Image(systemName: "checkmark").foregroundStyle(Palette.ink).hiddenUnless(shown)
-                        .accessibilityHidden(true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.borderless)
-            // VoiceOver hears the check as the selected trait, so the label stays the name alone.
-            .accessibilityAddTraits(shown ? .isSelected : [])
-            Button {
-                onEdit(habit)
-            } label: {
-                // At the large scale, since the diagonal glyph draws smaller than the check beside it.
-                Image(systemName: "pencil").imageScale(.large).foregroundStyle(Palette.ink)
-                    .frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget)
+            SectionHeader("Habits").accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            Button(action: onManage) {
+                // The glyph ends on the card's edge, its target reaching in from there.
+                icon("gearshape")
+                    .frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget, alignment: .trailing)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Edit habit")
-            .accessibilityIdentifier("editHabit")
+            .buttonStyle(.plain)
+            .accessibilityLabel("Manage habits")
+            .accessibilityIdentifier("manageHabits")
         }
+    }
+
+    /// The habits and New habit as one card: an outline and no fill, a hairline between its rows.
+    private var card: some View {
+        let shape = RoundedRectangle(cornerRadius: Corner.surface)
+        return VStack(spacing: 0) {
+            ForEach(habits.active, id: \.id) { habit in
+                habitRow(habit, shown: habit.id == habits.selected?.id)
+                Rectangle().fill(Palette.outline.opacity(Opacity.divider)).frame(height: Size.hairline)
+            }
+            // Last, under the thumb: adding is one more row of the habits.
+            Button(action: onAdd) {
+                HStack(spacing: Spacing.m) {
+                    icon("plus")
+                    Text("New habit").foregroundStyle(Palette.ink)
+                }
+                .cardRow()
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("newHabit")
+        }
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(Palette.outline, lineWidth: Size.hairline) }
+    }
+
+    private func habitRow(_ habit: StoredHabit, shown: Bool) -> some View {
+        Button {
+            onPick(habit)
+        } label: {
+            HStack(spacing: Spacing.m) {
+                Text(HabitText.name(habit)).foregroundStyle(Palette.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Held in place on every row, so rows with and without the tick are as tall.
+                icon("checkmark.circle.fill").opacity(shown ? 1 : 0)
+            }
+            .cardRow()
+        }
+        .buttonStyle(.plain)
+        // VoiceOver hears the tick as the selected trait, so the label stays the name alone.
+        .accessibilityAddTraits(shown ? .isSelected : [])
+    }
+
+    private func icon(_ name: String) -> some View {
+        Image(systemName: name)
+            .imageScale(.large)
+            .foregroundStyle(Palette.ink)
+            .frame(width: iconSize, height: iconSize)
+            .accessibilityHidden(true)
     }
 }
 
 private extension View {
-    @ViewBuilder
-    func hiddenUnless(_ visible: Bool) -> some View {
-        if visible { self } else { hidden() }
+    /// A row of the card: its content 16 in from every edge, the whole of it the tap target.
+    func cardRow() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Spacing.l)
+            .contentShape(Rectangle())
     }
 }

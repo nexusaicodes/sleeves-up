@@ -17,8 +17,8 @@ import com.checkin.app.ui.theme.LocalAppTypography
 /**
  * A bottom sheet's title: centred, in `headlineSmall`, between two [MIN_TOUCH_TARGET] slots, so it
  * stays centred whether or not the end slot holds an action: [actionIcon], read to a screen reader as
- * [actionDescription], calling [onAction]. The habit switcher's and the habit editor's sheets both
- * open with one.
+ * [actionDescription], calling [onAction]. The habit editor's sheet opens with
+ * one.
  */
 @Composable
 fun SheetHeader(
