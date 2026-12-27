@@ -39,9 +39,6 @@ private struct DownloadPage: View {
     /// Failed attempts before Send feedback is offered: the first try and three retries.
     private static let feedbackAfter = 4
 
-    @Environment(\.openURL) private var openURL
-    @State private var noEmailApp = false
-
     var body: some View {
         CyclingHabitExample { example in
             VStack(spacing: 0) {
@@ -58,23 +55,13 @@ private struct DownloadPage: View {
                     .multilineTextAlignment(.center)
                     .padding(.top, Spacing.l)
                 if let problem = model.problem {
-                    Text(SyncView.text(problem))
-                        .font(AppFont.bodySmall)
-                        .foregroundStyle(Palette.vermilion)
-                        .multilineTextAlignment(.center)
+                    SyncProblemView(problem: problem, centred: true)
                         .padding(.top, Spacing.xl)
                 }
-                if model.downloadFailures >= Self.feedbackAfter {
-                    Button(String(app: "Send feedback"), action: sendFeedback)
-                        .buttonStyle(.secondary)
+                // A failed purchase brings its own Send feedback.
+                if model.downloadFailures >= Self.feedbackAfter, model.problem != .purchaseFailed {
+                    SendFeedbackButton(centred: true)
                         .padding(.top, Spacing.l)
-                    if noEmailApp {
-                        Text(String(app: "No email app found. Address copied: \(Feedback.address)"))
-                            .font(AppFont.bodySmall)
-                            .foregroundStyle(Palette.inkMuted)
-                            .multilineTextAlignment(.center)
-                            .padding(.top, Spacing.s)
-                    }
                 }
                 Spacer()
             }
@@ -91,16 +78,5 @@ private struct DownloadPage: View {
         .readableWidth()
         .background(Palette.paper.ignoresSafeArea())
         .task { await model.onAppear() }
-    }
-
-    /// Opens the draft in a mail app, or with none, copies the address, as Settings does.
-    private func sendFeedback() {
-        guard let url = Feedback.thisDeviceLink() else { return }
-        openURL(url) { opened in
-            if !opened {
-                UIPasteboard.general.string = Feedback.address
-                noEmailApp = true
-            }
-        }
     }
 }

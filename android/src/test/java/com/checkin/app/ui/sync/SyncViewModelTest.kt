@@ -11,6 +11,7 @@ import com.checkin.app.testing.MainDispatcherRule
 import com.checkin.app.testing.SyncDevice
 import com.checkin.app.testing.SyncDevice.Companion.DAY
 import com.checkin.app.testing.SyncDevice.Companion.NOON
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -148,6 +149,35 @@ class SyncViewModelTest {
         assertEquals(SetupStep.EMAIL, vm.uiState.value.progress.step)
         assertEquals(SyncViewModel.Problem.SIGNED_OUT, vm.uiState.value.note)
         assertEquals(SyncTrouble.SIGNED_OUT, phone.store.lastSyncProblem)
+    }
+
+    @Test
+    fun `only the device being removed says so`() = runTest {
+        server.entitled = true
+        val phone = SyncDevice(server, time, "Reading")
+        phone.signIn()
+        phone.account.upload()
+        SyncDevice(server, time).signIn()
+        val vm = viewModel(phone, FakePurchases(), backgroundScope)
+        vm.onResumed()
+        runCurrent()
+        val other = vm.uiState.value.devices.orEmpty().single { !it.isThisDevice }
+        val answer = CompletableDeferred<Unit>()
+        server.intercept = {
+            answer.await()
+            null
+        }
+
+        vm.removeDevice(other)
+        runCurrent()
+        assertEquals(SyncViewModel.Action.REMOVE, vm.uiState.value.working)
+        assertEquals(other.device.id, vm.uiState.value.removing)
+
+        answer.complete(Unit)
+        runCurrent()
+        assertNull(vm.uiState.value.working)
+        assertNull(vm.uiState.value.removing)
+        assertEquals(1, vm.uiState.value.devices?.size)
     }
 
     /** Refunded: the finished page offers the purchase again, and paying picks sync back up. */

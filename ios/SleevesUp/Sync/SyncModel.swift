@@ -96,6 +96,8 @@ final class SyncModel {
     private(set) var status: Status?
     /// On `.done`: the account's devices, this one first; nil when the server could not say.
     private(set) var devices: [DeviceRow]?
+    /// The id of the device being removed, whose row alone says so.
+    private(set) var removing: String?
     /// When the account will be deleted, once that was asked for.
     private(set) var deletionDueAt: Int64?
 
@@ -425,6 +427,8 @@ final class SyncModel {
 
     func removeDevice(_ row: DeviceRow) async {
         await run(.remove) {
+            self.removing = row.id
+            defer { self.removing = nil }
             let removed = try await self.account.ask { try await $0.removeDevice(device: row.device) }
             guard removed.isOk else { return try await self.fail(removed) }
             await self.refreshStatus()
