@@ -107,7 +107,7 @@ Every package, by what it holds and the types to start from; `verifyDocMap` hold
 - **`ui/presence/`** — the gate: `PresenceGate`, `PresenceCheckScreen` (over `PresenceCheckState`, `FaceCamera` and `PresenceCheckContent`), `DeviceUnlock`, `PresenceHardware`. Shared: `PresenceCheckRules` (pass and fallback timings), `FaceDetectSupport`, `FaceBox`.
 - **`ui/about/`** — `OpenSourceLibraries` (the hand-maintained licence list), `ExternalLinks` (every outbound intent), `Feedback`.
 - **`ui/navigation/`** — `Screen` (`allScreens`, the one registry), `AppNavScaffold`, `NavigationGraph`, `HabitSwitcher`.
-- **`ui/welcome/`** — the tour and the widget page: `WelcomeScreen`, `WelcomePages`, `TypedLinesPage`, `WidgetPageState`. Shared: `FirstRun` (first run's order), `TypingTimeline`, `GlimpseStage`, `TourTaps`.
+- **`ui/welcome/`** — the tour and the widget page: `WelcomeScreen`, `WelcomeTour` (how it moves), `WelcomePages`, `TypedLinesPage`, `WidgetPageState`. Shared: `FirstRun` (first run's order), `TypingTimeline`, `GlimpseStage`, `TourTaps`.
 - **`ui/components/`** — building blocks several screens share, `DesignTokens` (spacing, size and motion) first. Shared: `BrandGridMotion`.
 - **`ui/components/charts/`** — `DonutChart`, `LineChart`, `BarChart`. Shared: `ChartGeometry`.
 - **`ui/theme/`** — `CheckInAppTheme` (the only `SparkTheme`), and the colours and type it is built from.
