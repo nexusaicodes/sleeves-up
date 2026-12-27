@@ -30,6 +30,7 @@ import com.checkin.app.notify.nudge.RecordNudgeLog
 import com.checkin.app.platform.AndroidCsvExporter
 import com.checkin.app.platform.AppUpdates
 import com.checkin.app.platform.CsvExporter
+import com.checkin.app.platform.Diagnostics
 import com.checkin.app.platform.KeyValues
 import com.checkin.app.platform.LanguageSettings
 import com.checkin.app.platform.LocaleManagerLanguageSettings
@@ -57,6 +58,7 @@ import com.checkin.app.sync.PlayPurchases
 import com.checkin.app.sync.PurchaseSettler
 import com.checkin.app.sync.SyncAccount
 import com.checkin.app.sync.SyncApi
+import com.checkin.app.sync.SyncPlatform
 import com.checkin.app.sync.SyncPurchases
 import com.checkin.app.sync.SyncRefusals
 import com.checkin.app.sync.SyncRunner
@@ -351,6 +353,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
             },
             BuildConfig.SYNC_BASE_URL,
             deviceStore,
+            SyncPlatform.ANDROID,
+            Diagnostics::record,
         )
     }
 

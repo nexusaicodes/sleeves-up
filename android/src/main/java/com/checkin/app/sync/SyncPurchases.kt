@@ -216,13 +216,13 @@ class PurchaseSettler(
 
     /** True when a purchase not yet acknowledged was verified and acknowledged now. */
     suspend fun settleUnacknowledged(): Boolean {
-        if (store.token() == null) return false
+        if (store.token == null) return false
         return purchases.unacknowledged()?.let { settle(it) } ?: false
     }
 
     /** True once the server holds [purchaseToken] for this account and the store has been told. */
     suspend fun settle(purchaseToken: String): Boolean {
-        if (store.token() == null) return false
+        if (store.token == null) return false
         val registered = api.purchase(SyncPurchases.PRODUCT_ID, purchaseToken)
         if ((registered as? ApiResult.Ok)?.value?.entitled != true) return false
         purchases.acknowledge(purchaseToken)

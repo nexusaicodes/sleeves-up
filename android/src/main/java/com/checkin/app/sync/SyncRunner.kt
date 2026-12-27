@@ -139,7 +139,7 @@ class SyncRunner(
     }
 
     private suspend fun runRound(): Outcome {
-        if (local.position() == null || store.token() == null) return Outcome.Off
+        if (local.position() == null || store.token == null) return Outcome.Off
         if (nowMillis() < holdUntil) return Outcome.Stopped(SyncTrouble.RATE_LIMITED)
         store.lastSyncProblem?.takeIf { it in PAUSES }?.let { return Outcome.Stopped(it) }
         _running.value = true

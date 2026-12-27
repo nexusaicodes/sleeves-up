@@ -1,10 +1,12 @@
 package com.checkin.app.testing
 
+import com.checkin.app.sync.NoAnswer
 import com.checkin.app.sync.SyncInstants
 import com.checkin.app.sync.SyncRelations
 import com.checkin.app.sync.SyncReply
 import com.checkin.app.sync.SyncRequest
 import com.checkin.app.sync.SyncTransport
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -15,17 +17,18 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import java.net.URI
-import java.net.URLDecoder
 
 /**
  * One account on the platform, in memory, answering `docs/api.md` in the platform repository as far
  * as the client's tests reach: the root with its CURIE, sign-in, the account and its links, the log
- * with its restore check and pages, snapshots in parts, the lease, purchases, devices and deletion.
+ * with its restore check and pages, snapshots in parts, the lease, purchases, devices, push tokens and
+ * deletion.
  * Every device of a test talks to the same instance through its own [SyncTransport].
  *
  * [intercept] answers a request first when it returns a reply, for refusals a test plants. Paths are
  * the server's own business: the client finds every one through links.
+ *
+ * Android's unit tests compile this file too (`android/build.gradle.kts`), so it uses nothing of `kotlin.test`.
  */
 // A routing table and its status codes, read as the api.md tables they answer.
 @Suppress("TooManyFunctions", "MagicNumber", "CyclomaticComplexMethod", "ReturnCount")
@@ -60,6 +63,9 @@ class FakeSyncServer(var nowMillis: Long = 0L, private val pageSize: Int = 2) {
 
     val requests = mutableListOf<SyncRequest>()
 
+    /** Every push token a device registered, in order. */
+    val pushTokens = mutableListOf<String>()
+
     /** Every snapshot's `through_seq` and id, kept after a newer one replaces it, for the restore check. */
     private val snapshotIds = mutableMapOf<String, Long>()
 
@@ -71,6 +77,18 @@ class FakeSyncServer(var nowMillis: Long = 0L, private val pageSize: Int = 2) {
     val hasRecord: Boolean get() = snapshot != null || log.isNotEmpty()
     val latestSeq: Long get() = log.lastOrNull()?.seq ?: snapshot?.throughSeq ?: 0
 
+    /** The server stops answering, until [comeBack]. */
+    fun goDown(why: NoAnswer = NoAnswer.OFFLINE) {
+        intercept = { SyncReply.Unanswered(why) }
+    }
+
+    fun comeBack() {
+        intercept = { null }
+    }
+
+    /** Signs every device out. */
+    fun revokeTokens() = tokens.clear()
+
     /** A transport for one device: the same server, seen through that device's token. */
     fun transport(): SyncTransport = SyncTransport { request ->
         requests += request
@@ -79,9 +97,8 @@ class FakeSyncServer(var nowMillis: Long = 0L, private val pageSize: Int = 2) {
 
     /** The server's own answer; an [intercept] calls it to have a request land and its reply lost. */
     fun answer(request: SyncRequest): SyncReply {
-        val uri = URI(request.url)
-        val path = uri.path.trimEnd('/').ifEmpty { "/" }
-        val query = queryOf(uri.rawQuery)
+        val path = "/" + request.url.removePrefix(ROOT).substringBefore('?').trimEnd('/')
+        val query = queryOf(request.url.substringAfter('?', missingDelimiterValue = ""))
         val device = request.token?.let(tokens::get)
         val body = request.body?.decodeToString()
         if (path == "/") return ok(root(device != null))
@@ -94,12 +111,7 @@ class FakeSyncServer(var nowMillis: Long = 0L, private val pageSize: Int = 2) {
                 tokens.remove(request.token)
                 reply(204, "")
             }
-            path == "/devices" -> ok(devicesDoc(device))
-            path.startsWith("/devices/") && request.method == "DELETE" -> {
-                devices.remove(path.removePrefix("/devices/"))
-                tokens.values.removeAll { it == path.removePrefix("/devices/") }
-                reply(204, "")
-            }
+            path.startsWith("/devices") -> devices(path, device, request)
             path == "/purchases" && request.method == "POST" -> {
                 entitled = true
                 ok(account())
@@ -109,6 +121,7 @@ class FakeSyncServer(var nowMillis: Long = 0L, private val pageSize: Int = 2) {
                 ok(buildJsonObject { put("due_at", SyncInstants.format(deletionDueAt!!)) }.toString())
             }
             path == "/account/deletion-request" && request.method == "DELETE" -> {
+                deletionDueAt ?: return problem(404, "not_found")
                 deletionDueAt = null
                 reply(204, "")
             }
@@ -132,6 +145,26 @@ class FakeSyncServer(var nowMillis: Long = 0L, private val pageSize: Int = 2) {
             path == "/lease" && request.method == "DELETE" -> releaseLease(request.ifMatch)
             else -> problem(404, "not_found")
         }
+    }
+
+    private fun devices(path: String, device: String, request: SyncRequest): SyncReply = when {
+        path == "/devices" -> ok(devicesDoc(device))
+        path == "/devices/current" -> ok(
+            doc {
+                put("id", device)
+                links { link(SyncRelations.PUSH_REGISTRATION, "/devices/current/push") }
+            },
+        )
+        path == "/devices/current/push" && request.method == "PUT" -> {
+            pushTokens += json(request.body?.decodeToString()).text("token").orEmpty()
+            reply(204, "")
+        }
+        request.method == "DELETE" -> {
+            devices.remove(path.removePrefix("/devices/"))
+            tokens.values.removeAll { it == path.removePrefix("/devices/") }
+            reply(204, "")
+        }
+        else -> problem(404, "not_found")
     }
 
     // Documents --------------------------------------------------------------------------------------
@@ -164,6 +197,7 @@ class FakeSyncServer(var nowMillis: Long = 0L, private val pageSize: Int = 2) {
         links {
             link("self", "account")
             link(SyncRelations.DEVICES, "devices")
+            link(SyncRelations.CURRENT_DEVICE, "devices/current")
             link(SyncRelations.CURRENT_TOKEN, "tokens/current")
             link(SyncRelations.PURCHASES, "purchases")
             link(SyncRelations.DELETION_REQUEST, "account/deletion-request")
@@ -392,18 +426,29 @@ class FakeSyncServer(var nowMillis: Long = 0L, private val pageSize: Int = 2) {
         if (templated) put("templated", true)
     }
 
-    private fun json(text: String?): JsonObject =
-        kotlinx.serialization.json.Json.parseToJsonElement(text ?: "{}") as JsonObject
+    private fun json(text: String?): JsonObject = Json.parseToJsonElement(text ?: "{}") as JsonObject
 
     private fun JsonObject.text(name: String) = (this[name] as? JsonPrimitive)?.contentOrNull
 
     private fun JsonObject.long(name: String) = (this[name] as? JsonPrimitive)?.longOrNull
 
-    private fun queryOf(raw: String?): Map<String, String> = raw.orEmpty().split('&').filter { '=' in it }
-        .associate { pair ->
-            val (k, v) = pair.split('=', limit = 2)
-            URLDecoder.decode(k, "UTF-8") to URLDecoder.decode(v, "UTF-8")
+    private fun queryOf(raw: String): Map<String, String> = raw.split('&').filter { '=' in it }
+        .associate { pair -> decoded(pair.substringBefore('=')) to decoded(pair.substringAfter('=')) }
+
+    /** [text] with its `%XX` read back. */
+    private fun decoded(text: String): String {
+        val bytes = mutableListOf<Byte>()
+        var i = 0
+        while (i < text.length) {
+            if (text[i] == '%') {
+                bytes += text.substring(i + 1, i + 3).toInt(16).toByte()
+                i += 3
+            } else {
+                bytes += text[i++].code.toByte()
+            }
         }
+        return bytes.toByteArray().decodeToString()
+    }
 
     private fun ok(body: String) = reply(200, body)
 

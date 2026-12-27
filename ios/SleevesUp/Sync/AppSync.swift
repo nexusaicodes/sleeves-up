@@ -36,7 +36,7 @@ final class AppSync {
     }
 
     init(
-        transport: SyncTransport, rootURL: String, stores: RecordStores, purchases: SyncPurchases, refusals: SyncRefusals,
+        transport: RequestSender, rootURL: String, stores: RecordStores, purchases: SyncPurchases, refusals: SyncRefusals,
         deviceModel: String, now: @escaping () -> Date = Date.init, zone: @escaping () -> TimeZone = { .current },
         serverWait: Duration = .seconds(5), tick: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(1)) },
         onRound: @escaping (SyncRunner.Outcome) -> Void = { _ in }

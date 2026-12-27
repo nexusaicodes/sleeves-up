@@ -165,7 +165,7 @@ final class SyncModel {
         try readJoining()
         loaded = true
         note = Self.note(store.lastSyncProblem)
-        deletionDueAt = store.deletionDueAt
+        deletionDueAt = store.deletionDueAt?.int64Value
         switch stage {
         case .email:
             show(.email)
@@ -460,9 +460,9 @@ final class SyncModel {
 
     private func readStatus() throws {
         status = Status(
-            lastSyncedAt: store.lastSyncedAt, problem: Self.problem(store.lastSyncProblem), owesPush: try runner.owesPush()
+            lastSyncedAt: store.lastSyncedAt?.int64Value, problem: Self.problem(store.lastSyncProblem), owesPush: try runner.owesPush()
         )
-        deletionDueAt = store.deletionDueAt
+        deletionDueAt = store.deletionDueAt?.int64Value
         if offersPurchase, price == nil { loadPrice() }
     }
 
@@ -569,7 +569,7 @@ final class SyncModel {
         switch why {
         case .offline: .offline
         case .timeout: .timeout
-        case .server: .server
+        default: .server
         }
     }
 

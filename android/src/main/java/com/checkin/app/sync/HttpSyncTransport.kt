@@ -36,7 +36,7 @@ class HttpSyncTransport(private val buildCode: Long, private val language: () ->
         val connection = try {
             URL(request.url).openConnection() as HttpURLConnection
         } catch (_: IOException) {
-            return@coroutineScope SyncReply.NoAnswer(NoAnswer.OFFLINE)
+            return@coroutineScope SyncReply.Unanswered(NoAnswer.OFFLINE)
         }
         val exchange = async(Dispatchers.IO) { exchange(connection, request) }
         try {
@@ -78,9 +78,9 @@ class HttpSyncTransport(private val buildCode: Long, private val language: () ->
         }
         SyncReply.Answered(status, headers, body)
     } catch (_: SocketTimeoutException) {
-        SyncReply.NoAnswer(NoAnswer.TIMEOUT)
+        SyncReply.Unanswered(NoAnswer.TIMEOUT)
     } catch (_: IOException) {
-        SyncReply.NoAnswer(NoAnswer.OFFLINE)
+        SyncReply.Unanswered(NoAnswer.OFFLINE)
     } finally {
         connection.disconnect()
     }

@@ -159,7 +159,7 @@ final class SyncRunner {
                 try local.snapshot(), throughSeq: position.appliedSeq, anchor: position.anchor, due: due
             )
         }
-        store.lastSyncedAt = Clock.nowMs(now())
+        store.lastSyncedAt = KotlinLong(value: Clock.nowMs(now()))
         // A snapshot past the cap is the one note a round that went through keeps.
         store.lastSyncProblem = snapshotTooLarge ? .snapshotTooLarge : nil
         return .synced
@@ -499,7 +499,7 @@ final class SyncRunner {
     /// screen then says of a device that was set up.
     func forgetAccount(signedOut: Bool) throws {
         let wasSetUp = try local.isOn()
-        let deleted = store.deletionDueAt.map { $0 <= Clock.nowMs(now()) } ?? false
+        let deleted = store.deletionDueAt.map { $0.int64Value <= Clock.nowMs(now()) } ?? false
         try local.forget()
         store.forgetAccount(note: !signedOut || !wasSetUp ? nil : deleted ? .accountDeleted : .signedOut)
     }

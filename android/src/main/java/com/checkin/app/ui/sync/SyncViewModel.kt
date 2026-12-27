@@ -175,7 +175,7 @@ class SyncViewModel(
             it.copy(
                 loaded = true,
                 joining = joining,
-                hasToken = store.token() != null,
+                hasToken = store.token != null,
                 note = noteOf(store.lastSyncProblem),
                 deletionDueAt = store.deletionDueAt,
             )
@@ -197,7 +197,7 @@ class SyncViewModel(
 
     private suspend fun owesJoin(stage: SetupStage): Boolean = SyncSetupRules.showsFirstRunJoin(
         habitOwedName = habitOwedName(),
-        hasToken = store.token() != null,
+        hasToken = store.token != null,
         pendingEmail = store.pendingSignInEmail,
         isSetUp = stage == SetupStage.DONE,
     )
@@ -410,11 +410,11 @@ class SyncViewModel(
                 devices = devices ?: it.devices,
                 deletionDueAt = store.deletionDueAt,
                 note = noteOf(store.lastSyncProblem),
-                hasToken = store.token() != null,
+                hasToken = store.token != null,
             )
         }
         if (_uiState.value.run { offersPurchase && price == null }) loadPrice()
-        if (store.token() == null && _uiState.value.progress.step == SetupStep.DONE) advance()
+        if (store.token == null && _uiState.value.progress.step == SetupStep.DONE) advance()
     }
 
     private suspend fun showOutcome(outcome: SyncRunner.Outcome) {

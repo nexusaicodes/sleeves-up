@@ -205,7 +205,7 @@ the email address and the purchase; the widget's collects nothing.
   `SyncRunner` runs one round at a time, with setup's upload and download, `SyncAccount` takes setup's
   steps, the devices and the deletion, `SyncSessions` asks the server's lease before a check-in
   and routes a check-out (`SessionStore.checkIn(asking:)`, `checkOut(closedBy:asking:)`, which
-  `CheckInView` calls), `SyncAPI` follows the platform's links over `HTTPSyncTransport`, and
+  `CheckInView` calls), `SyncAPI` calls the shared `SyncApi` over `HTTPSyncTransport`, and
   `StorePurchases` sells `sync_lifetime` with StoreKit 2, tied to the account by
   `appAccountToken`. `SyncModel` runs the shared setup flow for `SyncView`; `AppSync` builds it all
   against the server the build names, one instance per process;

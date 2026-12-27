@@ -1,39 +1,11 @@
 import Foundation
+import Shared
 
-/// One request to the sync server, as `SyncAPI` builds it.
-struct SyncRequest: Sendable {
-    let method: String
-    var url: String
-    var body: Data?
-    var contentType: String?
-    var token: String?
-    var ifMatch: String?
-}
-
-/// Why no usable answer came.
-enum NoAnswer: Equatable, Sendable {
-    /// No network, or the server's name did not resolve.
-    case offline
-    case timeout
-    /// The server failed, or answered with something unreadable.
-    case server
-}
-
-enum SyncReply: Sendable {
-    /// Any status, with lowercase header names.
-    case answered(status: Int, headers: [String: String], body: Data)
-    case noAnswer(NoAnswer)
-}
-
-/// The one door to the network, as Android's `SyncTransport`; tests put a server of their own behind it.
-protocol SyncTransport: Sendable {
-    func exchange(_ request: SyncRequest) async -> SyncReply
-}
-
-/// The transport over `URLSession`, as Android's `HttpSyncTransport`: nothing cached and no cookie kept, no
-/// redirect followed by itself (`SyncAPI` follows a 308 by hand, keeping the new link), and a body past
-/// 64 MiB refused.
-struct HTTPSyncTransport: SyncTransport {
+/// Sync's requests over `URLSession`, as Android's `HttpSyncTransport`: nothing cached and no cookie kept, no
+/// redirect followed by itself (`SyncApi` follows a 308 by hand, keeping the new link), and a body past
+/// 64 MiB refused. Shared code calls it, and hears back, on the main actor.
+@MainActor
+final class HTTPSyncTransport: @preconcurrency RequestSender {
 
     private static let timeout: TimeInterval = 20
     private static let maxBodyBytes = 64 * 1024 * 1024
@@ -52,8 +24,12 @@ struct HTTPSyncTransport: SyncTransport {
         self.language = language
     }
 
-    func exchange(_ request: SyncRequest) async -> SyncReply {
-        guard let url = URL(string: request.url), url.scheme == "https" else { return .noAnswer(.offline) }
+    func send(request: SyncRequest, onReply: @escaping (SyncReply) -> Void) -> any SyncCancel {
+        SendingTask { onReply(await self.exchange(request)) }
+    }
+
+    private func exchange(_ request: SyncRequest) async -> SyncReply {
+        guard let url = URL(string: request.url), url.scheme == "https" else { return SyncReply.Unanswered(why: .offline) }
         var http = URLRequest(url: url)
         http.httpMethod = request.method
         http.setValue(userAgent, forHTTPHeaderField: "User-Agent")
@@ -63,20 +39,20 @@ struct HTTPSyncTransport: SyncTransport {
         if let ifMatch = request.ifMatch { http.setValue(ifMatch, forHTTPHeaderField: "If-Match") }
         if let body = request.body {
             http.setValue(request.contentType ?? "application/json", forHTTPHeaderField: "Content-Type")
-            http.httpBody = body
+            http.httpBody = body.toNSData()
         }
         do {
             let (data, response) = try await session.data(for: http, delegate: NoRedirects())
             guard let answer = response as? HTTPURLResponse, data.count <= Self.maxBodyBytes else {
-                return .noAnswer(.server)
+                return SyncReply.Unanswered(why: .server)
             }
             var headers: [String: String] = [:]
             for (name, value) in answer.allHeaderFields {
                 if let name = name as? String, let value = value as? String { headers[name.lowercased()] = value }
             }
-            return .answered(status: answer.statusCode, headers: headers, body: data)
+            return SyncReply.Answered(status: Int32(answer.statusCode), headers: headers, body: BytesKt.bytesOf(data: data))
         } catch {
-            return .noAnswer((error as? URLError)?.code == .timedOut ? .timeout : .offline)
+            return SyncReply.Unanswered(why: (error as? URLError)?.code == .timedOut ? .timeout : .offline)
         }
     }
 
@@ -86,4 +62,13 @@ struct HTTPSyncTransport: SyncTransport {
             newRequest request: URLRequest
         ) async -> URLRequest? { nil }
     }
+}
+
+/// A request under way, on the main actor; cancelling it cancels its `URLSession` task.
+final class SendingTask: SyncCancel {
+    private let task: Task<Void, Never>
+
+    init(_ work: @escaping @MainActor () async -> Void) { task = Task { await work() } }
+
+    func cancel() { task.cancel() }
 }

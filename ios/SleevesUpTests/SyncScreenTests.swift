@@ -112,7 +112,7 @@ final class SyncScreenTests: XCTestCase {
         await toCode()
         server.intercept = { _ in
             try? await Task.sleep(for: .seconds(30))
-            return .noAnswer(.timeout)
+            return SyncReply.Unanswered(why: .timeout)
         }
         let signingIn = Task { await model.submitCode(FakeSyncServer.code) }
         await settle { self.model.working == .signIn }

@@ -56,7 +56,7 @@ class SyncSessions(
     // Each answer of the lease's table returns where it is decided, as LeaseRules lists them.
     @Suppress("ReturnCount")
     private suspend fun leaseFor(id: String): String? {
-        if (!local.isOn() || store.token() == null) return id
+        if (!local.isOn() || store.token == null) return id
         val now = timeSource.nowMillis()
         val expiresAt = LeaseRules.expiresAt(SessionRow(id, "", now, null, timeSource.zone().id))
         var ifMatch: String? = null

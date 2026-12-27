@@ -18,7 +18,7 @@ class DeviceStore(
     private val values: KeyValues,
     private val box: SecretBox,
     private val nowMillis: () -> Long = System::currentTimeMillis,
-) {
+) : SyncStore {
     /** Seals the token at rest; the app's is Keystore-backed, a test's is plain. */
     interface SecretBox {
         fun seal(plain: ByteArray): String
@@ -29,42 +29,42 @@ class DeviceStore(
     private val lock = Any()
 
     /** This install's identity: minted at first read, kept through sign-out, never across a reinstall. */
-    val deviceId: String
+    override val deviceId: String
         get() = synchronized(lock) {
             values.string(DEVICE_ID) ?: Uuid7.at(nowMillis()).also { values.put(DEVICE_ID, it) }
         }
 
-    fun token(): String? = values.string(AUTH_TOKEN)?.let(box::open)?.decodeToString()
-
-    fun setToken(token: String?) = values.put(AUTH_TOKEN, token?.let { box.seal(it.encodeToByteArray()) })
+    override var token: String?
+        get() = values.string(AUTH_TOKEN)?.let(box::open)?.decodeToString()
+        set(value) = values.put(AUTH_TOKEN, value?.let { box.seal(it.encodeToByteArray()) })
 
     fun hasTokenFlow(): Flow<Boolean> = values.flowOf(AUTH_TOKEN) { string(it) != null }
 
-    var accountId: String?
+    override var accountId: String?
         get() = values.string(ACCOUNT_ID)
         set(value) = values.put(ACCOUNT_ID, value)
 
-    var pendingSignInEmail: String?
+    override var pendingSignInEmail: String?
         get() = values.string(PENDING_SIGN_IN_EMAIL)
         set(value) = values.put(PENDING_SIGN_IN_EMAIL, value)
 
-    var leaseSessionId: String?
+    override var leaseSessionId: String?
         get() = values.string(LEASE_SESSION_ID)
         set(value) = values.put(LEASE_SESSION_ID, value)
 
-    var links: SyncLinks
+    override var links: SyncLinks
         get() = SyncLinks.decode(values.string(SYNC_LINKS))
         set(value) = values.put(SYNC_LINKS, value.encode())
 
-    var deletionDueAt: Long?
+    override var deletionDueAt: Long?
         get() = values.long(DELETION_DUE_AT)
         set(value) = values.putLong(DELETION_DUE_AT, value)
 
-    var lastSyncedAt: Long?
+    override var lastSyncedAt: Long?
         get() = values.long(LAST_SYNCED_AT)
         set(value) = values.putLong(LAST_SYNCED_AT, value)
 
-    var lastSyncProblem: SyncTrouble?
+    override var lastSyncProblem: SyncTrouble?
         get() = SyncTrouble.of(values.string(LAST_SYNC_PROBLEM))
         set(value) = values.put(LAST_SYNC_PROBLEM, value?.key)
 
@@ -76,7 +76,7 @@ class DeviceStore(
      * note, the links and the pending deletion go; [note] (`signed_out` or `account_deleted`) stays
      * as the last problem, the one that outlives the account. The device id stays.
      */
-    fun forgetAccount(note: SyncTrouble?) {
+    override fun forgetAccount(note: SyncTrouble?) {
         listOf(
             AUTH_TOKEN,
             ACCOUNT_ID,

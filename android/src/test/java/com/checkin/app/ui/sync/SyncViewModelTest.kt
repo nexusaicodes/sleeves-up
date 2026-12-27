@@ -126,7 +126,7 @@ class SyncViewModelTest {
         runCurrent()
 
         assertEquals(SetupStep.EMAIL, vm.uiState.value.progress.step)
-        assertNull(phone.store.token())
+        assertNull(phone.store.token)
         assertNull(vm.uiState.value.note)
     }
 

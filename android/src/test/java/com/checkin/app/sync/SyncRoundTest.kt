@@ -153,7 +153,7 @@ class SyncRoundTest {
 
         assertNull(phone.local.position())
         assertTrue(phone.outbox.queued.isEmpty())
-        assertNull(phone.store.token())
+        assertNull(phone.store.token)
         assertEquals(SyncTrouble.SIGNED_OUT, phone.store.lastSyncProblem)
         // The record stays.
         assertEquals(1, phone.sessions.sessions.size)
@@ -265,7 +265,7 @@ class SyncRoundTest {
         server.intercept = { request ->
             if (request.method == "POST" && request.url.endsWith("/snapshots")) {
                 server.answer(request)
-                SyncReply.NoAnswer(NoAnswer.TIMEOUT)
+                SyncReply.Unanswered(NoAnswer.TIMEOUT)
             } else {
                 null
             }
@@ -290,7 +290,7 @@ class SyncRoundTest {
 
         phone.account.cancel()
 
-        assertNull(phone.store.token())
+        assertNull(phone.store.token)
         assertNull(phone.store.lastSyncProblem)
         assertEquals(SetupStage.EMAIL, phone.account.stage())
         assertEquals(1, phone.sessions.sessions.size)

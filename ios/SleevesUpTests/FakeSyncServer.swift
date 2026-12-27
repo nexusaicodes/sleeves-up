@@ -27,7 +27,7 @@ final class FakeSyncServer {
     var trimmedThrough: Int64 = 0
     /// Asks for a snapshot in every push reply once the log holds this many entries past the last.
     var snapshotEvery = Int64.max
-    var intercept: (SyncRequest) async -> SyncReply? = { _ in nil }
+    var intercept: @MainActor (SyncRequest) async -> SyncReply? = { _ in nil }
     private(set) var requests: [SyncRequest] = []
     private(set) var pushTokens: [String] = []
     private(set) var tokens: [String: String] = [:]
@@ -44,17 +44,22 @@ final class FakeSyncServer {
     var latestSeq: Int64 { log.last?.seq ?? snapshot?.throughSeq ?? 0 }
 
     /// The server stops answering, until `intercept` is set again.
-    func goDown(_ why: NoAnswer = .offline) { intercept = { _ in .noAnswer(why) } }
+    func goDown(_ why: NoAnswer = .offline) { intercept = { _ in SyncReply.Unanswered(why: why) } }
     func comeBack() { intercept = { _ in nil } }
 
     func revokeTokens() { tokens = [:] }
 
-    struct Transport: SyncTransport {
-        let server: FakeSyncServer
-        func exchange(_ request: SyncRequest) async -> SyncReply { await server.exchange(request) }
+    @MainActor
+    final class Transport: @preconcurrency RequestSender {
+        private let server: FakeSyncServer
+        init(server: FakeSyncServer) { self.server = server }
+
+        func send(request: SyncRequest, onReply: @escaping (SyncReply) -> Void) -> any SyncCancel {
+            SendingTask { [server] in onReply(await server.exchange(request)) }
+        }
     }
 
-    private func exchange(_ request: SyncRequest) async -> SyncReply {
+    fileprivate func exchange(_ request: SyncRequest) async -> SyncReply {
         requests.append(request)
         return await intercept(request) ?? answer(request)
     }
@@ -64,7 +69,7 @@ final class FakeSyncServer {
         let url = URLComponents(string: request.url)!
         let query = Dictionary(uniqueKeysWithValues: (url.queryItems ?? []).map { ($0.name, $0.value ?? "") })
         let path = url.path.split(separator: "/").map(String.init)
-        let body = request.body.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
+        let body = request.body.flatMap { try? JSONSerialization.jsonObject(with: $0.toNSData()) } as? [String: Any] ?? [:]
         let device = request.token.flatMap { tokens[$0] }
         let method = request.method
         switch path.first {
@@ -106,11 +111,11 @@ final class FakeSyncServer {
         case ("log", "POST"): return push(device, query, body)
         case ("log", _): return pull(query)
         case ("snapshot-parts", "PUT"):
-            parts[path[1], default: [:]][Int(path[2])!] = request.body ?? Data()
+            parts[path[1], default: [:]][Int(path[2])!] = request.body?.toNSData() ?? Data()
             return reply(204)
         case ("snapshot-parts", _):
             guard let bytes = snapshot?.parts[Int(path[2])!] else { return Self.problem(404, "not_found") }
-            return .answered(status: 200, headers: [:], body: bytes)
+            return SyncReply.Answered(status: 200, headers: [:], body: BytesKt.bytesOf(data: bytes))
         case ("snapshots", "POST"): return storeSnapshot(device, query, body)
         case ("snapshots", _): return snapshot.map { ok(snapshotDoc($0)) } ?? Self.problem(404, "not_found")
         case ("lease", "PUT"): return takeLease(device, body, request.ifMatch)
@@ -294,12 +299,12 @@ final class FakeSyncServer {
     private func ok(_ doc: [String: Any]) -> SyncReply { reply(200, doc) }
 
     private func reply(_ status: Int, _ doc: [String: Any]? = nil, headers: [String: String] = [:]) -> SyncReply {
-        .answered(status: status, headers: headers, body: doc.map(Self.data) ?? Data())
+        SyncReply.Answered(status: Int32(status), headers: headers, body: BytesKt.bytesOf(data: doc.map(Self.data) ?? Data()))
     }
 
     private static func data(_ doc: [String: Any]) -> Data { try! JSONSerialization.data(withJSONObject: doc) }
 
     static func problem(_ status: Int, _ code: String) -> SyncReply {
-        .answered(status: status, headers: [:], body: data(["code": code]))
+        SyncReply.Answered(status: Int32(status), headers: [:], body: BytesKt.bytesOf(data: data(["code": code])))
     }
 }

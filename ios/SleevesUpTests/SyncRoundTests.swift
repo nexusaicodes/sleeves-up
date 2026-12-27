@@ -96,7 +96,7 @@ final class SyncRoundTests: XCTestCase {
             }
             guard request.method == "POST", request.url.hasSuffix("/snapshots") else { return nil }
             _ = server.answer(request)
-            return .noAnswer(.timeout)
+            return SyncReply.Unanswered(why: .timeout)
         }
         await phone.model.onAppear()
         await phone.model.submitEmail("a@example.com")
@@ -305,7 +305,7 @@ final class SyncRoundTests: XCTestCase {
         await phone.turnOn()
         server.intercept = { request in
             request.url.hasSuffix("/account")
-                ? .answered(status: 308, headers: ["location": "/account?moved=1"], body: Data()) : nil
+                ? SyncReply.Answered(status: 308, headers: ["location": "/account?moved=1"], body: KotlinByteArray(size: 0)) : nil
         }
         let read = await phone.sync.api.account()
         XCTAssertNotNil(read.value)

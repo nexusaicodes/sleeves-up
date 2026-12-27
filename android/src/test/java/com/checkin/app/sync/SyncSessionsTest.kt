@@ -101,7 +101,7 @@ class SyncSessionsTest {
     @Test
     fun `an unreachable server never refuses a check-in`() = runTest {
         val (phone, _) = twoDevices(this)
-        server.intercept = { com.checkin.app.sync.SyncReply.NoAnswer(NoAnswer.OFFLINE) }
+        server.intercept = { SyncReply.Unanswered(NoAnswer.OFFLINE) }
 
         assertNotNull(phone.checkIn())
         assertNull(phone.device.store.leaseSessionId)
@@ -149,7 +149,7 @@ class SyncSessionsTest {
         phone.device.runner.sync()
         tablet.device.runner.sync()
         val there = tablet.device.sessions.sessions.single()
-        server.intercept = { com.checkin.app.sync.SyncReply.NoAnswer(NoAnswer.OFFLINE) }
+        server.intercept = { SyncReply.Unanswered(NoAnswer.OFFLINE) }
 
         assertEquals(CheckOutPermit.Refused, tablet.sessions.beforeCheckOut(there, ClosedBy.IN_APP))
         assertEquals(NotificationIds.SYNC_REFUSAL, tablet.notifier.shown.single().id)

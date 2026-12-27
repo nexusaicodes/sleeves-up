@@ -92,6 +92,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The one FakeSyncServer, which :shared's own suites run against too.
+    sourceSets.getByName("test") {
+        kotlin.directories.add("../shared/src/commonTest/kotlin/com/checkin/app/testing")
+    }
+
     buildFeatures {
         compose = true
         // Needed for BuildConfig.VERSION_NAME / VERSION_CODE, which the About card renders and the

@@ -79,7 +79,7 @@ final class SyncSessionsTests: XCTestCase {
 
         server.intercept = { _ in
             try? await Task.sleep(for: .seconds(30))
-            return .noAnswer(.timeout)
+            return SyncReply.Unanswered(why: .timeout)
         }
         outcome = try await checkIn(phone)
         XCTAssertEqual(outcome, .opened)
@@ -122,8 +122,8 @@ final class SyncSessionsTests: XCTestCase {
             guard request.method == "POST", request.url.contains("/log"), !lost else { return nil }
             lost = true
             server.intercept = { _ in nil }
-            _ = await FakeSyncServer.Transport(server: server).exchange(request)
-            return .noAnswer(.timeout)
+            _ = server.answer(request)
+            return SyncReply.Unanswered(why: .timeout)
         }
         let closed = try await checkOut(tablet)
         XCTAssertNotNil(closed)

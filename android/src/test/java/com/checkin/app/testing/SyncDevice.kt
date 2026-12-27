@@ -10,6 +10,7 @@ import com.checkin.app.sync.DeviceStore
 import com.checkin.app.sync.LocalRecord
 import com.checkin.app.sync.SyncAccount
 import com.checkin.app.sync.SyncApi
+import com.checkin.app.sync.SyncPlatform
 import com.checkin.app.sync.SyncRunner
 import java.time.LocalDate
 
@@ -41,7 +42,9 @@ class SyncDevice(val server: FakeSyncServer, val time: FakeTimeSource, seedName:
     /** What each merge set moving, in order. */
     val applied = mutableListOf<LocalRecord.Applied>()
 
-    val api = SyncApi(server.transport(), FakeSyncServer.ROOT, store)
+    val api = SyncApi(server.transport(), FakeSyncServer.ROOT, store, SyncPlatform.ANDROID) { place, failure ->
+        throw AssertionError("$place failed", failure)
+    }
     val local =
         LocalRecord(DirectTransactions, habits, sessions, nudges, outbox, { store.deviceId }, time::nowMillis, newId)
     val runner = SyncRunner(api, store, local, newId, time::nowMillis) { applied += it }

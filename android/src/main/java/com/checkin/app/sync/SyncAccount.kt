@@ -36,7 +36,7 @@ class SyncAccount(
     suspend fun stage(): SetupStage = SyncSetupRules.stage(
         SetupFacts(
             isSetUp = local.isOn(),
-            hasToken = store.token() != null,
+            hasToken = store.token != null,
             pendingEmail = store.pendingSignInEmail,
             account = account,
         ),
@@ -57,7 +57,7 @@ class SyncAccount(
      * date, and lifts a pause. One that got no answer is asked again the next time.
      */
     suspend fun readAtLaunch() {
-        if (readThisLaunch || store.token() == null || !local.isOn()) return
+        if (readThisLaunch || store.token == null || !local.isOn()) return
         when (val read = refresh()) {
             is ApiResult.Ok -> readThisLaunch = true
             is ApiResult.Refused ->
@@ -86,9 +86,9 @@ class SyncAccount(
 
     suspend fun signIn(code: String): ApiResult<TokenRep> {
         val email = store.pendingSignInEmail ?: return ApiResult.Refused(SyncProblem(SyncProblem.Code.BAD_REQUEST, 0))
-        return api.token(email, code, SyncApi.PLATFORM, model).also { result ->
+        return api.token(email, code, model).also { result ->
             if (result is ApiResult.Ok) {
-                store.setToken(result.value.token)
+                store.token = result.value.token
                 store.accountId = result.value.account?.id
                 store.pendingSignInEmail = null
                 account = result.value.account
@@ -149,7 +149,7 @@ class SyncAccount(
     /** Cancel before setup completes: the token revoked where the server answers, the account forgotten. */
     suspend fun cancel() {
         if (local.isOn()) return
-        if (store.token() != null) api.revokeToken()
+        if (store.token != null) api.revokeToken()
         account = null
         runner.forgetAccount(signedOut = false)
     }

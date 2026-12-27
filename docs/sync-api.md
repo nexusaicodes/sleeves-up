@@ -1,6 +1,6 @@
 # Sync server contract
 
-What the apps expect of the paid-sync server. The server is `sleeves-up-platform`, a separate repository, and its `docs/api.md` is the contract: the representations, the link relations, the problem codes and the limits. This page is the app side of it. The shared client layer is in `:shared` (`shared/src/commonMain/kotlin/com/checkin/app/sync/`: `SyncResources.kt`, `HalDocument`, `UriTemplate`, `SyncProblem`, `SyncRules`), and the record the change sets carry is `RecordCodec` ([`app-data.md`](app-data.md)). The clients are Android's `SyncApi` over `HttpSyncTransport` and iOS's `SyncAPI` over `HTTPSyncTransport`. Both apps' tests run the real client against a `FakeSyncServer`, an in-memory account that answers as `docs/api.md` says. For a real server on a laptop, run the platform's own `sync api` mode (its README) and build with its URL.
+What the apps expect of the paid-sync server. The server is `sleeves-up-platform`, a separate repository, and its `docs/api.md` is the contract: the representations, the link relations, the problem codes and the limits. This page is the app side of it. The shared client layer is in `:shared` (`shared/src/commonMain/kotlin/com/checkin/app/sync/`: `SyncResources.kt`, `HalDocument`, `UriTemplate`, `SyncProblem`, `SyncRules`), and the record the change sets carry is `RecordCodec` ([`app-data.md`](app-data.md)). The client is `SyncApi` there too, one for both apps, over each one's `SyncTransport`: `HttpSyncTransport` on Android, `HTTPSyncTransport` on iOS. Every test runs the real client against a `FakeSyncServer`, an in-memory account that answers as `docs/api.md` says; the shared and Android tests share one, and iOS's tests, which cannot see Kotlin's, have their own. For a real server on a laptop, run the platform's own `sync api` mode (its README) and build with its URL.
 
 ## What the server can see
 
@@ -19,7 +19,7 @@ Set at build time, and required to package either app (`docs/build-and-ci.md`): 
 
 - **Kept links** are refreshed at each launch and after signing in, and replaced from every account representation that arrives (the account read, the one embedded in a token, a purchase's reply), so a link the account no longer carries (the log, after a refund) is dropped at once.
 - **A `308`** is followed once by hand, with the same method and body, and a kept link that answered it is replaced.
-- **Every request** sends `User-Agent: SleevesUp-Android/<build>` and `Accept-Language`, and every one after sign-in `Authorization: Bearer <token>`. Bodies are JSON, but snapshot parts, which are bytes.
+- **Every request** sends `User-Agent: SleevesUp-Android/<build>` (`SleevesUp-iOS/<build>`) and `Accept-Language`, and every one after sign-in `Authorization: Bearer <token>`. Bodies are JSON, but snapshot parts, which are bytes.
 - **A refusal** is a problem document whose `code` the client acts on, as `docs/api.md`'s table says and `RoundRules` encodes for a round. A `5xx`, a timeout, no network, or a `2xx` whose body does not read, is the server being out of reach: the user is told which, and the next round tries again.
 
 ## A round, setup and leaving
