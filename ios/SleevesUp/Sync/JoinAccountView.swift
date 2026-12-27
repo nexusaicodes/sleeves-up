@@ -85,7 +85,7 @@ private struct DownloadPage: View {
             Button { Task { await model.retryDownload() } } label: {
                 Text("Try again").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.primary)
+            .buttonStyle(.fullScreen)
             .fullScreenActionPadding()
         }
         .readableWidth()

@@ -13,7 +13,7 @@ struct TourProgressBar: View, Animatable {
     var overVideo: Double
 
     /// The bar's thickness: the `emphasis` stroke.
-    static let height: CGFloat = 2
+    static let height = Size.emphasis
 
     nonisolated var animatableData: AnimatablePair<Double, Double> {
         get { AnimatablePair(visibility, overVideo) }

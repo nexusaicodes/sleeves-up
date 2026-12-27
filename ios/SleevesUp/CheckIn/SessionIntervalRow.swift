@@ -56,7 +56,7 @@ private struct OngoingPulse: View {
                 ForEach(0..<Self.dots, id: \.self) { dot in
                     Circle()
                         .fill(Palette.ink)
-                        .frame(width: 5, height: 5)
+                        .frame(width: Size.dotSmall, height: Size.dotSmall)
                         .opacity(reduceMotion ? 1 : alpha(dot, context.date.timeIntervalSinceReferenceDate))
                 }
             }

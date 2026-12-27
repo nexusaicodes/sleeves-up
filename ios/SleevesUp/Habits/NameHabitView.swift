@@ -106,7 +106,7 @@ struct NameHabitView: View {
             Button(action: save) {
                 Text("Continue").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.primary)
+            .buttonStyle(.fullScreen)
             .fullScreenActionPadding()
         }
         .readableWidth()

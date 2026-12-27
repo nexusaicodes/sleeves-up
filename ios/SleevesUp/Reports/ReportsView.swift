@@ -106,7 +106,7 @@ struct ReportsView: View {
                 Label(String(app: "Export \(ReportText.scopeInline(reports.scope))"), systemImage: "arrow.down.doc")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(AppButtonStyle(kind: .primary, height: Size.minTouchTarget))
+            .buttonStyle(.primary)
         }
     }
 

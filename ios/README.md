@@ -100,20 +100,21 @@ the email address and the purchase; the widget's collects nothing.
   Dynamic Type; the faces are Android's own files in `android/src/main/res/font`, referenced by
   `project.yml` and registered in `UIAppFonts`. `BrandMark` draws the mark from the shared
   `BrandGridMotion`, still, settling or pulsing (the Check-In gauge), and honours Reduce Motion.
-  `AppButtonStyle` is the primary (ink), secondary (brass), tertiary (outlined) and ghost set, and
+  `AppButtonStyle` is the primary (ink), secondary (brass), tertiary (outlined) and ghost set, 48 tall, with
+  `fullScreen` the primary at 56 for the action pinned below a page; `PressedStyle` gives a control that
+  draws its own shape the same pressed feedback; and
   `Toast` and `.toast(_:)` the snackbar (the page's inverse at `Opacity.snackbar`, sliding down under the navigation bar), `MonthArrow` the month steppers' arrow (with
   `hiddenArrow` for Reports' all time), `EmptyState` the inline empty state (History's day slot,
   an empty Reports scope), `fitsSheetToContent()` a sheet opening at its content's height (the
   switcher's; the editor opens at full height, so the keyboard never resizes it). `Habits/HabitExample` is the cycling habit example the naming
-  step's icon and the editor's placeholder share. `Spacing` and `Size` name the design system's spacing
-  steps, role values and shared sizes, and `screenPadding()` is a scrolling screen's content padding;
+  step's icon and the editor's placeholder share. `Common/Spacing.swift` names the design system's spacing
+  steps, role values and shared sizes (`Spacing`, `Size`), for the widgets too, and `screenPadding()` is a scrolling screen's content padding;
   `Corner`, `Opacity` and `Motion` hold its shapes, alphas and timings. A text-size change while the app runs re-paints the bars already on screen
   (`AppChrome.refreshLiveBars`), since UIKit's appearance proxies reach only new bars. A tap anywhere but a text field puts the keyboard away (`KeyboardDismiss`, one tap on each window), and Return never saves. The Check-In action is brass-fill to check in and ink to check out; nothing
   is ever red, and vermilion marks only errors (a name problem, a failed save or check-in). The
   app-wide tint is ink, which is cream on the dark theme, so a system control that draws white
   over its tint takes a colour of its own: the Reminders switch brass. Settings rows come from
-  `SettingsLabel`/`ExternalRow` under `SectionHeader`s, a button row that opens a screen trails a
-  `DisclosureChevron`, corners come from `Corner` (surface, cell, chart bar), alphas from
+  `SettingsLabel`/`ExternalRow` under `SectionHeader`s, corners come from `Corner` (surface, cell, chart bar), alphas from
   `Opacity` and the FastOutSlowIn easing from `Animation.fastOutSlowIn`, every value one of
   [`../docs/design-system.md`](../docs/design-system.md)'s tokens.
 - **`Live/`**: the open session's Live Activity (iOS rule 4) and the widget's redraw.

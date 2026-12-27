@@ -92,7 +92,7 @@ struct CircleIconButton: View {
                 .frame(minWidth: Size.minTouchTarget, minHeight: Size.minTouchTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressed)
         .accessibilityLabel(label)
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.checkin.app.ui.components.EMPHASIS
 import com.checkin.app.ui.components.HAIRLINE
 
 /**
@@ -41,7 +42,7 @@ fun LineChart(
     referenceValue: Float? = null,
     referenceColor: Color = Color.Unspecified,
     baselineColor: Color = Color.Unspecified,
-    strokeWidth: Dp = 2.dp,
+    strokeWidth: Dp = EMPHASIS,
 ) {
     // A Canvas does not mirror, but the axis labels under it are a Row, which does. Under a
     // right-to-left language time therefore runs right to left here too — the first point at the start

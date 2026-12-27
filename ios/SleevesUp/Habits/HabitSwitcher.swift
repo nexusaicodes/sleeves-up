@@ -81,7 +81,7 @@ struct HabitSwitcherSheet: View {
                     .padding(Spacing.l)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressed)
                 .accessibilityIdentifier("newHabit")
             }
             if !habits.archived.isEmpty { archivedLink }
@@ -103,7 +103,7 @@ struct HabitSwitcherSheet: View {
                 .padding(.trailing, Spacing.xs)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressed)
             // VoiceOver hears the tick as the selected trait, so the label stays the name alone.
             .accessibilityAddTraits(shown ? .isSelected : [])
             CircleIconButton("ellipsis", label: String(app: "Edit \(HabitText.name(habit))")) { onEdit(habit) }
@@ -125,7 +125,7 @@ struct HabitSwitcherSheet: View {
             .frame(minHeight: Size.minTouchTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressed)
         .padding(.top, Spacing.s)
         .accessibilityIdentifier("archivedHabits")
     }

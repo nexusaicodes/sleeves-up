@@ -10,14 +10,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.checkin.app.ui.components.DIVIDER_ALPHA
+import com.checkin.app.ui.components.EMPHASIS
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.SparkDark
 
 /** The bar's thickness: the `emphasis` stroke. */
-private val TOUR_BAR_HEIGHT = 2.dp
+private val TOUR_BAR_HEIGHT = EMPHASIS
 
 /** The gap between two segments: `Spacing.Xs`. */
 private val SEGMENT_GAP = Spacing.Xs

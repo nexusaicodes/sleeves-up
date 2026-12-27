@@ -278,7 +278,7 @@ struct CheckInView: View {
                 .background(Palette.paper200, in: Capsule())
                 .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressed)
             .accessibilityIdentifier("todaySessions")
             .accessibilityHint(sessionsExpanded ? String(app: "Hide today's sessions") : String(app: "Show today's sessions"))
             if sessionsExpanded {
@@ -361,7 +361,7 @@ struct CheckInView: View {
             .contentShape(Capsule())
             .animation(reduceMotion ? nil : .spring(), value: running)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressed)
         .accessibilityIdentifier("sessionAction")
     }
 

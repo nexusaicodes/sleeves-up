@@ -129,8 +129,8 @@ fun sparkTypographyFor(locale: Locale): SparkTypography {
 }
 
 /**
- * The display, headline and title styles, in Outfit (Plex Arabic under Arabic), read through
- * [LocalAppTypography].
+ * The display, headline and title styles, in Outfit (Plex Arabic under Arabic), and [todayNumber],
+ * the one body style at a weight Spark's typography does not hold; read through [LocalAppTypography].
  *
  * They sit outside Spark's typography because Spark stamps one family on everything it holds, and
  * outside `MaterialTheme.typography` because Spark's bridge maps `titleMedium` to its 32sp bold
@@ -140,9 +140,7 @@ fun sparkTypographyFor(locale: Locale): SparkTypography {
  */
 @Immutable
 data class AppTypography(
-    val displayMedium: TextStyle,
     val displaySmall: TextStyle,
-    val headlineMedium: TextStyle,
     val headlineSmall: TextStyle,
     /** The top bar's title and the habit switcher: 22, Regular. */
     val titleLarge: TextStyle,
@@ -152,21 +150,21 @@ data class AppTypography(
     val monthTitle: TextStyle,
     /** The Check-In button's label: [titleMedium]'s size at Bold. */
     val actionLabel: TextStyle,
-    /** The gauge's clock: [displayMedium]'s size at Bold. */
+    /** The gauge's clock: `displayMedium`'s size at Bold. */
     val readout: TextStyle,
-    /** The gauge's clock on a short viewport or a large font scale: [headlineMedium]'s size at Bold. */
+    /** The gauge's clock on a short viewport or a large font scale: `headlineMedium`'s size at Bold. */
     val readoutCompact: TextStyle,
     /** The check-out celebration's figure: [displaySmall]'s size at Bold. */
     val celebrationFigure: TextStyle,
+    /** The calendar's today number, in the body face: `bodyMedium`'s size at Bold. */
+    val todayNumber: TextStyle,
 )
 
 /** The [AppTypography] for [locale], at Material 3's metrics. */
 fun appTypographyFor(locale: Locale): AppTypography {
     val m3 = typographyFor(locale)
     return AppTypography(
-        displayMedium = m3.displayMedium,
         displaySmall = m3.displaySmall,
-        headlineMedium = m3.headlineMedium,
         headlineSmall = m3.headlineSmall,
         titleLarge = m3.titleLarge,
         titleMedium = m3.titleMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -175,6 +173,7 @@ fun appTypographyFor(locale: Locale): AppTypography {
         readout = m3.displayMedium.copy(fontWeight = FontWeight.Bold),
         readoutCompact = m3.headlineMedium.copy(fontWeight = FontWeight.Bold),
         celebrationFigure = m3.displaySmall.copy(fontWeight = FontWeight.Bold),
+        todayNumber = m3.bodyMedium.copy(fontWeight = FontWeight.Bold),
     )
 }
 

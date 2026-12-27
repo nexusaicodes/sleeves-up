@@ -135,7 +135,7 @@ struct SyncView: View {
                     .disabled(!email.contains("@") || model.busy || model.codeWait > 0)
                 }
             }
-            .buttonStyle(.primary)
+            .buttonStyle(.fullScreen)
             .fullScreenActionPadding()
         }
         .readableWidth()
@@ -174,7 +174,7 @@ struct SyncView: View {
             .overlay(alignment: .bottom) {
                 Rectangle()
                     .fill(model.problem != nil ? Palette.vermilion : isFocused ? Palette.ink : Palette.outline)
-                    .frame(height: isFocused || model.problem != nil ? 2 : 1)
+                    .frame(height: isFocused || model.problem != nil ? Size.emphasis : Size.hairline)
             }
     }
 

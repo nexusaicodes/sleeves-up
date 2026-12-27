@@ -48,8 +48,8 @@ import com.checkin.app.ui.update.ForfeitUpdateCheck
 import com.checkin.app.ui.update.UpdateCheckTurn
 
 /**
- * Top-level chrome: a start-aligned title bar and the bottom nav around the nav host. The title names the
- * active section, so a screen never has to draw its own heading; screens receive the combined inset
+ * Top-level chrome: the top bar and the bottom nav around the nav host. A tab's title is centred and a
+ * detail screen's start-aligned after its back arrow, so a screen never draws its own heading; screens receive the combined inset
  * through the Scaffold's padding. A habit's tab is titled by the [HabitSwitcher], which opens
  * the [HabitSwitcherSheet]; the habit sheets' messages ([HabitEventSnackbars]) post to its snackbar
  * host, [TopSnackbarHost], laid over the content under the top bar, so one outlives the screen whose

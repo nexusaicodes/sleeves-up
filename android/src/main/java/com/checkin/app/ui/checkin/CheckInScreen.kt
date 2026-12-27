@@ -300,6 +300,9 @@ private val ACTION_BOTTOM_GAP = Spacing.L
 
 private val ACTION_HEIGHT = 64.dp
 
+/** The action's open door, the design system's action icon. */
+private val ACTION_ICON_SIZE = 28.dp
+
 @Composable
 private fun CheckInOutButton(isRunning: Boolean, habitName: String?, onCheckIn: () -> Unit, onCheckOut: () -> Unit) {
     val start = startActionColors()
@@ -337,7 +340,7 @@ private fun CheckInOutButton(isRunning: Boolean, habitName: String?, onCheckIn: 
                 if (isRunning) DoorIcons.CheckOut else DoorIcons.CheckIn,
                 contentDescription = null, // decorative — the button's text label conveys the action
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(ACTION_ICON_SIZE)
                     .align(Alignment.CenterVertically),
             )
             Spacer(modifier = Modifier.width(Spacing.M))

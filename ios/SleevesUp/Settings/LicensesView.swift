@@ -54,7 +54,8 @@ struct LicensesView: View {
                         Text(library.name).font(AppFont.titleMedium)
                         // Latin in both languages: isolated left to right inside the page's direction,
                         // so an Arabic page keeps its order and punctuation.
-                        Text(verbatim: "\u{2066}\(library.copyright)\u{2069}").font(AppFont.bodySmall)
+                        Text(verbatim: "\u{2066}\(library.copyright)\u{2069}")
+                            .font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
                         Text(library.license.rawValue).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
                         if let note = library.note { Text(note).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
                     }
@@ -92,8 +93,8 @@ private struct LicenseTextView: View {
             // Latin prose in both languages, so set left to right whatever the page's direction.
             Text(verbatim: LicenseReflow.reflow(Self.text(license)))
                 .font(AppFont.bodySmall)
-                .padding(Spacing.l)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .screenPadding()
                 .environment(\.layoutDirection, .leftToRight)
         }
         .background(Palette.paper.ignoresSafeArea())

@@ -10,9 +10,9 @@ struct SessionLiveActivity: Widget {
 
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: SessionActivityAttributes.self) { context in
-            HStack(alignment: .center, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
+            HStack(alignment: .center, spacing: Spacing.l) {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    HStack(spacing: Spacing.s) {
                         MarkImage().frame(width: 18, height: 18).foregroundStyle(Palette.ink)
                         Text(SessionActivityText.title(context.state.habitName))
                             .font(.headline)
@@ -26,8 +26,8 @@ struct SessionLiveActivity: Widget {
                 Link(destination: LinkKey.signed(SessionActivityLink.checkOut)) {
                     Text(SessionActivityText.checkOut)
                         .font(.callout.weight(.semibold))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
+                        .padding(.horizontal, Spacing.l)
+                        .padding(.vertical, Spacing.m)
                         .background(Palette.ink, in: Capsule())
                         .foregroundStyle(Palette.paper)
                 }

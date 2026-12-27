@@ -53,7 +53,7 @@ struct NumbersCard: View {
             StatRow(label: "Days tracked", value: ReportText.days(figures.totalDays))
             StatRow(label: "Showed up", value: ReportText.days(figures.showedUpDays))
             StatRow(label: "Missed", value: ReportText.days(figures.missedDays))
-            Rectangle().fill(Palette.outline.opacity(Opacity.divider)).frame(height: 1).padding(.vertical, Spacing.xs)
+            Rectangle().fill(Palette.outline.opacity(Opacity.divider)).frame(height: Size.hairline).padding(.vertical, Spacing.xs)
             StatRow(label: "Total hours", value: SessionText.short(figures.totalDurationMs))
             StatRow(label: "Total sessions", value: ReportText.sessions(figures.totalSessions))
             StatRow(label: "Hours per tracked day", value: SessionText.short(figures.avgDailyMs))

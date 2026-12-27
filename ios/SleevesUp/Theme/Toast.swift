@@ -89,7 +89,7 @@ private struct ToastPresenter: ViewModifier {
                 if -value.translation.height > height / 2 || -value.predictedEndTranslation.height > height {
                     notice = nil
                 } else {
-                    withAnimation(.expand) { drag = 0 }
+                    withAnimation(reduceMotion ? nil : .expand) { drag = 0 }
                 }
             }
     }

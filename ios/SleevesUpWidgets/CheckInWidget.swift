@@ -88,7 +88,7 @@ private struct FaceView: View {
     let face: WidgetFace
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Spacing.s) {
             // The mark at rest is the ink at the widget's rest alpha, at full colour while a session is open.
             Image("Mark")
                 .renderingMode(.template)

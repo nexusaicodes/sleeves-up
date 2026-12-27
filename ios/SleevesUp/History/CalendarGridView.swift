@@ -41,9 +41,6 @@ private struct DayCell: View {
     let height: CGFloat
     let onTap: () -> Void
 
-    /// The design system's small dot: today's marker.
-    private static let todayDot: CGFloat = 5
-
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Corner.cell)
         Button(action: onTap) {
@@ -51,15 +48,15 @@ private struct DayCell: View {
                 Text(verbatim: "\(day.date.day)")
                     .font(day.today ? AppFont.bodyMediumBold : AppFont.bodyMedium)
                     .foregroundStyle(numberStyle)
-                Circle().frame(width: Self.todayDot, height: Self.todayDot).opacity(day.today ? 1 : 0)
+                Circle().frame(width: Size.dotSmall, height: Size.dotSmall).opacity(day.today ? 1 : 0)
                     .foregroundStyle(Palette.ink)
             }
             .frame(maxWidth: .infinity, minHeight: height)
             .background(day.recorded ? Palette.dayColor.opacity(Palette.recordedDayAlpha) : .clear, in: shape)
-            .overlay { if selected { shape.strokeBorder(Palette.ink, lineWidth: 2) } }
+            .overlay { if selected { shape.strokeBorder(Palette.ink, lineWidth: Size.emphasis) } }
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressed)
         .accessibilityIdentifier("day-\(day.dateKey)")
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : [])

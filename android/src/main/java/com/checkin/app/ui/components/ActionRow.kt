@@ -26,11 +26,11 @@ import com.adevinta.spark.icons.SparkIcon
  * leads. Inside a tile its content keeps [LocalRowInset] from the edges, inside its own click area. A row
  * that is not [enabled] ignores taps and dims its label and icons to Spark's `dim3`; the [value] keeps
  * its full muted strength, since it is text that must still be read. [stateDescription] is spoken
- * with the row and never drawn: the reason a screen keeps silent (Settings' locked Habits row).
+ * with the row and never drawn: the reason a screen keeps silent (Settings' locked Manage habits row).
  * A row that opens a dialog in place leads nowhere, so it passes no [icon] — a chevron promises a new
  * screen — and names its action through [onClickLabel] instead.
  *
- * Shared across Settings, Habits and About because the [MIN_TOUCH_TARGET] floor below is the kind of rule a
+ * Shared across Settings and About because the [MIN_TOUCH_TARGET] floor below is the kind of rule a
  * screen needing a row like this would otherwise reinvent without.
  */
 @Composable

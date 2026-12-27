@@ -1,8 +1,9 @@
-import SwiftUI
+import CoreGraphics
 
 /// `docs/design-system.md`'s spacing: a 4-point scale and three role values off it, each with one
-/// job. Every gap, padding and inset reads one of these by name; a value not here is a question for
-/// the design system, not a literal at a call site. Sizes, strokes and corners are not spacing.
+/// job, for the app and its widgets. Every gap, padding and inset reads one of these by name; a value
+/// not here is a question for the design system, not a literal at a call site
+/// (`SpacingLiteralsTests`). Sizes, strokes and corners are not spacing.
 enum Spacing {
     /// The calendar's cell inset and today-marker gap; the gap between grouped tiles.
     static let xxs: CGFloat = 2
@@ -40,20 +41,17 @@ enum Size {
     static let glimpseDot: CGFloat = 20
     /// A dot: the pager's and the chart legend's.
     static let dot: CGFloat = 8
-    /// The hairline stroke: the naming step's link underline.
+    /// The ongoing row's pulse and the calendar's today marker.
+    static let dotSmall: CGFloat = 5
+    /// The presence check's settled mark.
+    static let gateMark: CGFloat = 88
+    /// The hairline stroke: a rule, a baseline, a field at rest, an outlined button or card.
     static let hairline: CGFloat = 1
+    /// The emphasis stroke: a focused field, the calendar's selected day, the line chart's line and the
+    /// welcome tour's progress bar.
+    static let emphasis: CGFloat = 2
     /// The full-screen anchor: where a full-screen page's icon top sits, as a fraction of the page's
     /// height (Android's `FullScreenMessage(anchorTop = true)`), so the tour's pages and the naming
     /// step keep their icon and title still whatever the text below them holds.
     static let fullScreenAnchor: CGFloat = 0.22
-}
-
-extension View {
-    /// A scrolling screen's content padding, Android's `screenContentPadding`: the gutter at the
-    /// sides, 16 below the top bar and 8 above the bottom one.
-    func screenPadding() -> some View {
-        padding(.horizontal, Spacing.gutter)
-            .padding(.top, Spacing.l)
-            .padding(.bottom, Spacing.s)
-    }
 }

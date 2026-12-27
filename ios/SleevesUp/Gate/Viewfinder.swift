@@ -29,6 +29,8 @@ struct Viewfinder: View {
     static let facePadding: CGFloat = 0.18
     /// The bracket stroke, `docs/design-system.md`'s `bracket`.
     static let strokeWidth: CGFloat = 4
+    /// The halo under the stroke, with this much showing on each side of it.
+    private static let haloWidth: CGFloat = 1.5
 
     var body: some View {
         GeometryReader { proxy in
@@ -49,7 +51,7 @@ struct Viewfinder: View {
                 ZStack {
                     Brackets().stroke(
                         Palette.nightPaper.opacity(Opacity.overlayHalo),
-                        style: StrokeStyle(lineWidth: 7, lineCap: .round)
+                        style: StrokeStyle(lineWidth: Self.strokeWidth + 2 * Self.haloWidth, lineCap: .round)
                     )
                     Brackets().stroke(color, style: StrokeStyle(lineWidth: Self.strokeWidth, lineCap: .round))
                 }
@@ -70,7 +72,7 @@ struct Viewfinder: View {
                 .position(x: frame.midX, y: frame.midY)
                 .animation(reduceMotion ? nil : .fastOutSlowIn(Self.follow), value: frame)
                 if stage == .confirmed {
-                    let side = min(88, min(idle.width, idle.height) * 0.45)
+                    let side = min(Size.gateMark, min(idle.width, idle.height) * 0.45)
                     BrandMark(mode: .settle, color: Palette.nightBrass)
                         .frame(width: side, height: side)
                         .position(x: idle.midX, y: idle.midY)
