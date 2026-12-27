@@ -7,14 +7,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.stringResource
@@ -31,6 +26,7 @@ import com.adevinta.spark.components.scaffold.Scaffold
 import com.adevinta.spark.components.snackbars.SnackbarHostState
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
+import com.checkin.app.ui.checkin.CheckInUiState
 import com.checkin.app.ui.checkin.CheckInViewModel
 import com.checkin.app.ui.components.AppIconButton
 import com.checkin.app.ui.components.AppIcons
@@ -41,8 +37,8 @@ import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.TopSnackbarHost
-import com.checkin.app.ui.habits.HabitEditorSheet
 import com.checkin.app.ui.habits.HabitEventSnackbars
+import com.checkin.app.ui.habits.HabitsUiState
 import com.checkin.app.ui.habits.HabitsViewModel
 import com.checkin.app.ui.presence.PresenceGate
 import com.checkin.app.ui.presence.gateTitle
@@ -72,14 +68,7 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
     val habitsState by habitsViewModel.uiState.collectAsStateWithLifecycle()
 
     if (checkInState.showPresenceGate) {
-        // Full-screen modal gate: the Scaffold is not composed underneath (gate XOR chrome), so the
-        // nav bar can't overlap the gate's dismiss and device-unlock controls. Back dismisses it.
-        BackHandler { checkInViewModel.dismissPresenceGate() }
-        PresenceGate(
-            title = gateTitle(checkingOut = checkInState.isRunning, habitName = checkInState.habitName),
-            onAuthSuccess = { checkInViewModel.onAuthSuccess() },
-            onDismiss = { checkInViewModel.dismissPresenceGate() },
-        )
+        InAppGate(checkInState, checkInViewModel)
         ForfeitUpdateCheck(updateTurn)
         return
     }
@@ -100,16 +89,7 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
         is Screen.Detail -> currentScreen.parent
         is Screen.Tab -> currentScreen
     }
-
-    // Whether the switcher's sheet is up. A session starting under it closes it, and it stays closed
-    // when the session ends.
-    var switching by rememberSaveable { mutableStateOf(false) }
-    // The editor the switcher's sheet opens over the tab: a habit's, by its pencil, or a new one's.
-    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
-    var adding by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(habitsState.running) {
-        if (habitsState.running != null) switching = false
-    }
+    val sheets = rememberHabitSheetsState(habitsState.running)
 
     // Only a detail screen gets a back arrow.
     val onBack: (() -> Unit)? = if (currentScreen is Screen.Detail) {
@@ -120,23 +100,14 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
 
     Scaffold(
         topBar = {
-            // The tabs that show the selected habit's record are titled by the habit, as the switcher.
-            // Settings and a detail screen are about the app, not a habit, and keep their own titles, as
-            // Check-In does while every habit is archived: its page then asks for one.
-            val nothingToCheckInTo = habitsState.noneActive && habitsState.running == null
-            val habitTab = when (currentScreen) {
-                Screen.CheckIn -> !nothingToCheckInTo
-                Screen.History, Screen.Reports -> true
-                else -> false
-            }
             AppTopBar(
                 currentScreen = currentScreen,
                 onBack = onBack,
-                habitTitle = if (habitTab) {
+                habitTitle = if (currentScreen.isTitledByHabit(habitsState)) {
                     {
                         HabitSwitcher(
                             state = habitsState,
-                            onOpen = { switching = true },
+                            onOpen = { sheets.switching = true },
                             onLocked = { messages.show(lockedMessage) },
                         )
                     }
@@ -157,34 +128,10 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
                 checkInViewModel = checkInViewModel,
                 habitsViewModel = habitsViewModel,
                 runningHabitName = runningName,
-                onNewHabit = { adding = true },
+                onNewHabit = { sheets.adding = true },
             )
             HabitEventSnackbars(habitsViewModel, snackbarHostState)
-            if (switching && habitsState.running == null && currentScreen is Screen.Tab) {
-                HabitSwitcherSheet(
-                    state = habitsState,
-                    onSelect = { habitsViewModel.select(it) },
-                    onEdit = { editingId = it },
-                    onAdd = { adding = true },
-                    onDismiss = { switching = false },
-                )
-            }
-            if (adding || editingId != null) {
-                // Keyed by whose it is, so each opening starts from that habit's stored values. A habit
-                // added here is shown, since this is where the shown habit is picked.
-                key(editingId) {
-                    HabitEditorSheet(
-                        state = habitsState,
-                        viewModel = habitsViewModel,
-                        habitId = editingId,
-                        selectsNew = true,
-                        onDismiss = {
-                            adding = false
-                            editingId = null
-                        },
-                    )
-                }
-            }
+            HabitSheets(sheets, habitsState, habitsViewModel, onTab = currentScreen is Screen.Tab)
             if (offerUpdates) {
                 AppUpdateOffer(turn = updateTurn, sessionOpen = habitsState.running != null)
             } else {
@@ -201,6 +148,32 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
             )
         }
     }
+}
+
+/**
+ * The Check-In tab's own gate. Full-screen and modal: the Scaffold is not composed underneath (gate
+ * XOR chrome), so the nav bar can't overlap the gate's dismiss and device-unlock controls. Back
+ * dismisses it.
+ */
+@Composable
+private fun InAppGate(state: CheckInUiState, viewModel: CheckInViewModel) {
+    BackHandler { viewModel.dismissPresenceGate() }
+    PresenceGate(
+        title = gateTitle(checkingOut = state.isRunning, habitName = state.habitName),
+        onAuthSuccess = { viewModel.onAuthSuccess() },
+        onDismiss = { viewModel.dismissPresenceGate() },
+    )
+}
+
+/**
+ * Whether the habit is this screen's title, as the switcher: on the tabs that show the selected
+ * habit's record. Settings and a detail screen are about the app, not a habit, and keep their own
+ * titles, as Check-In does while every habit is archived: its page then asks for one.
+ */
+private fun Screen.isTitledByHabit(habits: HabitsUiState): Boolean = when (this) {
+    Screen.CheckIn -> !habits.noneActive || habits.running != null
+    Screen.History, Screen.Reports -> true
+    else -> false
 }
 
 // Spark's top bar is experimental, and its colour and scroll parameters are M3's experimental types.

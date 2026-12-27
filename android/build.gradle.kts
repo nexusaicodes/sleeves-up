@@ -255,7 +255,6 @@ tasks.named<VerifyComposableLength>("verifyComposableLength") {
     // The composables allowed past the limit. One shortened to within it fails here until its entry goes.
     exceptions.set(
         listOf(
-            "AppNavScaffold.kt: AppNavScaffold",
             "CheckInScreen.kt: CheckInScreen",
             "PresenceCheckScreen.kt: PresenceCheckScreen",
             "WelcomeScreen.kt: WelcomeScreen",
