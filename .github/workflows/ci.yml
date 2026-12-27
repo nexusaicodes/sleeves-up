@@ -97,8 +97,6 @@ jobs:
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-26
     timeout-minutes: 45
-    env:
-      XCODEGEN_SHA256: 620c9f0dc10849f94728ab5df52d225ebab8187439dd6fee1925e59e80dff892
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -106,36 +104,15 @@ jobs:
 
       - uses: ./.github/actions/setup-build
 
-      # The Xcode the project is linked with locally (docs/build-and-ci.md), inside Kotlin's tested range.
+      # Inside Kotlin's tested range. CHECKED_XCODE_VERSION in ios/project.yml names the same one.
       - name: Select Xcode 26.3
         run: sudo xcode-select -s /Applications/Xcode_26.3.app
 
-      # What it compiles, the app's build below reuses.
-      - name: Test the shared code on iOS
-        run: >-
-          ./gradlew :shared:iosSimulatorArm64Test --stacktrace
-          -Dorg.gradle.java.installations.paths="$JAVA_HOME"
+      - name: Name the sync server
+        run: ios/Config/write-sync-config.sh "$ORG_GRADLE_PROJECT_SYNC_BASE_URL"
 
-      # XcodeGen 2.48.0's release, checked against its recorded hash. The committed Package.resolved pins
-      # GRDB's revision; resolving anything else fails.
-      - name: Generate the Xcode project
-        working-directory: ios
-        run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.48.0/xcodegen.zip
-          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
-          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
-          Config/write-sync-config.sh "$ORG_GRADLE_PROJECT_SYNC_BASE_URL"
-          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
-          mkdir -p SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
-          cp Package.resolved SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
-
-      - name: Build and test the app
-        working-directory: ios
-        run: >-
-          xcodebuild -project SleevesUp.xcodeproj -scheme SleevesUp
-          -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
-          -disableAutomaticPackageResolution
-          test
+      - name: Test the shared code and the app
+        run: ios/test.sh
 
   # The one check a ruleset may require: it passes when every job the change needed passed, so the jobs
   # above can be renamed or split without touching the ruleset. A failed `changes` skips both apps, and
