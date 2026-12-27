@@ -2,7 +2,7 @@
 
 The iOS app (`SleevesUp/`), a SwiftUI app on the shared Kotlin code in [`../shared`](../shared),
 which builds for `iosArm64` (devices) and `iosSimulatorArm64` (Apple-silicon simulators) as well as
-for the JVM the Android app uses. CLAUDE.md's Key Source Paths lists the shared files.
+for the JVM the Android app uses. CLAUDE.md's Key Source Paths says what each shared package holds.
 
 What it does today: the welcome tour and the naming step for the seed habit; habits, created, renamed, archived,
 restored and switched between, with one open session across all of them locking the switcher; the
@@ -36,7 +36,8 @@ the email address and the purchase; the widget's collects nothing.
   entry while sync is on. Beside the record are Android's three key-value stores: `SettingsStore`
   (the habit shown, the habits whose reminders are off), `SeenPrompts` and `DeviceStore` (this
   install's id, the account, sync's bookkeeping, the token in the Keychain), the last two in files
-  kept off backup (`InstallFile`).
+  kept off backup (`InstallFile`). A failure the app carries on from goes to `FailureStore` in another
+  (`Diagnostics`, in `Common/`), which the feedback email reads.
   `HistoryStore` reads a month through `DailyAggregates` (Android's daily aggregate query, as the
   shared `DailyAggregate`) and draws each day in the shared `CalendarMonth`'s states. `ReportsStore`
   resolves the scope to one window (`ReportScope.resolve`) and takes every figure from the shared
@@ -87,7 +88,8 @@ the email address and the purchase; the widget's collects nothing.
   forgotten session and replanning (the identifier is in `SleevesUpInfo.plist`, merged into the
   generated Info.plist). An answer to a reminder runs the same steps (`refresh(responding:)`).
   iOS Settings' link to the app's notification settings opens the Habits screen.
-- **`Common/`**: compiled into the app and the widget extension: `RecordLocation`,
+- **`Common/`**: compiled into the app and the widget extension: `RecordLocation`, `Diagnostics` (`recorded(…)` in
+  place of `try?` wherever a failure would otherwise leave no trace) and `WidgetFailures`,
   `SessionActivityAttributes`, `WidgetFace`, `OpenDoorIntent`, `Palette` (mudda's colours, Android's `Color.kt`
   values, following the system appearance; the `night*` colours over the camera preview are read
   from each role's dark half) and `Brand.xcassets` (the template `Mark` image).
@@ -199,15 +201,15 @@ the email address and the purchase; the widget's collects nothing.
   language; iOS lists one there only while the device has more than one preferred language, so the
   row shows only then.
 - **`Sync/`**: paid sync, Android's `sync/` on iOS (`docs/sync-api.md` is the server contract).
-  `LocalRecord` holds sync's reads and transactions on the record, by the shared `RecordMerge`,
-  `SyncRunner` runs one round at a time, with setup's upload and download, `SyncAccount` takes setup's
-  steps, the devices and the deletion, `SyncSessions` asks the server's lease before a check-in
+  `LocalRecord` holds sync's reads and transactions on the record, by the shared `RecordMerge`, for
+  the shared `SyncRunner`, whose rounds `SyncRounds` observes for the screens, and `SyncAccount`, whose
+  calls Cancel interrupts through its `ask`; `SyncSessions` asks the shared `LeasedSessionSync` for the server's lease before a check-in
   and routes a check-out (`SessionStore.checkIn(asking:)`, `checkOut(closedBy:asking:)`, which
-  `CheckInView` calls), `SyncAPI` follows the platform's links over `HTTPSyncTransport`, and
+  `CheckInView` calls), `HTTPSyncTransport` carries the shared `SyncApi`'s requests, and
   `StorePurchases` sells `sync_lifetime` with StoreKit 2, tied to the account by
   `appAccountToken`. `SyncModel` runs the shared setup flow for `SyncView`; `AppSync` builds it all
   against the server the build names, one instance per process;
-  `SyncRefusals` says why sync refused a check-in or check-out, as a notification, as on Android. `PushPings` answers the server's ping, a background push
+  `RefusalNotices` says why sync refused a check-in or check-out, as a notification, as on Android. `PushPings` answers the server's ping, a background push
   with no content, with one round; it asks for a device token only after a round that synced, so a
   device without sync never registers.
 - **`Habits/`**: `habitSwitcher`, the centred title of Check-In, History and Reports (the habit's name and a down
@@ -269,17 +271,17 @@ selection locked to a running habit, archive refusals and where an archive moves
 restore held to the name rule, a day shading at check-out and per habit, the month stepper and
 week start, Reports' window ending at yesterday until today is checked out of, per habit, and its
 Month / All time steps, the exported file's name and bytes, the session reminders' instants,
-sound and clearing, the Live Activity's start, rename, end and once-per-session-per-install rule, the widget's faces, the first-run prompts, the feedback draft and the bundled licence texts, the celebration's day figures and settle, and the habit reminders' ladder (first rings, re-rings every snooze length, the Hold, Snooze,
+sound and clearing, the Live Activity's start, rename, end and once-per-session-per-install rule, the widget's faces, the first-run prompts, the feedback draft and the bundled licence texts, what is kept of a failure, the celebration's day figures and settle, and the habit reminders' ladder (first rings, re-rings every snooze length, the Hold, Snooze,
 Skip today, the budget across five habits, the plan's cut, Notification Center cleanup and the
 same-minute reconcile), against a fake notification center, the background refresh's cut-aware request and the routing of every reminder answer. `RecordDatabaseTests` reopens
 a record: nothing is lost, one habit is seeded once and another install's sync position goes. `NudgeCatalogTests` reads Android's `NudgeCatalog.kt` and
 `strings.xml` from the repository and fails if the iOS copy drifts from them (the reminder's
 action titles and the snooze lengths' plural included), and
 `RecordSchemaParityTests` reads the schema Android's Room exports (`android/schemas/`) and fails if
-the record's tables, columns, defaults or indexes drift from it. `SyncRoundTests` runs two devices, each the
-app's own stores, on one `FakeSyncServer` (the first upload, a join and its preview, a session and a
-reminder's answer arriving, an open session in its own zone, a handover, paged pulls, catching up from
-the snapshot, the rejoin after a server restore, the lease, a pause lifted at launch), `PushPingsTests` a ping's round and the token handed over once, `JoinAccountTests` first run's sign-in from the naming page (the account's habits arriving with no merge preview, a failing download held and counted with no way back, a relaunch picking it up again, Back before it signing out, an account with no record leaving the habit to name), `SyncScreenTests` the Sync screen's setup, what each failure says, the purchase and its return after a refund, Cancel before setup finishes, and the finished page's status, devices and deletion, `DeviceStoreTests` what sync keeps and forgets (the device id outlives a sign-out, no secret does), and `SyncSessionsTests` the lease and the check-out routes (a revoked token letting another device's session close here, a close whose answer was lost not refused, a refusal's notification and the write that takes it away, a check-out closing the session it asked about).
+the record's tables, columns, defaults or indexes drift from it. The sync protocol's own cases are `:shared`'s tests, which run on a simulator too; here `LocalRecordTests`
+holds each of sync's transactions to the real schema (what an upload left out, a join and its preview, an open
+session in its own zone, a handover, a rejoin keeping a newer edit), `SyncEndToEndTests` runs two devices, each
+the app's own stores, on one `FakeSyncServer`, `SyncRoundsTests` what Swift sees of a round, `PushPingsTests` a ping's round and the token handed over once, `JoinAccountTests` first run's sign-in from the naming page (the account's habits arriving with no merge preview, a failing download held and counted with no way back, a relaunch picking it up again, Back before it signing out, an account with no record leaving the habit to name), `SyncScreenTests` the Sync screen's setup, what each failure says, the purchase and its return after a refund, Cancel before setup finishes, and the finished page's status, devices and deletion, `DeviceStoreTests` what sync keeps and forgets (the device id outlives a sign-out, no secret does), and `SyncSessionsTests` a check-in and a check-out that ask sync first (a refusal's notification and the write that takes it away, a slow server's request cancelled at the end of the wait, a database failure letting the write go ahead).
 
 If the simulator refuses to launch
 the test host ("Application failed preflight checks"), use another:
@@ -323,6 +325,20 @@ Studio's bundled JetBrains Runtime, the same JDK the Gradle commands use.
 Swift sees the shared code through the `Shared` framework. A Kotlin `object` is reached through
 `.shared` (`PresenceCheckRules.shared`), a top-level function through its file's `…Kt` class
 (`ReportScopeKt.resolve`), and kotlinx-datetime types carry a prefix (`Kotlinx_datetimeLocalDate`).
+
+How a `suspend` function behaves across that line:
+
+- **An exception that leaves a Kotlin function not marked `@Throws` ends the app.** Every `suspend`
+  function Swift can reach is `@Throws(Exception::class)`, and Swift calls it with `try await`. The
+  Kotlin exception is under `KotlinException` in the `NSError`'s user info.
+- **Cancelling a Swift task does not cancel the Kotlin call it waits on.** The call runs to its end, so
+  a wait is bounded in Kotlin (`withTimeoutOrNull`), and a call the user can abandon is cancelled from
+  the Kotlin side.
+- **A Swift class can implement a Kotlin interface**, `suspend` functions as `async throws`. A
+  `@MainActor` class conforms with `@preconcurrency`, which stops the app when Kotlin calls it off the
+  main thread, so the Kotlin that calls one runs on `Dispatchers.Main`.
+- **A Swift error thrown to Kotlin stays itself** when it comes back out through `@Throws`, as when a
+  GRDB `DatabaseError` crosses a round. A Kotlin `Throwable` handed to Swift as a value is not unwrapped.
 
 The bundle ID is `com.nexusai.sleevesup`, the product's name rather than Android's `applicationId`
 (`com.nexusai.checkin.app`, which predates the rebrand), and becomes permanent at the first upload

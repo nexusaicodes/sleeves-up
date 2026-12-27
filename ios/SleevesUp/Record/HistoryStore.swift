@@ -44,7 +44,7 @@ final class HistoryStore {
     private(set) var summaries: [String: DailyAggregate] = [:]
     private(set) var selectedKey: String?
     /// The tapped day's sessions, an open one included, in check-in order.
-    private(set) var selectedSessions: [SessionRow] = []
+    private(set) var selectedSessions: [StoredSession] = []
     private(set) var habitId: String
     /// Whether the last read of the record failed, so the screen says so rather than showing what
     /// the read before it left.

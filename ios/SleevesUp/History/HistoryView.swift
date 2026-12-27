@@ -122,7 +122,7 @@ struct HistoryView: View {
 
     /// A failed read is shown from the store's `readFailed`.
     private func act(_ read: () throws -> Void) {
-        try? read()
+        recorded("HistoryView.act", read)
     }
 }
 
@@ -147,7 +147,7 @@ enum HistoryText {
 
     /// The count of the rows shown and the sum of their printed durations; an open session adds to
     /// the count, not the total.
-    static func daySummary(_ sessions: [SessionRow]) -> String {
+    static func daySummary(_ sessions: [StoredSession]) -> String {
         let total = sessions.reduce(Int64(0)) { $0 + ($1.duration ?? 0) }
         return String(app: "\(ReportText.sessions(sessions.count)) · \(SessionText.short(total))")
     }

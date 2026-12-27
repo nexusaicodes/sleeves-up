@@ -32,6 +32,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
+/** Immutable snapshot the History screen renders. */
 data class HistoryUiState(
     val currentMonth: YearMonth,
     /** The day of the first session, or null until one exists. Read from the sessions, never stored. */
@@ -53,6 +54,7 @@ data class HistoryUiState(
     )
 }
 
+/** The History tab: the shown habit's month of days, and the sessions of the day tapped. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModel(
     private val repository: CheckInRepository,

@@ -7,6 +7,7 @@ import com.checkin.app.di.AppContainer
 import com.checkin.app.di.DefaultAppContainer
 import com.checkin.app.notify.NotificationChannels
 import com.checkin.app.notify.nudge.NudgeWorker
+import com.checkin.app.platform.Diagnostics
 import com.checkin.app.util.useLatinDigitsByDefault
 
 /** Owns the app-wide [AppContainer] (manual DI — no framework). */
@@ -16,6 +17,7 @@ class CheckInApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Diagnostics.install(this)
         useLatinDigitsByDefault()
         container = DefaultAppContainer(this)
         // Registered here rather than in the service, so a channel exists before anything tries to
@@ -26,10 +28,10 @@ class CheckInApplication : Application() {
         // receiver's path is unchanged. Every one of those is followed by a process start — the
         // receivers for boot and replace run in one — so the habits collector's first emission is
         // the single site that puts the habit-reminder alarm back. It runs off the main thread and
-        // never throws; see HabitSync.
-        container.habitSync.start()
+        // never throws; see HabitFollower.
+        container.habitFollower.start()
         // Same pattern, same reason: a placed widget follows the tables from the process start onward.
-        container.widgetSync.start()
+        container.widgetUpdater.start()
         languages = resources.configuration.locales
     }
 

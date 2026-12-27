@@ -54,7 +54,7 @@ struct FaceProvider: TimelineProvider {
     /// a tap still opens the app, which decides. A session past its day boundary is drawn closed.
     static func read(now: Date) -> FaceRead {
         let unread = FaceRead(face: .checkIn, boundary: nil, afterBoundary: .checkIn)
-        guard let folder = try? RecordLocation.folder() else { return unread }
+        guard let folder = recorded("CheckInWidget.folder", { try RecordLocation.folder() }) else { return unread }
         let path = folder.appendingPathComponent(RecordLocation.fileName).path
         guard FileManager.default.fileExists(atPath: path) else { return unread }
         var configuration = Configuration()
@@ -78,6 +78,7 @@ struct FaceProvider: TimelineProvider {
             let running = WidgetFace.of(activeNames: names, openSession: .some(open["name"] as String?))
             return FaceRead(face: running, boundary: boundary, afterBoundary: closed)
         } catch {
+            Diagnostics.record("CheckInWidget.read", error)
             return unread
         }
     }

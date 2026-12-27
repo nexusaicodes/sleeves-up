@@ -1,6 +1,6 @@
 package com.checkin.app.data.local
 
-import com.checkin.app.data.repository.CheckInRepository
+import com.checkin.app.record.RecordClose
 import com.checkin.app.record.RecordDays
 import com.checkin.app.record.SessionMetaRow
 import com.checkin.app.record.StartSource
@@ -37,7 +37,7 @@ class ClosedByTest {
     @Test
     fun `every ending round-trips through the record's close`() {
         ClosedBy.entries.forEach { closedBy ->
-            val (reason, source) = CheckInRepository.closeOf(closedBy)
+            val (reason, source) = RecordClose.of(closedBy)
             val meta = SessionMetaRow("s", StartSource.IN_APP, "d", reason, source, "d")
             assertEquals(closedBy, RecordDays.closedBy(meta))
         }

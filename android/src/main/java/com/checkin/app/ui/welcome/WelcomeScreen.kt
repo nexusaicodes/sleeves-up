@@ -27,8 +27,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.runtime.Composable
@@ -37,9 +35,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,14 +76,11 @@ import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.MessageIcon
 import com.checkin.app.ui.components.PageDots
 import com.checkin.app.ui.components.Spacing
-import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.presence.OVERLAY_DIM_ALPHA
 import com.checkin.app.ui.theme.CheckInAppTheme
 import com.checkin.app.ui.theme.HoldLightStatusBarIcons
 import com.checkin.app.ui.theme.SparkColorScope
 import com.checkin.app.ui.theme.SparkDark
-import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -112,91 +105,18 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val animated = animationsEnabled()
-    val typing = animated && !touchExplorationEnabled()
-    val pages = WelcomePages.tour(playing = typing)
-    val pagerState = rememberPagerState(pageCount = { pages.size })
-
-    // A finger resting on the playing tour, which holds whichever page it is on until it lifts.
-    var held by remember { mutableStateOf(false) }
-
-    // `settledPage`, never `currentPage`: the latter flips as soon as a scroll passes halfway, so the
-    // button would relabel to "Get started" under a still-descending finger and the second tap of an
-    // ordinary double-tap would finish the tour. It also keeps the label and the Skip button from
-    // flickering through a swipe, and starts each playing page only once it has landed.
-    val onLastPage = pagerState.settledPage == pages.lastIndex
-
-    val typedIndex = pages.indexOfFirst { it is TypedLines }
-    val typed = (pages.getOrNull(typedIndex) as? TypedLines)?.lines.orEmpty()
-    val typedLines = typed.map { stringResource(it.textRes) }
-    val typedElements = typed.map { it.element }
-    val playback = rememberTypingPlayback(
-        lines = typedLines,
-        playing = typing && pagerState.settledPage == typedIndex,
-        // Held under a slide too: Back's slide off the page leaves it settled until it lands, and the
-        // page must not finish the tour beneath it.
-        held = held || pagerState.isScrollInProgress,
-        onDone = onFinished,
-    )
-
-    val videoIndex = pages.indexOfFirst { it is VideoPage }
-    val video = (pages.getOrNull(videoIndex) as? VideoPage)?.let { page ->
-        rememberVideoPlayback(
-            videoRes = page.videoRes,
-            playing = pagerState.settledPage == videoIndex,
-            held = held,
-            onEnded = { scope.launch { pagerState.goTo(typedIndex, animated) } },
-        )
-    }
-    val overVideo = { if (video != null) pagerState.towards(videoIndex) else 0f }
-    val chromeOverVideo by remember(video) { derivedStateOf(overVideo) }
-    if (video != null && pagerState.currentPage == videoIndex) {
+    val tour = rememberWelcomeTour(onFinished)
+    if (tour.clipOnScreen) {
         HideStatusBar()
         HoldLightStatusBarIcons()
     }
 
-    // When the tour plays, its own Next and dots give way to the bar: hidden, unreachable and
-    // silent, while still holding their height so the typed page sits where it does when still.
-    val chromeHidden = typing
-
     // Owned here rather than by the caller, unlike the app's other full-screen surfaces: theirs map
-    // to dismiss, which the caller owns, and this maps to page position, which only this knows.
-    // Disabled on the first page, so back there leaves the app rather than entering it, and on the
-    // page after a clip that cannot play, which is then the first page that shows anything.
-    val backOntoFailedClip = video?.failed == true && pagerState.currentPage - 1 == videoIndex
-    BackHandler(enabled = pagerState.currentPage > 0 && !backOntoFailedClip) {
-        if (pagerState.currentPage - 1 == videoIndex) video?.restart()
-        scope.launch { pagerState.goTo(pagerState.currentPage - 1, animated) }
-    }
+    // to dismiss, which the caller owns, and this maps to page position, which only the tour knows.
+    BackHandler(enabled = tour.canGoBack) { tour.goBack() }
 
-    // Read on each tap rather than captured when the gesture starts, so it sees the page as it is. A
-    // tap cuts to its page, as a status reel's does; only the clip's own end slides.
-    val onTap by rememberUpdatedState { tap: TourTap ->
-        val page = pagerState.settledPage
-        // Nothing while a slide is under way or about to be, the clip having ended.
-        val leavingClip = page == videoIndex && video?.ended == true
-        if (!pagerState.isScrollInProgress && !playback.finished && !leavingClip) {
-            when (tap) {
-                TourTap.HOLD -> Unit
-                TourTap.FORWARD -> when (page) {
-                    videoIndex -> scope.launch { pagerState.scrollToPage(typedIndex) }
-                    typedIndex -> {
-                        playback.finishNow()
-                        onFinished()
-                    }
-                }
-                TourTap.BACK -> when {
-                    video == null -> Unit
-                    page == videoIndex -> video.restart()
-                    page == typedIndex && !video.failed -> {
-                        video.restart()
-                        scope.launch { pagerState.scrollToPage(videoIndex) }
-                    }
-                }
-            }
-        }
-    }
+    // Read on each tap rather than captured when the gesture starts.
+    val onTap by rememberUpdatedState { tap: TourTap -> tour.tapped(tap, onFinished) }
 
     // Where the bar and Skip end, in the root's pixels, for the scrim under them on the clip.
     var chromeBottom by remember { mutableIntStateOf(0) }
@@ -214,24 +134,20 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
             .fillMaxSize()
             .onGloballyPositioned { surfaceTop = it.positionInRoot().y }
             .tourTaps(
-                enabled = typing,
+                enabled = tour.playing,
                 rtl = rtl,
                 below = { chromeBottom - surfaceTop },
-                onHeld = { held = it },
+                onHeld = { tour.held = it },
                 onTap = { onTap(it) },
             ),
     ) {
-        if (video != null) {
+        tour.video?.let { video ->
             // The clip leaves with its page: drawn full-bleed behind the tour rather than inside the
             // pager, whose pages sit within the safe area, and moved as far as the pager has moved.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        val moved = pagerState.currentPage + pagerState.currentPageOffsetFraction - videoIndex
-                        val direction = if (rtl) 1f else -1f
-                        translationX = direction * moved * size.width
-                    },
+                    .graphicsLayer { translationX = (if (rtl) 1f else -1f) * tour.pagesPastClip * size.width },
             ) {
                 IntroVideo(playback = video, modifier = Modifier.fillMaxSize())
                 ClipScrim(bottomPx = { chromeBottom })
@@ -244,117 +160,126 @@ fun WelcomeScreen(onFinished: () -> Unit, onSkipped: () -> Unit) {
                     .fillMaxSize()
                     .windowInsetsPadding(tourInsets()),
             ) {
-                Column(
-                    modifier = Modifier.onGloballyPositioned {
-                        chromeBottom = it.boundsInRoot().bottom.roundToInt()
-                    },
-                ) {
-                    // Held whenever the tour plays, a segment a page; hidden when it stands still.
-                    TourProgressBar(
-                        segments = pages.size,
-                        progress = { segment ->
-                            val current = pagerState.currentPage
-                            when {
-                                segment < current -> 1f
-                                segment > current -> 0f
-                                segment == videoIndex -> video?.progress ?: 0f
-                                else -> playback.progress
-                            }
-                        },
-                        // Fading out with the last line, so the tour ends on bare paper rather than a cut.
-                        visibility = { if (typing) 1f - playback.ending else 0f },
-                        overVideo = overVideo,
-                    )
-
-                    // The row keeps a touch target's height where the button is gone: collapsing it
-                    // would shift the whole tour up by a button's height. A minimum rather than a
-                    // fixed height, so the label still fits at the largest font scales.
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = MESSAGE_PADDING)
-                            .fillMaxWidth()
-                            .heightIn(min = MIN_TOUCH_TARGET),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) {
-                        // The still last page ends at Get started, a button away, so Skip there would
-                        // only be a way to lose the notification ask; a playing page has no button, so
-                        // Skip stays. Over the clip it takes the dark scheme's paper, crossing back to
-                        // ink as the typed page slides in.
-                        if (!onLastPage || typing) {
-                            SparkColorScope(
-                                transform = {
-                                    copy(
-                                        main = lerp(main, SparkDark.main, chromeOverVideo),
-                                        onMain = lerp(onMain, SparkDark.onMain, chromeOverVideo),
-                                    )
-                                },
-                            ) {
-                                Button.Ghost(
-                                    onClick = onSkipped,
-                                    text = stringResource(R.string.welcome_skip),
-                                    modifier = Modifier.graphicsLayer { alpha = 1f - playback.ending },
-                                )
-                            }
-                        }
-                    }
-                }
-
+                TourChrome(
+                    tour = tour,
+                    onSkipped = onSkipped,
+                    modifier = Modifier.onGloballyPositioned { chromeBottom = it.boundsInRoot().bottom.roundToInt() },
+                )
                 Column(modifier = Modifier.weight(1f)) {
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.weight(1f),
-                        // A playing tour moves by itself and is never swiped; a still one is.
-                        userScrollEnabled = !typing,
-                        // The swipe is the still tour's main interaction, so "remove animations" has to
-                        // reach it too. Branched rather than always passing a spec, so the animated case
-                        // keeps the platform's own snap spring rather than a tween chosen here.
-                        flingBehavior = if (animated) {
-                            PagerDefaults.flingBehavior(state = pagerState)
-                        } else {
-                            PagerDefaults.flingBehavior(
-                                state = pagerState,
-                                snapAnimationSpec = tween(durationMillis = 0),
-                            )
-                        },
-                    ) { page ->
-                        // No horizontal padding above this: each page brings MESSAGE_PADDING of its own, so
-                        // the shared message layout owns its insets exactly as it does behind the gate.
-                        when (val content = pages[page]) {
-                            // The clip is drawn behind the pager, full-bleed; its page only holds the place.
-                            is VideoPage -> Box(modifier = Modifier.fillMaxSize())
-                            is WelcomePage -> WelcomePageContent(content, inTour = true)
-                            is TypedLines -> if (typing) {
-                                TypedLinesContent(typedLines, typedElements, playback)
-                            } else {
-                                StillLinesContent(typedLines, typedElements)
-                            }
-                        }
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .graphicsLayer { alpha = if (chromeHidden) 0f else 1f }
-                            .then(if (chromeHidden) Modifier.clearAndSetSemantics { } else Modifier),
-                    ) {
-                        // One page has no position to give.
-                        if (pages.size > 1) PageDots(pageCount = pages.size, current = pagerState.currentPage)
-
-                        Spacer(modifier = Modifier.height(Spacing.Xl))
-
-                        FullScreenAction(
-                            text = stringResource(if (onLastPage) R.string.welcome_start else R.string.welcome_next),
-                            onClick = {
-                                when {
-                                    chromeHidden -> Unit
-                                    onLastPage -> onFinished()
-                                    else -> scope.launch { pagerState.goTo(pagerState.settledPage + 1, animated) }
-                                }
-                            },
-                        )
-                    }
+                    TourPager(tour, modifier = Modifier.weight(1f))
+                    TourNext(tour, onFinished)
                 }
             }
         }
+    }
+}
+
+/** The bar and Skip, over the page: a segment a page while the tour plays, and the one way out that is not a finish. */
+@Composable
+private fun TourChrome(tour: WelcomeTour, onSkipped: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        // Held whenever the tour plays, a segment a page; hidden when it stands still.
+        TourProgressBar(
+            segments = tour.pages.list.size,
+            progress = tour::progressOf,
+            // Fading out with the last line, so the tour ends on bare paper rather than a cut.
+            visibility = { if (tour.playing) 1f - tour.playback.ending else 0f },
+            overVideo = tour::overClip,
+        )
+
+        // The row keeps a touch target's height where the button is gone: collapsing it
+        // would shift the whole tour up by a button's height. A minimum rather than a
+        // fixed height, so the label still fits at the largest font scales.
+        Box(
+            modifier = Modifier
+                .padding(horizontal = MESSAGE_PADDING)
+                .fillMaxWidth()
+                .heightIn(min = MIN_TOUCH_TARGET),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            // The still last page ends at Get started, a button away, so Skip there would
+            // only be a way to lose the notification ask; a playing page has no button, so
+            // Skip stays. Over the clip it takes the dark scheme's paper, crossing back to
+            // ink as the typed page slides in.
+            if (!tour.onLastPage || tour.playing) {
+                val overClip by remember(tour) { derivedStateOf(tour::overClip) }
+                SparkColorScope(
+                    transform = {
+                        copy(
+                            main = lerp(main, SparkDark.main, overClip),
+                            onMain = lerp(onMain, SparkDark.onMain, overClip),
+                        )
+                    },
+                ) {
+                    Button.Ghost(
+                        onClick = onSkipped,
+                        text = stringResource(R.string.welcome_skip),
+                        modifier = Modifier.graphicsLayer { alpha = 1f - tour.playback.ending },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The tour's pages. A playing tour moves by itself and is never swiped; a still one is. */
+@Composable
+private fun TourPager(tour: WelcomeTour, modifier: Modifier = Modifier) {
+    HorizontalPager(
+        state = tour.pager,
+        modifier = modifier,
+        userScrollEnabled = !tour.playing,
+        // The swipe is the still tour's main interaction, so "remove animations" has to
+        // reach it too. Branched rather than always passing a spec, so the animated case
+        // keeps the platform's own snap spring rather than a tween chosen here.
+        flingBehavior = if (tour.motion == TourMotion.CUTTING) {
+            PagerDefaults.flingBehavior(state = tour.pager, snapAnimationSpec = tween(durationMillis = 0))
+        } else {
+            PagerDefaults.flingBehavior(state = tour.pager)
+        },
+    ) { page ->
+        // No horizontal padding above this: each page brings MESSAGE_PADDING of its own, so
+        // the shared message layout owns its insets exactly as it does behind the gate.
+        when (val content = tour.pages.list[page]) {
+            // The clip is drawn behind the pager, full-bleed; its page only holds the place.
+            is VideoPage -> Box(modifier = Modifier.fillMaxSize())
+            is WelcomePage -> WelcomePageContent(content, inTour = true)
+            is TypedLines -> if (tour.playing) {
+                TypedLinesContent(tour.pages.typedLines, tour.pages.typedElements, tour.playback)
+            } else {
+                StillLinesContent(tour.pages.typedLines, tour.pages.typedElements)
+            }
+        }
+    }
+}
+
+/**
+ * The still tour's dots and its Next. When the tour plays they give way to the bar: hidden, unreachable
+ * and silent, while still holding their height so the typed page sits where it does when still.
+ */
+@Composable
+private fun TourNext(tour: WelcomeTour, onFinished: () -> Unit) {
+    val hidden = tour.playing
+    Column(
+        modifier = Modifier
+            .graphicsLayer { alpha = if (hidden) 0f else 1f }
+            .then(if (hidden) Modifier.clearAndSetSemantics { } else Modifier),
+    ) {
+        // One page has no position to give.
+        if (tour.pages.list.size > 1) PageDots(pageCount = tour.pages.list.size, current = tour.pager.currentPage)
+
+        Spacer(modifier = Modifier.height(Spacing.Xl))
+
+        FullScreenAction(
+            text = stringResource(if (tour.onLastPage) R.string.welcome_start else R.string.welcome_next),
+            onClick = {
+                when {
+                    hidden -> Unit
+                    tour.onLastPage -> onFinished()
+                    else -> tour.goForward()
+                }
+            },
+        )
     }
 }
 
@@ -509,18 +434,6 @@ private fun WelcomePageContent(page: WelcomePage, inTour: Boolean, extra: @Compo
 @Composable
 private fun PageIcon(icon: WelcomeIcon) = when (icon) {
     WelcomeIcon.WIDGET -> MessageIcon(SparkIcon.Vector(Icons.Outlined.Widgets))
-}
-
-/**
- * How far the pager stands towards [page], 0 to 1: 1 settled on it, falling to 0 a page away. Read
- * from a draw or layer lambda, so a swipe redraws without recomposing.
- */
-private fun PagerState.towards(page: Int): Float =
-    (1f - abs(currentPage + currentPageOffsetFraction - page)).coerceIn(0f, 1f)
-
-/** Jumps rather than slides when the user has turned animations off. */
-private suspend fun PagerState.goTo(page: Int, animated: Boolean) {
-    if (animated) animateScrollToPage(page) else scrollToPage(page)
 }
 
 @Preview(showBackground = true)

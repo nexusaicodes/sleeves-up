@@ -126,7 +126,7 @@ struct PresenceGateView: View {
             guard phase == .active else { return }
             // The unlock prompt itself leaves and returns to active, and its answer is never stale.
             if !usingDeviceUnlock, passed == nil,
-               rules.isStale(raisedAtMs: openedAtMs, nowMs: Clock.nowMs(Date())) {
+               GateExpiry.shared.isStale(raisedAtMs: openedAtMs, nowMs: Clock.nowMs(Date())) {
                 onDismiss()
                 return
             }

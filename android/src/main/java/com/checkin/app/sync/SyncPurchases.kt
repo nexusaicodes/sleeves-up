@@ -12,7 +12,7 @@ import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
-import kotlinx.coroutines.CancellationException
+import com.checkin.app.platform.guarded
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -194,7 +194,7 @@ class PlayPurchases(context: Context) : SyncPurchases {
  * server call. The store is acknowledged only once the server holds the purchase.
  */
 class PurchaseSettler(
-    private val api: SyncApi,
+    private val account: SyncAccount,
     private val store: DeviceStore,
     private val purchases: SyncPurchases,
     private val scope: CoroutineScope,
@@ -216,27 +216,18 @@ class PurchaseSettler(
 
     /** True when a purchase not yet acknowledged was verified and acknowledged now. */
     suspend fun settleUnacknowledged(): Boolean {
-        if (store.token() == null) return false
+        if (store.token == null) return false
         return purchases.unacknowledged()?.let { settle(it) } ?: false
     }
 
     /** True once the server holds [purchaseToken] for this account and the store has been told. */
     suspend fun settle(purchaseToken: String): Boolean {
-        if (store.token() == null) return false
-        val registered = api.purchase(SyncPurchases.PRODUCT_ID, purchaseToken)
-        if ((registered as? ApiResult.Ok)?.value?.entitled != true) return false
+        if (!account.settlePurchase(SyncPurchases.PRODUCT_ID, purchaseToken)) return false
         purchases.acknowledge(purchaseToken)
         _settled.tryEmit(Unit)
         return true
     }
 
     // A Keystore or billing failure: the next return to the foreground tries again.
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private suspend fun quietly(block: suspend () -> Unit) = try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        Unit
-    }
+    private suspend fun quietly(block: suspend () -> Unit) = guarded("PurchaseSettler.settle") { block() }
 }

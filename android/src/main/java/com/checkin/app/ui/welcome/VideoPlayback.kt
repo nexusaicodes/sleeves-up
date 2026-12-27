@@ -34,6 +34,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import com.checkin.app.platform.Diagnostics
 import com.checkin.app.ui.theme.SparkDark
 import java.io.IOException
 import kotlin.math.max
@@ -265,12 +266,17 @@ private fun MediaPlayer.load(resources: Resources, videoRes: Int): Boolean = try
     resources.openRawResourceFd(videoRes).use { fd -> setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
     prepareAsync()
     true
-} catch (_: IOException) {
-    false
-} catch (_: Resources.NotFoundException) {
-    false
-} catch (_: IllegalArgumentException) {
-    false
-} catch (_: IllegalStateException) {
-    false
+} catch (e: IOException) {
+    unloaded(e)
+} catch (e: Resources.NotFoundException) {
+    unloaded(e)
+} catch (e: IllegalArgumentException) {
+    unloaded(e)
+} catch (e: IllegalStateException) {
+    unloaded(e)
+}
+
+private fun unloaded(failure: Exception): Boolean {
+    Diagnostics.record("VideoPlayback.load", failure)
+    return false
 }

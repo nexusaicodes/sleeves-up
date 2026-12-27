@@ -39,6 +39,7 @@ import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Ghost
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
+import com.checkin.app.data.HabitDraft
 import com.checkin.app.ui.components.CROSSFADE_MS
 import com.checkin.app.ui.components.ConstrainedContent
 import com.checkin.app.ui.components.FullScreenAction
@@ -81,13 +82,11 @@ import com.checkin.app.ui.components.dismissKeyboardOnTap
 @Composable
 fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel, offerSignIn: Boolean, onSignIn: () -> Unit) {
     val form = rememberHabitForm(
-        initialName = "",
-        initialMinute = entry.reminderMinute,
-        initialSnoozeMinutes = entry.snoozeMinutes,
+        initial = HabitDraft(name = "", entry.reminderMinute, entry.snoozeMinutes),
         nameProblem = { viewModel.nameProblem(it, entry.habit.id) },
         timeClash = { viewModel.timeClash(it, entry.habit.id) },
-        onSave = { name, minute, snooze, onResult ->
-            viewModel.save(entry.habit.id, name, minute, snooze) { onResult(it.problem) }
+        onSave = { draft, onResult ->
+            viewModel.save(entry.habit.id, draft) { onResult(it.problem) }
         },
     )
 

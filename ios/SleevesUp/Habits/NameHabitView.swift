@@ -11,7 +11,7 @@ struct NameHabitView: View {
 
     let habits: HabitStore
     /// The unnamed habit to name.
-    let habit: HabitRow
+    let habit: StoredHabit
     /// Starts first run's sign-in; nil when it is not offered.
     var onSignIn: (() -> Void)?
 
@@ -131,6 +131,7 @@ struct NameHabitView: View {
             case .missing: failure = HabitText.saveFailed
             }
         } catch {
+            Diagnostics.record("HabitStore.name", error)
             failure = HabitText.saveFailed
         }
     }

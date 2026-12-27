@@ -5,6 +5,7 @@ import com.checkin.app.notify.nudge.GuardedNudges
 import com.checkin.app.notify.nudge.NudgeSchedule
 import com.checkin.app.record.NudgeEventKind
 import com.checkin.app.testing.FakeNudgeAlarms
+import com.checkin.app.testing.FakeNudgeWork
 import com.checkin.app.testing.FakeTimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,10 +38,7 @@ class GuardedNudgesTest {
         retireNow: (String) -> Unit = {},
         firstRunPending: Boolean = false,
     ) = GuardedNudges(
-        runOnce = runOnce,
-        rearm = rearm,
-        recordResponse = recordResponse,
-        retireNow = retireNow,
+        work = { FakeNudgeWork(runOnce, rearm, recordResponse, retireNow) },
         alarms = alarms,
         earliestMinute = { earliest },
         timeSource = time,
@@ -64,8 +62,25 @@ class GuardedNudgesTest {
     @Test
     fun `a dispatcher that cannot be built arms the fallback band`() = runTest(UnconfinedTestDispatcher()) {
         val alarms = FakeNudgeAlarms()
+        val unbuildable = GuardedNudges(
+            work = { error("database will not open") },
+            alarms = alarms,
+            earliestMinute = { earliest },
+            timeSource = time,
+            scope = backgroundScope,
+            firstRunPending = { false },
+        )
 
-        coordinator(alarms, backgroundScope, runOnce = { error("database will not open") }).runPass()
+        unbuildable.runPass()
+
+        assertEquals(listOf(fallbackAt), alarms.armed)
+    }
+
+    @Test
+    fun `a pass that fails arms the fallback band`() = runTest(UnconfinedTestDispatcher()) {
+        val alarms = FakeNudgeAlarms()
+
+        coordinator(alarms, backgroundScope, runOnce = { error("disk full") }).runPass()
 
         assertEquals(listOf(fallbackAt), alarms.armed)
     }
@@ -132,10 +147,7 @@ class GuardedNudgesTest {
             var pending = true
             var rearms = 0
             val coordinator = GuardedNudges(
-                runOnce = {},
-                rearm = { rearms++ },
-                recordResponse = { _, _, _, _ -> },
-                retireNow = {},
+                work = { FakeNudgeWork(onRearm = { rearms++ }) },
                 alarms = alarms,
                 earliestMinute = { earliest },
                 timeSource = time,
@@ -152,16 +164,13 @@ class GuardedNudgesTest {
 
     private fun withCatchUp(order: MutableList<String>, catchUp: suspend () -> Unit, scope: CoroutineScope) =
         GuardedNudges(
-            runOnce = { order += "pass" },
-            rearm = {},
-            recordResponse = { _, _, _, _ -> },
-            retireNow = {},
+            work = { FakeNudgeWork(onRunOnce = { order += "pass" }) },
             alarms = FakeNudgeAlarms(),
             earliestMinute = { earliest },
             timeSource = time,
             scope = scope,
             firstRunPending = { false },
-            catchUp = catchUp,
+            catchUp = { catchUp() },
         )
 
     @Test
@@ -182,12 +191,8 @@ class GuardedNudgesTest {
         assertEquals(listOf("pass"), order)
     }
 
-    /**
-     * The deferred recorder is named apart from the member that calls it; were they one name, the
-     * member would call itself until the stack ran out, which `guarded` does not catch.
-     */
     @Test
-    fun `respond calls the injected recorder exactly once`() = runTest(UnconfinedTestDispatcher()) {
+    fun `respond records the answer exactly once`() = runTest(UnconfinedTestDispatcher()) {
         val calls = mutableListOf<String>()
 
         coordinator(FakeNudgeAlarms(), backgroundScope, recordResponse = { u, k, d, s -> calls += "$u:${k.key}:$d:$s" })

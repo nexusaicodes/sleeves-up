@@ -19,8 +19,8 @@ final class SessionStore {
         case openElsewhere
     }
 
-    private(set) var openSession: SessionRow?
-    private(set) var todaySessions: [SessionRow] = []
+    private(set) var openSession: StoredSession?
+    private(set) var todaySessions: [StoredSession] = []
     /// Whether the shown habit holds any session, open ones included: Check-In shows its first-run
     /// empty state until it does, rather than a gauge that would only ever read zero.
     private(set) var hasEverTracked = false
@@ -102,9 +102,9 @@ final class SessionStore {
 
     /// The gated check-out: sync says when the session may close, or that it may not (nil returned,
     /// nothing written).
-    func checkOut(closedBy: ClosedBy, asking sync: SessionSync) async throws -> SessionRow? {
+    func checkOut(closedBy: ClosedBy, asking sync: SessionSync) async throws -> StoredSession? {
         guard let open = try openRow() else { return nil }
-        let closed: SessionRow?
+        let closed: StoredSession?
         // Both writes close `open` itself: a round while sync is asked may have closed it and applied
         // another device's session, which this check-out must not touch.
         switch await sync.beforeCheckOut(open, closedBy: closedBy) {
@@ -122,7 +122,7 @@ final class SessionStore {
     /// Opens a session of the shown habit unless one is open, in the zone the device is in now.
     func checkIn(from source: StartSource = .inApp, id: String? = nil) throws -> CheckInOutcome {
         guard let habitId else { throw NoHabitShown() }
-        let (outcome, opened, name): (CheckInOutcome, SessionRow?, String?) = try writer.write { db, changes in
+        let (outcome, opened, name): (CheckInOutcome, StoredSession?, String?) = try writer.write { db, changes in
             switch SessionRules.shared.conflictFor(openHabitId: try Sessions.open(db)?.habitId, habitId: habitId) {
             case .sameHabit: return (.alreadyOpen, nil, nil)
             case .otherHabit: return (.otherHabitOpen, nil, nil)
@@ -139,14 +139,15 @@ final class SessionStore {
                 )
             )
             try row.insert(db)
-            let opened = SessionRow(row)
+            let opened = StoredSession(row)
             changes.add(.of(session: opened))
             // Only the reminder's wording: a name that cannot be read refuses no check-in.
-            return (.opened, opened, (try? Habits.byId(db, habitId))?.name)
+            return (.opened, opened, recorded("SessionStore.habitName") { try Habits.byId(db, habitId)?.name } ?? nil)
         }
         do {
             try reload()
         } catch {
+            Diagnostics.record("SessionStore.checkIn", error)
             if let opened { follow(open: opened, name: name) }
         }
         return outcome
@@ -157,30 +158,31 @@ final class SessionStore {
     /// Closes the open session at `at` (now when nil), recording what ended it (`ClosedBy`, a CSV
     /// column). Returns the closed row, or nil when nothing was open.
     @discardableResult
-    func checkOut(closedBy: ClosedBy = .inApp, at: Int64? = nil) throws -> SessionRow? {
+    func checkOut(closedBy: ClosedBy = .inApp, at: Int64? = nil) throws -> StoredSession? {
         guard let open = try openRow() else { return nil }
         return try closeAndReload(open, at: at ?? Clock.nowMs(now()), closedBy: closedBy)
     }
 
     /// Closes `open` at `stopMs`; nil when it closed since.
-    private func closeAndReload(_ open: SessionRow, at stopMs: Int64, closedBy: ClosedBy) throws -> SessionRow? {
+    private func closeAndReload(_ open: StoredSession, at stopMs: Int64, closedBy: ClosedBy) throws -> StoredSession? {
         let closed = try close(open, at: stopMs, closedBy: closedBy)
         do {
             try reload()
         } catch {
+            Diagnostics.record("SessionStore.checkOut", error)
             if closed != nil { follow(open: nil, name: nil) }
         }
         return closed
     }
 
-    private func closedHere(_ id: String, at stopMs: Int64) throws -> SessionRow? {
+    private func closedHere(_ id: String, at stopMs: Int64) throws -> StoredSession? {
         guard let row = try writer.database.read({ db in try Sessions.byId(db, id) }),
               row.stoppedAt == stopMs, row.endDeviceId == writer.deviceId
         else { return nil }
         return row
     }
 
-    private func openRow() throws -> SessionRow? {
+    private func openRow() throws -> StoredSession? {
         try writer.database.read { db in try Sessions.open(db) }
     }
 
@@ -195,7 +197,7 @@ final class SessionStore {
     /// `stopMs` says past it; any other close at `stopMs`, or the start if a changed clock reads
     /// earlier.
     @discardableResult
-    private func close(_ session: SessionRow, at stopMs: Int64, closedBy: ClosedBy) throws -> SessionRow? {
+    private func close(_ session: StoredSession, at stopMs: Int64, closedBy: ClosedBy) throws -> StoredSession? {
         let row = session.closed(by: closedBy, at: stopMs, deviceId: writer.deviceId)
         return try writer.write { db, changes in
             guard try row.shared.writeEnd(db, onlyIfOpen: true) else { return nil }
@@ -237,7 +239,7 @@ final class SessionStore {
     /// Brings the widget's boundary, the session reminders and the Live Activity in line with the
     /// open session. A write whose re-read failed calls it with the row it wrote, so its outcome
     /// still reaches all three.
-    private func follow(open: SessionRow?, name: String?) {
+    private func follow(open: StoredSession?, name: String?) {
         let boundary = open?.dayBoundary
         if let id = open?.id, let boundary {
             OpenSessionBoundary.record(sessionId: id, atMs: boundary)

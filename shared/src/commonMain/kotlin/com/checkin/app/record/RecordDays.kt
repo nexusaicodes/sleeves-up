@@ -12,6 +12,21 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
+/** Why a session ended, and which control ended it. */
+data class RecordClose(val reason: EndReason, val source: EndSource?) {
+    companion object {
+        /** How a close by [closedBy] is written: the inverse of [RecordDays.closedBy]. */
+        fun of(closedBy: ClosedBy): RecordClose = when (closedBy) {
+            ClosedBy.IN_APP -> RecordClose(EndReason.CHECKED_OUT, EndSource.IN_APP)
+            ClosedBy.WIDGET -> RecordClose(EndReason.CHECKED_OUT, EndSource.WIDGET)
+            ClosedBy.TIMER_NOTIFICATION -> RecordClose(EndReason.CHECKED_OUT, EndSource.TIMER_NOTIFICATION)
+            ClosedBy.REMINDER_NOTIFICATION -> RecordClose(EndReason.CHECKED_OUT, EndSource.SESSION_REMINDER)
+            ClosedBy.DAY_BOUNDARY -> RecordClose(EndReason.DAY_BOUNDARY, null)
+            ClosedBy.HANDOVER -> RecordClose(EndReason.HANDOVER, null)
+        }
+    }
+}
+
 /**
  * The values derived from sessions (docs/app-data.md §6). Nothing here is stored: a session's day is
  * the local date of its start in its own zone, its midnight the start of the day after, and a day's

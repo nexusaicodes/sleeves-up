@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.checkin.app.platform.Diagnostics
 
 private const val TAG = "DeviceUnlock"
 
@@ -129,6 +130,7 @@ internal fun rememberDeviceUnlock(
             // camera path too.
             runCatching { prompt.authenticate(promptInfo) }.onFailure { e ->
                 Log.e(TAG, "Device unlock could not be raised", e)
+                Diagnostics.record("DeviceUnlock.authenticate", e)
                 onEnded()
                 onError(unavailableMessage)
             }

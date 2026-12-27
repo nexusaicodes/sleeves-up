@@ -35,7 +35,7 @@ import com.adevinta.spark.icons.Check
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.checkin.app.R
 import com.checkin.app.data.ArchiveResult
-import com.checkin.app.notify.nudge.NudgeConfig
+import com.checkin.app.data.HabitDraft
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SheetHeader
 import com.checkin.app.ui.components.Spacing
@@ -108,17 +108,16 @@ internal fun HabitEditorSheet(
     }
 
     val form = rememberHabitForm(
-        initialName = entry?.habit?.name.orEmpty(),
-        initialMinute = entry?.reminderMinute ?: state.freeMinute,
-        initialSnoozeMinutes = entry?.snoozeMinutes ?: NudgeConfig.DEFAULT_SNOOZE_MINUTES,
+        initial = entry?.run { HabitDraft(habit.name.orEmpty(), reminderMinute, snoozeMinutes) }
+            ?: HabitDraft(name = "", reminderMinute = state.freeMinute),
         nameProblem = { viewModel.nameProblem(it, habitId) },
         timeClash = { viewModel.timeClash(it, entry?.habit?.id) },
-        onSave = { name, minute, snooze, onResult ->
+        onSave = { draft, onResult ->
             // Once the sheet is sliding away, a further Save writes nothing: the first has landed.
             if (closing) {
                 onResult(null)
             } else {
-                viewModel.save(habitId, name, minute, snooze) { result ->
+                viewModel.save(habitId, draft) { result ->
                     onResult(result.problem)
                     if (result is HabitSaveResult.Saved && habitId == null && selectsNew) {
                         viewModel.select(result.habitId)

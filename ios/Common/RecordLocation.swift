@@ -32,3 +32,12 @@ enum RecordLocation {
         try fileManager.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
     }
 }
+
+extension URL {
+    /// Keeps the file out of iCloud and computer backups.
+    mutating func excludeFromBackup() throws {
+        var resources = URLResourceValues()
+        resources.isExcludedFromBackup = true
+        try setResourceValues(resources)
+    }
+}

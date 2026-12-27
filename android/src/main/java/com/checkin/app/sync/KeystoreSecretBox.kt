@@ -2,6 +2,7 @@ package com.checkin.app.sync
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import com.checkin.app.platform.Diagnostics
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.util.Base64
@@ -24,10 +25,16 @@ class KeystoreSecretBox : DeviceStore.SecretBox {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
         cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES)
-    } catch (_: GeneralSecurityException) {
-        null
-    } catch (_: IllegalArgumentException) {
-        null
+    } catch (e: GeneralSecurityException) {
+        unopened(e)
+    } catch (e: IllegalArgumentException) {
+        unopened(e)
+    }
+
+    /** Null, which reads as signed out: the key is gone, or the text is not what it sealed. */
+    private fun unopened(failure: Exception): ByteArray? {
+        Diagnostics.record("KeystoreSecretBox.open", failure)
+        return null
     }
 
     private fun key(): SecretKey {

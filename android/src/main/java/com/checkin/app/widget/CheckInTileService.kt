@@ -10,6 +10,7 @@ import android.service.quicksettings.TileService
 import com.checkin.app.CheckInApplication
 import com.checkin.app.R
 import com.checkin.app.notify.LaunchExtras
+import com.checkin.app.platform.Diagnostics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,7 +49,7 @@ class CheckInTileService : TileService() {
             )
                 .distinctUntilChanged()
                 // A failed read leaves the tile as last drawn; the tap still routes from the rows.
-                .catch { }
+                .catch { Diagnostics.record("CheckInTileService.face", it) }
                 .collect(::draw)
         }
     }

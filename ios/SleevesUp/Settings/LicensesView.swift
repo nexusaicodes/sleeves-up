@@ -33,6 +33,8 @@ struct OpenSourceLibrary: Identifiable {
             OpenSourceLibrary(name: "Kotlin Standard Library", copyright: "Copyright JetBrains s.r.o. and Kotlin Programming Language contributors", license: .apache2, note: String(app: "The runtime of the code shared with the Android app.")),
             OpenSourceLibrary(name: "kotlinx-datetime", copyright: "Copyright JetBrains s.r.o. and contributors", license: .apache2, note: String(app: "Dates and time zones in the shared code.")),
             OpenSourceLibrary(name: "kotlinx.serialization", copyright: "Copyright JetBrains s.r.o. and contributors", license: .apache2, note: String(app: "Its core, which kotlinx-datetime depends on, and its JSON: the messages to the sync server and the record as sync sends it.")),
+            OpenSourceLibrary(name: "kotlinx.coroutines", copyright: "Copyright JetBrains s.r.o. and contributors", license: .apache2, note: String(app: "What the shared sync code waits with.")),
+            OpenSourceLibrary(name: "kotlinx-atomicfu", copyright: "Copyright JetBrains s.r.o. and contributors", license: .apache2, note: String(app: "Atomic values, which kotlinx.coroutines depends on.")),
             OpenSourceLibrary(name: "Outfit", copyright: "Copyright © 2021 The Outfit Project Authors", license: .ofl, note: String(app: "Display, headline and title sizes.")),
             OpenSourceLibrary(name: "Manrope", copyright: "Copyright © 2019 The Manrope Project Authors", license: .ofl, note: String(app: "Body and label sizes.")),
             OpenSourceLibrary(name: "IBM Plex Sans Arabic", copyright: "Copyright © 2019 IBM Corp.", license: .ofl, note: String(app: "All text when the app is in Arabic.")),
@@ -101,7 +103,7 @@ private struct LicenseTextView: View {
 
     static func text(_ license: OpenSourceLibrary.License) -> String {
         Bundle.main.url(forResource: license.resource, withExtension: "txt")
-            .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+            .flatMap { url in recorded("LicensesView.text") { try String(contentsOf: url, encoding: .utf8) } } ?? ""
     }
 }
 

@@ -10,11 +10,12 @@ import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitRepository
 import com.checkin.app.data.repository.RecordWriter
 import com.checkin.app.data.repository.Transactions
+import com.checkin.app.launch.PresenceCheckSignal
 import com.checkin.app.notify.AndroidHabitChannels
 import com.checkin.app.notify.AndroidNotifier
 import com.checkin.app.notify.AndroidStringResolver
 import com.checkin.app.notify.HabitChannels
-import com.checkin.app.notify.HabitSync
+import com.checkin.app.notify.HabitFollower
 import com.checkin.app.notify.NotificationFactory
 import com.checkin.app.notify.Notifier
 import com.checkin.app.notify.holdsNotificationPermission
@@ -29,6 +30,7 @@ import com.checkin.app.notify.nudge.RecordNudgeLog
 import com.checkin.app.platform.AndroidCsvExporter
 import com.checkin.app.platform.AppUpdates
 import com.checkin.app.platform.CsvExporter
+import com.checkin.app.platform.Diagnostics
 import com.checkin.app.platform.KeyValues
 import com.checkin.app.platform.LanguageSettings
 import com.checkin.app.platform.LocaleManagerLanguageSettings
@@ -36,35 +38,43 @@ import com.checkin.app.platform.PlayAppUpdates
 import com.checkin.app.platform.SeenPrompts
 import com.checkin.app.platform.SettingsStore
 import com.checkin.app.platform.SharedPrefsSeenPrompts
+import com.checkin.app.platform.guarded
 import com.checkin.app.record.Uuid7
 import com.checkin.app.service.AndroidServiceController
 import com.checkin.app.service.CheckInService
 import com.checkin.app.service.ServiceController
 import com.checkin.app.session.AndroidSessionAlarms
+import com.checkin.app.session.CheckOutCelebrator
+import com.checkin.app.session.CheckOutSignal
 import com.checkin.app.session.SessionActions
 import com.checkin.app.session.SessionAlarms
 import com.checkin.app.session.SessionLifecycle
 import com.checkin.app.session.SessionWatchdog
+import com.checkin.app.sync.AppliedChanges
 import com.checkin.app.sync.DeviceStore
-import com.checkin.app.sync.HttpSyncApi
+import com.checkin.app.sync.GzipCompressor
+import com.checkin.app.sync.HttpSyncTransport
 import com.checkin.app.sync.KeystoreSecretBox
+import com.checkin.app.sync.LeasedSessionSync
 import com.checkin.app.sync.LocalRecord
 import com.checkin.app.sync.PlayPurchases
 import com.checkin.app.sync.PurchaseSettler
+import com.checkin.app.sync.RefusalNotices
+import com.checkin.app.sync.RoundOutcome
 import com.checkin.app.sync.SyncAccount
 import com.checkin.app.sync.SyncApi
+import com.checkin.app.sync.SyncEffects
+import com.checkin.app.sync.SyncPlatform
 import com.checkin.app.sync.SyncPurchases
-import com.checkin.app.sync.SyncRefusals
 import com.checkin.app.sync.SyncRunner
 import com.checkin.app.sync.SyncSessions
 import com.checkin.app.time.SystemTimeSource
 import com.checkin.app.time.TimeSource
-import com.checkin.app.ui.checkin.raiseCheckOutCelebration
 import com.checkin.app.util.MILLIS_PER_SECOND
 import com.checkin.app.widget.AndroidHomeWidgets
 import com.checkin.app.widget.HomeWidgets
 import com.checkin.app.widget.WidgetFace
-import com.checkin.app.widget.WidgetSync
+import com.checkin.app.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -99,7 +109,7 @@ interface AppContainer {
     val csvExporter: CsvExporter
     val appUpdates: AppUpdates
     val homeWidgets: HomeWidgets
-    val widgetSync: WidgetSync
+    val widgetUpdater: WidgetUpdater
     val timeSource: TimeSource
     val applicationScope: CoroutineScope
 
@@ -121,8 +131,8 @@ interface AppContainer {
     // A habit reminder's tap, which counts as a snooze; the guarded facade, so a tap never throws.
     val nudgeResponses: NudgeResponses
 
-    /** Follows the habits table for channels, the reminder fallback and the nudge alarm; see [HabitSync]. */
-    val habitSync: HabitSync
+    /** Follows the habits table for channels, the reminder fallback and the nudge alarm; see [HabitFollower]. */
+    val habitFollower: HabitFollower
 
     /**
      * Re-names every habit's channel, re-posts a running timer and redraws the widgets in the app's
@@ -133,9 +143,11 @@ interface AppContainer {
      */
     fun launchLanguageRefresh() {
         applicationScope.launch {
-            runCatching { habitChannels.sync(habitRepository.allHabitsFlow().first()) }
-            if (CheckInService.isRunning) runCatching { serviceController.refreshFromDb() }
-            widgetSync.redraw()
+            guarded("AppContainer.renameChannels") { habitChannels.sync(habitRepository.allHabitsFlow().first()) }
+            if (CheckInService.isRunning) {
+                guarded("AppContainer.refreshTimer") { serviceController.refreshFromDb() }
+            }
+            widgetUpdater.redraw()
         }
     }
 
@@ -145,6 +157,12 @@ interface AppContainer {
     // alarm seam itself is not exposed — everything goes through the runner, which owns the ordering.
     val sessionLifecycle: SessionLifecycle
     val sessionWatchdog: SessionWatchdog
+
+    /** What a tap from outside the app has asked the root to show; one for the process. */
+    val presenceCheck: PresenceCheckSignal
+
+    /** The check-out the root still has to celebrate; one for the process. */
+    val checkOutSignal: CheckOutSignal
 
     // The gated check-in and check-out, shared by the Check-In screen and the root gate.
     val sessionActions: SessionActions
@@ -201,7 +219,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             outbox = database.outboxDao(),
             newId = newId,
             // A write that queued an outbox entry asks for a round, which follows any running one.
-            onQueued = { syncRunner.requestRound(applicationScope) },
+            listener = { syncRunner.requestRound() },
         )
     }
 
@@ -232,8 +250,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val homeWidgets: HomeWidgets = AndroidHomeWidgets(appContext)
 
-    override val widgetSync: WidgetSync by lazy {
-        WidgetSync(
+    override val widgetUpdater: WidgetUpdater by lazy {
+        WidgetUpdater(
             widgets = homeWidgets,
             faces = {
                 WidgetFace.faces(
@@ -264,7 +282,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             notifier = notifier,
             log = { nudgeLog },
             timeSource = timeSource,
-            earliestMinute = { habitSync.earliest },
+            earliestMinute = { habitFollower.earliest },
             alarms = nudgeAlarms,
             channels = habitChannels,
         )
@@ -282,12 +300,9 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val nudges: GuardedNudges by lazy {
         GuardedNudges(
-            runOnce = { nudgeDispatcher.runOnce() },
-            rearm = { nudgeDispatcher.rearm() },
-            recordResponse = { id, kind, day, step -> nudgeDispatcher.respond(id, kind, day, step) },
-            retireNow = { nudgeDispatcher.retire(it) },
+            work = { nudgeDispatcher },
             alarms = nudgeAlarms,
-            earliestMinute = { habitSync.earliest },
+            earliestMinute = { habitFollower.earliest },
             timeSource = timeSource,
             scope = applicationScope,
             // Held only while a post would be refused for a permission never asked; below API 33, never.
@@ -297,8 +312,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
         )
     }
 
-    override val habitSync: HabitSync by lazy {
-        HabitSync({ habitRepository.allHabitsFlow() }, habitChannels, nudges, applicationScope)
+    override val habitFollower: HabitFollower by lazy {
+        HabitFollower({ habitRepository.allHabitsFlow() }, habitChannels, nudges, applicationScope)
     }
 
     // Held by the runner alone; the watchdog repairs alarms through the runner, not through this.
@@ -314,17 +329,19 @@ class DefaultAppContainer(context: Context) : AppContainer {
         )
     }
 
+    override val presenceCheck = PresenceCheckSignal()
+
+    override val checkOutSignal = CheckOutSignal()
+
     override val sessionActions: SessionActions by lazy {
         SessionActions(
             repository = checkInRepository,
             serviceController = serviceController,
             lifecycle = sessionLifecycle,
             postedNudges = postedNudges,
-            rearmHabitReminders = nudges::launchRearm,
+            habitReminders = nudges,
             scope = applicationScope,
-            onCheckedOut = { closed ->
-                raiseCheckOutCelebration(checkInRepository, habitRepository, closed, timeSource.nowMillis())
-            },
+            checkOuts = CheckOutCelebrator(checkInRepository, habitRepository, checkOutSignal, timeSource),
             sync = syncSessions,
         )
     }
@@ -336,11 +353,13 @@ class DefaultAppContainer(context: Context) : AppContainer {
     override val syncApi: SyncApi by lazy {
         SyncApi(
             // The app resolves its language to Arabic or English; the server reads it only for mail.
-            HttpSyncApi(BuildConfig.VERSION_CODE.toLong()) {
+            HttpSyncTransport(BuildConfig.VERSION_CODE.toLong()) {
                 if (appContext.resources.configuration.locales[0].language == "ar") "ar" else "en"
             },
             BuildConfig.SYNC_BASE_URL,
             deviceStore,
+            SyncPlatform.ANDROID,
+            syncEffects::onFailure,
         )
     }
 
@@ -358,16 +377,45 @@ class DefaultAppContainer(context: Context) : AppContainer {
     }
 
     override val syncRunner: SyncRunner by lazy {
-        SyncRunner(syncApi, deviceStore, localRecord, newId, timeSource::nowMillis, ::afterSyncApplied)
+        SyncRunner(
+            api = syncApi,
+            store = deviceStore,
+            local = localRecord,
+            compressor = GzipCompressor,
+            effects = syncEffects,
+            scope = applicationScope,
+            newId = newId,
+            nowMs = timeSource::nowMillis,
+        )
+    }
+
+    private val syncEffects: SyncEffects by lazy {
+        object : SyncEffects {
+            override suspend fun onApplied(changes: AppliedChanges) = afterSyncApplied(changes)
+
+            /** The selection and the tray follow the habit to its new id. */
+            override suspend fun onHabitMoved(oldId: String, newId: String) {
+                if (settingsStore.selectedHabitId() == oldId) settingsStore.setSelectedHabitId(newId)
+                postedNudges.retire(oldId)
+            }
+
+            override fun onRound(outcome: RoundOutcome) = Unit
+
+            override fun onFailure(place: String, failure: Throwable) = Diagnostics.record(place, failure)
+        }
     }
 
     /** What a merge written here sets moving: the timer and alarms, then reminders and the widget. */
-    private suspend fun afterSyncApplied(applied: LocalRecord.Applied) {
+    private suspend fun afterSyncApplied(applied: AppliedChanges) {
         if (!applied.any) return
         if (applied.closed) serviceController.stop()
-        if (applied.opened || applied.closed) sessionWatchdog.reviveIfNeeded()
-        nudges.launchRearm()
-        widgetSync.redraw()
+        // Re-armed even when the revive is cancelled, as a round a caller stopped waiting on is.
+        try {
+            if (applied.opened || applied.closed) sessionWatchdog.reviveIfNeeded()
+        } finally {
+            nudges.launchRearm()
+        }
+        widgetUpdater.redraw()
     }
 
     override val syncAccount: SyncAccount by lazy {
@@ -376,30 +424,33 @@ class DefaultAppContainer(context: Context) : AppContainer {
             store = deviceStore,
             local = localRecord,
             runner = syncRunner,
-            settings = settingsStore,
-            posted = postedNudges,
+            effects = syncEffects,
+            scope = applicationScope,
             model = Build.MODEL.orEmpty().ifBlank { "Android" }.take(MAX_MODEL_LENGTH),
-            onApplied = ::afterSyncApplied,
         )
     }
 
     override val syncSessions: SyncSessions by lazy {
-        SyncSessions(
+        val leased = LeasedSessionSync(
             api = syncApi,
             store = deviceStore,
             local = localRecord,
             runner = syncRunner,
-            timeSource = timeSource,
-            refusals = SyncRefusals(notifier, AndroidStringResolver(appContext)),
+            refusals = RefusalNotices(notifier, AndroidStringResolver(appContext)),
+            effects = syncEffects,
             scope = applicationScope,
             newId = newId,
+            nowMs = timeSource::nowMillis,
+            zoneId = { timeSource.zone().id },
+            serverWaitMs = LeasedSessionSync.SERVER_WAIT_MS,
         )
+        SyncSessions(leased, syncRunner, applicationScope, newId)
     }
 
     override val syncPurchases: SyncPurchases by lazy { PlayPurchases(appContext) }
 
     override val purchaseSettler: PurchaseSettler by lazy {
-        PurchaseSettler(syncApi, deviceStore, syncPurchases, applicationScope)
+        PurchaseSettler(syncAccount, deviceStore, syncPurchases, applicationScope)
     }
 
     private companion object {

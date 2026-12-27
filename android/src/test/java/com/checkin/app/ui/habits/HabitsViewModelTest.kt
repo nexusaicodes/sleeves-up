@@ -1,6 +1,7 @@
 package com.checkin.app.ui.habits
 
 import com.checkin.app.data.ArchiveResult
+import com.checkin.app.data.HabitDraft
 import com.checkin.app.data.NameProblem
 import com.checkin.app.data.local.ClosedBy
 import com.checkin.app.data.repository.HabitEdit
@@ -9,6 +10,7 @@ import com.checkin.app.testing.FakeHabitDao
 import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.MainDispatcherRule
 import com.checkin.app.testing.SEED_HABIT_ID
+import com.checkin.app.testing.create
 import com.checkin.app.testing.open
 import com.checkin.app.testing.testCheckInRepository
 import com.checkin.app.testing.testHabitRepository
@@ -50,7 +52,7 @@ class HabitsViewModelTest {
     fun `a new habit stores its time, re-arms, reports success and is not selected`() = runTest {
         var result: HabitSaveProblem? = HabitSaveProblem.Name(NameProblem.BLANK)
 
-        viewModel().save(habitId = null, name = "Gym", minute = 7 * 60, snoozeMinutes = 10) { result = it.problem }
+        viewModel().save(habitId = null, draft = HabitDraft("Gym", 7 * 60, 10)) { result = it.problem }
         advanceUntilIdle()
 
         val gym = habitDao.activeHabits().single { it.name == "Gym" }
@@ -65,10 +67,10 @@ class HabitsViewModelTest {
         val results = mutableListOf<HabitSaveResult>()
         val viewModel = viewModel()
 
-        viewModel.save(habitId = null, name = "Gym", minute = 7 * 60, snoozeMinutes = 10) { results += it }
+        viewModel.save(habitId = null, draft = HabitDraft("Gym", 7 * 60, 10)) { results += it }
         advanceUntilIdle()
         val gym = habitDao.activeHabits().single { it.name == "Gym" }
-        viewModel.save(habitId = SEED_HABIT_ID, name = "Seed", minute = 8 * 60, snoozeMinutes = 10) { results += it }
+        viewModel.save(habitId = SEED_HABIT_ID, draft = HabitDraft("Seed", 8 * 60, 10)) { results += it }
         advanceUntilIdle()
 
         assertEquals(listOf(HabitSaveResult.Saved(gym.id), HabitSaveResult.Saved(SEED_HABIT_ID)), results)
@@ -80,7 +82,7 @@ class HabitsViewModelTest {
         habits.create("Gym")
         var result: HabitSaveProblem? = null
 
-        viewModel().save(habitId = null, name = "gym", minute = 7 * 60, snoozeMinutes = 10) { result = it.problem }
+        viewModel().save(habitId = null, draft = HabitDraft("gym", 7 * 60, 10)) { result = it.problem }
         advanceUntilIdle()
 
         assertEquals(HabitSaveProblem.Name(NameProblem.DUPLICATE), result)
@@ -97,7 +99,7 @@ class HabitsViewModelTest {
         // Unconfined, so each event lands as it is sent: advanceUntilIdle does not wait on background work.
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
 
-        viewModel.save(habitId = "missing", name = "Gym", minute = 7 * 60, snoozeMinutes = 10) {
+        viewModel.save(habitId = "missing", draft = HabitDraft("Gym", 7 * 60, 10)) {
             called = true
             result = it
         }
@@ -116,7 +118,7 @@ class HabitsViewModelTest {
         reminders.setReminderMinute(gym.id, 8 * 60)
         reminders.setSnoozeMinutes(gym.id, 20)
 
-        viewModel().save(habitId = gym.id, name = "Gym club", minute = 8 * 60, snoozeMinutes = 20)
+        viewModel().save(habitId = gym.id, draft = HabitDraft("Gym club", 8 * 60, 20))
         advanceUntilIdle()
 
         assertEquals("Gym club", habitDao.habit(gym.id)?.name)
@@ -236,7 +238,7 @@ class HabitsViewModelTest {
 
     @Test
     fun `a new habit stores its snooze length`() = runTest {
-        viewModel().save(habitId = null, name = "Gym", minute = 7 * 60, snoozeMinutes = 45)
+        viewModel().save(habitId = null, draft = HabitDraft("Gym", 7 * 60, 45))
         advanceUntilIdle()
 
         val gym = habitDao.activeHabits().single { it.name == "Gym" }
@@ -249,7 +251,7 @@ class HabitsViewModelTest {
         val gym = (habits.create("Gym") as HabitEdit.Saved).habit
         reminders.setReminderMinute(gym.id, 8 * 60)
 
-        viewModel().save(habitId = gym.id, name = "Gym", minute = 8 * 60, snoozeMinutes = 15)
+        viewModel().save(habitId = gym.id, draft = HabitDraft("Gym", 8 * 60, 15))
         advanceUntilIdle()
 
         assertEquals(15, reminders.snoozeMinutes(gym.id))
@@ -261,7 +263,7 @@ class HabitsViewModelTest {
         val gym = (habits.create("Gym") as HabitEdit.Saved).habit
         reminders.setReminderMinute(gym.id, 8 * 60)
 
-        viewModel().save(habitId = gym.id, name = "Gym", minute = 9 * 60, snoozeMinutes = 30)
+        viewModel().save(habitId = gym.id, draft = HabitDraft("Gym", 9 * 60, 30))
         advanceUntilIdle()
 
         assertEquals(9 * 60, reminders.reminderMinute(gym.id))
@@ -278,8 +280,8 @@ class HabitsViewModelTest {
         val results = mutableListOf<HabitSaveProblem?>()
         val viewModel = viewModel()
 
-        viewModel.save(habitId = null, name = "Run", minute = 10 * 60, snoozeMinutes = 10) { results += it.problem }
-        viewModel.save(habitId = gym.id, name = "Gym club", minute = 10 * 60, snoozeMinutes = 30) {
+        viewModel.save(habitId = null, draft = HabitDraft("Run", 10 * 60, 10)) { results += it.problem }
+        viewModel.save(habitId = gym.id, draft = HabitDraft("Gym club", 10 * 60, 30)) {
             results +=
                 it.problem
         }
@@ -296,7 +298,7 @@ class HabitsViewModelTest {
     fun `a habit keeping its own time is not refused for it`() = runTest {
         var result: HabitSaveProblem? = HabitSaveProblem.Name(NameProblem.BLANK)
 
-        viewModel().save(habitId = SEED_HABIT_ID, name = "Seed", minute = 10 * 60, snoozeMinutes = 10) {
+        viewModel().save(habitId = SEED_HABIT_ID, draft = HabitDraft("Seed", 10 * 60, 10)) {
             result = it.problem
         }
         advanceUntilIdle()
@@ -311,7 +313,7 @@ class HabitsViewModelTest {
         habits.archive(gym.id)
         var result: HabitSaveProblem? = HabitSaveProblem.Name(NameProblem.BLANK)
 
-        viewModel().save(habitId = null, name = "Run", minute = 7 * 60, snoozeMinutes = 10) { result = it.problem }
+        viewModel().save(habitId = null, draft = HabitDraft("Run", 7 * 60, 10)) { result = it.problem }
         advanceUntilIdle()
 
         assertNull(result)

@@ -7,12 +7,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.checkin.app.CheckInApplication
+import com.checkin.app.platform.guarded
 import com.checkin.app.sync.ApiResult
 import com.checkin.app.sync.DeviceRep
 import com.checkin.app.sync.DeviceStore
-import com.checkin.app.sync.LocalRecord
+import com.checkin.app.sync.JoinPreview
 import com.checkin.app.sync.NoAnswer
 import com.checkin.app.sync.PurchaseSettler
+import com.checkin.app.sync.RoundOutcome
 import com.checkin.app.sync.SetupStage
 import com.checkin.app.sync.SyncAccount
 import com.checkin.app.sync.SyncProblem
@@ -20,8 +22,8 @@ import com.checkin.app.sync.SyncPurchases
 import com.checkin.app.sync.SyncRunner
 import com.checkin.app.sync.SyncSetupRules
 import com.checkin.app.sync.SyncTrouble
+import com.checkin.app.sync.UploadResult
 import com.checkin.app.util.MILLIS_PER_SECOND
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -106,7 +108,7 @@ class SyncViewModel(
         val working: Action? = null,
         val problem: Problem? = null,
         val price: String? = null,
-        val preview: LocalRecord.Preview? = null,
+        val preview: JoinPreview? = null,
         val pending: Boolean = false,
         /** First run is joining an account; null until known. */
         val joining: Boolean? = null,
@@ -175,7 +177,7 @@ class SyncViewModel(
             it.copy(
                 loaded = true,
                 joining = joining,
-                hasToken = store.token() != null,
+                hasToken = store.token != null,
                 note = noteOf(store.lastSyncProblem),
                 deletionDueAt = store.deletionDueAt,
             )
@@ -197,7 +199,7 @@ class SyncViewModel(
 
     private suspend fun owesJoin(stage: SetupStage): Boolean = SyncSetupRules.showsFirstRunJoin(
         habitOwedName = habitOwedName(),
-        hasToken = store.token() != null,
+        hasToken = store.token != null,
         pendingEmail = store.pendingSignInEmail,
         isSetUp = stage == SetupStage.DONE,
     )
@@ -222,10 +224,10 @@ class SyncViewModel(
     private suspend fun upload() {
         show(SetupStep.WORKING)
         when (val result = account.upload()) {
-            SyncRunner.SetupResult.Done -> advance()
+            UploadResult.Done -> advance()
             // Another device set the account up meanwhile: read it again and join.
-            SyncRunner.SetupResult.AccountHasRecord -> account.refresh().also { advance() }
-            is SyncRunner.SetupResult.Failed -> showOutcome(result.outcome)
+            UploadResult.AccountHasRecord -> account.refresh().also { advance() }
+            is UploadResult.Failed -> showOutcome(result.outcome)
         }
     }
 
@@ -249,8 +251,9 @@ class SyncViewModel(
     private suspend fun commitJoin(ready: SyncAccount.JoinPlan) {
         val outcome = account.join(ready)
         plan = null
-        if (outcome is SyncRunner.Outcome.Stopped && outcome.trouble != null) showOutcome(outcome)
+        if (outcome is RoundOutcome.Stopped && outcome.trouble != null) showOutcome(outcome)
         advance()
+        if (outcome == RoundOutcome.Failed) sayDeviceProblem()
     }
 
     private suspend fun show(step: SetupStep, onArrive: suspend () -> Unit = {}) {
@@ -340,8 +343,9 @@ class SyncViewModel(
 
     fun syncNow() = launchStep(Action.SYNC) {
         val outcome = runner.sync()
-        if (outcome is SyncRunner.Outcome.SignedOut) advance()
+        if (outcome is RoundOutcome.SignedOut) advance()
         refreshStatus()
+        if (outcome == RoundOutcome.Failed) sayDeviceProblem()
     }
 
     /** First run's sign-in: the setup flow begins, held until the account's record arrives. */
@@ -410,21 +414,22 @@ class SyncViewModel(
                 devices = devices ?: it.devices,
                 deletionDueAt = store.deletionDueAt,
                 note = noteOf(store.lastSyncProblem),
-                hasToken = store.token() != null,
+                hasToken = store.token != null,
             )
         }
         if (_uiState.value.run { offersPurchase && price == null }) loadPrice()
-        if (store.token() == null && _uiState.value.progress.step == SetupStep.DONE) advance()
+        if (store.token == null && _uiState.value.progress.step == SetupStep.DONE) advance()
     }
 
-    private suspend fun showOutcome(outcome: SyncRunner.Outcome) {
+    private suspend fun showOutcome(outcome: RoundOutcome) {
         when (outcome) {
-            SyncRunner.Outcome.SignedOut -> {
+            RoundOutcome.SignedOut -> {
                 _uiState.update { it.copy(problem = noteOf(store.lastSyncProblem) ?: Problem.SIGNED_OUT) }
                 advance()
             }
-            is SyncRunner.Outcome.Stopped -> _uiState.update { it.copy(problem = troubleProblem(outcome.trouble)) }
-            SyncRunner.Outcome.Off, SyncRunner.Outcome.Synced -> Unit
+            is RoundOutcome.Stopped -> _uiState.update { it.copy(problem = troubleProblem(outcome.trouble)) }
+            RoundOutcome.Failed -> sayDeviceProblem()
+            RoundOutcome.Off, RoundOutcome.Synced -> Unit
         }
     }
 
@@ -462,16 +467,9 @@ class SyncViewModel(
         }
     }
 
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private fun load(block: suspend () -> Unit) {
         viewModelScope.launch {
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _uiState.update { it.copy(problem = Problem.DEVICE) }
-            }
+            guarded("SyncViewModel.load", onFailure = { sayDeviceProblem() }) { block() }
         }
     }
 
@@ -494,19 +492,16 @@ class SyncViewModel(
         }
     }
 
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private suspend fun runStep(action: Action?, block: suspend () -> Unit) {
         _uiState.update { it.copy(working = action, problem = null) }
         try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            _uiState.update { it.copy(problem = Problem.DEVICE) }
+            guarded("SyncViewModel.runStep", onFailure = { sayDeviceProblem() }) { block() }
         } finally {
             _uiState.update { it.copy(working = null) }
         }
     }
+
+    private fun sayDeviceProblem() = _uiState.update { it.copy(problem = Problem.DEVICE) }
 
     companion object {
         private val DOWNLOAD_STEPS = setOf(SetupStep.WORKING, SetupStep.MERGE_PREVIEW, SetupStep.DONE)

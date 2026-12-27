@@ -40,7 +40,9 @@ final class VideoPlayback {
         player.preventsDisplaySleepDuringVideoPlayback = false
         player.actionAtItemEnd = .pause
         // Ambient, so a silent clip never stops the music the user already has playing.
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+        recorded("IntroVideo.audioCategory") {
+            try AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+        }
         guard let item else { return }
         observers.append(NotificationCenter.default.addObserver(
             forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main

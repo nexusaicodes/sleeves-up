@@ -236,7 +236,7 @@ Every write is one transaction. While sync is on, it also writes **one outbox en
 | **Forget the account** | `signed_out`, or Cancel ([§9](#leaving)) | `sync_position` deleted; `outbox` emptied | none |
 | **Open check** | Every open of the record | A `sync_position` row another install wrote deleted; the `outbox` emptied when no row is left ([§9](#sync-position)) | none |
 
-Side effects (alarms, the service, notification channels, the widget, the reminder pass) follow the committed write (`SessionActions` and `HabitSync` on Android).
+Side effects (alarms, the service, notification channels, the widget, the reminder pass) follow the committed write (`SessionActions` and `HabitFollower` on Android).
 
 ## 8. Local key-value stores
 
@@ -270,6 +270,8 @@ The tour seen, the camera disclosure seen, notifications asked, the widget page 
 | `last_sync_problem` | string | Why the last round failed, as a stable code (`no_network`, `server_failure`, `rate_limited`, `client_error`, `snapshot_too_large`, `undecodable_entry`, `update_needed`, `not_entitled`, `signed_out`, `account_deleted`…), never words: the Sync screen words it. `signed_out` and `account_deleted` alone outlive the account they came from ([Leaving](#leaving)). Removed by the next success. |
 
 Android's timer notification and session reminders keep their own cache, `checkin_timer_prefs`, which never travels either.
+
+**Failures the app carried on from** are in a file of their own, never backed up: Android's `failures.log` in `noBackupFilesDir` (`Diagnostics`), iOS's `failures.plist` (`FailureStore`), and beside the record `widget-failures.log`, which only iOS's widget extension writes (`WidgetFailures`), so no file has two writing processes. Each is the shared `FailureLog`'s text: the last 200 different failures (the widget's 50 lines), each when it last happened, how many times, the place in the code, the error's type and its code. It never holds an error's message, so nothing of the user's. The feedback email shows the newest 20 and is the only reader.
 
 `device_id` and `auth_token` must never be copied: two installs holding one device id would look like one device to every other device's merge.
 

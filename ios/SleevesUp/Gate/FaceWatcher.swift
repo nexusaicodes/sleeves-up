@@ -37,7 +37,7 @@ final class FaceWatcher: NSObject, AVCaptureMetadataOutputObjectsDelegate, @unch
     /// no faces, and the gate then offers device unlock at once.
     func configure() -> Bool {
         guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front),
-              let input = try? AVCaptureDeviceInput(device: camera),
+              let input = recorded("FaceWatcher.input", { try AVCaptureDeviceInput(device: camera) }),
               session.canAddInput(input) else { return false }
         let output = AVCaptureMetadataOutput()
         session.beginConfiguration()

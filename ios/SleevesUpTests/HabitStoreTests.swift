@@ -186,9 +186,9 @@ final class HabitStoreTests: XCTestCase {
         XCTAssertEqual(habits.active.map(\.reminderMinute), [600, 615, 585], "each new one the nearest free minute")
 
         let gym = try XCTUnwrap(habits.active.first)
-        XCTAssertEqual(try habits.create(name: "Swim", minute: 600), .timeTaken(by: gym))
+        XCTAssertEqual(try habits.create(HabitDraft(name: "Swim", minute: 600)), .timeTaken(by: gym))
         XCTAssertEqual(
-            try habits.edit(try habits.id("Guitar"), name: "Guitar", minute: 600, snoozeMinutes: 10), .timeTaken(by: gym)
+            try habits.edit(try habits.id("Guitar"), HabitDraft(name: "Guitar", minute: 600, snooze: 10)), .timeTaken(by: gym)
         )
         XCTAssertEqual(habits.active.count, 3)
     }
@@ -198,7 +198,7 @@ final class HabitStoreTests: XCTestCase {
         try threeHabits(habits)
         let guitar = try habits.id("Guitar")
         XCTAssertEqual(try habits.archive(guitar), .archived)
-        assertSaved(try habits.create(name: "Swim", minute: 585))
+        assertSaved(try habits.create(HabitDraft(name: "Swim", minute: 585)))
 
         guard case let .saved(restored, moved) = try habits.restore(guitar) else { return XCTFail("not restored") }
         XCTAssertEqual(moved, restored.reminderMinute)

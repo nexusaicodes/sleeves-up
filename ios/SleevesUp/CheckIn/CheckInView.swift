@@ -380,7 +380,7 @@ struct CheckInView: View {
     }
 
     /// A habit picked in the widget's picker, routed as its reminder's tap would be.
-    private func picked(_ habit: HabitRow) {
+    private func picked(_ habit: StoredHabit) {
         choosing = false
         route(TapRouting.shared.forHabit(habit: habit, runningHabitId: habits.runningHabitId), from: .widget)
     }
@@ -403,6 +403,7 @@ struct CheckInView: View {
                 failure = nil
                 gateFor = source == .nudge ? .checkInFromReminder : .checkInFromWidget
             } catch {
+                Diagnostics.record("CheckInView.route", error)
                 failure = HabitText.saveFailed
             }
         }
@@ -413,10 +414,10 @@ struct CheckInView: View {
     }
 
     /// The gated write, sync asked first. A refusal (a session open on another device, or a
-    /// check-out sync could not route) writes nothing; `SyncRefusals` says why.
+    /// check-out sync could not route) writes nothing; `RefusalNotices` says why.
     private func writeAsking(_ action: GateAction) async {
         do {
-            var closed: SessionRow?
+            var closed: StoredSession?
             switch action {
             case .checkIn, .checkInFromReminder, .checkInFromWidget:
                 switch try await store.checkIn(from: action.startSource ?? .inApp, asking: sync) {
@@ -448,6 +449,7 @@ struct CheckInView: View {
             }
             failure = nil
         } catch {
+            Diagnostics.record("CheckInView.write", error)
             failure = HabitText.saveFailed
         }
     }

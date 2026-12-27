@@ -52,6 +52,7 @@ data class CheckInUiState(
     val noActiveHabit: Boolean = false,
 )
 
+/** The Check-In tab: the open session, the shown habit and its sessions today, and the in-app gate. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CheckInViewModel(
     private val repository: CheckInRepository,

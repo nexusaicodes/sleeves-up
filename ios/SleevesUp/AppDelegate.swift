@@ -25,7 +25,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     /// No token, no pings: the device syncs when opened, as without them.
-    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {}
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        Diagnostics.record("AppDelegate.registerForPings", error)
+    }
 
     /// The server's ping, a background push with no content: one sync round before returning, since
     /// iOS may suspend the app the moment this does.

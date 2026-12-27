@@ -5,17 +5,20 @@
 // AGP documents it as the one way to choose a newer KGP.
 buildscript {
     dependencies {
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+        classpath(libs.kotlin.gradle.plugin)
     }
 }
 
 plugins {
-    id("com.android.application") version "9.4.1" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
-    id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21" apply false
-    id("com.google.devtools.ksp") version "2.3.12" apply false
-    id("io.gitlab.arturbosch.detekt") version "1.23.8"
-    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.kotlin.compose) apply false
+    alias(libs.plugins.kotlin.serialization) apply false
+    alias(libs.plugins.ksp) apply false
+    alias(libs.plugins.detekt)
+    alias(libs.plugins.ktlint)
+    // From build-logic/. Named here so that it shares a classloader with the Android plugin, whose
+    // variant API it calls.
+    id("checkin.verification") apply false
 }
 
 // Static analysis is applied to every project, including this root build script itself, so the
@@ -36,20 +39,21 @@ allprojects {
         baseline = rootProject.file("config/detekt/baseline.xml")
         // No androidTest set is listed because there is none: the suite is pure JVM and no
         // instrumentation dependency is declared. Every project gets the same list, so the app's
-        // java/ dirs and :shared's commonMain/commonTest are both covered; absent dirs cost nothing.
+        // java/ dirs and :shared's own sets are both covered; absent dirs cost nothing.
         source.setFrom(
             "src/main/java",
             "src/main/kotlin",
             "src/test/java",
             "src/test/kotlin",
             "src/commonMain/kotlin",
+            "src/iosMain/kotlin",
             "src/commonTest/kotlin",
         )
     }
 
     ktlint {
         // Rule set and code style come from .editorconfig; the plugin only supplies the runner.
-        version.set("1.5.0")
+        version.set(rootProject.libs.versions.ktlint.engine)
         android.set(true)
         ignoreFailures.set(false)
         reporters {
@@ -79,10 +83,16 @@ allprojects {
     tasks.named("check") { dependsOn("ktlintCheck", "detekt") }
 }
 
+// build-logic/ is an included build, which `allprojects` does not reach, so its own tasks are named here.
+val buildLogic: IncludedBuild = gradle.includedBuild("build-logic")
+tasks.named("check") { dependsOn(buildLogic.task(":check")) }
+tasks.named("ktlintFormat") { dependsOn(buildLogic.task(":ktlintFormat")) }
+
 // Kotlin's two linters under one name, for the pre-commit hook. `check` runs them too.
 tasks.register("staticAnalysis") {
     group = "verification"
-    description = "Runs ktlint and detekt across all modules."
+    description = "Runs ktlint and detekt across all modules and build-logic."
     dependsOn(subprojects.map { "${it.path}:ktlintCheck" } + listOf("ktlintCheck"))
     dependsOn(subprojects.map { "${it.path}:detekt" } + listOf("detekt"))
+    dependsOn(buildLogic.task(":ktlintCheck"), buildLogic.task(":detekt"))
 }

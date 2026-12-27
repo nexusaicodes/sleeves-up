@@ -82,7 +82,7 @@ data class OpenSourceLibrary(
  *
  * **This list is the resolved classpath, not the dependency block.** Guava's ListenableFuture,
  * AutoValue's annotations and JSpecify are all redistributed in the APK without
- * appearing in `app/build.gradle.kts`, so a list built from that file alone would omit them.
+ * appearing in `android/build.gradle.kts`, so a list built from that file alone would omit them.
  *
  * Every entry is Apache-2.0, MIT (Spark and FileKit), the OFL, or the BSD that rides along with
  * CameraX, except the in-app update stack: Play In-App Updates (Play Core terms) and the two Play
@@ -94,7 +94,7 @@ data class OpenSourceLibrary(
  * Keeping this by hand means it can drift when a dependency is added, so drift detection is
  * automated while the wording stays human. Two checks cover it: `OpenSourceLibrariesTest` guards the
  * shape of the list but cannot see the Gradle graph, and **`./gradlew :app:verifyLicenseCoverage`**
- * (defined in `app/build.gradle.kts`, hooked to `check`, run in CI) resolves the release runtime
+ * (defined in `build-logic/`, hooked to `check`, run in CI) resolves the release runtime
  * classpath and fails naming any group id no entry's `coordinates` covers. It checks `res/font/`
  * the same way, since a typeface is redistributed like a dependency but has no Maven coordinate,
  * and fails on any typeface in the release build's final assets, where a library can slip one in.

@@ -11,9 +11,9 @@ protocol SessionSync {
     func afterCheckIn(opened: Bool)
 
     /// When the session may close, or that it may not.
-    func beforeCheckOut(_ session: SessionRow, closedBy: ClosedBy) async -> CheckOutPermit
+    func beforeCheckOut(_ session: StoredSession, closedBy: ClosedBy) async -> CheckOutPermit
 
-    func afterCheckOut(_ closed: SessionRow)
+    func afterCheckOut(_ closed: StoredSession)
 }
 
 enum CheckOutPermit: Equatable {
@@ -27,6 +27,6 @@ enum CheckOutPermit: Equatable {
 struct NoSync: SessionSync {
     func beforeCheckIn(newId: String) async -> String? { newId }
     func afterCheckIn(opened: Bool) {}
-    func beforeCheckOut(_ session: SessionRow, closedBy: ClosedBy) async -> CheckOutPermit { .now }
-    func afterCheckOut(_ closed: SessionRow) {}
+    func beforeCheckOut(_ session: StoredSession, closedBy: ClosedBy) async -> CheckOutPermit { .now }
+    func afterCheckOut(_ closed: StoredSession) {}
 }

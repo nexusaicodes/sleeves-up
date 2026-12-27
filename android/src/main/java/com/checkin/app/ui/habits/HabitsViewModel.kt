@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.checkin.app.CheckInApplication
 import com.checkin.app.data.ArchiveResult
+import com.checkin.app.data.HabitDraft
 import com.checkin.app.data.HabitRules
 import com.checkin.app.data.HabitWrites
 import com.checkin.app.data.NameProblem
@@ -14,9 +15,10 @@ import com.checkin.app.data.local.Habit
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitEdit
 import com.checkin.app.data.repository.HabitRepository
+import com.checkin.app.notify.nudge.NudgeRearm
 import com.checkin.app.notify.nudge.NudgeSchedule
 import com.checkin.app.notify.nudge.ReminderSlot
-import kotlinx.coroutines.CancellationException
+import com.checkin.app.platform.guarded
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -125,8 +127,7 @@ sealed interface HabitsEvent {
 class HabitsViewModel(
     private val habits: HabitRepository,
     repository: CheckInRepository,
-    /** Launches the nudge re-arm off the main thread, after a reminder setting was written. */
-    private val rearmNudges: () -> Unit,
+    private val habitReminders: NudgeRearm,
 ) : ViewModel() {
 
     private val eventChannel = Channel<HabitsEvent>(Channel.BUFFERED)
@@ -181,10 +182,10 @@ class HabitsViewModel(
     }
 
     /**
-     * Creates a habit when [habitId] is null, otherwise renames it, and stores [minute] and
-     * [snoozeMinutes] as its reminder settings, then calls [onResult] with [HabitSaveResult.Saved] and
-     * the habit's id — or [HabitSaveResult.Refused] with why it stored nothing:
-     * [HabitSaveProblem.TimeTaken] when another active habit holds [minute], asked of freshly read habits
+     * Creates a habit from [draft] when [habitId] is null, otherwise stores [draft] on that habit, then
+     * calls [onResult] with [HabitSaveResult.Saved] and the habit's id — or [HabitSaveResult.Refused]
+     * with why it stored nothing: [HabitSaveProblem.TimeTaken] when another active habit holds its
+     * minute, asked of freshly read habits
      * and times before any write, or [HabitSaveProblem.Name] when the repository refuses the name. A
      * habit that no longer exists stores nothing, sends [HabitsEvent.SaveFailed] and reports
      * [HabitSaveResult.Missing]. Saving selects nothing: a caller that shows the habit it added selects
@@ -193,28 +194,18 @@ class HabitsViewModel(
      * The result comes back because [nameProblem] and [timeClash] read the last emitted list, which a
      * write elsewhere can have overtaken: the caller keeps its fields until the write has landed.
      */
-    fun save(
-        habitId: String?,
-        name: String,
-        minute: Int,
-        snoozeMinutes: Int,
-        onResult: (HabitSaveResult) -> Unit = {},
-    ) {
+    fun save(habitId: String?, draft: HabitDraft, onResult: (HabitSaveResult) -> Unit = {}) {
         viewModelScope.launch {
             // Name and minute are checked again inside the write's transaction, against what it reads.
             val before = habitId?.let { habits.byId(it) }
-            val edit = if (habitId == null) {
-                habits.create(name, minute, snoozeMinutes)
-            } else {
-                habits.edit(habitId, name, minute, snoozeMinutes)
-            }
+            val edit = if (habitId == null) habits.create(draft) else habits.edit(habitId, draft)
             when (edit) {
                 is HabitEdit.Saved -> {
                     // A rename alone moves no reminder; anything else re-arms.
                     val sameReminder = before != null &&
                         before.reminderMinute == edit.habit.reminderMinute &&
                         before.snoozeMinutes == edit.habit.snoozeMinutes
-                    if (!sameReminder) rearmNudges()
+                    if (!sameReminder) habitReminders.launchRearm()
                     onResult(HabitSaveResult.Saved(edit.habit.id))
                 }
                 is HabitEdit.Rejected -> onResult(HabitSaveResult.Refused(HabitSaveProblem.Name(edit.problem)))
@@ -250,31 +241,21 @@ class HabitsViewModel(
 
     /**
      * Brings [habit] back. When another active habit has taken its reminder minute meanwhile, the
-     * restored habit moves to the nearest free time **before** it is unarchived and the screen says
-     * so ([HabitsEvent.RestoredTimeMoved]); moved after, `HabitSync`'s reconcile would keep the older
-     * habit's minute, which is often the restored one's, and move the habit the user did not touch. A
-     * refused or failed restore puts the old minute back, so an archived habit keeps the time it was
-     * put away with; a failed one, or one whose habit is gone, says so ([HabitsEvent.SaveFailed]), as
-     * iOS does.
+     * restored habit moves to the nearest free time in the write that unarchives it, so the habit the
+     * user did not touch keeps its time, and the screen says so ([HabitsEvent.RestoredTimeMoved]). A
+     * refused or failed restore writes nothing, so an archived habit keeps the time it was put away
+     * with; a failed one, or one whose habit is gone, says so ([HabitsEvent.SaveFailed]), as iOS does.
      */
-    @Suppress("TooGenericExceptionCaught")
     fun restore(habit: Habit) {
         viewModelScope.launch {
-            val result = try {
-                habits.restore(habit.id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                eventChannel.send(HabitsEvent.SaveFailed)
-                return@launch
-            }
+            val result = guarded("HabitsViewModel.restore", fallback = null) { habits.restore(habit.id) }
             when (result) {
                 is HabitEdit.Saved -> result.movedToMinute?.let { moved ->
                     eventChannel.send(HabitsEvent.RestoredTimeMoved(habit.name, moved))
-                    rearmNudges()
+                    habitReminders.launchRearm()
                 }
                 is HabitEdit.Rejected -> eventChannel.send(HabitsEvent.RestoreRefused(habit.name))
-                is HabitEdit.TimeTaken, HabitEdit.Missing -> eventChannel.send(HabitsEvent.SaveFailed)
+                is HabitEdit.TimeTaken, HabitEdit.Missing, null -> eventChannel.send(HabitsEvent.SaveFailed)
             }
         }
     }
@@ -286,7 +267,7 @@ class HabitsViewModel(
                 HabitsViewModel(
                     container.habitRepository,
                     container.checkInRepository,
-                    container.nudges::launchRearm,
+                    container.nudges,
                 )
             }
         }

@@ -6,8 +6,8 @@ import SwiftUI
 /// habit's reminder would be; Not now leaves with nothing written.
 struct HabitPickerView: View {
 
-    let habits: [HabitRow]
-    let onPick: (HabitRow) -> Void
+    let habits: [StoredHabit]
+    let onPick: (StoredHabit) -> Void
     let onDismiss: () -> Void
 
     var body: some View {

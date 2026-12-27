@@ -46,19 +46,16 @@ class AndroidCsvExporter(private val context: Context) : CsvExporter {
     // Every failure mode here — file I/O, a FileProvider misconfiguration, no app able to receive
     // the share — is reported to the user the same way, as a Failure carrying the message. Catching
     // each separately would produce identical branches.
-    @Suppress("TooGenericExceptionCaught")
     override suspend fun export(
         habitName: String?,
         startKey: String,
         endKey: String,
         summaries: Map<String, DailyAggregate>,
-    ): ExportResult = try {
+    ): ExportResult = guarded("CsvExporter.export", onFailure = { ExportResult.Failure(it.message) }) {
         // Blocking file I/O runs off the main thread; the share Intent stays on Main.
         val csvFile = withContext(Dispatchers.IO) { writeCsv(habitName, startKey, endKey, summaries) }
         share(csvFile)
         ExportResult.Success
-    } catch (e: Exception) {
-        ExportResult.Failure(e.message)
     }
 
     /** Writes [csvLines] to a file in the cache's exports folder. */

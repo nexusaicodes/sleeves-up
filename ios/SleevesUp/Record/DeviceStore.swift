@@ -9,7 +9,7 @@ import Shared
 /// deletion of the app, so a store without a device id is a fresh install, and any token found then is
 /// removed before anything reads it.
 @MainActor
-final class DeviceStore {
+final class DeviceStore: @preconcurrency SyncStore {
 
     static let name = "device"
 
@@ -74,14 +74,14 @@ final class DeviceStore {
         set { file.set(newValue.encode(), for: Self.linksKey) }
     }
 
-    var deletionDueAt: Int64? {
-        get { file.int64(Self.deletionKey) }
-        set { file.set(newValue, for: Self.deletionKey) }
+    var deletionDueAt: KotlinLong? {
+        get { file.int64(Self.deletionKey).map { KotlinLong(value: $0) } }
+        set { file.set(newValue?.int64Value, for: Self.deletionKey) }
     }
 
-    var lastSyncedAt: Int64? {
-        get { file.int64(Self.lastSyncedKey) }
-        set { file.set(newValue, for: Self.lastSyncedKey) }
+    var lastSyncedAt: KotlinLong? {
+        get { file.int64(Self.lastSyncedKey).map { KotlinLong(value: $0) } }
+        set { file.set(newValue?.int64Value, for: Self.lastSyncedKey) }
     }
 
     var lastSyncProblem: SyncTrouble? {
@@ -130,7 +130,10 @@ final class KeychainSecrets: SyncSecrets {
         var item = query(name)
         item[kSecValueData as String] = value
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(item as CFDictionary, nil)
+        let status = SecItemAdd(item as CFDictionary, nil)
+        if status != errSecSuccess {
+            Diagnostics.record("KeychainSecrets.set", NSError(domain: NSOSStatusErrorDomain, code: Int(status)))
+        }
     }
 
     func remove(_ name: String) {

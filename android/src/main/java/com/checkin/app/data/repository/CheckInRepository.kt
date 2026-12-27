@@ -11,7 +11,7 @@ import com.checkin.app.data.local.SessionMetaEntity
 import com.checkin.app.data.local.byDateKey
 import com.checkin.app.record.ChangeSet
 import com.checkin.app.record.EndReason
-import com.checkin.app.record.EndSource
+import com.checkin.app.record.RecordClose
 import com.checkin.app.record.RecordDays
 import com.checkin.app.record.SessionMetaRow
 import com.checkin.app.record.SessionRow
@@ -55,7 +55,7 @@ sealed interface CheckInResult {
  * asks for the widened instant window (`RecordDays.window`) and keeps the sessions whose derived day
  * falls inside. Day keys in and out stay ISO `yyyy-MM-dd`.
  *
- * A close is named as today ([ClosedBy]) and written as `end_reason` and `end_source` ([closeOf]),
+ * A close is named as today ([ClosedBy]) and written as `end_reason` and `end_source` ([RecordClose.of]),
  * with this device as `end_device_id`, except a handover's, which no device made.
  */
 @Suppress("TooManyFunctions")
@@ -122,7 +122,7 @@ class CheckInRepository(
         writer.write { changes ->
             val session = join.row()
             if (!session.session.isOpen) return@write null
-            val (reason, source) = closeOf(closedBy)
+            val (reason, source) = RecordClose.of(closedBy)
             val endedAt = if (reason == EndReason.DAY_BOUNDARY) {
                 // Its midnight; an alarm that fired early closes when it fired, never past the midnight.
                 atMillis.coerceIn(
@@ -261,15 +261,5 @@ class CheckInRepository(
     companion object {
         /** Sessions read back to find the last day before today; more than any zone shift could reorder. */
         private const val RECENT_LIMIT = 16
-
-        /** How today's close names map onto the record's `end_reason` and `end_source`. */
-        fun closeOf(closedBy: ClosedBy): Pair<EndReason, EndSource?> = when (closedBy) {
-            ClosedBy.IN_APP -> EndReason.CHECKED_OUT to EndSource.IN_APP
-            ClosedBy.WIDGET -> EndReason.CHECKED_OUT to EndSource.WIDGET
-            ClosedBy.TIMER_NOTIFICATION -> EndReason.CHECKED_OUT to EndSource.TIMER_NOTIFICATION
-            ClosedBy.REMINDER_NOTIFICATION -> EndReason.CHECKED_OUT to EndSource.SESSION_REMINDER
-            ClosedBy.DAY_BOUNDARY -> EndReason.DAY_BOUNDARY to null
-            ClosedBy.HANDOVER -> EndReason.HANDOVER to null
-        }
     }
 }

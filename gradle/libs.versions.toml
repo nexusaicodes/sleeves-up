@@ -1,0 +1,109 @@
+# Every plugin and library version the Gradle build and build-logic/ use. Two stay outside it: the foojay resolver's in
+# settings.gradle.kts, whose plugins block is read before any catalog, and Gradle's own in
+# gradle/wrapper/. Why a library is declared at all is said beside its use, in the module's build script.
+
+[versions]
+agp = "9.4.1"
+# AGP 9 bundles its own Kotlin Gradle plugin; the root script's buildscript classpath raises it to this
+# one, which the Compose and serialization compiler plugins must match.
+kotlin = "2.4.21"
+ksp = "2.3.12"
+detekt = "1.23.8"
+ktlint-plugin = "14.2.0"
+# The engine the ktlint plugin runs.
+ktlint-engine = "1.5.0"
+
+activity = "1.13.0"
+app-update = "2.1.0"
+billing = "9.2.1"
+# Still the newest stable. It would pin fragment 1.2.5, which `fragment` below raises.
+biometric = "1.1.0"
+camera = "1.5.0"
+compose-bom = "2026.09.00"
+core = "1.19.1"
+core-splashscreen = "1.0.1"
+coroutines = "1.11.0"
+fragment = "1.8.2"
+junit = "4.13.2"
+kotlinx-datetime = "0.8.0"
+kotlinx-serialization = "1.13.0"
+lifecycle = "2.11.0"
+navigation = "2.10.2"
+room = "2.8.5"
+spark = "4.2.1"
+sqlite = "2.6.2"
+work = "2.12.0"
+
+# Floors for libraries that arrive only transitively, at the versions Spark resolves them to; the
+# constraints block in android/build.gradle.kts says why.
+floor-annotation-experimental = "1.5.1"
+floor-appcompat = "1.8.0"
+floor-exifinterface = "1.4.2"
+floor-profileinstaller = "1.4.1"
+floor-serialization-core = "1.11.0"
+floor-startup = "1.2.0"
+floor-window = "1.5.1"
+
+[libraries]
+agp-api = { module = "com.android.tools.build:gradle-api", version.ref = "agp" }
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+
+activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
+camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camera" }
+camera-core = { module = "androidx.camera:camera-core", version.ref = "camera" }
+camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camera" }
+camera-view = { module = "androidx.camera:camera-view", version.ref = "camera" }
+core-ktx = { module = "androidx.core:core-ktx", version.ref = "core" }
+core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "core-splashscreen" }
+fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
+lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
+lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
+room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+sqlite-bundled-jvm = { module = "androidx.sqlite:sqlite-bundled-jvm", version.ref = "sqlite" }
+work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+
+# The Compose BOM gives these their versions.
+compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
+compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
+compose-material3 = { module = "androidx.compose.material3:material3" }
+compose-material3-window-size = { module = "androidx.compose.material3:material3-window-size-class" }
+compose-ui = { module = "androidx.compose.ui:ui" }
+compose-ui-graphics = { module = "androidx.compose.ui:ui-graphics" }
+compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
+compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+
+# And Spark's BOM these.
+spark-bom = { module = "com.adevinta.spark:spark-bom", version.ref = "spark" }
+spark = { module = "com.adevinta.spark:spark" }
+spark-icons = { module = "com.adevinta.spark:spark-icons" }
+
+app-update = { module = "com.google.android.play:app-update", version.ref = "app-update" }
+billing = { module = "com.android.billingclient:billing", version.ref = "billing" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+junit = { module = "junit:junit", version.ref = "junit" }
+
+floor-annotation-experimental = { module = "androidx.annotation:annotation-experimental", version.ref = "floor-annotation-experimental" }
+floor-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "floor-appcompat" }
+floor-appcompat-resources = { module = "androidx.appcompat:appcompat-resources", version.ref = "floor-appcompat" }
+floor-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+floor-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "floor-exifinterface" }
+floor-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "floor-profileinstaller" }
+floor-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "floor-serialization-core" }
+floor-startup-runtime = { module = "androidx.startup:startup-runtime", version.ref = "floor-startup" }
+floor-window = { module = "androidx.window:window", version.ref = "floor-window" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-plugin" }

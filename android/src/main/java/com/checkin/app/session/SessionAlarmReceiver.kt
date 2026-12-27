@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.checkin.app.CheckInApplication
+import com.checkin.app.platform.guarded
 import com.checkin.app.service.CheckInService
 import kotlinx.coroutines.launch
 
@@ -23,14 +24,13 @@ import kotlinx.coroutines.launch
 class SessionAlarmReceiver : BroadcastReceiver() {
 
     /**
-     * The `catch` is load-bearing. `applicationScope` carries a `SupervisorJob` but **no**
+     * The guard is load-bearing. `applicationScope` carries a `SupervisorJob` but **no**
      * `CoroutineExceptionHandler`, so an uncaught throw in a root `launch` reaches the default
      * handler and kills the process — taking the running session's notification with it, which is
      * the exact failure these alarms exist to prevent. A DB read on a corrupt sessions database or
-     * a refused `setAndAllowWhileIdle` are both realistic sources. There is nowhere to report the
-     * swallowed failure to; the alarm chain re-arms itself regardless.
+     * a refused `setAndAllowWhileIdle` are both realistic sources. The alarm
+     * chain re-arms itself regardless.
      */
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action
         if (action != ACTION_REMINDER && action != ACTION_DAY_BOUNDARY) return
@@ -41,24 +41,25 @@ class SessionAlarmReceiver : BroadcastReceiver() {
         val pending = goAsync()
         container.applicationScope.launch {
             try {
-                val runner = container.sessionLifecycle
-                val outcome = if (action == ACTION_DAY_BOUNDARY) {
-                    runner.onDayBoundaryFired()
-                } else {
-                    runner.onReminderFired()
-                }
-                // Only a live service has a notification to take down, and only a live service can
-                // be sent a command from here without tripping the background-start restriction.
-                if (CheckInService.isRunning) {
-                    if (outcome is SessionLifecycle.Outcome.Closed) {
-                        container.serviceController.stop()
+                // The next alarm in the chain is already armed, so a thrown pass costs this delivery
+                // and nothing beyond it.
+                guarded("SessionAlarmReceiver.onReceive") {
+                    val runner = container.sessionLifecycle
+                    val outcome = if (action == ACTION_DAY_BOUNDARY) {
+                        runner.onDayBoundaryFired()
                     } else {
-                        container.serviceController.refreshFromDb()
+                        runner.onReminderFired()
+                    }
+                    // Only a live service has a notification to take down, and only a live service can
+                    // be sent a command from here without tripping the background-start restriction.
+                    if (CheckInService.isRunning) {
+                        if (outcome is SessionLifecycle.Outcome.Closed) {
+                            container.serviceController.stop()
+                        } else {
+                            container.serviceController.refreshFromDb()
+                        }
                     }
                 }
-            } catch (_: Exception) {
-                // Absorbed on purpose: see the class KDoc. The next alarm in the chain is already
-                // armed, so a thrown pass costs this delivery and nothing beyond it.
             } finally {
                 pending.finish()
             }

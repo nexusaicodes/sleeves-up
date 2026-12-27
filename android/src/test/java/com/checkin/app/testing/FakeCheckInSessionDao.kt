@@ -6,9 +6,9 @@ import com.checkin.app.data.local.ClosedBy
 import com.checkin.app.data.local.SessionEntity
 import com.checkin.app.data.local.SessionJoin
 import com.checkin.app.data.local.SessionMetaEntity
-import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.record.EndReason
 import com.checkin.app.record.EndSource
+import com.checkin.app.record.RecordClose
 import com.checkin.app.record.SessionMetaRow
 import com.checkin.app.record.StartSource
 import com.checkin.app.util.MILLIS_PER_HOUR
@@ -55,7 +55,7 @@ class FakeCheckInSessionDao : CheckInSessionDao {
     ): CheckInSession {
         val start = onDay(dateKey, startedAt)
         val id = "seeded-${nextId++}"
-        val close = closedBy?.let(CheckInRepository::closeOf)
+        val close = closedBy?.let(RecordClose::of)
         val join = SessionJoin(
             SessionEntity(id, habitId, start, durationMs?.let { start + it }, "UTC"),
             SessionMetaEntity.of(
@@ -63,9 +63,9 @@ class FakeCheckInSessionDao : CheckInSessionDao {
                     sessionId = id,
                     startSource = StartSource.IN_APP,
                     startDeviceId = TEST_DEVICE_ID,
-                    endReason = close?.first,
-                    endSource = close?.second,
-                    endDeviceId = TEST_DEVICE_ID.takeIf { close != null && close.first != EndReason.HANDOVER },
+                    endReason = close?.reason,
+                    endSource = close?.source,
+                    endDeviceId = TEST_DEVICE_ID.takeIf { close != null && close.reason != EndReason.HANDOVER },
                 ),
             ),
         )

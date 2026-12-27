@@ -23,6 +23,7 @@ struct SleevesUpApp: App {
     @State private var sync: AppSync?
 
     init() {
+        Diagnostics.install(FailureStore.shared.keep)
         AppChrome.install()
         LinkKey.ensure()
     }
@@ -86,7 +87,7 @@ struct SleevesUpApp: App {
                                 WidgetPageView { showWidgetPage = false }
                             }
                             // A rename of the running habit reaches its Live Activity.
-                            .onChange(of: habits.active.map(\.name)) { try? store.refresh() }
+                            .onChange(of: habits.active.map(\.name)) { recorded("SessionStore.refresh") { try store.refresh() } }
                         }
                     }
                     // On the group rather than the tab view, so a habit named on the naming page still
@@ -99,15 +100,15 @@ struct SleevesUpApp: App {
                     .task { await followMidnight(store, habits, history, reports) }
                     .onChange(of: habits.selected?.id) { _, id in
                         if let id {
-                            try? store.show(habitId: id)
-                            try? history.show(habitId: id)
-                            try? reports.show(habitId: id)
+                            recorded("SessionStore.show") { try store.show(habitId: id) }
+                            recorded("HistoryStore.show") { try history.show(habitId: id) }
+                            recorded("ReportsStore.show") { try reports.show(habitId: id) }
                         }
                     }
                     // An archive or a restore of the habit shown moves where its counting ends.
                     .onChange(of: habits.selected?.archivedAt) {
-                        try? history.reload()
-                        try? reports.reload()
+                        recorded("HistoryStore.reload") { try history.reload() }
+                        recorded("ReportsStore.reload") { try reports.reload() }
                     }
                 } else if openFailed {
                     Text("Sleeves Up couldn't open its record.").padding(Spacing.l)
@@ -136,7 +137,7 @@ struct SleevesUpApp: App {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { delegate.taps.expireIfStale(nowMs: Clock.nowMs(Date())) }
             if phase == .active, let store, let habits, let history, let reports {
-                try? refresh(store, habits, history, reports)
+                refreshRecorded(store, habits, history, reports)
                 sync?.cameToFront()
                 Task { await offerWidgetPage(store, habits) }
             }
@@ -170,14 +171,15 @@ struct SleevesUpApp: App {
         else { return }
         let placed = await withCheckedContinuation { continuation in
             WidgetCenter.shared.getCurrentConfigurations { result in
-                continuation.resume(returning: (try? result.get())?.contains { $0.kind == WidgetFace.kind } ?? false)
+                let placed = recorded("WidgetCenter.getCurrentConfigurations") { try result.get() }
+                continuation.resume(returning: placed?.contains { $0.kind == WidgetFace.kind } ?? false)
             }
         }
         if placed {
             prompts.markWidgetPageSeen()
             return
         }
-        guard let checkedOut = try? store.hasUserCheckOut() else { return }
+        guard let checkedOut = recorded("SessionStore.hasUserCheckOut", { try store.hasUserCheckOut() }) else { return }
         showWidgetPage = FirstRun.shared.widgetPageOwed(
             seenWidgetPage: prompts.widgetPageSeen, checkedOut: checkedOut, widgetPlaced: false
         )
@@ -192,10 +194,11 @@ struct SleevesUpApp: App {
             let openedStore = SessionStore(stores: stores, reminders: SessionReminders(), activity: SessionActivity())
             let openedHistory = HistoryStore(database: stores.database)
             let openedReports = ReportsStore(database: stores.database)
-            habitReminders = (try? ReminderPlan.sharedOnDisk()).map { HabitReminders(stores: stores, plan: $0) }
+            habitReminders = recorded("ReminderPlan.open") { try ReminderPlan.sharedOnDisk() }
+                .map { HabitReminders(stores: stores, plan: $0) }
             try refresh(openedStore, openedHabits, openedHistory, openedReports)
             sync = AppSync.sharedOnDisk()
-            sync?.onApplied = { try? refresh(openedStore, openedHabits, openedHistory, openedReports) }
+            sync?.onApplied = { refreshRecorded(openedStore, openedHabits, openedHistory, openedReports) }
             sync?.cameToFront()
             settings = stores.settings
             habits = openedHabits
@@ -203,37 +206,49 @@ struct SleevesUpApp: App {
             history = openedHistory
             reports = openedReports
         } catch {
+            Diagnostics.record("SleevesUpApp.open", error)
             openFailed = true
         }
     }
 
     /// Closes a forgotten session, then reads the habits (whose lock that close may have lifted)
     /// and shows the selected one on every tab. Every step runs even when one before it fails, so
-    /// one unreadable tab leaves the others current, and the first failure is rethrown.
+    /// one unreadable tab leaves the others current; the first failure is rethrown, any after it recorded.
     private func refresh(
         _ store: SessionStore, _ habits: HabitStore, _ history: HistoryStore, _ reports: ReportsStore
     ) throws {
         var firstError: Error?
-        func step(_ read: () throws -> Void) {
-            do { try read() } catch { firstError = firstError ?? error }
+        func step(_ place: String, _ read: () throws -> Void) {
+            do {
+                try read()
+            } catch {
+                if firstError == nil { firstError = error } else { Diagnostics.record(place, error) }
+            }
         }
-        step { try store.refresh() }
-        step { try habits.reload() }
+        step("SessionStore.refresh") { try store.refresh() }
+        step("HabitStore.reload") { try habits.reload() }
         if let id = habits.selected?.id {
-            step { try store.show(habitId: id) }
-            step { try history.show(habitId: id) }
-            step { try reports.show(habitId: id) }
+            step("SessionStore.show") { try store.show(habitId: id) }
+            step("HistoryStore.show") { try history.show(habitId: id) }
+            step("ReportsStore.show") { try reports.show(habitId: id) }
         }
-        step { try history.reload() }
-        step { try reports.reload() }
+        step("HistoryStore.reload") { try history.reload() }
+        step("ReportsStore.reload") { try reports.reload() }
         replanReminders()
         if let firstError { throw firstError }
+    }
+
+    /// `refresh` once the app is open, where each screen says its own failed read.
+    private func refreshRecorded(
+        _ store: SessionStore, _ habits: HabitStore, _ history: HistoryStore, _ reports: ReportsStore
+    ) {
+        recorded("SleevesUpApp.refresh") { try refresh(store, habits, history, reports) }
     }
 
     /// A failed replan leaves the previous plan scheduled, which is still the best answer it has.
     /// The next background refresh is asked for at the cut the replan stored.
     private func replanReminders() {
-        _ = try? habitReminders?.replan()
+        recorded("HabitReminders.replan") { try habitReminders?.replan() }
         BackgroundRefresh.schedule()
     }
 
@@ -275,7 +290,7 @@ struct SleevesUpApp: App {
         if waitMs > 0 {
             try? await Task.sleep(for: .milliseconds(waitMs))
         }
-        if !Task.isCancelled { try? refresh(store, habits, history, reports) }
+        if !Task.isCancelled { refreshRecorded(store, habits, history, reports) }
     }
 
     /// While the app is open, re-reads every tab when the day changes, so today's list and the
@@ -293,7 +308,7 @@ struct SleevesUpApp: App {
             let next = Clock.dateKey(Date(), in: .current)
             if next != day, !Task.isCancelled {
                 day = next
-                try? refresh(store, habits, history, reports)
+                refreshRecorded(store, habits, history, reports)
             }
         }
     }

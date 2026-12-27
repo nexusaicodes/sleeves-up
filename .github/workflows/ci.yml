@@ -45,9 +45,9 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          both='shared/|gradle/|gradlew(\.bat)?$|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|\.github/(workflows/ci\.yml$|actions/)'
-          # verifyDocMap reads CLAUDE.md and docs/ against the tree.
-          android="^($both|android/|config/|\.editorconfig$|CLAUDE\.md$|docs/[^/]+\.md$)"
+          both='shared/|build-logic/|gradle/|gradlew(\.bat)?$|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|\.github/(workflows/ci\.yml$|actions/)'
+          # verifyDocMap reads CLAUDE.md and docs/ against the tree, iOS's Swift included.
+          android="^($both|android/|config/|\.editorconfig$|CLAUDE\.md$|docs/[^/]+\.(md|txt)$|ios/.*\.swift$)"
           # What ios/project.yml bundles from Android, and what the iOS tests compare with it.
           ios="^($both|ios/|android/schemas/|android/src/main/res/(raw|font)/|android/src/main/res/values(-ar)?/strings\.xml$|android/.*/NudgeCatalog\.kt$)"
           reaches() { ! git cat-file -e "$BASE^{commit}" 2>/dev/null || git diff --name-only "$BASE" HEAD | grep -E "$1" > /dev/null; }
@@ -88,6 +88,7 @@ jobs:
           name: android-reports
           path: |
             android/build/reports
+            build-logic/build/reports
             shared/build/reports
           if-no-files-found: ignore
 

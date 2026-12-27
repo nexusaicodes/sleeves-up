@@ -27,7 +27,7 @@ object NotificationChannels {
     /** The open session's "Still checked in?" reminder; a habit's own reminder is its nudge channel. */
     const val SESSION_REMINDER = "reminder_channel"
 
-    /** Why sync refused a check-in or check-out: another device holds the session (`SyncSessions`). */
+    /** Why sync refused a check-in or check-out: another device holds the session (`RefusalNotices`). */
     const val SYNC = "sync_channel"
 
     /**

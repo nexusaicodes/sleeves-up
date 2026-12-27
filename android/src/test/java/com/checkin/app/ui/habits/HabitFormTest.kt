@@ -23,8 +23,8 @@ class HabitFormTest {
             HabitFormActions(
                 nameProblem = { HabitRules.nameProblem(it, emptyList()) },
                 timeClash = { null },
-                onSave = { name, _, _, onResult ->
-                    saved += name
+                onSave = { draft, onResult ->
+                    saved += draft.name
                     onResult(refusal)
                 },
             ),

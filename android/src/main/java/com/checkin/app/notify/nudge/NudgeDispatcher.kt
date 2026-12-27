@@ -12,10 +12,10 @@ import com.checkin.app.notify.NotificationSpec
 import com.checkin.app.notify.Notifier
 import com.checkin.app.notify.StringResolver
 import com.checkin.app.notify.notificationIdFor
+import com.checkin.app.platform.guarded
 import com.checkin.app.record.NudgeEventKind
 import com.checkin.app.record.NudgeRecord
 import com.checkin.app.time.TimeSource
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.toKotlinLocalDate
@@ -41,7 +41,7 @@ import java.time.format.DateTimeFormatter
  * nudges". The one record read spanning habits, [CheckInRepository.sessionsOn], answers which habits
  * are done today and whether another habit's open session holds the re-rings; it is never displayed.
  *
- * It also implements [PostedNudges], because retiring a posted reminder is cancelling notification
+ * It is the [PostedNudges] too, because retiring a posted reminder is cancelling notification
  * ids this class already owns; a second holder of the [Notifier] and of `Nudge.entries` would be free
  * to disagree with `runOnce` about which ids exist.
  *
@@ -64,7 +64,7 @@ class NudgeDispatcher(
     private val earliestMinute: () -> Int,
     private val alarms: NudgeAlarms,
     private val channels: HabitChannels,
-) : PostedNudges {
+) : NudgeWork {
 
     companion object {
         private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -100,27 +100,24 @@ class NudgeDispatcher(
      * [NudgeEligibility.nextRingAt] puts off one snooze length rather than re-firing at once.
      *
      * Never throws except to cancel: every caller is a background path with nothing above it to
-     * report to, and the arm below has already run.
+     * catch, and the arm below has already run.
      */
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    suspend fun runOnce(): List<Habit> = passLock.withLock {
+    override suspend fun runOnce(): List<Habit> = passLock.withLock {
         val day = readDay() ?: run {
             armFallback()
             return@withLock emptyList()
         }
         val rung = mutableListOf<Habit>()
         try {
-            val zone = day.zone.toKotlinTimeZone()
-            for (state in day.states) {
-                val ring = NudgeEligibility.ringNow(state.facts, zone) ?: continue
-                if (ringAlone(state, ring, day)) rung += state.habit
+            // The arm below runs regardless, so a thrown pass costs this pass's rings and nothing
+            // after it. A single habit's failure is absorbed in ringAlone and costs only its own ring.
+            guarded("NudgeDispatcher.runOnce") {
+                val zone = day.zone.toKotlinTimeZone()
+                for (state in day.states) {
+                    val ring = NudgeEligibility.ringNow(state.facts, zone) ?: continue
+                    if (ringAlone(state, ring, day)) rung += state.habit
+                }
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Absorbed: the arm below runs regardless, so a thrown pass costs this pass's rings and
-            // nothing after it. There is nowhere to report it to and nothing that would read it.
-            // A single habit's failure is absorbed in ringAlone and costs only that habit's ring.
         } finally {
             armFromLedger()
         }
@@ -141,7 +138,7 @@ class NudgeDispatcher(
      * failed read arms the plain fallback, and a cancelled one arms nothing, leaving the alarm already
      * set in place rather than replacing it with one that knows less.
      */
-    suspend fun rearm() = passLock.withLock { armFromLedger() }
+    override suspend fun rearm() = passLock.withLock { armFromLedger() }
 
     /**
      * Records [response] to [habitUuid]'s reminder, then clears the reminder and re-arms from the
@@ -159,7 +156,7 @@ class NudgeDispatcher(
      * rather than clearing a ring whose answer was lost. Throws on a failed read or write; callers go
      * through [GuardedNudges.respond].
      */
-    suspend fun respond(habitId: String, kind: NudgeEventKind, day: String?, step: Int?) = passLock.withLock {
+    override suspend fun respond(habitId: String, kind: NudgeEventKind, day: String?, step: Int?) = passLock.withLock {
         val now = timeSource.nowMillis()
         val todayKey = Instant.ofEpochMilli(now).atZone(timeSource.zone()).toLocalDate().format(dateFormatter)
         val habit = habits.activeHabits().firstOrNull { it.id == habitId } ?: return@withLock
@@ -188,14 +185,8 @@ class NudgeDispatcher(
      * one back, so one habit that keeps failing (a bad format string, a locked ledger) must not starve
      * every habit after it in id order, pass after pass.
      */
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private suspend fun ringAlone(state: HabitState, ring: NudgeDay.Ring, day: Day): Boolean = try {
-        ring(state, ring, day)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        false
-    }
+    private suspend fun ringAlone(state: HabitState, ring: NudgeDay.Ring, day: Day): Boolean =
+        guarded("NudgeDispatcher.ring", fallback = false) { ring(state, ring, day) }
 
     /**
      * Posts [ring] for the habit in [state] — the first ring with a fresh wording in the voice its
@@ -222,7 +213,7 @@ class NudgeDispatcher(
         // A post to a channel that does not exist is discarded — and recorded below as a refusal,
         // ending the habit's ladder for the day. The channels are reconciled off the habits table,
         // but on a process this alarm just started that collector may not have run yet.
-        runCatching { channels.ensure(habit) }
+        guarded("NudgeDispatcher.ensureChannel") { channels.ensure(habit) }
         val name = habit.name
         val midnight = today.plusDays(1).atStartOfDay(day.zone).toInstant().toEpochMilli()
         val posted = notifier.show(
@@ -267,31 +258,23 @@ class NudgeDispatcher(
      * wording is never worth the reminder itself. A session today makes the habit done, so the voice
      * cannot change between a day's rings.
      */
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private suspend fun voiceOf(habit: Habit, today: LocalDate): NudgeVoice.Voice = try {
-        NudgeVoice.voiceFor(
-            repository.lastSessionDayBefore(habit.id, today)?.toKotlinLocalDate(),
-            today.toKotlinLocalDate(),
-        )
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        NudgeVoice.Voice.STEADY
-    }
+    private suspend fun voiceOf(habit: Habit, today: LocalDate): NudgeVoice.Voice =
+        guarded("NudgeDispatcher.voiceOf", fallback = NudgeVoice.Voice.STEADY) {
+            NudgeVoice.voiceFor(
+                repository.lastSessionDayBefore(habit.id, today)?.toKotlinLocalDate(),
+                today.toKotlinLocalDate(),
+            )
+        }
 
     /**
      * When each wording [habitUuid]'s reminders carried was last shown, within
      * [NudgeVoice.HISTORY_MS]. Title and body keys share one map, since no key is both. A failed read
      * is an empty history, which still yields a seeded pick.
      */
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private suspend fun shownWording(habitId: String, nowMillis: Long): Map<String, Long> = try {
-        NudgeRecord.wordingHistory(log().shownSince(habitId, nowMillis - NudgeVoice.HISTORY_MS))
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        emptyMap()
-    }
+    private suspend fun shownWording(habitId: String, nowMillis: Long): Map<String, Long> =
+        guarded("NudgeDispatcher.shownWording", fallback = emptyMap()) {
+            NudgeRecord.wordingHistory(log().shownSince(habitId, nowMillis - NudgeVoice.HISTORY_MS))
+        }
 
     /**
      * Must be called holding [passLock]. Reads afresh, so it sees whatever was just recorded.
@@ -302,7 +285,9 @@ class NudgeDispatcher(
      */
     private suspend fun armFromLedger() {
         val day = readDay()
-        day?.states?.forEach { if (it.facts.hasCheckedInToday) runCatching { retire(it.habit.id) } }
+        day?.states?.filter { it.facts.hasCheckedInToday }?.forEach {
+            guarded("NudgeDispatcher.retire") { retire(it.habit.id) }
+        }
         if (day == null) {
             armFallback()
             return
@@ -310,22 +295,17 @@ class NudgeDispatcher(
         // Null only with no active habit, which has nothing to remind: the habits collector re-arms
         // when one is added or restored.
         val at = NudgeEligibility.nextRingAcross(day.states.map { it.facts }, day.zone.toKotlinTimeZone())
-        if (at != null) runCatching { alarms.arm(at) }
+        if (at != null) guarded("NudgeDispatcher.arm") { alarms.arm(at) }
     }
 
     private fun armFallback() {
-        runCatching { alarms.armFallback(timeSource.nowMillis(), timeSource.zone(), earliestMinute()) }
+        guarded("NudgeDispatcher.armFallback") {
+            alarms.armFallback(timeSource.nowMillis(), timeSource.zone(), earliestMinute())
+        }
     }
 
     /** Every active habit's state, or null when they cannot be read. Cancellation propagates. */
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private suspend fun readDay(): Day? = try {
-        buildDay()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
-    }
+    private suspend fun readDay(): Day? = guarded("NudgeDispatcher.readDay", fallback = null) { buildDay() }
 
     private suspend fun buildDay(): Day {
         val now = timeSource.nowMillis()

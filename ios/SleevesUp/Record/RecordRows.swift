@@ -4,7 +4,7 @@ import Shared
 
 /// One session and its meta, as the record holds them. A row with no `stoppedAt` is the open session;
 /// there is at most one. Its day, length and close are derived by the shared `RecordDays`, never stored.
-struct SessionRow: Equatable, Sendable, FetchableRecord {
+struct StoredSession: Equatable, Sendable, FetchableRecord {
 
     let id: String
     let habitId: String
@@ -81,38 +81,24 @@ struct SessionRow: Equatable, Sendable, FetchableRecord {
     var closedBy: ClosedBy? { RecordDays.shared.closedBy(meta: shared.meta) }
 }
 
-extension SessionRow {
+extension StoredSession {
 
     /// The row as a close by `closedBy` at `stopMs` leaves it, on the device `deviceId`; a handover is
     /// no device's.
-    func closed(by closedBy: ClosedBy, at stopMs: Int64, deviceId: String) -> SessionRow {
-        let (reason, source) = closedBy.end
-        let end = reason == .dayBoundary ? min(stopMs, dayBoundary) : stopMs
+    func closed(by closedBy: ClosedBy, at stopMs: Int64, deviceId: String) -> StoredSession {
+        let close = RecordClose.companion.of(closedBy: closedBy)
+        let end = close.reason == .dayBoundary ? min(stopMs, dayBoundary) : stopMs
         let row = shared
-        return SessionRow(SessionWithMeta(
+        return StoredSession(SessionWithMeta(
             session: Shared.SessionRow(
                 id: id, habitId: habitId, startedAt: startedAt, endedAt: KotlinLong(value: max(end, startedAt)),
                 timeZone: timeZone
             ),
             meta: SessionMetaRow(
                 sessionId: id, startSource: row.meta.startSource, startDeviceId: startDeviceId,
-                endReason: reason, endSource: source, endDeviceId: reason == .handover ? nil : deviceId
+                endReason: close.reason, endSource: close.source, endDeviceId: close.reason == .handover ? nil : deviceId
             )
         ))
-    }
-}
-
-extension ClosedBy {
-    /// How a close is recorded: why it ended, and which control ended it.
-    var end: (reason: EndReason, source: EndSource?) {
-        switch self {
-        case .dayBoundary: (.dayBoundary, nil)
-        case .handover: (.handover, nil)
-        case .widget: (.checkedOut, .widget)
-        case .timerNotification: (.checkedOut, .timerNotification)
-        case .reminderNotification: (.checkedOut, .sessionReminder)
-        default: (.checkedOut, .inApp)
-        }
     }
 }
 
@@ -156,16 +142,16 @@ extension SessionWithMeta {
 /// The reads of `sessions` more than one store makes.
 enum Sessions {
 
-    static func open(_ db: Database) throws -> SessionRow? {
-        try SessionRow.fetchOne(db, sql: SessionRow.select + " WHERE s.ended_at IS NULL LIMIT 1")
+    static func open(_ db: Database) throws -> StoredSession? {
+        try StoredSession.fetchOne(db, sql: StoredSession.select + " WHERE s.ended_at IS NULL LIMIT 1")
     }
 
-    static func byId(_ db: Database, _ id: String) throws -> SessionRow? {
-        try SessionRow.fetchOne(db, sql: SessionRow.select + " WHERE s.id = ?", arguments: [id])
+    static func byId(_ db: Database, _ id: String) throws -> StoredSession? {
+        try StoredSession.fetchOne(db, sql: StoredSession.select + " WHERE s.id = ?", arguments: [id])
     }
 
-    static func all(_ db: Database) throws -> [SessionRow] {
-        try SessionRow.fetchAll(db, sql: SessionRow.select + " ORDER BY s.started_at ASC, s.id ASC")
+    static func all(_ db: Database) throws -> [StoredSession] {
+        try StoredSession.fetchAll(db, sql: StoredSession.select + " ORDER BY s.started_at ASC, s.id ASC")
     }
 
     /// The sessions whose own day falls from `first` to `last`, of `habitId` or of every habit, in
@@ -173,12 +159,12 @@ enum Sessions {
     /// whose derived day is inside.
     static func onDays(
         _ db: Database, habitId: String?, from first: Kotlinx_datetimeLocalDate, through last: Kotlinx_datetimeLocalDate
-    ) throws -> [SessionRow] {
+    ) throws -> [StoredSession] {
         let window = RecordDays.shared.window(from: first, to: last)
         let days = first.description()...max(first.description(), last.description())
-        return try SessionRow.fetchAll(
+        return try StoredSession.fetchAll(
             db,
-            sql: SessionRow.select + """
+            sql: StoredSession.select + """
                  WHERE s.started_at BETWEEN ? AND ? AND (? IS NULL OR s.habit_id = ?)
                 ORDER BY s.started_at ASC, s.id ASC
                 """,
@@ -188,8 +174,8 @@ enum Sessions {
 
     /// The day of `habitId`'s first session, or nil before it has one.
     static func trackingStart(_ db: Database, habitId: String) throws -> String? {
-        try SessionRow.fetchOne(
-            db, sql: SessionRow.select + " WHERE s.habit_id = ? ORDER BY s.started_at ASC, s.id ASC LIMIT 1",
+        try StoredSession.fetchOne(
+            db, sql: StoredSession.select + " WHERE s.habit_id = ? ORDER BY s.started_at ASC, s.id ASC LIMIT 1",
             arguments: [habitId]
         )?.dateKey
     }
@@ -200,9 +186,9 @@ enum Sessions {
         _ db: Database, habitId: String, before today: Kotlinx_datetimeLocalDate
     ) throws -> String? {
         let key = today.description()
-        return try SessionRow.fetchAll(
+        return try StoredSession.fetchAll(
             db,
-            sql: SessionRow.select + " WHERE s.habit_id = ? AND s.started_at <= ? ORDER BY s.started_at DESC LIMIT 16",
+            sql: StoredSession.select + " WHERE s.habit_id = ? AND s.started_at <= ? ORDER BY s.started_at DESC LIMIT 16",
             arguments: [habitId, RecordDays.shared.window(from: today, to: today).last]
         ).map(\.dateKey).filter { $0 < key }.max()
     }
@@ -210,7 +196,7 @@ enum Sessions {
 
 /// One row of `habits`. A class because the shared habit rules take `HabitFacts`, an Objective-C
 /// protocol only a class can adopt; it is immutable, and a write reads a fresh one.
-final class HabitRow: NSObject, HabitFacts, FetchableRecord, @unchecked Sendable {
+final class StoredHabit: NSObject, HabitFacts, FetchableRecord, @unchecked Sendable {
 
     let shared: Shared.HabitRow
 
@@ -241,15 +227,15 @@ final class HabitRow: NSObject, HabitFacts, FetchableRecord, @unchecked Sendable
     var snoozeMinutes: Int { Int(shared.snoozeMinutes) }
     var slot: ReminderSlot { ReminderSlot(habitUuid: id, minute: shared.reminderMinute) }
 
-    override func isEqual(_ object: Any?) -> Bool { (object as? HabitRow)?.shared == shared }
+    override func isEqual(_ object: Any?) -> Bool { (object as? StoredHabit)?.shared == shared }
     override var hash: Int { shared.hash }
 
     /// The habit with the values given, as a write puts it back.
     func with(
         name: String? = nil, archived: Bool? = nil, reminderMinute: Int? = nil, snoozeMinutes: Int? = nil,
         updatedAt: Int64
-    ) -> HabitRow {
-        HabitRow(Shared.HabitRow(
+    ) -> StoredHabit {
+        StoredHabit(Shared.HabitRow(
             id: id, name: name ?? self.name,
             status: archived ?? self.archived ? .archived : .active,
             reminderTime: reminderMinute.map(Self.time) ?? shared.reminderTime,
@@ -287,13 +273,13 @@ final class HabitRow: NSObject, HabitFacts, FetchableRecord, @unchecked Sendable
 /// then id.
 enum Habits {
 
-    static func all(_ db: Database) throws -> [HabitRow] {
-        try HabitRow.fetchAll(db, sql: "SELECT * FROM habits ORDER BY created_at ASC, id ASC")
+    static func all(_ db: Database) throws -> [StoredHabit] {
+        try StoredHabit.fetchAll(db, sql: "SELECT * FROM habits ORDER BY created_at ASC, id ASC")
     }
 
-    static func active(_ db: Database) throws -> [HabitRow] { try all(db).filter { !$0.archived } }
+    static func active(_ db: Database) throws -> [StoredHabit] { try all(db).filter { !$0.archived } }
 
-    static func byId(_ db: Database, _ id: String) throws -> HabitRow? {
-        try HabitRow.fetchOne(db, sql: "SELECT * FROM habits WHERE id = ?", arguments: [id])
+    static func byId(_ db: Database, _ id: String) throws -> StoredHabit? {
+        try StoredHabit.fetchOne(db, sql: "SELECT * FROM habits WHERE id = ?", arguments: [id])
     }
 }

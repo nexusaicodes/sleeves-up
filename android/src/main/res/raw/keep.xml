@@ -3,7 +3,7 @@
   Spark ships Nunito Sans as SparkTheme's default family. The app never draws in it, so the res/font
   copy is discarded here, which holds even if the shrinker comes to see Spark's default-family code
   as reachable. A discard acts only where resources are shrunk, so debug still carries the font. The
-  assets copy (Compose Resources) is stripped in app/build.gradle.kts. With both gone, every
+  assets copy (Compose Resources) is stripped by StripSparkFontAssets in build-logic/. With both gone, every
   SparkTheme must be given the app's own family; one left on the default fails to find its font in
   release alone.
 -->

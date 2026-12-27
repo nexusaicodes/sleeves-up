@@ -14,9 +14,10 @@ import com.checkin.app.notify.NotificationFactory
 import com.checkin.app.notify.NotificationIds
 import com.checkin.app.notify.NotificationSpec
 import com.checkin.app.notify.Notifier
+import com.checkin.app.platform.Diagnostics
+import com.checkin.app.platform.guarded
 import com.checkin.app.session.SessionClock
 import com.checkin.app.time.TimeSource
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,13 +54,13 @@ class CheckInService : Service() {
      * the scope for good and every later command becomes a silent no-op — including the reconcile
      * that would tear down an orphaned notification.
      *
-     * The handler's body is deliberately empty: it exists to **absorb**, not to report. Nothing in
-     * the app reads a failure record, and without any handler at all an uncaught throw reaches the
-     * thread's default handler and crashes the process this scope exists to keep alive. Do not add a
-     * write here to give it something to do.
+     * The handler exists to **absorb**, and only leaves a trace: without any handler at all an
+     * uncaught throw reaches the thread's default handler and crashes the process this scope exists
+     * to keep alive.
      */
     private val serviceScope = CoroutineScope(
-        Dispatchers.Main + SupervisorJob() + CoroutineExceptionHandler { _, _ -> },
+        Dispatchers.Main + SupervisorJob() +
+            CoroutineExceptionHandler { _, e -> Diagnostics.record("CheckInService", e) },
     )
 
     private val container by lazy { (application as CheckInApplication).container }
@@ -148,7 +149,7 @@ class CheckInService : Service() {
         // The session's alarms are deliberately not armed here. This start can be refused — a
         // restricted App Standby bucket, an OEM that declines a specialUse foreground service — and
         // a refusal must not cost the session its day-boundary close. Arming belongs to whoever
-        // wrote the row, which cannot be refused; see CheckInViewModel.executeCheckIn.
+        // wrote the row, which cannot be refused; see SessionActions.open.
         return START_STICKY
     }
 
@@ -210,19 +211,17 @@ class CheckInService : Service() {
     }
 
     /** Reads the active row and either tears down or adopts and posts it, replacing any read in flight. */
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private fun reconcile(tearDownIfUnreadable: Boolean = false) {
         reconcileJob?.cancel()
         reconcileJob = serviceScope.launch {
-            val active = try {
-                repository.getActiveSession()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Otherwise rethrown to serviceScope's handler: the next command reconciles.
-                if (tearDownIfUnreadable) tearDown() else throw e
-                return@launch
-            }
+            val active = guarded(
+                "CheckInService.reconcile",
+                // Otherwise the notification stands as it is, and the next command reconciles.
+                onFailure = {
+                    if (tearDownIfUnreadable) tearDown()
+                    return@launch
+                },
+            ) { repository.getActiveSession() }
             when (val result = ServiceReconciler.reconcile(active)) {
                 ServiceReconciler.Result.Stop -> tearDown()
                 is ServiceReconciler.Result.Adopt -> {
@@ -282,15 +281,12 @@ class CheckInService : Service() {
      * restriction. An escaping throw would kill the process, take the notification off the shade
      * with it, and leave the row open with nothing timing it.
      */
-    @Suppress("TooGenericExceptionCaught")
     private fun enterForeground() {
-        try {
+        // Cleared on a failure, not left standing: this instance is alive but has no notification,
+        // and saying otherwise keeps the watchdog from putting one back.
+        isRunning = guarded("CheckInService.enterForeground", fallback = false) {
             startForeground(NotificationIds.TIMER, buildTimerNotification())
-            isRunning = true
-        } catch (_: Exception) {
-            // Cleared, not left standing: this instance is alive but has no notification, and
-            // saying otherwise keeps the watchdog from putting one back.
-            isRunning = false
+            true
         }
     }
 

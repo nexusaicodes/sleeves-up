@@ -14,7 +14,7 @@ import com.checkin.app.data.local.ClosedBy
  * - **Check-out** from the device that checked in closes at once, online or not. Any other device
  *   pushes its close first and then writes it at that instant, by uuid
  *   (`SessionLifecycle.closeAt`), or is refused while the server is out of reach; a push
- *   whose answer never came is checked with one pull before refusing.
+ *   whose answer never came is sent once more before refusing.
  * - **The day boundary** is not a check-out and asks nothing.
  */
 interface SessionSync {

@@ -4,9 +4,10 @@ import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.data.local.ClosedBy
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.CheckInResult
+import com.checkin.app.notify.nudge.NudgeRearm
 import com.checkin.app.notify.nudge.PostedNudges
+import com.checkin.app.platform.guarded
 import com.checkin.app.service.ServiceController
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -36,11 +37,9 @@ class SessionActions(
     private val serviceController: ServiceController,
     private val lifecycle: SessionLifecycle,
     private val postedNudges: PostedNudges,
-    /** Re-arms the habit-reminder alarm in the background; never throws. */
-    private val rearmHabitReminders: () -> Unit,
+    private val habitReminders: NudgeRearm,
     private val scope: CoroutineScope,
-    /** Called with the row a person closed, for the celebration. */
-    private val onCheckedOut: suspend (CheckInSession) -> Unit,
+    private val checkOuts: CheckOutListener,
     /** Asked before each write; until sync's setup finishes it answers yes at once. */
     private val sync: SessionSync,
 ) {
@@ -50,12 +49,12 @@ class SessionActions(
 
     /** As [checkIn], resolving the habit on the application scope too. */
     fun checkIn(resolveHabit: suspend () -> String) {
-        launchGuarded { open(resolveHabit()) }
+        launchGuarded("SessionActions.checkIn") { open(resolveHabit()) }
     }
 
     /** Closes the open session in the background, recording [closedBy]; see [close]. */
     fun checkOut(closedBy: ClosedBy) {
-        launchGuarded { close(closedBy) }
+        launchGuarded("SessionActions.checkOut") { close(closedBy) }
     }
 
     /**
@@ -73,7 +72,7 @@ class SessionActions(
         // A habit reminder asking for a check-in is stale however the check-in was made; the re-arm
         // ends its ladder and holds every other habit's re-rings.
         postedNudges.retire(habitId)
-        rearmHabitReminders()
+        habitReminders.launchRearm()
         return result
     }
 
@@ -99,21 +98,12 @@ class SessionActions(
         serviceController.stop()
         // Releases the hold this session put on other habits' re-rings. Before the celebration, which
         // can throw, so a failed celebration cannot leave the hold in place.
-        rearmHabitReminders()
-        onCheckedOut(closed)
+        habitReminders.launchRearm()
+        checkOuts.onCheckedOut(closed)
         return closed
     }
 
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private fun launchGuarded(block: suspend () -> Unit) {
-        scope.launch {
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // See the class KDoc.
-            }
-        }
+    private fun launchGuarded(place: String, block: suspend () -> Unit) {
+        scope.launch { guarded(place) { block() } }
     }
 }

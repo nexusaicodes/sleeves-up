@@ -4,6 +4,7 @@ import android.app.Activity
 import com.checkin.app.sync.PurchaseSettler
 import com.checkin.app.sync.SyncPurchases
 import com.checkin.app.sync.SyncTrouble
+import com.checkin.app.sync.isOn
 import com.checkin.app.testing.FakeSyncServer
 import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.MainDispatcherRule
@@ -54,7 +55,7 @@ class SyncViewModelTest {
         device.store,
         device.runner,
         purchases,
-        PurchaseSettler(device.api, device.store, purchases, scope),
+        PurchaseSettler(device.account, device.store, purchases, scope),
         habitOwedName = { false },
     )
 
@@ -126,7 +127,7 @@ class SyncViewModelTest {
         runCurrent()
 
         assertEquals(SetupStep.EMAIL, vm.uiState.value.progress.step)
-        assertNull(phone.store.token())
+        assertNull(phone.store.token)
         assertNull(vm.uiState.value.note)
     }
 

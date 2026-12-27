@@ -63,6 +63,11 @@ object OutboxSplit {
         return out
     }
 
+    /** All of [changes], each change set within an entry's limit. */
+    @Throws(IllegalArgumentException::class)
+    fun split(changes: ChangeSet): List<ChangeSet> =
+        split(changes.habits, changes.sessionsWithMeta, groupNudges(changes.nudges, changes.nudgeEvents))
+
     /** Groups [events] under their [nudges], keeping the nudges' order; events of absent nudges go last, alone. */
     fun groupNudges(nudges: List<NudgeRow>, events: List<NudgeEventRow>): List<NudgeGroup> {
         val byKey = events.groupBy { it.nudgeKey }

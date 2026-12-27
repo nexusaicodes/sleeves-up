@@ -49,23 +49,60 @@ grade: a day counts because you turned up for it, not because its hours cleared 
 - A device or emulator on **Android 12+** (min SDK 31, compile SDK 37, target SDK 36)
 - **Notifications** permission, asked after the first-run tour; **Camera**, asked at the first check-in
 
-## Build & run
+## First build
 
-The Gradle wrapper is pinned to **Gradle 9.8.2**. In Android Studio, open the project and Run. For
-CLI builds, point Gradle at Android Studio's bundled JDK:
+1. Install Android Studio. The Gradle wrapper fetches its own Gradle (**9.8.2**), and finds the JDK
+   Android Studio ships.
+2. Name the sync server. Packaging an app fails without an https `SYNC_BASE_URL`, so put one in
+   `~/.gradle/gradle.properties`, outside the repo:
+
+   ```properties
+   SYNC_BASE_URL=https://sync.invalid
+   ```
+
+   A placeholder like this one builds the whole free app; only sync's setup needs a real server.
+3. Open the project in Android Studio and Run, or install from the command line:
+
+   ```bash
+   export JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+   ./gradlew :app:installDebug -Dorg.gradle.java.installations.paths="$JBR"
+   ```
+4. Turn on the pre-commit hook, once per clone: `git config core.hooksPath githooks`.
+
+No signing key is needed: without `keystore.properties` a release APK takes the debug key, and only
+the Play bundle (`:app:bundleRelease`) refuses. The iPhone app's first build is in
+[`ios/README.md`](ios/README.md).
+
+## Everyday commands
 
 ```bash
 export JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew :app:testDebugUnitTest -Dorg.gradle.java.installations.paths="$JBR"  # JVM unit tests
 ./gradlew :app:assembleDebug     -Dorg.gradle.java.installations.paths="$JBR"  # debug APK
 ./gradlew :app:installDebug      -Dorg.gradle.java.installations.paths="$JBR"  # install on a device
-./gradlew :app:testDebugUnitTest --tests "com.checkin.app.data.ConsistencyStatsTest"  # one test class
 ./gradlew :shared:jvmTest        -Dorg.gradle.java.installations.paths="$JBR"  # shared module's tests
+./gradlew :shared:jvmTest        -Dorg.gradle.java.installations.paths="$JBR" --tests "com.checkin.app.data.ConsistencyStatsTest"  # one test class
 ```
+
+A test in `android/` takes the same `--tests` on `:app:testDebugUnitTest`.
 
 The Android app is in `android/` (Gradle project `:app`). `shared/` is a Kotlin Multiplatform
 module holding the pure Kotlin both apps use, and `ios/` is the SwiftUI iPhone app; see
 [`ios/README.md`](ios/README.md).
+
+## Names
+
+One product, several names. The code's predates the product's, and the shipped ones are permanent.
+
+| Name | What it names |
+| --- | --- |
+| **Sleeves Up** | The product: both stores, the app's own text, this repository |
+| CheckIn, `com.checkin.app` | The code: types, files and the Kotlin package |
+| `CheckInApp` | The Gradle build |
+| `com.nexusai.checkin.app` | The Android app's id on Play and on a device |
+| `com.nexusai.sleevesup` | The iPhone app's bundle id |
+| `:app`, `:shared` | The Gradle projects in `android/` and `shared/` |
+| `sleeves-up-platform` | The sync server, a separate repository |
 
 ## Checks
 
@@ -73,24 +110,20 @@ module holding the pure Kotlin both apps use, and `ios/` is the SwiftUI iPhone a
 ./gradlew check                       # all of these and the unit tests, as CI runs them
 ./gradlew staticAnalysis              # ktlint + detekt (no baseline: fix or suppress at the site)
 ./gradlew ktlintFormat                # auto-fix formatting
-./gradlew :app:verifyDocMap           # CLAUDE.md and the source tree agree
+./gradlew :app:verifyDocMap           # CLAUDE.md and docs/ name only what the sources hold
 ./gradlew :app:verifyLicenseCoverage  # in-app licence list matches the release classpath
 ./gradlew :app:verifyMergedManifest   # merged release manifest matches android/merged-manifest-allowlist.txt
 ./gradlew :app:verifyPackagedFonts    # release APK carries only the app's own res/font typefaces
+./gradlew :app:verifyComposableLength # no composable runs past 120 lines, bar the listed exceptions
 ./gradlew :app:lintDebug              # Android lint
 ```
 
 CI runs `check` for Android and the iOS app's tests on every PR that is not a draft, each only when a change reaches it. A second workflow submits the
 release dependency graph, so Dependabot can raise alerts for Gradle libraries. To report a security problem, see
-[SECURITY.md](SECURITY.md). To run `staticAnalysis` before each
-commit (once per clone):
+[SECURITY.md](SECURITY.md).
 
-```bash
-git config core.hooksPath githooks
-```
-
-The hook only runs when Kotlin is staged, and always refuses to commit a keystore,
-`keystore.properties` or `local.properties`.
+The pre-commit hook (step 4 of the first build) runs `staticAnalysis` when Kotlin is staged, and always
+refuses to commit a keystore, `keystore.properties` or `local.properties`.
 
 ## Tech
 

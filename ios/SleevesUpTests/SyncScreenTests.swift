@@ -112,7 +112,7 @@ final class SyncScreenTests: XCTestCase {
         await toCode()
         server.intercept = { _ in
             try? await Task.sleep(for: .seconds(30))
-            return .noAnswer(.timeout)
+            return SyncReply.Unanswered(why: .timeout)
         }
         let signingIn = Task { await model.submitCode(FakeSyncServer.code) }
         await settle { self.model.working == .signIn }
@@ -155,6 +155,29 @@ final class SyncScreenTests: XCTestCase {
         server.comeBack()
         await model.syncNow()
         XCTAssertNil(model.status?.problem)
+    }
+
+    func testARecordOfItsOwnIsPreviewedBeforeItMerges() async throws {
+        assertSaved(try device.habits.rename(try device.habits.id(nil), to: "Gym"))
+        XCTAssertEqual(try device.sessions.checkIn(), .opened)
+        _ = try device.sessions.checkOut()
+        await device.turnOn()
+        let tablet = try SyncDevice(server, clock: clock)
+        assertSaved(try tablet.habits.rename(try tablet.habits.id(nil), to: "Reading"))
+        XCTAssertEqual(try tablet.sessions.checkIn(), .opened)
+        _ = try tablet.sessions.checkOut()
+
+        await tablet.model.onAppear()
+        await tablet.model.submitEmail("a@example.com")
+        await tablet.model.submitCode(FakeSyncServer.code)
+        XCTAssertEqual(tablet.model.step, .mergePreview)
+        XCTAssertEqual(tablet.model.preview, JoinPreview(newSessions: 1, newHabits: 1))
+        XCTAssertEqual(try tablet.all().count, 1, "nothing is applied before Merge")
+
+        await tablet.model.confirmMerge()
+        XCTAssertEqual(tablet.model.step, .done)
+        XCTAssertEqual(Set(tablet.habits.active.map(\.name)), ["Gym", "Reading"])
+        XCTAssertEqual(try tablet.all().count, 2)
     }
 
     /// Refunded: the finished page offers the purchase again, and paying picks sync back up.

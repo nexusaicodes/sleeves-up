@@ -6,11 +6,18 @@ import com.checkin.app.data.repository.RecordWriter
 import com.checkin.app.platform.SettingsStore
 import com.checkin.app.record.Uuid7
 import com.checkin.app.sync.ApiResult
+import com.checkin.app.sync.AppliedChanges
 import com.checkin.app.sync.DeviceStore
+import com.checkin.app.sync.GzipCompressor
 import com.checkin.app.sync.LocalRecord
+import com.checkin.app.sync.RoundOutcome
 import com.checkin.app.sync.SyncAccount
 import com.checkin.app.sync.SyncApi
+import com.checkin.app.sync.SyncEffects
+import com.checkin.app.sync.SyncPlatform
 import com.checkin.app.sync.SyncRunner
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import java.time.LocalDate
 
 /** Seals nothing: the token as its own bytes, for a store under test. */
@@ -25,7 +32,13 @@ object PlainSecretBox : DeviceStore.SecretBox {
  * real [SyncApi], [LocalRecord], [SyncRunner] and [SyncAccount] over them. Its seed habit carries a
  * UUIDv7, as every id the record codec accepts must.
  */
-class SyncDevice(val server: FakeSyncServer, val time: FakeTimeSource, seedName: String? = null) {
+class SyncDevice(
+    val server: FakeSyncServer,
+    val time: FakeTimeSource,
+    seedName: String? = null,
+    /** Where a round runs: at once and in place, unless a test passes its own. */
+    scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
+) {
     private val ids = Uuid7.Minter(time::nowMillis)
     val newId: () -> String = ids::next
 
@@ -39,13 +52,28 @@ class SyncDevice(val server: FakeSyncServer, val time: FakeTimeSource, seedName:
     val posted = FakePostedNudges()
 
     /** What each merge set moving, in order. */
-    val applied = mutableListOf<LocalRecord.Applied>()
+    val applied = mutableListOf<AppliedChanges>()
 
-    val api = SyncApi(server.transport(), FakeSyncServer.ROOT, store)
+    val effects = object : SyncEffects {
+        override suspend fun onApplied(changes: AppliedChanges) {
+            applied += changes
+        }
+
+        override suspend fun onHabitMoved(oldId: String, newId: String) {
+            if (settings.selectedHabitId() == oldId) settings.setSelectedHabitId(newId)
+            posted.retire(oldId)
+        }
+
+        override fun onRound(outcome: RoundOutcome) = Unit
+
+        override fun onFailure(place: String, failure: Throwable) = throw AssertionError("$place failed", failure)
+    }
+
+    val api = SyncApi(server.transport(), FakeSyncServer.ROOT, store, SyncPlatform.ANDROID, effects::onFailure)
     val local =
         LocalRecord(DirectTransactions, habits, sessions, nudges, outbox, { store.deviceId }, time::nowMillis, newId)
-    val runner = SyncRunner(api, store, local, newId, time::nowMillis) { applied += it }
-    val account = SyncAccount(api, store, local, runner, settings, posted, "Test phone") { applied += it }
+    val runner = SyncRunner(api, store, local, GzipCompressor, effects, scope, newId, time::nowMillis)
+    val account = SyncAccount(api, store, local, runner, effects, scope, "Test phone")
 
     private val writer = RecordWriter(DirectTransactions, outbox, newId)
     val checkIns = CheckInRepository(sessions, writer, { store.deviceId }, newId, time)

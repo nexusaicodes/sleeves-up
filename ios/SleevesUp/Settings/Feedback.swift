@@ -12,7 +12,9 @@ enum Feedback {
         let body: String
     }
 
-    static func draft(version: String, build: String, model: String, system: String) -> Draft {
+    /// `problems` are the failures this device recorded lately, a line each; with none, the footer says
+    /// nothing of them.
+    static func draft(version: String, build: String, model: String, system: String, problems: [String]) -> Draft {
         Draft(
             subject: "Sleeves Up feedback (\(version))",
             // Leading blank lines put the cursor above the footer.
@@ -21,6 +23,7 @@ enum Feedback {
                 + "App: Sleeves Up \(version) (\(build))\n"
                 + "Device: \(model)\n"
                 + "iOS: \(system)\n"
+                + (problems.isEmpty ? "" : "Recent problems:\n" + problems.map { $0 + "\n" }.joined())
         )
     }
 
@@ -28,7 +31,7 @@ enum Feedback {
     @MainActor static func thisDeviceLink() -> URL? {
         link(draft(
             version: AppBuild.version, build: AppBuild.build,
-            model: AppBuild.model, system: UIDevice.current.systemVersion
+            model: AppBuild.model, system: UIDevice.current.systemVersion, problems: FailureStore.shared.recent()
         ))
     }
 

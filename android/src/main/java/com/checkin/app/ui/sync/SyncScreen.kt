@@ -71,7 +71,7 @@ import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
 import com.checkin.app.ui.about.ExternalLinks
 import com.checkin.app.ui.about.Feedback
-import com.checkin.app.ui.about.rememberFeedbackDraft
+import com.checkin.app.ui.about.feedbackDraft
 import com.checkin.app.ui.components.EMPHASIS
 import com.checkin.app.ui.components.FullScreenAction
 import com.checkin.app.ui.components.FullScreenMessage
@@ -617,12 +617,11 @@ internal fun Problem(problem: Problem, centred: Boolean = false) {
                 text = stringResource(R.string.sync_update),
             )
             Problem.PURCHASE_FAILED -> {
-                val draft = rememberFeedbackDraft()
                 val label = stringResource(R.string.about_feedback)
                 var noEmailApp by rememberSaveable { mutableStateOf(false) }
                 Button.Secondary(
                     onClick = {
-                        if (!ExternalLinks.sendFeedback(context, draft)) {
+                        if (!ExternalLinks.sendFeedback(context, feedbackDraft())) {
                             ExternalLinks.copyToClipboard(context, label = label, text = Feedback.ADDRESS)
                             noEmailApp = true
                         }
