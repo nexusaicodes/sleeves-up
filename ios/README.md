@@ -87,7 +87,7 @@ the email address and the purchase; the widget's collects nothing.
   `schedule()` reads the cut from the plan, so none puts back a later request), closing a
   forgotten session and replanning (the identifier is in `SleevesUpInfo.plist`, merged into the
   generated Info.plist). An answer to a reminder runs the same steps (`refresh(responding:)`).
-  iOS Settings' link to the app's notification settings opens the Habits screen.
+  iOS Settings' link to the app's notification settings opens the switcher's sheet.
 - **`Common/`**: compiled into the app and the widget extension: `RecordLocation`, `Diagnostics` (`recorded(…)` in
   place of `try?` wherever a failure would otherwise leave no trace) and `WidgetFailures`,
   `SessionActivityAttributes`, `WidgetFace`, `OpenDoorIntent`, `Palette` (mudda's colours, Android's `Color.kt`
@@ -215,10 +215,10 @@ the email address and the purchase; the widget's collects nothing.
 - **`Habits/`**: `habitSwitcher`, the centred title of Check-In, History and Reports (the habit's name and a down
   chevron), whose sheet lists the active
   habits by name in one outlined card with the shown one ticked (a tap shows it and stays on the tab),
-  under Habits and a gear that opens the Habits screen, and a last New habit row adding
-  one, which is then shown (`HabitEditorFor`, the editor both open); the Habits screen, management only (a row opens its editor, New habit adds one,
-  and an Archived row, while any habit is archived, opens `ArchivedHabitsView`, each with Restore,
-  which returns once the last is restored); with every habit archived the app stays open on the last
+  over a last New habit row adding one, which is then shown, each habit's three dots opening its editor
+  (`HabitEditorFor`), and, while any habit is archived, Archived habits under the card opening
+  `ArchivedHabitsSheet`, each with a restore button, which closes the sheet and says what came of it
+  (`habitSheets` opens them all, over a tab or Settings, one after the other); with every habit archived the app stays open on the last
   one's record, Check-In offering New habit and Restore habit in place of its action; the editor with each habit's reminder
   (`ReminderFields`: on or off, iOS only, the time, any minute of the day, and the snooze length, 10 to
   45 minutes) and one bottom row pinned under the form, as Android's: for an existing habit

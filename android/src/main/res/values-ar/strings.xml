@@ -258,31 +258,25 @@
     </plurals>
 
     <!-- Habits. Nothing here compares, ranks or totals two habits. -->
-    <string name="nav_habits">العادات</string>
     <string name="habits_section">العادات</string>
     <string name="habits_manage">إدارة العادات</string>
-    <string name="habits_archived_section">المؤرشفة</string>
+    <string name="habits_archived">العادات المؤرشفة</string>
+    <string name="habits_archived_link">العادات المؤرشفة (%1$d)</string>
     <string name="habits_archived_note">تحتفظ العادات المؤرشفة بسجلّاتها ولا ترسل أي تذكيرات.</string>
-    <plurals name="habits_archived_count">
-        <item quantity="zero">%d عادة</item>
-        <item quantity="one">عادة واحدة</item>
-        <item quantity="two">عادتان</item>
-        <item quantity="few">%d عادات</item>
-        <item quantity="many">%d عادة</item>
-        <item quantity="other">%d عادة</item>
-    </plurals>
     <string name="habit_new">عادة جديدة</string>
     <string name="habit_editor_new_title">عادة جديدة</string>
     <string name="habit_editor_edit_title">تعديل العادة</string>
-    <string name="habit_edit">تعديل العادة</string>
     <string name="habit_select">عرض هذه العادة</string>
     <string name="habit_selected">معروضة</string>
+    <string name="habit_edit_cd">تعديل %1$s</string>
+    <string name="habit_restore_cd">استعادة %1$s</string>
     <string name="habit_archive">أرشفة</string>
-    <string name="habit_restore">استعادة</string>
     <string name="habit_unnamed">عادة بلا اسم</string>
     <string name="habit_archived">أُرشفت %1$s</string>
     <string name="habit_archived_unnamed">أُرشفت العادة</string>
     <string name="habit_archive_running">سجّل انصرافك من %1$s قبل أرشفتها</string>
+    <string name="habit_restored">استُعيدت %1$s</string>
+    <string name="habit_restored_unnamed">استُعيدت العادة</string>
     <string name="habit_restore_duplicate">توجد عادة أخرى باسم %1$s</string>
     <string name="habit_restored_time_moved">استُعيدت %1$s، وتذكيرها الآن قرابة %2$s</string>
     <string name="habit_restored_time_moved_unnamed">استُعيدت العادة، وتذكيرها الآن قرابة %1$s</string>

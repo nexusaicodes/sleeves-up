@@ -51,7 +51,7 @@ import com.checkin.app.ui.update.UpdateCheckTurn
  * Top-level chrome: a start-aligned title bar and the bottom nav around the nav host. The title names the
  * active section, so a screen never has to draw its own heading; screens receive the combined inset
  * through the Scaffold's padding. A habit's tab is titled by the [HabitSwitcher], which opens
- * the [HabitSwitcherSheet]; the habit screens' messages ([HabitEventSnackbars]) post to its snackbar
+ * the [HabitSwitcherSheet]; the habit sheets' messages ([HabitEventSnackbars]) post to its snackbar
  * host, [TopSnackbarHost], laid over the content under the top bar, so one outlives the screen whose
  * write sent it. With [offerUpdates] it composes [AppUpdateOffer], which posts there too; otherwise, and
  * while its presence gate is up, it forfeits the [updateTurn].
@@ -62,7 +62,7 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
     // the chrome — the camera preview and the gate's own controls must not sit under the bottom nav.
     val checkInViewModel: CheckInViewModel = viewModel(factory = CheckInViewModel.Factory)
     val checkInState by checkInViewModel.uiState.collectAsStateWithLifecycle()
-    // Activity-scoped: the switcher, its sheet, every habit screen and AppRoot's first-run steps share
+    // Activity-scoped: the switcher, every habit sheet and AppRoot's first-run steps share
     // this one instance.
     val habitsViewModel: HabitsViewModel = viewModel(factory = HabitsViewModel.Factory)
     val habitsState by habitsViewModel.uiState.collectAsStateWithLifecycle()
@@ -126,9 +126,10 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
                 navController = navController,
                 innerPadding = innerPadding,
                 checkInViewModel = checkInViewModel,
-                habitsViewModel = habitsViewModel,
                 runningHabitName = runningName,
                 onNewHabit = { sheets.adding = true },
+                onRestoreHabit = { sheets.archived = true },
+                onManageHabits = { sheets.switching = true },
             )
             HabitEventSnackbars(habitsViewModel, snackbarHostState)
             HabitSheets(
@@ -136,7 +137,6 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
                 habits = habitsState,
                 viewModel = habitsViewModel,
                 onTab = currentScreen is Screen.Tab,
-                onManage = { navController.navigate(Screen.Habits.route) { launchSingleTop = true } },
             )
             if (offerUpdates) {
                 AppUpdateOffer(turn = updateTurn, sessionOpen = habitsState.running != null)

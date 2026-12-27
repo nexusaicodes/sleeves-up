@@ -22,6 +22,8 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var notice: String?
+    /// The habit sheet to open over Settings.
+    @State private var door: HabitDoor?
     @State private var languageChoosable = Self.deviceOffersLanguageChoice
     @State private var notificationsOff = false
 
@@ -50,7 +52,13 @@ struct SettingsView: View {
                     if habits.isLocked {
                         lockedHabitsRow
                     } else {
-                        NavigationLink { HabitsView(habits: habits) } label: { SettingsLabel("Manage habits", icon: "checklist") }
+                        // Opens a sheet in place, so no chevron promises a screen.
+                        Button { door = .switcher } label: {
+                            SettingsLabel("Manage habits", icon: "checklist")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("manageHabits")
                     }
                     ExternalRow("Manage notifications", icon: "bell", value: notificationsOff ? "Off" : nil) {
                         Task { await openNotificationSettings() }
@@ -85,6 +93,7 @@ struct SettingsView: View {
             .screenBackground()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .habitSheets(habits, open: $door)
         }
         .task { await refreshNotificationStatus() }
         .onChange(of: scenePhase) { _, phase in

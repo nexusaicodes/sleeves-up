@@ -25,7 +25,7 @@ struct CheckInView: View {
     /// Whether the passed gate is still going; a write sync made wait may finish after it has gone.
     @State private var gateClosing = false
     @State private var failure: String?
-    /// A habit screen to open, which the switcher does.
+    /// A habit sheet to open, which the switcher does.
     @State private var door: HabitDoor?
     @State private var sessionsExpanded = false
     /// The opened list's rows at their natural height, which the list takes up to its cap.
@@ -81,7 +81,7 @@ struct CheckInView: View {
             case .checkIn(let habitId):
                 checkInFromReminder(habitId)
             case .reminderSettings:
-                door = .habits
+                door = .switcher
             case nil:
                 break
             }

@@ -457,70 +457,6 @@
         }
       }
     },
-    "%lld habits" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld habit"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld habits"
-                }
-              }
-            }
-          }
-        },
-        "ar" : {
-          "variations" : {
-            "plural" : {
-              "zero" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld عادة"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "عادة واحدة"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "عادتان"
-                }
-              },
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld عادات"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld عادة"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld عادة"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld minutes" : {
       "comment" : "A snooze length, a setting's choice read as a count (Android plurals/snooze_minutes): 10 takes Arabic few; 15, 20, 30 and 45 take many.",
       "localizations" : {
@@ -896,16 +832,6 @@
         }
       }
     },
-    "Archived" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "المؤرشفة"
-          }
-        }
-      }
-    },
     "Archived habits keep their records and send no reminders." : {
       "localizations" : {
         "ar" : {
@@ -1249,16 +1175,6 @@
       }
     },
     "Edit Habit" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعديل العادة"
-          }
-        }
-      }
-    },
-    "Edit habit" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -2099,16 +2015,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "التقارير"
-          }
-        }
-      }
-    },
-    "Restore" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "استعادة"
           }
         }
       }
@@ -3877,6 +3783,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "سيُحذف حساب المزامنة في %@."
+          }
+        }
+      }
+    },
+    "Archived habits" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العادات المؤرشفة"
+          }
+        }
+      }
+    },
+    "Archived habits (%lld)" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العادات المؤرشفة (%lld)"
+          }
+        }
+      }
+    },
+    "Restored %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استُعيدت %1$@"
+          }
+        }
+      }
+    },
+    "Restored habit" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استُعيدت العادة"
+          }
+        }
+      }
+    },
+    "Edit %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعديل %1$@"
+          }
+        }
+      }
+    },
+    "Restore %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استعادة %1$@"
           }
         }
       }

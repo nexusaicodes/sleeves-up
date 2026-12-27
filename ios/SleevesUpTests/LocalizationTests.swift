@@ -46,9 +46,8 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(String(localized: "\(one) sessions", bundle: bundle, locale: arabicLatin), "جلسة واحدة")
         XCTAssertEqual(String(localized: "\(many) sessions", bundle: bundle, locale: arabicLatin), "12 جلسة")
         let two = 2, few = 3
-        XCTAssertEqual(String(localized: "\(one) habits", bundle: bundle, locale: arabicLatin), "عادة واحدة")
-        XCTAssertEqual(String(localized: "\(two) habits", bundle: bundle, locale: arabicLatin), "عادتان")
-        XCTAssertEqual(String(localized: "\(few) habits", bundle: bundle, locale: arabicLatin), "3 عادات")
+        XCTAssertEqual(String(localized: "\(two) sessions", bundle: bundle, locale: arabicLatin), "جلستان")
+        XCTAssertEqual(String(localized: "\(few) sessions", bundle: bundle, locale: arabicLatin), "3 جلسات")
     }
 
     /// Read from the repository through this file's path, so it runs on a simulator only.

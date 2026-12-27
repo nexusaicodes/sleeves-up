@@ -32,6 +32,8 @@ enum Size {
     static let minTouchTarget: CGFloat = 48
     /// Every inline icon, an icon button's glyph included.
     static let icon: CGFloat = 24
+    /// A row icon button's circle, Spark's small icon button on Android.
+    static let iconCircle: CGFloat = 32
     /// A hero icon: the welcome tour's, an empty state's.
     static let heroIcon: CGFloat = 56
     /// The welcome tour's glimpse dot: the week's cells met in the middle, half a cell across.

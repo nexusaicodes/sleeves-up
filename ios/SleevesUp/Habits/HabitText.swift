@@ -16,9 +16,6 @@ enum HabitText {
         }
     }
 
-    /// How many habits a row holds, as the Archived row's caption.
-    static func habitCount(_ count: Int) -> String { String(app: "\(count) habits") }
-
     static func archived(_ habit: StoredHabit) -> String {
         guard let name = habit.name else { return String(app: "Archived habit") }
         return String(app: "Archived \(name)")
@@ -29,6 +26,11 @@ enum HabitText {
         case .running: return String(app: "Check out of \(name(habit)) before archiving it")
         default: return nil
         }
+    }
+
+    static func restored(_ habit: StoredHabit) -> String {
+        guard let name = habit.name else { return String(app: "Restored habit") }
+        return String(app: "Restored \(name)")
     }
 
     static func restoreRefused(_ habit: StoredHabit) -> String { String(app: "Another habit is already called \(name(habit))") }

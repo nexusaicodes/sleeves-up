@@ -5,7 +5,7 @@ a handful of missed days so the split is not a flat 100%, sessions starting acro
 the morning, afternoon and evening so the start-time split has all three slices,
 days of one, two and three blocks so the sessions-per-day split has all three, and
 an open session today so the gauge is running. Two more habits get a lighter record of
-their own, so the Habits screen and the switcher have rows; nothing on screen compares them.
+their own, so the switcher has rows; nothing on screen compares them.
 
 Day *lengths* are still varied, but nothing renders them any more — the calendar is
 one mark per day shown up, whether it held 45 minutes or nine hours. They vary here
@@ -13,7 +13,7 @@ only so the hours charts are not a flat line.
 
 Usage: uv run --project release-assets seed-demo <path-to-record> [en-GB|ar] [YYYY-MM-DD [HH:MM|none]]  (the `record.sqlite`
 of either app, opened once, so its tables, triggers and seed habit exist). The date moves TODAY, and
-the time is when today's open session started, or `none` for no open session (the Habits screen locks
+the time is when today's open session started, or `none` for no open session (the switcher locks
 while one runs); the iOS simulator keeps the Mac's clock, so its record is built around the capture
 day. The rows are `docs/app-data.md`'s, and the record's own triggers check them as they go in.
 """

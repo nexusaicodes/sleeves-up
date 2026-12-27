@@ -21,15 +21,14 @@ import com.checkin.app.ui.components.Spacing
 
 /**
  * A habit's name as a tap target, for the two lists that choose a habit: the switcher's sheet and the
- * picker the widget opens, so the two cannot come to render the same habit differently. (The Habits
- * screen, which leads to each habit's editor, draws its rows as [ActionRow][com.checkin.app.ui.components.ActionRow]s.)
+ * picker the widget opens, so the two cannot come to render the same habit differently.
  *
  * **A name and nothing that measures it.** A count, a total or a mark of today's state beside a name
  * would rank the user's habits against each other, which no list of them ever does. That includes the
  * reminder's day: whether a habit has rung, been snoozed or been skipped today is scheduler state and
- * is never drawn beside its name. [trailing] is the sheet's selection slot at the row's end, a 24dp
- * tick or nothing; a row with one is padded [Spacing.L] above and below, the sheet's taller row, and
- * one without is [MIN_TOUCH_TARGET] tall. The name is ink whatever surface holds the row.
+ * is never drawn beside its name. [trailing] is the sheet's: the selection's tick and the habit's
+ * own button, whose 48dp target sets that row's height and keeps [Spacing.S] from the row's end. A row
+ * without one is [MIN_TOUCH_TARGET] tall. The name is ink whatever surface holds the row.
  */
 @Composable
 internal fun HabitNameRow(
@@ -39,13 +38,16 @@ internal fun HabitNameRow(
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val verticalPadding = if (trailing != null) Spacing.Xs else ROW_VERTICAL_PADDING
     Row(
         modifier = modifier
             .clickable(onClickLabel = onClickLabel, onClick = onClick)
             .heightIn(min = MIN_TOUCH_TARGET)
             .padding(
-                horizontal = LocalRowInset.current,
-                vertical = if (trailing != null) Spacing.L else ROW_VERTICAL_PADDING,
+                start = LocalRowInset.current,
+                end = if (trailing != null) Spacing.S else LocalRowInset.current,
+                top = verticalPadding,
+                bottom = verticalPadding,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {

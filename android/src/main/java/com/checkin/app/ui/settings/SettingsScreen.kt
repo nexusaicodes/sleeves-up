@@ -47,7 +47,7 @@ import com.checkin.app.ui.components.screenContentPadding
 fun SettingsScreen(
     innerPadding: PaddingValues,
     runningHabitName: String?,
-    onOpenHabits: () -> Unit,
+    onManageHabits: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenSync: () -> Unit,
 ) {
@@ -88,15 +88,16 @@ fun SettingsScreen(
                 row {
                     // Locked while a session runs, as the switcher is: the app is about the running
                     // habit until it is checked out of. Dimmed with a lock and no reason on screen;
-                    // TalkBack reads the reason, in the switcher's words.
+                    // TalkBack reads the reason, in the switcher's words. Its sheet opens over
+                    // Settings, so no chevron promises a screen.
                     ActionRow(
                         label = stringResource(R.string.habits_manage),
-                        icon = if (runningHabitName == null) AppIcons.ChevronEnd else LeboncoinIcons.LockOutline,
+                        icon = if (runningHabitName == null) null else LeboncoinIcons.LockOutline,
                         contentDescription = null,
                         leadingIcon = LeboncoinIcons.List,
                         enabled = runningHabitName == null,
                         stateDescription = runningHabitName?.let { stringResource(R.string.habit_switch_locked, it) },
-                        onClick = onOpenHabits,
+                        onClick = onManageHabits,
                     )
                 }
             }

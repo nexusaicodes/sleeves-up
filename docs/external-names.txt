@@ -87,6 +87,7 @@ ClockArrow
 Danger
 Ghost
 Icon
+IconButtonTinted
 IconSize
 LeboncoinIcons
 LockOutline
@@ -108,6 +109,8 @@ Switch
 Tag
 Tertiary
 TextField
+ThreeDotsVertical
+UndoArrow
 
 # What libraries add to the merged manifest, and Compose Resources.
 AndroidContextProvider

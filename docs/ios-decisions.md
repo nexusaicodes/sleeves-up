@@ -27,7 +27,7 @@ button for in-app notification settings").
 app setting would contradict. On iOS there is no per-habit system control to contradict. The
 app-wide switch stays the master: when it is off, nothing posts whatever the app says.
 
-**Decision.** On iOS only, each habit gets a reminder on/off in its editor on the Habits screen,
+**Decision.** On iOS only, each habit gets a reminder on/off in its editor,
 beside its reminder time. The system Settings screen links to it through the in-app
 notification-settings button. The app-wide system switch still governs everything. Android keeps
 channels and no in-app switch. The divergence is written into `ios-rules.md` as a platform rule, not left

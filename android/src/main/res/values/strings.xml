@@ -373,32 +373,30 @@
       Habits. Each is a record of its own, viewed alone: nothing here may compare two habits, rank
       them, or total them — no "most consistent", no combined figure. "Habit", never "goal".
     -->
-    <string name="nav_habits">Habits</string>
     <string name="habits_section">Habits</string>
     <string name="habits_manage">Manage habits</string>
-    <string name="habits_archived_section">Archived</string>
+    <string name="habits_archived">Archived habits</string>
+    <!-- The switcher sheet's way to the archived habits, with how many there are. -->
+    <string name="habits_archived_link">Archived habits (%1$d)</string>
     <string name="habits_archived_note">Archived habits keep their records and send no reminders.</string>
-    <!-- Under the Habits screen's Archived row: how many habits are archived, beside no habit's name. -->
-    <plurals name="habits_archived_count">
-        <item quantity="one">%d habit</item>
-        <item quantity="other">%d habits</item>
-    </plurals>
     <string name="habit_new">New habit</string>
-    <!-- A Habits screen row's tap action, spoken by TalkBack: it opens that habit's editor. -->
     <string name="habit_editor_new_title">New Habit</string>
     <string name="habit_editor_edit_title">Edit Habit</string>
-    <string name="habit_edit">Edit habit</string>
     <!-- The switcher's sheet: each row's tap action, spoken by TalkBack, which shows that habit on
          every tab. -->
     <string name="habit_select">Show this habit</string>
     <!-- Spoken on the tick beside the habit every tab is showing. -->
     <string name="habit_selected">Showing</string>
+    <!-- Spoken for a row's icon button: %1$s is the habit. -->
+    <string name="habit_edit_cd">Edit %1$s</string>
+    <string name="habit_restore_cd">Restore %1$s</string>
     <string name="habit_archive">Archive</string>
-    <string name="habit_restore">Restore</string>
     <string name="habit_unnamed">Unnamed habit</string>
     <string name="habit_archived">Archived %1$s</string>
     <string name="habit_archived_unnamed">Archived habit</string>
     <string name="habit_archive_running">Check out of %1$s before archiving it</string>
+    <string name="habit_restored">Restored %1$s</string>
+    <string name="habit_restored_unnamed">Restored habit</string>
     <string name="habit_restore_duplicate">Another habit is already called %1$s</string>
     <!-- A habit restored onto a reminder minute another active habit took meanwhile: it comes back on
          the nearest free time, %2$s here (%1$s in the unnamed form). "now" is what says it moved. -->
