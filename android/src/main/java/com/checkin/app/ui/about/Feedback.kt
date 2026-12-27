@@ -10,7 +10,10 @@ data class FeedbackDraft(val subject: String, val body: String) {
     val mailto: String
         get() = "mailto:${Feedback.ADDRESS}?subject=${encoded(subject)}&body=${encoded(body)}"
 
-    /** Percent-encoded; `URLEncoder` writes a space as `+`, which a mail app would show as one. */
+    /**
+     * Percent-encoded. Java's `URLEncoder` writes a space as `+`, which a `mailto:` link means
+     * literally, so it becomes `%20`.
+     */
     private fun encoded(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 }
 
