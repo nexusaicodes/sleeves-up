@@ -126,7 +126,7 @@ class PlayPurchases(context: Context) : SyncPurchases {
             client.queryPurchasesAsync(params) { _, purchases ->
                 continuation.resume(
                     purchases.firstOrNull {
-                        it.purchaseState == Purchase.PurchaseState.PURCHASED && SyncPurchases.PRODUCT_ID in it.products
+                        it.purchaseState == Purchase.PurchaseState.PURCHASED && it.holdsSync()
                     },
                 )
             }
@@ -172,8 +172,10 @@ class PlayPurchases(context: Context) : SyncPurchases {
         }
     }
 
+    private fun Purchase.holdsSync() = productsList.any { it.productId == SyncPurchases.PRODUCT_ID }
+
     private fun boughtOf(result: BillingResult, purchases: List<Purchase>?): SyncPurchases.Bought {
-        val purchase = purchases?.firstOrNull { SyncPurchases.PRODUCT_ID in it.products }
+        val purchase = purchases?.firstOrNull { it.holdsSync() }
         return when {
             result.responseCode == BillingClient.BillingResponseCode.USER_CANCELED -> SyncPurchases.Bought.Cancelled
             result.responseCode != BillingClient.BillingResponseCode.OK || purchase == null ->

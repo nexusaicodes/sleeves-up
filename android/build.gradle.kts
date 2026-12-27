@@ -136,6 +136,14 @@ android {
     }
 }
 
+// A Kotlin warning fails the build, in main and test code alike: a cached task does not print its
+// warnings again, so one left standing goes unseen. Fix it, or suppress it at the site with a reason.
+kotlin {
+    compilerOptions {
+        allWarningsAsErrors.set(true)
+    }
+}
+
 // Room writes each `_app` and `nudges.db` version's schema here, committed so a schema change shows
 // in review and `AppDatabaseSchemaTest` can hold the migration SQL to it.
 ksp {

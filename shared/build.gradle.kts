@@ -11,6 +11,11 @@ plugins {
 }
 
 kotlin {
+    // Every target and test source set, for the reason android/build.gradle.kts gives.
+    compilerOptions {
+        allWarningsAsErrors.set(true)
+    }
+
     jvm {
         // Matches the app's compileOptions, so the classes it consumes are no newer than it targets.
         compilerOptions {
