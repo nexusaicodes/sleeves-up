@@ -221,13 +221,14 @@ the email address and the purchase; the widget's collects nothing.
   `ArchivedHabitsSheet`, each with a restore button, which closes the sheet and says what came of it
   (`habitSheets` opens them all, over a tab or Settings, one after the other); with every habit archived the app stays open on the last
   one's record, Check-In offering New habit and Restore habit in place of its action; the editor with each habit's reminder
-  (`ReminderFields`: on or off, iOS only, the time, any minute of the day, and the snooze length, 10 to
+  (the editor's `ReminderFields`: on or off, iOS only, the time, any minute of the day, and the snooze length, 10 to
   45 minutes) and one bottom row pinned under the form, as Android's: for an existing habit
   Archive at the start, in ink, and Save at the end (Cancel stays in the toolbar). While the
   habit holds the open session, a tap on Archive archives nothing
   and shows the reason just above the row; and the first-run naming step,
-  which sets the time too, in one centred row as Android's time button. A time another active habit
-  holds is named under the picker and refused at Save; a new habit opens on the nearest free time
+  which sets the time too, from Android's brass time button (`ReminderTimeButton`), here opening the
+  system's wheel in a sheet. A time another active habit
+  holds is named under the time and refused at Save; a new habit opens on the nearest free time
   to 10:00, and a habit restored onto a minute taken meanwhile moves to the nearest free time first,
   with a toast saying so. Rows state each habit's reminder time and nothing else.
 

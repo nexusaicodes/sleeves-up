@@ -1999,12 +1999,32 @@
         }
       }
     },
-    "Reminders off" : {
+    "Reminder Time" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "التذكيرات متوقفة"
+            "value" : "وقت التذكير"
+          }
+        }
+      }
+    },
+    "Set" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعيين"
+          }
+        }
+      }
+    },
+    "Change reminder time" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيير وقت التذكير"
           }
         }
       }

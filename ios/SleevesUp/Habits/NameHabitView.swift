@@ -24,90 +24,70 @@ struct NameHabitView: View {
     /// the welcome tour's rising lines carried on into the step that follows them. Once per showing,
     /// and not at all under Reduce Motion.
     @State private var entrance: Double = 0
-    /// The other way in's height with its 24 gap, kept clear at the content's foot; the last
-    /// measured height holds while the door is hidden, so the fields hold still.
+    /// The other way in's height, kept clear at the content's foot; the last measured
+    /// height holds while the door is hidden, so the fields hold still.
     @State private var otherWayInHeight: CGFloat = 0
     /// The on-screen keyboard is showing; a hardware keyboard never sets it.
     @State private var keyboardUp = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Another active habit already holding the chosen time, reminders-off ones included.
-    private var minuteProblem: String? {
-        ReminderText.taken(minute: reminderMinute, habits: habits, excluding: habit.id)
+    /// Another active habit already holding `minute`, reminders-off ones included.
+    private func taken(_ minute: Int) -> String? {
+        ReminderText.taken(minute: minute, habits: habits, excluding: habit.id)
     }
 
     /// Android's `NameHabitScreen` in the full-screen message's rhythm: the cycling habit example's
     /// icon, its top at the full-screen anchor as the tour's pages, so the page holds still whatever
     /// its line holds; 24 to the title, 16 to the line under it, 24 to the name field, "Name your
-    /// habit" until typed into; then the time row centred as Android's time button, a taken time
-    /// centred under it. Pinned below: the other way in, if any, 24 above the action, as the gate's
-    /// Not now, over the content so the anchor never moves for it; the action 32 from the sides and
-    /// 16 above the bottom inset.
+    /// habit" until typed into; then the time button 12 below, a taken time centred under it. The page
+    /// scrolls when its text outgrows it. Pinned below: the other way in, if any, 24 above the action,
+    /// as the gate's Not now, over the content so the anchor never moves for it; the action 32 from the
+    /// sides and 16 above the bottom inset.
     var body: some View {
-        CyclingHabitExample { example in
+        // The page scrolls in its own area above the action, clipped there, as sync's pages do.
+        VStack(spacing: 0) {
             GeometryReader { proxy in
-                VStack(spacing: 0) {
-                    // Given its height first, so the anchor holds until the content outgrows the page.
-                    Spacer(minLength: 0)
-                        .frame(maxHeight: proxy.size.height * Size.fullScreenAnchor)
-                        .layoutPriority(1)
-                    HabitExampleIcon(example: example)
-                    Text(String(app: "Let's begin"))
-                        .font(AppFont.headlineSmall)
-                        .foregroundStyle(Palette.ink)
-                        .multilineTextAlignment(.center)
-                        .padding(.top, Spacing.xl)
-                    Text(String(app: "Set up a habit that you want to build."))
-                        .font(AppFont.bodyMedium)
-                        .foregroundStyle(Palette.inkMuted)
-                        .multilineTextAlignment(.center)
-                        .padding(.top, Spacing.l)
-                    VStack(alignment: .leading, spacing: Spacing.l) {
-                        HabitNameField(
-                            name: $name, saveAttempted: $saveAttempted, refused: $refused, titled: true
-                        ) { typed in
-                            HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: habit.id)
-                        }
-                        ReminderFields(
-                            on: .constant(true), minute: $reminderMinute, snoozeMinutes: .constant(0),
-                            showsToggle: false, showsSnooze: false, minuteProblem: minuteProblem
-                        )
-                        if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
+                ScrollView {
+                    CyclingHabitExample { example in
+                        message(example)
+                            .padding(.top, proxy.size.height * Size.fullScreenAnchor)
+                            .padding(.horizontal, Spacing.xxl)
+                            .padding(.bottom, otherWayInHeight)
+                            .frame(maxWidth: .infinity)
                     }
-                    .padding(.top, Spacing.xl)
-                    Spacer(minLength: 0)
                 }
-                .padding(.horizontal, Spacing.xxl)
-                .padding(.bottom, otherWayInHeight)
-                .frame(width: proxy.size.width, height: proxy.size.height)
+                .scrollBounceBehavior(.basedOnSize)
+                .clipped()
             }
-        }
-        // The other way in floats over the content's foot rather than joining the inset, so the
-        // anchor measures the same height whichever form the page takes; the content keeps clear of
-        // it. It fades out while the keyboard is up, which carries the overlay up into the fields.
-        .overlay(alignment: .bottom) {
-            if let onSignIn, !keyboardUp {
-                Button(String(app: "Sign in to sync"), action: onSignIn).buttonStyle(.link)
-                    .padding(.bottom, Spacing.xl)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                        if height > 0 { otherWayInHeight = height }
-                    }
-                    .transition(.opacity)
+            // The other way in floats over the content's foot rather than taking height from it, so the
+            // anchor measures the same height whichever form the page takes; the content ends in room to
+            // scroll clear of it. It fades out while the keyboard is up, which carries it into the fields.
+            // The action's own 24 above it is the gap between the two.
+            .overlay(alignment: .bottom) {
+                if let onSignIn, !keyboardUp {
+                    Button(String(app: "Sign in to sync"), action: onSignIn).buttonStyle(.link)
+                        // On the page's paper, so fields scrolling under it at a large text size never
+                        // show through.
+                        .frame(maxWidth: .infinity)
+                        .background(Palette.paper)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                            if height > 0 { otherWayInHeight = height }
+                        }
+                        .transition(.opacity)
+                }
             }
-        }
-        .animation(reduceMotion ? nil : .crossfade, value: keyboardUp)
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            keyboardUp = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            keyboardUp = false
-        }
-        .safeAreaInset(edge: .bottom) {
+            .animation(reduceMotion ? nil : .crossfade, value: keyboardUp)
             Button(action: save) {
                 Text("Continue").frame(maxWidth: .infinity)
             }
             .buttonStyle(.fullScreen)
             .fullScreenActionPadding()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardUp = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardUp = false
         }
         .readableWidth()
         .opacity(entrance)
@@ -119,10 +99,41 @@ struct NameHabitView: View {
         }
     }
 
+    private func message(_ example: HabitExample) -> some View {
+        VStack(spacing: 0) {
+            HabitExampleIcon(example: example)
+            Text(String(app: "Let's begin"))
+                .font(AppFont.headlineSmall)
+                .foregroundStyle(Palette.ink)
+                .multilineTextAlignment(.center)
+                .padding(.top, Spacing.xl)
+            Text(String(app: "Set up a habit that you want to build."))
+                .font(AppFont.bodyMedium)
+                .foregroundStyle(Palette.inkMuted)
+                .multilineTextAlignment(.center)
+                .padding(.top, Spacing.l)
+            VStack(spacing: Spacing.m) {
+                HabitNameField(
+                    name: $name, saveAttempted: $saveAttempted, refused: $refused, titled: true
+                ) { typed in
+                    HabitRules.shared.nameProblem(name: typed, activeHabits: habits.active, forId: habit.id)
+                }
+                ReminderTimeButton(minute: $reminderMinute, taken: taken)
+                if let failure {
+                    Text(failure)
+                        .font(AppFont.bodySmall)
+                        .foregroundStyle(Palette.vermilion)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .padding(.top, Spacing.xl)
+        }
+    }
+
     private func save() {
         saveAttempted = true
         let typed = HabitRules.shared.nameProblem(name: name, activeHabits: habits.active, forId: habit.id)
-        guard refused == nil, typed == nil, minuteProblem == nil else { return }
+        guard refused == nil, typed == nil, taken(reminderMinute) == nil else { return }
         do {
             switch try habits.name(habit.id, name, minute: reminderMinute) {
             case .saved: failure = nil

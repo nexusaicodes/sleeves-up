@@ -18,7 +18,7 @@ struct WeekGlimpse: View {
     /// How much of the squash the labels take to fade, so the cells meet bare.
     private static let labelsFadeBy = 0.5
     /// The row's height; its dot rests at half of it above the stage's floor.
-    static let rowHeight = Size.minTouchTarget + 2 * Spacing.xxs
+    static let rowHeight = Size.minTouchTarget
 
     var body: some View {
         let days = HistoryText.weekdayInitials()
@@ -40,7 +40,7 @@ struct WeekGlimpse: View {
                             .font(AppFont.bodyMedium)
                             .foregroundStyle(Palette.ink)
                             .opacity(labels * Double(frame.tiles[index].floatValue))
-                            .frame(maxWidth: .infinity, minHeight: Size.minTouchTarget)
+                            .frame(maxWidth: .infinity, minHeight: Self.rowHeight - 2 * Spacing.xxs)
                             .background {
                                 // A level of the tile from its bottom: past the top while it swells.
                                 GeometryReader { tile in
@@ -62,7 +62,7 @@ struct WeekGlimpse: View {
                 .opacity(frame.round > 0 ? 0 : 1)
                 if frame.round > 0 {
                     // The cells met in the middle, rounding into the dot.
-                    let cell = CGSize(width: cellWidth - 2 * Spacing.xxs, height: Size.minTouchTarget)
+                    let cell = CGSize(width: cellWidth - 2 * Spacing.xxs, height: Self.rowHeight - 2 * Spacing.xxs)
                     let side = CGSize(
                         width: cell.width + (Size.glimpseDot - cell.width) * round,
                         height: cell.height + (Size.glimpseDot - cell.height) * round

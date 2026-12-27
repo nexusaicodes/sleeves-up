@@ -60,7 +60,6 @@ import com.adevinta.spark.components.textfields.TextFieldState
 import com.adevinta.spark.icons.ClockArrow
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.SparkIcon
-import com.adevinta.spark.tokens.dim1
 import com.checkin.app.R
 import com.checkin.app.data.HabitDraft
 import com.checkin.app.data.HabitRules
@@ -472,7 +471,7 @@ private fun TitleNameField(
 @Composable
 private fun SheetSupportingLine(problem: String?, count: Int) {
     val countColor by animateColorAsState(
-        targetValue = if (problem != null) SparkTheme.colors.error else SparkTheme.colors.onSurface.dim1,
+        targetValue = if (problem != null) SparkTheme.colors.error else SparkTheme.colors.onBackgroundVariant,
         animationSpec = problemFade(),
         label = "Name count colour",
     )

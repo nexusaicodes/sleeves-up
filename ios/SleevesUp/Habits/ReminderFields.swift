@@ -1,37 +1,28 @@
 import Shared
 import SwiftUI
 
-/// A habit's reminder as its editor and the naming step set it: on or off (iOS only, rule 1), the
-/// time it comes around, any minute of the day, and, in the editor, the snooze length its re-rings keep.
-/// `minuteProblem` names another habit already holding the time; while there is one the time stays
-/// shown, reminders on or off, since a habit with its reminders off still holds its minute. It is
-/// read with the time. The naming step's time is one centred row, "Around" beside the picker as
-/// Android's time button, the problem centred 4 under it; in the editor's grouped list the problem is
-/// drawn below the group on paper by the caller, where vermilion keeps 4.5:1.
+/// A habit's reminder as its editor sets it: on or off (iOS only, rule 1), the time it comes around, any
+/// minute of the day, and the snooze length its re-rings keep. `minuteProblem` names another habit
+/// already holding the time; while there is one the time stays shown, reminders on or off, since a
+/// habit with its reminders off still holds its minute. It is read with the time, and drawn below the
+/// group on paper by the caller, where vermilion keeps 4.5:1.
 struct ReminderFields: View {
 
     @Binding var on: Bool
     @Binding var minute: Int
     @Binding var snoozeMinutes: Int
-    /// The naming step sets only the time; the on/off and the snooze length are the editor's.
-    var showsToggle = true
-    var showsSnooze = true
     var minuteProblem: String?
 
     var body: some View {
         // Brass, not the app-wide ink tint: on the dark theme ink is cream, which swallows the white knob.
-        if showsToggle {
-            Toggle(isOn: $on) { SettingsLabel("Reminders", icon: "bell") }.tint(Palette.brass)
-        }
-        if !showsToggle {
-            centredTime
-        } else if on || minuteProblem != nil {
-            DatePicker(selection: time, displayedComponents: .hourAndMinute) {
+        Toggle(isOn: $on) { SettingsLabel("Reminders", icon: "bell") }.tint(Palette.brass)
+        if on || minuteProblem != nil {
+            DatePicker(selection: ReminderText.time($minute), displayedComponents: .hourAndMinute) {
                 SettingsLabel("Around", icon: "alarm")
             }
             .accessibilityHint(minuteProblem ?? "")
         }
-        if on && showsSnooze {
+        if on {
             // A menu rather than a menu-style picker, whose value the system draws at 17: the value
             // trails in Body and ink-muted, as Android's `SettingRow`.
             LabeledContent {
@@ -58,32 +49,91 @@ struct ReminderFields: View {
             }
         }
     }
+}
 
-    /// The naming step's time: "Around" and the picker side by side, centred, and a taken time
-    /// centred under them.
-    private var centredTime: some View {
+/// The naming step's time, Android's `TimeButton`: a brass button saying when the reminder comes around,
+/// as wide as its words, opening the time in a sheet, with a taken time centred 4 under it. `taken` says
+/// which habit holds a minute; nil when it is free.
+struct ReminderTimeButton: View {
+
+    @Binding var minute: Int
+    let taken: (Int) -> String?
+
+    @State private var picking = false
+
+    var body: some View {
         VStack(spacing: Spacing.xs) {
-            HStack(spacing: Spacing.s) {
-                Text("Around").accessibilityHidden(true)
-                DatePicker("Around", selection: time, displayedComponents: .hourAndMinute)
-                    .labelsHidden()
-                    .accessibilityHint(minuteProblem ?? "")
+            Button { picking = true } label: {
+                Label(ReminderText.summary(minute: minute), systemImage: "alarm")
             }
-            .font(AppFont.bodyMedium)
-            .foregroundStyle(Palette.ink)
-            if let minuteProblem {
-                Text(minuteProblem)
+            .buttonStyle(.secondary)
+            .accessibilityHint([taken(minute), String(app: "Change reminder time")].compactMap(\.self).joined(separator: ". "))
+            .accessibilityIdentifier("reminderTime")
+            if let problem = taken(minute) {
+                Text(problem)
                     .font(AppFont.bodySmall)
                     .foregroundStyle(Palette.vermilion)
                     .multilineTextAlignment(.center)
                     .accessibilityHidden(true)
             }
         }
-        .frame(maxWidth: .infinity)
+        .sheet(isPresented: $picking) {
+            ReminderTimeSheet(minute: minute, taken: taken) { minute = $0 }
+        }
     }
+}
 
-    private var time: Binding<Date> {
-        Binding(get: { ReminderText.date(minute: minute) }, set: { minute = ReminderText.minute(of: $0) })
+/// Picks a reminder time on the system's wheel, Android's `ReminderTimePicker` as a sheet: Cancel keeps
+/// the time as it was, Set takes the one shown, and is held while another habit has it, the reason
+/// centred under the wheel.
+private struct ReminderTimeSheet: View {
+
+    @State var minute: Int
+    let taken: (Int) -> String?
+    let onSet: (Int) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: Spacing.s) {
+                    DatePicker(
+                        String(app: "Reminder Time"), selection: ReminderText.time($minute),
+                        displayedComponents: .hourAndMinute
+                    )
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    // Its line is held without a problem, so the sheet never resizes under the wheel.
+                    Text(taken(minute) ?? " ")
+                        .font(AppFont.bodySmall)
+                        .foregroundStyle(Palette.vermilion)
+                        .multilineTextAlignment(.center)
+                        .accessibilityHidden(taken(minute) == nil)
+                }
+                .frame(maxWidth: .infinity)
+                .screenPadding()
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .navigationTitle(Text(String(app: "Reminder Time")))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(String(app: "Set")) {
+                        onSet(minute)
+                        dismiss()
+                    }
+                    .disabled(taken(minute) != nil)
+                }
+            }
+            .fitsSheetToContent()
+            .screenBackground()
+        }
+        .presentationDragIndicator(.visible)
+        .onChange(of: taken(minute)) { _, problem in
+            if let problem { AccessibilityNotification.Announcement(problem).post() }
+        }
     }
 }
 
@@ -103,10 +153,13 @@ enum ReminderText {
         AppLocale.clock(date(minute: minute))
     }
 
-    /// A habit's row: "Around 10:00", or that its reminders are off. A time, never a figure.
-    static func summary(on: Bool, minute: Int) -> String {
-        on ? String(app: "Around \(clock(minute))") : String(app: "Reminders off")
+    /// A reminder's time as a picker takes it: today, at `minute`.
+    static func time(_ minute: Binding<Int>) -> Binding<Date> {
+        Binding(get: { date(minute: minute.wrappedValue) }, set: { minute.wrappedValue = self.minute(of: $0) })
     }
+
+    /// "Around 10:00". A time, never a figure.
+    static func summary(minute: Int) -> String { String(app: "Around \(clock(minute))") }
 
     /// The snooze lengths a habit may choose, ascending (`NudgeConfig.SNOOZE_MINUTES`).
     static var snoozeChoices: [Int] { NudgeConfig.shared.SNOOZE_MINUTES.map(\.intValue) }

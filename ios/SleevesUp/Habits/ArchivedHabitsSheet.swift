@@ -25,6 +25,8 @@ struct ArchivedHabitsSheet: View {
                         .padding(.trailing, Spacing.s)
                         .accessibilityIdentifier("restoreArchived")
                     }
+                    // As tall as the switcher's rows, whose tick gives them their height.
+                    .frame(minHeight: Size.icon + 2 * Spacing.l)
                 }
             }
             Text("Archived habits keep their records and send no reminders.")

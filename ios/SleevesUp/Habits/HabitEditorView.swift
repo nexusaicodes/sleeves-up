@@ -6,11 +6,11 @@ import SwiftUI
 /// a field opened or emptied shows no error, and a name too long or taken as it is typed. A refusal
 /// from the write is shown until the name is edited. `titled` draws it as the naming step's
 /// field, Android's `TitleNameField`: the name centred at headline size on the page over a rule, a
-/// hairline in `outline` at rest, an emphasis-width ink line while focused, vermilion in error.
-/// Its placeholder is "Name your habit" in `inkMuted`, and it is as wide as the name limit's worth of
-/// lowercase letters at that size plus its padding, so its size says a short name is expected; a
-/// wider name scrolls inside it. Otherwise it is the editor's row, its character count trailing, its
-/// placeholder the habit example on show.
+/// hairline in `outline` at rest, an emphasis-width ink line while focused, vermilion in error, its
+/// problem under it. Its placeholder is "Name your habit" in `inkMuted`, and it is as wide as the name
+/// limit's worth of lowercase letters at that size plus its padding, so its size says a short name is
+/// expected; a wider name scrolls inside it. Otherwise it is the editor's row, its placeholder the habit
+/// example on show, its problem and count in the group's footer (`HabitNameFooter`).
 struct HabitNameField: View {
 
     @Binding var name: String
@@ -29,10 +29,8 @@ struct HabitNameField: View {
     /// Read so the titled field's width follows a text size change.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    var problem: NameProblem? { refused ?? problemFor(name) }
-
     private var shownProblem: NameProblem? {
-        HabitRules.shared.shownNameProblem(problem: problem, saveAttempted: saveAttempted)
+        HabitRules.shared.shownNameProblem(problem: refused ?? problemFor(name), saveAttempted: saveAttempted)
     }
 
     var body: some View {
@@ -69,16 +67,6 @@ struct HabitNameField: View {
                     .opacity(shownProblem == nil ? 0 : 1)
                     .animation(problemFade, value: shownProblem)
                     .accessibilityHidden(shownProblem == nil)
-            } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let shownProblem {
-                        Text(HabitText.problem(shownProblem))
-                            .font(AppFont.bodySmall)
-                            .foregroundStyle(Palette.vermilion)
-                            .transition(.opacity)
-                    }
-                }
-                .animation(problemFade, value: shownProblem)
             }
         }
         .onChange(of: shownProblem, initial: true) { _, now in
@@ -102,17 +90,7 @@ struct HabitNameField: View {
                         .animation(problemFade, value: shownProblem)
                 }
         } else {
-            HStack(spacing: Spacing.s) {
-                TextField("Name", text: $name, prompt: Text(verbatim: placeholder).foregroundStyle(Palette.inkMuted))
-                // The shared rule's count, code points of the normalised name, so the count and a too-long
-                // refusal agree.
-                Text(verbatim: "\(HabitRules.shared.normalise(name: name).unicodeScalars.count)/\(HabitRules.shared.MAX_NAME_LENGTH)")
-                    .font(AppFont.bodySmall)
-                    .monospacedDigit()
-                    .foregroundStyle(shownProblem == nil ? Palette.inkMuted : Palette.vermilion)
-                    .animation(problemFade, value: shownProblem)
-                    .accessibilityHidden(true)
-            }
+            TextField("Name", text: $name, prompt: Text(verbatim: placeholder).foregroundStyle(Palette.inkMuted))
         }
     }
 
@@ -124,17 +102,49 @@ struct HabitNameField: View {
         return ceil(sample.size(withAttributes: [.font: font]).width) + Spacing.l * 2
     }
 
-        private var ruleColor: Color {
+    private var ruleColor: Color {
         if shownProblem != nil { return Palette.vermilion }
         return focused ? Palette.ink : Palette.outline
+    }
+}
+
+/// Under the editor's name, on paper, where vermilion keeps 4.5:1: the problem at the start, fading over
+/// `quick`, and the character count at the end, turning vermilion with it, as Android's
+/// `SheetSupportingLine`; then a write that failed.
+private struct HabitNameFooter: View {
+
+    let name: String
+    let problem: NameProblem?
+    let failure: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+                if let problem {
+                    Text(HabitText.problem(problem)).foregroundStyle(Palette.vermilion).transition(.opacity)
+                }
+                Spacer(minLength: 0)
+                // The shared rule's count, code points of the normalised name, so the count and a too-long
+                // refusal agree.
+                Text(verbatim: "\(HabitRules.shared.normalise(name: name).unicodeScalars.count)/\(HabitRules.shared.MAX_NAME_LENGTH)")
+                    .monospacedDigit()
+                    .foregroundStyle(problem == nil ? Palette.inkMuted : Palette.vermilion)
+                    .accessibilityHidden(true)
+            }
+            .animation(reduceMotion ? nil : .quick, value: problem)
+            if let failure { Text(failure).foregroundStyle(Palette.vermilion) }
+        }
+        .font(AppFont.bodySmall)
     }
 }
 
 /// New Habit and Edit Habit, as a sheet: the name, and the habit's reminder, over one bottom row
 /// pinned under the form, as Android's: Archive at the start for an existing habit, Save at the
 /// end. Cancel stays in the toolbar and discards the edits. `onSave` performs the name write and
-/// returns what it did; the reminder is applied once the name has saved. Save is refused while
-/// `minuteProblem` says another habit holds the chosen time, asked again at the save.
+/// returns what it did; the reminder is applied once the name has saved. Save stays
+/// live while `minuteProblem` says another habit holds the chosen time, and saves nothing: the reason is
+/// under the time.
 struct HabitEditorView: View {
 
     /// The editor's Archive button. `refusal` is the shared rule: non-nil while the habit holds
@@ -198,9 +208,10 @@ struct HabitEditorView: View {
                             placeholder: example.name, problemFor: problemFor
                         )
                     }
-                    if let failure { Text(failure).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion) }
                 } header: {
                     SectionHeader("Name")
+                } footer: {
+                    HabitNameFooter(name: name, problem: shownNameProblem, failure: failure)
                 }
                 .rowOnPaper()
                 Section {
@@ -231,6 +242,10 @@ struct HabitEditorView: View {
         }
     }
 
+    private var shownNameProblem: NameProblem? {
+        HabitRules.shared.shownNameProblem(problem: refused ?? problemFor(name), saveAttempted: saveAttempted)
+    }
+
     /// The sheet's bottom row on its paper, inside the screen gutter: Archive at the leading
     /// edge in the tertiary (outlined) style with the archive box, ink like any action since nothing
     /// is destroyed, and Save at the trailing edge in the primary style with a check, both at the
@@ -249,7 +264,6 @@ struct HabitEditorView: View {
                 Spacer(minLength: 0)
                 Button(action: save) { Label("Save", systemImage: "checkmark") }
                     .buttonStyle(.primary)
-                    .disabled(minuteProblem(reminderMinute) != nil)
             }
         }
         .padding(.horizontal, Spacing.gutter)

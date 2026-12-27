@@ -33,6 +33,7 @@ Circle
 Composable
 DatePicker
 EaseOutBack
+EaseOutCubic
 ExperimentalTextApi
 FastOutSlowInEasing
 FlowRow
