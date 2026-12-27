@@ -1,6 +1,7 @@
 package com.checkin.app.data.repository
 
 import com.checkin.app.data.ArchiveResult
+import com.checkin.app.data.HabitDraft
 import com.checkin.app.data.HabitRules
 import com.checkin.app.data.HabitWrites
 import com.checkin.app.data.NameProblem
@@ -9,7 +10,6 @@ import com.checkin.app.data.local.CheckInSessionDao
 import com.checkin.app.data.local.Habit
 import com.checkin.app.data.local.HabitDao
 import com.checkin.app.data.local.HabitEntity
-import com.checkin.app.notify.nudge.NudgeConfig
 import com.checkin.app.notify.nudge.NudgeSchedule
 import com.checkin.app.notify.nudge.ReminderSlot
 import com.checkin.app.platform.SettingsStore
@@ -96,26 +96,21 @@ class HabitRepository(
     }
 
     /**
-     * A new habit named [name], ringing at [minute] (null: the first free minute from the default)
-     * with [snoozeMinutes]. It takes the selection only when the stored one names no active habit.
+     * A new habit from [draft], refused when its name or its minute is. It takes the selection only
+     * when the stored one names no active habit.
      */
-    suspend fun create(
-        name: String,
-        minute: Int? = null,
-        snoozeMinutes: Int = NudgeConfig.DEFAULT_SNOOZE_MINUTES,
-    ): HabitEdit = writer.write { changes ->
+    suspend fun create(draft: HabitDraft): HabitEdit = writer.write { changes ->
         val active = activeHabits()
-        HabitRules.nameProblem(name, active)?.let { return@write HabitEdit.Rejected(it) }
-        val minute = minute ?: NudgeSchedule.freeMinute(NudgeSchedule.DEFAULT_MINUTE, slotsOf(active))
-        clash(minute, active, forId = null)?.let { return@write HabitEdit.TimeTaken(it) }
+        HabitRules.nameProblem(draft.name, active)?.let { return@write HabitEdit.Rejected(it) }
+        clash(draft.reminderMinute, active, forId = null)?.let { return@write HabitEdit.TimeTaken(it) }
         val now = timeSource.nowMillis()
         val habit = Habit(
             id = newId(),
-            name = HabitRules.normalise(name),
+            name = HabitRules.normalise(draft.name),
             createdAt = now,
             updatedAt = now,
-            reminderMinute = NudgeSchedule.clampMinute(minute),
-            snoozeMinutes = snoozeMinutes,
+            reminderMinute = NudgeSchedule.clampMinute(draft.reminderMinute),
+            snoozeMinutes = draft.snoozeMinutes,
         )
         habitDao.insert(HabitEntity.of(habit.row()))
         changes.add(ChangeSet(habits = listOf(habit.row())))
@@ -123,20 +118,23 @@ class HabitRepository(
         HabitEdit.Saved(habit)
     }
 
-    /** Renames [habitId] and sets its reminder; the name and minute are checked before either is written. */
-    suspend fun edit(habitId: String, name: String, minute: Int, snoozeMinutes: Int): HabitEdit =
-        writer.write { changes ->
-            val habit = byId(habitId) ?: return@write HabitEdit.Missing
-            val active = activeHabits()
-            HabitRules.nameProblem(name, active, forId = habitId)?.let { return@write HabitEdit.Rejected(it) }
-            if (!habit.archived) clash(minute, active, forId = habitId)?.let { return@write HabitEdit.TimeTaken(it) }
-            val edited = habit.copy(
-                name = HabitRules.normalise(name),
-                reminderMinute = NudgeSchedule.clampMinute(minute),
-                snoozeMinutes = snoozeMinutes,
-            )
-            HabitEdit.Saved(put(edited, changes))
+    /** Stores [draft] on [habitId]; the name and minute are checked before either is written. */
+    suspend fun edit(habitId: String, draft: HabitDraft): HabitEdit = writer.write { changes ->
+        val habit = byId(habitId) ?: return@write HabitEdit.Missing
+        val active = activeHabits()
+        HabitRules.nameProblem(draft.name, active, forId = habitId)?.let { return@write HabitEdit.Rejected(it) }
+        if (!habit.archived) {
+            clash(draft.reminderMinute, active, forId = habitId)?.let {
+                return@write HabitEdit.TimeTaken(it)
+            }
         }
+        val edited = habit.copy(
+            name = HabitRules.normalise(draft.name),
+            reminderMinute = NudgeSchedule.clampMinute(draft.reminderMinute),
+            snoozeMinutes = draft.snoozeMinutes,
+        )
+        HabitEdit.Saved(put(edited, changes))
+    }
 
     /** Names [habitId] (first run's naming step); its reminder is left as it is. */
     suspend fun rename(habitId: String, name: String): HabitEdit = writer.write { changes ->

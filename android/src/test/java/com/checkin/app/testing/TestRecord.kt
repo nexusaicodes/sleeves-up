@@ -1,13 +1,17 @@
 package com.checkin.app.testing
 
+import com.checkin.app.data.HabitDraft
 import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.data.local.CheckInSessionDao
 import com.checkin.app.data.local.HabitDao
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.CheckInResult
+import com.checkin.app.data.repository.HabitEdit
 import com.checkin.app.data.repository.HabitRepository
 import com.checkin.app.data.repository.RecordWriter
 import com.checkin.app.data.repository.Transactions
+import com.checkin.app.notify.nudge.NudgeSchedule
+import com.checkin.app.notify.nudge.ReminderSlot
 import com.checkin.app.platform.SettingsStore
 import com.checkin.app.time.TimeSource
 
@@ -56,3 +60,9 @@ fun testSettings(selected: String? = SEED_HABIT_ID) =
 /** A check-in that must open a session; fails the test outright when it does not. */
 internal suspend fun CheckInRepository.open(habitId: String = SEED_HABIT_ID): CheckInSession =
     (checkIn(habitId) as CheckInResult.Opened).session
+
+/** A habit named [name] on the first free minute from the default, as the editor opens a new one. */
+internal suspend fun HabitRepository.create(name: String): HabitEdit {
+    val slots = activeHabits().map { ReminderSlot(it.id, it.reminderMinute) }
+    return create(HabitDraft(name, NudgeSchedule.freeMinute(NudgeSchedule.DEFAULT_MINUTE, slots)))
+}

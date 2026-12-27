@@ -82,7 +82,7 @@ Every package, by what it holds and the types to start from; `verifyDocMap` hold
 
 - **root** — `MainActivity` (every intent, and what the root gate decided) and `CheckInApplication` (holds the container).
 - **`time/`** — the clock, the zone and the day's rollover: `TimeSource`; shared `DayClock`.
-- **`data/`** — shared: the rules over the record and the habits (`ConsistencyStats`, `SessionRhythm`, `HabitRules`, `HabitWrites`).
+- **`data/`** — shared: the rules over the record and the habits (`ConsistencyStats`, `SessionRhythm`, `HabitRules`, `HabitWrites`) and `HabitDraft`, a habit as its form holds it.
 - **`data/local/`** — the record in Room (`docs/app-data.md`): `AppDatabase` (its migrations and `seedIfEmpty`), the entities and DAOs, `LegacyStores`. Shared: `RecordMigration`, `DailyAggregate`, `ClosedBy`.
 - **`data/repository/`** — the one gateway to each table: `CheckInRepository`, `HabitRepository`, over `RecordWriter` (each write one transaction, with its outbox entry while sync is on).
 - **`record/`** — shared: the record of schema 3 as both apps read and write it. `RecordSchema` (the triggers), `RecordDays` (what is derived, never stored), `RecordCodec` (a change set's JSON), `NudgeRecord`.

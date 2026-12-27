@@ -31,12 +31,10 @@ struct HabitEditorFor: View {
         case .new:
             HabitEditorView(
                 title: "New Habit",
-                reminderMinute: habits.freeMinute(),
+                initial: HabitDraft(name: "", minute: habits.freeMinute()),
                 problemFor: { HabitRules.shared.nameProblem(name: $0, activeHabits: habits.active, forId: nil) },
                 minuteProblem: { ReminderText.taken(minute: $0, habits: habits, excluding: nil) },
-                onSave: { name, minute, snooze in
-                    recorded("HabitStore.create") { try habits.create(name: name, minute: minute, snoozeMinutes: snooze) }
-                },
+                onSave: { draft in recorded("HabitStore.create") { try habits.create(draft) } },
                 onSaved: { created, on in
                     settings.setRemindersOn(on, for: created.id)
                     // Shown at once; nothing holds the selection, since the switcher opens on no session.
@@ -48,19 +46,13 @@ struct HabitEditorFor: View {
         case .edit(let habit):
             HabitEditorView(
                 title: "Edit Habit",
-                initialName: habit.name ?? "",
+                initial: HabitDraft(name: habit.name ?? "", minute: habit.reminderMinute, snooze: habit.snoozeMinutes),
                 reminderOn: settings.remindersOn(habit.id),
-                reminderMinute: habit.reminderMinute,
-                snoozeMinutes: habit.snoozeMinutes,
                 problemFor: {
                     HabitRules.shared.nameProblem(name: $0, activeHabits: habits.active, forId: habit.id)
                 },
                 minuteProblem: { ReminderText.taken(minute: $0, habits: habits, excluding: habit.id) },
-                onSave: { name, minute, snooze in
-                    recorded("HabitStore.edit") {
-                        try habits.edit(habit.id, name: name, minute: minute, snoozeMinutes: snooze)
-                    }
-                },
+                onSave: { draft in recorded("HabitStore.edit") { try habits.edit(habit.id, draft) } },
                 onSaved: { _, on in settings.setRemindersOn(on, for: habit.id) },
                 archive: HabitEditorView.Archive(
                     refusal: { archiveRefusal(habit) },

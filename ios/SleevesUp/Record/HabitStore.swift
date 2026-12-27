@@ -103,26 +103,20 @@ final class HabitStore {
         Self.clash(minute, active, excluding: excluding)
     }
 
-    /// Creates a habit with `name`, normalised, ringing at `minute` (nil: the first free one from the
-    /// default). The selection stays where it is, unless the stored one names no active habit
+    /// Creates a habit from `draft`, refused when its name or its minute is. The selection stays where it is, unless the stored one names no active habit
     /// (`HabitWrites.takesSelection`), when the new habit takes it.
-    func create(
-        name: String, minute: Int? = nil, snoozeMinutes: Int = Int(NudgeConfig.shared.DEFAULT_SNOOZE_MINUTES)
-    ) throws -> Edit {
+    func create(_ draft: HabitDraft) throws -> Edit {
         let before = try writer.database.read(Habits.active)
         let edit: Edit = try writer.write { db, changes in
             let active = try Habits.active(db)
-            if let problem = HabitRules.shared.nameProblem(name: name, activeHabits: active, forId: nil) {
+            if let problem = HabitRules.shared.nameProblem(name: draft.name, activeHabits: active, forId: nil) {
                 return .rejected(problem)
             }
-            let minute = minute ?? Int(NudgeSchedule.shared.freeMinute(
-                preferred: NudgeSchedule.shared.DEFAULT_MINUTE, slots: active.map(\.slot), forUuid: nil
-            ))
-            if let holder = Self.clash(minute, active, excluding: nil) { return .timeTaken(by: holder) }
+            if let holder = Self.clash(draft.minute, active, excluding: nil) { return .timeTaken(by: holder) }
             let nowMs = Clock.nowMs(now())
             let habit = HabitRow(Shared.HabitRow(
-                id: writer.newId(), name: HabitRules.shared.normalise(name: name), status: .active,
-                reminderTime: HabitRow.time(minute), snoozeDuration: HabitRow.snooze(snoozeMinutes),
+                id: writer.newId(), name: HabitRules.shared.normalise(name: draft.name), status: .active,
+                reminderTime: HabitRow.time(draft.minute), snoozeDuration: HabitRow.snooze(draft.snooze),
                 createdAt: nowMs, updatedAt: nowMs
             ))
             try habit.put(db)
@@ -134,18 +128,18 @@ final class HabitStore {
         return edit
     }
 
-    /// Renames `habitId` and sets its reminder; the name and the minute are checked before either is
-    /// written.
-    func edit(_ habitId: String, name: String, minute: Int, snoozeMinutes: Int) throws -> Edit {
+    /// Stores `draft` on `habitId`; the name and the minute are checked before either is written.
+    func edit(_ habitId: String, _ draft: HabitDraft) throws -> Edit {
         try change(habitId) { habit, active in
-            if let problem = HabitRules.shared.nameProblem(name: name, activeHabits: active, forId: habitId) {
+            if let problem = HabitRules.shared.nameProblem(name: draft.name, activeHabits: active, forId: habitId) {
                 return .refused(.rejected(problem))
             }
-            if !habit.archived, let holder = Self.clash(minute, active, excluding: habitId) {
+            if !habit.archived, let holder = Self.clash(draft.minute, active, excluding: habitId) {
                 return .refused(.timeTaken(by: holder))
             }
             return .put(habit.with(
-                name: HabitRules.shared.normalise(name: name), reminderMinute: minute, snoozeMinutes: snoozeMinutes,
+                name: HabitRules.shared.normalise(name: draft.name),
+                reminderMinute: draft.minute, snoozeMinutes: draft.snooze,
                 updatedAt: Clock.nowMs(now())
             ))
         }
@@ -154,10 +148,7 @@ final class HabitStore {
     /// Names `habitId` and sets the time it rings (first run's naming step); its snooze length stays.
     func name(_ habitId: String, _ name: String, minute: Int) throws -> Edit {
         let snooze = (active + archived).first { $0.id == habitId }?.snoozeMinutes
-        return try edit(
-            habitId, name: name, minute: minute,
-            snoozeMinutes: snooze ?? Int(NudgeConfig.shared.DEFAULT_SNOOZE_MINUTES)
-        )
+        return try edit(habitId, HabitDraft(name: name, minute: minute, snooze: snooze))
     }
 
     /// Puts `habitId` away. Its sessions stay exactly as they are, and the selection moves off it.
@@ -241,4 +232,19 @@ final class HabitStore {
         NudgeSchedule.shared.clashFor(minute: Int32(clamping: minute), slots: active.map(\.slot), forUuid: excluding)
             .flatMap { holder in active.first { $0.id == holder.habitUuid } }
     }
+}
+
+/// The shared draft in Swift's own number type.
+extension HabitDraft {
+
+    /// `snooze` nil is the default length, which a new habit starts on.
+    convenience init(name: String, minute: Int, snooze: Int? = nil) {
+        self.init(
+            name: name, reminderMinute: Int32(minute),
+            snoozeMinutes: snooze.map(Int32.init) ?? NudgeConfig.shared.DEFAULT_SNOOZE_MINUTES
+        )
+    }
+
+    var minute: Int { Int(reminderMinute) }
+    var snooze: Int { Int(snoozeMinutes) }
 }

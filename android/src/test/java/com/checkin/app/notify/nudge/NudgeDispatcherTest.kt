@@ -20,6 +20,7 @@ import com.checkin.app.testing.FakeNudgeLog.Answer
 import com.checkin.app.testing.FakeNudgeLog.Ring
 import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.SEED_HABIT_ID
+import com.checkin.app.testing.create
 import com.checkin.app.testing.testCheckInRepository
 import com.checkin.app.testing.testHabitRepository
 import com.checkin.app.testing.testSettings

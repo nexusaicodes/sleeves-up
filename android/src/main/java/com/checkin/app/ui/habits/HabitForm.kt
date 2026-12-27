@@ -62,6 +62,7 @@ import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.SparkIcon
 import com.adevinta.spark.tokens.dim1
 import com.checkin.app.R
+import com.checkin.app.data.HabitDraft
 import com.checkin.app.data.HabitRules
 import com.checkin.app.data.NameProblem
 import com.checkin.app.data.local.Habit
@@ -74,8 +75,8 @@ import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.theme.LocalAppTypography
 
-/** What a form hands its save: the typed name and the chosen reminder settings, and where the result goes. */
-typealias HabitSave = (name: String, minute: Int, snoozeMinutes: Int, onResult: (HabitSaveProblem?) -> Unit) -> Unit
+/** What a form hands its save: the habit as filled in, and where the result goes. */
+typealias HabitSave = (draft: HabitDraft, onResult: (HabitSaveProblem?) -> Unit) -> Unit
 
 /** What a [HabitForm] asks of its caller, read afresh at each use: the name rule, the time rule and the write. */
 internal class HabitFormActions(
@@ -156,7 +157,7 @@ class HabitForm internal constructor(
         saveAttemptedState.value = true
         if (problem != null || clash != null || savingState.value) return
         savingState.value = true
-        actions.value.onSave(nameState.value, minuteState.intValue, snoozeState.intValue) { result ->
+        actions.value.onSave(HabitDraft(name, minute, snoozeMinutes)) { result ->
             savingState.value = false
             when (result) {
                 is HabitSaveProblem.Name -> refusedState.value = result.problem
@@ -168,22 +169,20 @@ class HabitForm internal constructor(
 }
 
 /**
- * A [HabitForm] whose fields survive a configuration change. [nameProblem] is asked on every read of
+ * A [HabitForm] opening on [initial], whose fields survive a configuration change. [nameProblem] is asked on every read of
  * [HabitForm.problem], [timeClash] on every read of [HabitForm.clash], and [onSave] performs the
  * write; each is read at the moment it is used.
  */
 @Composable
 fun rememberHabitForm(
-    initialName: String,
-    initialMinute: Int,
-    initialSnoozeMinutes: Int,
+    initial: HabitDraft,
     nameProblem: (String) -> NameProblem?,
     timeClash: (Int) -> Habit?,
     onSave: HabitSave,
 ): HabitForm {
-    val name = rememberSaveable { mutableStateOf(initialName) }
-    val minute = rememberSaveable { mutableIntStateOf(initialMinute) }
-    val snooze = rememberSaveable { mutableIntStateOf(initialSnoozeMinutes) }
+    val name = rememberSaveable { mutableStateOf(initial.name) }
+    val minute = rememberSaveable { mutableIntStateOf(initial.reminderMinute) }
+    val snooze = rememberSaveable { mutableIntStateOf(initial.snoozeMinutes) }
     val saveAttempted = rememberSaveable { mutableStateOf(false) }
     val refused = rememberSaveable { mutableStateOf<NameProblem?>(null) }
     val actions = rememberUpdatedState(HabitFormActions(nameProblem, timeClash, onSave))

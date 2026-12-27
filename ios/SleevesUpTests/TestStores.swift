@@ -47,11 +47,16 @@ extension HabitStore {
         try XCTUnwrap((active + archived).first { $0.name == name }?.id, name ?? "the unnamed habit")
     }
 
+    /// A habit named `name` on the first free minute, as the editor opens a new one.
+    func create(name: String) throws -> Edit {
+        try create(HabitDraft(name: name, minute: freeMinute()))
+    }
+
     func rename(_ id: String, to name: String) throws -> Edit {
         guard let habit = (active + archived).first(where: { $0.id == id }) else {
-            return try edit(id, name: name, minute: 600, snoozeMinutes: 10)
+            return try edit(id, HabitDraft(name: name, minute: 600, snooze: 10))
         }
-        return try edit(id, name: name, minute: habit.reminderMinute, snoozeMinutes: habit.snoozeMinutes)
+        return try edit(id, HabitDraft(name: name, minute: habit.reminderMinute, snooze: habit.snoozeMinutes))
     }
 
     func setReminder(_ id: String, in stores: RecordStores, minute: Int? = nil, snoozeMinutes: Int? = nil) throws {

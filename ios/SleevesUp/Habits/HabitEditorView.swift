@@ -148,8 +148,8 @@ struct HabitEditorView: View {
     let problemFor: (String) -> NameProblem?
     /// Under the time when another active habit already holds that minute; nil when it is free.
     let minuteProblem: (Int) -> String?
-    /// Writes the habit with the name, minute and snooze length given; nil when the write failed.
-    let onSave: (_ name: String, _ reminderMinute: Int, _ snoozeMinutes: Int) -> HabitStore.Edit?
+    /// Writes the habit as filled in; nil when the write failed.
+    let onSave: (HabitDraft) -> HabitStore.Edit?
     /// Hears the habit saved and whether its reminders are on.
     let onSaved: (HabitRow, _ reminderOn: Bool) -> Void
     /// Nil for a new habit.
@@ -168,13 +168,11 @@ struct HabitEditorView: View {
 
     init(
         title: LocalizedStringKey,
-        initialName: String = "",
+        initial: HabitDraft,
         reminderOn: Bool = true,
-        reminderMinute: Int,
-        snoozeMinutes: Int = Int(NudgeConfig.shared.DEFAULT_SNOOZE_MINUTES),
         problemFor: @escaping (String) -> NameProblem?,
         minuteProblem: @escaping (Int) -> String?,
-        onSave: @escaping (_ name: String, _ reminderMinute: Int, _ snoozeMinutes: Int) -> HabitStore.Edit?,
+        onSave: @escaping (HabitDraft) -> HabitStore.Edit?,
         onSaved: @escaping (HabitRow, _ reminderOn: Bool) -> Void,
         archive: Archive? = nil
     ) {
@@ -184,10 +182,10 @@ struct HabitEditorView: View {
         self.onSave = onSave
         self.onSaved = onSaved
         self.archive = archive
-        _name = State(initialValue: initialName)
+        _name = State(initialValue: initial.name)
         _reminderOn = State(initialValue: reminderOn)
-        _reminderMinute = State(initialValue: reminderMinute)
-        _snoozeMinutes = State(initialValue: snoozeMinutes)
+        _reminderMinute = State(initialValue: initial.minute)
+        _snoozeMinutes = State(initialValue: initial.snooze)
     }
 
     var body: some View {
@@ -275,7 +273,7 @@ struct HabitEditorView: View {
     private func save() {
         saveAttempted = true
         guard refused == nil, problemFor(name) == nil, minuteProblem(reminderMinute) == nil else { return }
-        switch onSave(name, reminderMinute, snoozeMinutes) {
+        switch onSave(HabitDraft(name: name, minute: reminderMinute, snooze: snoozeMinutes)) {
         case let .saved(habit, _):
             onSaved(habit, reminderOn)
             dismiss()

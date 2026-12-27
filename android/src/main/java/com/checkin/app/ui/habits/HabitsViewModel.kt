@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.checkin.app.CheckInApplication
 import com.checkin.app.data.ArchiveResult
+import com.checkin.app.data.HabitDraft
 import com.checkin.app.data.HabitRules
 import com.checkin.app.data.HabitWrites
 import com.checkin.app.data.NameProblem
@@ -181,10 +182,10 @@ class HabitsViewModel(
     }
 
     /**
-     * Creates a habit when [habitId] is null, otherwise renames it, and stores [minute] and
-     * [snoozeMinutes] as its reminder settings, then calls [onResult] with [HabitSaveResult.Saved] and
-     * the habit's id — or [HabitSaveResult.Refused] with why it stored nothing:
-     * [HabitSaveProblem.TimeTaken] when another active habit holds [minute], asked of freshly read habits
+     * Creates a habit from [draft] when [habitId] is null, otherwise stores [draft] on that habit, then
+     * calls [onResult] with [HabitSaveResult.Saved] and the habit's id — or [HabitSaveResult.Refused]
+     * with why it stored nothing: [HabitSaveProblem.TimeTaken] when another active habit holds its
+     * minute, asked of freshly read habits
      * and times before any write, or [HabitSaveProblem.Name] when the repository refuses the name. A
      * habit that no longer exists stores nothing, sends [HabitsEvent.SaveFailed] and reports
      * [HabitSaveResult.Missing]. Saving selects nothing: a caller that shows the habit it added selects
@@ -193,21 +194,11 @@ class HabitsViewModel(
      * The result comes back because [nameProblem] and [timeClash] read the last emitted list, which a
      * write elsewhere can have overtaken: the caller keeps its fields until the write has landed.
      */
-    fun save(
-        habitId: String?,
-        name: String,
-        minute: Int,
-        snoozeMinutes: Int,
-        onResult: (HabitSaveResult) -> Unit = {},
-    ) {
+    fun save(habitId: String?, draft: HabitDraft, onResult: (HabitSaveResult) -> Unit = {}) {
         viewModelScope.launch {
             // Name and minute are checked again inside the write's transaction, against what it reads.
             val before = habitId?.let { habits.byId(it) }
-            val edit = if (habitId == null) {
-                habits.create(name, minute, snoozeMinutes)
-            } else {
-                habits.edit(habitId, name, minute, snoozeMinutes)
-            }
+            val edit = if (habitId == null) habits.create(draft) else habits.edit(habitId, draft)
             when (edit) {
                 is HabitEdit.Saved -> {
                     // A rename alone moves no reminder; anything else re-arms.
