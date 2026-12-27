@@ -43,9 +43,8 @@ object ExternalLinks {
         "https://play.google.com/store/apps/details?id=${context.packageName}"
 
     /**
-     * Opens a pre-filled draft. The address, subject and body travel twice, in the `mailto:` link
-     * ([FeedbackDraft.mailto]) and as extras: mail apps disagree about which they read, and Gmail
-     * takes the link alone.
+     * Opens a pre-filled draft. The `mailto:` link ([FeedbackDraft.mailto]) carries all of it, and
+     * the extras repeat it for a mail app that reads those instead.
      */
     fun sendFeedback(context: Context, draft: FeedbackDraft): Boolean {
         val intent = Intent(Intent.ACTION_SENDTO).apply {

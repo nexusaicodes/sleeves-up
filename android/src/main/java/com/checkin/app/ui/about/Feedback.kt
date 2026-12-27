@@ -6,7 +6,7 @@ import java.net.URLEncoder
 /** The subject and body handed to the user's mail app. */
 data class FeedbackDraft(val subject: String, val body: String) {
 
-    /** The `mailto:` link opening the draft, whole: Gmail reads a draft from its link alone and ignores the extras. */
+    /** The `mailto:` link (RFC 6068) opening the whole draft: its address, subject and body. */
     val mailto: String
         get() = "mailto:${Feedback.ADDRESS}?subject=${encoded(subject)}&body=${encoded(body)}"
 
