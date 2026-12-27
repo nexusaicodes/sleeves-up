@@ -256,7 +256,6 @@ tasks.named<VerifyComposableLength>("verifyComposableLength") {
     exceptions.set(
         listOf(
             "AppNavScaffold.kt: AppNavScaffold",
-            "AppRoot.kt: AppRoot",
             "CheckInScreen.kt: CheckInScreen",
             "PresenceCheckScreen.kt: PresenceCheckScreen",
             "WelcomeScreen.kt: WelcomeScreen",

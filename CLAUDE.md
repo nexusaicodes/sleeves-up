@@ -96,7 +96,7 @@ Every package, by what it holds and the types to start from; `verifyDocMap` hold
 - **`notify/`** — notifications: `Notifier` (guarded posting; the package map in its KDoc), `NotificationChannels`, `HabitChannels`, `HabitFollower`, `NotificationIds`.
 - **`notify/nudge/`** — habit reminders: `NudgeDispatcher` (the only poster), `GuardedNudges` (what everything outside calls), `NudgeWork` (what it guards), `NudgeAlarms`, `NudgeLog`, `NudgeCatalog`. Shared: `NudgeDay` (the ladder), `NudgeEligibility`, `NudgeSchedule`, `NudgeConfig`, `NudgeVoice`, `NudgePlan` (iOS's planner).
 - **`launch/`** — every nudge, widget and picker tap: `TapResolver`, `PresenceCheckSignal` (the gate the root is asked to show). Shared: `TapRouting`, `GateExpiry`.
-- **`ui/`** — `AppRoot` (ranks tour → account join → naming → picker/gate → widget page → nav host) and `SplashExit`.
+- **`ui/`** — `AppRoot` (draws one surface at a time), `RootSurface` (ranks them: tour → account join → naming → picker/gate → widget page → nav host) and `SplashExit`.
 - **`ui/update/`** — the in-app update offer: `AppUpdateOffer`, `UpdateCheckTurn`.
 - **`ui/checkin/`** — the Check-In tab and the check-out celebration: `CheckInScreen`, `CheckInViewModel`.
 - **`ui/history/`** — the History tab: `HistoryScreen`, `HistoryViewModel`. Shared: `CalendarMonth`.
