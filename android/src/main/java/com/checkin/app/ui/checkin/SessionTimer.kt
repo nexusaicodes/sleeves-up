@@ -45,17 +45,7 @@ internal val COMPACT_MARK = 110.dp
 internal val MARK_MIN = 150.dp
 internal val MARK_MAX = 200.dp
 
-/**
- * The mark's side given [room] above the readout: [wanted] where it fits, less where it does not down
- * to [least], and [compact] below that, which is as small as it goes.
- */
-internal fun markSide(wanted: Int, room: Int, least: Int, compact: Int): Int = when {
-    room >= wanted -> wanted
-    room >= least -> room
-    else -> minOf(wanted, compact)
-}
-
-/** The mark over the readout, the mark giving way first to a height too short for both ([markSide]). */
+/** The mark over the readout, the mark giving way first to a height too short for both ([CheckInFit.markSide]). */
 private class GaugeMeasurePolicy(private val markSize: Dp) : MeasurePolicy {
 
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
@@ -76,8 +66,12 @@ private class GaugeMeasurePolicy(private val markSize: Dp) : MeasurePolicy {
     override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int =
         side(room = 0) + MARK_TO_READOUT_GAP.roundToPx() + measurables.last().minIntrinsicHeight(width)
 
-    private fun Density.side(room: Int): Int =
-        markSide(markSize.roundToPx(), room, least = MARK_MIN.roundToPx(), compact = COMPACT_MARK.roundToPx())
+    private fun Density.side(room: Int): Int = CheckInFit.markSide(
+        markSize.roundToPx(),
+        room,
+        least = MARK_MIN.roundToPx(),
+        compact = COMPACT_MARK.roundToPx(),
+    )
 }
 
 private val MARK_TO_READOUT_GAP = Spacing.M

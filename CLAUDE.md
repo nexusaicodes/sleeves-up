@@ -98,7 +98,7 @@ Every package, by what it holds and the types to start from; `verifyDocMap` hold
 - **`launch/`** — every nudge, widget and picker tap: `TapResolver`, `PresenceCheckSignal` (the gate the root is asked to show). Shared: `TapRouting`, `GateExpiry`.
 - **`ui/`** — `AppRoot` (draws one surface at a time), `RootSurface` (ranks them: tour → account join → naming → picker/gate → widget page → nav host) and `SplashExit`.
 - **`ui/update/`** — the in-app update offer: `AppUpdateOffer`, `UpdateCheckTurn`.
-- **`ui/checkin/`** — the Check-In tab and the check-out celebration: `CheckInScreen`, `CheckInLayout` (how it fits a viewport), `CheckInViewModel`.
+- **`ui/checkin/`** — the Check-In tab and the check-out celebration: `CheckInScreen`, `CheckInLayout` (how it fits a viewport), `CheckInViewModel`. Shared: `CheckInFit`.
 - **`ui/history/`** — the History tab: `HistoryScreen`, `HistoryLayout` (how it fits a viewport), `HistoryViewModel`. Shared: `CalendarMonth`.
 - **`ui/reports/`** — the Reports tab: `ReportsScreen`, `ReportsViewModel`. Shared: `ReportScope`, `ReportFigures`, `ReportsSeries`.
 - **`ui/settings/`** — the Settings tab: `SettingsScreen`, `LanguageRow`.

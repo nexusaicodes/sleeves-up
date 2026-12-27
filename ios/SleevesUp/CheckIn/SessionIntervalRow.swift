@@ -64,12 +64,12 @@ private struct OngoingPulse: View {
         .accessibilityHidden(true)
     }
 
-    /// Each dot runs from `Opacity.pulseFloor` to 1 and back, one cycle out and one back, a stagger
-    /// after the one before.
+    /// Each dot runs from `Opacity.pulseFloor` to 1 and back, one cycle out and one back, eased, a
+    /// stagger after the one before.
     private func alpha(_ dot: Int, _ seconds: Double) -> Double {
         let t = (seconds - Double(dot) * Self.stagger).truncatingRemainder(dividingBy: 2 * Self.cycle)
         let phase = (t < 0 ? t + 2 * Self.cycle : t) / Self.cycle
-        let progress = phase <= 1 ? phase : 2 - phase
+        let progress = MotionCurve.fastOutSlowIn(phase <= 1 ? phase : 2 - phase)
         return Opacity.pulseFloor + (1 - Opacity.pulseFloor) * progress
     }
 }

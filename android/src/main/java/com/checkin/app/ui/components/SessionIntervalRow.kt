@@ -1,6 +1,7 @@
 package com.checkin.app.ui.components
 
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -129,8 +130,11 @@ private fun OngoingPulse(color: Color) {
                 initialValue = PULSE_MIN_ALPHA,
                 targetValue = 1f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(PULSE_CYCLE_MS, delayMillis = dot * PULSE_STAGGER_MS),
+                    animation = tween(PULSE_CYCLE_MS),
                     repeatMode = RepeatMode.Reverse,
+                    // Once, at the start: a delay in the animation itself would repeat every cycle and
+                    // drift the dots apart.
+                    initialStartOffset = StartOffset(dot * PULSE_STAGGER_MS),
                 ),
                 label = "ongoing-dot-$dot",
             )

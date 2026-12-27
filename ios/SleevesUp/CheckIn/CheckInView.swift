@@ -24,15 +24,15 @@ struct CheckInView: View {
     @State private var pendingCelebration: CheckOutCompleted?
     /// Whether the passed gate is still going; a write sync made wait may finish after it has gone.
     @State private var gateClosing = false
+    /// What went wrong with the last write, said in the toast.
     @State private var failure: String?
     /// A habit sheet to open, which the switcher does.
     @State private var door: HabitDoor?
     @State private var sessionsExpanded = false
-    /// The opened list's rows at their natural height, which the list takes up to its cap.
-    @State private var rowsHeight: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.displayScale) private var displayScale
     @ScaledMetric(relativeTo: .title2) private var actionIconSize: CGFloat = 28
-    /// The pill's chevron, the 24-point inline icon, as the month arrows draw it.
+    /// The pill's chevron, the 24-point inline icon, as the month stepper's arrows are.
     @ScaledMetric(relativeTo: .subheadline) private var chevronSize: CGFloat = Size.icon
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -91,26 +91,23 @@ struct CheckInView: View {
     /// Every habit is archived and no session is open: there is nothing to check in to.
     private var nothingToCheckInTo: Bool { habits.active.isEmpty && store.openSession == nil }
 
-    /// One viewport with the action in thumb reach; on a short screen or at an accessibility text
-    /// size the same content scrolls instead, since a fixed layout would clip rather than shrink.
+    /// The action in thumb reach at the foot of the viewport, whatever the text size or the open list ask
+    /// for. With no habit there is no gauge to give way, so a short screen or an accessibility text
+    /// size scrolls that page whole.
     private var screen: some View {
         GeometryReader { proxy in
-            // As on Android, the screen's whole height, its bars included, decides both whether it
-            // scrolls and how large the mark is.
+            // As on Android, the screen's whole height, its bars included, decides how large the mark is.
             let screenHeight = proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
-            let compact = screenHeight < Self.compactHeight || dynamicTypeSize.isAccessibilitySize
-            let mark = markSide(height: screenHeight)
-            Group {
-                if compact {
-                    ScrollView {
-                        page(compact: true, markSide: mark).frame(minHeight: proxy.size.height)
-                    }
-                } else {
-                    page(compact: false, markSide: mark).frame(height: proxy.size.height)
-                }
+            if !nothingToCheckInTo {
+                content(markSide: markSide(height: screenHeight))
+            } else if screenHeight < Self.compactHeight || dynamicTypeSize.isAccessibilitySize {
+                ScrollView { noActiveHabit.frame(minHeight: proxy.size.height) }
+            } else {
+                noActiveHabit.frame(height: proxy.size.height)
             }
         }
         .background(Palette.paper.ignoresSafeArea())
+        .toast($failure)
         .sheet(isPresented: $choosing) {
             HabitPickerView(habits: habits.active, onPick: picked, onDismiss: { choosing = false })
         }
@@ -137,12 +134,8 @@ struct CheckInView: View {
     /// The Check-In action's height, the one button labelled in Action label.
     private static let actionHeight: CGFloat = 64
 
-    /// Android's `COMPACT_HEIGHT_THRESHOLD`: below it the screen scrolls.
+    /// Android's `COMPACT_HEIGHT_THRESHOLD`: below it the mark is compact.
     private static let compactHeight: CGFloat = 560
-
-    @ViewBuilder private func page(compact: Bool, markSide: CGFloat) -> some View {
-        if nothingToCheckInTo { noActiveHabit } else { content(compact: compact, markSide: markSide) }
-    }
 
     /// With every habit archived: the empty state where the gauge stands, over Restore habit and New
     /// habit, the action where Check In stands. New habit keeps the primary's ink, since brass is the
@@ -154,7 +147,7 @@ struct CheckInView: View {
             )
             .padding(Spacing.xl)
             .frame(maxHeight: .infinity)
-            problem
+            readFailed
             Button(String(app: "Restore habit")) { door = .archived }
                 .buttonStyle(.ghost)
                 .accessibilityIdentifier("restoreHabit")
@@ -170,36 +163,48 @@ struct CheckInView: View {
         .readableWidth()
     }
 
-    /// What went wrong with the last write or read, above the action.
-    @ViewBuilder private var problem: some View {
-        if let message = failure ?? (store.readFailed ? HistoryText.readFailed : nil) {
-            Text(message).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
-                .multilineTextAlignment(.center)
-                .padding(.bottom, Spacing.m)
-        }
+    /// Above the action, where a read failed.
+    @ViewBuilder private var readFailed: some View {
+        if store.readFailed { ReadFailed().multilineTextAlignment(.center).padding(.bottom, Spacing.m) }
     }
 
-    /// The free height splits 0.6 above the gauge to 1 below it, Android's weights, so the gauge sits
-    /// a little above the middle of the space it has; a scrolling screen takes fixed gaps instead.
-    private func content(compact: Bool, markSide: CGFloat) -> some View {
-        WeightedColumn {
-            Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(AppLocale.current)))
-                .font(AppFont.bodyMediumEmphasis)
-                .foregroundStyle(Palette.inkMuted)
-            if compact { Spacer().frame(height: Spacing.s) } else { Color.clear.layoutValue(key: Weight.self, value: 0.6) }
-            if store.hasEverTracked { gauge(markSide: markSide) } else { welcome }
-            if compact { Spacer().frame(height: Spacing.m) } else { Color.clear.layoutValue(key: Weight.self, value: 1) }
-            problem
-            if !store.todaySessions.isEmpty {
-                sessions(scrollsInside: !compact).padding(.bottom, Spacing.m)
+    /// The date, the gauge and today's sessions, fitted by `CheckInColumn` and scrolling only where they
+    /// cannot fit, over the action pinned at the foot.
+    private func content(markSide: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            GeometryReader { proxy in
+                ScrollView {
+                    CheckInColumn(viewport: proxy.size.height, markSide: markSide, displayScale: displayScale) {
+                        Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(AppLocale.current)))
+                            .font(AppFont.bodyMediumEmphasis)
+                            .foregroundStyle(Palette.inkMuted)
+                            .checkInPart(.date)
+                        if store.hasEverTracked {
+                            mark.checkInPart(.mark)
+                            readout(markSide: markSide).checkInPart(.readout)
+                        } else {
+                            welcome.checkInPart(.welcome)
+                        }
+                        if !store.todaySessions.isEmpty {
+                            pill.checkInPart(.pill)
+                            if sessionsExpanded { ledger.checkInPart(.ledger).transition(.opacity) }
+                        }
+                    }
+                    .padding(.horizontal, Spacing.gutter)
+                    .readableWidth()
+                }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            action
+            VStack(spacing: 0) {
+                readFailed
+                action
+            }
+            .padding(.horizontal, Spacing.gutter)
+            .padding(.top, store.todaySessions.isEmpty ? 0 : Spacing.m)
+            .readableWidth()
         }
         // The date row sits a screen's top inset below the bar, as every tab's first line does.
-        .padding(.horizontal, Spacing.gutter)
-        .padding(.top, Spacing.l)
-        .padding(.bottom, Spacing.l)
-        .readableWidth()
+        .padding(.vertical, Spacing.l)
     }
 
     /// The first-run empty state, in place of a gauge that would only ever read zero: the mark at the
@@ -225,79 +230,66 @@ struct CheckInView: View {
         .multilineTextAlignment(.center)
     }
 
-    /// The brand lattice breathing while a session is open, still at rest, above the open session's
-    /// time counting up from its check-in (zero between sessions). The mark says one thing, whether a
-    /// session is open; the readout is the current session, never the day's total.
-    private func gauge(markSide: CGFloat) -> some View {
-        VStack(spacing: Spacing.m) {
-            BrandMark(mode: .pulse(running: store.openSession != nil), color: Palette.ink)
-                .frame(maxWidth: markSide, maxHeight: markSide)
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                let elapsed = store.openSession.map { Clock.nowMs(context.date) - $0.startedAt } ?? 0
-                Text(SessionText.live(max(elapsed, 0)))
-                    .font(markSide < Self.markMin || dynamicTypeSize.isAccessibilitySize ? AppFont.readoutCompact : AppFont.readout)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .foregroundStyle(Palette.ink)
-            }
+    /// The brand lattice breathing while a session is open, still at rest. It says one thing, whether a
+    /// session is open.
+    private var mark: some View { BrandMark(mode: .pulse(running: store.openSession != nil), color: Palette.ink) }
+
+    /// The open session's time counting up from its check-in, zero between sessions; never the day's total.
+    private func readout(markSide: CGFloat) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let elapsed = store.openSession.map { Clock.nowMs(context.date) - $0.startedAt } ?? 0
+            Text(SessionText.live(max(elapsed, 0)))
+                .font(
+                    markSide < CheckInColumn.markMin || dynamicTypeSize.isAccessibilitySize
+                        ? AppFont.readoutCompact : AppFont.readout
+                )
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .foregroundStyle(Palette.ink)
         }
     }
 
-    /// The mark's side, Android's `SessionTimer` sizing: 26% of the screen's whole height within 150
-    /// to 200 points, and 110 on a screen shorter than `compactHeight`. An accessibility text size
-    /// steps the readout down a style and scrolls the screen, but leaves the mark its size.
+    /// The mark's side where the height holds it, Android's `SessionTimer` sizing: 26% of the screen's
+    /// whole height within 150 to 200 points, and 110 on a screen shorter than `compactHeight`.
     private func markSide(height: CGFloat) -> CGFloat {
-        height < Self.compactHeight ? Self.compactMark : min(max(height * 0.26, Self.markMin), Self.markMax)
+        height < Self.compactHeight
+            ? CheckInColumn.compactMark : min(max(height * 0.26, CheckInColumn.markMin), Self.markMax)
     }
 
-    private static let compactMark: CGFloat = 110
-    private static let markMin: CGFloat = 150
     private static let markMax: CGFloat = 200
 
     /// Today's sessions as a pill stating the day once (`n sessions · Xh Ym today`, the open interval
     /// included live), which opens 8 below into the ledger, a tile per session.
-    private func sessions(scrollsInside: Bool) -> some View {
-        VStack(spacing: Spacing.s) {
-            Button {
-                withAnimation(reduceMotion ? nil : .expand) { sessionsExpanded.toggle() }
-            } label: {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    HStack(spacing: Spacing.s) {
-                        Text(String(app: "\(ReportText.sessions(store.todaySessions.count)) · \(SessionText.short(todayTotal(at: context.date))) today"))
-                            .font(AppFont.bodyMedium)
-                        Image(systemName: sessionsExpanded ? "chevron.up" : "chevron.down")
-                            .font(.system(size: chevronSize, weight: .medium))
-                            .accessibilityHidden(true)
-                    }
-                }
-                .foregroundStyle(Palette.inkMuted)
-                .padding(.horizontal, Spacing.l)
-                .padding(.vertical, Spacing.s)
-                .frame(minHeight: Size.minTouchTarget)
-                .background(Palette.paper200, in: Capsule())
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.pressed)
-            .accessibilityIdentifier("todaySessions")
-            .accessibilityHint(sessionsExpanded ? String(app: "Hide today's sessions") : String(app: "Show today's sessions"))
-            if sessionsExpanded {
-                // As tall as its rows up to the cap, the gap above it inside the cap, scrolling
-                // inside itself past it in the one-viewport layout; in full when the whole screen
-                // already scrolls. A scroll view takes every point it is offered, so it is given
-                // its rows' measured height rather than a maximum.
-                if scrollsInside {
-                    ScrollView {
-                        rows.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(height: min(rowsHeight, Self.sessionListMax - Spacing.s))
-                    .transition(.opacity)
-                } else {
-                    rows.transition(.opacity)
+    private var pill: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .expand) { sessionsExpanded.toggle() }
+        } label: {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                HStack(spacing: Spacing.s) {
+                    Text(String(app: "\(ReportText.sessions(store.todaySessions.count)) · \(SessionText.short(todayTotal(at: context.date))) today"))
+                        .font(AppFont.bodyMedium)
+                    Image(systemName: sessionsExpanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: chevronSize, weight: .medium))
+                        .accessibilityHidden(true)
                 }
             }
+            .foregroundStyle(Palette.inkMuted)
+            .padding(.horizontal, Spacing.l)
+            .padding(.vertical, Spacing.s)
+            .frame(minHeight: Size.minTouchTarget)
+            .background(Palette.paper200, in: Capsule())
+            .contentShape(Capsule())
         }
+        .buttonStyle(.pressed)
+        .accessibilityIdentifier("todaySessions")
+        .accessibilityHint(sessionsExpanded ? String(app: "Hide today's sessions") : String(app: "Show today's sessions"))
+    }
+
+    /// The opened ledger with its gap below the pill, scrolling inside itself where `CheckInColumn` gives
+    /// it less than its rows.
+    private var ledger: some View {
+        ScrollView { rows }.scrollBounceBehavior(.basedOnSize).padding(.top, Spacing.s)
     }
 
     /// "Check in to Gym" for the shown habit, "Check out of Gym" for the running one, or the bare
@@ -309,10 +301,6 @@ struct CheckInView: View {
         }
         return habits.selected?.name.map { String(app: "Check in to \($0)") } ?? String(app: "Check In")
     }
-
-    /// Android's `SESSION_LIST_MAX`: the opened list and the gap above it, four 40-point tiles whole
-    /// and about half of a fifth, so the cut reads as more to scroll.
-    private static let sessionListMax: CGFloat = 200
 
     /// A tile per session, Android's untitled `RowGroup`: the row 16 in from the tile's sides with 8
     /// above and below it, beyond the row's own 4, so one caption line makes a 40-point tile.
@@ -356,6 +344,7 @@ struct CheckInView: View {
                     .truncationMode(.tail)
             }
             .foregroundStyle(colors.label)
+            .padding(.horizontal, Spacing.xl)
             .frame(maxWidth: .infinity, minHeight: Self.actionHeight)
             .background(colors.fill, in: Capsule())
             .contentShape(Capsule())
@@ -453,43 +442,4 @@ struct CheckInView: View {
             failure = HabitText.saveFailed
         }
     }
-}
-
-/// A column whose fixed children take their own heights and whose `Weight`ed children share the
-/// height left over in proportion to their weights, Compose's `Modifier.weight` in a `Column`.
-private struct WeightedColumn: Layout {
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
-        let fixed = heights(subviews, width: width, offered: proposal.height).reduce(0, +)
-        return CGSize(width: width, height: max(proposal.height ?? fixed, fixed))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let fixed = heights(subviews, width: bounds.width, offered: bounds.height)
-        let free = max(bounds.height - fixed.reduce(0, +), 0)
-        let weights = subviews.reduce(CGFloat(0)) { $0 + $1[Weight.self] }
-        var y = bounds.minY
-        for (index, subview) in subviews.enumerated() {
-            let weight = subview[Weight.self]
-            let height = weight > 0 ? free * weight / weights : fixed[index]
-            subview.place(
-                at: CGPoint(x: bounds.midX, y: y), anchor: .top,
-                proposal: ProposedViewSize(width: bounds.width, height: height)
-            )
-            y += height
-        }
-    }
-
-    /// Each fixed child's height at `width`, offered the column's whole height; zero for a weighted one.
-    private func heights(_ subviews: Subviews, width: CGFloat, offered: CGFloat?) -> [CGFloat] {
-        subviews.map {
-            $0[Weight.self] > 0 ? 0 : $0.sizeThatFits(ProposedViewSize(width: width, height: offered)).height
-        }
-    }
-}
-
-/// A `WeightedColumn` child's share of the free height; zero for a child sized by its content.
-private struct Weight: LayoutValueKey {
-    static let defaultValue: CGFloat = 0
 }
