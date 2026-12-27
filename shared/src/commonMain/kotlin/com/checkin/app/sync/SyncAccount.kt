@@ -11,8 +11,8 @@ import kotlin.concurrent.Volatile
  * worked out from facts ([SyncSetupRules.stage]), never stored. The Sync screen and first run's join
  * drive it.
  *
- * - **Sign-in** stores the token and the account id; the code step's address is kept as
- *   `pending_sign_in_email` until then, so it survives the app being closed.
+ * - **Sign-in** stores the token, the account id and the address as `signed_in_email`; the code step's
+ *   address is kept as `pending_sign_in_email` until then, so it survives the app being closed.
  * - **Joining** downloads the account's record first ([SyncRunner.fetch]), offers the preview, then
  *   one transaction ([SyncRecord.join]); what each app keeps by a matched habit's id follows it
  *   ([SyncEffects.onHabitMoved]).
@@ -134,6 +134,7 @@ class SyncAccount(
                 store.token = result.value.token
                 store.accountId = result.value.account?.id
                 store.pendingSignInEmail = null
+                store.signedInEmail = email
                 account = result.value.account
             }
         }

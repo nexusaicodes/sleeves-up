@@ -14,6 +14,9 @@ interface SyncStore {
     /** The address a sign-in code was last sent to, so the code step survives the app being closed. */
     var pendingSignInEmail: String?
 
+    /** The address this device signed in with, for the Sync screen: the server never says it. */
+    var signedInEmail: String?
+
     /** The session this device was last granted the lease for. */
     var leaseSessionId: String?
     var links: SyncLinks

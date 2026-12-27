@@ -38,7 +38,7 @@ import kotlinx.coroutines.sync.withLock
 /** The Sync screen's steps, as drawn: [SetupStage] with the account read and the automatic steps folded in. */
 enum class SetupStep { EMAIL, CODE, PURCHASE, WORKING, MERGE_PREVIEW, DONE }
 
-/** The step and the address the code went to, shown on the code step. */
+/** The step, and the address: the one the code went to on the code step, the one signed in with after it. */
 data class SetupProgress(val step: SetupStep = SetupStep.EMAIL, val email: String? = null)
 
 /**
@@ -259,7 +259,8 @@ class SyncViewModel(
     }
 
     private suspend fun show(step: SetupStep, onArrive: suspend () -> Unit = {}) {
-        _uiState.update { it.copy(progress = SetupProgress(step, store.pendingSignInEmail), preview = null) }
+        val email = store.pendingSignInEmail ?: store.signedInEmail
+        _uiState.update { it.copy(progress = SetupProgress(step, email), preview = null) }
         onArrive()
     }
 

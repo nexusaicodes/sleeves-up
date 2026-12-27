@@ -73,7 +73,7 @@ final class SyncModel {
     static let resendWaitSeconds = 60
 
     private(set) var step = SetupStep.email
-    /// The email a code was sent to.
+    /// The email a code was sent to, then the one signed in with.
     private(set) var email: String?
     private(set) var loaded = false
     private(set) var working: Action?
@@ -192,7 +192,7 @@ final class SyncModel {
 
     private func show(_ next: SetupStep) {
         step = next
-        email = store.pendingSignInEmail
+        email = store.pendingSignInEmail ?? store.signedInEmail
         preview = nil
         if next != .purchase { pending = false }
     }

@@ -48,6 +48,10 @@ class DeviceStore(
         get() = values.string(PENDING_SIGN_IN_EMAIL)
         set(value) = values.put(PENDING_SIGN_IN_EMAIL, value)
 
+    override var signedInEmail: String?
+        get() = values.string(SIGNED_IN_EMAIL)
+        set(value) = values.put(SIGNED_IN_EMAIL, value)
+
     override var leaseSessionId: String?
         get() = values.string(LEASE_SESSION_ID)
         set(value) = values.put(LEASE_SESSION_ID, value)
@@ -72,7 +76,7 @@ class DeviceStore(
     fun changes(): Flow<String> = values.changes()
 
     /**
-     * Leaving the account (docs/app-data.md §9, Leaving): the token, the account, the address, the lease
+     * Leaving the account (docs/app-data.md §9, Leaving): the token, the account, its address, the lease
      * note, the links and the pending deletion go; [note] (`signed_out` or `account_deleted`) stays
      * as the last problem, the one that outlives the account. The device id stays.
      */
@@ -81,6 +85,7 @@ class DeviceStore(
             AUTH_TOKEN,
             ACCOUNT_ID,
             PENDING_SIGN_IN_EMAIL,
+            SIGNED_IN_EMAIL,
             LEASE_SESSION_ID,
             SYNC_LINKS,
             DELETION_DUE_AT,
@@ -96,6 +101,7 @@ class DeviceStore(
         const val ACCOUNT_ID = "account_id"
         const val AUTH_TOKEN = "auth_token"
         const val PENDING_SIGN_IN_EMAIL = "pending_sign_in_email"
+        const val SIGNED_IN_EMAIL = "signed_in_email"
         const val LEASE_SESSION_ID = "lease_session_id"
         const val SYNC_LINKS = "sync_links"
         const val DELETION_DUE_AT = "deletion_due_at"

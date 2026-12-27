@@ -94,7 +94,7 @@ class SyncViewModelTest {
         vm.submitCode(FakeSyncServer.CODE)
         runCurrent()
         // Entitled and empty: the record uploads by itself and sync is on.
-        assertEquals(SetupStep.DONE, vm.uiState.value.progress.step)
+        assertEquals(SetupProgress(SetupStep.DONE, "a@example.com"), vm.uiState.value.progress)
         assertTrue(phone.local.isOn())
         assertEquals(1, vm.uiState.value.devices?.size)
     }
@@ -129,6 +129,8 @@ class SyncViewModelTest {
 
         assertEquals(SetupStep.EMAIL, vm.uiState.value.progress.step)
         assertNull(phone.store.token)
+        assertNull(phone.store.signedInEmail)
+        assertNull(vm.uiState.value.progress.email)
         assertNull(vm.uiState.value.note)
     }
 

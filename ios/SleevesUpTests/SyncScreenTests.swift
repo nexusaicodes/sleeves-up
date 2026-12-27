@@ -104,6 +104,8 @@ final class SyncScreenTests: XCTestCase {
         await model.cancelSetup()
         XCTAssertEqual(model.step, .email)
         XCTAssertNil(device.stores.device.token)
+        XCTAssertNil(device.stores.device.signedInEmail)
+        XCTAssertNil(model.email)
         XCTAssertTrue(server.tokens.isEmpty)
         XCTAssertNil(model.note)
     }
@@ -129,6 +131,7 @@ final class SyncScreenTests: XCTestCase {
         await settle { self.model.devices != nil }
         await model.cancelSetup()
         XCTAssertEqual(model.step, .done)
+        XCTAssertEqual(model.email, "a@example.com")
         XCTAssertEqual(model.status, SyncModel.Status(lastSyncedAt: clock.nowMs, problem: nil, owesPush: false))
         XCTAssertEqual(model.devices?.map(\.isThisDevice), [true])
     }
