@@ -1,6 +1,7 @@
 package com.checkin.app.session
 
 import com.checkin.app.data.repository.CheckInRepository
+import com.checkin.app.platform.guarded
 import com.checkin.app.service.CheckInService
 import com.checkin.app.service.ServiceController
 import com.checkin.app.time.TimeSource
@@ -43,15 +44,11 @@ class SessionWatchdog(
      *
      * Never throws, for the reason given in [SessionAlarmReceiver]: every caller is a
      * fire-and-forget `launch` on the app-wide scope. Killing the process would be a poor outcome
-     * for a mechanism whose whole job is recovering from one that died. There is nowhere to report
-     * the swallowed failure to — the next caller retrying *is* the recovery.
+     * for a mechanism whose whole job is recovering from one that died. The next caller retrying
+     * *is* the recovery. A cancelled caller is still cancelled.
      */
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    suspend fun reviveIfNeeded(): Boolean = try {
-        attemptRevive()
-    } catch (_: Exception) {
-        false
-    }
+    suspend fun reviveIfNeeded(): Boolean =
+        guarded("SessionWatchdog.reviveIfNeeded", fallback = false) { attemptRevive() }
 
     private suspend fun attemptRevive(): Boolean {
         // Alarms first, and unconditionally: a force stop clears them while leaving the row open,

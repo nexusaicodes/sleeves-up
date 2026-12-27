@@ -30,7 +30,7 @@ import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.ui.about.ExternalLinks
 import com.checkin.app.ui.about.Feedback
-import com.checkin.app.ui.about.rememberFeedbackDraft
+import com.checkin.app.ui.about.feedbackDraft
 import com.checkin.app.ui.components.AppIconButton
 import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.ConstrainedContent
@@ -110,7 +110,6 @@ private fun SignInSteps(state: SyncViewModel.UiState, viewModel: SyncViewModel) 
 @Composable
 private fun DownloadPage(state: SyncViewModel.UiState, onRetry: () -> Unit) {
     val context = LocalContext.current
-    val draft = rememberFeedbackDraft()
     val feedbackLabel = stringResource(R.string.about_feedback)
     // Said on the page itself: there is no snackbar host above first run.
     var noEmailApp by rememberSaveable { mutableStateOf(false) }
@@ -130,7 +129,7 @@ private fun DownloadPage(state: SyncViewModel.UiState, onRetry: () -> Unit) {
                     Spacer(modifier = Modifier.height(Spacing.L))
                     Button.Secondary(
                         onClick = {
-                            if (!ExternalLinks.sendFeedback(context, draft)) {
+                            if (!ExternalLinks.sendFeedback(context, feedbackDraft())) {
                                 ExternalLinks.copyToClipboard(context, label = feedbackLabel, text = Feedback.ADDRESS)
                                 noEmailApp = true
                             }

@@ -47,34 +47,34 @@ class PlayAppUpdates(context: Context) : AppUpdates {
     private var lastInfo: AppUpdateInfo? = null
 
     override fun check(onResult: (UpdateStatus?) -> Unit) {
-        runCatching {
+        guarded("AppUpdates.check", onFailure = { onResult(null) }) {
             manager.appUpdateInfo
                 .addOnSuccessListener { info ->
                     lastInfo = info
                     onResult(info.toStatus())
                 }
                 .addOnFailureListener { onResult(null) }
-        }.onFailure { onResult(null) }
+        }
     }
 
     override fun startFlexible(launcher: ActivityResultLauncher<IntentSenderRequest>): Boolean {
         val info = lastInfo ?: return false
         lastInfo = null
-        return runCatching {
+        return guarded("AppUpdates.startFlexible", fallback = false) {
             manager.startUpdateFlowForResult(info, launcher, AppUpdateOptions.defaultOptions(AppUpdateType.FLEXIBLE))
-        }.getOrDefault(false)
+        }
     }
 
     override fun completeUpdate() {
-        runCatching { manager.completeUpdate() }
+        guarded("AppUpdates.completeUpdate") { manager.completeUpdate() }
     }
 
     override fun watchDownloads(onDownloaded: () -> Unit): () -> Unit {
         val listener = InstallStateUpdatedListener { state ->
             if (state.installStatus() == InstallStatus.DOWNLOADED) onDownloaded()
         }
-        runCatching { manager.registerListener(listener) }
-        return { runCatching { manager.unregisterListener(listener) } }
+        guarded("AppUpdates.watchDownloads") { manager.registerListener(listener) }
+        return { guarded("AppUpdates.unwatchDownloads") { manager.unregisterListener(listener) } }
     }
 
     private fun AppUpdateInfo.toStatus() = UpdateStatus(

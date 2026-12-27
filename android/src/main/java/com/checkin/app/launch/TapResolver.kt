@@ -3,10 +3,10 @@ package com.checkin.app.launch
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitRepository
 import com.checkin.app.notify.nudge.NudgeResponses
+import com.checkin.app.platform.guarded
 import com.checkin.app.time.TimeSource
 import com.checkin.app.ui.presence.PresenceCheckSignal
 import com.checkin.app.ui.presence.PresenceCheckSignal.Reason
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -85,17 +85,15 @@ class TapResolver(
         }
     }
 
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private fun resolve(decide: suspend () -> TapOutcome) {
         // Raised before the launch, so not one frame of the nav host is drawn in between.
         PresenceCheckSignal.resolvingTaps.update { it + 1 }
         scope.launch {
             try {
-                apply(decide())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                withContext(noticeContext) { notices.notResolved() }
+                guarded(
+                    "TapResolver.resolve",
+                    onFailure = { withContext(noticeContext) { notices.notResolved() } },
+                ) { apply(decide()) }
             } finally {
                 PresenceCheckSignal.resolvingTaps.update { it - 1 }
             }

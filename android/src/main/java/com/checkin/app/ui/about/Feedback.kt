@@ -1,5 +1,7 @@
 package com.checkin.app.ui.about
 
+import com.checkin.app.diagnostics.Failure
+
 /** The subject and body handed to the user's mail app. */
 data class FeedbackDraft(val subject: String, val body: String)
 
@@ -22,7 +24,8 @@ object Feedback {
     /** The contact address on the Play listing, so users see one address in both places. */
     const val ADDRESS = "saksham@nexusai.world"
 
-    fun draft(app: AppBuild, device: DeviceBuild): FeedbackDraft = FeedbackDraft(
+    /** [problems] are the failures this device recorded lately; with none, the footer says nothing of them. */
+    fun draft(app: AppBuild, device: DeviceBuild, problems: List<Failure>): FeedbackDraft = FeedbackDraft(
         subject = "Sleeves Up feedback (${app.versionName})",
         // Leading blank lines put the cursor above the footer in every mail app worth the name.
         body = buildString {
@@ -32,6 +35,8 @@ object Feedback {
             append("App: Sleeves Up ${app.versionName} (${app.versionCode})\n")
             append("Device: ${deviceName(device.manufacturer, device.model)}\n")
             append("Android: ${device.androidRelease} (API ${device.sdkInt})\n")
+            if (problems.isNotEmpty()) append("Recent problems:\n")
+            problems.forEach { append("${it.line}\n") }
         },
     )
 

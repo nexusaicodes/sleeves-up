@@ -36,6 +36,7 @@ import com.checkin.app.platform.PlayAppUpdates
 import com.checkin.app.platform.SeenPrompts
 import com.checkin.app.platform.SettingsStore
 import com.checkin.app.platform.SharedPrefsSeenPrompts
+import com.checkin.app.platform.guarded
 import com.checkin.app.record.Uuid7
 import com.checkin.app.service.AndroidServiceController
 import com.checkin.app.service.CheckInService
@@ -133,8 +134,10 @@ interface AppContainer {
      */
     fun launchLanguageRefresh() {
         applicationScope.launch {
-            runCatching { habitChannels.sync(habitRepository.allHabitsFlow().first()) }
-            if (CheckInService.isRunning) runCatching { serviceController.refreshFromDb() }
+            guarded("AppContainer.renameChannels") { habitChannels.sync(habitRepository.allHabitsFlow().first()) }
+            if (CheckInService.isRunning) {
+                guarded("AppContainer.refreshTimer") { serviceController.refreshFromDb() }
+            }
             widgetSync.redraw()
         }
     }
@@ -365,8 +368,12 @@ class DefaultAppContainer(context: Context) : AppContainer {
     private suspend fun afterSyncApplied(applied: LocalRecord.Applied) {
         if (!applied.any) return
         if (applied.closed) serviceController.stop()
-        if (applied.opened || applied.closed) sessionWatchdog.reviveIfNeeded()
-        nudges.launchRearm()
+        // Re-armed even when the revive is cancelled, as a round a caller stopped waiting on is.
+        try {
+            if (applied.opened || applied.closed) sessionWatchdog.reviveIfNeeded()
+        } finally {
+            nudges.launchRearm()
+        }
         widgetSync.redraw()
     }
 

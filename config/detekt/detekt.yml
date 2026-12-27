@@ -36,8 +36,8 @@ exceptions:
   TooGenericExceptionCaught:
     # Catching broad exceptions is load-bearing in a few seams — a refused foreground start must
     # never take the running session down, and a watchdog revive runs on a scope with no handler.
-    # Those sites carry a site-level @Suppress naming the reason; a new one needs the same
-    # justification.
+    # Those sites go through `guarded` (platform/Diagnostics.kt), which records the failure; a new
+    # catch written by hand needs a site-level @Suppress naming the reason.
     active: true
   SwallowedException:
     active: true

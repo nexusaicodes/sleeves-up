@@ -63,6 +63,7 @@ import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.LockOutline
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
+import com.checkin.app.platform.Diagnostics
 import com.checkin.app.ui.components.AppIconButton
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.Spacing
@@ -267,6 +268,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                             cameraProviderFuture.get()
                         } catch (e: Exception) {
                             Log.e(TAG, "Camera provider unavailable", e)
+                            Diagnostics.record("PresenceCheckScreen.provider", e)
                             readings.onUnusable()
                             return@addListener
                         }
@@ -313,6 +315,7 @@ fun PresenceCheckScreen(title: String, onAuthSuccess: () -> Unit, onDismiss: () 
                             // A camera that failed to bind will never report a face, so the fallback
                             // is offered now rather than after the wait.
                             Log.e(TAG, "Camera bind failed", e)
+                            Diagnostics.record("PresenceCheckScreen.bind", e)
                             readings.onUnusable()
                         }
                     }, ContextCompat.getMainExecutor(ctx))

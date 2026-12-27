@@ -3,6 +3,8 @@ package com.checkin.app.notify
 import com.checkin.app.data.local.Habit
 import com.checkin.app.notify.nudge.GuardedNudges
 import com.checkin.app.notify.nudge.NudgeSchedule
+import com.checkin.app.platform.Diagnostics
+import com.checkin.app.platform.guarded
 import com.checkin.app.util.syncRetryDelayMs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -58,12 +60,13 @@ class HabitSync(
         flow { emitAll(habits()) }
             .retryWhen { cause, attempt ->
                 if (cause is CancellationException) return@retryWhen false
+                Diagnostics.record("HabitSync.habits", cause)
                 nudges.armFallback()
                 delay(retryDelayMs(attempt))
                 true
             }
             .collect { all ->
-                runCatching { channels.sync(all) }
+                guarded("HabitSync.channels") { channels.sync(all) }
                 earliest =
                     all.filterNot { it.archived }.minOfOrNull { it.reminderMinute } ?: NudgeSchedule.DEFAULT_MINUTE
                 nudges.rearmNow()

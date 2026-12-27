@@ -15,6 +15,7 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.compose.ui.unit.IntSize
+import com.checkin.app.platform.Diagnostics
 
 /*
  * What the presence check asks the front camera, with no composition involved: what it can detect,
@@ -45,6 +46,7 @@ internal fun frontCameraDetectMode(provider: ProcessCameraProvider): Int? = try 
     )
 } catch (e: Exception) {
     Log.e(TAG, "Could not read face-detect modes", e)
+    Diagnostics.record("PresenceHardware.detectMode", e)
     null
 }
 
@@ -77,6 +79,7 @@ internal fun frontCameraActiveArray(provider: ProcessCameraProvider): Rect? = tr
         .getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
 } catch (e: Exception) {
     Log.e(TAG, "Could not read the active array", e)
+    Diagnostics.record("PresenceHardware.activeArray", e)
     null
 }
 

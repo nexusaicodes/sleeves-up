@@ -14,7 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.checkin.app.di.AppContainer
 import com.checkin.app.platform.SeenPrompts
-import kotlinx.coroutines.CancellationException
+import com.checkin.app.platform.guarded
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -63,11 +63,13 @@ fun rememberWidgetPage(container: AppContainer, step: FirstRun.Step, celebration
     val due = remember { mutableStateOf(false) }
     val canPin = remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(widgets) {
-        canPin.value = withContext(Dispatchers.IO) { runCatching { widgets.canRequestPin() }.getOrDefault(false) }
+        canPin.value = withContext(Dispatchers.IO) {
+            guarded("WidgetPageState.canRequestPin", fallback = false) { widgets.canRequestPin() }
+        }
     }
     val onAddWidget: (() -> Unit)? = remember(canPin.value) {
         if (canPin.value == true) {
-            { runCatching { widgets.requestPin() } }
+            { guarded("WidgetPageState.requestPin") { widgets.requestPin() } }
         } else {
             null
         }
@@ -84,7 +86,9 @@ fun rememberWidgetPage(container: AppContainer, step: FirstRun.Step, celebration
         val firstRunOver = step == FirstRun.Step.NONE ||
             (step == FirstRun.Step.ASK_NOTIFICATIONS && celebration != null)
         if (!firstRunOver || seen.value) return@LaunchedEffect
-        val placed = withContext(Dispatchers.IO) { runCatching { widgets.placed() }.getOrNull() }
+        val placed = withContext(Dispatchers.IO) {
+            guarded("WidgetPageState.placed", fallback = null) { widgets.placed() }
+        }
         // Unknown counts as placed for this start: a page about a widget the user may already have
         // is the worse miss.
         if (placed != false) {
@@ -95,13 +99,9 @@ fun rememberWidgetPage(container: AppContainer, step: FirstRun.Step, celebration
             }
             return@LaunchedEffect
         }
-        val checkedOut = try {
+        // Unreadable: not owed this time; the next start or check-out asks again.
+        val checkedOut = guarded("WidgetPageState.hasUserCheckOut", fallback = false) {
             container.checkInRepository.hasUserCheckOut()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
-            // Not owed this time; the next start or check-out asks again.
-            false
         }
         due.value = FirstRun.widgetPageOwed(seen.value, checkedOut, widgetPlaced = false)
     }

@@ -1,9 +1,9 @@
 package com.checkin.app.notify.nudge
 
 import com.checkin.app.data.local.Habit
+import com.checkin.app.platform.guarded
 import com.checkin.app.record.NudgeEventKind
 import com.checkin.app.time.TimeSource
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -49,26 +49,21 @@ class GuardedNudges(
 ) : NudgeResponses {
 
     /** One dispatcher pass, for the checkpoint receiver and the hourly worker. */
-    suspend fun runPass() = guarded {
-        try {
-            catchUp()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // A pass that could not catch up rings from what is here.
-        }
+    suspend fun runPass() = attempt("GuardedNudges.runPass") {
+        // A pass that could not catch up rings from what is here.
+        guarded("GuardedNudges.catchUp") { catchUp() }
         runOnce()
     }
 
     /** Re-arms the checkpoint alarm from the current habits, times, rings and responses. */
-    suspend fun rearmNow() = guarded(call = rearm)
+    suspend fun rearmNow() = attempt("GuardedNudges.rearmNow", call = rearm)
 
     /**
      * Records [response] to [habitUuid]'s reminder for the ring of [day] (`yyyy-MM-dd`, or null for a
      * tap), then clears it and re-arms; see `NudgeDispatcher.respond`.
      */
     suspend fun respond(habitId: String, kind: NudgeEventKind, day: String?, step: Int?) =
-        guarded(fallBack = false) { recordResponse(habitId, kind, day, step) }
+        attempt("GuardedNudges.respond", fallBack = false) { recordResponse(habitId, kind, day, step) }
 
     /**
      * Retires [habit]'s reminder at once, on the caller's thread, so it is gone before the gate the
@@ -76,7 +71,7 @@ class GuardedNudges(
      * needs no permission, so the retire is not gated on [firstRunPending]; the record is.
      */
     override fun tapped(habit: Habit) {
-        runCatching { retireNow(habit.id) }
+        guarded("GuardedNudges.tapped") { retireNow(habit.id) }
         scope.launch { respond(habit.id, NudgeEventKind.TAPPED, null, null) }
     }
 
@@ -91,18 +86,13 @@ class GuardedNudges(
     /** Arms the earliest band any habit could have, which needs no database. */
     fun armFallback() {
         if (firstRunPending()) return
-        runCatching { alarms.armFallback(timeSource.nowMillis(), timeSource.zone(), earliestMinute()) }
+        guarded("GuardedNudges.armFallback") {
+            alarms.armFallback(timeSource.nowMillis(), timeSource.zone(), earliestMinute())
+        }
     }
 
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private suspend fun guarded(fallBack: Boolean = true, call: suspend () -> Unit) {
+    private suspend fun attempt(place: String, fallBack: Boolean = true, call: suspend () -> Unit) {
         if (firstRunPending()) return
-        try {
-            call()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            if (fallBack) armFallback()
-        }
+        guarded(place, onFailure = { if (fallBack) armFallback() }) { call() }
     }
 }

@@ -12,7 +12,7 @@ import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
-import kotlinx.coroutines.CancellationException
+import com.checkin.app.platform.guarded
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -231,12 +231,5 @@ class PurchaseSettler(
     }
 
     // A Keystore or billing failure: the next return to the foreground tries again.
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private suspend fun quietly(block: suspend () -> Unit) = try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        Unit
-    }
+    private suspend fun quietly(block: suspend () -> Unit) = guarded("PurchaseSettler.settle") { block() }
 }

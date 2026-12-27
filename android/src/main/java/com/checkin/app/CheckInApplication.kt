@@ -7,6 +7,7 @@ import com.checkin.app.di.AppContainer
 import com.checkin.app.di.DefaultAppContainer
 import com.checkin.app.notify.NotificationChannels
 import com.checkin.app.notify.nudge.NudgeWorker
+import com.checkin.app.platform.Diagnostics
 import com.checkin.app.util.useLatinDigitsByDefault
 
 /** Owns the app-wide [AppContainer] (manual DI — no framework). */
@@ -16,6 +17,7 @@ class CheckInApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Diagnostics.install(this)
         useLatinDigitsByDefault()
         container = DefaultAppContainer(this)
         // Registered here rather than in the service, so a channel exists before anything tries to

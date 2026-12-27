@@ -7,6 +7,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.checkin.app.CheckInApplication
+import com.checkin.app.platform.guarded
 import com.checkin.app.record.NudgeRecord
 import java.util.concurrent.TimeUnit
 
@@ -25,7 +26,11 @@ class NudgeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
 
     override suspend fun doWork(): Result {
         val container = (applicationContext as CheckInApplication).container
-        return runCatching {
+        // A failed pass still reports success, because `Result.failure()` is terminal for periodic
+        // work: one transient throw would cancel every future pass and silence nudges until the next
+        // cold start. Retrying is pointless anyway: the next pass is an hour away and re-evaluates
+        // against fresher state.
+        guarded("NudgeWorker.doWork") {
             // Piggy-backed on the pass that already runs: a session whose service was killed gets a
             // chance to recover roughly hourly rather than waiting for the user to open the app. The
             // start may be refused here — background foreground-service starts are restricted, and a
@@ -40,14 +45,8 @@ class NudgeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             val now = container.timeSource.nowMillis()
             // The record keeps reminders for the 60-day window the wording rotation reads (docs/app-data.md §4).
             container.nudgeLog.prune(NudgeRecord.retentionCutoff(now))
-        }.fold(
-            onSuccess = { Result.success() },
-            // A failed pass still reports success, because `Result.failure()` is terminal for
-            // periodic work — one transient throw would cancel every future pass and silence nudges
-            // until the next cold start. Retrying is pointless anyway: the next pass is an hour away
-            // and re-evaluates against fresher state.
-            onFailure = { Result.success() },
-        )
+        }
+        return Result.success()
     }
 
     companion object {

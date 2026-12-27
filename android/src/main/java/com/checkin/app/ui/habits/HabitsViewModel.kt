@@ -16,7 +16,7 @@ import com.checkin.app.data.repository.HabitEdit
 import com.checkin.app.data.repository.HabitRepository
 import com.checkin.app.notify.nudge.NudgeSchedule
 import com.checkin.app.notify.nudge.ReminderSlot
-import kotlinx.coroutines.CancellationException
+import com.checkin.app.platform.guarded
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -257,24 +257,16 @@ class HabitsViewModel(
      * put away with; a failed one, or one whose habit is gone, says so ([HabitsEvent.SaveFailed]), as
      * iOS does.
      */
-    @Suppress("TooGenericExceptionCaught")
     fun restore(habit: Habit) {
         viewModelScope.launch {
-            val result = try {
-                habits.restore(habit.id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                eventChannel.send(HabitsEvent.SaveFailed)
-                return@launch
-            }
+            val result = guarded("HabitsViewModel.restore", fallback = null) { habits.restore(habit.id) }
             when (result) {
                 is HabitEdit.Saved -> result.movedToMinute?.let { moved ->
                     eventChannel.send(HabitsEvent.RestoredTimeMoved(habit.name, moved))
                     rearmNudges()
                 }
                 is HabitEdit.Rejected -> eventChannel.send(HabitsEvent.RestoreRefused(habit.name))
-                is HabitEdit.TimeTaken, HabitEdit.Missing -> eventChannel.send(HabitsEvent.SaveFailed)
+                is HabitEdit.TimeTaken, HabitEdit.Missing, null -> eventChannel.send(HabitsEvent.SaveFailed)
             }
         }
     }

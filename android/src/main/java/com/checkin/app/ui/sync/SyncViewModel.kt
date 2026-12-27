@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.checkin.app.CheckInApplication
+import com.checkin.app.platform.guarded
 import com.checkin.app.sync.ApiResult
 import com.checkin.app.sync.DeviceRep
 import com.checkin.app.sync.DeviceStore
@@ -21,7 +22,6 @@ import com.checkin.app.sync.SyncRunner
 import com.checkin.app.sync.SyncSetupRules
 import com.checkin.app.sync.SyncTrouble
 import com.checkin.app.util.MILLIS_PER_SECOND
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -462,16 +462,9 @@ class SyncViewModel(
         }
     }
 
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private fun load(block: suspend () -> Unit) {
         viewModelScope.launch {
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _uiState.update { it.copy(problem = Problem.DEVICE) }
-            }
+            guarded("SyncViewModel.load", onFailure = { sayDeviceProblem() }) { block() }
         }
     }
 
@@ -494,19 +487,16 @@ class SyncViewModel(
         }
     }
 
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private suspend fun runStep(action: Action?, block: suspend () -> Unit) {
         _uiState.update { it.copy(working = action, problem = null) }
         try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            _uiState.update { it.copy(problem = Problem.DEVICE) }
+            guarded("SyncViewModel.runStep", onFailure = { sayDeviceProblem() }) { block() }
         } finally {
             _uiState.update { it.copy(working = null) }
         }
     }
+
+    private fun sayDeviceProblem() = _uiState.update { it.copy(problem = Problem.DEVICE) }
 
     companion object {
         private val DOWNLOAD_STEPS = setOf(SetupStep.WORKING, SetupStep.MERGE_PREVIEW, SetupStep.DONE)

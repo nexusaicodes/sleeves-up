@@ -1,5 +1,7 @@
 package com.checkin.app.widget
 
+import com.checkin.app.platform.Diagnostics
+import com.checkin.app.platform.guarded
 import com.checkin.app.util.syncRetryDelayMs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +60,7 @@ class WidgetSync(
                     // one a broadcast created, no activity start would ever redraw the widget.
                     .retryWhen { cause, attempt ->
                         if (cause is CancellationException) return@retryWhen false
+                        Diagnostics.record("WidgetSync.faces", cause)
                         delay(retryDelayMs(attempt))
                         true
                     }
@@ -90,20 +93,16 @@ class WidgetSync(
      * that waited behind a redraw is followed by Room's emission for any write since. A throwing read
      * or draw leaves [drawn] unchanged, so the next attempt is not skipped as a duplicate.
      */
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private suspend fun drawGuarded(face: WidgetFace?, force: Boolean) {
-        try {
+        // When it fails the face already shown stands; the next table change or start draws it again.
+        guarded("WidgetSync.draw") {
             lock.withLock {
                 val next = face ?: faces().first()
                 if ((force || next != drawn) && widgets.show(next)) drawn = next
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // The face already shown stands; the next table change or start draws it again.
         }
     }
 
     // Unknown counts as placed: following the tables for nothing is cheaper than a widget left stale.
-    private fun placed(): Boolean = runCatching { widgets.placed() }.getOrDefault(true)
+    private fun placed(): Boolean = guarded("WidgetSync.placed", fallback = true) { widgets.placed() }
 }

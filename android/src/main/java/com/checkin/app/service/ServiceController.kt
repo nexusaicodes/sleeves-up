@@ -3,6 +3,7 @@ package com.checkin.app.service
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import com.checkin.app.platform.guarded
 import com.checkin.app.service.CheckInService
 
 /**
@@ -48,7 +49,10 @@ class AndroidServiceController(private val context: Context) : ServiceController
             putExtra(CheckInService.EXTRA_SESSION_ID, sessionId)
             putExtra(CheckInService.EXTRA_START_TIME, startedAt)
         }
-        return runCatching { ContextCompat.startForegroundService(context, intent) }.isSuccess
+        return guarded("ServiceController.$action", fallback = false) {
+            ContextCompat.startForegroundService(context, intent)
+            true
+        }
     }
 
     override fun stop() = send(CheckInService.ACTION_STOP)
@@ -63,14 +67,11 @@ class AndroidServiceController(private val context: Context) : ServiceController
      * something (an alarm, a notification tap) that may arrive after the service has been killed.
      * There is nothing to command in that case, and the watchdog is what puts the service back.
      */
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private fun send(action: String) {
-        try {
+        guarded("ServiceController.$action") {
             context.startService(
                 Intent(context, CheckInService::class.java).apply { this.action = action },
             )
-        } catch (e: Exception) {
-            // No service to receive it. The command is advisory in every case; the DB row is truth.
         }
     }
 }

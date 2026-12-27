@@ -88,7 +88,8 @@ Every package, by what it holds and the types to start from; `verifyDocMap` hold
 - **`record/`** — shared: the record of schema 3 as both apps read and write it. `RecordSchema` (the triggers), `RecordDays` (what is derived, never stored), `RecordCodec` (a change set's JSON), `NudgeRecord`.
 - **`sync/`** — paid sync. `SyncRunner` (a round, setup, joining, leaving), `SyncAccount`, `SyncSessions` (the lease, the push-first check-out), `SyncApi`, `LocalRecord`, `DeviceStore` (never backed up), `SyncPurchases`. Shared: the platform's contract (`docs/api.md` in the platform repository) and the pure rules, `RecordMerge`, `AccountJoin`, `OutboxSplit`, `SyncSetupRules`.
 - **`di/`** — `AppContainer`, where everything is built.
-- **`platform/`** — seams over Android's side effects: `KeyValues` and the stores on it (`SettingsStore`, `SeenPrompts`), `LanguageSettings`, `CsvExporter`, `AppUpdates`. Shared: `CsvFormat` (frozen columns).
+- **`diagnostics/`** — shared: `FailureLog`, the failures the feedback email lists (a type and a code, never a message).
+- **`platform/`** — seams over Android's side effects: `Diagnostics` (`guarded`, the broad catch that records), `KeyValues` and the stores on it (`SettingsStore`, `SeenPrompts`), `LanguageSettings`, `CsvExporter`, `AppUpdates`. Shared: `CsvFormat` (frozen columns).
 - **`widget/`** — the home-screen widget and the Quick Settings tile: `CheckInWidgetProvider` and `CheckInTileService` (paths frozen), `WidgetFace` (all it may show), `WidgetSync`.
 - **`service/`** — `CheckInService`, the timer notification only, with `ServiceController` and `ServiceReconciler`.
 - **`session/`** — what happens to a session: `SessionActions` (gated check-in and check-out with every side effect), `SessionLifecycle` (package map in its KDoc), `SessionWatchdog`, `SessionAlarms`. Shared: `SessionRules` (the record's invariants), `SessionSchedule`, `SessionClock`.

@@ -10,12 +10,12 @@ import com.checkin.app.notify.NotificationIds
 import com.checkin.app.notify.NotificationSpec
 import com.checkin.app.notify.Notifier
 import com.checkin.app.notify.StringResolver
+import com.checkin.app.platform.guarded
 import com.checkin.app.record.ChangeSet
 import com.checkin.app.record.SessionRow
 import com.checkin.app.session.SessionSync
 import com.checkin.app.session.SessionSync.CheckOutPermit
 import com.checkin.app.time.TimeSource
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -49,7 +49,8 @@ class SyncSessions(
 
     override suspend fun beforeCheckIn(): String? {
         val id = newId()
-        return guarded(id) { leaseFor(id) }
+        // A failure of sync's own (a Keystore or database error) answers as the server being away would.
+        return guarded("SyncSessions.beforeCheckIn", fallback = id) { leaseFor(id) }
     }
 
     // Each answer of the lease's table returns where it is decided, as LeaseRules lists them.
@@ -97,7 +98,7 @@ class SyncSessions(
     }
 
     override suspend fun beforeCheckOut(session: CheckInSession, closedBy: ClosedBy): CheckOutPermit =
-        guarded(CheckOutPermit.Now) { routeCheckOut(session, closedBy) }
+        guarded("SyncSessions.beforeCheckOut", fallback = CheckOutPermit.Now) { routeCheckOut(session, closedBy) }
 
     private suspend fun routeCheckOut(session: CheckInSession, closedBy: ClosedBy): CheckOutPermit {
         if (!local.isOn()) return CheckOutPermit.Now
@@ -148,19 +149,9 @@ class SyncSessions(
     /** An app returning to the foreground: the launch's account read, then a round, in the background. */
     fun syncSoon(account: SyncAccount) {
         scope.launch {
-            guarded(Unit) { account.readAtLaunch() }
+            guarded("SyncSessions.syncSoon") { account.readAtLaunch() }
             runner.requestRound(scope)
         }
-    }
-
-    // Any failure of sync's own (a Keystore or database error) answers as the server being away would.
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private suspend fun <T> guarded(fallback: T, block: suspend () -> T): T = try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        fallback
     }
 
     private companion object {

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -20,6 +19,7 @@ import com.adevinta.spark.icons.StarOutline
 import com.adevinta.spark.tokens.highlight
 import com.checkin.app.BuildConfig
 import com.checkin.app.R
+import com.checkin.app.platform.Diagnostics
 import com.checkin.app.ui.components.ActionRow
 import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.RowGroup
@@ -41,8 +41,6 @@ import com.checkin.app.ui.components.Spacing
 @Composable
 fun AboutSection(onOpenLicenses: () -> Unit, showMessage: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-
-    val draft = rememberFeedbackDraft()
 
     val noBrowser = stringResource(R.string.about_no_browser)
     val noEmailApp = stringResource(R.string.about_no_email_app, Feedback.ADDRESS)
@@ -79,7 +77,7 @@ fun AboutSection(onOpenLicenses: () -> Unit, showMessage: (String) -> Unit, modi
                     icon = AppIcons.OpenElsewhere,
                     contentDescription = stringResource(R.string.about_open_link),
                 ) {
-                    if (!ExternalLinks.sendFeedback(context, draft)) {
+                    if (!ExternalLinks.sendFeedback(context, feedbackDraft())) {
                         val copied =
                             ExternalLinks.copyToClipboard(context, label = feedbackLabel, text = Feedback.ADDRESS)
                         showMessage(if (copied) noEmailApp else noHandler)
@@ -155,17 +153,14 @@ private fun Identity() {
     )
 }
 
-/** The feedback mail's subject and footer, for this build on this device. */
-@Composable
-internal fun rememberFeedbackDraft(): FeedbackDraft = remember {
-    // Built once: none of these inputs can change while the process is alive.
-    Feedback.draft(
-        app = AppBuild(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
-        device = DeviceBuild(
-            manufacturer = Build.MANUFACTURER,
-            model = Build.MODEL,
-            androidRelease = Build.VERSION.RELEASE,
-            sdkInt = Build.VERSION.SDK_INT,
-        ),
-    )
-}
+/** The feedback mail for this build on this device, drawn up at the tap so it carries the latest problems. */
+internal fun feedbackDraft(): FeedbackDraft = Feedback.draft(
+    app = AppBuild(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+    device = DeviceBuild(
+        manufacturer = Build.MANUFACTURER,
+        model = Build.MODEL,
+        androidRelease = Build.VERSION.RELEASE,
+        sdkInt = Build.VERSION.SDK_INT,
+    ),
+    problems = Diagnostics.recent(),
+)
