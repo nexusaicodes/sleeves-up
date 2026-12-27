@@ -1,4 +1,4 @@
-# Every plugin and library version the Gradle build uses. Two stay outside it: the foojay resolver's in
+# Every plugin and library version the Gradle build and build-logic/ use. Two stay outside it: the foojay resolver's in
 # settings.gradle.kts, whose plugins block is read before any catalog, and Gradle's own in
 # gradle/wrapper/. Why a library is declared at all is said beside its use, in the module's build script.
 
@@ -45,6 +45,7 @@ floor-startup = "1.2.0"
 floor-window = "1.5.1"
 
 [libraries]
+agp-api = { module = "com.android.tools.build:gradle-api", version.ref = "agp" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }

@@ -16,6 +16,9 @@ plugins {
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.detekt)
     alias(libs.plugins.ktlint)
+    // From build-logic/. Named here so that it shares a classloader with the Android plugin, whose
+    // variant API it calls.
+    id("checkin.verification") apply false
 }
 
 // Static analysis is applied to every project, including this root build script itself, so the
@@ -79,10 +82,16 @@ allprojects {
     tasks.named("check") { dependsOn("ktlintCheck", "detekt") }
 }
 
+// build-logic/ is an included build, which `allprojects` does not reach, so its own tasks are named here.
+val buildLogic: IncludedBuild = gradle.includedBuild("build-logic")
+tasks.named("check") { dependsOn(buildLogic.task(":check")) }
+tasks.named("ktlintFormat") { dependsOn(buildLogic.task(":ktlintFormat")) }
+
 // Kotlin's two linters under one name, for the pre-commit hook. `check` runs them too.
 tasks.register("staticAnalysis") {
     group = "verification"
-    description = "Runs ktlint and detekt across all modules."
+    description = "Runs ktlint and detekt across all modules and build-logic."
     dependsOn(subprojects.map { "${it.path}:ktlintCheck" } + listOf("ktlintCheck"))
     dependsOn(subprojects.map { "${it.path}:detekt" } + listOf("detekt"))
+    dependsOn(buildLogic.task(":ktlintCheck"), buildLogic.task(":detekt"))
 }

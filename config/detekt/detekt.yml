@@ -11,7 +11,7 @@ build:
 complexity:
   LongMethod:
     # Composables are declarative trees, not branching logic — length there is layout, not
-    # complexity, and splitting one to satisfy a line count makes it harder to read.
+    # complexity. Their own bound is higher: verifyComposableLength, in build-logic/.
     ignoreAnnotated: ['Composable']
   LongParameterList:
     # A Composable's parameters are its API surface (state in, callbacks out).

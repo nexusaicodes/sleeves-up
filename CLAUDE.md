@@ -34,6 +34,8 @@ export JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew :app:verifyDocMap          -Dorg.gradle.java.installations.paths="$JBR"  # this file vs the tree
 ./gradlew :app:verifyMergedManifest  -Dorg.gradle.java.installations.paths="$JBR"  # release manifest vs allowlist
 ./gradlew :app:verifyPackagedFonts   -Dorg.gradle.java.installations.paths="$JBR"  # release APK fonts vs res/font
+./gradlew :app:verifyComposableLength -Dorg.gradle.java.installations.paths="$JBR"  # no composable past 120 lines, bar a list
+./gradlew :app:bundleRelease         -Dorg.gradle.java.installations.paths="$JBR"  # Play bundle (needs SYNC_BASE_URL and keystore.properties)
 ./gradlew :app:lintDebug             -Dorg.gradle.java.installations.paths="$JBR"  # Android lint
 ./gradlew ktlintFormat           -Dorg.gradle.java.installations.paths="$JBR"  # Auto-fix formatting
 ```
@@ -41,6 +43,7 @@ export JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 Single test class: `./gradlew :app:testDebugUnitTest --tests "com.checkin.app.data.ConsistencyStatsTest"`. The iOS app: `ios/generate.sh` writes its Xcode project, `ios/test.sh` runs every iOS test as CI does; see `ios/README.md`.
 
 - **Layout.** The Gradle root is the repo root. The Android app is in `android/` but its project path is still **`:app`** (APK `app-release.apk`). Beside it: **`shared/`** (`:shared`, Kotlin Multiplatform: `jvm()`, `iosArm64()`, `iosSimulatorArm64()`, no Android target) and **`ios/`** (SwiftUI, generated from `ios/project.yml`, linking `:shared` as `Shared`). The sync server is the separate `sleeves-up-platform` repository (`docs/sync-api.md`). Source paths in this file (`src/…`, `res/…`, `ui/…`) are under `android/`.
+- **`build-logic/`** is the included build holding the `verify*` tasks and their tests; `android/build.gradle.kts` configures them. Every plugin and library version is in `gradle/libs.versions.toml`. The configuration cache is on, so no task may read the `Project` while it runs.
 - **`:shared` is pure Kotlin**: `commonMain` may use only the standard library, `kotlinx-datetime` and `kotlinx-serialization-json` (the record's and sync's encodings only, in `record/` and `sync/`), in the same packages the code had in the app. **`java.*` compiles on the JVM and fails only for iOS**, so build an iOS target before calling a shared change done. The app keeps `java.time` and converts at the boundary.
 - **Three identities.** `rootProject.name` `CheckInApp`; `namespace` `com.checkin.app`; `applicationId` `com.nexusai.checkin.app` (shipped, permanent). The launcher is **`com.nexusai.checkin.app/com.checkin.app.MainActivity`**. iOS: `com.nexusai.sleevesup`, app group `group.com.nexusai.sleevesup`.
 - **SDKs.** `compileSdk` 37, `targetSdk` 36 (a bump is behaviour work of its own), **`minSdk` 31**. **Never read `POST_NOTIFICATIONS` with a bare `checkSelfPermission`**: below 33 it reports DENIED and every notification goes silently dead. Use `holdsNotificationPermission` in `notify/Notifier.kt`.

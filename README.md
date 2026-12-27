@@ -77,6 +77,7 @@ module holding the pure Kotlin both apps use, and `ios/` is the SwiftUI iPhone a
 ./gradlew :app:verifyLicenseCoverage  # in-app licence list matches the release classpath
 ./gradlew :app:verifyMergedManifest   # merged release manifest matches android/merged-manifest-allowlist.txt
 ./gradlew :app:verifyPackagedFonts    # release APK carries only the app's own res/font typefaces
+./gradlew :app:verifyComposableLength # no composable runs past 120 lines, bar the listed exceptions
 ./gradlew :app:lintDebug              # Android lint
 ```
 
