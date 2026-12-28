@@ -15,6 +15,7 @@ import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -105,6 +106,36 @@ class RecordDaysTest {
     }
 
     @Test
+    fun `another device's refusal leaves the day as if it never rang`() {
+        val refused = event(kind = NudgeEventKind.REFUSED, device = RecordFixtures.DEVICE_B)
+        val refusedNext = refused.copy(id = RecordFixtures.id(3), step = 1)
+        assertEquals(emptyList(), NudgeRecord.heardOn(RecordFixtures.DEVICE_A, listOf(refused)))
+
+        val shown = event(id = RecordFixtures.id(2), at = T0 + 5_000)
+        val events = NudgeRecord.heardOn(RecordFixtures.DEVICE_A, listOf(refused, shown, refusedNext))
+        val facts = factsOf(events)
+        assertFalse(facts.refusedToday)
+        assertEquals(listOf(T0 + 5_000), facts.ringsTodayMs)
+        assertEquals(1, NudgeRecord.nextStep(events))
+    }
+
+    @Test
+    fun `a refusal ends the day on the device it happened on`() {
+        val refused = event(kind = NudgeEventKind.REFUSED, device = RecordFixtures.DEVICE_B)
+        assertTrue(factsOf(NudgeRecord.heardOn(RecordFixtures.DEVICE_B, listOf(refused))).refusedToday)
+    }
+
+    private fun factsOf(events: List<NudgeEventRow>) = NudgeRecord.facts(
+        nowMs = T0 + HOUR,
+        reminderMinute = 600,
+        snoozeMinutes = 10,
+        todaysEvents = events,
+        hasCheckedInToday = false,
+        heldByOtherSession = false,
+        lastCheckOutTodayMs = null,
+    )
+
+    @Test
     fun `a nudge's state is its latest event and steps follow the day's highest`() {
         assertEquals(
             NudgeEventKind.SKIPPED,
@@ -121,7 +152,7 @@ class RecordDaysTest {
             ),
         )
         assertEquals(0, NudgeRecord.nextStep(emptyList()))
-        assertEquals(3, NudgeRecord.nextStep(listOf(RecordFixtures.nudge(step = 2), RecordFixtures.nudge(step = 0))))
+        assertEquals(3, NudgeRecord.nextStep(listOf(event(step = 2), event(step = 0))))
     }
 
     @Test

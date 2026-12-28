@@ -28,9 +28,9 @@ data class NudgeFacts(
     val hasCheckedInToday: Boolean,
     /** A [NudgeResponse.SKIP] is recorded for this habit today. */
     val skippedToday: Boolean,
-    /** One of today's rings was refused by the platform (on iOS, which cannot tell, always false). */
+    /** This device's platform refused one of today's rings (on iOS, which cannot tell, always false). */
     val refusedToday: Boolean,
-    /** Every ring of this habit today, posted or refused, ascending; empty when nothing has rung today. */
+    /** Every ring of this habit today, posted on any device or refused on this one, ascending; empty when nothing has rung today. */
     val ringsTodayMs: List<Long>,
     /** This habit's latest [NudgeResponse.SNOOZE] today: Snooze, a tap or Check In. */
     val lastSnoozeAtMs: Long?,
@@ -75,7 +75,7 @@ sealed interface NudgeDay {
     /** Skip today was chosen; silent until tomorrow's band. */
     data object Skipped : NudgeDay
 
-    /** A ring today was refused, which ends the day's ladder. */
+    /** A ring today was refused on this device, which ends the day's ladder here. */
     data object Refused : NudgeDay
 
     /** Rung today, and another habit's session from today is open; the first ring is never held. */
