@@ -78,7 +78,7 @@ final class SyncModel {
     private(set) var loaded = false
     private(set) var working: Action?
     private(set) var problem: Problem? { didSet { message = nil } }
-    /// The server's own words for `problem`, when a refusal carried them; set after it, which clears it.
+    /// The server's words for `problem`, when this build does not know its code; set after it, which clears it.
     private(set) var message: ServerMessage?
     /// Why sync last ended on this device, said on the email step.
     private(set) var note: Problem?
@@ -519,9 +519,10 @@ final class SyncModel {
             try await runner.forgetAccount(signedOut: true)
             try await advance()
             problem = .signedOut
-        default: problem = .server
+        default:
+            problem = .server
+            message = refusal.message
         }
-        message = refusal.message
     }
 
     /// Holds Send code and Send a new code for `resendWaitSeconds`, counting down.

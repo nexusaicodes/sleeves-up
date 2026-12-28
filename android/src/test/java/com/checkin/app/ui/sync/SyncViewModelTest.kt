@@ -103,7 +103,7 @@ class SyncViewModelTest {
     }
 
     @Test
-    fun `the server's words come with their problem and leave with it`() = runTest {
+    fun `the server words only a code this build does not know`() = runTest {
         val phone = SyncDevice(server, time, "Reading")
         val vm = viewModel(phone, FakePurchases(), backgroundScope)
         vm.onResumed()
@@ -116,13 +116,13 @@ class SyncViewModelTest {
         vm.submitCode("000000")
         runCurrent()
         assertEquals(SyncViewModel.Problem.BAD_CODE, vm.uiState.value.problem)
-        assertEquals(message, vm.uiState.value.message)
+        assertNull(vm.uiState.value.message)
 
         server.intercept = { FakeSyncServer.problem(400, "a_new_code", message) }
         vm.submitCode("000001")
         runCurrent()
         assertEquals(SyncViewModel.Problem.SERVER, vm.uiState.value.problem)
-        assertEquals("a code this build does not know is still worded", message, vm.uiState.value.message)
+        assertEquals(message, vm.uiState.value.message)
 
         server.intercept = { SyncReply.Unanswered(NoAnswer.OFFLINE) }
         vm.submitCode("000002")

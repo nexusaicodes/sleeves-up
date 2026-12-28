@@ -6,7 +6,7 @@ import SwiftUI
 /// screen and first run's download page.
 struct SyncProblemView: View {
     let problem: SyncModel.Problem
-    /// The server's wording of it, shown in place of the app's when it is in the app's language.
+    /// The server's words for one this build does not know, shown when they are in the app's language.
     let message: ServerMessage?
     var centred = false
 

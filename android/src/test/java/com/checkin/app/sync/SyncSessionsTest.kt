@@ -1,6 +1,5 @@
 package com.checkin.app.sync
 
-import com.checkin.app.R
 import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.data.local.ClosedBy
 import com.checkin.app.data.repository.CheckInResult
@@ -113,17 +112,5 @@ class SyncSessionsTest {
 
         assertEquals(CheckOutPermit.Refused, tablet.sessions.beforeCheckOut(there, ClosedBy.IN_APP))
         assertEquals(NotificationIds.SYNC_REFUSAL, tablet.notifier.shown.single().id)
-    }
-
-    @Test
-    fun `a refusal is said in the server's words when they are in the app's language`() {
-        val notifier = FakeNotifier()
-        val notices = RefusalNotices(notifier) { if (it == R.string.language_code) "es" else "own" }
-
-        notices.show(SyncRefusal.OPEN_ELSEWHERE, ServerMessage("Del servidor", "es"))
-        notices.show(SyncRefusal.OPEN_ELSEWHERE, ServerMessage("From the server", "en"))
-        notices.show(SyncRefusal.OPEN_ELSEWHERE, null)
-
-        assertEquals(listOf("Del servidor", "own", "own"), notifier.shown.map { it.body })
     }
 }

@@ -1,9 +1,9 @@
 package com.checkin.app.sync
 
 /**
- * What a refusal says to the user, as the server worded it: a problem document's `detail`, in the
- * [language] its reply's `Content-Language` names. It is shown as it is, never matched on or stored:
- * the code decides what the app does.
+ * What the server says of a refusal whose code this build does not know: a problem document's `detail`,
+ * in the [language] its reply's `Content-Language` names. A known code is worded by the app. Shown as it
+ * is, never matched on or stored.
  */
 data class ServerMessage(val text: String, val language: String) {
 

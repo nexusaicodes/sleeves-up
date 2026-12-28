@@ -123,18 +123,27 @@ class HypermediaTest {
     }
 
     @Test
-    fun `a refusal's message is its detail in the language the reply names`() {
-        val body = """{"code":"bad_code","title":"The sign-in code is wrong","detail":" Ese código no es correcto. "}"""
+    fun `an unknown code's message is its detail in the language the reply names`() {
+        val body = """{"code":"a_new_code","title":"For logs","detail":" Vuelve a intentarlo mañana. "}"""
         val message = SyncProblem.of(400, body, null, "es").message
-        assertEquals(ServerMessage("Ese código no es correcto.", "es"), message)
-        assertEquals("Ese código no es correcto.", message?.textIn("es-MX"))
+        assertEquals(ServerMessage("Vuelve a intentarlo mañana.", "es"), message)
+        assertEquals("Vuelve a intentarlo mañana.", message?.textIn("es-MX"))
         assertNull(message?.textIn("en"))
         assertEquals("x", ServerMessage("x", "HI-in").textIn("hi"))
 
         assertNull(SyncProblem.of(400, body, null, null).message, "no language named")
-        assertNull(SyncProblem.of(400, """{"code":"bad_code","detail":" "}""", null, "es").message, "blank")
-        assertNull(SyncProblem.of(400, """{"code":"bad_code","title":"For logs"}""", null, "en").message, "title only")
+        assertNull(SyncProblem.of(400, """{"code":"a_new_code","detail":" "}""", null, "es").message, "blank")
+        assertNull(SyncProblem.of(400, """{"code":"a_new_code","title":"For logs"}""", null, "en").message, "title")
         assertNull(SyncProblem.of(502, "<html>", null, "en").message)
+    }
+
+    @Test
+    fun `a known code keeps no message since the app words it`() {
+        val body = """{"code":"bad_code","detail":"Ese código no es correcto."}"""
+        assertNull(SyncProblem.of(400, body, null, "es").message)
+        val limited = SyncProblem.of(429, """{"code":"a_new_code","detail":"Espera."}""", 30, "es")
+        assertEquals(SyncProblem.Code.RATE_LIMITED, limited.code)
+        assertNull(limited.message, "a 429 reads as a known code")
     }
 
     @Test

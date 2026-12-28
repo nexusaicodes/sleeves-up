@@ -28,16 +28,12 @@ class LeasedSessionSyncTest {
         /** What the user still reads, or null once cleared. */
         var refusal: SyncRefusal? = null
 
-        var message: ServerMessage? = null
-
-        override fun show(refusal: SyncRefusal, message: ServerMessage?) {
+        override fun show(refusal: SyncRefusal) {
             this.refusal = refusal
-            this.message = message
         }
 
         override fun clear() {
             refusal = null
-            message = null
         }
     }
 
@@ -96,21 +92,6 @@ class LeasedSessionSyncTest {
         assertEquals(phone.device.store.deviceId, lease.deviceId)
         assertEquals(RecordDays.midnightOf(phone.open.session), SyncInstants.parse(lease.expiresAt))
         assertEquals(opened, phone.device.store.leaseSessionId)
-    }
-
-    @Test
-    fun `a refused check-in passes on the server's own words`() = runTest {
-        val phone = Gated(this).apply { device.setUpFirst() }
-        val body = """{"code":"lease_held","detail":"Estás en otro dispositivo.",
-            "held":{"session_id":"s1","device_id":"d2","expires_at":"2099-12-21T20:00:00.000Z"}}"""
-        server.intercept = {
-            SyncReply.Answered(409, mapOf("content-language" to "es"), body.encodeToByteArray())
-        }
-
-        assertNull(phone.checkIn())
-        assertEquals(ServerMessage("Estás en otro dispositivo.", "es"), phone.said.message)
-        phone.sync.afterCheckIn(opened = true)
-        assertNull(phone.said.message, "the next check-in that opens clears the words too")
     }
 
     @Test

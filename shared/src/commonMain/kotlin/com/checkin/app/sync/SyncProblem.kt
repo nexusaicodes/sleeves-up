@@ -7,9 +7,9 @@ import kotlinx.serialization.json.contentOrNull
 
 /**
  * A refusal (RFC 9457 problem document) as the client reads it: the stable [code] it switches on, the
- * lease the server [held] on the lease's refusals, and the [message] to show the user. Codes are
- * frozen once shipped (api.md §3); a code this build does not know reads as [Code.UNKNOWN] and is
- * treated as a client error.
+ * lease the server [held] on the lease's refusals. Codes are frozen once shipped (api.md §3); a code
+ * this build does not know reads as [Code.UNKNOWN], is treated as a client error, and alone keeps the
+ * server's [message].
  */
 data class SyncProblem(
     val code: Code,
@@ -71,7 +71,8 @@ data class SyncProblem(
             }
             val held = (obj?.get("held") as? JsonObject)?.let(::heldOf)
             val detail = (obj?.get("detail") as? JsonPrimitive)?.contentOrNull
-            return SyncProblem(code, status, held, retryAfterSeconds, ServerMessage.of(detail, contentLanguage))
+            val message = ServerMessage.of(detail, contentLanguage).takeIf { code == Code.UNKNOWN }
+            return SyncProblem(code, status, held, retryAfterSeconds, message)
         }
 
         private fun heldOf(obj: JsonObject): LeaseHeld? {

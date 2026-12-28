@@ -108,7 +108,7 @@ class SyncViewModel(
         val loaded: Boolean = false,
         val working: Action? = null,
         val problem: Problem? = null,
-        /** The server's own words for [problem], when a refusal carried them. */
+        /** The server's words for [problem], when this build does not know its code. */
         val message: ServerMessage? = null,
         val price: String? = null,
         val preview: JoinPreview? = null,
@@ -445,7 +445,6 @@ class SyncViewModel(
         _uiState.update { it.copy(problem = problem, message = message) }
 
     private suspend fun fail(result: ApiResult<*>) {
-        val message = (result as? ApiResult.Refused)?.problem?.message
         val problem = when (result) {
             is ApiResult.Unreachable -> problemOf(result.why)
             is ApiResult.Refused -> when (result.problem.code) {
@@ -458,14 +457,14 @@ class SyncViewModel(
                 SyncProblem.Code.RATE_LIMITED -> Problem.RATE_LIMITED.also { startCodeWait() }
                 SyncProblem.Code.SIGNED_OUT -> {
                     runner.forgetAccount(signedOut = true)
-                    say(Problem.SIGNED_OUT, message)
+                    say(Problem.SIGNED_OUT)
                     return advance()
                 }
-                else -> Problem.SERVER
+                else -> return say(Problem.SERVER, result.problem.message)
             }
             is ApiResult.Ok -> return
         }
-        say(problem, message)
+        say(problem)
     }
 
     private fun startCodeWait() {

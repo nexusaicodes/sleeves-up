@@ -661,7 +661,7 @@ internal fun Problem(problem: Problem, text: String, centred: Boolean = false) {
     }
 }
 
-/** The words for [problem]: the server's when it sent them in the screen's language, the app's own otherwise. */
+/** The words for [problem]: the app's own, or the server's for one this build does not know, when in its language. */
 @Composable
 internal fun SyncViewModel.UiState.textOf(problem: Problem): String =
     message?.textIn(stringResource(R.string.language_code)) ?: stringResource(problem.text)

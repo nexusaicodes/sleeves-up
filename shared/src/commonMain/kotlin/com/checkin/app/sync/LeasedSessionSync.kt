@@ -22,8 +22,7 @@ enum class SyncRefusal {
 
 /** Says a refusal to the user, with no screen of the app's left to say it on. */
 interface SyncRefusals {
-    /** [message] is the server's own words for it, when it sent any. */
-    fun show(refusal: SyncRefusal, message: ServerMessage?)
+    fun show(refusal: SyncRefusal)
 
     /** A write went through: what was refused before it is out of date. */
     fun clear()
@@ -100,7 +99,7 @@ class LeasedSessionSync(
             when (val decision = LeaseRules.onRefusal(problem, { closed }, ifMatch != null)) {
                 LeaseRules.CheckInDecision.CheckIn -> return true
                 is LeaseRules.CheckInDecision.Refuse -> {
-                    refusals.show(SyncRefusal.OPEN_ELSEWHERE, problem.message)
+                    refusals.show(SyncRefusal.OPEN_ELSEWHERE)
                     return false
                 }
                 is LeaseRules.CheckInDecision.TakeOver -> ifMatch = LeaseRules.etagOf(decision.held.sessionId)
@@ -144,8 +143,7 @@ class LeasedSessionSync(
                 SessionClose.Now
             }
             else -> {
-                // Whatever the server refused, the user needs telling where the session can close.
-                refusals.show(SyncRefusal.CHECK_OUT_ON_OTHER_DEVICE, message = null)
+                refusals.show(SyncRefusal.CHECK_OUT_ON_OTHER_DEVICE)
                 runner.requestRound()
                 SessionClose.Refused
             }
