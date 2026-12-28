@@ -18,11 +18,6 @@ concurrency:
 permissions:
   contents: read
 
-# Packaging either app requires the sync server's https URL (docs/build-and-ci.md): Gradle reads it as
-# the SYNC_BASE_URL property, and the iOS job writes it into ios/Config/Sync.xcconfig.
-env:
-  ORG_GRADLE_PROJECT_SYNC_BASE_URL: ${{ secrets.SYNC_BASE_URL }}
-
 jobs:
   # Which apps the change reaches. A plain diff rather than an action: only GitHub's and verified
   # creators' may run. A push to develop names no base and so reaches both: a newer push cancels an
@@ -44,6 +39,8 @@ jobs:
       - id: diff
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
+        # Named, since only a named bash fails a pipe whose first command failed.
+        shell: bash
         run: scripts/changed-apps.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
 
   # Quick, and so always run: what the other jobs stand on.
@@ -81,6 +78,9 @@ jobs:
       # ktlint, detekt, unit tests, Android lint, the verify* tasks and the release build. --continue
       # reports every failure rather than the first.
       - name: Check
+        env:
+          # Packaging the app requires the sync server's https URL (docs/build-and-ci.md).
+          ORG_GRADLE_PROJECT_SYNC_BASE_URL: ${{ secrets.SYNC_BASE_URL }}
         run: make check-android ARGS="--continue --stacktrace"
 
       - name: Upload the reports on failure
@@ -111,8 +111,10 @@ jobs:
       - name: Select Xcode 26.3
         run: sudo xcode-select -s /Applications/Xcode_26.3.app
 
-      - name: Name the sync server
-        run: ios/Config/write-sync-config.sh "$ORG_GRADLE_PROJECT_SYNC_BASE_URL"
+      # A placeholder, since nothing built here ships or syncs: Xcode writes its build settings into the
+      # results uploaded below, where GitHub masks no secret.
+      - name: Name a sync server
+        run: ios/Config/write-sync-config.sh https://sync.invalid
 
       - name: Test the shared code and the app
         run: make check-ios
@@ -151,5 +153,7 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           SCRIPTS: ${{ needs.scripts.result }}
           ANDROID: ${{ needs.android.result }}
+          ANDROID_REACHED: ${{ needs.changes.outputs.android }}
           IOS: ${{ needs.ios.result }}
-        run: scripts/ci-passed.sh "$CHANGES" "$SCRIPTS" "$ANDROID" "$IOS"
+          IOS_REACHED: ${{ needs.changes.outputs.ios }}
+        run: scripts/ci-passed.sh "$CHANGES" "$SCRIPTS" "$ANDROID" "$ANDROID_REACHED" "$IOS" "$IOS_REACHED"
