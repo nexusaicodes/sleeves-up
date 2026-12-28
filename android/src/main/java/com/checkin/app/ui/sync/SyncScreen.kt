@@ -146,7 +146,7 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
                 else -> OnStep(state, viewModel)
             }
             if (state.progress.step != SetupStep.DONE) {
-                state.problem?.let { Problem(it) }
+                state.problem?.let { Problem(it, state.serverText()) }
                 val cancelling = state.working == Action.CANCEL
                 Button.Tertiary(
                     onClick = viewModel::cancelSetup,
@@ -184,12 +184,12 @@ internal fun EmailPage(state: SyncViewModel.UiState, onSubmit: (String) -> Unit,
             value = email,
             onValueChange = { email = it },
             label = stringResource(R.string.sync_email_label),
-            problem = state.problem,
+            problem = state.problemText(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { if (ready) onSubmit(email) }),
             autofill = ContentType.EmailAddress,
         )
-        (state.problem ?: state.note)?.let { ProblemUnderField(it) }
+        (state.problem ?: state.note)?.let { ProblemUnderField(it, state.serverText()) }
     }
 }
 
@@ -229,12 +229,12 @@ internal fun CodePage(
                 code = digits
             },
             label = stringResource(R.string.sync_code_label),
-            problem = state.problem,
+            problem = state.problemText(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { if (complete && !state.busy) onSubmit(code) }),
             autofill = ContentType.SmsOtpCode,
         )
-        state.problem?.let { ProblemUnderField(it) }
+        state.problem?.let { ProblemUnderField(it, state.serverText()) }
         Spacer(modifier = Modifier.height(Spacing.S))
         Button.Ghost(
             onClick = onResend,
@@ -300,7 +300,7 @@ private fun LineField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
-    problem: Problem?,
+    problem: String?,
     keyboardOptions: KeyboardOptions,
     keyboardActions: KeyboardActions,
     autofill: ContentType,
@@ -316,7 +316,6 @@ private fun LineField(
     }
     val lineWidth = if (focused || problem != null) EMPHASIS else HAIRLINE
     val textStyle = SparkTheme.typography.body1.copy(textAlign = TextAlign.Center, color = SparkTheme.colors.onSurface)
-    val problemText = problem?.let { stringResource(it.text) }
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -332,7 +331,7 @@ private fun LineField(
             .semantics {
                 contentDescription = label
                 contentType = autofill
-                if (problemText != null) error(problemText)
+                if (problem != null) error(problem)
             },
         decorationBox = { input ->
             Box(
@@ -361,9 +360,9 @@ private fun LineField(
 
 /** A problem under a field, [Spacing.Xs] below its line, centred, with its way on beneath it. */
 @Composable
-private fun ProblemUnderField(problem: Problem) {
+private fun ProblemUnderField(problem: Problem, serverText: String?) {
     Spacer(modifier = Modifier.height(Spacing.Xs))
-    Problem(problem, centred = true)
+    Problem(problem, serverText, centred = true)
 }
 
 @Composable
@@ -430,7 +429,7 @@ private fun OnStep(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
         if (status?.owesPush == true) row { InfoRow(text = stringResource(R.string.sync_owed)) }
     }
     // A problem from this screen's own call shows over the last round's.
-    (state.problem ?: status?.problem)?.let { Problem(it) }
+    (state.problem ?: status?.problem)?.let { Problem(it, state.serverText()) }
     if (state.offersPurchase) PurchaseStep(state, viewModel::buy, viewModel::restore)
     Button.Secondary(
         onClick = viewModel::syncNow,
@@ -615,10 +614,10 @@ private fun Body(text: String) = Text(text, style = SparkTheme.typography.body1)
 /**
  * A problem in `error`, and its way on when retrying the step's own button is not it: **Update the
  * app** for a newer record format, **Send feedback** for a purchase that failed (copying the address
- * when no mail app answers).
+ * when no mail app answers). [serverText] is the server's wording of it, shown in place of the app's.
  */
 @Composable
-internal fun Problem(problem: Problem, centred: Boolean = false) {
+internal fun Problem(problem: Problem, serverText: String?, centred: Boolean = false) {
     val context = LocalContext.current
     val align = if (centred) TextAlign.Center else TextAlign.Start
     Column(
@@ -627,7 +626,7 @@ internal fun Problem(problem: Problem, centred: Boolean = false) {
         verticalArrangement = Arrangement.spacedBy(Spacing.S),
     ) {
         Text(
-            stringResource(problem.text),
+            serverText ?: stringResource(problem.text),
             style = SparkTheme.typography.body2,
             color = SparkTheme.colors.error,
             textAlign = align,
@@ -662,7 +661,14 @@ internal fun Problem(problem: Problem, centred: Boolean = false) {
     }
 }
 
-/** The words for each [Problem]. */
+/** The server's words for the problem shown, when it sent them in the screen's language. */
+@Composable
+internal fun SyncViewModel.UiState.serverText(): String? = message?.textIn(stringResource(R.string.language_code))
+
+@Composable
+private fun SyncViewModel.UiState.problemText(): String? = serverText() ?: problem?.let { stringResource(it.text) }
+
+/** The app's own words for each [Problem]. */
 internal val Problem.text: Int
     get() = when (this) {
         Problem.OFFLINE -> R.string.sync_problem_unreachable

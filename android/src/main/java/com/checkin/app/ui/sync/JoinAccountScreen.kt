@@ -101,7 +101,7 @@ private fun SignInSteps(state: SyncViewModel.UiState, viewModel: SyncViewModel) 
                 verticalArrangement = Arrangement.spacedBy(Spacing.L),
             ) {
                 PurchaseStep(state, viewModel::buy, viewModel::restore)
-                state.problem?.let { Problem(it) }
+                state.problem?.let { Problem(it, state.serverText()) }
             }
             // The download's own steps: drawn by the download page, never here.
             SetupStep.WORKING, SetupStep.MERGE_PREVIEW, SetupStep.DONE -> Unit
@@ -125,7 +125,7 @@ private fun DownloadPage(state: SyncViewModel.UiState, onRetry: () -> Unit) {
             actions = {
                 state.problem?.let {
                     Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
-                    Problem(it, centred = true)
+                    Problem(it, state.serverText(), centred = true)
                 }
                 // A failed purchase brings its own Send feedback.
                 if (state.downloadFailures >= FEEDBACK_AFTER &&

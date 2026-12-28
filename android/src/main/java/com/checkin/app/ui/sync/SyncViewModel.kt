@@ -15,6 +15,7 @@ import com.checkin.app.sync.JoinPreview
 import com.checkin.app.sync.NoAnswer
 import com.checkin.app.sync.PurchaseSettler
 import com.checkin.app.sync.RoundOutcome
+import com.checkin.app.sync.ServerMessage
 import com.checkin.app.sync.SetupStage
 import com.checkin.app.sync.SyncAccount
 import com.checkin.app.sync.SyncProblem
@@ -107,6 +108,8 @@ class SyncViewModel(
         val loaded: Boolean = false,
         val working: Action? = null,
         val problem: Problem? = null,
+        /** The server's own words for [problem], when a refusal carried them. */
+        val message: ServerMessage? = null,
         val price: String? = null,
         val preview: JoinPreview? = null,
         val pending: Boolean = false,
@@ -306,7 +309,7 @@ class SyncViewModel(
             is SyncPurchases.Bought.Purchased -> register(bought.purchaseToken)
             SyncPurchases.Bought.Pending -> _uiState.update { it.copy(pending = true) }
             SyncPurchases.Bought.Cancelled -> Unit
-            SyncPurchases.Bought.Failed -> _uiState.update { it.copy(problem = Problem.PURCHASE_FAILED) }
+            SyncPurchases.Bought.Failed -> say(Problem.PURCHASE_FAILED)
         }
     }
 
@@ -316,7 +319,7 @@ class SyncViewModel(
             is ApiResult.Ok -> if (read.value?.entitled == true) {
                 paid()
             } else {
-                purchases.owned()?.let { register(it) } ?: _uiState.update { it.copy(problem = Problem.NOT_PAID) }
+                purchases.owned()?.let { register(it) } ?: say(Problem.NOT_PAID)
             }
             else -> fail(read)
         }
@@ -428,16 +431,21 @@ class SyncViewModel(
     private suspend fun showOutcome(outcome: RoundOutcome) {
         when (outcome) {
             RoundOutcome.SignedOut -> {
-                _uiState.update { it.copy(problem = noteOf(store.lastSyncProblem) ?: Problem.SIGNED_OUT) }
+                say(noteOf(store.lastSyncProblem) ?: Problem.SIGNED_OUT)
                 advance()
             }
-            is RoundOutcome.Stopped -> _uiState.update { it.copy(problem = troubleProblem(outcome.trouble)) }
+            is RoundOutcome.Stopped -> say(troubleProblem(outcome.trouble))
             RoundOutcome.Failed -> sayDeviceProblem()
             RoundOutcome.Off, RoundOutcome.Synced -> Unit
         }
     }
 
+    /** Every problem is said here, so a message never outlives the problem it words. */
+    private fun say(problem: Problem?, message: ServerMessage? = null) =
+        _uiState.update { it.copy(problem = problem, message = message) }
+
     private suspend fun fail(result: ApiResult<*>) {
+        val message = (result as? ApiResult.Refused)?.problem?.message
         val problem = when (result) {
             is ApiResult.Unreachable -> problemOf(result.why)
             is ApiResult.Refused -> when (result.problem.code) {
@@ -450,14 +458,14 @@ class SyncViewModel(
                 SyncProblem.Code.RATE_LIMITED -> Problem.RATE_LIMITED.also { startCodeWait() }
                 SyncProblem.Code.SIGNED_OUT -> {
                     runner.forgetAccount(signedOut = true)
-                    _uiState.update { it.copy(problem = Problem.SIGNED_OUT) }
+                    say(Problem.SIGNED_OUT, message)
                     return advance()
                 }
                 else -> Problem.SERVER
             }
             is ApiResult.Ok -> return
         }
-        _uiState.update { it.copy(problem = problem) }
+        say(problem, message)
     }
 
     private fun startCodeWait() {
@@ -497,7 +505,7 @@ class SyncViewModel(
     }
 
     private suspend fun runStep(action: Action?, block: suspend () -> Unit) {
-        _uiState.update { it.copy(working = action, problem = null) }
+        _uiState.update { it.copy(working = action, problem = null, message = null) }
         try {
             guarded("SyncViewModel.runStep", onFailure = { sayDeviceProblem() }) { block() }
         } finally {
@@ -505,7 +513,7 @@ class SyncViewModel(
         }
     }
 
-    private fun sayDeviceProblem() = _uiState.update { it.copy(problem = Problem.DEVICE) }
+    private fun sayDeviceProblem() = say(Problem.DEVICE)
 
     companion object {
         private val DOWNLOAD_STEPS = setOf(SetupStep.WORKING, SetupStep.MERGE_PREVIEW, SetupStep.DONE)

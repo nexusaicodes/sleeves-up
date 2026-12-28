@@ -187,7 +187,7 @@ struct SyncView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.l) {
                     step
-                    if let problem = model.problem { SyncProblemView(problem: problem) }
+                    if let problem = model.problem { SyncProblemView(problem: problem, message: model.message) }
                     if !model.joining {
                         // Never held by a call under way: it stops one.
                         Button(model.working == .cancel ? String(app: "Cancelling…") : String(app: "Cancel")) {
@@ -257,7 +257,9 @@ struct SyncView: View {
                 .padding(.vertical, Spacing.l)
             } footer: {
                 onPaper {
-                    if let problem = model.problem ?? model.status?.problem { SyncProblemView(problem: problem) }
+                    if let problem = model.problem ?? model.status?.problem {
+                        SyncProblemView(problem: problem, message: model.message)
+                    }
                     if model.offersPurchase { purchase }
                     Button(
                         model.syncing || model.working == .sync ? String(app: "Syncing…") : String(app: "Sync now")
@@ -392,7 +394,7 @@ struct SyncView: View {
     /// field does not move.
     @ViewBuilder private var problemLine: some View {
         if let problem = model.problem ?? (model.step == .email ? model.note : nil) {
-            SyncProblemView(problem: problem, centred: true)
+            SyncProblemView(problem: problem, message: model.message, centred: true)
         } else {
             Text(verbatim: " ").font(AppFont.bodyMedium).accessibilityHidden(true)
         }

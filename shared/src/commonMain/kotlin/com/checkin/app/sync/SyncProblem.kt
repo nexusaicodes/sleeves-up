@@ -6,15 +6,17 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /**
- * A refusal (RFC 9457 problem document) as the client reads it: the stable [code] it switches on,
- * and, on the lease's refusals, the lease the server [held]. Codes are frozen once shipped (api.md
- * §3); a code this build does not know reads as [Code.UNKNOWN] and is treated as a client error.
+ * A refusal (RFC 9457 problem document) as the client reads it: the stable [code] it switches on, the
+ * lease the server [held] on the lease's refusals, and the [message] to show the user. Codes are
+ * frozen once shipped (api.md §3); a code this build does not know reads as [Code.UNKNOWN] and is
+ * treated as a client error.
  */
 data class SyncProblem(
     val code: Code,
     val status: Int,
     val held: LeaseHeld? = null,
     val retryAfterSeconds: Long? = null,
+    val message: ServerMessage? = null,
 ) {
 
     enum class Code(val key: String) {
@@ -54,7 +56,7 @@ data class SyncProblem(
          * The refusal a `4xx` reply carries. A body that is no problem document still yields a code:
          * a 429 reads as `rate_limited` (api.md §3), and anything else as [Code.UNKNOWN].
          */
-        fun of(status: Int, body: String?, retryAfterSeconds: Long?): SyncProblem {
+        fun of(status: Int, body: String?, retryAfterSeconds: Long?, contentLanguage: String? = null): SyncProblem {
             val obj = body?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
             val key = (obj?.get("code") as? JsonPrimitive)?.contentOrNull
                 ?: (obj?.get("type") as? JsonPrimitive)?.contentOrNull?.removePrefix(SyncRelations.PROBLEM_BASE)
@@ -68,7 +70,8 @@ data class SyncProblem(
                 }
             }
             val held = (obj?.get("held") as? JsonObject)?.let(::heldOf)
-            return SyncProblem(code, status, held, retryAfterSeconds)
+            val detail = (obj?.get("detail") as? JsonPrimitive)?.contentOrNull
+            return SyncProblem(code, status, held, retryAfterSeconds, ServerMessage.of(detail, contentLanguage))
         }
 
         private fun heldOf(obj: JsonObject): LeaseHeld? {

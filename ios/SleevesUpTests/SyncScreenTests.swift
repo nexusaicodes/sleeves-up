@@ -52,6 +52,20 @@ final class SyncScreenTests: XCTestCase {
         XCTAssertEqual(model.step, .code)
     }
 
+    func testTheServersWordsComeWithTheirProblemAndLeaveWithIt() async {
+        await toCode()
+        let message = ServerMessage(text: "Ese código no es correcto.", language: "es")
+        server.intercept = { _ in FakeSyncServer.problem(400, "bad_code", message: message) }
+        await model.submitCode("000000")
+        XCTAssertEqual(model.problem, .badCode)
+        XCTAssertEqual(model.message, message)
+
+        server.goDown()
+        await model.submitCode("000001")
+        XCTAssertEqual(model.problem, .offline)
+        XCTAssertNil(model.message)
+    }
+
     func testTooManyCodesSaysSoAndHoldsTheNext() async {
         server.intercept = { $0.url.contains("sign-in-codes") ? FakeSyncServer.problem(429, "rate_limited") : nil }
         await model.submitEmail("a@example.com")

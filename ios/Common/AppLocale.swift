@@ -18,6 +18,9 @@ enum AppLocale {
         return Locale(components: components)
     }
 
+    /// The language of the app's copy, as the server's `Content-Language` names one.
+    static var languageCode: String { current.language.languageCode?.identifier ?? "en" }
+
     /// A clock time ("10:00", "2:05 PM") as the device writes one, in Latin digits.
     static func clock(_ date: Date) -> String {
         date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: current))

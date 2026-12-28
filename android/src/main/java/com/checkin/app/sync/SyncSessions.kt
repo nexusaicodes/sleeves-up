@@ -47,11 +47,11 @@ class SyncSessions(
  * Says why sync refused a check-in or check-out, as a notification on its own channel, never a
  * snackbar: the write it answers is often a widget or tray tap with no screen left to show it, and
  * the answer comes seconds after the gate passed. Each replaces the last; a write that goes through
- * clears it.
+ * clears it. The body is the server's message, when it sent one in the app's language.
  */
 class RefusalNotices(private val notifier: Notifier, private val strings: StringResolver) : SyncRefusals {
 
-    override fun show(refusal: SyncRefusal) {
+    override fun show(refusal: SyncRefusal, message: ServerMessage?) {
         val (title, body) = when (refusal) {
             SyncRefusal.OPEN_ELSEWHERE ->
                 R.string.sync_notice_open_elsewhere_title to R.string.sync_notice_open_elsewhere
@@ -63,7 +63,7 @@ class RefusalNotices(private val notifier: Notifier, private val strings: String
                 id = NotificationIds.SYNC_REFUSAL,
                 channelId = NotificationChannels.SYNC,
                 title = strings.get(title),
-                body = strings.get(body),
+                body = message?.textIn(strings.get(R.string.language_code)) ?: strings.get(body),
             ),
         )
     }

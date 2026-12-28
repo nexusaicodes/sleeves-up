@@ -123,6 +123,21 @@ class HypermediaTest {
     }
 
     @Test
+    fun `a refusal's message is its detail in the language the reply names`() {
+        val body = """{"code":"bad_code","title":"The sign-in code is wrong","detail":" Ese código no es correcto. "}"""
+        val message = SyncProblem.of(400, body, null, "es").message
+        assertEquals(ServerMessage("Ese código no es correcto.", "es"), message)
+        assertEquals("Ese código no es correcto.", message?.textIn("es-MX"))
+        assertNull(message?.textIn("en"))
+        assertEquals("x", ServerMessage("x", "HI-in").textIn("hi"))
+
+        assertNull(SyncProblem.of(400, body, null, null).message, "no language named")
+        assertNull(SyncProblem.of(400, """{"code":"bad_code","detail":" "}""", null, "es").message, "blank")
+        assertNull(SyncProblem.of(400, """{"code":"bad_code","title":"For logs"}""", null, "en").message, "title only")
+        assertNull(SyncProblem.of(502, "<html>", null, "en").message)
+    }
+
+    @Test
     fun `instants round-trip with milliseconds`() {
         val ms = 1_766_310_000_123L
         assertEquals("2025-12-21T09:40:00.123Z", SyncInstants.format(ms))

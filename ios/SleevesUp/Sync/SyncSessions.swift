@@ -38,7 +38,8 @@ final class SyncSessions: SessionSync {
 /// Says why sync refused a check-in or check-out, as a notification, as Android's `RefusalNotices`:
 /// the write it answers is often a widget or Live Activity tap with no screen left to show it, and
 /// the answer comes seconds after the gate passed. Each replaces the last under one identifier; a
-/// write that goes through takes it away.
+/// write that goes through takes it away. The body is the server's message, when it sent one in the
+/// app's language.
 final class RefusalNotices: SyncRefusals {
     /// Frozen: a delivered refusal carries it across an update, and `clear` finds it by it.
     static let identifier = "sync-refusal"
@@ -49,7 +50,7 @@ final class RefusalNotices: SyncRefusals {
         self.center = center
     }
 
-    func show(refusal: SyncRefusal) {
+    func show(refusal: SyncRefusal, message: ServerMessage?) {
         let content = UNMutableNotificationContent()
         switch refusal {
         case .openElsewhere:
@@ -59,6 +60,7 @@ final class RefusalNotices: SyncRefusals {
             content.title = String(app: "Still checked in")
             content.body = String(app: "Can't reach sync. Check out on the device you checked in on, or try again.")
         }
+        if let said = message?.textIn(shown: AppLocale.languageCode) { content.body = said }
         content.sound = .default
         center.add(UNNotificationRequest(identifier: Self.identifier, content: content, trigger: nil))
     }

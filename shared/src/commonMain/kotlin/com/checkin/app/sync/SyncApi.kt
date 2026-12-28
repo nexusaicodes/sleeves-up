@@ -355,7 +355,14 @@ class SyncApi(
     }
 
     private fun refusal(reply: SyncReply.Answered): ApiResult<Nothing> = if (reply.status in CLIENT_ERROR) {
-        ApiResult.Refused(SyncProblem.of(reply.status, reply.text, reply.headers["retry-after"]?.toLongOrNull()))
+        ApiResult.Refused(
+            SyncProblem.of(
+                reply.status,
+                reply.text,
+                reply.headers["retry-after"]?.toLongOrNull(),
+                reply.headers["content-language"],
+            ),
+        )
     } else {
         ApiResult.Unreachable(NoAnswer.SERVER)
     }

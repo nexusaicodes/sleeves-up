@@ -47,6 +47,15 @@ final class SyncSessionsTests: XCTestCase {
         XCTAssertNotNil(tablet.center.pending[RefusalNotices.identifier])
     }
 
+    func testARefusalIsSaidInTheServersWordsWhenTheyAreInTheAppsLanguage() {
+        let notices = RefusalNotices(center: tablet.center)
+        let body = { self.tablet.center.pending[RefusalNotices.identifier]?.content.body }
+        notices.show(refusal: .openElsewhere, message: ServerMessage(text: "From the server", language: "en"))
+        XCTAssertEqual(body(), "From the server")
+        notices.show(refusal: .openElsewhere, message: ServerMessage(text: "Del servidor", language: "es"))
+        XCTAssertEqual(body(), "You're checked in on another device. Check out there first.")
+    }
+
     /// The wait is Kotlin's, over this app's own transport, whose request it cancels.
     func testASlowServerCostsACheckInTheWaitAndItsRequestIsCancelled() async throws {
         await phone.turnOn()

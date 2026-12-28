@@ -77,7 +77,9 @@ final class SyncModel {
     private(set) var email: String?
     private(set) var loaded = false
     private(set) var working: Action?
-    private(set) var problem: Problem?
+    private(set) var problem: Problem? { didSet { message = nil } }
+    /// The server's own words for `problem`, when a refusal carried them; set after it, which clears it.
+    private(set) var message: ServerMessage?
     /// Why sync last ended on this device, said on the email step.
     private(set) var note: Problem?
     /// The store's price, on the introduction and the purchase step.
@@ -519,6 +521,7 @@ final class SyncModel {
             problem = .signedOut
         default: problem = .server
         }
+        message = refusal.message
     }
 
     /// Holds Send code and Send a new code for `resendWaitSeconds`, counting down.

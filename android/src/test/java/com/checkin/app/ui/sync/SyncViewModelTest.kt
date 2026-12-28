@@ -1,8 +1,11 @@
 package com.checkin.app.ui.sync
 
 import android.app.Activity
+import com.checkin.app.sync.NoAnswer
 import com.checkin.app.sync.PurchaseSettler
+import com.checkin.app.sync.ServerMessage
 import com.checkin.app.sync.SyncPurchases
+import com.checkin.app.sync.SyncReply
 import com.checkin.app.sync.SyncTrouble
 import com.checkin.app.sync.isOn
 import com.checkin.app.testing.FakeSyncServer
@@ -97,6 +100,35 @@ class SyncViewModelTest {
         assertEquals(SetupProgress(SetupStep.DONE, "a@example.com"), vm.uiState.value.progress)
         assertTrue(phone.local.isOn())
         assertEquals(1, vm.uiState.value.devices?.size)
+    }
+
+    @Test
+    fun `the server's words come with their problem and leave with it`() = runTest {
+        val phone = SyncDevice(server, time, "Reading")
+        val vm = viewModel(phone, FakePurchases(), backgroundScope)
+        vm.onResumed()
+        runCurrent()
+        vm.submitEmail("a@example.com")
+        runCurrent()
+
+        val message = ServerMessage("Ese código no es correcto.", "es")
+        server.intercept = { FakeSyncServer.problem(400, "bad_code", message) }
+        vm.submitCode("000000")
+        runCurrent()
+        assertEquals(SyncViewModel.Problem.BAD_CODE, vm.uiState.value.problem)
+        assertEquals(message, vm.uiState.value.message)
+
+        server.intercept = { FakeSyncServer.problem(400, "a_new_code", message) }
+        vm.submitCode("000001")
+        runCurrent()
+        assertEquals(SyncViewModel.Problem.SERVER, vm.uiState.value.problem)
+        assertEquals("a code this build does not know is still worded", message, vm.uiState.value.message)
+
+        server.intercept = { SyncReply.Unanswered(NoAnswer.OFFLINE) }
+        vm.submitCode("000002")
+        runCurrent()
+        assertEquals(SyncViewModel.Problem.OFFLINE, vm.uiState.value.problem)
+        assertNull(vm.uiState.value.message)
     }
 
     @Test
