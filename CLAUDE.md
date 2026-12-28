@@ -27,6 +27,7 @@ make test              # unit tests: test-android, test-shared (JVM), test-ios (
 make lint              # lint-kotlin (ktlint + detekt), lint-scripts; lint-swift is not required yet
 make format            # automatic fixes: format-kotlin, format-swift
 make build             # build-android (debug APK), build-ios (simulator)
+make build-android-release  # and build-ios-release: what CI adds on a PR into main; `check` builds no release
 make install-android   # debug APK onto a device
 make release-android   # guarded, signed .aab for Play; from main (needs keystore.properties)
 make release-ios TEAM=…  # guarded, signed .ipa for App Store Connect; from main
@@ -49,10 +50,10 @@ Packaging an app needs `SYNC_BASE_URL`. One test class: `make test-shared ARGS='
 - **Versioning.** `VERSION_CODE` in `gradle.properties` and `CURRENT_PROJECT_VERSION` in `ios/project.yml` are `YYYYMMDDNN`, the build day and a counter from `01`, **always with the counter** (a day without one is lower than any day with one), strictly increasing per store; `verifyVersions` holds the form. A release is tagged `android/vX.Y` or `ios/vX.Y`, **once its store has it live**, on the `main` commit the live build came from. Never tag anything else, and never move or reuse a pushed tag.
 - **Static analysis**: ktlint plus detekt (`staticAnalysis`), with **no baseline**, every Kotlin or Swift compiler warning fails its compile, and so does any Android lint warning. Answer a finding with a fix, or with a site-level `@Suppress` that carries the reason. `ktlintFormat` is the arbiter of style. A guard that reconciles two sets (docs vs tree, licences vs classpath) fails in **both** directions, or says in its own text which one it leaves uncovered; plant the defect and watch it fail before trusting it.
 - **Git hooks** (`make setup`): pre-commit lints what is staged (Kotlin, scripts, workflows) and refuses signing keys, `keystore.properties` and `local.properties`. Pre-push refuses a tag that is misnamed, not on `main`, or not the version its commit builds. **`scripts/` and the hooks have tests** (`scripts/test.sh`): a new rule there gets a case it passes and a defect it refuses.
-- **Updates are by hand**: `make outdated` lists them. Read the notes, bump one group at a time, run `make check`. Spark goes alone.
+- **Updates are by hand**: `make outdated` lists them. Read the notes, bump one group at a time, run `make check` and both release builds. Spark goes alone.
 - **`verifyDocMap`** fails when a package is missing from Key Source Paths below or a listed one is gone, when a backticked `.kt` or `.swift` path or type name here or in `docs/` resolves to nothing, or when a source comment names a `Type.member` that no longer exists. A platform's or library's name goes in `docs/external-names.txt`, where an unused one fails too. It checks names, never values: grep the source for any version, count or SDK level a doc states.
 - **Platform API semantics come from the primary source.** Before building a rule on an API's value range, nullability or guarantee, read the platform's own source or javadoc (AOSP, since `developer.android.com` reference pages fetch empty), or probe the device with a local, never-committed log; recalled semantics have been wrong twice.
-- **CI** has one job per app, run only when a change reaches it: **Android** is `make check-android`, **iOS** `make check-ios`, and **Scripts** always runs `make check-scripts`. No check is required to merge, so read the result before merging, and run `make check` first. Rulesets, signing and action pinning: [`docs/build-and-ci.md`](docs/build-and-ci.md).
+- **CI** has one job per app, run only when a change reaches it: **Android** is `make check-android`, **iOS** `make check-ios`, and **Scripts** always runs `make check-scripts`. A PR into `main` also builds each app's release (`make build-android-release`, `make build-ios-release`), and only that PR does. No check is required to merge, so read the result before merging, and run `make check` first. Rulesets, signing and action pinning: [`docs/build-and-ci.md`](docs/build-and-ci.md).
 
 ## Architecture
 

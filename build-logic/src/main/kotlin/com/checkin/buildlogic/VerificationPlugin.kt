@@ -15,8 +15,9 @@ import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.withType
 
 /**
- * Registers the Android app's checks and hooks each to `check` or to the packaging it guards. Applied
- * after the Android application plugin. What a check allows is not decided here but in the
+ * Registers the Android app's checks and hooks each to `check` or to the packaging it guards. The one that
+ * reads the release APK is hooked to neither: `check` builds no app, and `make build-android-release` runs
+ * it. Applied after the Android application plugin. What a check allows is not decided here but in the
  * file it compares with, or where android/build.gradle.kts configures the task.
  */
 class VerificationPlugin : Plugin<Project> {
@@ -25,11 +26,11 @@ class VerificationPlugin : Plugin<Project> {
             project.registerLicenseCoverage(),
             project.registerDocMap(),
             project.registerMergedManifest(),
-            project.registerPackagedFonts(),
             project.registerComposableLength(),
             project.registerVersions(),
         )
         project.runWithCheck(checks)
+        project.registerPackagedFonts()
         project.registerPackagingGuards()
         project.stripSparkFonts()
     }
@@ -122,7 +123,7 @@ private fun Project.registerMergedManifest(): TaskProvider<out Task> {
     return task
 }
 
-private fun Project.registerPackagedFonts(): TaskProvider<out Task> {
+private fun Project.registerPackagedFonts() {
     val task = tasks.register<VerifyPackagedFonts>("verifyPackagedFonts") {
         description = "Fails unless the release APK's typefaces are exactly the app's own res/font files."
         ownFonts.set(layout.projectDirectory.dir("src/main/res/font"))
@@ -135,7 +136,6 @@ private fun Project.registerPackagedFonts(): TaskProvider<out Task> {
             }
         }
     }
-    return task
 }
 
 private fun Project.registerComposableLength(): TaskProvider<out Task> =
