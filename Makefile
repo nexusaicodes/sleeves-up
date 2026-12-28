@@ -44,7 +44,7 @@ lint-kotlin: ## ktlint and detekt
 lint-scripts: ## shellcheck and actionlint
 	scripts/lint.sh scripts
 lint-swift: ## SwiftLint
-	scripts/lint.sh swift $(ARGS)
+	scripts/lint.sh swift
 
 .PHONY: format format-kotlin format-swift
 format: format-kotlin format-swift ## Fix what can be fixed automatically
