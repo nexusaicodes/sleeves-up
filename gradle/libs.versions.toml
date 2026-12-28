@@ -2,15 +2,15 @@
 # it, in gradle/wrapper/. Why a library is declared at all is said beside its use, in the module's build script.
 
 [versions]
-agp = "9.4.1"
+agp = "9.5.3"
 # AGP 9 bundles its own Kotlin Gradle plugin; the root script's buildscript classpath raises it to this
 # one, which the Compose and serialization compiler plugins must match.
 kotlin = "2.4.21"
 ksp = "2.3.12"
 detekt = "1.23.8"
-ktlint-plugin = "14.2.0"
+ktlint-plugin = "15.0.1"
 # The engine the ktlint plugin runs.
-ktlint-engine = "1.5.0"
+ktlint-engine = "1.8.0"
 
 activity = "1.13.0"
 app-update = "2.1.0"
