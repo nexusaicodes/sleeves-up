@@ -125,7 +125,7 @@ internal fun compareDocMap(
         .filterNot { path -> everyFile.any { it.path == path || it.path.endsWith("/$path") } }
         .sorted()
     check(dangling.isEmpty()) {
-        "CLAUDE.md or docs/ names these files, and none of them exists:\n" + bullets(dangling) +
+        "CLAUDE.md, docs/ or a skill names these files, and none of them exists:\n" + bullets(dangling) +
             "\n\nA rename updates both ends, or the map sends a reader somewhere empty."
     }
 
@@ -160,7 +160,8 @@ private fun comparePackages(mapped: Set<String>, packages: Set<String>) {
 private fun compareTypes(named: Set<String>, declared: Set<String>, externalNames: Set<String>) {
     val unknown = named - declared - externalNames
     check(unknown.isEmpty()) {
-        "CLAUDE.md or docs/ names these types, and no Kotlin or Swift source declares them:\n" + bullets(unknown) +
+        "CLAUDE.md, docs/ or a skill names these types, and no Kotlin or Swift source declares them:\n" +
+            bullets(unknown) +
             "\n\nCorrect a name that was renamed or deleted. One that belongs to a platform, a library or a " +
             "tool goes in docs/external-names.txt."
     }

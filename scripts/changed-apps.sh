@@ -5,9 +5,9 @@
 set -euo pipefail
 
 both='shared/|scripts/|Makefile$|build-logic/|gradle/|gradlew(\.bat)?$|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|\.github/(workflows/ci\.yml$|actions/)'
-# verifyDocMap reads CLAUDE.md and docs/ against the tree, iOS's Swift included; verifyVersions reads
+# verifyDocMap reads CLAUDE.md, docs/ and Claude's skills against the tree, iOS's Swift included; verifyVersions reads
 # project.yml, and verifyIosLicenseCoverage Package.resolved.
-android="^($both|android/|config/|\.editorconfig$|CLAUDE\.md$|docs/[^/]+\.(md|txt)$|ios/(project\.yml$|Package\.resolved$|.*\.swift$))"
+android="^($both|android/|config/|\.editorconfig$|CLAUDE\.md$|docs/[^/]+\.(md|txt)$|\.claude/skills/.*\.md$|ios/(project\.yml$|Package\.resolved$|.*\.swift$))"
 # What ios/project.yml bundles from Android, and what the iOS tests compare with it.
 ios="^($both|ios/|android/schemas/|android/src/main/res/(raw|font)/|android/src/main/res/values(-ar)?/strings\.xml$|android/.*/NudgeCatalog\.kt$)"
 

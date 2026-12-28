@@ -77,7 +77,7 @@ A large feature lands on `develop` as several small PRs where it can. One that c
 
 **Pre-commit hook** (`githooks/pre-commit`; `make setup` enables both hooks) lints what is staged, Kotlin by `staticAnalysis`, Swift, scripts and workflows by `scripts/lint.sh`, and always refuses signing keys, Android's or Apple's (`*.jks`, `*.keystore`, `*.p8`, `*.p12`, `*.pem`, `*.mobileprovision`), `keystore.properties` and `local.properties` — `git add -f` beats `.gitignore`, and a leaked upload key is unrecoverable. Tests and lint are CI's job.
 
-**`verifyDocMap`** holds CLAUDE.md and the `docs/*.md` pages to the sources: the app's and `:shared`'s, main and test, `build-logic/`, and iOS's Swift. It fails when
+**`verifyDocMap`** holds CLAUDE.md, the `docs/*.md` pages and Claude's skills (`.claude/skills/`) to the sources: the app's and `:shared`'s, main and test, `build-logic/`, and iOS's Swift. It fails when
 
 1. a package holding a main source has no line in CLAUDE.md's Key Source Paths, or a line names a package that holds none;
 2. a backticked `.kt` or `.swift` path resolves to no file;
@@ -94,7 +94,7 @@ It cannot see a comment whose owner type is gone, a name outside backticks, nor 
 |---|---|---|
 | **Changes** | Works out which apps the change reaches | always |
 | **Scripts** (Linux) | `make check-scripts`: shellcheck, actionlint and the scripts' tests | always |
-| **Android** (Linux) | `make check-android`. On a PR into `main`, `make build-android-release` too | `android/`, `shared/`, `config/`, the Gradle setup with `build-logic/`, `CLAUDE.md`, `docs/*.md` and its `external-names.txt`, and iOS's Swift files, `project.yml` and `Package.resolved` (the guards read them) |
+| **Android** (Linux) | `make check-android`. On a PR into `main`, `make build-android-release` too | `android/`, `shared/`, `config/`, the Gradle setup with `build-logic/`, `CLAUDE.md`, `docs/*.md` and its `external-names.txt`, `.claude/skills/`, and iOS's Swift files, `project.yml` and `Package.resolved` (the guards read them) |
 | **iOS** (macOS, Xcode 26.3) | `make check-ios`: SwiftLint, `:shared:iosSimulatorArm64Test`, then the app's build and unit tests. On a PR into `main`, `make build-ios-release` too | `ios/`, `shared/`, the Gradle setup, and what iOS takes from `android/`: `schemas/`, `res/raw/`, `res/font/`, the `strings.xml` files and `NudgeCatalog.kt`, which its tests compare |
 | **CI passed** | Passes when every job the change needed succeeded; any other end fails it, `abandoned` (no runner took the job) included, and so does an app skipped without having been ruled out | always |
 
