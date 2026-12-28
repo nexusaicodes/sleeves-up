@@ -33,7 +33,7 @@ struct SessionLiveActivity: Widget {
                         .foregroundStyle(Palette.paper)
                 }
             }
-            .padding()
+            .padding(Spacing.l)
             .activityBackgroundTint(Palette.paper)
             .activitySystemActionForegroundColor(Palette.ink)
         } dynamicIsland: { context in

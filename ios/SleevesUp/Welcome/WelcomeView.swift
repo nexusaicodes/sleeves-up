@@ -356,6 +356,10 @@ private struct ClipScrim: View {
 struct WelcomePageView: View {
     let page: WelcomePage
 
+    /// Holds the icon's top at the full-screen anchor, for a run of pages that must not shift, rather
+    /// than centring the page.
+    var anchorTop = false
+
     /// The widget page's Not now, under its Add widget; nil in the tour.
     var onNotNow: (() -> Void)?
 
@@ -363,8 +367,8 @@ struct WelcomePageView: View {
     @AccessibilityFocusState private var addWidgetFocused: Bool
 
     /// Android's `FullScreenMessage`: the hero icon drawn bare in ink, 24 from the icon to the title,
-    /// 16 from the title to the body, 32 at the sides, centred down the page; it
-    /// scrolls when the text outgrows the page.
+    /// 16 from the title to the body, 32 at the sides, centred down the page unless
+    /// `anchorTop`; it scrolls when the text outgrows the page.
     /// The widget page's Add widget sits 24 below the body, as Android's, and opens the steps in a
     /// sheet; closing it returns VoiceOver's focus to the button. Not now sits 8 below it.
     var body: some View {
@@ -407,8 +411,9 @@ struct WelcomePageView: View {
                     }
                 }
                 .padding(.horizontal, Spacing.xxl)
-                .padding(.vertical, Spacing.xxl)
-                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                .padding(.top, anchorTop ? proxy.size.height * Size.fullScreenAnchor : Spacing.xxl)
+                .padding(.bottom, Spacing.xxl)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: anchorTop ? .top : .center)
             }
             .scrollBounceBehavior(.basedOnSize)
         }

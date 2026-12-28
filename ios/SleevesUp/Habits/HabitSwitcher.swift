@@ -78,7 +78,7 @@ struct HabitSwitcherSheet: View {
                 // Last, under the thumb: adding is one more row of the habits.
                 Button(action: onAdd) {
                     HStack(spacing: Spacing.m) {
-                        HabitDrawerIcon("plus")
+                        InlineIcon("plus")
                         Text("New habit").foregroundStyle(Palette.ink)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -101,7 +101,7 @@ struct HabitSwitcherSheet: View {
                     Text(HabitText.name(habit)).foregroundStyle(Palette.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     // Held in place on every row, so every name has the same width to wrap in.
-                    HabitDrawerIcon("checkmark.circle.fill").opacity(shown ? 1 : 0)
+                    InlineIcon("checkmark.circle.fill").opacity(shown ? 1 : 0)
                 }
                 .padding([.leading, .vertical], Spacing.l)
                 .padding(.trailing, Spacing.xs)

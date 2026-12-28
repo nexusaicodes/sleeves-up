@@ -140,12 +140,32 @@ struct SectionHeader: View {
     }
 }
 
-/// A settings row's title led by its SF Symbol, in ink, as iOS settings rows are; dimmed while the
-/// row is disabled, since its explicit colour would otherwise override the system's dimming.
+/// An ink symbol in the inline icon's slot, at the large scale every row's leading icon has.
+struct InlineIcon: View {
+
+    private let name: String
+    @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = Size.icon
+
+    init(_ name: String) { self.name = name }
+
+    var body: some View {
+        Image(systemName: name)
+            .imageScale(.large)
+            .foregroundStyle(Palette.ink)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A settings row's title 12 after its SF Symbol, in ink, as iOS settings rows are; dimmed while the
+/// row is disabled, since its explicit colour would otherwise override the system's dimming. Laid out
+/// here rather than by `Label`, whose gap in a list is the system's own. The symbol's slot holds its
+/// width alone, so a row with an icon is no taller than one without.
 struct SettingsLabel: View {
     private let title: LocalizedStringKey
     private let icon: String
     @Environment(\.isEnabled) private var isEnabled
+    @ScaledMetric(relativeTo: .subheadline) private var slot: CGFloat = Size.icon
 
     init(_ title: LocalizedStringKey, icon: String) {
         self.title = title
@@ -153,10 +173,12 @@ struct SettingsLabel: View {
     }
 
     var body: some View {
-        Label {
-            Text(title)
-        } icon: {
+        HStack(spacing: Spacing.m) {
             Image(systemName: icon)
+                .imageScale(.large)
+                .frame(width: slot)
+                .accessibilityHidden(true)
+            Text(title)
         }
         .foregroundStyle(Palette.ink.opacity(isEnabled ? 1 : Opacity.disabled))
     }

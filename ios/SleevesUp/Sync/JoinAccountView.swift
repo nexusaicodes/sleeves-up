@@ -40,9 +40,33 @@ private struct DownloadPage: View {
     private static let feedbackAfter = 4
 
     var body: some View {
+        // The message scrolls in its own area above the action, as Android's does, so none of it is cut
+        // off at a large text size or drawn under the pinned button.
+        VStack(spacing: 0) {
+            GeometryReader { proxy in
+                ScrollView {
+                    message
+                        .padding(Spacing.xxl)
+                        .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .clipped()
+            }
+            // Pressed while a try is under way, it does nothing: the model takes one step at a time.
+            Button { Task { await model.retryDownload() } } label: {
+                Text("Try again").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.fullScreen)
+            .fullScreenActionPadding()
+        }
+        .readableWidth()
+        .background(Palette.paper.ignoresSafeArea())
+        .task { await model.onAppear() }
+    }
+
+    private var message: some View {
         CyclingHabitExample { example in
             VStack(spacing: 0) {
-                Spacer()
                 HabitExampleIcon(example: example)
                 Text("Getting your habits")
                     .font(AppFont.headlineSmall)
@@ -63,20 +87,7 @@ private struct DownloadPage: View {
                     SendFeedbackButton(centred: true)
                         .padding(.top, Spacing.l)
                 }
-                Spacer()
             }
-            .padding(.horizontal, Spacing.xxl)
         }
-        .safeAreaInset(edge: .bottom) {
-            // Pressed while a try is under way, it does nothing: the model takes one step at a time.
-            Button { Task { await model.retryDownload() } } label: {
-                Text("Try again").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.fullScreen)
-            .fullScreenActionPadding()
-        }
-        .readableWidth()
-        .background(Palette.paper.ignoresSafeArea())
-        .task { await model.onAppear() }
     }
 }

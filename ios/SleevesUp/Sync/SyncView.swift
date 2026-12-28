@@ -292,9 +292,7 @@ struct SyncView: View {
 
     private func deviceRow(_ device: SyncModel.DeviceRow) -> some View {
         HStack(spacing: Spacing.m) {
-            Image(systemName: device.platform == "android" ? "smartphone" : "iphone")
-                .foregroundStyle(Palette.ink)
-                .accessibilityHidden(true)
+            InlineIcon(device.platform == "android" ? "smartphone" : "iphone")
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 Text(verbatim: device.name ?? fallbackName(device.platform))
                     .font(AppFont.bodyMedium)
@@ -313,6 +311,8 @@ struct SyncView: View {
                 }
                 .buttonStyle(.ghost)
                 .disabled(model.busy)
+                // Out of the list's 16 inset, to end 8 from the tile's edge.
+                .padding(.trailing, -Spacing.s)
             }
         }
     }
