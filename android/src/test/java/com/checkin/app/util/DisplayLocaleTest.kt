@@ -52,7 +52,8 @@ class DisplayLocaleTest {
     /** The code is how the theme learns which file Android picked, so it must name that file. */
     @Test
     fun `each strings file names its own language`() {
-        assertEquals("en", ShippedPatterns.strings("values")["language_code"])
-        assertEquals("ar", ShippedPatterns.strings("values-ar")["language_code"])
+        ShippedPatterns.dirs.forEach { dir ->
+            assertEquals(dir, ShippedPatterns.languageOf(dir), ShippedPatterns.strings(dir)["language_code"])
+        }
     }
 }

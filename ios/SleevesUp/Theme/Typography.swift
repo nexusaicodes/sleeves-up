@@ -57,9 +57,16 @@ enum AppFont {
         .custom(postScriptName(textFamily, weight), size: size, relativeTo: style)
     }
 
-    private static var arabic: Bool { AppLocale.current.language.languageCode == .arabic }
-    private static var displayFamily: String { arabic ? "IBMPlexSansArabic" : "Outfit" }
-    private static var textFamily: String { arabic ? "IBMPlexSansArabic" : "Manrope" }
+    /// The families the app's language is set in, by PostScript name.
+    private static var families: (display: String, text: String) {
+        switch AppLocale.current.language.languageCode {
+        case .arabic: ("IBMPlexSansArabic", "IBMPlexSansArabic")
+        default: ("Outfit", "Manrope")
+        }
+    }
+
+    private static var displayFamily: String { families.display }
+    private static var textFamily: String { families.text }
 
     private static func postScriptName(_ family: String, _ weight: Weight) -> String {
         switch weight {

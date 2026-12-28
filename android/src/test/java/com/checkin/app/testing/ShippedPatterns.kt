@@ -13,6 +13,13 @@ import javax.xml.parsers.DocumentBuilderFactory
  */
 object ShippedPatterns {
 
+    /** Every resource directory holding a `strings.xml`: one per language the app ships. */
+    val dirs: List<String> = checkNotNull(File("src/main/res").listFiles { dir -> File(dir, "strings.xml").exists() })
+        .map { it.name }.sorted()
+
+    /** The directory's language as its name gives it: `values` is English. */
+    fun languageOf(dir: String): String = dir.removePrefix("values").removePrefix("-").ifEmpty { "en" }
+
     /**
      * [preferred] stands for the device's language list, which supplies the region, and
      * [use24HourClock] for the device's 24-hour setting.

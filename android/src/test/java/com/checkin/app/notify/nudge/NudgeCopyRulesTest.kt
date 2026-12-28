@@ -9,19 +9,20 @@ import org.junit.Test
 /**
  * The reminder copy is read every day by someone deciding whether to show up, and it is where a
  * verdict would slip back in: a count of empty days, a streak, "again", a deadline. These read the
- * shipped `strings.xml` files, so an edited line is checked as it ships, in both languages.
+ * shipped `strings.xml` files, so an edited line is checked as it ships, in every language.
  */
 class NudgeCopyRulesTest {
 
-    private val languages = listOf("values", "values-ar")
+    private val languages = ShippedPatterns.dirs
 
     private fun nudgeCopy(dir: String): Map<String, String> =
         ShippedPatterns.strings(dir).filterKeys { it.matches(COPY_NAME) || it in LEGACY_NAMES }
 
     @Test
-    fun `both languages ship the same reminder copy`() {
-        val (en, ar) = languages.map { nudgeCopy(it).keys }
-        assertEquals(en, ar)
+    fun `every language ships the same reminder copy and has its banned words`() {
+        val en = nudgeCopy("values").keys
+        languages.forEach { dir -> assertEquals(dir, en, nudgeCopy(dir).keys) }
+        assertEquals(languages.toSet(), BANNED.keys)
         assertEquals(VOICES * (TITLES * 2 + BODIES), en.size)
     }
 
@@ -43,7 +44,7 @@ class NudgeCopyRulesTest {
      */
     @Test
     fun `no line counts, grades, notices a lapse or exclaims`() {
-        mapOf("values" to BANNED_EN, "values-ar" to BANNED_AR).forEach { (dir, banned) ->
+        BANNED.forEach { (dir, banned) ->
             nudgeCopy(dir).forEach { (name, text) ->
                 val line = text.replace("%1\$s", "")
                 assertFalse("$dir/$name: \"$line\"", banned.containsMatchIn(line))
@@ -60,8 +61,8 @@ class NudgeCopyRulesTest {
      * since the snooze length is per habit and delivery is inexact.
      */
     @Test
-    fun `the reminder's actions and channel descriptions ship in both languages and follow the rules`() {
-        mapOf("values" to BANNED_EN, "values-ar" to BANNED_AR).forEach { (dir, banned) ->
+    fun `the reminder's actions and channel descriptions ship in every language and follow the rules`() {
+        BANNED.forEach { (dir, banned) ->
             val strings = ShippedPatterns.strings(dir)
             SURROUNDING_NAMES.forEach { name ->
                 val text = strings[name]
@@ -100,6 +101,8 @@ class NudgeCopyRulesTest {
         )
 
         val BANNED_AR = Regex("هدف|سلسلة|أمس|البارحة|مرة أخرى|ساعة|ساعات|صورة|أسرع|!")
+
+        val BANNED = mapOf("values" to BANNED_EN, "values-ar" to BANNED_AR)
 
         /** The words beside the lines: the two background actions and both channel descriptions. */
         val SURROUNDING_NAMES = listOf(

@@ -60,6 +60,14 @@ private val Arabic = FontFamily(
     Font(R.font.plex_arabic_bold, FontWeight.Bold),
 )
 
+/** The families one language is set in: [display] for Outfit's sizes, [text] for Manrope's. */
+private class Faces(val display: FontFamily, val text: FontFamily)
+
+private fun facesFor(locale: Locale): Faces = when (locale.language) {
+    "ar" -> Faces(display = Arabic, text = Arabic)
+    else -> Faces(display = Display, text = Text)
+}
+
 // Only the family is swapped: every size, line height and letter spacing stays as Material 3 tuned
 // it. Styles the app doesn't use yet are mapped too, so a future call site inherits the right family
 // rather than silently falling back to the system font.
@@ -73,9 +81,9 @@ private val Default = Typography()
  * naming each language in its own face — and the source [AppTypography] is cut from.
  */
 fun typographyFor(locale: Locale): Typography {
-    val arabic = locale.language == "ar"
-    val display = if (arabic) Arabic else Display
-    val text = if (arabic) Arabic else Text
+    val faces = facesFor(locale)
+    val display = faces.display
+    val text = faces.text
     return Typography(
         displayLarge = Default.displayLarge.copy(fontFamily = display),
         displayMedium = Default.displayMedium.copy(fontFamily = display),
@@ -102,7 +110,7 @@ fun typographyFor(locale: Locale): Typography {
  * cannot live inside it. Spark's own controls draw body and label text (button labels, fields), which
  * is Manrope's size range; Outfit's sizes are the app's, and live in [AppTypography].
  */
-fun sparkFamilyFor(locale: Locale): FontFamily = if (locale.language == "ar") Arabic else Text
+fun sparkFamilyFor(locale: Locale): FontFamily = facesFor(locale).text
 
 /**
  * Spark's typography at Material 3's metrics, so every fit budget sized against M3 text holds.

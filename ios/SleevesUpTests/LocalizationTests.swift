@@ -2,15 +2,42 @@ import Foundation
 import XCTest
 @testable import SleevesUp
 
-/// The Arabic translation as iOS reads it from the app's `ar.lproj`: Android's unit letters and
-/// plural forms, in Latin digits, and an Arabic value for every key in the string catalog.
-final class LocalizationTests: XCTestCase {
+/// The languages the app ships beside English, and each one's strings as iOS reads them.
+enum ShippedLanguages {
+    static let translated = ["ar"]
 
-    private func arabicBundle() throws -> Bundle {
-        try XCTUnwrap(Bundle.main.path(forResource: "ar", ofType: "lproj").flatMap(Bundle.init(path:)))
+    static func bundle(_ language: String) throws -> Bundle {
+        try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)), language)
     }
 
-    private var arabicLatin: Locale { Locale(identifier: "ar@numbers=latn") }
+    /// The language in Latin digits, as `AppLocale` numbers every one.
+    static func locale(_ language: String) -> Locale { Locale(identifier: "\(language)@numbers=latn") }
+}
+
+/// Each translation as iOS reads it from the app's own `.lproj`: Android's unit letters and plural
+/// forms, in Latin digits, and a value in every language for every key in the string catalogs.
+final class LocalizationTests: XCTestCase {
+
+    private func arabicBundle() throws -> Bundle { try ShippedLanguages.bundle("ar") }
+
+    private var arabicLatin: Locale { ShippedLanguages.locale("ar") }
+
+    /// Read from the repository through this file's path, so it runs on a simulator only.
+    private var repository: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    /// The bundle's languages, Android's `values-*` folders and `translated` are one list.
+    func testTheAppShipsAndroidsLanguages() throws {
+        XCTAssertEqual(Set(Bundle.main.localizations).subtracting(["Base"]), Set(ShippedLanguages.translated + ["en"]))
+        let res = repository.appendingPathComponent("android/src/main/res")
+        let folders = try FileManager.default.contentsOfDirectory(atPath: res.path).filter {
+            $0.hasPrefix("values-")
+                && FileManager.default.fileExists(atPath: res.appendingPathComponent("\($0)/strings.xml").path)
+        }
+        XCTAssertEqual(Set(folders), Set(ShippedLanguages.translated.map { "values-\($0)" }))
+    }
 
     func testAppLocaleWritesLatinDigits() {
         XCTAssertEqual(AppLocale.current.numberingSystem, Locale.NumberingSystem("latn"))
@@ -50,16 +77,18 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(String(localized: "\(few) sessions", bundle: bundle, locale: arabicLatin), "3 جلسات")
     }
 
-    /// Read from the repository through this file's path, so it runs on a simulator only.
-    func testEveryCatalogKeyHasArabic() throws {
-        let catalog = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Common/Localizable.xcstrings")
-        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: catalog)) as? [String: Any])
-        let strings = try XCTUnwrap(json["strings"] as? [String: [String: Any]])
-        XCTAssertFalse(strings.isEmpty)
-        for (key, entry) in strings {
-            let localizations = entry["localizations"] as? [String: Any]
-            XCTAssertNotNil(localizations?["ar"], key)
+    func testEveryCatalogKeyHasEveryLanguage() throws {
+        for path in ["ios/Common/Localizable.xcstrings", "ios/SleevesUp/InfoPlist.xcstrings"] {
+            let data = try Data(contentsOf: repository.appendingPathComponent(path))
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let strings = try XCTUnwrap(json["strings"] as? [String: [String: Any]])
+            XCTAssertFalse(strings.isEmpty)
+            for (key, entry) in strings {
+                let localizations = entry["localizations"] as? [String: Any]
+                for language in ShippedLanguages.translated {
+                    XCTAssertNotNil(localizations?[language], "\(language): \(key)")
+                }
+            }
         }
     }
 }
