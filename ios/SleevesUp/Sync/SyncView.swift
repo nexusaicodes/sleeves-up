@@ -371,8 +371,7 @@ struct SyncView: View {
         return String(app: "Last active \(day) at \(clock)")
     }
 
-    /// `millis` as its clock time, with its date when it is not today, in the app's language and
-    /// its fixed date pattern, as Reports' dates are.
+    /// `millis` as its clock time, with its date when it is not today.
     private static func moment(_ millis: Int64) -> (day: String?, clock: String) {
         let date = Clock.date(ms: millis)
         guard !Calendar.current.isDateInToday(date) else { return (nil, AppLocale.clock(date)) }
@@ -380,10 +379,7 @@ struct SyncView: View {
     }
 
     private static func date(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = AppLocale.current
-        formatter.dateFormat = String(app: "d MMM yyyy")
-        return formatter.string(from: date)
+        DateText.dateWithYear(Clock.localDate(date, in: .current))
     }
 
     /// The current problem under a field, or a line's space held when there is none, so what is under the

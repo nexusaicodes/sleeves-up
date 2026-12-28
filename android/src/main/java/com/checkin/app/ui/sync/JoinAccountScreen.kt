@@ -14,23 +14,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.adevinta.spark.SparkTheme
-import com.adevinta.spark.components.buttons.Button
-import com.adevinta.spark.components.buttons.Secondary
-import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
-import com.checkin.app.ui.about.ExternalLinks
-import com.checkin.app.ui.about.Feedback
-import com.checkin.app.ui.about.feedbackDraft
 import com.checkin.app.ui.components.AppIconButton
 import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.ConstrainedContent
@@ -101,7 +89,7 @@ private fun SignInSteps(state: SyncViewModel.UiState, viewModel: SyncViewModel) 
                 verticalArrangement = Arrangement.spacedBy(Spacing.L),
             ) {
                 PurchaseStep(state, viewModel::buy, viewModel::restore)
-                state.problem?.let { Problem(it, state.textOf(it)) }
+                state.problem?.let { Problem(it, state.message) }
             }
             // The download's own steps: drawn by the download page, never here.
             SetupStep.WORKING, SetupStep.MERGE_PREVIEW, SetupStep.DONE -> Unit
@@ -111,10 +99,6 @@ private fun SignInSteps(state: SyncViewModel.UiState, viewModel: SyncViewModel) 
 
 @Composable
 private fun DownloadPage(state: SyncViewModel.UiState, onRetry: () -> Unit) {
-    val context = LocalContext.current
-    val feedbackLabel = stringResource(R.string.about_feedback)
-    // Said on the page itself: there is no snackbar host above first run.
-    var noEmailApp by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
         FullScreenMessage(
             // The naming page's cycling habits, never a spinner: nothing in the app is a progress mark.
@@ -125,30 +109,14 @@ private fun DownloadPage(state: SyncViewModel.UiState, onRetry: () -> Unit) {
             actions = {
                 state.problem?.let {
                     Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
-                    Problem(it, state.textOf(it), centred = true)
+                    Problem(it, state.message, centred = true)
                 }
                 // A failed purchase brings its own Send feedback.
                 if (state.downloadFailures >= FEEDBACK_AFTER &&
                     state.problem != SyncViewModel.Problem.PURCHASE_FAILED
                 ) {
                     Spacer(modifier = Modifier.height(Spacing.L))
-                    Button.Secondary(
-                        onClick = {
-                            if (!ExternalLinks.sendFeedback(context, feedbackDraft())) {
-                                ExternalLinks.copyToClipboard(context, label = feedbackLabel, text = Feedback.ADDRESS)
-                                noEmailApp = true
-                            }
-                        },
-                        text = feedbackLabel,
-                    )
-                    if (noEmailApp) {
-                        Spacer(modifier = Modifier.height(Spacing.S))
-                        Text(
-                            text = stringResource(R.string.about_no_email_app, Feedback.ADDRESS),
-                            style = SparkTheme.typography.body2,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+                    SendFeedbackButton(centred = true)
                 }
             },
         )

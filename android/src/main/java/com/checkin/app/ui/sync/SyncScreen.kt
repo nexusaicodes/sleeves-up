@@ -69,10 +69,9 @@ import com.adevinta.spark.components.icons.Icon
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
+import com.checkin.app.sync.ServerMessage
 import com.checkin.app.sync.SignInCode
 import com.checkin.app.ui.about.ExternalLinks
-import com.checkin.app.ui.about.Feedback
-import com.checkin.app.ui.about.feedbackDraft
 import com.checkin.app.ui.components.EMPHASIS
 import com.checkin.app.ui.components.FullScreenAction
 import com.checkin.app.ui.components.FullScreenMessage
@@ -146,7 +145,7 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
                 else -> OnStep(state, viewModel)
             }
             if (state.progress.step != SetupStep.DONE) {
-                state.problem?.let { Problem(it, state.textOf(it)) }
+                state.problem?.let { Problem(it, state.message) }
                 val cancelling = state.working == Action.CANCEL
                 Button.Tertiary(
                     onClick = viewModel::cancelSetup,
@@ -184,12 +183,12 @@ internal fun EmailPage(state: SyncViewModel.UiState, onSubmit: (String) -> Unit,
             value = email,
             onValueChange = { email = it },
             label = stringResource(R.string.sync_email_label),
-            problem = state.problem?.let { state.textOf(it) },
+            problem = state.problem?.textWith(state.message),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { if (ready) onSubmit(email) }),
             autofill = ContentType.EmailAddress,
         )
-        (state.problem ?: state.note)?.let { ProblemUnderField(it, state.textOf(it)) }
+        ProblemLine(state.problem ?: state.note, state.message)
     }
 }
 
@@ -229,12 +228,12 @@ internal fun CodePage(
                 code = digits
             },
             label = stringResource(R.string.sync_code_label),
-            problem = state.problem?.let { state.textOf(it) },
+            problem = state.problem?.textWith(state.message),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { if (complete && !state.busy) onSubmit(code) }),
             autofill = ContentType.SmsOtpCode,
         )
-        state.problem?.let { ProblemUnderField(it, state.textOf(it)) }
+        ProblemLine(state.problem, state.message)
         Spacer(modifier = Modifier.height(Spacing.S))
         Button.Ghost(
             onClick = onResend,
@@ -358,11 +357,15 @@ private fun LineField(
     )
 }
 
-/** A problem under a field, [Spacing.Xs] below its line, centred, with its way on beneath it. */
+/** The problem under a field, or a line's space held while there is none, so what is under it does not move. */
 @Composable
-private fun ProblemUnderField(problem: Problem, text: String) {
+private fun ProblemLine(problem: Problem?, message: ServerMessage?) {
     Spacer(modifier = Modifier.height(Spacing.Xs))
-    Problem(problem, text, centred = true)
+    if (problem != null) {
+        Problem(problem, message, centred = true)
+    } else {
+        Text(" ", style = SparkTheme.typography.body2, modifier = Modifier.clearAndSetSemantics { })
+    }
 }
 
 @Composable
@@ -429,7 +432,7 @@ private fun OnStep(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
         if (status?.owesPush == true) row { InfoRow(text = stringResource(R.string.sync_owed)) }
     }
     // A problem from this screen's own call shows over the last round's.
-    (state.problem ?: status?.problem)?.let { Problem(it, state.textOf(it)) }
+    (state.problem ?: status?.problem)?.let { Problem(it, state.message) }
     if (state.offersPurchase) PurchaseStep(state, viewModel::buy, viewModel::restore)
     Button.Secondary(
         onClick = viewModel::syncNow,
@@ -614,57 +617,37 @@ private fun Body(text: String) = Text(text, style = SparkTheme.typography.body1)
 /**
  * A problem in `error`, and its way on when retrying the step's own button is not it: **Update the
  * app** for a newer record format, **Send feedback** for a purchase that failed (copying the address
- * when no mail app answers). [text] words it (see [textOf]).
+ * when no mail app answers).
  */
 @Composable
-internal fun Problem(problem: Problem, text: String, centred: Boolean = false) {
+internal fun Problem(problem: Problem, message: ServerMessage?, centred: Boolean = false) {
     val context = LocalContext.current
-    val align = if (centred) TextAlign.Center else TextAlign.Start
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(Spacing.S),
     ) {
         Text(
-            text,
+            problem.textWith(message),
             style = SparkTheme.typography.body2,
             color = SparkTheme.colors.error,
-            textAlign = align,
+            textAlign = if (centred) TextAlign.Center else TextAlign.Start,
         )
         when (problem) {
             Problem.UPDATE_NEEDED -> Button.Secondary(
                 onClick = { ExternalLinks.openPlayListing(context) },
                 text = stringResource(R.string.sync_update),
             )
-            Problem.PURCHASE_FAILED -> {
-                val label = stringResource(R.string.about_feedback)
-                var noEmailApp by rememberSaveable { mutableStateOf(false) }
-                Button.Secondary(
-                    onClick = {
-                        if (!ExternalLinks.sendFeedback(context, feedbackDraft())) {
-                            ExternalLinks.copyToClipboard(context, label = label, text = Feedback.ADDRESS)
-                            noEmailApp = true
-                        }
-                    },
-                    text = label,
-                )
-                if (noEmailApp) {
-                    Text(
-                        stringResource(R.string.about_no_email_app, Feedback.ADDRESS),
-                        style = SparkTheme.typography.body2,
-                        textAlign = align,
-                    )
-                }
-            }
+            Problem.PURCHASE_FAILED -> SendFeedbackButton(centred)
             else -> Unit
         }
     }
 }
 
-/** The words for [problem]: the app's own, or the server's for one this build does not know, when in its language. */
+/** The server's words stand in only for a code this build does not know. */
 @Composable
-internal fun SyncViewModel.UiState.textOf(problem: Problem): String =
-    message?.textIn(stringResource(R.string.language_code)) ?: stringResource(problem.text)
+private fun Problem.textWith(message: ServerMessage?): String =
+    message?.textIn(stringResource(R.string.language_code)) ?: stringResource(text)
 
 /** The app's own words for each [Problem]. */
 internal val Problem.text: Int

@@ -25,7 +25,7 @@ enum ReportText {
     /// The scope as the selector's heading: the month's name, or "All time".
     static func scopeLabel(_ scope: any ReportScope) -> String {
         guard let month = scope as? ReportScopeMonth else { return String(app: "All time") }
-        return DateText.format(month.month.firstDay, pattern: String(app: "MMMM yyyy"))
+        return DateText.monthYear(month.month)
     }
 
     /// The scope inside a sentence ("Export all time"): a month name reads the same either way.
@@ -40,12 +40,10 @@ enum ReportText {
         return String(app: "No completed day in \(scopeLabel(scope)). Use the arrows to look at another month.")
     }
 
-    static func dateWithYear(_ date: Kotlinx_datetimeLocalDate) -> String {
-        DateText.format(date, pattern: String(app: "d MMM yyyy"))
-    }
-
     /// All time's span as the month stepper's label, from the record's first day ("Since 30 Nov 2026").
-    static func since(_ date: Kotlinx_datetimeLocalDate) -> String { String(app: "Since \(dateWithYear(date))") }
+    static func since(_ date: Kotlinx_datetimeLocalDate) -> String {
+        String(app: "Since \(DateText.dateWithYear(date))")
+    }
 
     static func axisDay(_ date: Kotlinx_datetimeLocalDate) -> String {
         DateText.format(date, pattern: String(app: "d MMM"))

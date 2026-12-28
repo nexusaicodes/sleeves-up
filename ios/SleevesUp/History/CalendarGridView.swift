@@ -47,7 +47,6 @@ private struct DayCell: View {
                 Text(verbatim: "\(day.date.day)")
                     .font(day.today ? AppFont.bodyMediumBold : AppFont.bodyMedium)
                     .foregroundStyle(numberStyle)
-                    // Two digits outgrow a seventh of the width at the accessibility sizes.
                     .lineLimit(1)
                     .minimumScaleFactor(Size.shrinkFloor)
                 if day.today {

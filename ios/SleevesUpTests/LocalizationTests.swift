@@ -162,6 +162,12 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(HistoryText.dateWithWeekday("2026-02-30"), "2026-02-30")
     }
 
+    func testADateReadsWithItsYearAndAMonthByItsName() throws {
+        let date = try XCTUnwrap(Clock.localDate(key: "2026-07-25"))
+        XCTAssertEqual(DateText.dateWithYear(date), "25 Jul 2026")
+        XCTAssertEqual(DateText.monthYear(HistoryStore.Month(year: 2026, month: 7).kotlin), "July 2026")
+    }
+
     /// Each key of both string catalogs, with its localizations by language.
     private func catalogEntries() throws -> [(key: String, localizations: [String: Any])] {
         try ["ios/Common/Localizable.xcstrings", "ios/SleevesUp/InfoPlist.xcstrings"].flatMap { path in
