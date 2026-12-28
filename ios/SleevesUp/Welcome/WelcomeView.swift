@@ -360,6 +360,10 @@ struct WelcomePageView: View {
     /// than centring the page.
     var anchorTop = false
 
+    /// The height something under this page takes that the pages after it do not give up. The anchor counts
+    /// it, so the icon stays still from one to the next.
+    var anchorAllowance: CGFloat = 0
+
     /// The widget page's Not now, under its Add widget; nil in the tour.
     var onNotNow: (() -> Void)?
 
@@ -411,7 +415,7 @@ struct WelcomePageView: View {
                     }
                 }
                 .padding(.horizontal, Spacing.xxl)
-                .padding(.top, anchorTop ? proxy.size.height * Size.fullScreenAnchor : Spacing.xxl)
+                .padding(.top, anchorTop ? (proxy.size.height + anchorAllowance) * Size.fullScreenAnchor : Spacing.xxl)
                 .padding(.bottom, Spacing.xxl)
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: anchorTop ? .top : .center)
             }

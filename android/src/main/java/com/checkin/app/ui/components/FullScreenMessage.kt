@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
@@ -39,7 +40,8 @@ import com.checkin.app.ui.theme.LocalAppTypography
  *
  * The content is centred in the viewport, unless [anchorTop]: then the icon's top sits at
  * [ANCHOR_TOP_FRACTION] of the viewport's height, so a run of pages with paragraphs of different
- * lengths keeps its icon and title still from page to page.
+ * lengths keeps its icon and title still from page to page. [anchorAllowance] is the height something
+ * under this page takes that the pages after it do not give up, counted so the icon stays still there too.
  */
 @Composable
 fun FullScreenMessage(
@@ -48,10 +50,11 @@ fun FullScreenMessage(
     message: String,
     modifier: Modifier = Modifier,
     anchorTop: Boolean = false,
+    anchorAllowance: Dp = 0.dp,
     actions: @Composable ColumnScope.() -> Unit = {},
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val anchor = (maxHeight * ANCHOR_TOP_FRACTION - MESSAGE_PADDING).coerceAtLeast(0.dp)
+        val anchor = ((maxHeight + anchorAllowance) * ANCHOR_TOP_FRACTION - MESSAGE_PADDING).coerceAtLeast(0.dp)
         Column(
             modifier = Modifier
                 .fillMaxSize()

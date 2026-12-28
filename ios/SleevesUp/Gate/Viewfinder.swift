@@ -55,7 +55,8 @@ struct Viewfinder: View {
                         Palette.nightPaper.opacity(Opacity.overlayHalo),
                         style: StrokeStyle(lineWidth: Self.haloStrokeWidth, lineCap: .round)
                     )
-                    Brackets(inset: Self.haloStrokeWidth / 2).stroke(color, style: StrokeStyle(lineWidth: Self.strokeWidth, lineCap: .round))
+                    Brackets(inset: Self.haloStrokeWidth / 2)
+                        .stroke(color, style: StrokeStyle(lineWidth: Self.strokeWidth, lineCap: .round))
                 }
                 .animation(reduceMotion ? nil : .fastOutSlowIn(brass), value: stage)
                 // The phases stay fixed while the gate is open, so the cycle never has to restart;
