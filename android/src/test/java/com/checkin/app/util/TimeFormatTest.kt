@@ -125,6 +125,10 @@ class TimeFormatTest {
         assertEquals("10:00 ص", TimeFormat.timeOfDay(10 * 60, arabic))
         assertEquals("9:05 pm", TimeFormat.timeOfDay(21 * 60 + 5, english))
         assertEquals("9:05 م", TimeFormat.timeOfDay(21 * 60 + 5, arabic))
+        assertEquals("10:00 a.\u00a0m.", TimeFormat.timeOfDay(10 * 60, spanish))
+        assertEquals("9:05 p.\u00a0m.", TimeFormat.timeOfDay(21 * 60 + 5, spanish))
+        assertEquals("10:00 am", TimeFormat.timeOfDay(10 * 60, hindi))
+        assertEquals("9:05 pm", TimeFormat.timeOfDay(21 * 60 + 5, hindi))
     }
 
     @Test

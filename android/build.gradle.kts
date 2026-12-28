@@ -103,7 +103,7 @@ android {
 
     // Every language ships in the base APK. Play otherwise installs only the device language's
     // resource split, so a user on an English phone who picks Arabic on the per-app language screen
-    // could be left on the English fallback. The strings are a few KB; the Arabic typeface is in
+    // could be left on the English fallback. The strings are a few KB; the Plex typefaces are in
     // res/font, which is not split by language either way.
     bundle {
         language {

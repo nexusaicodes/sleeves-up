@@ -32,7 +32,7 @@ grade: a day counts because you turned up for it, not because its hours cleared 
   so every device signed in to the account holds the same record (`docs/sync-api.md`). The record, habits, reminder times and snooze lengths travel in Android's own cloud
   backup when the user has it turned on, and in a device-to-device transfer, so a new phone restores
   them.
-- **English (UK) and Arabic**, chosen through Android's per-app language setting.
+- **English (UK), Arabic, Spanish and Hindi**, chosen through Android's per-app language setting.
 
 ## Tabs
 

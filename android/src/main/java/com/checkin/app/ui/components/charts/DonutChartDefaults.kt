@@ -23,9 +23,9 @@ object DonutChartDefaults {
 
     /**
      * The smallest ring whose hole holds the widest figure a caption would carry: a duration in
-     * caption, which is 57.0dp at most ("12 س 59 د" in Plex Arabic). The hole's inscribed square is
+     * caption, which is 57.6dp at most ("12 घं 59 मि" in Plex Devanagari). The hole's inscribed square is
      * (diameter - 2 × [StrokeWidth]) × [ChartGeometry.INSCRIBED_SQUARE], so it needs a diameter of at
-     * least 24 + 57.0 / 0.707 = 104.6dp; 112dp leaves a 62.2dp square.
+     * least 24 + 57.6 / 0.707 = 105.5dp; 112dp leaves a 62.2dp square.
      */
     private val BaseSize = 112.dp
 
