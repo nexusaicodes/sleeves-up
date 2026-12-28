@@ -2,8 +2,8 @@ import Shared
 import SwiftUI
 
 /// A problem in vermilion, and its way on when retrying the step's own button is not it: Update the app
-/// for a newer record format, Send feedback for a purchase that failed. Android's `Problem`, on the Sync
-/// screen and first run's download page.
+/// for a newer record format, Send feedback where nothing the user does would clear it. Android's
+/// `Problem`, on the Sync screen and first run's download page.
 struct SyncProblemView: View {
     let problem: SyncModel.Problem
     let message: ServerMessage?
@@ -24,14 +24,17 @@ struct SyncProblemView: View {
             case .updateNeeded:
                 Button(String(app: "Update the app")) { openURL(Self.listing) }
                     .buttonStyle(.secondary)
-            case .purchaseFailed:
-                SendFeedbackButton(centred: centred)
             default:
-                EmptyView()
+                if problem.offersFeedback { SendFeedbackButton(centred: centred) }
             }
         }
         .frame(maxWidth: .infinity, alignment: centred ? .center : .leading)
     }
+}
+
+extension SyncModel.Problem {
+    /// Trying again is no way on from these, so the problem brings its own Send feedback.
+    var offersFeedback: Bool { self == .purchaseFailed || self == .unreadable }
 }
 
 /// Send feedback, opening the draft in a mail app; with none, it copies the address and says so under

@@ -111,9 +111,9 @@ private fun DownloadPage(state: SyncViewModel.UiState, onRetry: () -> Unit) {
                     Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
                     Problem(it, state.message, centred = true)
                 }
-                // A failed purchase brings its own Send feedback.
+                // Some problems bring their own Send feedback.
                 if (state.downloadFailures >= FEEDBACK_AFTER &&
-                    state.problem != SyncViewModel.Problem.PURCHASE_FAILED
+                    state.problem?.offersFeedback != true
                 ) {
                     Spacer(modifier = Modifier.height(Spacing.L))
                     SendFeedbackButton(centred = true)

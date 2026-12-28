@@ -572,7 +572,7 @@ Android's alone: no released iOS build holds an earlier record, so iOS creates t
 
 - **The reminder ledger is not migrated**: `nudges.db` is deleted. It is scheduler state; the cost is that the day's ladder restarts once and the wording rotation starts fresh. So is sync's old database, which no user holds.
 - **Every habit reminder channel is retired** (Android). New ids mean new channels, so every habit's reminders move to `nudge_h_<id>`, and the channel reconcile ([`habits`](#habits)) deletes the old ones. The old ids are never reused, since a deleted channel is tombstoned and a reused id would inherit its settings. **Lossy, accepted**: whatever a user set on an old channel does not carry over, so a user who had silenced a habit's reminders hears them again until they mute its new channel.
-- **`_app` becomes `record.sqlite`** (Android) before Room first opens it, with any `-wal`, `-shm` or `-journal` file, and only when `_app` exists and `record.sqlite` does not, so a second run does nothing. The backup rules name both, so a backup taken before the update still restores.
+- **`_app` becomes `record.sqlite`** (Android) before Room first opens it, with any `-wal`, `-shm` or `-journal` file, and only when `_app` exists and `record.sqlite` does not, so a second run does nothing. The database is renamed last, so a move cut short is finished by the next run, and a rename that fails stops the open rather than leaving an empty record in its place. The backup rules name both, so a backup taken before the update still restores.
 - **The prompts already raised** move from `prompt_prefs` to `onboarding`.
 
 ### Proving it

@@ -625,8 +625,8 @@ private fun Body(text: String) = Text(text, style = SparkTheme.typography.body1)
 
 /**
  * A problem in `error`, and its way on when retrying the step's own button is not it: **Update the
- * app** for a newer record format, **Send feedback** for a purchase that failed (copying the address
- * when no mail app answers).
+ * app** for a newer record format, **Send feedback** where nothing the user does would clear it
+ * ([offersFeedback], copying the address when no mail app answers).
  */
 @Composable
 internal fun Problem(problem: Problem, message: ServerMessage?, centred: Boolean = false) {
@@ -647,11 +647,14 @@ internal fun Problem(problem: Problem, message: ServerMessage?, centred: Boolean
                 onClick = { ExternalLinks.openPlayListing(context) },
                 text = stringResource(R.string.sync_update),
             )
-            Problem.PURCHASE_FAILED -> SendFeedbackButton(centred)
-            else -> Unit
+            else -> if (problem.offersFeedback) SendFeedbackButton(centred)
         }
     }
 }
+
+/** Trying again is no way on from these, so the problem brings its own **Send feedback**. */
+internal val Problem.offersFeedback: Boolean
+    get() = this == Problem.PURCHASE_FAILED || this == Problem.UNREADABLE
 
 /** The server's words stand in only for a code this build does not know. */
 @Composable

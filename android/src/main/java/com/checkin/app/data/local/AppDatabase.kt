@@ -9,6 +9,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.checkin.app.record.RecordSchema
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 /**
@@ -137,16 +138,26 @@ abstract class AppDatabase : RoomDatabase() {
         fun prepareFiles(context: Context) {
             val legacy = context.getDatabasePath(LEGACY_FILE_NAME)
             val target = context.getDatabasePath(FILE_NAME)
-            if (legacy.exists() && !target.exists()) {
-                SIDE_FILES.forEach { suffix ->
-                    val from = File(legacy.path + suffix)
-                    if (from.exists()) from.renameTo(File(target.path + suffix))
-                }
-            }
+            moveRecord(legacy, target)
             RETIRED_FILES.forEach(context::deleteDatabase)
         }
 
-        private val SIDE_FILES = listOf("", "-wal", "-shm", "-journal")
+        /**
+         * Renames [from] and its side files to [to]'s name, the database last: [to] existing is what says
+         * the move is done, so one cut short is finished by the next run. A rename that fails throws,
+         * since Room would otherwise create an empty record at [to] and hide the one at [from] for good.
+         */
+        internal fun moveRecord(from: File, to: File) {
+            if (!from.exists() || to.exists()) return
+            MOVE_ORDER.forEach { suffix ->
+                val file = File(from.path + suffix)
+                if (file.exists() && !file.renameTo(File(to.path + suffix))) {
+                    throw IOException("Could not rename ${file.name}")
+                }
+            }
+        }
+
+        private val MOVE_ORDER = listOf("-wal", "-shm", "-journal", "")
 
         @Volatile
         private var cached: AppDatabase? = null
