@@ -1170,13 +1170,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\", \""
+            "value" : ", "
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\", \""
+            "value" : ", "
           }
         }
       }
@@ -6156,28 +6156,6 @@
         }
       }
     },
-    "Save this key somewhere safe. You need it to turn on sync on another device, and without it nobody can open your synced record, not even us." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "احفظ هذا المفتاح في مكان آمن. تحتاجه لتشغيل المزامنة على جهاز آخر، ومن دونه لا يستطيع أحد فتح سجلك المتزامن، ولا نحن."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guarda esta clave en un lugar seguro. La necesitas para activar la sincronización en otro dispositivo, y sin ella nadie puede abrir tu registro sincronizado, ni siquiera nosotros."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "यह कुंजी सुरक्षित जगह रखें। दूसरे डिवाइस पर सिंक चालू करने के लिए यह चाहिए, और इसके बिना आपका सिंक किया रिकॉर्ड कोई नहीं खोल सकता, हम भी नहीं।"
-          }
-        }
-      }
-    },
     "Send code" : {
       "localizations" : {
         "ar" : {
@@ -6465,25 +6443,259 @@
         }
       }
     },
-    "Your account adds %@ and %@ to this device. Nothing here is removed." : {
+    "Your account adds %lld sessions and %lld habits to this device. Nothing here is removed." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account adds %#@sessions@ and %#@habits@ to this device. Nothing here is removed."
+          },
+          "substitutions" : {
+            "habits" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg habit"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg habits"
+                    }
+                  }
+                }
+              }
+            },
+            "sessions" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg session"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg sessions"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يضيف حسابك %1$@ و%2$@ إلى هذا الجهاز. لا يُحذف شيء هنا."
+            "value" : "يضيف حسابك %#@sessions@ و%#@habits@ إلى هذا الجهاز. لا يُحذف شيء هنا."
+          },
+          "substitutions" : {
+            "habits" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "zero" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg عادة"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "عادة واحدة"
+                    }
+                  },
+                  "two" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "عادتين"
+                    }
+                  },
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg عادات"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg عادةً"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg عادة"
+                    }
+                  }
+                }
+              }
+            },
+            "sessions" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "zero" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg جلسة"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "جلسة واحدة"
+                    }
+                  },
+                  "two" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "جلستين"
+                    }
+                  },
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg جلسات"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg جلسة"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg جلسة"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu cuenta añade %1$@ y %2$@ a este dispositivo. Aquí no se elimina nada."
+            "value" : "Tu cuenta añade %#@sessions@ y %#@habits@ a este dispositivo. Aquí no se elimina nada."
+          },
+          "substitutions" : {
+            "habits" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hábito"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg de hábitos"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hábitos"
+                    }
+                  }
+                }
+              }
+            },
+            "sessions" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg sesión"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg de sesiones"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg sesiones"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "आपके खाते से इस डिवाइस पर %1$@ और %2$@ जुड़ेंगे। यहाँ से कुछ नहीं हटेगा।"
+            "value" : "आपके खाते से इस डिवाइस पर %#@sessions@ और %#@habits@ जुड़ेंगे। यहाँ से कुछ नहीं हटेगा।"
+          },
+          "substitutions" : {
+            "habits" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg आदत"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg आदतें"
+                    }
+                  }
+                }
+              }
+            },
+            "sessions" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg सेशन"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg सेशन"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

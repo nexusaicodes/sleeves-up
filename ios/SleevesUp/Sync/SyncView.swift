@@ -213,11 +213,7 @@ struct SyncView: View {
             purchase
         case .mergePreview:
             title(String(app: "Merge Records"))
-            if let preview = model.preview {
-                let sessions = String(app: "\(preview.newSessions) sessions")
-                let habits = String(app: "\(preview.newHabits) habits")
-                line(String(app: "Your account adds \(sessions) and \(habits) to this device. Nothing here is removed."))
-            }
+            if let preview = model.preview { line(Self.mergeLine(preview)) }
             action(String(app: "Merge"), .merge, String(app: "Merging…"), style: .primary) {
                 await model.confirmMerge()
             }
@@ -419,6 +415,13 @@ struct SyncView: View {
         Button(model.working == doing ? busyLabel : label) { Task { await run() } }
             .buttonStyle(style)
             .disabled(model.busy)
+    }
+
+    /// What a merge adds here. The counts are made `Int`, since a Kotlin `Int` arrives as `Int32`, whose
+    /// `%d` finds no key in the catalog.
+    static func mergeLine(_ preview: JoinPreview) -> String {
+        let sessions = Int(preview.newSessions), habits = Int(preview.newHabits)
+        return String(app: "Your account adds \(sessions) sessions and \(habits) habits to this device. Nothing here is removed.")
     }
 
     static func text(_ problem: SyncModel.Problem) -> String {

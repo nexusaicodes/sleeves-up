@@ -22,16 +22,10 @@ final class LocalizationTests: XCTestCase {
 
     private var arabicLatin: Locale { ShippedLanguages.locale("ar") }
 
-    /// Read from the repository through this file's path, so it runs on a simulator only.
-    private var repository: URL {
-        URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    }
-
     /// The bundle's languages, Android's `values-*` folders and `translated` are one list.
     func testTheAppShipsAndroidsLanguages() throws {
         XCTAssertEqual(Set(Bundle.main.localizations).subtracting(["Base"]), Set(ShippedLanguages.translated + ["en"]))
-        let res = repository.appendingPathComponent("android/src/main/res")
+        let res = AndroidResources.repository.appendingPathComponent("android/src/main/res")
         let folders = try FileManager.default.contentsOfDirectory(atPath: res.path).filter {
             $0.hasPrefix("values-")
                 && FileManager.default.fileExists(atPath: res.appendingPathComponent("\($0)/strings.xml").path)
@@ -100,17 +94,67 @@ final class LocalizationTests: XCTestCase {
     }
 
     func testEveryCatalogKeyHasEveryLanguage() throws {
-        for path in ["ios/Common/Localizable.xcstrings", "ios/SleevesUp/InfoPlist.xcstrings"] {
-            let data = try Data(contentsOf: repository.appendingPathComponent(path))
+        for (key, entry) in try catalogEntries() {
+            for language in ShippedLanguages.translated {
+                XCTAssertNotNil(entry[language], "\(language): \(key)")
+            }
+        }
+    }
+
+    /// Android's XML quotes a value to keep its edge spaces; in the catalog the marks would be shown.
+    func testNoCatalogValueIsWrappedInQuoteMarks() throws {
+        for (key, entry) in try catalogEntries() {
+            for value in values(in: entry) where value.count > 1 {
+                XCTAssertFalse(value.hasPrefix("\"") && value.hasSuffix("\""), "\(key): \(value)")
+            }
+        }
+    }
+
+    /// Android words this sentence's counts apart from every other count: in Arabic two sessions take
+    /// another ending here.
+    func testTheMergePreviewReadsAsAndroidsDoes() throws {
+        let arabicCategories = [1: "one", 2: "two", 3: "few", 12: "many"]
+        for language in ["en"] + ShippedLanguages.translated {
+            let folder = language == "en" ? "values" : "values-\(language)"
+            let body = try XCTUnwrap(AndroidResources.strings(folder)["sync_preview_body"])
+            let sessions = try AndroidResources.plural("sync_preview_sessions", folder)
+            let habits = try AndroidResources.plural("sync_preview_habits", folder)
+            for count in arabicCategories.keys {
+                let category = language == "ar" ? arabicCategories[count]! : count == 1 ? "one" : "other"
+                let expected = body
+                    .replacingOccurrences(of: "%1$s", with: try XCTUnwrap(sessions[category]))
+                    .replacingOccurrences(of: "%2$s", with: try XCTUnwrap(habits[category]))
+                    .replacingOccurrences(of: "%d", with: "\(count)")
+                XCTAssertEqual(
+                    String(
+                        localized: """
+                        Your account adds \(count) sessions and \(count) habits to this device. \
+                        Nothing here is removed.
+                        """,
+                        bundle: try ShippedLanguages.bundle(language), locale: ShippedLanguages.locale(language)
+                    ),
+                    expected, "\(language) \(count)"
+                )
+            }
+        }
+    }
+
+    /// Each key of both string catalogs, with its localizations by language.
+    private func catalogEntries() throws -> [(key: String, localizations: [String: Any])] {
+        try ["ios/Common/Localizable.xcstrings", "ios/SleevesUp/InfoPlist.xcstrings"].flatMap { path in
+            let data = try Data(contentsOf: AndroidResources.repository.appendingPathComponent(path))
             let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
             let strings = try XCTUnwrap(json["strings"] as? [String: [String: Any]])
             XCTAssertFalse(strings.isEmpty)
-            for (key, entry) in strings {
-                let localizations = entry["localizations"] as? [String: Any]
-                for language in ShippedLanguages.translated {
-                    XCTAssertNotNil(localizations?[language], "\(language): \(key)")
-                }
-            }
+            return strings.map { ($0.key, $0.value["localizations"] as? [String: Any] ?? [:]) }
+        }
+    }
+
+    /// Every value under `node`, its plural forms and substitutions included.
+    private func values(in node: [String: Any]) -> [String] {
+        node.flatMap { name, child -> [String] in
+            if name == "value", let text = child as? String { return [text] }
+            return (child as? [String: Any]).map(values(in:)) ?? []
         }
     }
 }

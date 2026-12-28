@@ -242,6 +242,13 @@ final class SyncScreenTests: XCTestCase {
         XCTAssertNil(server.deletionDueAt)
     }
 
+    func testTheMergePreviewCountsInTheAppsWords() {
+        XCTAssertEqual(
+            SyncView.mergeLine(JoinPreview(newSessions: 1, newHabits: 1)),
+            "Your account adds 1 session and 1 habit to this device. Nothing here is removed."
+        )
+    }
+
     func testEveryProblemHasItsWords() {
         XCTAssertEqual(
             Set(SyncModel.Problem.allCases.map(SyncView.text)).count, SyncModel.Problem.allCases.count

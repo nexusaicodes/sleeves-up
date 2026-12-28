@@ -393,7 +393,7 @@
         <item quantity="other">%d सेशन</item>
     </plurals>
     <plurals name="sync_preview_habits">
-        <item quantity="one">%d आदतें</item>
+        <item quantity="one">%d आदत</item>
         <item quantity="other">%d आदतें</item>
     </plurals>
     <string name="sync_merge">मिलाएँ</string>
