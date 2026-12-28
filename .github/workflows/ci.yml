@@ -85,9 +85,8 @@ jobs:
       - name: Set a placeholder sync server
         run: echo "ORG_GRADLE_PROJECT_SYNC_BASE_URL=https://sync.invalid" >> "$GITHUB_ENV"
 
-      # --continue reports every failure rather than the first.
       - name: Check Android
-        run: make check-android ARGS="--continue --stacktrace"
+        run: make check-android
 
       # What a store gets, which the checks never build.
       - name: Build the release
@@ -127,9 +126,8 @@ jobs:
       - name: Set a placeholder sync server
         run: ios/Config/write-sync-config.sh https://sync.invalid
 
-      # --keep-going reports every failure rather than the first.
       - name: Check iOS
-        run: make --keep-going check-ios
+        run: make check-ios
 
       # What a store gets, which the checks never build.
       - name: Build the release

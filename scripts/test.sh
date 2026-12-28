@@ -47,12 +47,14 @@ passes "a README reaches neither" reach "android=false ios=false" README.md rele
 passes "a path that only contains another is not it" reach "android=false ios=false" x/shared/A.kt
 passes "an unknown base reaches both" sh -c "'$repo/scripts/changed-apps.sh' '' | grep -c true | grep -qx 2"
 
-# --- ios/test.sh, beside stand-ins for what it runs: each logs its name, and fails if $broken names it
+# --- ios/test.sh and the Makefile's checks, beside stand-ins for what they run: each logs its call, and fails
+# if $broken names it
 mkdir -p "$work/app/ios" "$work/app/scripts" "$work/bin"
 cp "$repo/ios/test.sh" "$work/app/ios/"
-for tool in app/scripts/gradle.sh app/ios/generate.sh bin/xcodebuild; do
+cp "$repo/Makefile" "$work/app/"
+for tool in app/scripts/gradle.sh app/scripts/lint.sh app/ios/generate.sh bin/xcodebuild; do
     # shellcheck disable=SC2016 # for the stand-in to expand
-    printf '#!/bin/sh\necho "ran ${0##*/}"\n[ "$broken" != "${0##*/}" ]\n' > "$work/$tool"
+    printf '#!/bin/sh\necho "ran ${0##*/} $*"\n[ "$broken" != "${0##*/}" ]\n' > "$work/$tool"
     chmod +x "$work/$tool"
 done
 ios_tests() { PATH="$work/bin:$PATH" broken="$1" "$work/app/ios/test.sh"; }
@@ -60,6 +62,12 @@ passes "both of iOS's test runs passed" ios_tests ''
 refuses "the shared tests failed, and the app's still ran" "ran xcodebuild" ios_tests gradle.sh
 refuses "the app's tests failed" "ran xcodebuild" ios_tests xcodebuild
 refuses "no project was generated" "ran generate.sh" ios_tests generate.sh
+# checks <broken tool> <make arguments>: without the flags of a make that runs these tests.
+checks() { PATH="$work/bin:$PATH" broken="$1" MAKEFLAGS='' make -C "$work/app" "${@:2}"; }
+passes "iOS's lint and tests passed" checks '' check-ios
+refuses "Swift lint failed, and the tests still ran" "ran xcodebuild" checks lint.sh check-ios
+passes "ARGS stays out of Swift lint" sh -c "MAKEFLAGS='' make -C '$work/app' -n check-ios ARGS=-x | grep -qx 'scripts/lint.sh swift'"
+refuses "a Kotlin check failed, and Gradle was told to go on" "--continue" checks gradle.sh check-android
 
 # --- the hooks
 git init -q --bare "$work/remote.git"
