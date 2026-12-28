@@ -70,36 +70,22 @@ final class SyncModel {
     }
 
     private(set) var step = SetupStep.email
-    /// The email a code was sent to, then the one signed in with.
     private(set) var email: String?
     private(set) var loaded = false
     private(set) var working: Action?
     private(set) var problem: Problem? { didSet { message = nil } }
-    /// The server's words for `problem`, when this build does not know its code; set after it, which clears it.
     private(set) var message: ServerMessage?
-    /// Why sync last ended on this device, said on the email step.
     private(set) var note: Problem?
-    /// The store's price, on the introduction and the purchase step.
     private(set) var price: String?
-    /// On the merge preview: what the account's record adds here.
     private(set) var preview: JoinPreview?
-    /// A purchase waiting on approval or a slow payment method.
     private(set) var pending = false
-    /// Whether first run is joining an account; nil until the facts have been read.
     private var joiningChoice: Bool?
-    /// Failed attempts at a first-run join's download, since the app opened.
     private(set) var downloadFailures = 0
-    /// Seconds until a code may be asked for again; `codeWait(for:)` says for which email.
     private(set) var codeWait = 0
-    /// The email whose refusal `codeWait` waits out; nil after a sent code.
     private(set) var refusedEmail: String?
-    /// On `.done`: where sync stands.
     private(set) var status: Status?
-    /// On `.done`: the account's devices, this one first; nil when the server could not say.
     private(set) var devices: [DeviceRow]?
-    /// The id of the device being removed, whose row alone says so.
     private(set) var removing: String?
-    /// When the account will be deleted, once that was asked for.
     private(set) var deletionDueAt: Int64?
 
     var joining: Bool { joiningChoice ?? false }

@@ -110,26 +110,19 @@ class SyncViewModel(
         val loaded: Boolean = false,
         val working: Action? = null,
         val problem: Problem? = null,
-        /** The server's words for [problem], when this build does not know its code. */
         val message: ServerMessage? = null,
         val price: String? = null,
         val preview: JoinPreview? = null,
         val pending: Boolean = false,
-        /** First run is joining an account; null until known. */
         val joining: Boolean? = null,
         val downloadFailures: Int = 0,
-        /** Seconds until a code may be asked for again; [codeWaitFor] says for which email. */
         val codeWait: Int = 0,
-        /** The email whose refusal [codeWait] waits out; null after a sent code. */
         val refusedEmail: String? = null,
         val status: Status? = null,
         val devices: List<DeviceRow>? = null,
-        /** The id of the device being removed, whose row alone says so. */
         val removing: String? = null,
         val syncing: Boolean = false,
-        /** The account's pending deletion, shown with Keep my account. */
         val deletionDueAt: Long? = null,
-        /** Why sync last stopped on this device, once set up: signed out, or the account deleted. */
         val note: Problem? = null,
         val hasToken: Boolean = false,
     ) {
