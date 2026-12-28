@@ -27,7 +27,7 @@ packages:
   # SQLite for the record (MIT). Pinned exactly: a release is adopted on purpose, never by resolution.
   GRDB:
     url: https://github.com/groue/GRDB.swift
-    exactVersion: 7.12.0
+    exactVersion: 7.12.1
 targets:
   SleevesUp:
     type: application
