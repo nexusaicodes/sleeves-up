@@ -89,7 +89,7 @@ final class AppSync {
             account: account, store: stores.device, runner: runner, rounds: rounds, purchases: purchases,
             settler: settler,
             isOn: local.isOn, habitOwedName: { try stores.database.read(Habits.active).contains { $0.name == nil } },
-            tick: tick
+            now: now, tick: tick
         )
         stores.writer.onQueued = { [weak runner] in runner?.requestRound() }
     }
@@ -103,7 +103,7 @@ final class AppSync {
         else { return nil }
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
         let sync = AppSync(
-            transport: HTTPSyncTransport(build: build, language: { AppLocale.current.identifier(.bcp47) }),
+            transport: HTTPSyncTransport(build: build, language: { AppLocale.languageCode }),
             rootURL: baseURL.absoluteString, stores: stores, purchases: StorePurchases(), refusals: RefusalNotices(),
             deviceModel: UIDevice.current.model, onRound: PushPings.roundEnded
         )

@@ -113,13 +113,37 @@ class HypermediaTest {
     fun `problems read their code and held lease`() {
         val body = """{"type":"https://nexusai.world/sleeves-up/sync/problems/lease_held","status":409,"code":"lease_held",
             "held":{"session_id":"s1","device_id":"d2","expires_at":"2025-12-21T20:00:00.000Z"}}"""
-        val problem = SyncProblem.of(409, body, null)
+        val problem = SyncProblem.of(409, body, null, null)
         assertEquals(SyncProblem.Code.LEASE_HELD, problem.code)
-        assertEquals("d2", problem.held?.deviceId)
-        assertEquals(SyncProblem.Code.RATE_LIMITED, SyncProblem.of(429, "busy", 30).code)
-        assertEquals(SyncProblem.Code.UNKNOWN, SyncProblem.of(400, null, null).code)
+        assertEquals("s1", problem.heldSessionId)
+        assertEquals(SyncProblem.Code.RATE_LIMITED, SyncProblem.of(429, "busy", 30, null).code)
+        assertEquals(SyncProblem.Code.UNKNOWN, SyncProblem.of(400, null, null, null).code)
         val typeOnly = """{"type":"https://nexusai.world/sleeves-up/sync/problems/log_trimmed","status":410}"""
-        assertEquals(SyncProblem.Code.LOG_TRIMMED, SyncProblem.of(410, typeOnly, null).code)
+        assertEquals(SyncProblem.Code.LOG_TRIMMED, SyncProblem.of(410, typeOnly, null, null).code)
+    }
+
+    @Test
+    fun `an unknown code's message is its detail in the language the reply names`() {
+        val body = """{"code":"a_new_code","title":"For logs","detail":" Vuelve a intentarlo mañana. "}"""
+        val message = SyncProblem.of(400, body, null, "es").message
+        assertEquals(ServerMessage("Vuelve a intentarlo mañana.", "es"), message)
+        assertEquals("Vuelve a intentarlo mañana.", message?.textIn("es-MX"))
+        assertNull(message?.textIn("en"))
+        assertEquals("x", ServerMessage("x", "HI-in").textIn("hi"))
+
+        assertNull(SyncProblem.of(400, body, null, null).message, "no language named")
+        assertNull(SyncProblem.of(400, """{"code":"a_new_code","detail":" "}""", null, "es").message, "blank")
+        assertNull(SyncProblem.of(400, """{"code":"a_new_code","title":"For logs"}""", null, "en").message, "title")
+        assertNull(SyncProblem.of(502, "<html>", null, "en").message)
+    }
+
+    @Test
+    fun `a known code keeps no message since the app words it`() {
+        val body = """{"code":"bad_code","detail":"Ese código no es correcto."}"""
+        assertNull(SyncProblem.of(400, body, null, "es").message)
+        val limited = SyncProblem.of(429, """{"code":"a_new_code","detail":"Espera."}""", 30, "es")
+        assertEquals(SyncProblem.Code.RATE_LIMITED, limited.code)
+        assertNull(limited.message, "a 429 reads as a known code")
     }
 
     @Test

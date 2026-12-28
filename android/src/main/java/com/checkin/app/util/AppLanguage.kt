@@ -3,7 +3,7 @@ package com.checkin.app.util
 import java.util.Locale
 
 /**
- * The languages Settings offers: following the system, or one of the two the app ships.
+ * The languages Settings offers: following the system, or one the app ships.
  *
  * The choice is stored by Android as the app's per-app locale, the same setting its own App language
  * screen writes, so the two can never disagree and the app keeps no copy. [code] is the language of
@@ -14,6 +14,8 @@ enum class AppLanguage(val code: String?) {
     SYSTEM(null),
     ENGLISH("en"),
     ARABIC("ar"),
+    SPANISH("es"),
+    HINDI("hi"),
     ;
 
     /**

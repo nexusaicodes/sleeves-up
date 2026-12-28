@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Modern Standard Arabic. DRAFT: written alongside the English and not yet reviewed by a native
-    speaker; have it reviewed before a release ships it.
+    Modern Standard Arabic.
 
     Every rule in values/strings.xml's header applies here too. Nothing grades a day: no target, no
     half day, no absence, and no word for a streak. "Habit" is عادة, never هدف (a goal is a target).
@@ -243,7 +242,7 @@
     <string name="reminder_time_taken">هذا الوقت مختار بالفعل لعادة %1$s</string>
     <string name="reminder_time_taken_unnamed">هذا الوقت مختار بالفعل لعادة أخرى</string>
 
-    <!-- A habit's snooze length; a ring left alone waits twice as long each time, up to an hour. "About" (تقريبًا) in the help is load-bearing: the alarm is inexact. 10 takes few; 15, 20, 30 and 45 take many. -->
+    <!-- A habit's snooze length; a ring left alone waits twice as long each time, up to an hour. 10 takes few; 15, 20, 30 and 45 take many. -->
     <string name="snooze_length_change">تغيير مدة الغفوة</string>
     <string name="snooze_length_dialog_title">مدة الغفوة</string>
     <string name="snooze_length_help">المدة قبل أن يرنّ التذكير المؤجَّل مجددًا</string>
@@ -349,6 +348,7 @@
     <string name="licenses_note_outfit">أحجام العرض والعناوين.</string>
     <string name="licenses_note_manrope">أحجام النصوص والتسميات.</string>
     <string name="licenses_note_plex_arabic">جميع النصوص حين يكون التطبيق بالعربية.</string>
+    <string name="licenses_note_plex_devanagari">جميع النصوص حين يكون التطبيق بالهندية.</string>
     <string name="licenses_note_spark">نظام تصميم لـ Jetpack Compose.</string>
     <string name="licenses_note_compose_multiplatform">إصدارات JetBrains من Compose، ويعتمد عليها Spark.</string>
     <string name="licenses_note_jetbrains_androidx">إصدارات JetBrains من Lifecycle وSavedState وWindow، ويعتمد عليها Spark.</string>
@@ -457,6 +457,14 @@
         <item quantity="many">أرسل رمزًا جديدًا بعد %d ثانية</item>
         <item quantity="other">أرسل رمزًا جديدًا بعد %d ثانية</item>
     </plurals>
+    <plurals name="sync_resend_wait_minutes">
+        <item quantity="zero">أرسل رمزًا جديدًا بعد %d دقيقة</item>
+        <item quantity="one">أرسل رمزًا جديدًا بعد دقيقة واحدة</item>
+        <item quantity="two">أرسل رمزًا جديدًا بعد دقيقتين</item>
+        <item quantity="few">أرسل رمزًا جديدًا بعد %d دقائق</item>
+        <item quantity="many">أرسل رمزًا جديدًا بعد %d دقيقة</item>
+        <item quantity="other">أرسل رمزًا جديدًا بعد %d دقيقة</item>
+    </plurals>
     <string name="sync_intro_devices_title">سجلّ واحد على كل أجهزتك</string>
     <string name="sync_intro_devices_body">أنشئ حسابًا ببريدك الإلكتروني، فتنتقل عاداتك وجلساتك معك إلى كل جهاز تسجّل الدخول فيه.</string>
     <string name="sync_intro_private_title">خاصّ بك</string>
@@ -479,7 +487,7 @@
     <string name="sync_update">حدّث التطبيق</string>
     <string name="sync_problem_timeout">تأخّرت المزامنة في الرد. حاول مجددًا.</string>
     <string name="sync_problem_server">المزامنة لا تعمل الآن. حاول مجددًا بعد بضع دقائق.</string>
-    <string name="sync_problem_rate_limited">طُلبت رموز كثيرة. انتظر دقيقة ثم حاول مجددًا.</string>
+    <string name="sync_problem_rate_limited">طلبات كثيرة. انتظر قليلًا ثم حاول مجددًا.</string>
     <string name="sync_problem_signed_out">سُجّل خروجك. سجّل الدخول مجددًا لمواصلة المزامنة.</string>
     <string name="sync_problem_device">حدث خطأ ما على هذا الجهاز. حاول مجددًا.</string>
     <string name="sync_setup_title">جارٍ إعداد المزامنة</string>

@@ -42,7 +42,7 @@ final class SyncScreenTests: XCTestCase {
     func testAWrongCodeSaysSoAndASentOneHoldsTheNext() async {
         await toCode()
         XCTAssertEqual(model.email, "a@example.com")
-        XCTAssertEqual(model.codeWait, SyncModel.resendWaitSeconds)
+        XCTAssertEqual(model.codeWait, Int(CodeWait.shared.DEFAULT_SECONDS))
         let sent = server.requests.count
         await model.resendCode()
         XCTAssertEqual(server.requests.count, sent, "held while the countdown runs")
@@ -52,11 +52,58 @@ final class SyncScreenTests: XCTestCase {
         XCTAssertEqual(model.step, .code)
     }
 
+    func testTheServerWordsOnlyACodeThisBuildDoesNotKnow() async {
+        await toCode()
+        let message = ServerMessage(text: "Ese código no es correcto.", language: "es")
+        server.intercept = { _ in FakeSyncServer.problem(400, "bad_code", message: message) }
+        await model.submitCode("000000")
+        XCTAssertEqual(model.problem, .badCode)
+        XCTAssertNil(model.message)
+
+        server.intercept = { _ in FakeSyncServer.problem(400, "a_new_code", message: message) }
+        await model.submitCode("000001")
+        XCTAssertEqual(model.problem, .server)
+        XCTAssertEqual(model.message, message)
+
+        server.goDown()
+        await model.submitCode("000002")
+        XCTAssertEqual(model.problem, .offline)
+        XCTAssertNil(model.message)
+    }
+
     func testTooManyCodesSaysSoAndHoldsTheNext() async {
         server.intercept = { $0.url.contains("sign-in-codes") ? FakeSyncServer.problem(429, "rate_limited") : nil }
         await model.submitEmail("a@example.com")
         XCTAssertEqual(model.problem, .rateLimited)
-        XCTAssertGreaterThan(model.codeWait, 0)
+        XCTAssertEqual(model.codeWait, 60)
+    }
+
+    func testTooManyCodesHoldTheRefusedEmailForTheServersTimeAndNoOther() async throws {
+        var ticks: [CheckedContinuation<Void, Never>] = []
+        device = try SyncDevice(server, clock: clock, tick: { await withCheckedContinuation { ticks.append($0) } })
+        await model.onAppear()
+        server.intercept = { _ in FakeSyncServer.problem(429, "rate_limited", retryAfter: 720) }
+        await model.submitEmail("a@example.com")
+        XCTAssertEqual(model.codeWait(for: "A@example.com"), 720)
+        XCTAssertEqual(model.codeWait(for: "b@example.com"), 0)
+
+        server.intercept = { _ in nil }
+        let asked = server.requests.count
+        await model.submitEmail("a@example.com")
+        XCTAssertEqual(server.requests.count, asked)
+
+        await settle { !ticks.isEmpty }
+        clock.nowMs += 600_000
+        ticks.removeFirst().resume()
+        await settle { self.model.codeWait != 720 }
+        XCTAssertEqual(model.codeWait, 120, "ten minutes asleep are counted")
+
+        await model.submitEmail("b@example.com")
+        XCTAssertEqual(model.step, .code)
+        XCTAssertEqual(model.codeWait(for: "b@example.com"), Int(CodeWait.shared.DEFAULT_SECONDS))
+        await settle { !ticks.isEmpty }
+        ticks.forEach { $0.resume() }
+        ticks = []
     }
 
     func testAnUnpaidAccountStopsAtThePurchaseAndPayingTurnsSyncOn() async {
@@ -226,6 +273,13 @@ final class SyncScreenTests: XCTestCase {
         await model.keepAccount()
         XCTAssertNil(model.deletionDueAt)
         XCTAssertNil(server.deletionDueAt)
+    }
+
+    func testTheMergePreviewCountsInTheAppsWords() {
+        XCTAssertEqual(
+            SyncView.mergeLine(JoinPreview(newSessions: 1, newHabits: 1)),
+            "Your account adds 1 session and 1 habit to this device. Nothing here is removed."
+        )
     }
 
     func testEveryProblemHasItsWords() {

@@ -94,11 +94,16 @@ enum AppChrome {
         tab.backgroundColor = Palette.UI.paper
         tab.shadowColor = .clear
         let label = AppFont.uiFont(display: false, size: 10, weight: .medium, textStyle: .caption2)
+        // Devanagari's vowel signs rise above the capitals the bar leaves room for, into the icon.
+        let raised = AppLocale.current.language.languageCode == .hindi
+        let drop = UIOffset(horizontal: 0, vertical: raised ? Spacing.xxs : 0)
         for item in [tab.stackedLayoutAppearance, tab.inlineLayoutAppearance, tab.compactInlineLayoutAppearance] {
             item.normal.iconColor = Palette.UI.inkMuted
             item.normal.titleTextAttributes = [.foregroundColor: Palette.UI.inkMuted, .font: label]
             item.selected.iconColor = Palette.UI.ink
             item.selected.titleTextAttributes = [.foregroundColor: Palette.UI.ink, .font: label]
+            item.normal.titlePositionAdjustment = drop
+            item.selected.titlePositionAdjustment = drop
         }
 
         let segment = AppFont.uiFont(display: false, size: 13, weight: .medium, textStyle: .footnote)

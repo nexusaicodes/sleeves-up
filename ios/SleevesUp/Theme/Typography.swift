@@ -2,9 +2,9 @@ import SwiftUI
 
 /// The app's type, Android's `Type.kt` split: **Outfit** for display, headline and title sizes and
 /// **Manrope** for body and label sizes, since their x-heights (0.460 and 0.540 em) make each wrong at
-/// the other's size. Under Arabic, **IBM Plex Sans Arabic** replaces both, as SwiftUI does no
-/// per-glyph fallback between custom faces. Sizes are Material 3's, and each scales with Dynamic Type
-/// from the system style it is read beside.
+/// the other's size. Under Arabic and Hindi, **IBM Plex Sans Arabic** and **Devanagari** replace both,
+/// as SwiftUI does no per-glyph fallback between custom faces. Sizes are Material 3's, and each scales
+/// with Dynamic Type from the system style it is read beside.
 ///
 /// The faces are Android's own files, bundled by `project.yml` and registered in `UIAppFonts`.
 /// Ticking figures take `.monospacedDigit()`: Outfit's `1` is half the width of its `0`.
@@ -57,9 +57,17 @@ enum AppFont {
         .custom(postScriptName(textFamily, weight), size: size, relativeTo: style)
     }
 
-    private static var arabic: Bool { AppLocale.current.language.languageCode == .arabic }
-    private static var displayFamily: String { arabic ? "IBMPlexSansArabic" : "Outfit" }
-    private static var textFamily: String { arabic ? "IBMPlexSansArabic" : "Manrope" }
+    /// The families the app's language is set in, by PostScript name.
+    private static var families: (display: String, text: String) {
+        switch AppLocale.current.language.languageCode {
+        case .arabic: ("IBMPlexSansArabic", "IBMPlexSansArabic")
+        case .hindi: ("IBMPlexSansDevanagari", "IBMPlexSansDevanagari")
+        default: ("Outfit", "Manrope")
+        }
+    }
+
+    private static var displayFamily: String { families.display }
+    private static var textFamily: String { families.text }
 
     private static func postScriptName(_ family: String, _ weight: Weight) -> String {
         switch weight {

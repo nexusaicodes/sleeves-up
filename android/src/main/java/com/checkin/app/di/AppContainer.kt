@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import androidx.room.withTransaction
 import com.checkin.app.BuildConfig
+import com.checkin.app.R
 import com.checkin.app.data.local.AppDatabase
 import com.checkin.app.data.local.LegacyStores
 import com.checkin.app.data.repository.CheckInRepository
@@ -352,9 +353,9 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val syncApi: SyncApi by lazy {
         SyncApi(
-            // The app resolves its language to Arabic or English; the server reads it only for mail.
+            // The language Android resolved for the app's copy, never the first preference.
             HttpSyncTransport(BuildConfig.VERSION_CODE.toLong()) {
-                if (appContext.resources.configuration.locales[0].language == "ar") "ar" else "en"
+                appContext.getString(R.string.language_code)
             },
             BuildConfig.SYNC_BASE_URL,
             deviceStore,

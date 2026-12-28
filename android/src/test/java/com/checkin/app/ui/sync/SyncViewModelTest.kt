@@ -1,8 +1,12 @@
 package com.checkin.app.ui.sync
 
 import android.app.Activity
+import com.checkin.app.sync.CodeWait
+import com.checkin.app.sync.NoAnswer
 import com.checkin.app.sync.PurchaseSettler
+import com.checkin.app.sync.ServerMessage
 import com.checkin.app.sync.SyncPurchases
+import com.checkin.app.sync.SyncReply
 import com.checkin.app.sync.SyncTrouble
 import com.checkin.app.sync.isOn
 import com.checkin.app.testing.FakeSyncServer
@@ -16,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -58,6 +63,7 @@ class SyncViewModelTest {
         purchases,
         PurchaseSettler(device.account, device.store, purchases, scope),
         habitOwedName = { false },
+        nowMs = time::nowMillis,
     )
 
     /** `AppRoot` holds the whole app on this answer, before any sync screen has been shown. */
@@ -84,7 +90,7 @@ class SyncViewModelTest {
         vm.submitEmail("a@example.com")
         runCurrent()
         assertEquals(SetupProgress(SetupStep.CODE, "a@example.com"), vm.uiState.value.progress)
-        assertEquals(SyncViewModel.RESEND_WAIT_SECONDS, vm.uiState.value.codeWait)
+        assertEquals(CodeWait.DEFAULT_SECONDS, vm.uiState.value.codeWait)
 
         vm.submitCode("000000")
         runCurrent()
@@ -97,6 +103,63 @@ class SyncViewModelTest {
         assertEquals(SetupProgress(SetupStep.DONE, "a@example.com"), vm.uiState.value.progress)
         assertTrue(phone.local.isOn())
         assertEquals(1, vm.uiState.value.devices?.size)
+    }
+
+    @Test
+    fun `the server words only a code this build does not know`() = runTest {
+        val phone = SyncDevice(server, time, "Reading")
+        val vm = viewModel(phone, FakePurchases(), backgroundScope)
+        vm.onResumed()
+        runCurrent()
+        vm.submitEmail("a@example.com")
+        runCurrent()
+
+        val message = ServerMessage("Ese código no es correcto.", "es")
+        server.intercept = { FakeSyncServer.problem(400, "bad_code", message) }
+        vm.submitCode("000000")
+        runCurrent()
+        assertEquals(SyncViewModel.Problem.BAD_CODE, vm.uiState.value.problem)
+        assertNull(vm.uiState.value.message)
+
+        server.intercept = { FakeSyncServer.problem(400, "a_new_code", message) }
+        vm.submitCode("000001")
+        runCurrent()
+        assertEquals(SyncViewModel.Problem.SERVER, vm.uiState.value.problem)
+        assertEquals(message, vm.uiState.value.message)
+
+        server.intercept = { SyncReply.Unanswered(NoAnswer.OFFLINE) }
+        vm.submitCode("000002")
+        runCurrent()
+        assertEquals(SyncViewModel.Problem.OFFLINE, vm.uiState.value.problem)
+        assertNull(vm.uiState.value.message)
+    }
+
+    @Test
+    fun `too many codes hold the refused email for the server's time and no other`() = runTest {
+        val vm = viewModel(SyncDevice(server, time, "Reading"), FakePurchases(), backgroundScope)
+        vm.onResumed()
+        runCurrent()
+        server.intercept = { FakeSyncServer.problem(429, "rate_limited", retryAfter = 720) }
+        vm.submitEmail("a@example.com")
+        runCurrent()
+        assertEquals(SyncViewModel.Problem.RATE_LIMITED, vm.uiState.value.problem)
+        assertEquals(720, vm.uiState.value.codeWaitFor("A@example.com"))
+        assertEquals(0, vm.uiState.value.codeWaitFor("b@example.com"))
+
+        server.intercept = { null }
+        val asked = server.requests.size
+        vm.submitEmail("a@example.com")
+        runCurrent()
+        assertEquals(asked, server.requests.size)
+
+        time.now += 600_000
+        advanceTimeBy(1_001)
+        assertEquals("ten minutes asleep are counted", 120, vm.uiState.value.codeWait)
+
+        vm.submitEmail("b@example.com")
+        runCurrent()
+        assertEquals(SetupProgress(SetupStep.CODE, "b@example.com"), vm.uiState.value.progress)
+        assertEquals(CodeWait.DEFAULT_SECONDS, vm.uiState.value.codeWaitFor("b@example.com"))
     }
 
     @Test

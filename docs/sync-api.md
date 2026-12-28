@@ -19,8 +19,9 @@ Set at build time, and required to package either app (`docs/build-and-ci.md`): 
 
 - **Kept links** are refreshed at each launch and after signing in, and replaced from every account representation that arrives (the account read, the one embedded in a token, a purchase's reply), so a link the account no longer carries (the log, after a refund) is dropped at once.
 - **A `308`** is followed once by hand, with the same method and body, and a kept link that answered it is replaced.
-- **Every request** sends `User-Agent: SleevesUp-Android/<build>` (`SleevesUp-iOS/<build>`) and `Accept-Language`, and every one after sign-in `Authorization: Bearer <token>`. Bodies are JSON, but snapshot parts, which are bytes.
+- **Every request** sends `User-Agent: SleevesUp-Android/<build>` (`SleevesUp-iOS/<build>`) and `Accept-Language` (the app's language alone, `es`), and every one after sign-in `Authorization: Bearer <token>`. Bodies are JSON, but snapshot parts, which are bytes.
 - **A refusal** is a problem document whose `code` the client acts on, as `docs/api.md`'s table says and `RoundRules` encodes for a round. A `5xx`, a timeout, no network, or a `2xx` whose body does not read, is the server being out of reach: the user is told which, and the next round tries again.
+- **A refusal is worded by the app; the server words only a code the build does not know.** For such a code the problem document's `detail`, in the language `Content-Language` names, is shown as it is (`ServerMessage`) on the screen whose call was refused. The app's general server-problem text stands in when `detail` or the header is missing or in another language than the screen's, and always for a round's stop, which is kept as a code (`last_sync_problem`) and never as text. `title` is for logs, never shown. The message is never matched on, stored or written to `FailureLog`.
 
 ## A round, setup and leaving
 

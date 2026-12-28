@@ -47,6 +47,8 @@ private struct DayCell: View {
                 Text(verbatim: "\(day.date.day)")
                     .font(day.today ? AppFont.bodyMediumBold : AppFont.bodyMedium)
                     .foregroundStyle(numberStyle)
+                    .lineLimit(1)
+                    .minimumScaleFactor(Size.shrinkFloor)
                 if day.today {
                     Circle().fill(Palette.ink).frame(width: Size.dotSmall, height: Size.dotSmall)
                 }

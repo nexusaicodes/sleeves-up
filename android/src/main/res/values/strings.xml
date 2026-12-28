@@ -457,7 +457,7 @@
     <string name="habit_example_drawing">Drawing</string>
 
     <!-- Language. The choice is Android's own per-app setting, the same one its App language
-         screen writes; the app keeps no copy. Each language is named in itself, so the two names
+         screen writes; the app keeps no copy. Each language is named in itself, so the names
          are never translated: someone who cannot read the current language can still find theirs. -->
     <string name="language_app">App language</string>
     <!-- The language picker's title, a dialog title and so Title Case; the row that opens it is
@@ -468,6 +468,8 @@
     <string name="language_change">Change language</string>
     <string name="language_english" translatable="false">English</string>
     <string name="language_arabic" translatable="false">العربية</string>
+    <string name="language_spanish" translatable="false">Español</string>
+    <string name="language_hindi" translatable="false">हिन्दी</string>
 
     <!-- About. Settings holds this and the link to Habits — see SettingsScreen for why nothing else. -->
     <string name="about_section">About</string>
@@ -493,6 +495,7 @@
     <string name="licenses_note_outfit">Display, headline and title sizes.</string>
     <string name="licenses_note_manrope">Body and label sizes.</string>
     <string name="licenses_note_plex_arabic">All text when the app is in Arabic.</string>
+    <string name="licenses_note_plex_devanagari">All text when the app is in Hindi.</string>
     <string name="licenses_note_spark">A design system for Jetpack Compose.</string>
     <string name="licenses_note_compose_multiplatform">JetBrains\' builds of Compose, which Spark depends on.</string>
     <string name="licenses_note_jetbrains_androidx">JetBrains\' builds of Lifecycle, SavedState and Window, which Spark depends on.</string>
@@ -611,6 +614,10 @@
         <item quantity="one">Send a new code in %d second</item>
         <item quantity="other">Send a new code in %d seconds</item>
     </plurals>
+    <plurals name="sync_resend_wait_minutes">
+        <item quantity="one">Send a new code in %d minute</item>
+        <item quantity="other">Send a new code in %d minutes</item>
+    </plurals>
     <string name="sync_intro_devices_title">One record on every device</string>
     <string name="sync_intro_devices_body">Create an account with your email, and your habits and sessions follow you to every device you sign in on.</string>
     <string name="sync_intro_private_title">Kept private</string>
@@ -633,7 +640,7 @@
     <string name="sync_update">Update the app</string>
     <string name="sync_problem_timeout">Sync took too long to answer. Try again.</string>
     <string name="sync_problem_server">Sync isn\'t working right now. Try again in a few minutes.</string>
-    <string name="sync_problem_rate_limited">Too many codes asked for. Wait a minute, then try again.</string>
+    <string name="sync_problem_rate_limited">Too many requests. Wait a little, then try again.</string>
     <string name="sync_problem_signed_out">You were signed out. Sign in again to keep syncing.</string>
     <string name="sync_problem_device">Something went wrong on this device. Try again.</string>
     <string name="sync_setup_title">Setting up sync</string>

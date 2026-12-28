@@ -54,4 +54,7 @@ enum Size {
     /// height (Android's `FullScreenMessage(anchorTop = true)`), so the tour's pages and the naming
     /// step keep their icon and title still whatever the text below them holds.
     static let fullScreenAnchor: CGFloat = 0.22
+    /// The least a one-line figure shrinks to, as a fraction of its size, where a large text size
+    /// outgrows its place: the gauge's clock, a calendar day's number.
+    static let shrinkFloor: CGFloat = 0.6
 }

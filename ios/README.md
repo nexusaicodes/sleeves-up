@@ -96,7 +96,7 @@ the email address and the purchase; the widget's collects nothing.
 - **`Theme/`**: the app's look, Android's on iOS's own behaviour: the system tab bar, navigation,
   sheets, lists and swipe-back stay, painted by `AppChrome` (paper bars, ink selection, Outfit
   titles). `AppFont` is Android's type split (Outfit for display, headline and title sizes,
-  Manrope for body and label, IBM Plex Sans Arabic for both under Arabic), each style scaling with
+  Manrope for body and label, IBM Plex Sans Arabic for both under Arabic and IBM Plex Sans Devanagari under Hindi), each style scaling with
   Dynamic Type; the faces are Android's own files in `android/src/main/res/font`, referenced by
   `project.yml` and registered in `UIAppFonts`. `BrandMark` draws the mark from the shared
   `BrandGridMotion`, still, settling or pulsing (the Check-In gauge), and honours Reduce Motion.
@@ -194,7 +194,7 @@ the email address and the purchase; the widget's collects nothing.
   VoiceOver). About links to the privacy policy, a feedback email the user reads before sending
   (`Feedback`; with no mail app the address is copied), the App Store's write-a-review page (its
   Apple ID a placeholder until #153) and the licences (`LicensesView`: GRDB, the Kotlin standard library, kotlinx-datetime,
-  kotlinx.serialization and the three typefaces, with GRDB's MIT notice from `Licences/` and the
+  kotlinx.serialization and the typefaces, with GRDB's MIT notice from `Licences/` and the
   Apache 2.0 and OFL 1.1 texts the Android app bundles), above the app's name, developer and
   version. The Notifications row, in Habits, opens the app's notification settings in iOS Settings, asks for
   notifications instead when they have never been asked for, and reads Off while they are refused.
@@ -232,15 +232,15 @@ the email address and the purchase; the widget's collects nothing.
   to 10:00, and a habit restored onto a minute taken meanwhile moves to the nearest free time first,
   with a toast saying so. Rows state each habit's reminder time and nothing else.
 
-Copy is English and Modern Standard Arabic, in one string catalog, `Common/Localizable.xcstrings`,
+Copy is English, Modern Standard Arabic, Spanish and Hindi, in one string catalog, `Common/Localizable.xcstrings`,
 compiled into the app and the widget extension (the two permission reasons are in
 `SleevesUp/InfoPlist.xcstrings`). Each key is the English line, with the Android app's
-`values-ar` text wherever Android has the same English, Android's plural forms (all six in Arabic)
+`values-*` text wherever Android has the same English, Android's plural forms (all six in Arabic)
 for every count, and Android's unit letters for durations. `AppLocale.current` is the language iOS
 chose for the app in the device's region, with Latin digits, as Android's `nu-latn`; every screen,
 widget and date format reads it, and `String(app:)` translates a line built in code. The reminder
-copy is looked up by its English line, and `NudgeCatalogTests` checks both languages against
-Android's. A new user-facing string needs its Arabic in the same commit (`LocalizationTests` fails on
+copy is looked up by its English line, and `NudgeCatalogTests` checks every language against
+Android's. A new user-facing string needs every language in the same commit (`LocalizationTests` fails on
 a catalog key without one); build with `SWIFT_EMIT_LOC_STRINGS=YES` to list the keys the compiler
 extracts. Reports' line and bar charts mirror under Arabic; the donut and the mark do not.
 

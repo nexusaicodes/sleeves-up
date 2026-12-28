@@ -104,7 +104,8 @@ class OpenSourceLibrariesTest {
     @Test
     fun `the bundled fonts are attributed under the OFL and nothing else claims it`() {
         val underOfl = OPEN_SOURCE_LIBRARIES.filter { LibraryLicense.OFL_1_1 in it.licenses }
-        assertEquals(listOf("Outfit", "Manrope", "IBM Plex Sans Arabic"), underOfl.map { it.name })
+        val faces = listOf("Outfit", "Manrope", "IBM Plex Sans Arabic", "IBM Plex Sans Devanagari")
+        assertEquals(faces, underOfl.map { it.name })
         // A font is a redistributed asset, not a Maven artifact; the coordinate names the resource
         // so verifyLicenseCoverage can match it against res/font/ rather than the classpath.
         underOfl.forEach { assertTrue(it.name, it.coordinates.startsWith("font:")) }

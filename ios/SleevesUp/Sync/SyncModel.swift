@@ -33,7 +33,7 @@ final class SyncModel {
         case timeout
         /// The server failed, or refused in a way the app has no answer to.
         case server
-        /// Too many codes asked for; a new one waits out `resendWaitSeconds`.
+        /// The server is limiting this email, network or device.
         case rateLimited
         case badCode, codeExpired, notPaid, purchaseFailed, purchaseClaimed, updateNeeded
         /// A change this device cannot read stopped the pull.
@@ -69,41 +69,33 @@ final class SyncModel {
         let owesPush: Bool
     }
 
-    /// How long a new code waits after one was sent, or after too many were asked for.
-    static let resendWaitSeconds = 60
-
     private(set) var step = SetupStep.email
-    /// The email a code was sent to, then the one signed in with.
     private(set) var email: String?
     private(set) var loaded = false
     private(set) var working: Action?
-    private(set) var problem: Problem?
-    /// Why sync last ended on this device, said on the email step.
+    private(set) var problem: Problem? { didSet { message = nil } }
+    private(set) var message: ServerMessage?
     private(set) var note: Problem?
-    /// The store's price, on the introduction and the purchase step.
     private(set) var price: String?
-    /// On the merge preview: what the account's record adds here.
     private(set) var preview: JoinPreview?
-    /// A purchase waiting on approval or a slow payment method.
     private(set) var pending = false
-    /// Whether first run is joining an account; nil until the facts have been read.
     private var joiningChoice: Bool?
-    /// Failed attempts at a first-run join's download, since the app opened.
     private(set) var downloadFailures = 0
-    /// Seconds until a code may be asked for again; 0 when it may.
     private(set) var codeWait = 0
-    /// On `.done`: where sync stands.
+    private(set) var refusedEmail: String?
     private(set) var status: Status?
-    /// On `.done`: the account's devices, this one first; nil when the server could not say.
     private(set) var devices: [DeviceRow]?
-    /// The id of the device being removed, whose row alone says so.
     private(set) var removing: String?
-    /// When the account will be deleted, once that was asked for.
     private(set) var deletionDueAt: Int64?
 
     var joining: Bool { joiningChoice ?? false }
 
     var busy: Bool { working != nil }
+
+    /// The seconds a code for `email` must still wait, 0 when it may be asked for.
+    func codeWait(for email: String) -> Int {
+        CodeWait.shared.holds(email: email, refusedEmail: refusedEmail) ? codeWait : 0
+    }
 
     /// A round is under way, whoever started it.
     var syncing: Bool { rounds.running }
@@ -128,6 +120,7 @@ final class SyncModel {
     @ObservationIgnored private let habitOwedName: () throws -> Bool
     /// Waits one second of the code's countdown; tests pass their own.
     @ObservationIgnored private let tick: () async -> Void
+    @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var plan: SyncAccount.JoinPlan?
     /// The step running now, for Cancel and the join's Back to interrupt.
     @ObservationIgnored private var current: Task<Void, Error>?
@@ -136,7 +129,7 @@ final class SyncModel {
     init(
         account: SyncAccount, store: DeviceStore, runner: SyncRunner, rounds: SyncRounds,
         purchases: SyncPurchases, settler: PurchaseSettler, isOn: @escaping () throws -> Bool,
-        habitOwedName: @escaping () throws -> Bool,
+        habitOwedName: @escaping () throws -> Bool, now: @escaping () -> Date,
         tick: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(1)) }
     ) {
         self.account = account
@@ -147,6 +140,7 @@ final class SyncModel {
         self.settler = settler
         self.isOn = isOn
         self.habitOwedName = habitOwedName
+        self.now = now
         self.tick = tick
         recorded("SyncModel.readJoining") { try readJoining() }
         settler.onSettled = { [weak self] in Task { await self?.purchaseSettled() } }
@@ -267,23 +261,33 @@ final class SyncModel {
 
     func submitEmail(_ email: String) async {
         await run(.sendCode) {
-            guard self.codeWait == 0 else { return }
             let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
-            let sent = try await self.account.ask { try await $0.requestCode(email: address) }
-            guard sent.isOk else { return try await self.fail(sent) }
-            self.startCodeWait()
-            try await self.advance()
+            if try await self.requestCode(address) { try await self.advance() }
         }
     }
 
     /// "Send a new code" on the code step: the same email, the step unchanged.
     func resendCode() async {
         await run(.resendCode) {
-            guard let email = self.store.pendingSignInEmail, self.codeWait == 0 else { return }
-            let sent = try await self.account.ask { try await $0.requestCode(email: email) }
-            guard sent.isOk else { return try await self.fail(sent) }
-            self.startCodeWait()
+            guard let email = self.store.pendingSignInEmail else { return }
+            _ = try await self.requestCode(email)
         }
+    }
+
+    /// Asks for a code unless `email` must wait, and holds the next one. Whether a code was sent.
+    private func requestCode(_ email: String) async throws -> Bool {
+        guard codeWait(for: email) == 0 else { return false }
+        let sent = try await account.ask { try await $0.requestCode(email: email) }
+        if sent.isOk {
+            startCodeWait(Int(CodeWait.shared.DEFAULT_SECONDS), refusedEmail: nil)
+            return true
+        }
+        if let refusal = sent.refusal, refusal.code == .rateLimited {
+            let seconds = CodeWait.shared.afterRefusal(retryAfterSeconds: refusal.retryAfterSeconds)
+            startCodeWait(Int(seconds), refusedEmail: email)
+        }
+        try await fail(sent)
+        return false
     }
 
     func changeEmail() async {
@@ -401,6 +405,7 @@ final class SyncModel {
         plan = nil
         countdown?.cancel()
         codeWait = 0
+        refusedEmail = nil
         pending = false
         downloadFailures = 0
         joiningChoice = false
@@ -510,29 +515,32 @@ final class SyncModel {
         case .purchaseInvalid: problem = .purchaseFailed
         case .purchaseClaimed: problem = .purchaseClaimed
         case .updateNeeded: problem = .updateNeeded
-        case .rateLimited:
-            problem = .rateLimited
-            startCodeWait()
+        case .rateLimited: problem = .rateLimited
         case .signedOut:
             try await runner.forgetAccount(signedOut: true)
             try await advance()
             problem = .signedOut
-        default: problem = .server
+        default:
+            problem = .server
+            message = refusal.message
         }
     }
 
-    /// Holds Send code and Send a new code for `resendWaitSeconds`, counting down.
-    private func startCodeWait() {
+    /// Holds Send code and Send a new code for `seconds`, counting down.
+    private func startCodeWait(_ seconds: Int, refusedEmail: String?) {
         countdown?.cancel()
-        codeWait = Self.resendWaitSeconds
+        codeWait = seconds
+        self.refusedEmail = refusedEmail
+        let until = Clock.nowMs(now()) + Int64(seconds) * 1000
         countdown = Task { [weak self] in
-            for left in stride(from: Self.resendWaitSeconds, to: 0, by: -1) {
-                guard let self, !Task.isCancelled else { return }
-                self.codeWait = left
+            while let self, self.codeWait > 0 {
                 await self.tick()
+                guard !Task.isCancelled else { return }
+                self.codeWait = Int(CodeWait.shared.next(
+                    left: Int32(self.codeWait), untilMs: until, nowMs: Clock.nowMs(self.now())
+                ))
             }
-            guard !Task.isCancelled else { return }
-            self?.codeWait = 0
+            self?.refusedEmail = nil
         }
     }
 

@@ -80,7 +80,7 @@ private struct DownloadPage: View {
                     .multilineTextAlignment(.center)
                     .padding(.top, Spacing.l)
                 if let problem = model.problem {
-                    SyncProblemView(problem: problem, centred: true)
+                    SyncProblemView(problem: problem, message: model.message, centred: true)
                         .padding(.top, Spacing.xl)
                 }
                 // A failed purchase brings its own Send feedback.

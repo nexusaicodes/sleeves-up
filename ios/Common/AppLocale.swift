@@ -1,9 +1,9 @@
 import Foundation
 
 /// The locale every screen, widget and notification formats in: the language iOS resolved for the
-/// app (English or Arabic, from `Localizable.xcstrings`) in the device's region, with Latin digits
-/// whatever the language, as Android's `nu-latn` extension gives. The region and its preferences
-/// (week start, 12- or 24-hour clock) stay the device's.
+/// app (one in `Localizable.xcstrings`) in the device's region, with Latin digits whatever the
+/// language, as Android's `nu-latn` extension gives. The region and its preferences (week start,
+/// 12- or 24-hour clock) stay the device's.
 enum AppLocale {
 
     static var current: Locale {
@@ -17,6 +17,9 @@ enum AppLocale {
         components.numberingSystem = "latn"
         return Locale(components: components)
     }
+
+    /// The language of the app's copy, as `Accept-Language` and `Content-Language` name one.
+    static var languageCode: String { current.language.languageCode?.identifier ?? "en" }
 
     /// A clock time ("10:00", "2:05 PM") as the device writes one, in Latin digits.
     static func clock(_ date: Date) -> String {

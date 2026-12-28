@@ -1,6 +1,7 @@
 package com.checkin.app.testing
 
 import com.checkin.app.sync.NoAnswer
+import com.checkin.app.sync.ServerMessage
 import com.checkin.app.sync.SyncInstants
 import com.checkin.app.sync.SyncRelations
 import com.checkin.app.sync.SyncReply
@@ -459,13 +460,19 @@ class FakeSyncServer(var nowMillis: Long = 0L, private val pageSize: Int = 2) {
         const val CODE = "123456"
         const val ACCOUNT_ID = "acct-1"
 
-        fun problem(status: Int, code: String) = SyncReply.Answered(
-            status,
-            emptyMap(),
-            buildJsonObject {
-                put("type", SyncRelations.PROBLEM_BASE + code)
-                put("code", code)
-            }.toString().encodeToByteArray(),
-        )
+        /** A refusal, with a [message] in its own language or a [retryAfter] when a test plants one. */
+        fun problem(status: Int, code: String, message: ServerMessage? = null, retryAfter: Int? = null) =
+            SyncReply.Answered(
+                status,
+                buildMap {
+                    message?.let { put("content-language", it.language) }
+                    retryAfter?.let { put("retry-after", it.toString()) }
+                },
+                buildJsonObject {
+                    put("type", SyncRelations.PROBLEM_BASE + code)
+                    put("code", code)
+                    message?.let { put("detail", it.text) }
+                }.toString().encodeToByteArray(),
+            )
     }
 }

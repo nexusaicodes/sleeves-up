@@ -101,7 +101,7 @@ struct SyncView: View {
                         if onCode {
                             Button(resendLabel) { Task { await model.resendCode() } }
                                 .buttonStyle(.ghost)
-                                .disabled(model.busy || model.codeWait > 0)
+                                .disabled(model.busy || codeWait > 0)
                                 .padding(.top, Spacing.s)
                             Button(String(app: "Use another email")) {
                                 code = ""
@@ -125,12 +125,12 @@ struct SyncView: View {
                         Text(model.working == .signIn ? String(app: "Signing in…") : String(app: "Sign in"))
                             .frame(maxWidth: .infinity)
                     }
-                    .disabled(code.count != 6 || model.busy)
+                    .disabled(code.count != codeLength || model.busy)
                 } else {
                     Button { Task { await model.submitEmail(email) } } label: {
                         Text(sendLabel).frame(maxWidth: .infinity)
                     }
-                    .disabled(!email.contains("@") || model.busy || model.codeWait > 0)
+                    .disabled(!email.contains("@") || model.busy || codeWait > 0)
                 }
             }
             .buttonStyle(.fullScreen)
@@ -140,22 +140,35 @@ struct SyncView: View {
         .onAppear { focused = onCode ? .code : .email }
         .onChange(of: model.step) { focused = onCode ? .code : .email }
         .onChange(of: code) { _, typed in
-            let digits = String(typed.filter(\.isNumber).prefix(6))
+            let digits = SignInCode.shared.digitsOf(typed: typed)
             if digits != typed { code = digits }
             // Once per change of the code, so a wrong one is not sent again until it is edited.
-            if digits.count == 6, digits == typed, !model.busy { Task { await model.submitCode(digits) } }
+            if digits.count == codeLength, digits == typed, !model.busy { Task { await model.submitCode(digits) } }
         }
+    }
+
+    private var codeLength: Int { Int(SignInCode.shared.LENGTH) }
+
+    /// The seconds the email on this page must still wait for a code.
+    private var codeWait: Int { model.codeWait(for: onCode ? model.email ?? "" : email) }
+
+    /// The wait in minutes while it is over one.
+    private var waitLabel: String {
+        if let minutes = CodeWait.shared.minutes(seconds: Int32(codeWait)) {
+            return String(app: "Send a new code in \(minutes.intValue) minutes")
+        }
+        return String(app: "Send a new code in \(codeWait) seconds")
     }
 
     private var sendLabel: String {
         if model.working == .sendCode { return String(app: "Sending code…") }
-        if model.codeWait > 0 { return String(app: "Send a new code in \(model.codeWait) seconds") }
+        if codeWait > 0 { return waitLabel }
         return String(app: "Send code")
     }
 
     private var resendLabel: String {
         if model.working == .resendCode { return String(app: "Sending code…") }
-        if model.codeWait > 0 { return String(app: "Send a new code in \(model.codeWait) seconds") }
+        if codeWait > 0 { return waitLabel }
         return String(app: "Send a new code")
     }
 
@@ -185,7 +198,7 @@ struct SyncView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.l) {
                     step
-                    if let problem = model.problem { SyncProblemView(problem: problem) }
+                    if let problem = model.problem { SyncProblemView(problem: problem, message: model.message) }
                     if !model.joining {
                         // Never held by a call under way: it stops one.
                         Button(model.working == .cancel ? String(app: "Cancelling…") : String(app: "Cancel")) {
@@ -211,11 +224,7 @@ struct SyncView: View {
             purchase
         case .mergePreview:
             title(String(app: "Merge Records"))
-            if let preview = model.preview {
-                let sessions = String(app: "\(preview.newSessions) sessions")
-                let habits = String(app: "\(preview.newHabits) habits")
-                line(String(app: "Your account adds \(sessions) and \(habits) to this device. Nothing here is removed."))
-            }
+            if let preview = model.preview { line(Self.mergeLine(preview)) }
             action(String(app: "Merge"), .merge, String(app: "Merging…"), style: .primary) {
                 await model.confirmMerge()
             }
@@ -255,7 +264,9 @@ struct SyncView: View {
                 .padding(.vertical, Spacing.l)
             } footer: {
                 onPaper {
-                    if let problem = model.problem ?? model.status?.problem { SyncProblemView(problem: problem) }
+                    if let problem = model.problem ?? model.status?.problem {
+                        SyncProblemView(problem: problem, message: model.message)
+                    }
                     if model.offersPurchase { purchase }
                     Button(
                         model.syncing || model.working == .sync ? String(app: "Syncing…") : String(app: "Sync now")
@@ -371,8 +382,7 @@ struct SyncView: View {
         return String(app: "Last active \(day) at \(clock)")
     }
 
-    /// `millis` as its clock time, with its date when it is not today, in the app's language and
-    /// its fixed date pattern, as Reports' dates are.
+    /// `millis` as its clock time, with its date when it is not today.
     private static func moment(_ millis: Int64) -> (day: String?, clock: String) {
         let date = Clock.date(ms: millis)
         guard !Calendar.current.isDateInToday(date) else { return (nil, AppLocale.clock(date)) }
@@ -380,17 +390,14 @@ struct SyncView: View {
     }
 
     private static func date(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = AppLocale.current
-        formatter.dateFormat = String(app: "d MMM yyyy")
-        return formatter.string(from: date)
+        DateText.dateWithYear(Clock.localDate(date, in: .current))
     }
 
     /// The current problem under a field, or a line's space held when there is none, so what is under the
     /// field does not move.
     @ViewBuilder private var problemLine: some View {
         if let problem = model.problem ?? (model.step == .email ? model.note : nil) {
-            SyncProblemView(problem: problem, centred: true)
+            SyncProblemView(problem: problem, message: model.message, centred: true)
         } else {
             Text(verbatim: " ").font(AppFont.bodyMedium).accessibilityHidden(true)
         }
@@ -417,12 +424,19 @@ struct SyncView: View {
             .disabled(model.busy)
     }
 
+    /// What a merge adds here. The counts are made `Int`, since a Kotlin `Int` arrives as `Int32`, whose
+    /// `%d` finds no key in the catalog.
+    static func mergeLine(_ preview: JoinPreview) -> String {
+        let sessions = Int(preview.newSessions), habits = Int(preview.newHabits)
+        return String(app: "Your account adds \(sessions) sessions and \(habits) habits to this device. Nothing here is removed.")
+    }
+
     static func text(_ problem: SyncModel.Problem) -> String {
         switch problem {
         case .offline: String(app: "Can't reach sync. Check your connection and try again.")
         case .timeout: String(app: "Sync took too long to answer. Try again.")
         case .server: String(app: "Sync isn't working right now. Try again in a few minutes.")
-        case .rateLimited: String(app: "Too many codes asked for. Wait a minute, then try again.")
+        case .rateLimited: String(app: "Too many requests. Wait a little, then try again.")
         case .badCode: String(app: "That code isn't right.")
         case .codeExpired: String(app: "That code has expired. Send a new one.")
         case .notPaid: String(app: "No purchase found for this account.")

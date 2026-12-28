@@ -304,4 +304,11 @@ val OPEN_SOURCE_LIBRARIES: List<OpenSourceLibrary> = listOf(
         licenses = listOf(LibraryLicense.OFL_1_1),
         note = R.string.licenses_note_plex_arabic,
     ),
+    OpenSourceLibrary(
+        name = "IBM Plex Sans Devanagari",
+        coordinates = "font:plex_devanagari_*",
+        copyright = "Copyright © 2019 IBM Corp.",
+        licenses = listOf(LibraryLicense.OFL_1_1),
+        note = R.string.licenses_note_plex_devanagari,
+    ),
 )

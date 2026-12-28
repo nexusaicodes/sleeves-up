@@ -1,3 +1,4 @@
+import Shared
 import SwiftUI
 
 /// A problem in vermilion, and its way on when retrying the step's own button is not it: Update the app
@@ -5,6 +6,7 @@ import SwiftUI
 /// screen and first run's download page.
 struct SyncProblemView: View {
     let problem: SyncModel.Problem
+    let message: ServerMessage?
     var centred = false
 
     @Environment(\.openURL) private var openURL
@@ -14,7 +16,7 @@ struct SyncProblemView: View {
 
     var body: some View {
         VStack(alignment: centred ? .center : .leading, spacing: Spacing.s) {
-            Text(SyncView.text(problem))
+            Text(message?.textIn(shown: AppLocale.languageCode) ?? SyncView.text(problem))
                 .font(AppFont.bodyMedium)
                 .foregroundStyle(Palette.vermilion)
                 .multilineTextAlignment(centred ? .center : .leading)

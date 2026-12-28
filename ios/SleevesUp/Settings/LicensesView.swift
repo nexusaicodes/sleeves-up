@@ -27,7 +27,7 @@ struct OpenSourceLibrary: Identifiable {
     var id: String { name }
 
     /// Everything linked into the app: GRDB through Swift Package Manager, the shared Kotlin code's
-    /// runtime dependencies (`:shared`'s iOS klibraries), and the three typefaces, which Android ships
+    /// runtime dependencies (`:shared`'s iOS klibraries), and the typefaces, which Android ships
     /// too. Each font's copyright is the string in its own name table. Names, copyrights and licences stay
     /// English, as Android's do; only each note is in the app's language.
     static var all: [OpenSourceLibrary] {
@@ -95,6 +95,13 @@ struct OpenSourceLibrary: Identifiable {
                 license: .ofl,
                 note: String(app: "All text when the app is in Arabic.")
             ),
+            OpenSourceLibrary(
+                name: "IBM Plex Sans Devanagari",
+                coordinates: "font:plex_devanagari_*",
+                copyright: "Copyright © 2019 IBM Corp.",
+                license: .ofl,
+                note: String(app: "All text when the app is in Hindi.")
+            ),
         ]
     }
 }
@@ -109,7 +116,7 @@ struct LicensesView: View {
                 ForEach(OpenSourceLibrary.all) { library in
                     VStack(alignment: .leading, spacing: Spacing.xs) {
                         Text(library.name).font(AppFont.titleMedium)
-                        // Latin in both languages: isolated left to right inside the page's direction,
+                        // Latin in every language: isolated left to right inside the page's direction,
                         // so an Arabic page keeps its order and punctuation.
                         Text(verbatim: "\u{2066}\(library.copyright)\u{2069}")
                             .font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
@@ -150,7 +157,7 @@ private struct LicenseTextView: View {
 
     var body: some View {
         ScrollView {
-            // Latin prose in both languages, so set left to right whatever the page's direction.
+            // Latin prose in every language, so set left to right whatever the page's direction.
             Text(verbatim: LicenseReflow.reflow(Self.text(license)))
                 .font(AppFont.bodySmall)
                 .frame(maxWidth: .infinity, alignment: .leading)

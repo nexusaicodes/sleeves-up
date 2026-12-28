@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -176,6 +177,7 @@ private fun CheckInContent(
                     text = TimeFormat.dateKeyWithWeekday(uiState.todayDateKey, LocalTimePatterns.current).orEmpty(),
                     style = SparkTheme.typography.body2.highlight,
                     color = SparkTheme.colors.onBackgroundVariant,
+                    textAlign = TextAlign.Center,
                 )
             },
             gauge = { Gauge(uiState, elapsed, markSize) },

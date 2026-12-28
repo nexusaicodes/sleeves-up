@@ -49,7 +49,7 @@ struct HistoryView: View {
     private func calendar(cellHeight: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: Self.spacing) {
             MonthStepper(
-                label: HistoryText.monthYear(history.month), nextEnabled: history.hasNextMonth,
+                label: DateText.monthYear(history.month.kotlin), nextEnabled: history.hasNextMonth,
                 onPrevious: { act { try history.previousMonth() } }, onNext: { act { try history.nextMonth() } }
             )
             CalendarGridView(history: history, cellHeight: cellHeight) { key in
@@ -121,18 +121,8 @@ struct HistoryView: View {
 /// History's copy and dates, in the app's language with Latin digits.
 enum HistoryText {
 
-    static func monthYear(_ month: HistoryStore.Month) -> String {
-        let date = Calendar.current.date(from: DateComponents(year: Int(month.year), month: Int(month.month), day: 1))
-        return date?.formatted(.dateTime.month(.wide).year().locale(AppLocale.current)) ?? ""
-    }
-
     static func dateWithWeekday(_ key: String) -> String {
-        guard let date = Clock.localDate(key: key),
-              let day = Calendar.current.date(
-                  from: DateComponents(year: Int(date.year), month: Int(Clock.monthNumber(date)), day: Int(date.day))
-              )
-        else { return key }
-        return day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(AppLocale.current))
+        Clock.localDate(key: key).map(DateText.dateWithWeekday) ?? key
     }
 
     /// The count of the rows shown and the sum of their printed durations; an open session adds to

@@ -153,15 +153,16 @@ private fun OngoingPulse(color: Color) {
  * the pulse share one slot and the figures stack instead of ragging with the range beside them.
  *
  * **Sized from the shipped fonts, not by eye.** With tabular figures every two-digit-hours duration is
- * as wide as "12h 59m": 50.1dp in Manrope SemiBold at caption's 12sp, and 57.0dp for Arabic's
- * "12 س 59 د" in Plex Arabic (Medium, the highlight weight, is narrower in both). [DURATION_COLUMN]
- * is the Arabic figure plus 3dp.
+ * as wide as "12h 59m": 50.1dp in Manrope SemiBold at caption's 12sp, 54.9dp for Spanish's
+ * "12 h 59 m", 57.0dp for Arabic's "12 س 59 د" in Plex Arabic and 57.6dp for Hindi's "12 घं 59 मि" in
+ * Plex Devanagari (Medium, the highlight weight, is narrower in each). [DURATION_COLUMN] is the widest
+ * plus 2.4dp, so a new language's units are measured before they ship.
  *
  * **It scales with the font, and that is not polish.** The width is `dp` while the text is `sp`, and
  * the duration is `maxLines = 1` with no ellipsis, so a column that holds "12h 59m" at one scale
  * renders it as a bare "12h" at a larger one: a wrong number rather than a clipped one. Caption's 12sp
  * still scales linearly at 2.0, the largest system font scale, so [DURATION_COLUMN_MAX] is twice the
- * base: 114dp of Arabic duration in a 120dp column.
+ * base: 115dp of Hindi duration in a 120dp column.
  *
  * The range gives way instead, which is the correct order of sacrifice: a shortened clock range still
  * reads as one, a shortened duration reads as a different duration. At 2.0 on a 360dp phone the range

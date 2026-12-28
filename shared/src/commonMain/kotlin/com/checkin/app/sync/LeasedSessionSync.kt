@@ -95,14 +95,14 @@ class LeasedSessionSync(
                 runner.forgetAccount(signedOut = true)
                 return true
             }
-            val closed = problem.held?.let { local.isClosedHere(it.sessionId) } ?: false
+            val closed = problem.heldSessionId?.let { local.isClosedHere(it) } ?: false
             when (val decision = LeaseRules.onRefusal(problem, { closed }, ifMatch != null)) {
                 LeaseRules.CheckInDecision.CheckIn -> return true
-                is LeaseRules.CheckInDecision.Refuse -> {
+                LeaseRules.CheckInDecision.Refuse -> {
                     refusals.show(SyncRefusal.OPEN_ELSEWHERE)
                     return false
                 }
-                is LeaseRules.CheckInDecision.TakeOver -> ifMatch = LeaseRules.etagOf(decision.held.sessionId)
+                is LeaseRules.CheckInDecision.TakeOver -> ifMatch = LeaseRules.etagOf(decision.heldSessionId)
                 LeaseRules.CheckInDecision.AskAgain -> ifMatch = null
             }
         }
