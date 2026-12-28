@@ -79,6 +79,7 @@ struct LicensesView: View {
             }
             .rowOnPaper()
         }
+        .listGutter()
         .screenBackground()
         .navigationTitle("Licences")
         .navigationBarTitleDisplayMode(.inline)

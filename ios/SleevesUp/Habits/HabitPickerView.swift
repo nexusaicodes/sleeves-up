@@ -18,6 +18,7 @@ struct HabitPickerView: View {
                     .foregroundStyle(Palette.ink)
                     .rowOnPaper()
             }
+            .listGutter()
             .screenBackground()
             .navigationTitle("Check in to…")
             .navigationBarTitleDisplayMode(.inline)

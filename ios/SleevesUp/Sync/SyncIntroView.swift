@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// What sync is, ahead of its sign-in: three pages drawn by `WelcomePageView`, the icon held at the
-/// full-screen anchor so nothing shifts between them, swiped or stepped with Next, then Get started opens the email step. Shown each time the Sync
-/// screen opens on the email step, so it stands until an email is set up. The price page states the
+/// full-screen anchor so nothing shifts between them, swiped or stepped with Next, then Get
+/// started opens the email step. Shown each time the Sync screen opens on the email step, so it stands until an email is set up. The price page states the
 /// App Store's price when the store answers, and the one-time purchase alone when it does not.
 struct SyncIntroView: View {
     let price: String?

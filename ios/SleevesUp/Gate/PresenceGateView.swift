@@ -35,6 +35,7 @@ struct PresenceGateView: View {
     /// Whether the device has an unlock to fall back on, re-read on every return to the app.
     @State private var unlockAvailable = DeviceUnlock.isAvailable()
     @State private var biometry = Biometry.current
+    @ScaledMetric(relativeTo: .subheadline) private var biometryIconSize: CGFloat = Size.icon
 
     private var rules: PresenceCheckRules { PresenceCheckRules.shared }
 
@@ -94,7 +95,7 @@ struct PresenceGateView: View {
                                     Image(systemName: biometrySymbol)
                                         .resizable()
                                         .scaledToFit()
-                                        .frame(width: Size.icon, height: Size.icon)
+                                        .frame(width: biometryIconSize, height: biometryIconSize)
                                         .accessibilityHidden(true)
                                     Text("Use device unlock")
                                 }
