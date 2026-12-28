@@ -22,7 +22,7 @@ jobs:
         run: |
           case "$BASE" in
             main) allowed='^(develop|hotfix/.+)$' ;;
-            *) allowed='^(main|(feat|fix|refactor|perf|docs|test|chore)/.+)$' ;;
+            *) allowed='^(main|(feat|fix|refactor|perf|docs|test|chore|claude)/.+)$' ;;
           esac
           if ! grep -qE "$allowed" <<< "$HEAD"; then
             echo "::error::'$HEAD' may not merge into '$BASE', which takes $allowed"
