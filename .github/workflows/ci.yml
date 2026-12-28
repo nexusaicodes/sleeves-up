@@ -5,9 +5,8 @@ on:
   # `main` has no run of its own: the PR into it has checked the same tree.
   push:
     branches: [ develop ]
-  # feat/** is a large feature's own branch, which its parts merge into.
+  # Any base, so that a PR stacked on another, or on a large feature's branch, is checked too.
   pull_request:
-    branches: [ main, develop, 'feat/**' ]
     types: [ opened, synchronize, reopened, ready_for_review ]
   workflow_dispatch:
 
@@ -26,7 +25,8 @@ env:
 
 jobs:
   # Which apps the change reaches. A plain diff rather than an action: only GitHub's and verified
-  # creators' may run. An unknown base (a new branch, a manual run) reaches both.
+  # creators' may run. A push to develop names no base and so reaches both: a newer push cancels an
+  # older one's run, and only a run of everything also covers what the cancelled one left unchecked.
   changes:
     name: Changes
     # A draft runs nothing until it is marked ready. The other jobs follow this one.
@@ -43,9 +43,9 @@ jobs:
           persist-credentials: false
       - id: diff
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          both='shared/|build-logic/|gradle/|gradlew(\.bat)?$|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|\.github/(workflows/ci\.yml$|actions/)'
+          both='shared/|scripts/|build-logic/|gradle/|gradlew(\.bat)?$|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|\.github/(workflows/ci\.yml$|actions/)'
           # verifyDocMap reads CLAUDE.md and docs/ against the tree, iOS's Swift included.
           android="^($both|android/|config/|\.editorconfig$|CLAUDE\.md$|docs/[^/]+\.(md|txt)$|ios/.*\.swift$)"
           # What ios/project.yml bundles from Android, and what the iOS tests compare with it.
@@ -115,6 +115,16 @@ jobs:
       - name: Test the shared code and the app
         run: ios/test.sh
 
+      - name: Upload the test results on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-results
+          path: |
+            ios/build/tests.xcresult
+            shared/build/reports
+          if-no-files-found: ignore
+
   # The one check a ruleset may require: it passes when every job the change needed passed, so the jobs
   # above can be renamed or split without touching the ruleset. A failed `changes` skips both apps, and
   # fails here.
@@ -125,9 +135,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
       - name: Every job passed or was not needed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          echo "changes, android, ios: $RESULTS"
-          ! grep -qE 'failure|cancelled' <<< "$RESULTS"
+          CHANGES: ${{ needs.changes.result }}
+          APPS: ${{ needs.android.result }} ${{ needs.ios.result }}
+        run: scripts/ci-passed.sh "$CHANGES" $APPS
