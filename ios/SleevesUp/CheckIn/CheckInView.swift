@@ -176,13 +176,10 @@ struct CheckInView: View {
             GeometryReader { proxy in
                 ScrollView {
                     CheckInColumn(viewport: proxy.size.height, markSide: markSide, displayScale: displayScale) {
-                        Text(
-                            Date.now.formatted(
-                                .dateTime.weekday(.wide).day().month(.abbreviated).locale(AppLocale.current)
-                            )
-                        )
+                        Text(DateText.dateWithWeekday(Clock.localDate(.now, in: .current)))
                             .font(AppFont.bodyMediumEmphasis)
                             .foregroundStyle(Palette.inkMuted)
+                            .multilineTextAlignment(.center)
                             .checkInPart(.date)
                         if store.hasEverTracked {
                             mark.checkInPart(.mark)

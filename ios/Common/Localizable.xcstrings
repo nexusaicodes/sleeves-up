@@ -3080,6 +3080,29 @@
         }
       }
     },
+    "EEEE d MMM" : {
+      "comment" : "A day with its weekday and no year: a DateFormatter pattern, not prose (Android date_with_weekday_pattern).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EEEE، d MMMM"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EEEE, d 'de' MMMM"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EEEE, d MMMM"
+          }
+        }
+      }
+    },
     "MMM" : {
       "comment" : "A month on a chart axis: a DateFormatter pattern, not prose (Android date_axis_month_pattern).",
       "localizations" : {

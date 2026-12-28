@@ -139,6 +139,29 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
+    /// A date reads the same on both apps, since iOS's patterns are Android's in every language.
+    func testDatePatternsAreAndroids() throws {
+        let patterns = try AndroidResources.strings().filter { name, _ in
+            name.hasPrefix("date_") && name.hasSuffix("_pattern")
+        }
+        XCTAssertFalse(patterns.isEmpty)
+        for language in ShippedLanguages.translated {
+            let bundle = try ShippedLanguages.bundle(language)
+            let translated = try AndroidResources.strings("values-\(language)")
+            for (name, english) in patterns {
+                XCTAssertEqual(
+                    bundle.localizedString(forKey: english, value: "missing", table: nil),
+                    try XCTUnwrap(translated[name]), "\(language) \(name)"
+                )
+            }
+        }
+    }
+
+    func testADateKeyReadsWithItsWeekday() {
+        XCTAssertEqual(HistoryText.dateWithWeekday("2026-07-25"), "Saturday 25 Jul")
+        XCTAssertEqual(HistoryText.dateWithWeekday("2026-02-30"), "2026-02-30")
+    }
+
     /// Each key of both string catalogs, with its localizations by language.
     private func catalogEntries() throws -> [(key: String, localizations: [String: Any])] {
         try ["ios/Common/Localizable.xcstrings", "ios/SleevesUp/InfoPlist.xcstrings"].flatMap { path in

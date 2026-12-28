@@ -127,12 +127,7 @@ enum HistoryText {
     }
 
     static func dateWithWeekday(_ key: String) -> String {
-        guard let date = Clock.localDate(key: key),
-              let day = Calendar.current.date(
-                  from: DateComponents(year: Int(date.year), month: Int(Clock.monthNumber(date)), day: Int(date.day))
-              )
-        else { return key }
-        return day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(AppLocale.current))
+        Clock.localDate(key: key).map(DateText.dateWithWeekday) ?? key
     }
 
     /// The count of the rows shown and the sum of their printed durations; an open session adds to
