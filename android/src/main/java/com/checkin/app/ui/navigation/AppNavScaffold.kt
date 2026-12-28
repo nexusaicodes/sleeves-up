@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,12 +30,14 @@ import com.checkin.app.ui.checkin.CheckInViewModel
 import com.checkin.app.ui.components.AppIconButton
 import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.AppMessages
+import com.checkin.app.ui.components.BottomSnackbarHost
 import com.checkin.app.ui.components.LocalAppMessages
+import com.checkin.app.ui.components.LocalSnackbarFloor
 import com.checkin.app.ui.components.LocalSnackbarHostState
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.SCREEN_GUTTER
+import com.checkin.app.ui.components.SnackbarFloor
 import com.checkin.app.ui.components.Spacing
-import com.checkin.app.ui.components.TopSnackbarHost
 import com.checkin.app.ui.habits.HabitEventSnackbars
 import com.checkin.app.ui.habits.HabitsUiState
 import com.checkin.app.ui.habits.HabitsViewModel
@@ -52,7 +53,7 @@ import com.checkin.app.ui.update.UpdateCheckTurn
  * detail screen's start-aligned after its back arrow, so a screen never draws its own heading; screens receive the combined inset
  * through the Scaffold's padding. A habit's tab is titled by the [HabitSwitcher], which opens
  * the [HabitSwitcherSheet]; the habit sheets' messages ([HabitEventSnackbars]) post to its snackbar
- * host, [TopSnackbarHost], laid over the content under the top bar, so one outlives the screen whose
+ * host, [BottomSnackbarHost], laid over the content above the bottom bar, so one outlives the screen whose
  * write sent it. With [offerUpdates] it composes [AppUpdateOffer], which posts there too; otherwise, and
  * while its presence gate is up, it forfeits the [updateTurn].
  */
@@ -74,6 +75,7 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarFloor = remember { SnackbarFloor() }
     val scope = rememberCoroutineScope()
     val messages = remember(snackbarHostState, scope) { AppMessages(snackbarHostState, scope) }
     val runningName = habitsState.running?.let { it.name ?: stringResource(R.string.habit_unnamed) }
@@ -121,6 +123,7 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
         CompositionLocalProvider(
             LocalSnackbarHostState provides snackbarHostState,
             LocalAppMessages provides messages,
+            LocalSnackbarFloor provides snackbarFloor,
         ) {
             NavigationGraph(
                 navController = navController,
@@ -143,14 +146,13 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
             } else {
                 ForfeitUpdateCheck(updateTurn)
             }
-            // Last, so it draws over the screen; clipped to the content area, so a message slides
-            // out from under the top bar's edge.
-            TopSnackbarHost(
+            // Last, so it draws over the screen.
+            BottomSnackbarHost(
                 hostState = snackbarHostState,
+                floor = snackbarFloor,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = innerPadding.calculateTopPadding())
-                    .clipToBounds(),
+                    .padding(innerPadding),
             )
         }
     }

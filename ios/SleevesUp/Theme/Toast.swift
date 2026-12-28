@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// A transient notice drawn over a screen, Android's `AppSnackbar`: the page's inverse (ink at
-/// `Opacity.snackbar`, paper text, which swap in dark), `Corner.surface`, no border, icon or shadow,
-/// the screen's width inside the gutter and 8 below whatever sits above it. The message is
-/// start-aligned, 16 in from the sides and 12 from top and bottom, in a row at least 48 tall. Shown
-/// through `.toast(_:)`.
+/// A transient notice drawn over a screen, Android's `AppSnackbar`: the page's inverse,
+/// solid (ink under paper text, which swap in dark), `Corner.surface`, no border, icon or shadow, only
+/// as wide as what it says, up to the screen's width inside the gutter, and 12 above whatever sits
+/// below it. The message is centred, 16 in from the sides and 12 from top and bottom, in a row at least
+/// 48 tall. Shown through `.toast(_:)`.
 struct Toast: View {
     let text: String
 
@@ -16,23 +16,37 @@ struct Toast: View {
         Text(text)
             .font(AppFont.bodyMedium)
             .foregroundStyle(Palette.paper)
+            .multilineTextAlignment(.center)
             .padding(.horizontal, Spacing.l)
             .padding(.vertical, Spacing.m)
-            .frame(maxWidth: .infinity, minHeight: Size.minTouchTarget, alignment: .leading)
-            .background(Palette.ink.opacity(Opacity.snackbar), in: RoundedRectangle(cornerRadius: Corner.surface))
+            .frame(minHeight: Size.minTouchTarget)
+            .background(Palette.ink, in: RoundedRectangle(cornerRadius: Corner.surface))
             .padding(.horizontal, Spacing.gutter)
-            .padding(.top, Spacing.s)
+            .padding(.bottom, Spacing.m)
             .readableWidth()
     }
 }
 
 extension View {
-    /// Shows `notice` as a `Toast` over this view's top edge, under the navigation bar, never moving
-    /// the content: it slides down over `expand` (a fade under Reduce Motion), is announced to
-    /// VoiceOver, and clears after `Toast.hold`, on a swipe up past half its height, or on the
-    /// escape gesture.
+    /// Shows `notice` as a `Toast` at this view's foot, above the tab bar, or above the action the
+    /// screen pins there (`toastFloor()`), never moving the content: it slides up over `expand` (a fade
+    /// under Reduce Motion), is announced to VoiceOver, and clears after `Toast.hold`, on a swipe down
+    /// past half its height, or on the escape gesture.
     func toast(_ notice: Binding<String?>) -> some View {
         modifier(ToastPresenter(notice: notice))
+    }
+
+    /// Marks a screen's pinned action, so a toast stands above it, never over it.
+    func toastFloor() -> some View {
+        anchorPreference(key: ToastFloor.self, value: .bounds) { $0 }
+    }
+}
+
+/// The pinned action a toast stands above; nil where the screen pins none.
+private struct ToastFloor: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
     }
 }
 
@@ -46,33 +60,39 @@ private struct ToastPresenter: ViewModifier {
     @GestureState private var dragging = false
 
     func body(content: Content) -> some View {
-        content.overlay(alignment: .top) {
-            ZStack(alignment: .top) {
-                if let notice {
-                    Toast(text: notice)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-                        .offset(y: min(0, drag))
-                        .gesture(swipeUp)
-                        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
-                        .accessibilityAction(.escape) { self.notice = nil }
-                        .task(id: notice) {
-                            drag = 0
-                            AccessibilityNotification.Announcement(notice).post()
-                        }
-                        .task(id: Hold(notice: notice, dragging: dragging)) {
-                            guard !dragging else { return }
-                            try? await Task.sleep(for: Toast.hold)
-                            guard !Task.isCancelled else { return }
-                            self.notice = nil
-                        }
-                }
+        content.overlayPreferenceValue(ToastFloor.self) { floor in
+            GeometryReader { proxy in
+                toast.frame(height: max(0, floor.map { proxy[$0].minY } ?? proxy.size.height), alignment: .bottom)
+                    // Clipped at the floor, so the toast slides up from it rather than over what stands
+                    // below; empty space takes no touches.
+                    .clipped()
             }
-            // The whole content area, clipped, so the toast slides out from under the bar's edge
-            // rather than over it; empty space takes no touches.
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .clipped()
-            .animation(.expand, value: notice)
         }
+    }
+
+    private var toast: some View {
+        ZStack(alignment: .bottom) {
+            if let notice {
+                Toast(text: notice)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                    .offset(y: max(0, drag))
+                    .gesture(swipeDown)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    .accessibilityAction(.escape) { self.notice = nil }
+                    .task(id: notice) {
+                        drag = 0
+                        AccessibilityNotification.Announcement(notice).post()
+                    }
+                    .task(id: Hold(notice: notice, dragging: dragging)) {
+                        guard !dragging else { return }
+                        try? await Task.sleep(for: Toast.hold)
+                        guard !Task.isCancelled else { return }
+                        self.notice = nil
+                    }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .animation(.expand, value: notice)
     }
 
     /// What the toast's time runs on: a new notice, or a drag ending, starts it over.
@@ -81,12 +101,12 @@ private struct ToastPresenter: ViewModifier {
         let dragging: Bool
     }
 
-    private var swipeUp: some Gesture {
+    private var swipeDown: some Gesture {
         DragGesture()
             .updating($dragging) { _, isDragging, _ in isDragging = true }
             .onChanged { drag = $0.translation.height }
             .onEnded { value in
-                if -value.translation.height > height / 2 || -value.predictedEndTranslation.height > height {
+                if value.translation.height > height / 2 || value.predictedEndTranslation.height > height {
                     notice = nil
                 } else {
                     withAnimation(reduceMotion ? nil : .expand) { drag = 0 }

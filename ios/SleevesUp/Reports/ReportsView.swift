@@ -99,13 +99,13 @@ struct ReportsView: View {
         }
     }
 
-    /// Writes the screen's window as CSV and opens the share sheet over it.
+    /// Writes the screen's window as CSV and opens the share sheet over it, which is all a success says.
     private func export() {
         do {
             switch try reports.export(habitName: habits.selected?.name) {
             case .file(let url):
                 sharing = SharedFile(url: url)
-                notice = String(app: "CSV ready to share")
+                notice = nil
             case .nothing:
                 notice = String(app: "No completed days to export yet")
             }

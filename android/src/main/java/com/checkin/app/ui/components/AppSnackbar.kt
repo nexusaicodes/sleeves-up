@@ -30,12 +30,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
@@ -43,17 +48,18 @@ import com.adevinta.spark.components.buttons.Ghost
 import com.adevinta.spark.components.snackbars.SnackbarHostState
 import com.adevinta.spark.components.surface.Surface
 import com.adevinta.spark.components.text.Text
-import com.checkin.app.ui.theme.SNACKBAR_ALPHA
 import com.checkin.app.ui.theme.SparkColorScope
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The scaffold's one snackbar host: each message of [hostState] as an overlay [Spacing.S] below the
- * top bar, over the content and never moving it, inside the [SCREEN_GUTTER] at the sides. Lay it over
- * the content area, clipped to it, so a message slides down from under the bar's edge and back up
- * over [EXPAND_MS]; with the system's animations off, the same fade has no duration and it is drawn
- * at rest. A swipe up on the card past half its height dismisses it; a shorter one springs back.
+ * The scaffold's one snackbar host: each message of [hostState] as an overlay [Spacing.M] above
+ * [floor], over the content and never moving it, inside the [SCREEN_GUTTER] at the sides. The floor is
+ * the content area's own foot, the bottom bar's top, or the top of the action a screen pins there
+ * ([snackbarFloor]), so a message never covers one. Lay it over the content area. It is clipped at the
+ * floor, so a message slides up from there and back down over [EXPAND_MS]; with the system's
+ * animations off, the same fade has no duration and it is drawn at rest. A swipe down on the card past
+ * half its height dismisses it; a shorter one springs back.
  *
  * Spark's `SnackbarHostState` keeps the queue (one message at a time); this draws it, since Spark's
  * own host offers only a fade and a scale. What that host did besides is kept here: a Short message
@@ -62,7 +68,7 @@ import kotlin.math.roundToInt
  * region with TalkBack's dismiss action.
  */
 @Composable
-fun TopSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) {
+fun BottomSnackbarHost(hostState: SnackbarHostState, floor: SnackbarFloor, modifier: Modifier = Modifier) {
     val current = hostState.currentSnackbarData
     val accessibility = LocalAccessibilityManager.current
     // The message under a dragging finger, whose time waits until it lets go and then starts over.
@@ -87,22 +93,39 @@ fun TopSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier)
         )
         data.dismiss()
     }
-    Box(modifier = modifier) {
+    var top by remember { mutableFloatStateOf(0f) }
+    Box(
+        modifier = modifier
+            .onGloballyPositioned { top = it.positionInRoot().y }
+            .layout { measurable, constraints ->
+                val foot = floor.top?.let { (it - top).roundToInt() } ?: constraints.maxHeight
+                val height = foot.coerceIn(0, constraints.maxHeight)
+                val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                layout(placeable.width, constraints.maxHeight) { placeable.place(0, 0) }
+            }
+            .clipToBounds(),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
         AnimatedContent(
             targetState = current,
             modifier = Modifier.fillMaxWidth(),
             transitionSpec = {
-                val enter = slideInVertically(tween(EXPAND_MS)) { -it } + fadeIn(tween(EXPAND_MS))
-                val exit = slideOutVertically(tween(EXPAND_MS)) { -it } + fadeOut(tween(EXPAND_MS))
+                val enter = slideInVertically(tween(EXPAND_MS)) { it } + fadeIn(tween(EXPAND_MS))
+                val exit = slideOutVertically(tween(EXPAND_MS)) { it } + fadeOut(tween(EXPAND_MS))
                 // Unclipped, so the card slides rather than being revealed by a growing frame.
                 (enter togetherWith exit).using(SizeTransform(clip = false))
             },
-            contentAlignment = Alignment.TopCenter,
+            contentAlignment = Alignment.BottomCenter,
             label = "snackbar",
         ) { data ->
             if (data != null) {
-                Box(modifier = Modifier.padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, top = Spacing.S)) {
-                    SwipeUpToDismiss(data, onDragging = { dragged = if (it) data else null })
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, bottom = Spacing.M),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SwipeDownToDismiss(data, onDragging = { dragged = if (it) data else null })
                 }
             }
         }
@@ -110,16 +133,16 @@ fun TopSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier)
 }
 
 /**
- * [AppSnackbar] following a vertical drag upwards only, dismissed past half its own height, and
+ * [AppSnackbar] following a vertical drag downwards only, dismissed past half its own height, and
  * [onDragging] while a finger drags it. Each step of a drag lands as it arrives, so none is lost or
  * applied out of order; a new drag takes the card from a spring back still under way.
  */
 @Composable
-private fun SwipeUpToDismiss(data: SnackbarData, onDragging: (Boolean) -> Unit) {
+private fun SwipeDownToDismiss(data: SnackbarData, onDragging: (Boolean) -> Unit) {
     var drag by remember(data) { mutableFloatStateOf(0f) }
     var drags by remember(data) { mutableIntStateOf(0) }
     var height by remember { mutableIntStateOf(0) }
-    val draggable = rememberDraggableState { delta -> drag = (drag + delta).coerceAtMost(0f) }
+    val draggable = rememberDraggableState { delta -> drag = (drag + delta).coerceAtLeast(0f) }
     AppSnackbar(
         data = data,
         modifier = Modifier
@@ -134,7 +157,7 @@ private fun SwipeUpToDismiss(data: SnackbarData, onDragging: (Boolean) -> Unit) 
                 },
                 onDragStopped = {
                     onDragging(false)
-                    if (-drag > height / 2f) {
+                    if (drag > height / 2f) {
                         data.dismiss()
                     } else {
                         val back = drags
@@ -148,12 +171,12 @@ private fun SwipeUpToDismiss(data: SnackbarData, onDragging: (Boolean) -> Unit) 
 }
 
 /**
- * The app's one snackbar card: the page's inverse (`surfaceInverse` at [SNACKBAR_ALPHA], so the
- * content shows faintly through, under `onSurfaceInverse` text: ink and paper swapped), `large`
- * corners, no border, no icon and no elevation, the full width it is given.
+ * The app's one snackbar card: the page's inverse, solid (`surfaceInverse` under `onSurfaceInverse`
+ * text: ink and paper swapped), `large` corners, no border, no icon and no elevation, only as wide as
+ * what it says, up to the width it is given.
  *
- * The message is `body2`, [Spacing.L] in from the start and [Spacing.M] from the top and bottom, in a
- * row at least [MIN_TOUCH_TARGET] tall, so a one-line snackbar is 48dp with or without an action. An
+ * The message is `body2`, centred, [Spacing.L] in from the sides and [Spacing.M] from the top and
+ * bottom, in a row at least [MIN_TOUCH_TARGET] tall, so a one-line snackbar is 48dp with or without an action. An
  * action (the update's Restart) is a [Button.Ghost] at the end, its own 48dp target, under a
  * [SparkColorScope] that hands it the inverse colours (a ghost button's label takes the content colour
  * the scope's nested theme provides, and a Spark button takes no colours of its own); a tap performs it.
@@ -165,7 +188,6 @@ fun AppSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
     val content = SparkTheme.colors.onSurfaceInverse
     Surface(
         modifier = modifier
-            .fillMaxWidth()
             .semantics {
                 liveRegion = LiveRegionMode.Polite
                 dismiss {
@@ -174,7 +196,7 @@ fun AppSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
                 }
             },
         shape = SparkTheme.shapes.large,
-        color = container.copy(alpha = SNACKBAR_ALPHA),
+        color = container,
         contentColor = content,
     ) {
         Row(
@@ -187,8 +209,10 @@ fun AppSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
                 text = data.visuals.message,
                 style = SparkTheme.typography.body2,
                 color = content,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
-                    .weight(1f)
+                    // Gives way to an action, without filling the row where the message is short.
+                    .weight(1f, fill = false)
                     .padding(vertical = Spacing.M),
             )
             val action = data.visuals.actionLabel

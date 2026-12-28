@@ -103,7 +103,7 @@ the email address and the purchase; the widget's collects nothing.
   `AppButtonStyle` is the primary (ink), secondary (brass), tertiary (outlined) and ghost set, 48 tall, with
   `fullScreen` the primary at 56 for the action pinned below a page; `PressedStyle` gives a control that
   draws its own shape the same pressed feedback; and
-  `Toast` and `.toast(_:)` the snackbar (the page's inverse at `Opacity.snackbar`, sliding down under the navigation bar), `MonthStepper` the month between its two
+  `Toast` and `.toast(_:)` the snackbar (the page's inverse, sliding up above the tab bar, or above the action a screen marks `toastFloor()`), `MonthStepper` the month between its two
   arrows (hidden under Reports' all time), `ReadFailed` a tab's line for a failed read, `EmptyState` the inline empty state (History's day slot,
   an empty Reports scope), `fitsSheetToContent()` a sheet opening at its content's height (the
   switcher's; the editor opens at full height, so the keyboard never resizes it). `Habits/HabitExample` is the cycling habit example the naming

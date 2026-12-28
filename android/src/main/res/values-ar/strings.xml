@@ -232,7 +232,6 @@
     <string name="export_title">تصدير البيانات</string>
     <string name="export_scope">تصدير %1$s</string>
     <string name="export_chooser_title">تصدير الجلسات</string>
-    <string name="export_success">ملف CSV جاهز للمشاركة</string>
     <string name="export_nothing">لا أيام مكتملة للتصدير بعد</string>
     <string name="export_failed">تعذّر التصدير: %1$s</string>
 
