@@ -121,6 +121,13 @@ class VerifyDocMapTest {
     }
 
     @Test
+    fun `a gone member whose word lives on in another file fails, and an extension elsewhere does not`() {
+        val other = SourceFile("b/B.kt", "// Clock.tock and Clock.wind\nfun tock() = 1\nfun Clock.wind() = 1\n")
+        assertFailsNaming("Clock.tock") { compare(commented = listOf(clock, other)) }
+        compare(commented = listOf(clock, other.copy(text = other.text.replace("Clock.tock and ", ""))))
+    }
+
+    @Test
     fun `a platform type's member in a comment is left alone`() {
         compare(commented = listOf(clock.copy(text = "// Intent.ACTION_SEND\n${clock.text}")))
     }

@@ -1,6 +1,5 @@
-# Every plugin and library version the Gradle build and build-logic/ use. Two stay outside it: the foojay resolver's in
-# settings.gradle.kts, whose plugins block is read before any catalog, and Gradle's own in
-# gradle/wrapper/. Why a library is declared at all is said beside its use, in the module's build script.
+# Every plugin and library version the Gradle build and build-logic/ use. Only Gradle's own stays outside
+# it, in gradle/wrapper/. Why a library is declared at all is said beside its use, in the module's build script.
 
 [versions]
 agp = "9.4.1"
@@ -16,7 +15,7 @@ ktlint-engine = "1.5.0"
 activity = "1.13.0"
 app-update = "2.1.0"
 billing = "9.2.1"
-# Still the newest stable. It would pin fragment 1.2.5, which `fragment` below raises.
+# It would pin fragment 1.2.5, which `fragment` below raises.
 biometric = "1.1.0"
 camera = "1.5.0"
 compose-bom = "2026.09.00"
@@ -40,7 +39,6 @@ floor-annotation-experimental = "1.5.1"
 floor-appcompat = "1.8.0"
 floor-exifinterface = "1.4.2"
 floor-profileinstaller = "1.4.1"
-floor-serialization-core = "1.11.0"
 floor-startup = "1.2.0"
 floor-window = "1.5.1"
 
@@ -96,7 +94,6 @@ floor-appcompat-resources = { module = "androidx.appcompat:appcompat-resources",
 floor-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 floor-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "floor-exifinterface" }
 floor-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "floor-profileinstaller" }
-floor-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "floor-serialization-core" }
 floor-startup-runtime = { module = "androidx.startup:startup-runtime", version.ref = "floor-startup" }
 floor-window = { module = "androidx.window:window", version.ref = "floor-window" }
 

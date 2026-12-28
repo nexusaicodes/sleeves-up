@@ -27,6 +27,7 @@ class VerificationPlugin : Plugin<Project> {
             project.registerMergedManifest(),
             project.registerPackagedFonts(),
             project.registerComposableLength(),
+            project.registerVersions(),
         )
         project.tasks.withType<VerificationTask>().configureEach {
             stamp.convention(project.layout.buildDirectory.file("reports/verification/$name.txt"))
@@ -69,7 +70,11 @@ private fun Project.registerDocMap(): TaskProvider<out Task> = tasks.register<Ve
     map.set(root.file("CLAUDE.md"))
     pages.from(fileTree(root.dir("docs")) { include("*.md") })
     externalNames.set(root.file("docs/external-names.txt"))
-    mainSources.from(layout.projectDirectory.dir("src/main/java"), root.dir("shared/src/commonMain/kotlin"))
+    mainSources.from(
+        layout.projectDirectory.dir("src/main/java"),
+        root.dir("shared/src/commonMain/kotlin"),
+        root.dir("shared/src/iosMain/kotlin"),
+    )
     buildSources.from(layout.projectDirectory.file("build.gradle.kts"), root.dir("build-logic/src"))
     otherSources.from(
         layout.projectDirectory.dir("src/test/java"),
@@ -115,6 +120,13 @@ private fun Project.registerComposableLength(): TaskProvider<out Task> =
         description = "Fails if a top-level @Composable function runs past the limit, or an exception covers none."
         sources.set(layout.projectDirectory.dir("src/main/java"))
     }
+
+private fun Project.registerVersions(): TaskProvider<out Task> = tasks.register<VerifyVersions>("verifyVersions") {
+    description = "Fails unless both apps' build numbers are YYYYMMDDNN and their labels X.Y or X.Y.Z."
+    val root = isolated.rootProject.projectDirectory
+    android.set(root.file("gradle.properties"))
+    ios.set(root.file("ios/project.yml"))
+}
 
 /** An app needs the sync server's URL to be packaged, and a release bundle the upload key as well. */
 private fun Project.registerPackagingGuards() {

@@ -1,12 +1,8 @@
 # Overrides layered on top of detekt's shipped defaults (buildUponDefaultConfig = true in the root
 # build script). Only rules that differ from the default are listed here; everything omitted keeps
-# detekt's own setting. Formatting is ktlint's job — no rule here duplicates a ktlint check.
-
-build:
-  # Any finding fails the build. There is deliberately no baseline file: a baseline converts a
-  # finding into permanent, invisible debt. A new finding gets a real fix, or a site-level
-  # @Suppress carrying the reason.
-  maxIssues: 0
+# detekt's own setting, any finding failing the build among them. There is deliberately no baseline file:
+# a baseline converts a finding into permanent, invisible debt. A new finding gets a real fix, or a
+# site-level @Suppress carrying the reason. Formatting is ktlint's job — no rule here duplicates a ktlint check.
 
 complexity:
   LongMethod:
@@ -33,14 +29,11 @@ complexity:
     ignoreAnnotated: ['Composable']
 
 exceptions:
-  TooGenericExceptionCaught:
-    # Catching broad exceptions is load-bearing in a few seams — a refused foreground start must
-    # never take the running session down, and a watchdog revive runs on a scope with no handler.
-    # Those sites go through `guarded` (platform/Diagnostics.kt), which records the failure; a new
-    # catch written by hand needs a site-level @Suppress naming the reason.
-    active: true
+  # TooGenericExceptionCaught is on by default. Catching broad exceptions is load-bearing in a few
+  # seams — a refused foreground start must never take the running session down, and a watchdog revive
+  # runs on a scope with no handler. Those sites go through `guarded` (platform/Diagnostics.kt), which
+  # records the failure; a new catch written by hand needs a site-level @Suppress naming the reason.
   SwallowedException:
-    active: true
     ignoredExceptionTypes:
       - 'ActivityNotFoundException'
       - 'InterruptedException'
@@ -52,8 +45,6 @@ naming:
   FunctionNaming:
     # Composables are PascalCase by convention (see CLAUDE.md).
     ignoreAnnotated: ['Composable']
-  TopLevelPropertyNaming:
-    constantPattern: '[A-Z][_A-Z0-9]*'
 
 style:
   MagicNumber:
@@ -61,13 +52,11 @@ style:
     ignoreAnnotated: ['Composable', 'Preview']
     ignoreNumbers: ['-1', '0', '1', '2', '100']
     ignorePropertyDeclaration: true
-    ignoreCompanionObjectPropertyDeclaration: true
     ignoreEnums: true
   MaxLineLength:
     # ktlint owns line length (max_line_length in .editorconfig); reporting it twice is noise.
     active: false
   UnusedPrivateMember:
-    active: true
     # @Preview functions are invoked by the IDE/tooling, never by app code.
     ignoreAnnotated: ['Preview', 'PreviewLightDark', 'PreviewScreenSizes']
   ForbiddenComment:

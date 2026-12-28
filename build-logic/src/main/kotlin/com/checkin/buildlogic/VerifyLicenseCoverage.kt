@@ -14,9 +14,9 @@ import org.gradle.work.DisableCachingByDefault
 /**
  * The open-source licence list in `ui/about/OpenSourceLibraries.kt` is hand-written: it groups ~240
  * resolved artifacts into the upstream projects a reader can act on, and carries the corrections a
- * generator reading POMs alone gets wrong where a POM is silent — today that is CameraX's embedded
- * libyuv BSD, the one non-Apache row among the Maven groups — the two bundled typefaces carry the
- * OFL, and are matched against `res/font` rather than against a coordinate. What it cannot do is
+ * generator reading POMs alone gets wrong where a POM is silent, as with the BSD licence of the libyuv
+ * that CameraX embeds. The bundled typefaces have no POM at all, and are matched against `res/font`
+ * rather than against a coordinate. What it cannot do is
  * notice a new dependency, so this task supplies the half that can be automated: every group id on
  * the release runtime classpath must be covered by some entry's `coordinates`, or the build fails
  * naming it.
@@ -110,7 +110,7 @@ internal fun compareLicenseCoverage(
     check(inert.isEmpty()) {
         "These entries in $listName cover nothing the app ships:\n" + bullets(inert) +
             "\n\nA dependency or typeface was removed and its attribution left behind. Delete " +
-            "the entry — the Licenses screen must not credit what the APK does not carry."
+            "the entry — the Licences screen must not credit what the APK does not carry."
     }
 
     return "Licence coverage: ${groups.size} group ids and ${fonts.size} fonts, " +
