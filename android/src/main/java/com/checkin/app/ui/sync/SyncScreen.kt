@@ -69,6 +69,7 @@ import com.adevinta.spark.components.icons.Icon
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
+import com.checkin.app.sync.CodeWait
 import com.checkin.app.sync.ServerMessage
 import com.checkin.app.sync.SignInCode
 import com.checkin.app.ui.about.ExternalLinks
@@ -165,14 +166,15 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
 @Composable
 internal fun EmailPage(state: SyncViewModel.UiState, onSubmit: (String) -> Unit, modifier: Modifier = Modifier) {
     var email by rememberSaveable { mutableStateOf("") }
-    val ready = !state.busy && '@' in email && state.codeWait == 0
+    val wait = state.codeWaitFor(email)
+    val ready = !state.busy && '@' in email && wait == 0
     FullScreenStep(
         icon = SparkIcon.Vector(Icons.Outlined.Email),
         title = stringResource(R.string.sync_email_title),
         body = stringResource(R.string.sync_email_body),
         action = when {
             state.working == Action.SEND_CODE -> stringResource(R.string.sync_sending_code)
-            state.codeWait > 0 -> pluralStringResource(R.plurals.sync_resend_wait, state.codeWait, state.codeWait)
+            wait > 0 -> codeWaitText(wait)
             else -> stringResource(R.string.sync_send_code)
         },
         actionEnabled = ready,
@@ -194,8 +196,8 @@ internal fun EmailPage(state: SyncViewModel.UiState, onSubmit: (String) -> Unit,
 
 /**
  * The code step, a full-screen page as the email's: the code signs in by itself once its sixth digit
- * is in, pasted or typed, and **Sign in** at the foot does the same. **Send a new code** waits out
- * [SyncViewModel.RESEND_WAIT_SECONDS], counting; **Use another email** goes back a step.
+ * is in, pasted or typed, and **Sign in** at the foot does the same. **Send a new code** counts down
+ * its [CodeWait]; **Use another email** goes back a step.
  */
 @Composable
 internal fun CodePage(
@@ -207,6 +209,7 @@ internal fun CodePage(
 ) {
     var code by rememberSaveable { mutableStateOf("") }
     val complete = code.length == SignInCode.LENGTH
+    val wait = state.codeWaitFor(state.progress.email.orEmpty())
     FullScreenStep(
         icon = SparkIcon.Vector(Icons.Outlined.MarkEmailRead),
         title = stringResource(R.string.sync_code_title),
@@ -239,10 +242,10 @@ internal fun CodePage(
             onClick = onResend,
             text = when {
                 state.working == Action.RESEND_CODE -> stringResource(R.string.sync_sending_code)
-                state.codeWait > 0 -> pluralStringResource(R.plurals.sync_resend_wait, state.codeWait, state.codeWait)
+                wait > 0 -> codeWaitText(wait)
                 else -> stringResource(R.string.sync_resend)
             },
-            enabled = !state.busy && state.codeWait == 0,
+            enabled = !state.busy && wait == 0,
         )
         Button.Ghost(
             onClick = {
@@ -356,6 +359,12 @@ private fun LineField(
         },
     )
 }
+
+/** The wait before a code may be asked for, in minutes while it is over one. */
+@Composable
+private fun codeWaitText(seconds: Int): String = CodeWait.minutes(seconds)
+    ?.let { pluralStringResource(R.plurals.sync_resend_wait_minutes, it, it) }
+    ?: pluralStringResource(R.plurals.sync_resend_wait, seconds, seconds)
 
 /** The problem under a field, or a line's space held while there is none, so what is under it does not move. */
 @Composable

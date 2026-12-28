@@ -5419,6 +5419,29 @@
         }
       }
     },
+    "Too many requests. Wait a little, then try again." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طلبات كثيرة. انتظر قليلًا ثم حاول مجددًا."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiadas solicitudes. Espera un poco e inténtalo de nuevo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बहुत ज़्यादा अनुरोध हुए। थोड़ा रुकें, फिर कोशिश करें।"
+          }
+        }
+      }
+    },
     "Total hours" : {
       "localizations" : {
         "ar" : {
@@ -7815,29 +7838,6 @@
         }
       }
     },
-    "Too many codes asked for. Wait a minute, then try again." : {
-      "comment" : "Sync screen (Android sync_*).",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "طُلبت رموز كثيرة. انتظر دقيقة ثم حاول مجددًا."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se pidieron demasiados códigos. Espera un minuto e inténtalo de nuevo."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "बहुत ज़्यादा कोड माँगे गए। एक मिनट रुकें, फिर कोशिश करें।"
-          }
-        }
-      }
-    },
     "You were signed out. Sign in again to keep syncing." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
@@ -7880,6 +7880,113 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "इस डिवाइस पर कुछ गड़बड़ हुई। फिर कोशिश करें।"
+          }
+        }
+      }
+    },
+    "Send a new code in %lld minutes" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Send a new code in %lld minute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Send a new code in %lld minutes"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Enviar un código nuevo en %lld minuto"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Enviar un código nuevo en %lld de minutos"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Enviar un código nuevo en %lld minutos"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld मिनट में नया कोड भेजें"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld मिनट में नया कोड भेजें"
+                }
+              }
+            }
+          }
+        },
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد %lld دقيقة"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد دقيقة واحدة"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد دقيقتين"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد %lld دقائق"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد %lld دقيقة"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "أرسل رمزًا جديدًا بعد %lld دقيقة"
+                }
+              }
+            }
           }
         }
       }

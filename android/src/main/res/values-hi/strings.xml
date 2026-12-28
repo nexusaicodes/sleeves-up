@@ -422,6 +422,10 @@
         <item quantity="one">%d सेकंड में नया कोड भेजें</item>
         <item quantity="other">%d सेकंड में नया कोड भेजें</item>
     </plurals>
+    <plurals name="sync_resend_wait_minutes">
+        <item quantity="one">%d मिनट में नया कोड भेजें</item>
+        <item quantity="other">%d मिनट में नया कोड भेजें</item>
+    </plurals>
     <string name="sync_intro_devices_title">हर डिवाइस पर एक ही रिकॉर्ड</string>
     <string name="sync_intro_devices_body">अपने ईमेल से खाता बनाएँ, और आपकी आदतें और सेशन हर उस डिवाइस पर मिलेंगे जिस पर आप साइन इन करेंगे।</string>
     <string name="sync_intro_private_title">निजी रहता है</string>
@@ -444,7 +448,7 @@
     <string name="sync_update">ऐप अपडेट करें</string>
     <string name="sync_problem_timeout">सिंक ने जवाब देने में बहुत देर लगाई। फिर कोशिश करें।</string>
     <string name="sync_problem_server">सिंक अभी काम नहीं कर रहा। कुछ मिनट बाद फिर कोशिश करें।</string>
-    <string name="sync_problem_rate_limited">बहुत ज़्यादा कोड माँगे गए। एक मिनट रुकें, फिर कोशिश करें।</string>
+    <string name="sync_problem_rate_limited">बहुत ज़्यादा अनुरोध हुए। थोड़ा रुकें, फिर कोशिश करें।</string>
     <string name="sync_problem_signed_out">आप साइन आउट हो गए हैं। सिंक जारी रखने के लिए फिर साइन इन करें।</string>
     <string name="sync_problem_device">इस डिवाइस पर कुछ गड़बड़ हुई। फिर कोशिश करें।</string>
     <string name="sync_setup_title">सिंक सेट हो रहा है</string>

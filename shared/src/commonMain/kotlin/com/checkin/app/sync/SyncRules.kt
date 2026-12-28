@@ -176,11 +176,11 @@ object LeaseRules {
         /** Granted, or not answered: check in. */
         data object CheckIn : CheckInDecision
 
-        /** Another device holds a live lease: refuse, naming it. */
-        data class Refuse(val held: SyncProblem.LeaseHeld) : CheckInDecision
+        /** Another device holds a live lease: refuse. */
+        data object Refuse : CheckInDecision
 
         /** The held session is closed here: its release was lost; take the lease over with If-Match. */
-        data class TakeOver(val held: SyncProblem.LeaseHeld) : CheckInDecision
+        data class TakeOver(val heldSessionId: String) : CheckInDecision
 
         /** No lease is live any more: ask again plainly. */
         data object AskAgain : CheckInDecision
@@ -196,14 +196,14 @@ object LeaseRules {
         heldSessionClosedHere: (String) -> Boolean,
         afterTakeover: Boolean,
     ): CheckInDecision {
-        val held = problem.held
+        val held = problem.heldSessionId
         return when (problem.code) {
             Code.LEASE_HELD -> when {
                 held == null -> CheckInDecision.AskAgain
-                heldSessionClosedHere(held.sessionId) && !afterTakeover -> CheckInDecision.TakeOver(held)
-                else -> CheckInDecision.Refuse(held)
+                heldSessionClosedHere(held) && !afterTakeover -> CheckInDecision.TakeOver(held)
+                else -> CheckInDecision.Refuse
             }
-            Code.LEASE_CHANGED -> if (held == null) CheckInDecision.AskAgain else CheckInDecision.Refuse(held)
+            Code.LEASE_CHANGED -> if (held == null) CheckInDecision.AskAgain else CheckInDecision.Refuse
             else -> CheckInDecision.CheckIn
         }
     }

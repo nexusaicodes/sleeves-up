@@ -431,6 +431,11 @@
         <item quantity="many">Enviar un código nuevo en %d de segundos</item>
         <item quantity="other">Enviar un código nuevo en %d segundos</item>
     </plurals>
+    <plurals name="sync_resend_wait_minutes">
+        <item quantity="one">Enviar un código nuevo en %d minuto</item>
+        <item quantity="many">Enviar un código nuevo en %d de minutos</item>
+        <item quantity="other">Enviar un código nuevo en %d minutos</item>
+    </plurals>
     <string name="sync_intro_devices_title">Un solo registro en todos tus dispositivos</string>
     <string name="sync_intro_devices_body">Crea una cuenta con tu correo, y tus hábitos y sesiones te seguirán a cada dispositivo en el que inicies sesión.</string>
     <string name="sync_intro_private_title">Siempre privado</string>
@@ -453,7 +458,7 @@
     <string name="sync_update">Actualizar la app</string>
     <string name="sync_problem_timeout">La sincronización tardó demasiado en responder. Inténtalo de nuevo.</string>
     <string name="sync_problem_server">La sincronización no funciona en este momento. Inténtalo de nuevo en unos minutos.</string>
-    <string name="sync_problem_rate_limited">Se pidieron demasiados códigos. Espera un minuto e inténtalo de nuevo.</string>
+    <string name="sync_problem_rate_limited">Demasiadas solicitudes. Espera un poco e inténtalo de nuevo.</string>
     <string name="sync_problem_signed_out">Se cerró tu sesión. Iníciala de nuevo para seguir sincronizando.</string>
     <string name="sync_problem_device">Algo falló en este dispositivo. Inténtalo de nuevo.</string>
     <string name="sync_setup_title">Configurando la sincronización</string>

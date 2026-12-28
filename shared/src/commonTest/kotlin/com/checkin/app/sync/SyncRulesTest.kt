@@ -167,8 +167,7 @@ class SyncRulesTest {
 
     @Test
     fun `a lease refusal decides by what this record shows`() {
-        val held = SyncProblem.LeaseHeld("s1", "d2", null)
-        val heldProblem = SyncProblem(SyncProblem.Code.LEASE_HELD, 409, held)
+        val heldProblem = SyncProblem(SyncProblem.Code.LEASE_HELD, 409, heldSessionId = "s1")
         assertIs<LeaseRules.CheckInDecision.Refuse>(LeaseRules.onRefusal(heldProblem, { false }, afterTakeover = false))
         assertIs<LeaseRules.CheckInDecision.TakeOver>(
             LeaseRules.onRefusal(heldProblem, {

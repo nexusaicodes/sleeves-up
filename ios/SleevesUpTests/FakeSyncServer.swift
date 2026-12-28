@@ -311,11 +311,15 @@ final class FakeSyncServer {
 
     private static func data(_ doc: [String: Any]) -> Data { try! JSONSerialization.data(withJSONObject: doc) }
 
-    /// A refusal, with a message in its own language when a test plants one.
-    static func problem(_ status: Int, _ code: String, message: ServerMessage? = nil) -> SyncReply {
+    /// A refusal, with a message in its own language or a `Retry-After` when a test plants one.
+    static func problem(
+        _ status: Int, _ code: String, message: ServerMessage? = nil, retryAfter: Int? = nil
+    ) -> SyncReply {
         var body = ["code": code]
         body["detail"] = message?.text
-        let headers = message.map { ["content-language": $0.language] } ?? [:]
+        var headers: [String: String] = [:]
+        headers["content-language"] = message?.language
+        headers["retry-after"] = retryAfter.map(String.init)
         return SyncReply.Answered(status: Int32(status), headers: headers, body: BytesKt.bytesOf(data: data(body)))
     }
 }

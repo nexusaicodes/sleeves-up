@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.checkin.app.CheckInApplication
 import com.checkin.app.platform.guarded
 import com.checkin.app.sync.ApiResult
+import com.checkin.app.sync.CodeWait
 import com.checkin.app.sync.DeviceRep
 import com.checkin.app.sync.DeviceStore
 import com.checkin.app.sync.JoinPreview
@@ -64,6 +65,7 @@ class SyncViewModel(
     private val purchases: SyncPurchases,
     private val settler: PurchaseSettler,
     private val habitOwedName: suspend () -> Boolean,
+    private val nowMs: () -> Long,
 ) : ViewModel() {
 
     enum class Problem {
@@ -116,7 +118,10 @@ class SyncViewModel(
         /** First run is joining an account; null until known. */
         val joining: Boolean? = null,
         val downloadFailures: Int = 0,
+        /** Seconds until a code may be asked for again; [codeWaitFor] says for which email. */
         val codeWait: Int = 0,
+        /** The email whose refusal [codeWait] waits out; null after a sent code. */
+        val refusedEmail: String? = null,
         val status: Status? = null,
         val devices: List<DeviceRow>? = null,
         /** The id of the device being removed, whose row alone says so. */
@@ -129,6 +134,9 @@ class SyncViewModel(
         val hasToken: Boolean = false,
     ) {
         val busy: Boolean get() = working != null
+
+        /** The seconds a code for [email] must still wait, 0 when it may be asked for. */
+        fun codeWaitFor(email: String): Int = if (CodeWait.holds(email, refusedEmail)) codeWait else 0
 
         /** On a first-run join: the account's record is on its way, and there is no way back. */
         val downloading: Boolean get() = joining == true && progress.step in DOWNLOAD_STEPS
@@ -272,23 +280,28 @@ class SyncViewModel(
     // The steps ----------------------------------------------------------------------------------
 
     fun submitEmail(email: String) = launchStep(Action.SEND_CODE) {
-        if (_uiState.value.codeWait > 0) return@launchStep
-        when (val result = account.requestCode(email.trim())) {
-            is ApiResult.Ok -> {
-                startCodeWait()
-                advance()
-            }
-            else -> fail(result)
-        }
+        if (requestCode(email.trim())) advance()
     }
 
     fun resendCode() = launchStep(Action.RESEND_CODE) {
         val email = store.pendingSignInEmail ?: return@launchStep
-        if (_uiState.value.codeWait > 0) return@launchStep
-        when (val result = account.requestCode(email)) {
-            is ApiResult.Ok -> startCodeWait()
-            else -> fail(result)
+        requestCode(email)
+    }
+
+    /** Asks for a code unless [email] must wait, and holds the next one. Whether a code was sent. */
+    private suspend fun requestCode(email: String): Boolean {
+        if (_uiState.value.codeWaitFor(email) > 0) return false
+        val result = account.requestCode(email)
+        if (result is ApiResult.Ok) {
+            startCodeWait(CodeWait.DEFAULT_SECONDS, refusedEmail = null)
+            return true
         }
+        val refusal = (result as? ApiResult.Refused)?.problem
+        if (refusal?.code == SyncProblem.Code.RATE_LIMITED) {
+            startCodeWait(CodeWait.afterRefusal(refusal.retryAfterSeconds), refusedEmail = email)
+        }
+        fail(result)
+        return false
     }
 
     fun changeEmail() = launchStep(null) {
@@ -454,7 +467,7 @@ class SyncViewModel(
                 SyncProblem.Code.PURCHASE_INVALID -> Problem.PURCHASE_FAILED
                 SyncProblem.Code.PURCHASE_CLAIMED -> Problem.PURCHASE_CLAIMED
                 SyncProblem.Code.UPDATE_NEEDED -> Problem.UPDATE_NEEDED
-                SyncProblem.Code.RATE_LIMITED -> Problem.RATE_LIMITED.also { startCodeWait() }
+                SyncProblem.Code.RATE_LIMITED -> Problem.RATE_LIMITED
                 SyncProblem.Code.SIGNED_OUT -> {
                     runner.forgetAccount(signedOut = true)
                     say(Problem.SIGNED_OUT)
@@ -467,14 +480,17 @@ class SyncViewModel(
         say(problem)
     }
 
-    private fun startCodeWait() {
+    private fun startCodeWait(seconds: Int, refusedEmail: String?) {
         countdown?.cancel()
+        val until = nowMs() + seconds * MILLIS_PER_SECOND
         countdown = viewModelScope.launch {
-            for (left in RESEND_WAIT_SECONDS downTo 1) {
-                _uiState.update { it.copy(codeWait = left) }
+            var left = seconds
+            while (left > 0) {
+                _uiState.update { it.copy(codeWait = left, refusedEmail = refusedEmail) }
                 delay(MILLIS_PER_SECOND)
+                left = CodeWait.next(left, until, nowMs())
             }
-            _uiState.update { it.copy(codeWait = 0) }
+            _uiState.update { it.copy(codeWait = 0, refusedEmail = null) }
         }
     }
 
@@ -517,9 +533,6 @@ class SyncViewModel(
     companion object {
         private val DOWNLOAD_STEPS = setOf(SetupStep.WORKING, SetupStep.MERGE_PREVIEW, SetupStep.DONE)
 
-        /** How long a new code waits after one was sent, or after too many were asked for. */
-        const val RESEND_WAIT_SECONDS = 60
-
         fun problemOf(why: NoAnswer): Problem = when (why) {
             NoAnswer.OFFLINE -> Problem.OFFLINE
             NoAnswer.TIMEOUT -> Problem.TIMEOUT
@@ -556,6 +569,7 @@ class SyncViewModel(
                     container.syncPurchases,
                     container.purchaseSettler,
                     habitOwedName = { container.habitRepository.activeHabits().any { it.name == null } },
+                    nowMs = container.timeSource::nowMillis,
                 )
             }
         }

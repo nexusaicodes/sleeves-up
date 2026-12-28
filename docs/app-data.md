@@ -410,7 +410,7 @@ What the lease is for, when it expires and why no answer is not a refusal: [`syn
 
 | Action | Device | Online | Offline |
 |---|---|---|---|
-| Check in | Any | Asks for the lease. Granted: checks in. Refused (`lease_held`): the check-in is refused, naming the habit and the device it runs on, unless this device's record shows the held session closed, a release that was lost: it then takes the lease over and checks in. A takeover answered `lease_changed` decides again: refused, naming the device, if another now holds the lease; asked for again plainly if none does | Checks in. The first round that reaches the server asks for the lease. Refused then, the session stays open, and the handover settles it once the other device's session arrives |
+| Check in | Any | Asks for the lease. Granted: checks in. Refused (`lease_held`): the check-in is refused, saying a session is open on another device, unless this device's record shows the held session closed, a release that was lost: it then takes the lease over and checks in. A takeover answered `lease_changed` decides again: refused the same way if another now holds the lease; asked for again plainly if none does | Checks in. The first round that reaches the server asks for the lease. Refused then, the session stays open, and the handover settles it once the other device's session arrives |
 | Check out | The one that checked in | Checks out, pushes the close, releases the lease | Checks out; the next round pushes the close and releases |
 | Check out | Any other, including a new install holding a restored session | Builds its close as an entry and pushes it before writing anything. With no answer, it sends the same entry once more: if the first landed, the server returns its stored `seq`. Confirmed: commits the close here in one transaction with no outbox entry, moving the anchor, then releases. A round may pull that entry back and close the row first; the close is still this check-out's. Still no answer: refused, as offline; should the push have landed after all, the next pull brings the close back and commits it here | **Decided: refused**, saying to connect to check out here, or to check out on the device that checked in |
 
@@ -451,7 +451,7 @@ What the lease is for, when it expires and why no answer is not a refusal: [`syn
 
   | Step | Refusal | What the device does |
   |---|---|---|
-  | Email (asking for a code) | `rate_limited` | Says how long to wait before asking again, from `Retry-After` |
+  | Email (asking for a code) | `rate_limited` | Says how long to wait before asking again, from `Retry-After` (a minute when it gives none), and holds that email until then; another email can be asked for (`CodeWait`) |
   | Code | `bad_code` | Asks for the code again |
   | Code | `code_expired` | Offers to send a new code to the same address; `pending_sign_in_email` is kept |
   | Purchase | `purchase_invalid` | Says the purchase was not confirmed, and stays on the purchase step |

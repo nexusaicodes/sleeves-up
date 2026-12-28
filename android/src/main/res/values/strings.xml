@@ -614,6 +614,10 @@
         <item quantity="one">Send a new code in %d second</item>
         <item quantity="other">Send a new code in %d seconds</item>
     </plurals>
+    <plurals name="sync_resend_wait_minutes">
+        <item quantity="one">Send a new code in %d minute</item>
+        <item quantity="other">Send a new code in %d minutes</item>
+    </plurals>
     <string name="sync_intro_devices_title">One record on every device</string>
     <string name="sync_intro_devices_body">Create an account with your email, and your habits and sessions follow you to every device you sign in on.</string>
     <string name="sync_intro_private_title">Kept private</string>
@@ -636,7 +640,7 @@
     <string name="sync_update">Update the app</string>
     <string name="sync_problem_timeout">Sync took too long to answer. Try again.</string>
     <string name="sync_problem_server">Sync isn\'t working right now. Try again in a few minutes.</string>
-    <string name="sync_problem_rate_limited">Too many codes asked for. Wait a minute, then try again.</string>
+    <string name="sync_problem_rate_limited">Too many requests. Wait a little, then try again.</string>
     <string name="sync_problem_signed_out">You were signed out. Sign in again to keep syncing.</string>
     <string name="sync_problem_device">Something went wrong on this device. Try again.</string>
     <string name="sync_setup_title">Setting up sync</string>

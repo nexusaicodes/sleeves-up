@@ -457,6 +457,14 @@
         <item quantity="many">أرسل رمزًا جديدًا بعد %d ثانية</item>
         <item quantity="other">أرسل رمزًا جديدًا بعد %d ثانية</item>
     </plurals>
+    <plurals name="sync_resend_wait_minutes">
+        <item quantity="zero">أرسل رمزًا جديدًا بعد %d دقيقة</item>
+        <item quantity="one">أرسل رمزًا جديدًا بعد دقيقة واحدة</item>
+        <item quantity="two">أرسل رمزًا جديدًا بعد دقيقتين</item>
+        <item quantity="few">أرسل رمزًا جديدًا بعد %d دقائق</item>
+        <item quantity="many">أرسل رمزًا جديدًا بعد %d دقيقة</item>
+        <item quantity="other">أرسل رمزًا جديدًا بعد %d دقيقة</item>
+    </plurals>
     <string name="sync_intro_devices_title">سجلّ واحد على كل أجهزتك</string>
     <string name="sync_intro_devices_body">أنشئ حسابًا ببريدك الإلكتروني، فتنتقل عاداتك وجلساتك معك إلى كل جهاز تسجّل الدخول فيه.</string>
     <string name="sync_intro_private_title">خاصّ بك</string>
@@ -479,7 +487,7 @@
     <string name="sync_update">حدّث التطبيق</string>
     <string name="sync_problem_timeout">تأخّرت المزامنة في الرد. حاول مجددًا.</string>
     <string name="sync_problem_server">المزامنة لا تعمل الآن. حاول مجددًا بعد بضع دقائق.</string>
-    <string name="sync_problem_rate_limited">طُلبت رموز كثيرة. انتظر دقيقة ثم حاول مجددًا.</string>
+    <string name="sync_problem_rate_limited">طلبات كثيرة. انتظر قليلًا ثم حاول مجددًا.</string>
     <string name="sync_problem_signed_out">سُجّل خروجك. سجّل الدخول مجددًا لمواصلة المزامنة.</string>
     <string name="sync_problem_device">حدث خطأ ما على هذا الجهاز. حاول مجددًا.</string>
     <string name="sync_setup_title">جارٍ إعداد المزامنة</string>

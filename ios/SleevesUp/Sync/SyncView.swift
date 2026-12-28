@@ -101,7 +101,7 @@ struct SyncView: View {
                         if onCode {
                             Button(resendLabel) { Task { await model.resendCode() } }
                                 .buttonStyle(.ghost)
-                                .disabled(model.busy || model.codeWait > 0)
+                                .disabled(model.busy || codeWait > 0)
                                 .padding(.top, Spacing.s)
                             Button(String(app: "Use another email")) {
                                 code = ""
@@ -130,7 +130,7 @@ struct SyncView: View {
                     Button { Task { await model.submitEmail(email) } } label: {
                         Text(sendLabel).frame(maxWidth: .infinity)
                     }
-                    .disabled(!email.contains("@") || model.busy || model.codeWait > 0)
+                    .disabled(!email.contains("@") || model.busy || codeWait > 0)
                 }
             }
             .buttonStyle(.fullScreen)
@@ -149,15 +149,26 @@ struct SyncView: View {
 
     private var codeLength: Int { Int(SignInCode.shared.LENGTH) }
 
+    /// The seconds the email on this page must still wait for a code.
+    private var codeWait: Int { model.codeWait(for: onCode ? model.email ?? "" : email) }
+
+    /// The wait in minutes while it is over one.
+    private var waitLabel: String {
+        if let minutes = CodeWait.shared.minutes(seconds: Int32(codeWait)) {
+            return String(app: "Send a new code in \(minutes.intValue) minutes")
+        }
+        return String(app: "Send a new code in \(codeWait) seconds")
+    }
+
     private var sendLabel: String {
         if model.working == .sendCode { return String(app: "Sending code…") }
-        if model.codeWait > 0 { return String(app: "Send a new code in \(model.codeWait) seconds") }
+        if codeWait > 0 { return waitLabel }
         return String(app: "Send code")
     }
 
     private var resendLabel: String {
         if model.working == .resendCode { return String(app: "Sending code…") }
-        if model.codeWait > 0 { return String(app: "Send a new code in \(model.codeWait) seconds") }
+        if codeWait > 0 { return waitLabel }
         return String(app: "Send a new code")
     }
 
@@ -425,7 +436,7 @@ struct SyncView: View {
         case .offline: String(app: "Can't reach sync. Check your connection and try again.")
         case .timeout: String(app: "Sync took too long to answer. Try again.")
         case .server: String(app: "Sync isn't working right now. Try again in a few minutes.")
-        case .rateLimited: String(app: "Too many codes asked for. Wait a minute, then try again.")
+        case .rateLimited: String(app: "Too many requests. Wait a little, then try again.")
         case .badCode: String(app: "That code isn't right.")
         case .codeExpired: String(app: "That code has expired. Send a new one.")
         case .notPaid: String(app: "No purchase found for this account.")

@@ -460,15 +460,19 @@ class FakeSyncServer(var nowMillis: Long = 0L, private val pageSize: Int = 2) {
         const val CODE = "123456"
         const val ACCOUNT_ID = "acct-1"
 
-        /** A refusal, with a [message] in its own language when a test plants one. */
-        fun problem(status: Int, code: String, message: ServerMessage? = null) = SyncReply.Answered(
-            status,
-            message?.let { mapOf("content-language" to it.language) }.orEmpty(),
-            buildJsonObject {
-                put("type", SyncRelations.PROBLEM_BASE + code)
-                put("code", code)
-                message?.let { put("detail", it.text) }
-            }.toString().encodeToByteArray(),
-        )
+        /** A refusal, with a [message] in its own language or a [retryAfter] when a test plants one. */
+        fun problem(status: Int, code: String, message: ServerMessage? = null, retryAfter: Int? = null) =
+            SyncReply.Answered(
+                status,
+                buildMap {
+                    message?.let { put("content-language", it.language) }
+                    retryAfter?.let { put("retry-after", it.toString()) }
+                },
+                buildJsonObject {
+                    put("type", SyncRelations.PROBLEM_BASE + code)
+                    put("code", code)
+                    message?.let { put("detail", it.text) }
+                }.toString().encodeToByteArray(),
+            )
     }
 }
