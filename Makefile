@@ -23,7 +23,7 @@ setup: ## Turn on the git hooks, and say what this machine still needs
 check: check-scripts lint-swift check-android $(call ios,check-ios) ## Everything, as CI runs it
 check-android: ## Kotlin lint, unit tests, Android lint and every guard that reads the sources
 	$(GRADLE) check -x :shared:iosSimulatorArm64Test $(ARGS)
-check-ios: test-ios ## The shared code and the app, on a simulator
+check-ios: lint-swift test-ios ## Swift lint, and the shared code's and the app's tests on a simulator
 check-scripts: lint-scripts test-scripts ## The scripts, git hooks and workflows
 
 .PHONY: test test-android test-shared test-ios test-scripts

@@ -7,7 +7,7 @@ excluded:
 disabled_rules:
   # A type's length is bounded below. A file may hold several small ones, as a Kotlin file may.
   - file_length
-  # Needs SourceKit, which the Linux build of SwiftLint that CI runs does not have.
+  # Needs SourceKit, which SwiftLint's Linux build does not have, so a Mac alone would report it.
   - statement_position
 
 line_length:

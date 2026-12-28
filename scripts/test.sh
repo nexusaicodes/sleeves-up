@@ -47,6 +47,20 @@ passes "a README reaches neither" reach "android=false ios=false" README.md rele
 passes "a path that only contains another is not it" reach "android=false ios=false" x/shared/A.kt
 passes "an unknown base reaches both" sh -c "'$repo/scripts/changed-apps.sh' '' | grep -c true | grep -qx 2"
 
+# --- ios/test.sh, beside stand-ins for what it runs: each logs its name, and fails if $broken names it
+mkdir -p "$work/app/ios" "$work/app/scripts" "$work/bin"
+cp "$repo/ios/test.sh" "$work/app/ios/"
+for tool in app/scripts/gradle.sh app/ios/generate.sh bin/xcodebuild; do
+    # shellcheck disable=SC2016 # for the stand-in to expand
+    printf '#!/bin/sh\necho "ran ${0##*/}"\n[ "$broken" != "${0##*/}" ]\n' > "$work/$tool"
+    chmod +x "$work/$tool"
+done
+ios_tests() { PATH="$work/bin:$PATH" broken="$1" "$work/app/ios/test.sh"; }
+passes "both of iOS's test runs passed" ios_tests ''
+refuses "the shared tests failed, and the app's still ran" "ran xcodebuild" ios_tests gradle.sh
+refuses "the app's tests failed" "ran xcodebuild" ios_tests xcodebuild
+refuses "no project was generated" "ran generate.sh" ios_tests generate.sh
+
 # --- the hooks
 git init -q --bare "$work/remote.git"
 git init -q -b main "$work/clone"
