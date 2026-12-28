@@ -12,6 +12,8 @@ If that is empty, ask which screen or feature. If it covers the whole app, take 
 
 **Report only.** Edit nothing until the user says which differences to fix.
 
+Called from `/review-change`, compare the surfaces that change touched and hand the table back to its report, asking nothing here.
+
 ## 1. What counts as a difference
 
 - **The design system is the standard.** `docs/design-system.md` decides a visual value, then Android, whose look is the reference. Android can be the one that is wrong.
