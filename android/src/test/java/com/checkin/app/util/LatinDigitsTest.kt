@@ -26,6 +26,11 @@ class LatinDigitsTest {
         assertEquals("1.5", String.format(latin, "%.1f", 1.5f))
     }
 
+    @Test
+    fun `the override keeps the locale's decimal mark`() {
+        assertEquals("1,5", String.format(Locale.forLanguageTag("es-ES").withLatinDigits(), "%.1f", 1.5f))
+    }
+
     /** A device may number Hindi in Devanagari digits by its own setting. */
     @Test
     fun `a hindi device set to devanagari digits still reads latin ones`() {

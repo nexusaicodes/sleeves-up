@@ -41,6 +41,13 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(AppLocale.current.region, Locale.current.region)
     }
 
+    /// As Android's `LatinDigitsTest` pins: a decimal comma in Spain, Latin digits in every language.
+    func testAnAverageTakesTheLocalesDecimalMark() {
+        XCTAssertEqual(ReportText.average(1.5, in: ShippedLanguages.locale("es_ES")), "1,5")
+        XCTAssertEqual(ReportText.average(1.5, in: ShippedLanguages.locale("hi_IN")), "1.5")
+        XCTAssertEqual(ReportText.average(1.5, in: ShippedLanguages.locale("ar_AE")), "1.5")
+    }
+
     func testArabicDurationsUseAndroidsUnitLetters() throws {
         let bundle = try arabicBundle()
         let h = 2, m = 5, s = 3

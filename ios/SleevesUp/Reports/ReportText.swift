@@ -13,9 +13,9 @@ enum ReportText {
     static func sessions(_ count: Int) -> String { String(app: "\(count) sessions") }
 
     /// One decimal place: a rhythm, and a second digit would imply a precision it lacks. Latin
-    /// digits whatever the locale.
-    static func average(_ value: Float) -> String {
-        String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), value)
+    /// digits, with the locale's own decimal mark.
+    static func average(_ value: Float, in locale: Locale = AppLocale.current) -> String {
+        String(format: "%.1f", locale: locale, value)
     }
 
     static func daysSplit(_ figures: ReportFigures) -> String {
