@@ -38,6 +38,10 @@
 		<string>font/plex_arabic_medium.ttf</string>
 		<string>font/plex_arabic_regular.ttf</string>
 		<string>font/plex_arabic_semibold.ttf</string>
+		<string>font/plex_devanagari_bold.ttf</string>
+		<string>font/plex_devanagari_medium.ttf</string>
+		<string>font/plex_devanagari_regular.ttf</string>
+		<string>font/plex_devanagari_semibold.ttf</string>
 	</array>
 	<!-- The mark on paper, both from release-assets' icons.py, following the system appearance. -->
 	<key>UILaunchScreen</key>

@@ -4,7 +4,7 @@ import XCTest
 
 /// The languages the app ships beside English, and each one's strings as iOS reads them.
 enum ShippedLanguages {
-    static let translated = ["ar"]
+    static let translated = ["ar", "es", "hi"]
 
     static func bundle(_ language: String) throws -> Bundle {
         try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)), language)
@@ -52,6 +52,28 @@ final class LocalizationTests: XCTestCase {
         let h = 2, m = 5, s = 3
         XCTAssertEqual(String(localized: "\(h)h \(m)m", bundle: bundle, locale: arabicLatin), "2 س 5 د")
         XCTAssertEqual(String(localized: "\(m)m \(s)s", bundle: bundle, locale: arabicLatin), "5 د 3 ث")
+    }
+
+    func testSpanishAndHindiUseAndroidsUnitsAndPlurals() throws {
+        let h = 2, m = 5, none = 0, one = 1, many = 12
+        let spanish = try ShippedLanguages.bundle("es"), es = ShippedLanguages.locale("es")
+        XCTAssertEqual(String(localized: "\(h)h \(m)m", bundle: spanish, locale: es), "2 h 5 m")
+        XCTAssertEqual(String(localized: "\(one) sessions", bundle: spanish, locale: es), "1 sesión")
+        XCTAssertEqual(String(localized: "\(many) sessions", bundle: spanish, locale: es), "12 sesiones")
+        let hindi = try ShippedLanguages.bundle("hi"), hi = ShippedLanguages.locale("hi")
+        XCTAssertEqual(String(localized: "\(h)h \(m)m", bundle: hindi, locale: hi), "2 घं 5 मि")
+        // Hindi's "one" covers zero too, so each must print its own number.
+        XCTAssertEqual(String(localized: "\(none) days", bundle: hindi, locale: hi), "0 दिन")
+        XCTAssertEqual(String(localized: "\(one) days", bundle: hindi, locale: hi), "1 दिन")
+    }
+
+    /// Every face `AppFont` can name is in the bundle under that name: a missing one falls back in silence.
+    func testEveryBundledFaceLoads() {
+        for family in ["Outfit", "Manrope", "IBMPlexSansArabic", "IBMPlexSansDevanagari"] {
+            for weight in ["Regular", "Medium", "SemiBold", "Bold"] {
+                XCTAssertNotNil(UIFont(name: "\(family)-\(weight)", size: 12), "\(family)-\(weight)")
+            }
+        }
     }
 
     /// The figures are the shared `DurationParts`, so these are the strings Android's

@@ -10,6 +10,18 @@
             "state" : "translated",
             "value" : "%1$s: إنها لحظة مناسبة للبدء"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: es un buen momento para empezar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: शुरू करने का अच्छा समय है"
+          }
         }
       }
     },
@@ -21,6 +33,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$s: البداية الصغيرة تُحتسب"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: un pequeño comienzo cuenta"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: छोटी शुरुआत भी गिनी जाती है"
           }
         }
       }
@@ -34,6 +58,18 @@
             "state" : "translated",
             "value" : "%1$s: اترك أثرًا اليوم"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: avanza un poco hoy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: आज थोड़ा आगे बढ़ें"
+          }
         }
       }
     },
@@ -45,6 +81,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$s: جلسة واحدة تضع لليوم علامته"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: una sesión marca el día"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: एक सेशन से दिन पर निशान लग जाता है"
           }
         }
       }
@@ -58,6 +106,18 @@
             "state" : "translated",
             "value" : "%1$s: حين تكون مستعدًا"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: cuando quieras"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: जब आप तैयार हों"
+          }
         }
       }
     },
@@ -69,6 +129,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$s: لنبدأ، لا أحد يحكم عليك"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: empecemos, nadie te juzga"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: चलिए शुरू करें, कोई परख नहीं रहा"
           }
         }
       }
@@ -82,6 +154,18 @@
             "state" : "translated",
             "value" : "%1$s: حان وقت بدء هذه الرحلة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: es momento de empezar este camino"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: यह सफ़र शुरू करने का समय है"
+          }
         }
       }
     },
@@ -93,6 +177,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$s: حان وقت أن تشمّر عن ساعديك"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: es momento de arremangarse"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: आस्तीनें चढ़ाने का समय है"
           }
         }
       }
@@ -106,6 +202,18 @@
             "state" : "translated",
             "value" : "%1$s: اليوم يمكن أن يُحتسب"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: hoy puede contar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: आज का दिन गिना जा सकता है"
+          }
         }
       }
     },
@@ -117,6 +225,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$s: ما زال بإمكان اليوم أن يكون لك"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: hoy todavía puede ser tuyo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: आज का दिन अब भी आपका हो सकता है"
           }
         }
       }
@@ -130,6 +250,18 @@
             "state" : "translated",
             "value" : "%1$s: اليوم يبدأ من جديد"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: hoy empieza de cero"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: आज नई शुरुआत है"
+          }
         }
       }
     },
@@ -142,6 +274,18 @@
             "state" : "translated",
             "value" : "%1$s: واصل الحضور"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: sigue viniendo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$s: आते रहिए"
+          }
         }
       }
     },
@@ -151,6 +295,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "‏%1$@ %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
           }
         }
       }
@@ -163,6 +319,18 @@
             "state" : "translated",
             "value" : "هذا الوقت مختار بالفعل لعادة %1$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya tiene esta hora"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह समय %@ का है"
+          }
         }
       }
     },
@@ -172,6 +340,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أُرشفت %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se archivó %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ आर्काइव हो गई"
           }
         }
       }
@@ -183,6 +363,18 @@
             "state" : "translated",
             "value" : "أُرشفت العادة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se archivó el hábito"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आदत आर्काइव हो गई"
+          }
         }
       }
     },
@@ -193,6 +385,18 @@
             "state" : "translated",
             "value" : "قيم ذرّية تعتمد عليها kotlinx.coroutines."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valores atómicos, de los que depende kotlinx.coroutines."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एटॉमिक वैल्यू, जिन पर kotlinx.coroutines निर्भर है।"
+          }
         }
       }
     },
@@ -202,6 +406,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إغلاق"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बंद करें"
           }
         }
       }
@@ -214,6 +430,18 @@
             "state" : "translated",
             "value" : "الحضور هو ما يبني المواظبة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La constancia se construye estando"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आते रहने से ही निरंतरता बनती है"
+          }
         }
       }
     },
@@ -225,6 +453,18 @@
             "state" : "translated",
             "value" : "التحقّق من الحضور يُبقيك صادقًا"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La verificación de presencia te mantiene honesto"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मौजूदगी की जाँच आपको ईमानदार रखती है"
+          }
         }
       }
     },
@@ -234,6 +474,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ما تنتظر به شيفرة المزامنة المشتركة."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que usa el código de sincronización compartido para esperar."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "साझा सिंक कोड इसी से इंतज़ार करता है।"
           }
         }
       }
@@ -246,6 +498,18 @@
             "state" : "translated",
             "value" : "أنت تختار العادات، ونحن نذكّرك كل يوم"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tú eliges los hábitos, nosotros te avisamos cada día"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आदतें आप चुनें, हर दिन याद हम दिलाएँगे"
+          }
         }
       }
     },
@@ -255,6 +519,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أنت مسجّل الحضور في %1$@. سجّل انصرافك منها أولًا."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes una sesión de %@ en curso. Primero haz check-out."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ में आपका सेशन जारी है। पहले उससे चेक आउट करें।"
           }
         }
       }
@@ -266,6 +542,18 @@
             "state" : "translated",
             "value" : "استُعيدت %1$@، وتذكيرها الآن قرابة %2$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se restauró %1$@, con el recordatorio ahora aprox. %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ वापस आ गई, रिमाइंडर अब लगभग %2$@"
+          }
         }
       }
     },
@@ -275,6 +563,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "‏%1$@ · %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
           }
         }
       }
@@ -286,6 +586,18 @@
             "state" : "translated",
             "value" : "%1$@ · %2$@ اليوم"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ hoy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज %1$@ · %2$@"
+          }
         }
       }
     },
@@ -295,6 +607,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "‏%1$@ – %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ – %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ – %2$@"
           }
         }
       }
@@ -306,6 +630,18 @@
             "state" : "translated",
             "value" : "%1$@، %2$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
         }
       }
     },
@@ -316,6 +652,18 @@
             "state" : "translated",
             "value" : "%@، اليوم"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, hoy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, आज"
+          }
         }
       }
     },
@@ -325,6 +673,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@: تم تسجيل الحضور"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: sesión en curso"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: सेशन जारी है"
           }
         }
       }
@@ -390,6 +750,48 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld día"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de días"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld días"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld दिन"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld दिन"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -450,6 +852,48 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%1$lld يوم · الخط المتقطع = المتوسط"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld día · línea discontinua = promedio"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de días · línea discontinua = promedio"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld días · línea discontinua = promedio"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld दिन · कटी हुई रेखा = औसत"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld दिन · कटी हुई रेखा = औसत"
                 }
               }
             }
@@ -519,6 +963,48 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minuto"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de minutos"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minutos"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld मिनट"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld मिनट"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -583,6 +1069,48 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sesión"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de sesiones"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sesiones"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld सेशन"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld सेशन"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -593,6 +1121,18 @@
             "state" : "translated",
             "value" : "%1$lld س %2$lld د"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld h %2$lld m"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld घं %2$lld मि"
+          }
         }
       }
     },
@@ -602,6 +1142,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld د %2$lld ث"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld m %2$lld s"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld मि %2$lld से"
           }
         }
       }
@@ -614,6 +1166,18 @@
             "state" : "translated",
             "value" : "، "
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\", \""
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\", \""
+          }
         }
       }
     },
@@ -623,6 +1187,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "3 أو أكثر"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 o más"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 या ज़्यादा"
           }
         }
       }
@@ -636,6 +1212,18 @@
             "state" : "translated",
             "value" : "إنها لحظة مناسبة للبدء"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es un buen momento para empezar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शुरू करने का अच्छा समय है"
+          }
         }
       }
     },
@@ -645,6 +1233,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أنت مسجّل الحضور في عادة أخرى. سجّل انصرافك منها أولًا."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes una sesión de otro hábito en curso. Primero haz check-out."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दूसरी आदत में आपका सेशन जारी है। पहले उससे चेक आउट करें।"
           }
         }
       }
@@ -658,6 +1258,18 @@
             "state" : "translated",
             "value" : "جلسة سريعة الآن يومٌ حضرتَ فيه كاملًا."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una sesión rápida ahora es un día entero en que estuviste."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अभी का एक छोटा सेशन पूरे दिन का आना है।"
+          }
         }
       }
     },
@@ -669,6 +1281,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تسجيل حضور قصير اليوم يومٌ كامل في السجلّ."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un check-in corto hoy es un día completo en el registro."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज का छोटा सा चेक इन रिकॉर्ड में पूरा दिन है।"
           }
         }
       }
@@ -682,6 +1306,18 @@
             "state" : "translated",
             "value" : "الجلسة القصيرة تُحتسب تمامًا كالطويلة، فالحضور هو ما يهمّ."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una sesión corta cuenta exactamente igual que una larga. Lo que importa es estar."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "छोटा सेशन भी उतना ही गिना जाता है जितना लंबा। मायने रखता है आपका आना।"
+          }
         }
       }
     },
@@ -694,6 +1330,18 @@
             "state" : "translated",
             "value" : "البداية الصغيرة تُحتسب"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un pequeño comienzo cuenta"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "छोटी शुरुआत भी गिनी जाती है"
+          }
         }
       }
     },
@@ -703,6 +1351,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "حول التطبيق"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acerca de"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप के बारे में"
           }
         }
       }
@@ -714,6 +1374,18 @@
             "state" : "translated",
             "value" : "أعدّ عادة تريد بناءها."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Define un hábito que quieras construir."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जो आदत आप बनाना चाहते हैं, उसे सेट करें।"
+          }
         }
       }
     },
@@ -723,6 +1395,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أضف التطبيق المصغّر لتفعل ذلك مباشرةً من شاشتك الرئيسية."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade el widget para hacerlo desde tu pantalla de inicio."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "विजेट जोड़ें और सीधे होम स्क्रीन से करें।"
           }
         }
       }
@@ -735,6 +1419,18 @@
             "state" : "translated",
             "value" : "إضافة أداة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir widget"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "विजेट जोड़ें"
+          }
         }
       }
     },
@@ -746,6 +1442,18 @@
             "state" : "translated",
             "value" : "إضافة أداة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir widget"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "विजेट जोड़ें"
+          }
         }
       }
     },
@@ -755,6 +1463,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الظهيرة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarde"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दोपहर"
           }
         }
       }
@@ -766,6 +1486,40 @@
             "state" : "translated",
             "value" : "جميع النصوص حين يكون التطبيق بالعربية."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo el texto cuando la app está en árabe."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप अरबी में हो, तब सारा टेक्स्ट।"
+          }
+        }
+      }
+    },
+    "All text when the app is in Hindi." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جميع النصوص حين يكون التطبيق بالهندية."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo el texto cuando la app está en hindi."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप हिन्दी में हो, तब सारा टेक्स्ट।"
+          }
         }
       }
     },
@@ -775,6 +1529,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "كل الأوقات"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अब तक"
           }
         }
       }
@@ -787,6 +1553,18 @@
             "state" : "translated",
             "value" : "هذا الوقت مختار بالفعل لعادة أخرى"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro hábito ya tiene esta hora"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह समय किसी और आदत का है"
+          }
         }
       }
     },
@@ -796,6 +1574,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "توجد عادة أخرى باسم %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya hay otro hábito llamado %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ नाम की आदत पहले से है"
           }
         }
       }
@@ -809,6 +1599,18 @@
             "state" : "translated",
             "value" : "أي مدة تُحتسب. ابدأ بأي طريقة تستطيعها."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cualquier duración cuenta. Empieza como puedas."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कितनी भी देर हो, गिनी जाती है। जैसे हो सके, शुरू करें।"
+          }
         }
       }
     },
@@ -818,6 +1620,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لغة التطبيق"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप की भाषा"
           }
         }
       }
@@ -829,6 +1643,18 @@
             "state" : "translated",
             "value" : "أرشفة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आर्काइव करें"
+          }
         }
       }
     },
@@ -838,6 +1664,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تحتفظ العادات المؤرشفة بسجلّاتها ولا ترسل أي تذكيرات."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los hábitos archivados conservan su registro y no envían recordatorios."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आर्काइव की गई आदतों का रिकॉर्ड बना रहता है और उनके रिमाइंडर नहीं आते।"
           }
         }
       }
@@ -849,6 +1687,18 @@
             "state" : "translated",
             "value" : "قرابة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprox."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लगभग"
+          }
         }
       }
     },
@@ -858,6 +1708,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "قرابة %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprox. %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लगभग %@"
           }
         }
       }
@@ -869,6 +1731,18 @@
             "state" : "translated",
             "value" : "أحجام النصوص والتسميات."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaños de texto y etiqueta."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मुख्य टेक्स्ट और लेबल के आकार।"
+          }
         }
       }
     },
@@ -878,6 +1752,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تم تسجيل الحضور"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesión en curso"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सेशन जारी है"
           }
         }
       }
@@ -889,6 +1775,18 @@
             "state" : "translated",
             "value" : "إلغاء"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रद्द करें"
+          }
         }
       }
     },
@@ -899,6 +1797,18 @@
             "state" : "translated",
             "value" : "تسجيل الحضور"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक इन"
+          }
         }
       }
     },
@@ -908,6 +1818,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تسجيل الانصراف"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-out"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक आउट"
           }
         }
       }
@@ -921,6 +1843,18 @@
             "state" : "translated",
             "value" : "سجّل حضورك الآن ولو لبضع دقائق، فهذا يُحتسب."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz check-in ahora, aunque sea por unos minutos. Cuenta."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अभी चेक इन करें, चाहे कुछ ही मिनटों के लिए। यह गिना जाएगा।"
+          }
         }
       }
     },
@@ -930,6 +1864,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "سجّل حضورك أو انصرافك من الشاشة الرئيسية"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz check-in o check-out desde la pantalla de inicio"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "होम स्क्रीन से चेक इन या चेक आउट करें"
           }
         }
       }
@@ -941,6 +1887,18 @@
             "state" : "translated",
             "value" : "تسجيل الحضور في %1$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in en %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक इन: %@"
+          }
         }
       }
     },
@@ -950,6 +1908,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تسجيل الحضور في…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in en…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "किसमें चेक इन करें…"
           }
         }
       }
@@ -963,6 +1933,18 @@
             "state" : "translated",
             "value" : "سجّل حضورك ولو قليلًا أو متأخرًا، فيُحتسب اليوم."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz check-in, aunque sea breve o tarde, y hoy cuenta."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक इन करें, थोड़ी देर का हो या देर से, और आज गिना जाएगा।"
+          }
         }
       }
     },
@@ -972,6 +1954,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تسجيل الانصراف من %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-out de %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक आउट: %@"
           }
         }
       }
@@ -983,6 +1977,18 @@
             "state" : "translated",
             "value" : "سجّل انصرافك من %1$@ قبل أرشفتها"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz check-out de %@ antes de archivarlo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आर्काइव करने से पहले %@ से चेक आउट करें"
+          }
         }
       }
     },
@@ -992,6 +1998,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "سجّل انصرافك من %1$@ للتبديل أو لإدارة العادات"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz check-out de %@ para cambiar de hábito o gestionarlos"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आदत बदलने या मैनेज करने के लिए %@ से चेक आउट करें"
           }
         }
       }
@@ -1003,6 +2021,18 @@
             "state" : "translated",
             "value" : "متابعة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जारी रखें"
+          }
         }
       }
     },
@@ -1012,6 +2042,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الساعات اليومية"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horas por día"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर दिन के घंटे"
           }
         }
       }
@@ -1077,6 +2119,48 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Horas por día durante %lld día."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Horas por día durante %lld de días."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Horas por día durante %lld días."
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld दिन के रोज़ के घंटे।"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld दिन के रोज़ के घंटे।"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1086,6 +2170,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "التواريخ والمناطق الزمنية في الشيفرة المشتركة."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fechas y zonas horarias en el código compartido."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "साझा कोड में तारीख़ें और टाइम ज़ोन।"
           }
         }
       }
@@ -1097,6 +2193,18 @@
             "state" : "translated",
             "value" : "توزيع الأيام"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reparto de días"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दिनों का बँटवारा"
+          }
         }
       }
     },
@@ -1106,6 +2214,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "توزيع الأيام: حضرت %1$@، وفاتك %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reparto de días: estuviste %1$@, no estuviste %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दिनों का बँटवारा: %1$@ आप आए, %2$@ नहीं आए"
           }
         }
       }
@@ -1117,6 +2237,18 @@
             "state" : "translated",
             "value" : "الأيام المتتبَّعة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Días registrados"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दर्ज दिन"
+          }
         }
       }
     },
@@ -1127,6 +2259,18 @@
             "state" : "translated",
             "value" : "أحجام العرض والعناوين."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaños de presentación, encabezado y título."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डिस्प्ले, हेडलाइन और शीर्षक के आकार।"
+          }
         }
       }
     },
@@ -1136,6 +2280,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تم"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हो गया"
           }
         }
       }
@@ -1149,6 +2305,18 @@
             "state" : "translated",
             "value" : "الرسم"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dibujar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ड्रॉइंग"
+          }
         }
       }
     },
@@ -1161,6 +2329,18 @@
             "state" : "translated",
             "value" : "على مهل. جلسة قصيرة وصادقة واحدة تكفي."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con calma. Una sesión corta y sincera es suficiente."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आराम से। सच्चे मन का एक छोटा सेशन काफ़ी है।"
+          }
         }
       }
     },
@@ -1171,6 +2351,18 @@
             "state" : "translated",
             "value" : "تعديل العادة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar hábito"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आदत में बदलाव करें"
+          }
         }
       }
     },
@@ -1180,6 +2372,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "المساء"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noche"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शाम"
           }
         }
       }
@@ -1193,6 +2397,18 @@
             "state" : "translated",
             "value" : "كل يوم يبدأ من جديد، وأي جلسة اليوم تُحتسب بالقدر نفسه."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada día empieza de cero. Cualquier sesión de hoy cuenta igual."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर दिन नए सिरे से शुरू होता है। आज का कोई भी सेशन उतना ही गिना जाएगा।"
+          }
         }
       }
     },
@@ -1205,6 +2421,18 @@
             "state" : "translated",
             "value" : "كل سجلّ يبدأ بيوم واحد، وقد يكون اليوم هو ذلك اليوم."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo registro empieza con un día. Hoy podría ser ese día."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर रिकॉर्ड एक दिन से शुरू होता है। वह दिन आज हो सकता है।"
+          }
         }
       }
     },
@@ -1214,6 +2442,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تصدير %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ एक्सपोर्ट करें"
           }
         }
       }
@@ -1225,6 +2465,18 @@
             "state" : "translated",
             "value" : "تصدير البيانات"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar datos"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डेटा एक्सपोर्ट करें"
+          }
         }
       }
     },
@@ -1235,6 +2487,18 @@
             "state" : "translated",
             "value" : "تعذّر التصدير: %1$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo exportar: %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक्सपोर्ट नहीं हो सका: %@"
+          }
         }
       }
     },
@@ -1244,6 +2508,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "بصمة الوجه ورمز الدخول"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID y código"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID और पासकोड"
           }
         }
       }
@@ -1257,6 +2533,18 @@
             "state" : "translated",
             "value" : "خمس دقائق يومٌ حضرتَ فيه كاملًا."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cinco minutos son un día entero en que estuviste."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पाँच मिनट भी पूरे दिन का आना है।"
+          }
         }
       }
     },
@@ -1267,6 +2555,18 @@
             "state" : "translated",
             "value" : "لنبدأ"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शुरू करें"
+          }
         }
       }
     },
@@ -1276,6 +2576,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أعطها اسمًا"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponle un nombre"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इसे एक नाम दें"
           }
         }
       }
@@ -1289,6 +2601,18 @@
             "state" : "translated",
             "value" : "الغيتار"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guitarra"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "गिटार"
+          }
         }
       }
     },
@@ -1301,6 +2625,18 @@
             "state" : "translated",
             "value" : "النادي الرياضي"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gimnasio"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जिम"
+          }
         }
       }
     },
@@ -1310,6 +2646,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استُعيدت العادة، وتذكيرها الآن قرابة %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se restauró el hábito, con el recordatorio ahora aprox. %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आदत वापस आ गई, रिमाइंडर अब लगभग %@"
           }
         }
       }
@@ -1321,6 +2669,18 @@
             "state" : "translated",
             "value" : "العادة: %1$@. تبديل العادة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hábito: %@. Cambiar de hábito"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आदत: %@। आदत बदलें"
+          }
         }
       }
     },
@@ -1330,6 +2690,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "العادات"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hábitos"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आदतें"
           }
         }
       }
@@ -1341,6 +2713,18 @@
             "state" : "translated",
             "value" : "إخفاء جلسات اليوم"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar las sesiones de hoy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज के सेशन छिपाएँ"
+          }
         }
       }
     },
@@ -1350,6 +2734,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "السجل"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historial"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इतिहास"
           }
         }
       }
@@ -1361,6 +2757,18 @@
             "state" : "translated",
             "value" : "الساعات حسب الشهر"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horas por mes"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर महीने के घंटे"
+          }
         }
       }
     },
@@ -1371,6 +2779,18 @@
             "state" : "translated",
             "value" : "الساعات حسب الشهر: %1$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horas por mes: %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर महीने के घंटे: %@"
+          }
         }
       }
     },
@@ -1380,6 +2800,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الساعات لكل يوم متتبَّع"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horas por día registrado"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर दर्ज दिन के घंटे"
           }
         }
       }
@@ -1393,6 +2825,18 @@
             "state" : "translated",
             "value" : "مهما كان طول جلستك، فحضورك سيُحتسب."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dure lo que dure, que estés va a contar."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जितनी भी देर का हो, आपका आना गिना जाएगा।"
+          }
         }
       }
     },
@@ -1402,6 +2846,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "نواتها، التي تعتمد عليها kotlinx-datetime، وصيغة JSON فيها: الرسائل إلى خادم المزامنة والسجل كما ترسله المزامنة."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su núcleo, del que depende kotlinx-datetime, y su JSON: los mensajes al servidor de sincronización y el registro tal como se envía."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इसका मूल हिस्सा, जिस पर kotlinx-datetime निर्भर है, और इसका JSON: सिंक सर्वर को जाने वाले संदेश और रिकॉर्ड, जैसा सिंक उसे भेजता है।"
           }
         }
       }
@@ -1467,6 +2923,48 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Usa %lld carácter como máximo"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Usa %lld de caracteres como máximo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Usa %lld caracteres como máximo"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ज़्यादा से ज़्यादा %lld अक्षर रखें"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "ज़्यादा से ज़्यादा %lld अक्षर रखें"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1476,6 +2974,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "اللغة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "भाषा"
           }
         }
       }
@@ -1487,6 +2997,18 @@
             "state" : "translated",
             "value" : "نصوص التراخيص"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textos de las licencias"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लाइसेंस के टेक्स्ट"
+          }
         }
       }
     },
@@ -1497,6 +3019,18 @@
             "state" : "translated",
             "value" : "التراخيص"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licencias"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लाइसेंस"
+          }
         }
       }
     },
@@ -1506,6 +3040,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "جارٍ البحث عنك…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscándote…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपको ढूँढ रहे हैं…"
           }
         }
       }
@@ -1519,6 +3065,18 @@
             "state" : "translated",
             "value" : "التأمل"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meditar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ध्यान"
+          }
         }
       }
     },
@@ -1526,6 +3084,18 @@
       "comment" : "A month on a chart axis: a DateFormatter pattern, not prose (Android date_axis_month_pattern).",
       "localizations" : {
         "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MMM"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MMM"
+          }
+        },
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "MMM"
@@ -1541,6 +3111,18 @@
             "state" : "translated",
             "value" : "MMM yy"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MMM yy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MMM yy"
+          }
         }
       }
     },
@@ -1548,6 +3130,18 @@
       "comment" : "A month heading: a DateFormatter pattern, not prose (Android date_month_year_pattern).",
       "localizations" : {
         "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MMMM yyyy"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MMMM 'de' yyyy"
+          }
+        },
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "MMMM yyyy"
@@ -1564,6 +3158,18 @@
             "state" : "translated",
             "value" : "اترك أثرًا اليوم"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avanza un poco hoy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज थोड़ा आगे बढ़ें"
+          }
         }
       }
     },
@@ -1576,6 +3182,18 @@
             "state" : "translated",
             "value" : "اجعلها صغيرة كما تشاء، فالحضور هو ما يُحتسب."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hazlo tan pequeño como quieras. Lo que cuenta es estar."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इसे जितना छोटा चाहें, रखें। आपका आना ही मायने रखता है।"
+          }
         }
       }
     },
@@ -1585,6 +3203,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إدارة العادات"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestionar hábitos"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आदतें मैनेज करें"
           }
         }
       }
@@ -1596,6 +3226,18 @@
             "state" : "translated",
             "value" : "أيام دون حضور"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No estuviste"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नहीं आए"
+          }
         }
       }
     },
@@ -1605,6 +3247,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الشهر"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mes"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "महीना"
           }
         }
       }
@@ -1616,6 +3270,18 @@
             "state" : "translated",
             "value" : "الصباح"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mañana"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सुबह"
+          }
         }
       }
     },
@@ -1625,6 +3291,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "اسم العادة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre del hábito"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आदत का नाम"
           }
         }
       }
@@ -1636,6 +3314,18 @@
             "state" : "translated",
             "value" : "الاسم"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नाम"
+          }
         }
       }
     },
@@ -1645,6 +3335,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "سمِّ عادتك"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombra tu hábito"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आदत का नाम"
           }
         }
       }
@@ -1656,6 +3358,18 @@
             "state" : "translated",
             "value" : "عادة جديدة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo hábito"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नई आदत"
+          }
         }
       }
     },
@@ -1665,6 +3379,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "عادة جديدة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo hábito"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नई आदत"
           }
         }
       }
@@ -1676,6 +3402,18 @@
             "state" : "translated",
             "value" : "الشهر التالي"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mes siguiente"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अगला महीना"
+          }
         }
       }
     },
@@ -1685,6 +3423,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لم يُعثر على متصفح. نُسخ الرابط إلى الحافظة."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ningún navegador. Enlace copiado al portapapeles."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोई ब्राउज़र नहीं मिला। लिंक क्लिपबोर्ड पर कॉपी हो गया।"
           }
         }
       }
@@ -1696,6 +3446,18 @@
             "state" : "translated",
             "value" : "لا يوم مكتمل في %1$@. استخدم الأسهم للانتقال إلى شهر آخر."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún día completado en %@. Usa las flechas para ver otro mes."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ में कोई पूरा दिन नहीं है। दूसरा महीना देखने के लिए तीर इस्तेमाल करें।"
+          }
         }
       }
     },
@@ -1705,6 +3467,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لا أيام مكتملة للتصدير بعد"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay días completados para exportar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक्सपोर्ट करने के लिए अभी कोई पूरा दिन नहीं है"
           }
         }
       }
@@ -1716,6 +3490,18 @@
             "state" : "translated",
             "value" : "لم تسجّل انصرافك من أي يوم بعد. سجّل انصرافك من جلسة وسيظهر هنا."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay ningún día con check-out. Haz check-out de una sesión y aparecerá aquí."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अभी किसी दिन का चेक आउट नहीं हुआ है। सेशन से चेक आउट करें और वह यहाँ दिखेगा।"
+          }
         }
       }
     },
@@ -1726,6 +3512,18 @@
             "state" : "translated",
             "value" : "لم يُحدَّد أي يوم"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún día seleccionado"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोई दिन नहीं चुना गया"
+          }
         }
       }
     },
@@ -1735,6 +3533,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لم يُعثر على تطبيق بريد. نُسخ العنوان: %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ninguna app de correo. Dirección copiada: %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोई ईमेल ऐप नहीं मिला। पता कॉपी हो गया: %@"
           }
         }
       }
@@ -1748,6 +3558,18 @@
             "state" : "translated",
             "value" : "لا تراكمات عليك، فالسجلّ لا يسأل إلا عن اليوم."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nada pendiente. El registro solo pregunta por hoy."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कुछ भी बकाया नहीं है। रिकॉर्ड सिर्फ़ आज के बारे में पूछता है।"
+          }
         }
       }
     },
@@ -1760,6 +3582,18 @@
             "state" : "translated",
             "value" : "لا بأس إن لم تشعر بالاستعداد، فالبدء يكفي."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pasa nada si no te sientes a punto. Con empezar basta."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "तैयार न लगे तो कोई बात नहीं। शुरू करना ही काफ़ी है।"
+          }
         }
       }
     },
@@ -1769,6 +3603,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لا جلسات مسجّلة في هذا اليوم."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay sesiones registradas este día."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस दिन कोई सेशन दर्ज नहीं है।"
           }
         }
       }
@@ -1780,6 +3626,18 @@
             "state" : "translated",
             "value" : "لم يُسجَّل الحضور"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se hizo el check-in"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक इन नहीं हुआ"
+          }
         }
       }
     },
@@ -1789,6 +3647,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ليس الآن"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अभी नहीं"
           }
         }
       }
@@ -1802,6 +3672,18 @@
             "state" : "translated",
             "value" : "لا تحمل أعباء ما مضى، احضر اليوم فقط، بأي مدة تستطيعها."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja el pasado donde está. Ven hoy, el tiempo que puedas."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बीती बातों का बोझ छोड़िए। बस आज आइए, जितनी देर हो सके।"
+          }
         }
       }
     },
@@ -1814,6 +3696,18 @@
             "state" : "translated",
             "value" : "كل شيء جاهز. سجّل حضورك لتبدأ."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo está listo. Haz check-in para empezar."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सब तैयार है। शुरू करने के लिए चेक इन करें।"
+          }
         }
       }
     },
@@ -1823,6 +3717,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لا شيء مسجّل هنا"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada registrado aquí"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यहाँ कुछ दर्ज नहीं है"
           }
         }
       }
@@ -1836,6 +3742,18 @@
             "state" : "translated",
             "value" : "لا شيء لتحضّره. سجّل حضورك، وقد بدأت."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nada que preparar. Haz check-in y ya empezaste."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोई तैयारी नहीं चाहिए। चेक इन करें, और शुरुआत हो गई।"
+          }
         }
       }
     },
@@ -1846,6 +3764,18 @@
             "state" : "translated",
             "value" : "متوقفة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बंद"
+          }
         }
       }
     },
@@ -1855,6 +3785,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "يمكن أن يكون تسجيل الحضور أو الانصراف أسهل"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El check-in y el check-out pueden ser más fáciles"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक इन और चेक आउट और आसान हो सकते हैं"
           }
         }
       }
@@ -1868,6 +3810,18 @@
             "state" : "translated",
             "value" : "جلسة واحدة تضع لليوم علامته"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una sesión marca el día"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक सेशन से दिन पर निशान लग जाता है"
+          }
         }
       }
     },
@@ -1880,6 +3834,18 @@
             "state" : "translated",
             "value" : "جلسة واحدة اليوم تمنح هذه الرحلة أول علامة."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una sesión hoy deja la primera marca de este camino."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज का एक सेशन इस सफ़र का पहला निशान होगा।"
+          }
         }
       }
     },
@@ -1889,6 +3855,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "افتح الإعدادات، ثم %@، وفعّل رمز الدخول. ثم عُد إلى هنا."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Ajustes, luego %@, y activa un código. Después vuelve aquí."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सेटिंग खोलें, फिर %@, और पासकोड चालू करें। फिर यहाँ वापस आएँ।"
           }
         }
       }
@@ -1900,6 +3878,18 @@
             "state" : "translated",
             "value" : "يُفتح خارج التطبيق"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se abre fuera de la app"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप के बाहर खुलता है"
+          }
         }
       }
     },
@@ -1909,6 +3899,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "رمز الدخول"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पासकोड"
           }
         }
       }
@@ -1922,6 +3924,18 @@
             "state" : "translated",
             "value" : "اختر أصغر قدر منه تستطيع فعله، وجرّبه."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige la versión más pequeña que puedas hacer y prueba con esa."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इसका जो सबसे छोटा रूप आप कर सकें, उसे चुनें और आज़माएँ।"
+          }
         }
       }
     },
@@ -1931,6 +3945,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الشهر السابق"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mes anterior"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पिछला महीना"
           }
         }
       }
@@ -1942,6 +3968,18 @@
             "state" : "translated",
             "value" : "سياسة الخصوصية"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Política de privacidad"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "निजता नीति"
+          }
         }
       }
     },
@@ -1951,6 +3989,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "التقييم على App Store"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valorar en el App Store"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Store पर रेटिंग दें"
           }
         }
       }
@@ -1964,6 +4014,18 @@
             "state" : "translated",
             "value" : "القراءة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पढ़ाई"
+          }
         }
       }
     },
@@ -1976,6 +4038,18 @@
             "state" : "translated",
             "value" : "حين تكون مستعدًا"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando quieras"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जब आप तैयार हों"
+          }
         }
       }
     },
@@ -1985,6 +4059,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "التذكيرات"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordatorios"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रिमाइंडर"
           }
         }
       }
@@ -1996,6 +4082,18 @@
             "state" : "translated",
             "value" : "وقت التذكير"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hora del recordatorio"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रिमाइंडर का समय"
+          }
         }
       }
     },
@@ -2005,6 +4103,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تعيين"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aceptar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सेट करें"
           }
         }
       }
@@ -2016,6 +4126,18 @@
             "state" : "translated",
             "value" : "تغيير وقت التذكير"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar hora del recordatorio"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रिमाइंडर का समय बदलें"
+          }
         }
       }
     },
@@ -2025,6 +4147,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "التقارير"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informes"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रिपोर्ट"
           }
         }
       }
@@ -2038,6 +4172,18 @@
             "state" : "translated",
             "value" : "الجري"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correr"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दौड़"
+          }
         }
       }
     },
@@ -2047,6 +4193,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "حفظ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सेव करें"
           }
         }
       }
@@ -2058,6 +4216,18 @@
             "state" : "translated",
             "value" : "النطاق"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Periodo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अवधि"
+          }
         }
       }
     },
@@ -2067,6 +4237,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إرسال ملاحظات"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar comentarios"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सुझाव भेजें"
           }
         }
       }
@@ -2078,6 +4260,18 @@
             "state" : "translated",
             "value" : "الجلسات في اليوم"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesiones por día"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर दिन के सेशन"
+          }
         }
       }
     },
@@ -2087,6 +4281,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الجلسات لكل يوم حضور"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesiones por día en que estuviste"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जिस दिन आए, उस दिन के सेशन"
           }
         }
       }
@@ -2098,6 +4304,18 @@
             "state" : "translated",
             "value" : "الجلسات في اليوم: %1$@ بجلسة واحدة، و%2$@ بجلستين، و%3$@ بثلاث جلسات أو أكثر. المتوسط %4$@."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesiones por día: %1$@ con una sesión, %2$@ con dos, %3$@ con tres o más. Promedio: %4$@."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर दिन के सेशन: %1$@ एक सेशन वाले, %2$@ दो वाले, %3$@ तीन या ज़्यादा वाले। औसत %4$@।"
+          }
         }
       }
     },
@@ -2108,6 +4326,18 @@
             "state" : "translated",
             "value" : "عيّن رمز دخول لاستخدام قفل الجهاز"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura un código para usar el desbloqueo del dispositivo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डिवाइस अनलॉक इस्तेमाल करने के लिए पासकोड सेट करें"
+          }
         }
       }
     },
@@ -2117,6 +4347,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الإعدادات"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सेटिंग"
           }
         }
       }
@@ -2130,6 +4372,18 @@
             "state" : "translated",
             "value" : "جلسة قصيرة أو طويلة، ما أُنجز يُحتسب منجَزًا."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una sesión corta o una larga: hecha está y cuenta."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सेशन छोटा हो या लंबा, हो गया तो हो गया।"
+          }
         }
       }
     },
@@ -2139,6 +4393,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إظهار جلسات اليوم"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar las sesiones de hoy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज के सेशन दिखाएँ"
           }
         }
       }
@@ -2152,6 +4418,18 @@
             "state" : "translated",
             "value" : "احضر بضع دقائق وانظر إلى أين تمضي."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ven unos minutos y mira adónde te lleva."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कुछ मिनटों के लिए आइए और देखिए बात कहाँ तक जाती है।"
+          }
         }
       }
     },
@@ -2161,6 +4439,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أيام الحضور"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estuviste"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आप आए"
           }
         }
       }
@@ -2174,6 +4464,18 @@
             "state" : "translated",
             "value" : "الحضور هو المهمة كلها، اليوم وغدًا وكل يوم."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estar es todo lo que hace falta, hoy, mañana, cada día."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बस आना ही पूरा काम है, आज भी और हर दिन।"
+          }
         }
       }
     },
@@ -2184,6 +4486,18 @@
             "state" : "translated",
             "value" : "منذ %1$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desde el %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ से"
+          }
         }
       }
     },
@@ -2193,6 +4507,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تخطٍّ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omitir"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "छोड़ें"
           }
         }
       }
@@ -2205,6 +4531,18 @@
             "state" : "translated",
             "value" : "تخطّي اليوم"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omitir hoy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज रहने दें"
+          }
         }
       }
     },
@@ -2215,6 +4553,18 @@
             "state" : "translated",
             "value" : "تعذّر على Sleeves Up فتح سجلّه."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleeves Up no pudo abrir su registro."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleeves Up अपना रिकॉर्ड नहीं खोल सका।"
+          }
         }
       }
     },
@@ -2224,6 +4574,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "بُني Sleeves Up على هذه المشاريع، مجمّعةً حسب المشروع الأصلي لا حسب الحزمة."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleeves Up se apoya en estos proyectos. Agrupados por proyecto de origen, no por artefacto."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleeves Up इन प्रोजेक्ट पर बना है। इन्हें आर्टिफ़ैक्ट के बजाय मूल प्रोजेक्ट के हिसाब से रखा गया है।"
           }
         }
       }
@@ -2236,6 +4598,18 @@
             "state" : "translated",
             "value" : "غفوة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posponer"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "थोड़ी देर बाद"
+          }
         }
       }
     },
@@ -2247,6 +4621,18 @@
             "state" : "translated",
             "value" : "مدة الغفوة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posponer"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कितनी देर बाद"
+          }
         }
       }
     },
@@ -2256,6 +4642,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أوقات البدء"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horas de inicio"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शुरू होने का समय"
           }
         }
       }
@@ -2269,6 +4667,18 @@
             "state" : "translated",
             "value" : "ابدأ حتى لو لم تشعر بالاستعداد، فالحضور هو ما يُحتسب."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza aunque no te sientas a punto. Lo que cuenta es estar."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "तैयार न लगे, तब भी शुरू करें। आपका आना ही मायने रखता है।"
+          }
         }
       }
     },
@@ -2281,6 +4691,18 @@
             "state" : "translated",
             "value" : "ابدأ صغيرًا، فهكذا ستواصل."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza con poco. Así es como se sigue."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "थोड़े से शुरू करें। आगे बढ़ना ऐसे ही होता है।"
+          }
         }
       }
     },
@@ -2290,6 +4712,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أوقات البدء: %1$@ صباحًا، و%2$@ ظهرًا، و%3$@ مساءً"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horas de inicio: %1$@ por la mañana, %2$@ por la tarde, %3$@ por la noche"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शुरू होने का समय: %1$@ सुबह, %2$@ दोपहर में, %3$@ शाम को"
           }
         }
       }
@@ -2303,6 +4737,18 @@
             "state" : "translated",
             "value" : "لنبدأ، لا أحد يحكم عليك"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empecemos, nadie te juzga"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चलिए शुरू करें, कोई परख नहीं रहा"
+          }
         }
       }
     },
@@ -2312,6 +4758,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "هل ما زلت مسجّل الحضور؟"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Sigues en la sesión?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "क्या सेशन अभी जारी है?"
           }
         }
       }
@@ -2323,6 +4781,18 @@
             "state" : "translated",
             "value" : "ما زلت مسجّل الحضور"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sesión sigue en curso"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सेशन अब भी जारी है"
+          }
         }
       }
     },
@@ -2332,6 +4802,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ما زلنا نبحث. عيّن رمز دخول لتتمكن من استخدام قفل الجهاز بدلًا من ذلك."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguimos buscando. Configura un código para usar el desbloqueo del dispositivo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अभी भी ढूँढ रहे हैं। डिवाइस अनलॉक इस्तेमाल करने के लिए पासकोड सेट करें।"
           }
         }
       }
@@ -2343,6 +4825,18 @@
             "state" : "translated",
             "value" : "ما زلنا نبحث. يمكنك استخدام قفل الجهاز بدلًا من ذلك."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguimos buscando. También puedes usar el desbloqueo del dispositivo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अभी भी ढूँढ रहे हैं। आप चाहें तो डिवाइस अनलॉक इस्तेमाल कर सकते हैं।"
+          }
         }
       }
     },
@@ -2353,6 +4847,18 @@
             "state" : "translated",
             "value" : "انقر على يوم في التقويم لعرض جلساته."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca un día del calendario para ver sus sesiones."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "किसी दिन के सेशन देखने के लिए कैलेंडर में उस पर टैप करें।"
+          }
         }
       }
     },
@@ -2362,6 +4868,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "انقر للإغلاق"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca para cerrar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बंद करने के लिए टैप करें"
           }
         }
       }
@@ -2375,6 +4893,18 @@
             "state" : "translated",
             "value" : "عشر دقائق تُحتسب كأي يوم مضى."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diez minutos cuentan tanto como cualquier otro día."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दस मिनट भी उतने ही गिने जाते हैं जितना कोई और दिन।"
+          }
         }
       }
     },
@@ -2387,6 +4917,18 @@
             "state" : "translated",
             "value" : "عشر دقائق بدايةٌ حقيقية."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diez minutos son un comienzo de verdad."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दस मिनट भी असली शुरुआत है।"
+          }
         }
       }
     },
@@ -2396,6 +4938,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تعذّر التحميل. حاول مرة أخرى."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo cargar. Inténtalo de nuevo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह लोड नहीं हुआ। फिर कोशिश करें।"
           }
         }
       }
@@ -2407,6 +4961,18 @@
             "state" : "translated",
             "value" : "تعذّر الحفظ، يُرجى المحاولة مرة أخرى."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar. Inténtalo de nuevo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सेव नहीं हो सका। कृपया फिर कोशिश करें।"
+          }
         }
       }
     },
@@ -2416,6 +4982,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تعذّر حفظ هذا الاسم"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese nombre no se puede guardar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह नाम सेव नहीं हो सकता"
           }
         }
       }
@@ -2427,6 +5005,18 @@
             "state" : "translated",
             "value" : "الأرقام"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los números"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आँकड़े"
+          }
         }
       }
     },
@@ -2436,6 +5026,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "قاعدة بيانات SQLite التي يُحفظ فيها السجل."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La base de datos SQLite donde se guarda el registro."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SQLite डेटाबेस, जिसमें रिकॉर्ड रखा जाता है।"
           }
         }
       }
@@ -2449,6 +5051,18 @@
             "state" : "translated",
             "value" : "ما زال في اليوم متّسع لجلسة."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al día todavía le cabe una sesión."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज के दिन में एक सेशन की जगह अब भी है।"
+          }
         }
       }
     },
@@ -2460,6 +5074,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "حان وقت بدء هذه الرحلة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es momento de empezar este camino"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह सफ़र शुरू करने का समय है"
           }
         }
       }
@@ -2473,6 +5099,18 @@
             "state" : "translated",
             "value" : "أصعب جلسة هي الأولى. احضر بأي طريقة تستطيعها، وستُحتسب."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sesión más difícil es la primera. Ven como puedas, contará."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सबसे मुश्किल सेशन पहला होता है। जैसे भी हो, आइए। यह गिना जाएगा।"
+          }
         }
       }
     },
@@ -2482,6 +5120,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "بيئة تشغيل الشيفرة المشتركة مع تطبيق Android."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El entorno de ejecución del código compartido con la app de Android."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android ऐप के साथ साझा कोड का रनटाइम।"
           }
         }
       }
@@ -2495,6 +5145,18 @@
             "state" : "translated",
             "value" : "أصغر جلسة صادقة تُحتسب أيضًا، فابدأ بها."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sesión sincera más pequeña también cuenta. Empieza por ahí."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सच्चे मन का सबसे छोटा सेशन भी गिना जाता है। उसी से शुरू करें।"
+          }
         }
       }
     },
@@ -2507,6 +5169,18 @@
             "state" : "translated",
             "value" : "لا توجد لحظة مثالية. الآن مناسب، وأي وقت اليوم كذلك، وسيُحتسب."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No existe el momento perfecto. Ahora sirve, y cualquier momento de hoy también. Contará."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोई समय एकदम सही नहीं होता। अभी भी ठीक है, आज कभी भी ठीक है। यह गिना जाएगा।"
+          }
         }
       }
     },
@@ -2517,6 +5191,18 @@
             "state" : "translated",
             "value" : "هذه الكاميرا غير مدعومة. عيّن رمز دخول لتتمكن من استخدام قفل الجهاز بدلًا من ذلك."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cámara no es compatible. Configura un código para usar el desbloqueo del dispositivo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह कैमरा काम नहीं करेगा। डिवाइस अनलॉक इस्तेमाल करने के लिए पासकोड सेट करें।"
+          }
         }
       }
     },
@@ -2526,6 +5212,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "هذه الكاميرا غير مدعومة. استخدم قفل الجهاز بدلًا من ذلك."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cámara no es compatible. Usa el desbloqueo del dispositivo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह कैमरा काम नहीं करेगा। इसकी जगह डिवाइस अनलॉक इस्तेमाल करें।"
           }
         }
       }
@@ -2539,6 +5237,18 @@
             "state" : "translated",
             "value" : "حان وقت أن تشمّر عن ساعديك"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es momento de arremangarse"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आस्तीनें चढ़ाने का समय है"
+          }
         }
       }
     },
@@ -2550,6 +5260,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "اليوم يمكن أن يُحتسب"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy puede contar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज का दिन गिना जा सकता है"
           }
         }
       }
@@ -2563,6 +5285,18 @@
             "state" : "translated",
             "value" : "يمكن لليوم أن يُحتسب، أيًّا كان شكله."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy puede contar, tenga la forma que tenga."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज गिना जा सकता है, चाहे वह जैसा भी हो।"
+          }
         }
       }
     },
@@ -2574,6 +5308,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ما زال بإمكان اليوم أن يكون لك"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy todavía puede ser tuyo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज का दिन अब भी आपका हो सकता है"
           }
         }
       }
@@ -2587,6 +5333,18 @@
             "state" : "translated",
             "value" : "لا يلزم أن يكون اليوم كبيرًا، يكفي أن يبدأ."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy no tiene que ser grande. Solo necesita un comienzo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज का दिन बड़ा होना ज़रूरी नहीं। बस शुरुआत चाहिए।"
+          }
         }
       }
     },
@@ -2598,6 +5356,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "اليوم يومٌ قائم بذاته. سجّل حضورك بروح جديدة."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy es un día aparte. Haz check-in y míralo con otros ojos."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज अपने आप में एक दिन है। चेक इन करें और नई नज़र से देखें।"
           }
         }
       }
@@ -2611,6 +5381,18 @@
             "state" : "translated",
             "value" : "اليوم يبدأ من جديد"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy empieza de cero"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज नई शुरुआत है"
+          }
         }
       }
     },
@@ -2620,6 +5402,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إجمالي الساعات"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horas totales"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कुल घंटे"
           }
         }
       }
@@ -2631,6 +5425,18 @@
             "state" : "translated",
             "value" : "إجمالي الجلسات"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesiones totales"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कुल सेशन"
+          }
         }
       }
     },
@@ -2640,6 +5446,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "بصمة الإصبع ورمز الدخول"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch ID y código"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touch ID और पासकोड"
           }
         }
       }
@@ -2651,6 +5469,18 @@
             "state" : "translated",
             "value" : "المس مكانًا فارغًا في الشاشة الرئيسية مع الاستمرار، ثم انقر على «تعديل»، ثم «إضافة أداة»."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsado un espacio vacío de la pantalla de inicio, toca Editar y luego Añadir widget."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "होम स्क्रीन की ख़ाली जगह को दबाकर रखें, एडिट करें पर टैप करें, फिर विजेट जोड़ें पर।"
+          }
         }
       }
     },
@@ -2660,6 +5490,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "عادة بلا اسم"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hábito sin nombre"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बिना नाम की आदत"
           }
         }
       }
@@ -2671,6 +5513,18 @@
             "state" : "translated",
             "value" : "استخدام قفل الجهاز"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar desbloqueo del dispositivo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डिवाइस अनलॉक इस्तेमाल करें"
+          }
         }
       }
     },
@@ -2681,6 +5535,18 @@
             "state" : "translated",
             "value" : "الإصدار %1$@ (البنية %2$@)"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión %1$@ (compilación %2$@)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "वर्शन %1$@ (बिल्ड %2$@)"
+          }
         }
       }
     },
@@ -2690,6 +5556,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لنبدأ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empecemos"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चलिए शुरू करें"
           }
         }
       }
@@ -2703,6 +5581,18 @@
             "state" : "translated",
             "value" : "متى بدأت فهو يُحتسب. اليوم القصير يومٌ حضرتَ فيه أيضًا."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieces cuando empieces, cuenta. Un día corto también es un día en que estuviste."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जब भी शुरू करें, गिना जाएगा। छोटा दिन भी वह दिन है जब आप आए।"
+          }
         }
       }
     },
@@ -2715,6 +5605,18 @@
             "state" : "translated",
             "value" : "واصل الحضور"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue viniendo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आते रहिए"
+          }
         }
       }
     },
@@ -2724,6 +5626,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لديك عادة بهذا الاسم بالفعل"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya tienes un hábito con este nombre"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस नाम की आदत पहले से है"
           }
         }
       }
@@ -2737,6 +5651,18 @@
             "state" : "translated",
             "value" : "لا تحتاج خطة لليوم، يكفيك أن تبدأ."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy no necesitas un plan, solo empezar."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज के लिए योजना नहीं, बस शुरुआत चाहिए।"
+          }
         }
       }
     },
@@ -2749,6 +5675,18 @@
             "state" : "translated",
             "value" : "تعرف الطريق: سجّل حضورك ثم ابدأ."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya sabes cómo va: haz check-in y empieza."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आप तो जानते ही हैं: चेक इन करें, फिर शुरू करें।"
+          }
         }
       }
     },
@@ -2758,6 +5696,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لقد حضرت"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estuviste"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आप आए"
           }
         }
       }
@@ -2769,6 +5719,18 @@
             "state" : "translated",
             "value" : "أنت هنا!"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Aquí estás!"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आप यहाँ हैं!"
+          }
         }
       }
     },
@@ -2778,6 +5740,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إن كنت قد ابتعدت، يمكنك تسجيل الانصراف الآن."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si ya terminaste, puedes hacer check-out ahora."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अगर आप रुक चुके हैं, तो अभी चेक आउट कर सकते हैं।"
           }
         }
       }
@@ -2789,6 +5763,18 @@
             "state" : "translated",
             "value" : "كل الأوقات"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "todo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पूरा रिकॉर्ड"
+          }
         }
       }
     },
@@ -2796,6 +5782,18 @@
       "comment" : "A day on a chart axis: a DateFormatter pattern, not prose (Android date_axis_day_pattern).",
       "localizations" : {
         "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "d MMM"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "d MMM"
+          }
+        },
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "d MMM"
@@ -2811,6 +5809,18 @@
             "state" : "translated",
             "value" : "d MMMM yyyy"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "d MMM yyyy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "d MMM yyyy"
+          }
         }
       }
     },
@@ -2820,6 +5830,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "جارية"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en curso"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जारी है"
           }
         }
       }
@@ -2831,6 +5853,18 @@
             "state" : "translated",
             "value" : "سجّل انصرافك للتبديل أو لإدارة العادات"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz check-out para cambiar de hábito o gestionarlos"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आदत बदलने या मैनेज करने के लिए चेक आउट करें"
+          }
         }
       }
     },
@@ -2841,6 +5875,18 @@
             "state" : "translated",
             "value" : "يستخدم جهاز آخر إصدارًا أحدث. حدّث التطبيق لمواصلة المزامنة."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro dispositivo usa una versión más nueva. Actualiza la app para seguir sincronizando."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "किसी दूसरे डिवाइस पर नया वर्शन है। सिंक जारी रखने के लिए ऐप अपडेट करें।"
+          }
         }
       }
     },
@@ -2850,6 +5896,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "اشترِ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ख़रीदें"
           }
         }
       }
@@ -2862,6 +5920,18 @@
             "state" : "translated",
             "value" : "اشترِ مقابل %1$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprar por %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ में ख़रीदें"
+          }
         }
       }
     },
@@ -2871,6 +5941,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تعذّر الوصول إلى المزامنة. سجّل الانصراف على الجهاز الذي سجّلت الحضور عليه، أو حاول مجددًا."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede conectar con la sincronización. Haz check-out en el dispositivo donde hiciste check-in o inténtalo de nuevo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक से संपर्क नहीं हो पा रहा। जिस डिवाइस पर चेक इन किया था वहीं चेक आउट करें, या फिर कोशिश करें।"
           }
         }
       }
@@ -2882,6 +5964,18 @@
             "state" : "translated",
             "value" : "تعذّر الوصول إلى المزامنة. تحقّق من اتصالك وحاول مجددًا."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede conectar con la sincronización. Revisa tu conexión e inténtalo de nuevo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक से संपर्क नहीं हो पा रहा। अपना कनेक्शन देखें और फिर कोशिश करें।"
+          }
         }
       }
     },
@@ -2892,6 +5986,18 @@
             "state" : "translated",
             "value" : "الرمز"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोड"
+          }
         }
       }
     },
@@ -2901,6 +6007,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "البريد الإلكتروني"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ईमेल"
           }
         }
       }
@@ -2913,6 +6031,18 @@
             "state" : "translated",
             "value" : "أدخل الرمز المكوّن من 6 أرقام المرسل إلى %1$@."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el código de 6 dígitos enviado a %@."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर भेजा गया 6 अंकों का कोड डालें।"
+          }
         }
       }
     },
@@ -2922,6 +6052,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ادمج"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combinar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मिलाएँ"
           }
         }
       }
@@ -2933,6 +6075,18 @@
             "state" : "translated",
             "value" : "دمج السجلات"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combinar registros"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रिकॉर्ड मिलाएँ"
+          }
         }
       }
     },
@@ -2942,6 +6096,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لم يُعثر على عملية شراء لهذا الحساب."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró ninguna compra para esta cuenta."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस खाते के लिए कोई ख़रीद नहीं मिली।"
           }
         }
       }
@@ -2953,6 +6119,18 @@
             "state" : "translated",
             "value" : "شراء واحد يبقى لك دائمًا، ويشمل كل جهاز تسجّل الدخول فيه بهذا البريد."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una sola compra, tuya para siempre. Cubre todos los dispositivos en los que inicies sesión con este correo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक बार ख़रीदें, हमेशा के लिए आपका। इस ईमेल से आप जिस भी डिवाइस पर साइन इन करेंगे, सब इसमें शामिल हैं।"
+          }
         }
       }
     },
@@ -2962,6 +6140,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استعد عملية الشراء"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar compra"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ख़रीद वापस लाएँ"
           }
         }
       }
@@ -2973,6 +6163,18 @@
             "state" : "translated",
             "value" : "احفظ هذا المفتاح في مكان آمن. تحتاجه لتشغيل المزامنة على جهاز آخر، ومن دونه لا يستطيع أحد فتح سجلك المتزامن، ولا نحن."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda esta clave en un lugar seguro. La necesitas para activar la sincronización en otro dispositivo, y sin ella nadie puede abrir tu registro sincronizado, ni siquiera nosotros."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह कुंजी सुरक्षित जगह रखें। दूसरे डिवाइस पर सिंक चालू करने के लिए यह चाहिए, और इसके बिना आपका सिंक किया रिकॉर्ड कोई नहीं खोल सकता, हम भी नहीं।"
+          }
         }
       }
     },
@@ -2983,6 +6185,18 @@
             "state" : "translated",
             "value" : "أرسل الرمز"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar código"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोड भेजें"
+          }
         }
       }
     },
@@ -2992,6 +6206,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "سجّل الدخول"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "साइन इन करें"
           }
         }
       }
@@ -3004,6 +6230,18 @@
             "state" : "translated",
             "value" : "مسجّل الدخول باسم %1$@."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesión iniciada como %@."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ से साइन इन है।"
+          }
         }
       }
     },
@@ -3013,6 +6251,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "المزامنة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronización"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक"
           }
         }
       }
@@ -3024,6 +6274,18 @@
             "state" : "translated",
             "value" : "المزامنة مفعّلة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronización activada"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक चालू है"
+          }
         }
       }
     },
@@ -3033,6 +6295,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "المزامنة بين الأجهزة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizar entre dispositivos"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सभी डिवाइस पर सिंक करें"
           }
         }
       }
@@ -3044,6 +6318,18 @@
             "state" : "translated",
             "value" : "زامن الآن"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizar ahora"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अभी सिंक करें"
+          }
         }
       }
     },
@@ -3053,6 +6339,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "انتهت صلاحية هذا الرمز. أرسل رمزًا جديدًا."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese código ha caducado. Envía uno nuevo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस कोड का समय ख़त्म हो गया है। नया कोड भेजें।"
           }
         }
       }
@@ -3064,6 +6362,18 @@
             "state" : "translated",
             "value" : "هذا الرمز غير صحيح."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese código no es correcto."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह कोड सही नहीं है।"
+          }
         }
       }
     },
@@ -3073,6 +6383,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لم تكتمل عملية الشراء."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La compra no se completó."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ख़रीद पूरी नहीं हुई।"
           }
         }
       }
@@ -3084,6 +6406,18 @@
             "state" : "translated",
             "value" : "افتح المزامنة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear la sincronización"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक अनलॉक करें"
+          }
         }
       }
     },
@@ -3094,6 +6428,18 @@
             "state" : "translated",
             "value" : "استخدم بريدًا آخر"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar otro correo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दूसरा ईमेल इस्तेमाल करें"
+          }
         }
       }
     },
@@ -3103,6 +6449,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أنت مسجّل الحضور على جهاز آخر. سجّل الانصراف هناك أولًا."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes una sesión en curso en otro dispositivo. Primero haz check-out allí."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "किसी दूसरे डिवाइस पर आपका सेशन जारी है। पहले वहाँ चेक आउट करें।"
           }
         }
       }
@@ -3115,6 +6473,18 @@
             "state" : "translated",
             "value" : "يضيف حسابك %1$@ و%2$@ إلى هذا الجهاز. لا يُحذف شيء هنا."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cuenta añade %1$@ y %2$@ a este dispositivo. Aquí no se elimina nada."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपके खाते से इस डिवाइस पर %1$@ और %2$@ जुड़ेंगे। यहाँ से कुछ नहीं हटेगा।"
+          }
         }
       }
     },
@@ -3125,6 +6495,18 @@
             "state" : "translated",
             "value" : "الدفع قيد المعالجة. تُفتح المزامنة عند اكتماله."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu pago está pendiente. La sincronización se desbloquea cuando se complete."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका भुगतान बाकी है। पूरा होते ही सिंक अनलॉक हो जाएगा।"
+          }
         }
       }
     },
@@ -3134,6 +6516,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إدارة الإشعارات"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestionar notificaciones"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सूचनाएँ मैनेज करें"
           }
         }
       }
@@ -3146,6 +6540,18 @@
             "state" : "translated",
             "value" : "سجلّ واحد على كل أجهزتك"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un solo registro en todos tus dispositivos"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर डिवाइस पर एक ही रिकॉर्ड"
+          }
         }
       }
     },
@@ -3156,6 +6562,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أنشئ حسابًا ببريدك الإلكتروني، فتنتقل عاداتك وجلساتك معك إلى كل جهاز تسجّل الدخول فيه."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea una cuenta con tu correo, y tus hábitos y sesiones te seguirán a cada dispositivo en el que inicies sesión."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपने ईमेल से खाता बनाएँ, और आपकी आदतें और सेशन हर उस डिवाइस पर मिलेंगे जिस पर आप साइन इन करेंगे।"
           }
         }
       }
@@ -3168,6 +6586,18 @@
             "state" : "translated",
             "value" : "خاصّ بك"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siempre privado"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "निजी रहता है"
+          }
         }
       }
     },
@@ -3178,6 +6608,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "يُنقل سجلّك عبر اتصال مشفّر ويُحفظ بأمان، ولا يُشارَك أو يُباع أو يُستخدم للإعلانات أبدًا."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu registro viaja por una conexión cifrada y se guarda de forma segura. Nunca se comparte, se vende ni se usa para anuncios."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका रिकॉर्ड एन्क्रिप्टेड कनेक्शन से जाता है और सुरक्षित रखा जाता है। इसे कभी शेयर नहीं किया जाता, बेचा नहीं जाता और विज्ञापनों के लिए इस्तेमाल नहीं किया जाता।"
           }
         }
       }
@@ -3190,6 +6632,18 @@
             "state" : "translated",
             "value" : "شراء واحد يبقى لك دائمًا"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una sola compra, tuya para siempre"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक बार ख़रीदें, हमेशा के लिए आपका"
+          }
         }
       }
     },
@@ -3200,6 +6654,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تكلفة المزامنة %1$@ مرة واحدة، بلا اشتراك."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización cuesta %@ una sola vez, sin suscripción."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक की क़ीमत %@ है, सिर्फ़ एक बार, कोई सब्सक्रिप्शन नहीं।"
           }
         }
       }
@@ -3212,6 +6678,18 @@
             "state" : "translated",
             "value" : "المزامنة شراء لمرة واحدة، بلا اشتراك."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización es una compra única, sin suscripción."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक एक बार की ख़रीद है, कोई सब्सक्रिप्शन नहीं।"
+          }
         }
       }
     },
@@ -3223,6 +6701,18 @@
             "state" : "translated",
             "value" : "ويشمل كل جهاز تسجّل الدخول فيه بهذا البريد."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cubre todos los dispositivos en los que inicies sesión con este correo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस ईमेल से आप जिस भी डिवाइस पर साइन इन करेंगे, सब इसमें शामिल हैं।"
+          }
         }
       }
     },
@@ -3233,6 +6723,18 @@
             "state" : "translated",
             "value" : "التالي"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiente"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आगे"
+          }
         }
       }
     },
@@ -3242,6 +6744,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الصفحة %1$lld من %2$lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página %1$lld de %2$lld"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पेज %1$lld, कुल %2$lld"
           }
         }
       }
@@ -3254,6 +6768,18 @@
             "state" : "translated",
             "value" : "أدخل بريدك الإلكتروني"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe tu correo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपना ईमेल डालें"
+          }
         }
       }
     },
@@ -3264,6 +6790,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "سنرسل إليك رمزًا من 6 أرقام لتسجيل الدخول. والبريد الجديد يبدأ حسابًا جديدًا."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te enviaremos un código de 6 dígitos para iniciar sesión. Un correo nuevo crea una cuenta nueva."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "साइन इन के लिए हम आपको 6 अंकों का कोड भेजेंगे। नए ईमेल से नया खाता बनता है।"
           }
         }
       }
@@ -3276,6 +6814,18 @@
             "state" : "translated",
             "value" : "تحقّق من بريدك الإلكتروني"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa tu correo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपना ईमेल देखें"
+          }
         }
       }
     },
@@ -3285,6 +6835,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "سجّل الدخول للمزامنة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión para sincronizar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक करने के लिए साइन इन करें"
           }
         }
       }
@@ -3296,6 +6858,18 @@
             "state" : "translated",
             "value" : "نجلب عاداتك"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trayendo tus hábitos"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपकी आदतें लाई जा रही हैं"
+          }
         }
       }
     },
@@ -3305,6 +6879,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ننقل سجلك إلى هذا الجهاز."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llevando tu registro a este dispositivo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका रिकॉर्ड इस डिवाइस पर लाया जा रहा है।"
           }
         }
       }
@@ -3316,6 +6902,18 @@
             "state" : "translated",
             "value" : "حاول مجددًا"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "फिर कोशिश करें"
+          }
         }
       }
     },
@@ -3325,6 +6923,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "رجوع"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atrás"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "वापस"
           }
         }
       }
@@ -3336,6 +6946,18 @@
             "state" : "translated",
             "value" : "لا توجد عادة نشطة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún hábito activo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोई सक्रिय आदत नहीं"
+          }
         }
       }
     },
@@ -3346,6 +6968,18 @@
             "state" : "translated",
             "value" : "أضف عادة أو استعد عادة مؤرشفة لتسجيل حضورك."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade un hábito o restaura uno para hacer check-in."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक इन करने के लिए आदत जोड़ें या कोई पुरानी आदत वापस लाएँ।"
+          }
         }
       }
     },
@@ -3355,6 +6989,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استعادة عادة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar hábito"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आदत वापस लाएँ"
           }
         }
       }
@@ -3367,6 +7013,18 @@
             "state" : "translated",
             "value" : "جارٍ تسجيل الدخول…"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciando sesión…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "साइन इन हो रहा है…"
+          }
         }
       }
     },
@@ -3377,6 +7035,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "جارٍ إرسال الرمز…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando código…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोड भेजा जा रहा है…"
           }
         }
       }
@@ -3389,6 +7059,18 @@
             "state" : "translated",
             "value" : "أرسل رمزًا جديدًا"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar un código nuevo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नया कोड भेजें"
+          }
         }
       }
     },
@@ -3399,6 +7081,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "جارٍ التحقّق…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जाँच हो रही है…"
           }
         }
       }
@@ -3411,6 +7105,18 @@
             "state" : "translated",
             "value" : "جارٍ الدمج…"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combinando…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मिलाया जा रहा है…"
+          }
         }
       }
     },
@@ -3421,6 +7127,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "جارٍ الشراء…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprando…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ख़रीदा जा रहा है…"
           }
         }
       }
@@ -3433,6 +7151,18 @@
             "state" : "translated",
             "value" : "جارٍ الإلغاء…"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelando…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रद्द किया जा रहा है…"
+          }
         }
       }
     },
@@ -3443,6 +7173,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "جارٍ الإزالة…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitando…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हटाया जा रहा है…"
           }
         }
       }
@@ -3455,6 +7197,18 @@
             "state" : "translated",
             "value" : "جارٍ الإبقاء…"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservando…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "खाता रखा जा रहा है…"
+          }
         }
       }
     },
@@ -3465,6 +7219,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "جارٍ الحذف…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मिटाया जा रहा है…"
           }
         }
       }
@@ -3477,6 +7243,18 @@
             "state" : "translated",
             "value" : "جارٍ المزامنة…"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizando…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक हो रहा है…"
+          }
         }
       }
     },
@@ -3487,6 +7265,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تنتظر التغييرات التي أجريتها هنا المزامنة."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los cambios hechos aquí están esperando para sincronizarse."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यहाँ किए गए बदलाव सिंक होने का इंतज़ार कर रहे हैं।"
           }
         }
       }
@@ -3499,6 +7289,18 @@
             "state" : "translated",
             "value" : "لم تتم المزامنة بعد."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún sin sincronizar."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अभी सिंक नहीं हुआ है।"
+          }
         }
       }
     },
@@ -3509,6 +7311,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "آخر مزامنة الساعة %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última sincronización: %@."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पिछला सिंक: %@।"
           }
         }
       }
@@ -3521,6 +7335,18 @@
             "state" : "translated",
             "value" : "آخر مزامنة %1$@ الساعة %2$@."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última sincronización: %1$@, %2$@."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पिछला सिंक: %1$@, %2$@।"
+          }
         }
       }
     },
@@ -3531,6 +7357,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "آخر نشاط الساعة %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última actividad: %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पिछली बार सक्रिय: %@"
           }
         }
       }
@@ -3543,6 +7381,18 @@
             "state" : "translated",
             "value" : "آخر نشاط %1$@ الساعة %2$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última actividad: %1$@, %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पिछली बार सक्रिय: %1$@, %2$@"
+          }
         }
       }
     },
@@ -3553,6 +7403,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الأجهزة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डिवाइस"
           }
         }
       }
@@ -3565,6 +7427,18 @@
             "state" : "translated",
             "value" : "هذا الجهاز"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह डिवाइस"
+          }
         }
       }
     },
@@ -3576,6 +7450,18 @@
             "state" : "translated",
             "value" : "جهاز Android"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivo Android"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Android डिवाइस"
+          }
         }
       }
     },
@@ -3583,6 +7469,18 @@
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone"
+          }
+        },
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "iPhone"
@@ -3598,6 +7496,18 @@
             "state" : "translated",
             "value" : "جهاز"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डिवाइस"
+          }
         }
       }
     },
@@ -3608,6 +7518,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "حدّث التطبيق"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar la app"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप अपडेट करें"
           }
         }
       }
@@ -3620,6 +7542,18 @@
             "state" : "translated",
             "value" : "تأخّرت المزامنة في الرد. حاول مجددًا."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización tardó demasiado en responder. Inténtalo de nuevo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक ने जवाब देने में बहुत देर लगाई। फिर कोशिश करें।"
+          }
         }
       }
     },
@@ -3630,6 +7564,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "المزامنة لا تعمل الآن. حاول مجددًا بعد بضع دقائق."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización no funciona en este momento. Inténtalo de nuevo en unos minutos."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक अभी काम नहीं कर रहा। कुछ मिनट बाद फिर कोशिश करें।"
           }
         }
       }
@@ -3642,6 +7588,18 @@
             "state" : "translated",
             "value" : "طُلبت رموز كثيرة. انتظر دقيقة ثم حاول مجددًا."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se pidieron demasiados códigos. Espera un minuto e inténtalo de nuevo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बहुत ज़्यादा कोड माँगे गए। एक मिनट रुकें, फिर कोशिश करें।"
+          }
         }
       }
     },
@@ -3653,6 +7611,18 @@
             "state" : "translated",
             "value" : "سُجّل خروجك. سجّل الدخول مجددًا لمواصلة المزامنة."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se cerró tu sesión. Iníciala de nuevo para seguir sincronizando."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आप साइन आउट हो गए हैं। सिंक जारी रखने के लिए फिर साइन इन करें।"
+          }
         }
       }
     },
@@ -3663,6 +7633,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "حدث خطأ ما على هذا الجهاز. حاول مجددًا."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algo falló en este dispositivo. Inténtalo de nuevo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस डिवाइस पर कुछ गड़बड़ हुई। फिर कोशिश करें।"
           }
         }
       }
@@ -3729,6 +7711,48 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Enviar un código nuevo en %lld segundo"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Enviar un código nuevo en %lld de segundos"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Enviar un código nuevo en %lld segundos"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld सेकंड में नया कोड भेजें"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld सेकंड में नया कोड भेजें"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -3738,6 +7762,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "حذف حساب المزامنة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar cuenta de sincronización"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक खाता मिटाएँ"
           }
         }
       }
@@ -3749,6 +7785,18 @@
             "state" : "translated",
             "value" : "بعد سبعة أيام تُحذف نسخة سجلك على الخادم وحساب المزامنة. يبقى سجلك على هذا الجهاز، ويمكن استعادة شرائك على حساب جديد."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En siete días se eliminan la copia de tu registro en el servidor y tu cuenta de sincronización. Tu registro se queda en este dispositivo, y puedes restaurar tu compra en una cuenta nueva."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सात दिन में सर्वर पर रखी आपके रिकॉर्ड की कॉपी और आपका सिंक खाता मिटा दिए जाएँगे। आपका रिकॉर्ड इस डिवाइस पर रहेगा, और आपकी ख़रीद नए खाते पर वापस लाई जा सकती है।"
+          }
         }
       }
     },
@@ -3758,6 +7806,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الإبقاء على حسابي"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservar mi cuenta"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मेरा खाता रखें"
           }
         }
       }
@@ -3769,6 +7829,18 @@
             "state" : "translated",
             "value" : "إزالة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हटाएँ"
+          }
         }
       }
     },
@@ -3778,6 +7850,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "اضبط قفل الشاشة لحذف حساب المزامنة."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura un bloqueo de pantalla para eliminar tu cuenta de sincronización."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक खाता मिटाने के लिए स्क्रीन लॉक सेट करें।"
           }
         }
       }
@@ -3789,6 +7873,18 @@
             "state" : "translated",
             "value" : "جارٍ إعداد المزامنة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurando la sincronización"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक सेट हो रहा है"
+          }
         }
       }
     },
@@ -3798,6 +7894,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "توقفت المزامنة عند تغيير تعذّرت على هذا الجهاز قراءته."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización se detuvo en un cambio que este dispositivo no pudo leer."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक ऐसे बदलाव पर रुक गया जिसे यह डिवाइस पढ़ नहीं सका।"
           }
         }
       }
@@ -3809,6 +7917,18 @@
             "state" : "translated",
             "value" : "هذا الشراء مرتبط بحساب مزامنة آخر. ألغِ، ثم سجّل الدخول بالبريد الإلكتروني الذي اشتريت به."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta compra pertenece a otra cuenta de sincronización. Cancela e inicia sesión con el correo con el que la hiciste."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह ख़रीद किसी दूसरे सिंक खाते की है। रद्द करें, फिर उस ईमेल से साइन इन करें जिससे इसे ख़रीदा था।"
+          }
         }
       }
     },
@@ -3818,6 +7938,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "افتح القفل لتأكيد هويتك"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea para confirmar que eres tú"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह आप ही हैं, इसकी पुष्टि के लिए अनलॉक करें"
           }
         }
       }
@@ -3829,6 +7961,18 @@
             "state" : "translated",
             "value" : "سجلك أكبر من أن تُحفظ نسخة كاملة منه على الخادم. تستمر المزامنة."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu registro es demasiado grande para una copia completa en el servidor. La sincronización continúa."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका रिकॉर्ड इतना बड़ा है कि सर्वर पर उसकी पूरी कॉपी नहीं रखी जा सकती। सिंक जारी रहेगा।"
+          }
         }
       }
     },
@@ -3838,6 +7982,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "حُذف حساب المزامنة. سجلك ما زال على هذا الجهاز."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se eliminó tu cuenta de sincronización. Tu registro sigue en este dispositivo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका सिंक खाता मिटा दिया गया। आपका रिकॉर्ड अब भी इस डिवाइस पर है।"
           }
         }
       }
@@ -3849,6 +8005,18 @@
             "state" : "translated",
             "value" : "سيُحذف حساب المزامنة في %@."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cuenta de sincronización se eliminará el %@."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका सिंक खाता %@ को मिटा दिया जाएगा।"
+          }
         }
       }
     },
@@ -3858,6 +8026,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "العادات المؤرشفة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hábitos archivados"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आर्काइव की गई आदतें"
           }
         }
       }
@@ -3869,6 +8049,18 @@
             "state" : "translated",
             "value" : "العادات المؤرشفة (%lld)"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hábitos archivados (%lld)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आर्काइव की गई आदतें (%lld)"
+          }
         }
       }
     },
@@ -3878,6 +8070,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استُعيدت %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se restauró %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ वापस आ गई"
           }
         }
       }
@@ -3889,6 +8093,18 @@
             "state" : "translated",
             "value" : "استُعيدت العادة"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se restauró el hábito"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आदत वापस आ गई"
+          }
         }
       }
     },
@@ -3899,6 +8115,18 @@
             "state" : "translated",
             "value" : "تعديل %1$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ में बदलाव करें"
+          }
         }
       }
     },
@@ -3908,6 +8136,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استعادة %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ वापस लाएँ"
           }
         }
       }

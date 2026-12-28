@@ -45,11 +45,11 @@ targets:
         buildPhase: resources
       - path: ../android/src/main/res/raw/apache_2_0.txt
         buildPhase: resources
-      # The SIL Open Font License the three typefaces below are under, as Android bundles it.
+      # The SIL Open Font License the typefaces below are under, as Android bundles it.
       - path: ../android/src/main/res/raw/ofl_1_1.txt
         buildPhase: resources
-      # Outfit, Manrope and IBM Plex Sans Arabic: Android's own files, referenced rather than copied
-      # so the two apps cannot drift. Registered by `UIAppFonts` in SleevesUpInfo.plist.
+      # Outfit, Manrope, and IBM Plex Sans Arabic and Devanagari: Android's own files, referenced
+      # rather than copied so the two apps cannot drift. Registered by `UIAppFonts` in SleevesUpInfo.plist.
       - path: ../android/src/main/res/font
         type: folder
         buildPhase: resources

@@ -102,7 +102,24 @@ class NudgeCopyRulesTest {
 
         val BANNED_AR = Regex("هدف|سلسلة|أمس|البارحة|مرة أخرى|ساعة|ساعات|صورة|أسرع|!")
 
-        val BANNED = mapOf("values" to BANNED_EN, "values-ar" to BANNED_AR)
+        val BANNED_ES = Regex(
+            "\\b(racha|fallaste|faltaste|otra vez|de nuevo|atrás|ayer|meta|objetivo|horas?|mejor|fotos?|selfi|" +
+                "captura|prisa|asistencia)\\b|[!¡]",
+            RegexOption.IGNORE_CASE,
+        )
+
+        // No \b: a Devanagari vowel sign is no word character to it. कल is only a word by itself.
+        val BANNED_HI = Regex(
+            "लक्ष्य|लगातार|फिर से|दोबारा|घंट|सबसे अच्छ|फ़ोटो|फोटो|सेल्फ़ी|चूक|छूट|जल्दी|पीछे|हाज़िरी|उपस्थिति|" +
+                "(?<![\\p{L}\\p{M}])कल(?![\\p{L}\\p{M}])|!",
+        )
+
+        val BANNED = mapOf(
+            "values" to BANNED_EN,
+            "values-ar" to BANNED_AR,
+            "values-es" to BANNED_ES,
+            "values-hi" to BANNED_HI,
+        )
 
         /** The words beside the lines: the two background actions and both channel descriptions. */
         val SURROUNDING_NAMES = listOf(
@@ -112,8 +129,11 @@ class NudgeCopyRulesTest {
             "nudge_channel_description",
         )
 
-        val DESTRUCTIVE = Regex("\\b(delete|remove|clear|dismiss|forever)\\b|حذف|إزالة|مسح", RegexOption.IGNORE_CASE)
+        val DESTRUCTIVE = Regex(
+            "\\b(delete|remove|clear|dismiss|forever|eliminar|borrar|quitar)\\b|حذف|إزالة|مسح|हटा|मिटा",
+            RegexOption.IGNORE_CASE,
+        )
 
-        val CADENCE = Regex("\\bonce\\b|مرة واحدة", RegexOption.IGNORE_CASE)
+        val CADENCE = Regex("\\bonce\\b|مرة واحدة|\\buna vez\\b|एक बार", RegexOption.IGNORE_CASE)
     }
 }

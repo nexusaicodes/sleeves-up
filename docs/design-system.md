@@ -143,7 +143,7 @@ Everything drawn over the camera preview darkens it with **night paper (`#0e1830
 
 ## Typography
 
-Two bundled typefaces split by reading size: **Outfit** for display, headline and title, **Manrope** for body and label. Their x-heights (0.460 vs 0.540 em) make each wrong at the other's size. Under Arabic, **IBM Plex Sans Arabic** replaces both (no per-glyph fallback on either platform). Sizes are Material 3's, all in `sp` (Android) or scaled with Dynamic Type from the named text style (iOS). The full mechanics (Spark's one-family theme, `AppTypography`, the M3 bridge) are in the typeface convention of `docs/conventions.md`.
+Two bundled typefaces split by reading size: **Outfit** for display, headline and title, **Manrope** for body and label. Their x-heights (0.460 vs 0.540 em) make each wrong at the other's size. Under Arabic and Hindi, **IBM Plex Sans Arabic** and **IBM Plex Sans Devanagari** replace both (no per-glyph fallback on either platform). Hindi takes no letter spacing (Material's would cut the headline Devanagari letters hang from; iOS sets none in any language). Sizes are Material 3's, all in `sp` (Android) or scaled with Dynamic Type from the named text style (iOS). The full mechanics (Spark's one-family theme, `AppTypography`, the M3 bridge) are in the typeface convention of `docs/conventions.md`.
 
 **Each role has one weight, baked into the token.** A call site never passes `fontWeight`; a different weight is a different token, and a new one is asked for.
 
@@ -164,12 +164,12 @@ Two bundled typefaces split by reading size: **Outfit** for display, headline an
 | Caption | Manrope | 12 | Regular | Spark `caption` | `AppFont.bodySmall` | Secondary lines; every subtitle (a card's, History's day summary), in `onBackgroundVariant` and never emphasised; the session ledger, chart axes |
 | Small | Manrope | 11 | Medium | Spark `small` | `AppFont.labelSmall` | The smallest labels |
 | Label | Manrope | 14 | Medium | Spark `callout` | `AppFont.labelLarge` | Every button's label but the Check-In action's, full-screen actions included; on iOS the navigation bar's buttons too |
-| Tab label (iOS) | Manrope | 10 | Medium | — | `AppChrome` | The system tab bar's labels, at the bar's own size. Android's are Spark's |
+| Tab label (iOS) | Manrope | 10 | Medium | — | `AppChrome` | The system tab bar's labels, at the bar's own size; under Hindi 2 (`Spacing.xxs`) lower, so its vowel signs clear the icon. Android's are Spark's, on one line: at a large font scale a name wider than its quarter of the bar shrinks to fit, never below its default size |
 | Segment label (iOS) | Manrope | 13 | Medium | — | `AppChrome` | The system segmented control's labels, at the control's own size. Android's are Spark's |
 
 - **Emphasis in body and caption text is the Medium weight** (Spark's `.highlight`; iOS's `…Emphasis`), never SemiBold or Bold. The one Bold body text is the calendar's today number, since today and other days share ink and weight is half of what marks it.
 - **Ticking and stacked figures are tabular**: `tabularFigures()` (Android), `.monospacedDigit()` (iOS). Outfit's `1` is half the width of its `0`.
-- **Monospace is the one code face**, and code is the only thing it sets: the Licences screen's Maven coordinates (`FontFamily.Monospace`). A licence's full text is prose, reflowed into `caption` Manrope. Licence text is Latin in both languages: the full text is set left to right, and the coordinates and copyright lines are isolated left to right inside the page's direction, so an Arabic page keeps their order (`androidx.*`, a closing full stop).
+- **Monospace is the one code face**, and code is the only thing it sets: the Licences screen's Maven coordinates (`FontFamily.Monospace`). A licence's full text is prose, reflowed into `caption` Manrope. Licence text is Latin in every language: the full text is set left to right, and the coordinates and copyright lines are isolated left to right inside the page's direction, so an Arabic page keeps their order (`androidx.*`, a closing full stop).
 - **The widget and the Live Activity draw the system face** (Android `sans-serif-medium`, iOS's text styles), deliberately: neither extension bundles the app's fonts.
 
 ## Spacing

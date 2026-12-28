@@ -1,7 +1,7 @@
 import Foundation
 
 /// The locale every screen, widget and notification formats in: the language iOS resolved for the
-/// app (English or Arabic, from `Localizable.xcstrings`) in the device's region, with Latin digits
+/// app (one in `Localizable.xcstrings`) in the device's region, with Latin digits
 /// whatever the language, as Android's `nu-latn` extension gives. The region and its preferences
 /// (week start, 12- or 24-hour clock) stay the device's.
 enum AppLocale {

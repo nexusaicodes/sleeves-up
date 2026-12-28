@@ -349,6 +349,7 @@
     <string name="licenses_note_outfit">أحجام العرض والعناوين.</string>
     <string name="licenses_note_manrope">أحجام النصوص والتسميات.</string>
     <string name="licenses_note_plex_arabic">جميع النصوص حين يكون التطبيق بالعربية.</string>
+    <string name="licenses_note_plex_devanagari">جميع النصوص حين يكون التطبيق بالهندية.</string>
     <string name="licenses_note_spark">نظام تصميم لـ Jetpack Compose.</string>
     <string name="licenses_note_compose_multiplatform">إصدارات JetBrains من Compose، ويعتمد عليها Spark.</string>
     <string name="licenses_note_jetbrains_androidx">إصدارات JetBrains من Lifecycle وSavedState وWindow، ويعتمد عليها Spark.</string>

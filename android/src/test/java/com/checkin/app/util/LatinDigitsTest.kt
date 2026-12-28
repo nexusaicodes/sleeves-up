@@ -26,6 +26,14 @@ class LatinDigitsTest {
         assertEquals("1.5", String.format(latin, "%.1f", 1.5f))
     }
 
+    /** A device may number Hindi in Devanagari digits by its own setting. */
+    @Test
+    fun `a hindi device set to devanagari digits still reads latin ones`() {
+        val devanagari = Locale.forLanguageTag("hi-IN-u-nu-deva")
+        assertEquals("१५", String.format(devanagari, "%d", 15))
+        assertEquals("15", String.format(devanagari.withLatinDigits(), "%d", 15))
+    }
+
     @Test
     fun `the default locale numbers in latin digits once set, keeping its language`() {
         val saved = Locale.getDefault()

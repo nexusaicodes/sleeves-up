@@ -232,15 +232,15 @@ the email address and the purchase; the widget's collects nothing.
   to 10:00, and a habit restored onto a minute taken meanwhile moves to the nearest free time first,
   with a toast saying so. Rows state each habit's reminder time and nothing else.
 
-Copy is English and Modern Standard Arabic, in one string catalog, `Common/Localizable.xcstrings`,
+Copy is English, Modern Standard Arabic, Spanish and Hindi, in one string catalog, `Common/Localizable.xcstrings`,
 compiled into the app and the widget extension (the two permission reasons are in
 `SleevesUp/InfoPlist.xcstrings`). Each key is the English line, with the Android app's
-`values-ar` text wherever Android has the same English, Android's plural forms (all six in Arabic)
+`values-*` text wherever Android has the same English, Android's plural forms (all six in Arabic)
 for every count, and Android's unit letters for durations. `AppLocale.current` is the language iOS
 chose for the app in the device's region, with Latin digits, as Android's `nu-latn`; every screen,
 widget and date format reads it, and `String(app:)` translates a line built in code. The reminder
-copy is looked up by its English line, and `NudgeCatalogTests` checks both languages against
-Android's. A new user-facing string needs its Arabic in the same commit (`LocalizationTests` fails on
+copy is looked up by its English line, and `NudgeCatalogTests` checks every language against
+Android's. A new user-facing string needs every language in the same commit (`LocalizationTests` fails on
 a catalog key without one); build with `SWIFT_EMIT_LOC_STRINGS=YES` to list the keys the compiler
 extracts. Reports' line and bar charts mirror under Arabic; the donut and the mark do not.
 

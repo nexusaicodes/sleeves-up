@@ -7,13 +7,15 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.adevinta.spark.tokens.SparkTypography
 import com.adevinta.spark.tokens.sparkTypography
 import com.checkin.app.R
 import java.util.Locale
 
 /*
- * Two Latin families, split by the size they are read at (Arabic replaces both — see `Arabic`).
+ * Two Latin families, split by the size they are read at (Arabic and Hindi each replace both —
+ * see `Arabic` and `Devanagari`).
  *
  * Outfit's x-height is 0.460 em against Manrope's 0.540 — a difference that decides the split rather
  * than following from it. Outfit reads as elegant on the 45sp gauge and would be thin in a 12sp
@@ -60,21 +62,43 @@ private val Arabic = FontFamily(
     Font(R.font.plex_arabic_bold, FontWeight.Bold),
 )
 
+/**
+ * Hindi, at every size, for the reason `Arabic` gives: Plex Devanagari is its sibling, with the same
+ * Latin and the same tabular digits.
+ */
+private val Devanagari = FontFamily(
+    Font(R.font.plex_devanagari_regular, FontWeight.Normal),
+    Font(R.font.plex_devanagari_medium, FontWeight.Medium),
+    Font(R.font.plex_devanagari_semibold, FontWeight.SemiBold),
+    Font(R.font.plex_devanagari_bold, FontWeight.Bold),
+)
+
 /** The families one language is set in: [display] for Outfit's sizes, [text] for Manrope's. */
-private class Faces(val display: FontFamily, val text: FontFamily)
+private class Faces(val display: FontFamily, val text: FontFamily) {
+
+    /**
+     * Whether letters may stand apart. Devanagari's hang from one headline, which Material 3's letter
+     * spacing would cut between every two of them.
+     */
+    val spaced: Boolean get() = this !== Hindi
+}
+
+private val Hindi = Faces(display = Devanagari, text = Devanagari)
 
 private fun facesFor(locale: Locale): Faces = when (locale.language) {
     "ar" -> Faces(display = Arabic, text = Arabic)
+    "hi" -> Hindi
     else -> Faces(display = Display, text = Text)
 }
 
-// Only the family is swapped: every size, line height and letter spacing stays as Material 3 tuned
-// it. Styles the app doesn't use yet are mapped too, so a future call site inherits the right family
-// rather than silently falling back to the system font.
+// Only the family is swapped: every size and line height stays as Material 3 tuned it, and so does the
+// letter spacing where the script allows any. Styles the app doesn't use yet are mapped too, so a
+// future call site inherits the right family rather than silently falling back to the system font.
 private val Default = Typography()
 
 /**
- * The app's full Material 3 type for [locale]: the Outfit/Manrope split, or Plex Arabic throughout.
+ * The app's full Material 3 type for [locale]: the Outfit/Manrope split, or one Plex throughout under
+ * Arabic and Hindi.
  *
  * Not the theme's typography: Spark's bridge builds that from [sparkTypographyFor]. This is the
  * fallback for what Spark cannot reach — the M3 time picker's local theme, and the language picker
@@ -84,27 +108,29 @@ fun typographyFor(locale: Locale): Typography {
     val faces = facesFor(locale)
     val display = faces.display
     val text = faces.text
+    fun TextStyle.set(family: FontFamily) =
+        copy(fontFamily = family, letterSpacing = if (faces.spaced) letterSpacing else 0.sp)
     return Typography(
-        displayLarge = Default.displayLarge.copy(fontFamily = display),
-        displayMedium = Default.displayMedium.copy(fontFamily = display),
-        displaySmall = Default.displaySmall.copy(fontFamily = display),
-        headlineLarge = Default.headlineLarge.copy(fontFamily = display),
-        headlineMedium = Default.headlineMedium.copy(fontFamily = display),
-        headlineSmall = Default.headlineSmall.copy(fontFamily = display),
-        titleLarge = Default.titleLarge.copy(fontFamily = display),
-        titleMedium = Default.titleMedium.copy(fontFamily = display),
-        titleSmall = Default.titleSmall.copy(fontFamily = display),
-        bodyLarge = Default.bodyLarge.copy(fontFamily = text),
-        bodyMedium = Default.bodyMedium.copy(fontFamily = text),
-        bodySmall = Default.bodySmall.copy(fontFamily = text),
-        labelLarge = Default.labelLarge.copy(fontFamily = text),
-        labelMedium = Default.labelMedium.copy(fontFamily = text),
-        labelSmall = Default.labelSmall.copy(fontFamily = text),
+        displayLarge = Default.displayLarge.set(display),
+        displayMedium = Default.displayMedium.set(display),
+        displaySmall = Default.displaySmall.set(display),
+        headlineLarge = Default.headlineLarge.set(display),
+        headlineMedium = Default.headlineMedium.set(display),
+        headlineSmall = Default.headlineSmall.set(display),
+        titleLarge = Default.titleLarge.set(display),
+        titleMedium = Default.titleMedium.set(display),
+        titleSmall = Default.titleSmall.set(display),
+        bodyLarge = Default.bodyLarge.set(text),
+        bodyMedium = Default.bodyMedium.set(text),
+        bodySmall = Default.bodySmall.set(text),
+        labelLarge = Default.labelLarge.set(text),
+        labelMedium = Default.labelMedium.set(text),
+        labelSmall = Default.labelSmall.set(text),
     )
 }
 
 /**
- * The one family Spark stamps onto every style it holds: Manrope, or Plex Arabic under Arabic.
+ * The one family Spark stamps onto every style it holds: Manrope, or Plex under Arabic and Hindi.
  *
  * Spark's theme applies a single family to all of its typography, so the Outfit/Manrope split
  * cannot live inside it. Spark's own controls draw body and label text (button labels, fields), which
@@ -137,7 +163,7 @@ fun sparkTypographyFor(locale: Locale): SparkTypography {
 }
 
 /**
- * The display, headline and title styles, in Outfit (Plex Arabic under Arabic), and [todayNumber],
+ * The display, headline and title styles, in Outfit (Plex under Arabic and Hindi), and [todayNumber],
  * the one body style at a weight Spark's typography does not hold; read through [LocalAppTypography].
  *
  * They sit outside Spark's typography because Spark stamps one family on everything it holds, and

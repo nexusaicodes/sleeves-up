@@ -8,7 +8,7 @@ struct SessionIntervalRow: View {
 
     let session: StoredSession
 
-    /// The duration column: wide enough for "12h 59m" in either language at the default size, and
+    /// The duration column: wide enough for "12h 59m" in every language at the default size, and
     /// growing with Dynamic Type to twice that. The duration always keeps its full width; only the
     /// range gives way.
     @ScaledMetric(relativeTo: .caption) private var durationColumn: CGFloat = 60

@@ -23,10 +23,10 @@ import com.checkin.app.util.AppLanguage
 import java.util.Locale
 
 /**
- * The App language row and its picker: System default, English, العربية — and nothing else.
+ * The App language row and its picker: System default, then each language the app ships, named in itself.
  *
  * Android's own App language screen lists every locale the device's languages, keyboards and SIM
- * suggest in a supported language, region variants and duplicates included. This offers the three
+ * suggest in a supported language, region variants and duplicates included. This offers the
  * choices that actually differ, but writes the same per-app setting through
  * [com.checkin.app.platform.LanguageSettings], so the system screen and this one always agree.
  * Choosing applies at once: the platform recreates the activity and
@@ -93,12 +93,14 @@ private fun AppLanguage.label(): String = stringResource(
         AppLanguage.SYSTEM -> R.string.language_system_default
         AppLanguage.ENGLISH -> R.string.language_english
         AppLanguage.ARABIC -> R.string.language_arabic
+        AppLanguage.SPANISH -> R.string.language_spanish
+        AppLanguage.HINDI -> R.string.language_hindi
     },
 )
 
 /**
  * Each language's name in that language's own face: Compose does no per-glyph fallback, so العربية
- * set in the English type would fall to a system face instead of the bundled Plex Arabic. System
+ * or हिन्दी set in the English type would fall to a system face instead of its bundled Plex. System
  * default is read in the screen's language, so it keeps the screen's type.
  */
 @Composable
