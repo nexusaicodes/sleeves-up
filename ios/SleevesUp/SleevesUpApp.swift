@@ -115,7 +115,7 @@ struct SleevesUpApp: App {
                         recorded("ReportsStore.reload") { try reports.reload() }
                     }
                 } else if openFailed {
-                    Text("Sleeves Up couldn't open its record.").padding(Spacing.l)
+                    RecordFailedView(onRetry: open)
                 }
             }
             .font(AppFont.bodyMedium)
@@ -140,6 +140,8 @@ struct SleevesUpApp: App {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { delegate.taps.expireIfStale(nowMs: Clock.nowMs(Date())) }
+            // A record that would not open is tried again on each return.
+            if phase == .active, openFailed { open() }
             if phase == .active, let store, let habits, let history, let reports {
                 refreshRecorded(store, habits, history, reports)
                 sync?.cameToFront()
@@ -189,7 +191,8 @@ struct SleevesUpApp: App {
         )
     }
 
-    /// Opens the record and closes a forgotten session before the first screen is drawn.
+    /// Opens the record and closes a forgotten session before the first screen is drawn. Does nothing
+    /// once it is open, so a failed open can be tried again (`RecordFailedView`).
     private func open() {
         guard store == nil else { return }
         do {
@@ -209,6 +212,7 @@ struct SleevesUpApp: App {
             store = openedStore
             history = openedHistory
             reports = openedReports
+            openFailed = false
         } catch {
             Diagnostics.record("SleevesUpApp.open", error)
             openFailed = true
