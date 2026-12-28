@@ -26,7 +26,7 @@ staged() { printf '%s\n' "$STAGED_ALL" | grep -qE "$1"; }
 
 if staged '\.sh$|^githooks/|^\.github/.*\.yml$'; then
     echo "pre-commit: linting scripts and workflows..."
-    scripts/lint.sh
+    scripts/lint.sh scripts
 fi
 
 if staged '\.kts?$'; then

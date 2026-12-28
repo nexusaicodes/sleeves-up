@@ -18,29 +18,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build and test
 
-Gradle needs a **JetBrains JDK 21** daemon (Android Studio's bundled one). Versions, the Spark BOM, R8 and the Kotlin compatibility notes are in [`docs/build-and-ci.md`](docs/build-and-ci.md).
+**`make` lists every command**, and CI and the git hooks run the same ones. A bare verb covers all this machine can do (iOS needs a Mac), a suffix one part. Gradle needs a JDK 21, which `scripts/gradle.sh` finds (Android Studio ships one). Versions, the Spark BOM, R8 and the Kotlin compatibility notes are in [`docs/build-and-ci.md`](docs/build-and-ci.md).
 
 ```bash
-export JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-./gradlew check                  -Dorg.gradle.java.installations.paths="$JBR"  # Everything below that verifies, as CI does (needs SYNC_BASE_URL; add -x :shared:iosSimulatorArm64Test to skip the simulator)
-./gradlew :app:testDebugUnitTest -Dorg.gradle.java.installations.paths="$JBR"  # JVM unit tests
-./gradlew :shared:jvmTest        -Dorg.gradle.java.installations.paths="$JBR"  # shared module's tests, JVM
-./gradlew :shared:linkDebugTestIosSimulatorArm64 -Dorg.gradle.java.installations.paths="$JBR"  # shared tests, built for iOS
-./gradlew :shared:iosSimulatorArm64Test -Dorg.gradle.java.installations.paths="$JBR"  # ...and run (needs an iOS simulator runtime)
-./gradlew :app:assembleDebug     -Dorg.gradle.java.installations.paths="$JBR"  # Build debug APK (needs SYNC_BASE_URL)
-./gradlew :app:installDebug      -Dorg.gradle.java.installations.paths="$JBR"  # Install on a device (needs SYNC_BASE_URL)
-./gradlew staticAnalysis         -Dorg.gradle.java.installations.paths="$JBR"  # ktlint + detekt
-./gradlew :app:verifyLicenseCoverage -Dorg.gradle.java.installations.paths="$JBR"  # licence list vs classpath
-./gradlew :app:verifyDocMap          -Dorg.gradle.java.installations.paths="$JBR"  # this file and docs/ vs the tree
-./gradlew :app:verifyMergedManifest  -Dorg.gradle.java.installations.paths="$JBR"  # release manifest vs allowlist
-./gradlew :app:verifyPackagedFonts   -Dorg.gradle.java.installations.paths="$JBR"  # release APK fonts vs res/font
-./gradlew :app:verifyComposableLength -Dorg.gradle.java.installations.paths="$JBR"  # no composable past 120 lines
-./gradlew :app:bundleRelease         -Dorg.gradle.java.installations.paths="$JBR"  # Play bundle (needs SYNC_BASE_URL and keystore.properties)
-./gradlew :app:lintDebug             -Dorg.gradle.java.installations.paths="$JBR"  # Android lint
-./gradlew ktlintFormat           -Dorg.gradle.java.installations.paths="$JBR"  # Auto-fix formatting
+make setup             # git hooks, and what this machine still lacks
+make check             # everything, as CI does: check-android, check-ios, check-scripts
+make test              # unit tests: test-android, test-shared (JVM), test-ios (simulator), test-scripts
+make lint              # lint-kotlin (ktlint + detekt), lint-scripts; lint-swift is not required yet
+make format            # automatic fixes: format-kotlin, format-swift
+make build             # build-android (debug APK), build-ios (simulator)
+make install-android   # debug APK onto a device
+make release-android   # guarded, signed .aab for Play; from main (needs keystore.properties)
+make release-ios TEAM=…  # guarded, signed .ipa for App Store Connect; from main
+make outdated          # newer releases of everything pinned
 ```
 
-Single test class: `./gradlew :shared:jvmTest --tests "com.checkin.app.data.ConsistencyStatsTest"`, or `:app:testDebugUnitTest` for one in `android/`. The iOS app: `ios/generate.sh` writes its Xcode project, `ios/test.sh` runs every iOS test as CI does; see `ios/README.md`.
+Packaging an app needs `SYNC_BASE_URL`. One test class: `make test-shared ARGS='--tests "com.checkin.app.data.ConsistencyStatsTest"'`, or `test-android` for one in `android/`. One Gradle task: `scripts/gradle.sh :app:verifyDocMap` (or `verifyLicenseCoverage`, `verifyMergedManifest`, `verifyPackagedFonts`, `verifyComposableLength`, `verifyVersions`, `lintDebug`; `:shared:verifyIosLicenseCoverage`). A shared change is not done until it compiles for iOS: `scripts/gradle.sh :shared:compileKotlinIosArm64`. The iOS app: `ios/README.md`.
 
 - **Layout.** The Gradle root is the repo root. The Android app is in `android/` but its project path is still **`:app`** (APK `app-release.apk`). Beside it: **`shared/`** (`:shared`, Kotlin Multiplatform: `jvm()`, `iosArm64()`, `iosSimulatorArm64()`, no Android target) and **`ios/`** (SwiftUI, generated from `ios/project.yml`, linking `:shared` as `Shared`). The sync server is the separate `sleeves-up-platform` repository (`docs/sync-api.md`). Source paths in this file (`src/…`, `res/…`, `ui/…`) are under `android/`.
 - **`build-logic/`** is the included build holding the `verify*` tasks and their tests; `android/build.gradle.kts` configures them. Every plugin and library version is in `gradle/libs.versions.toml`. The configuration cache is on, so no task may read the `Project` while it runs.
@@ -53,12 +46,13 @@ Single test class: `./gradlew :shared:jvmTest --tests "com.checkin.app.data.Cons
 ## Workflow
 
 - **IMPORTANT — every change ships through `develop`.** `main` holds only what is released; `develop` collects the next release. Each change is its own branch off `develop`, named `feat/`, `fix/`, `refactor/`, `perf/`, `docs/`, `test/` or `chore/`, and **its PR targets `develop`, never `main`**, squash-merged. `develop` reaches `main` by a merge commit, never a squash. Only a `hotfix/` branch is cut from `main`; `main` is then merged back into `develop`.
-- **Versioning.** `VERSION_CODE` in `gradle.properties` and `CURRENT_PROJECT_VERSION` in `ios/project.yml` are the build day as `YYYYMMDD` (`YYYYMMDDNN` for a same-day rebuild), strictly increasing per store. A release is tagged `android/vX.Y` or `ios/vX.Y`, **once its store has it live**, on the `main` commit the live build came from. Never tag anything else, and never move or reuse a pushed tag.
-- **Static analysis**: ktlint plus detekt (`staticAnalysis`), with **no baseline**, and every Kotlin or Swift compiler warning fails its compile. Answer a finding with a fix, or with a site-level `@Suppress` that carries the reason. `ktlintFormat` is the arbiter of style. A guard that reconciles two sets (docs vs tree, licences vs classpath) fails in **both** directions, or says in its own text which one it leaves uncovered; plant the defect and watch it fail before trusting it.
-- **Pre-commit hook** (`git config core.hooksPath githooks`): runs `staticAnalysis` when a `.kt`/`.kts` file is staged, and refuses keystores and `local.properties`. The pre-push hook refuses a tag that is misnamed or not on `main`.
+- **Versioning.** `VERSION_CODE` in `gradle.properties` and `CURRENT_PROJECT_VERSION` in `ios/project.yml` are `YYYYMMDDNN`, the build day and a counter from `01`, **always with the counter** (a day without one is lower than any day with one), strictly increasing per store; `verifyVersions` holds the form. A release is tagged `android/vX.Y` or `ios/vX.Y`, **once its store has it live**, on the `main` commit the live build came from. Never tag anything else, and never move or reuse a pushed tag.
+- **Static analysis**: ktlint plus detekt (`staticAnalysis`), with **no baseline**, every Kotlin or Swift compiler warning fails its compile, and so does any Android lint warning. Answer a finding with a fix, or with a site-level `@Suppress` that carries the reason. `ktlintFormat` is the arbiter of style. A guard that reconciles two sets (docs vs tree, licences vs classpath) fails in **both** directions, or says in its own text which one it leaves uncovered; plant the defect and watch it fail before trusting it.
+- **Git hooks** (`make setup`): pre-commit lints what is staged (Kotlin, scripts, workflows) and refuses signing keys, `keystore.properties` and `local.properties`. Pre-push refuses a tag that is misnamed, not on `main`, or not the version its commit builds. **`scripts/` and the hooks have tests** (`scripts/test.sh`): a new rule there gets a case it passes and a defect it refuses.
+- **Updates are by hand**: `make outdated` lists them. Read the notes, bump one group at a time, run `make check`. Spark goes alone.
 - **`verifyDocMap`** fails when a package is missing from Key Source Paths below or a listed one is gone, when a backticked `.kt` or `.swift` path or type name here or in `docs/` resolves to nothing, or when a source comment names a `Type.member` that no longer exists. A platform's or library's name goes in `docs/external-names.txt`, where an unused one fails too. It checks names, never values: grep the source for any version, count or SDK level a doc states.
 - **Platform API semantics come from the primary source.** Before building a rule on an API's value range, nullability or guarantee, read the platform's own source or javadoc (AOSP, since `developer.android.com` reference pages fetch empty), or probe the device with a local, never-committed log; recalled semantics have been wrong twice.
-- **CI** has one job per app, run only when a change reaches it: **Android** is `./gradlew check`, **iOS** the shared tests on a simulator and the app's own. No check is required to merge, so read the result before merging, and run `check` (and the iOS tests for a shared or iOS change) first. Rulesets, signing and action pinning: [`docs/build-and-ci.md`](docs/build-and-ci.md).
+- **CI** has one job per app, run only when a change reaches it: **Android** is `make check-android`, **iOS** `make check-ios`, and **Scripts** always runs `make check-scripts`. No check is required to merge, so read the result before merging, and run `make check` first. Rulesets, signing and action pinning: [`docs/build-and-ci.md`](docs/build-and-ci.md).
 
 ## Architecture
 

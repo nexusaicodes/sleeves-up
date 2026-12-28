@@ -87,5 +87,36 @@ refuses "a tag off main" "is not on main" tagged ios/v5.0
 git tag -d ios/v5.0 v5.0 android/v5.1 > /dev/null
 passes "a branch" git push -q origin develop
 
+# --- release-check.sh, for an Android 5.1 cut from main after 5.0 went live
+git switch -q main
+version 2026020101 5.1
+commit "5.1"
+unhook
+git push -q origin main
+git tag android/v5.0 HEAD~1 -f > /dev/null
+export GRADLE_USER_HOME="$work/gradle" ORG_GRADLE_PROJECT_SYNC_BASE_URL=https://sync.example.com
+release() { "$repo/scripts/release-check.sh" "$1"; }
+sync() { ORG_GRADLE_PROJECT_SYNC_BASE_URL="$1" release android; }
+passes "a release from main" release android
+refuses "the first iOS release with no server named" "not set" release ios
+mkdir -p ios/Config && echo 'ios/Config/' > .git/info/exclude
+# shellcheck disable=SC2016 # what ios/Config/write-sync-config.sh writes, for Xcode to read
+printf 'SYNC_BASE_URL = https:/$()/sync.example.com\n' > ios/Config/Sync.xcconfig
+passes "the first iOS release" release ios
+refuses "a placeholder server" "not a real https one" sync https://sync.invalid
+refuses "a server over http" "not a real https one" sync http://sync.example.com
+echo x > stray
+refuses "a build of uncommitted work" "working tree has changes" release android
+rm stray
+git tag android/v5.1
+refuses "a version already live" "already tagged" release android
+git tag -d android/v5.1 > /dev/null
+version 2026010101 5.2
+commit "5.2"
+unhook
+refuses "a commit not on main" "not on main" release android
+git push -q origin main
+refuses "a build number no higher than the last" "not above 2026010101" release android
+
 [[ "$failed" == 0 ]] || exit 1
 echo "Script tests: $count cases pass."

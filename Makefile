@@ -11,7 +11,7 @@ ios = $(if $(MAC),$(1),skipped-$(1))
 .DEFAULT_GOAL := help
 .PHONY: help
 help: ## List the commands
-	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  \033[1m%-17s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  \033[1m%-18s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 	@echo
 	@echo "  ARGS reaches the tool underneath: make test-shared ARGS='--tests \"*ConsistencyStatsTest\"'"
 
@@ -19,7 +19,6 @@ help: ## List the commands
 setup: ## Turn on the git hooks, and say what this machine still needs
 	scripts/setup.sh
 
-##
 .PHONY: check check-android check-ios check-scripts
 check: check-scripts check-android $(call ios,check-ios) ## Everything, as CI runs it
 check-android: ## Kotlin lint, unit tests, Android lint, every verify* guard and the release APK
@@ -38,26 +37,41 @@ test-ios: ## The shared code's tests and the iOS app's, on a simulator
 test-scripts: ## The scripts and git hooks, each against a planted defect
 	scripts/test.sh
 
-.PHONY: lint lint-kotlin lint-scripts
+.PHONY: lint lint-kotlin lint-scripts lint-swift
 lint: lint-kotlin lint-scripts ## Static analysis
 lint-kotlin: ## ktlint and detekt
 	$(GRADLE) staticAnalysis $(ARGS)
 lint-scripts: ## shellcheck and actionlint
-	scripts/lint.sh
+	scripts/lint.sh scripts
+lint-swift: ## SwiftLint
+	scripts/lint.sh swift $(ARGS)
 
-.PHONY: format format-kotlin
-format: format-kotlin ## Fix what can be fixed automatically
+.PHONY: format format-kotlin format-swift
+format: format-kotlin format-swift ## Fix what can be fixed automatically
 format-kotlin: ## ktlint's fixes
 	$(GRADLE) ktlintFormat $(ARGS)
+format-swift: ## SwiftLint's fixes
+	scripts/lint.sh swift --fix $(ARGS)
 
-.PHONY: build build-android build-ios install-android
+.PHONY: build build-android build-ios build-ios-release install-android
 build: build-android $(call ios,build-ios) ## A debug build of each app
 build-android: ## The debug APK
 	$(GRADLE) :app:assembleDebug $(ARGS)
 build-ios: ## The app for the simulator
 	ios/build.sh simulator $(ARGS)
+build-ios-release: ## The Release build a store gets, unsigned, to show that it compiles
+	ios/build.sh device $(ARGS)
 install-android: ## The debug APK, onto a connected device
 	$(GRADLE) :app:installDebug $(ARGS)
+
+.PHONY: release-android release-ios
+release-android: ## The signed .aab to upload to Play, from main
+	scripts/release-check.sh android
+	$(GRADLE) :app:bundleRelease
+	@echo "Ready to upload: android/build/outputs/bundle/release/app-release.aab"
+release-ios: ## The signed .ipa to upload to App Store Connect, from main: TEAM=<Apple team id>
+	scripts/release-check.sh ios
+	ios/release.sh "$(TEAM)"
 
 .PHONY: outdated
 outdated: ## List newer releases of every library, plugin, action and tool

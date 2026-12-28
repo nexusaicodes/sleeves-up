@@ -29,13 +29,22 @@ class VerificationPlugin : Plugin<Project> {
             project.registerComposableLength(),
             project.registerVersions(),
         )
-        project.tasks.withType<VerificationTask>().configureEach {
-            stamp.convention(project.layout.buildDirectory.file("reports/verification/$name.txt"))
-        }
-        project.tasks.named("check") { dependsOn(checks) }
+        project.runWithCheck(checks)
         project.registerPackagingGuards()
         project.stripSparkFonts()
     }
+}
+
+/** `:shared`'s own check: what it brings to the iOS app is attributed there. Applied after Kotlin's plugin. */
+class SharedVerificationPlugin : Plugin<Project> {
+    override fun apply(project: Project) = project.runWithCheck(listOf(project.registerIosLicenseCoverage()))
+}
+
+private fun Project.runWithCheck(checks: List<TaskProvider<out Task>>) {
+    tasks.withType<VerificationTask>().configureEach {
+        stamp.convention(layout.buildDirectory.file("reports/verification/$name.txt"))
+    }
+    tasks.named("check") { dependsOn(checks) }
 }
 
 private fun Project.registerLicenseCoverage(): TaskProvider<out Task> =
@@ -45,6 +54,20 @@ private fun Project.registerLicenseCoverage(): TaskProvider<out Task> =
         fonts.set(layout.projectDirectory.dir("src/main/res/font"))
         resolvedModules.set(
             configurations.named("releaseRuntimeClasspath")
+                .flatMap { it.incoming.resolutionResult.rootComponent }
+                .map(::modulesReachableFrom),
+        )
+    }
+
+private fun Project.registerIosLicenseCoverage(): TaskProvider<out Task> =
+    tasks.register<VerifyIosLicenseCoverage>("verifyIosLicenseCoverage") {
+        description = "Fails if the iOS app's licence list and what it ships (Kotlin, Swift packages, fonts) disagree."
+        val root = isolated.rootProject.projectDirectory
+        licenseList.set(root.file("ios/SleevesUp/Settings/LicensesView.swift"))
+        swiftPackages.set(root.file("ios/Package.resolved"))
+        fonts.set(root.dir("android/src/main/res/font"))
+        resolvedModules.set(
+            configurations.named("iosArm64CompileKlibraries")
                 .flatMap { it.incoming.resolutionResult.rootComponent }
                 .map(::modulesReachableFrom),
         )

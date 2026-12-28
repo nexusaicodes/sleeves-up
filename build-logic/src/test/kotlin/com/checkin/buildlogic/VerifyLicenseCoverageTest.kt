@@ -12,7 +12,7 @@ class VerifyLicenseCoverageTest {
         coordinates: List<String> = this.coordinates,
         groups: Set<String> = this.groups,
         fonts: List<String> = this.fonts,
-    ) = compareLicenseCoverage("List.kt", coordinates, groups, fonts)
+    ) = compareLicenseCoverage("List.kt", coordinates, Shipped("group ids", groups, ::isGroupCoveredBy), fonts)
 
     @Test
     fun `a wildcard covers its group and everything beneath it`() {
@@ -37,6 +37,21 @@ class VerifyLicenseCoverageTest {
 
     @Test
     fun `a list that parses to nothing fails`() = assertFailsNaming("Parsed no coordinates") { compare(emptyList()) }
+
+    @Test
+    fun `iOS modules are matched one by one, a Swift package by its identity`() {
+        val list = "coordinates: \"org.k:time*\", coordinates: \"swift:db\", let coordinates: String"
+        fun compare(vararg names: String) = compareLicenseCoverage(
+            "List.swift",
+            licenseCoordinates(list),
+            Shipped("iOS modules", names.toSet(), ::isNamedBy),
+            fonts = emptyList(),
+        )
+        assertEquals(setOf("swift:db"), swiftPackageNames("{ \"identity\" : \"db\" }"))
+        compare("org.k:time", "org.k:time-iosarm64", "swift:db")
+        assertFailsNaming("ship in the app", "org.k:json") { compare("org.k:time", "org.k:json", "swift:db") }
+        assertFailsNaming("cover nothing", "swift:db") { compare("org.k:time") }
+    }
 
     @Test
     fun `coordinates are read from the source and only packaged fonts count`() {

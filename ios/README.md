@@ -261,10 +261,11 @@ server, and fails without one (`docs/build-and-ci.md`): `Config/write-sync-confi
 the git-ignored `Config/Sync.xcconfig` once, so Xcode's Run and the commands below need nothing more.
 
 ```bash
-cd ios
-Config/write-sync-config.sh https://…   # writes Config/Sync.xcconfig, once
-./generate.sh                            # writes SleevesUp.xcodeproj; then open it and Run
-./test.sh                                # or generate it and run every iOS test, as CI does
+ios/Config/write-sync-config.sh https://…   # writes Config/Sync.xcconfig, once
+ios/generate.sh                              # writes SleevesUp.xcodeproj; then open it and Run
+make build-ios                               # or build it for the simulator
+make test-ios                                # every iOS test, as CI does; results in build/tests.xcresult
+make release-ios TEAM=<team id>              # from main: the signed .ipa to upload with Transporter
 ```
 
 `SleevesUpTests` runs `SessionStore`, `HabitStore` and `HistoryStore` against an in-memory record:
@@ -287,7 +288,7 @@ the app's own stores, on one `FakeSyncServer`, `SyncRoundsTests` what Swift sees
 
 If the simulator refuses to launch
 the test host ("Application failed preflight checks"), use another:
-`DESTINATION='platform=iOS Simulator,arch=arm64,name=iPhone 17' ./test.sh`.
+`DESTINATION='platform=iOS Simulator,arch=arm64,name=iPhone 17' make test-ios`.
 
 **On the simulator** there is no front camera, so the gate asks for no camera permission and
 offers device unlock at once. The
@@ -318,11 +319,11 @@ no-passcode instructions have not been seen, since showing them means removing t
 
 GRDB comes in through Swift Package Manager, pinned to an exact version in `project.yml`. It is MIT
 licensed and listed on the Licences screen; a new dependency, Swift or Kotlin, gets an entry in
-`OpenSourceLibrary.all` and its notice in `Licences/` if its licence asks for one.
+`OpenSourceLibrary.all` (`verifyIosLicenseCoverage` fails without one) and its notice in `Licences/` if its licence asks for one.
 
-Each build first runs `./gradlew :shared:embedAndSignAppleFrameworkForXcode` (a build phase in
-`project.yml`), so the Swift code always links the current Kotlin. That phase needs Android
-Studio's bundled JetBrains Runtime, the same JDK the Gradle commands use.
+Each build first runs Gradle's `:shared:embedAndSignAppleFrameworkForXcode` (a build phase in
+`project.yml`), so the Swift code always links the current Kotlin. That phase finds a
+JDK 21 as every other command does (`scripts/gradle.sh`).
 
 Swift sees the shared code through the `Shared` framework. A Kotlin `object` is reached through
 `.shared` (`PresenceCheckRules.shared`), a top-level function through its file's `…Kt` class
@@ -352,9 +353,8 @@ can change in any release.
 Needs a Mac with Xcode. From the repo root:
 
 ```bash
-export JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-./gradlew :shared:linkDebugTestIosSimulatorArm64 -Dorg.gradle.java.installations.paths="$JBR"
-./gradlew :shared:iosSimulatorArm64Test          -Dorg.gradle.java.installations.paths="$JBR"
+scripts/gradle.sh :shared:linkDebugTestIosSimulatorArm64
+scripts/gradle.sh :shared:iosSimulatorArm64Test
 ```
 
 The first command compiles the shared code and its tests for the simulator and links the test

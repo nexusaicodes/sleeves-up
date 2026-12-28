@@ -45,7 +45,7 @@ grade: a day counts because you turned up for it, not because its hours cleared 
 
 ## Requirements
 
-- Android Studio (ships the JetBrains JDK 21 the Gradle daemon needs)
+- Android Studio (ships the JDK 21 the build needs)
 - A device or emulator on **Android 12+** (min SDK 31, compile SDK 37, target SDK 36)
 - **Notifications** permission, asked after the first-run tour; **Camera**, asked at the first check-in
 
@@ -64,27 +64,25 @@ grade: a day counts because you turned up for it, not because its hours cleared 
 3. Open the project in Android Studio and Run, or install from the command line:
 
    ```bash
-   export JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-   ./gradlew :app:installDebug -Dorg.gradle.java.installations.paths="$JBR"
+   make install-android
    ```
-4. Turn on the pre-commit hook, once per clone: `git config core.hooksPath githooks`.
+4. Run `make setup`, once per clone. It turns on the git hooks and says what is still missing.
 
 No signing key is needed: without `keystore.properties` a release APK takes the debug key, and only
-the Play bundle (`:app:bundleRelease`) refuses. The iPhone app's first build is in
+the Play bundle (`make release-android`) refuses. The iPhone app's first build is in
 [`ios/README.md`](ios/README.md).
 
 ## Everyday commands
 
-```bash
-export JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-./gradlew :app:testDebugUnitTest -Dorg.gradle.java.installations.paths="$JBR"  # JVM unit tests
-./gradlew :app:assembleDebug     -Dorg.gradle.java.installations.paths="$JBR"  # debug APK
-./gradlew :app:installDebug      -Dorg.gradle.java.installations.paths="$JBR"  # install on a device
-./gradlew :shared:jvmTest        -Dorg.gradle.java.installations.paths="$JBR"  # shared module's tests
-./gradlew :shared:jvmTest        -Dorg.gradle.java.installations.paths="$JBR" --tests "com.checkin.app.data.ConsistencyStatsTest"  # one test class
-```
+`make` lists them all. A bare verb covers everything this machine can do, a suffix one part of it.
 
-A test in `android/` takes the same `--tests` on `:app:testDebugUnitTest`.
+```bash
+make test-android      # the Android app's unit tests
+make test-shared       # the shared module's
+make test-shared ARGS='--tests "com.checkin.app.data.ConsistencyStatsTest"'  # one test class
+make build-android     # debug APK
+make install-android   # ...onto a device
+```
 
 The Android app is in `android/` (Gradle project `:app`). `shared/` is a Kotlin Multiplatform
 module holding the pure Kotlin both apps use, and `ios/` is the SwiftUI iPhone app; see
@@ -107,23 +105,21 @@ One product, several names. The code's predates the product's, and the shipped o
 ## Checks
 
 ```bash
-./gradlew check                       # all of these and the unit tests, as CI runs them
-./gradlew staticAnalysis              # ktlint + detekt (no baseline: fix or suppress at the site)
-./gradlew ktlintFormat                # auto-fix formatting
-./gradlew :app:verifyDocMap           # CLAUDE.md and docs/ name only what the sources hold
-./gradlew :app:verifyLicenseCoverage  # in-app licence list matches the release classpath
-./gradlew :app:verifyMergedManifest   # merged release manifest matches android/merged-manifest-allowlist.txt
-./gradlew :app:verifyPackagedFonts    # release APK carries only the app's own res/font typefaces
-./gradlew :app:verifyComposableLength # no composable runs past 120 lines, bar the listed exceptions
-./gradlew :app:lintDebug              # Android lint
+make check           # everything below and every test, as CI runs it
+make lint            # ktlint + detekt, shellcheck + actionlint (no baseline: fix or suppress at the site)
+make format          # fix what can be fixed automatically
+make check-android   # Kotlin and Android lint, tests, the release APK, and guards that hold to the sources:
+                     # the docs' names, both licence lists, the merged manifest, packaged fonts, versions
+make check-ios       # the shared code and the iOS app, on a simulator
+make outdated        # newer releases of every library, plugin, action and tool
 ```
 
-CI runs `check` for Android and the iOS app's tests on every PR that is not a draft, each only when a change reaches it. A second workflow submits the
+CI runs the same targets on every PR that is not a draft, each app's only when a change reaches it. A second workflow submits the
 release dependency graph, so Dependabot can raise alerts for Gradle libraries. To report a security problem, see
 [SECURITY.md](SECURITY.md).
 
-The pre-commit hook (step 4 of the first build) runs `staticAnalysis` when Kotlin is staged, and always
-refuses to commit a keystore, `keystore.properties` or `local.properties`.
+The pre-commit hook (step 4 of the first build) lints what is staged, and always
+refuses to commit a signing key, `keystore.properties` or `local.properties`.
 
 ## Tech
 
@@ -137,5 +133,5 @@ behaviour.
 
 Apache License 2.0 — see [`LICENSE`](LICENSE). Third-party licences the app redistributes are listed
 in-app under **Settings → Licences**. The list is hand-maintained, and
-`./gradlew :app:verifyLicenseCoverage` fails the build if it and the release runtime classpath
+`make check-android` fails the build if it and the release runtime classpath
 disagree in either direction.

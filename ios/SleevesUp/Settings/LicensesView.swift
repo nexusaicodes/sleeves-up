@@ -18,6 +18,9 @@ struct OpenSourceLibrary: Identifiable {
     }
 
     let name: String
+    /// What of the app this covers, for the build's `verifyIosLicenseCoverage` to hold the list to what ships:
+    /// a Maven module, a Swift package (`swift:`) or a font file (`font:`). A trailing `*` covers a prefix.
+    let coordinates: String
     let copyright: String
     let license: License
     let note: String?
@@ -29,15 +32,69 @@ struct OpenSourceLibrary: Identifiable {
     /// English, as Android's do; only each note is in the app's language.
     static var all: [OpenSourceLibrary] {
         [
-            OpenSourceLibrary(name: "GRDB.swift", copyright: "Copyright (C) 2015-2025 Gwendal Roué", license: .mit, note: String(app: "The SQLite database the record is kept in.")),
-            OpenSourceLibrary(name: "Kotlin Standard Library", copyright: "Copyright JetBrains s.r.o. and Kotlin Programming Language contributors", license: .apache2, note: String(app: "The runtime of the code shared with the Android app.")),
-            OpenSourceLibrary(name: "kotlinx-datetime", copyright: "Copyright JetBrains s.r.o. and contributors", license: .apache2, note: String(app: "Dates and time zones in the shared code.")),
-            OpenSourceLibrary(name: "kotlinx.serialization", copyright: "Copyright JetBrains s.r.o. and contributors", license: .apache2, note: String(app: "Its core, which kotlinx-datetime depends on, and its JSON: the messages to the sync server and the record as sync sends it.")),
-            OpenSourceLibrary(name: "kotlinx.coroutines", copyright: "Copyright JetBrains s.r.o. and contributors", license: .apache2, note: String(app: "What the shared sync code waits with.")),
-            OpenSourceLibrary(name: "kotlinx-atomicfu", copyright: "Copyright JetBrains s.r.o. and contributors", license: .apache2, note: String(app: "Atomic values, which kotlinx.coroutines depends on.")),
-            OpenSourceLibrary(name: "Outfit", copyright: "Copyright © 2021 The Outfit Project Authors", license: .ofl, note: String(app: "Display, headline and title sizes.")),
-            OpenSourceLibrary(name: "Manrope", copyright: "Copyright © 2019 The Manrope Project Authors", license: .ofl, note: String(app: "Body and label sizes.")),
-            OpenSourceLibrary(name: "IBM Plex Sans Arabic", copyright: "Copyright © 2019 IBM Corp.", license: .ofl, note: String(app: "All text when the app is in Arabic.")),
+            OpenSourceLibrary(
+                name: "GRDB.swift",
+                coordinates: "swift:grdb.swift",
+                copyright: "Copyright (C) 2015-2025 Gwendal Roué",
+                license: .mit,
+                note: String(app: "The SQLite database the record is kept in.")
+            ),
+            OpenSourceLibrary(
+                name: "Kotlin Standard Library",
+                coordinates: "org.jetbrains.kotlin:kotlin-stdlib",
+                copyright: "Copyright JetBrains s.r.o. and Kotlin Programming Language contributors",
+                license: .apache2,
+                note: String(app: "The runtime of the code shared with the Android app.")
+            ),
+            OpenSourceLibrary(
+                name: "kotlinx-datetime",
+                coordinates: "org.jetbrains.kotlinx:kotlinx-datetime*",
+                copyright: "Copyright JetBrains s.r.o. and contributors",
+                license: .apache2,
+                note: String(app: "Dates and time zones in the shared code.")
+            ),
+            OpenSourceLibrary(
+                name: "kotlinx.serialization",
+                coordinates: "org.jetbrains.kotlinx:kotlinx-serialization-*",
+                copyright: "Copyright JetBrains s.r.o. and contributors",
+                license: .apache2,
+                note: String(app: "Its core, which kotlinx-datetime depends on, and its JSON: the messages to the sync server and the record as sync sends it.")
+            ),
+            OpenSourceLibrary(
+                name: "kotlinx.coroutines",
+                coordinates: "org.jetbrains.kotlinx:kotlinx-coroutines-*",
+                copyright: "Copyright JetBrains s.r.o. and contributors",
+                license: .apache2,
+                note: String(app: "What the shared sync code waits with.")
+            ),
+            OpenSourceLibrary(
+                name: "kotlinx-atomicfu",
+                coordinates: "org.jetbrains.kotlinx:atomicfu*",
+                copyright: "Copyright JetBrains s.r.o. and contributors",
+                license: .apache2,
+                note: String(app: "Atomic values, which kotlinx.coroutines depends on.")
+            ),
+            OpenSourceLibrary(
+                name: "Outfit",
+                coordinates: "font:outfit_*",
+                copyright: "Copyright © 2021 The Outfit Project Authors",
+                license: .ofl,
+                note: String(app: "Display, headline and title sizes.")
+            ),
+            OpenSourceLibrary(
+                name: "Manrope",
+                coordinates: "font:manrope_*",
+                copyright: "Copyright © 2019 The Manrope Project Authors",
+                license: .ofl,
+                note: String(app: "Body and label sizes.")
+            ),
+            OpenSourceLibrary(
+                name: "IBM Plex Sans Arabic",
+                coordinates: "font:plex_arabic_*",
+                copyright: "Copyright © 2019 IBM Corp.",
+                license: .ofl,
+                note: String(app: "All text when the app is in Arabic.")
+            ),
         ]
     }
 }

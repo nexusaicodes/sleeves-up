@@ -78,7 +78,7 @@ allprojects {
         jvmTarget = "17"
     }
 
-    // `./gradlew check` is the one command that verifies everything, locally and in CI.
+    // `make check-android` is the one command that verifies everything, locally and in CI.
     apply(plugin = "lifecycle-base")
     tasks.named("check") { dependsOn("ktlintCheck", "detekt") }
 }

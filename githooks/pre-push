@@ -19,11 +19,7 @@ while read -r _ local_sha remote_ref _; do
         main=$(git rev-parse FETCH_HEAD)
         fetched=true
     fi
-    case "$tag" in
-        android/*) declared="$(git show "$local_sha^{commit}:gradle.properties" | sed -n 's/^VERSION_NAME=//p')" ;;
-        ios/*) declared="$(git show "$local_sha^{commit}:ios/project.yml" |
-            sed -n 's/^ *MARKETING_VERSION: *"\(.*\)".*/\1/p')" ;;
-    esac
+    declared="$("$(dirname "$0")/../scripts/version.sh" "${tag%%/*}" label "$local_sha^{commit}")"
     if [[ "$tag" != */v"$declared" ]]; then
         echo "pre-push: '$tag' tags a commit whose ${tag%%/*} app is version $declared." >&2
         exit 1

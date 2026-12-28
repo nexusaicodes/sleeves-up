@@ -99,7 +99,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -116,6 +116,11 @@ jobs:
 
       - name: Test the shared code and the app
         run: make check-ios
+
+      # What a store gets is a Release build for a device, which the tests never make.
+      - name: Build Release, on the way to main
+        if: github.base_ref == 'main'
+        run: make build-ios-release
 
       - name: Upload the test results on failure
         if: failure()
