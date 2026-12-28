@@ -2,9 +2,9 @@ import Foundation
 import Shared
 
 /// Habit reminders' copy, the Android app's strings under the same frozen keys (`NudgeCatalog.kt`,
-/// `strings.xml`). Each English line is also its key in `Localizable.xcstrings`, whose Arabic is
-/// Android's `values-ar`; `NudgeCatalogTests` reads all three and fails on any drift. A title holds
-/// `%1$s` for the habit's name in either language, with a twin for a habit still owed one.
+/// `strings.xml`). Each English line is also its key in `Localizable.xcstrings`, whose translations
+/// are Android's; `NudgeCatalogTests` reads both apps' and fails on any drift. A title holds `%1$s`
+/// for the habit's name in every language, with a twin for a habit still owed one.
 enum NudgeCatalog {
 
     struct Title {

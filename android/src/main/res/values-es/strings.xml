@@ -223,7 +223,7 @@
     <string name="export_nothing">Aún no hay días completados para exportar</string>
     <string name="export_failed">No se pudo exportar: %1$s</string>
 
-    <!-- A habit's reminder minute; no two active habits share one. "Around" (قرابة) is load-bearing: the alarm is inexact. -->
+    <!-- A habit's reminder minute; no two active habits share one. "Aprox." is load-bearing: the alarm is inexact. -->
     <string name="reminder_time_value">Aprox. %1$s</string>
     <string name="reminder_time_change">Cambiar hora del recordatorio</string>
     <string name="reminder_time_dialog_title">Hora del recordatorio</string>
@@ -231,7 +231,7 @@
     <string name="reminder_time_taken">%1$s ya tiene esta hora</string>
     <string name="reminder_time_taken_unnamed">Otro hábito ya tiene esta hora</string>
 
-    <!-- A habit's snooze length; a ring left alone waits twice as long each time, up to an hour. "About" (تقريبًا) in the help is load-bearing: the alarm is inexact. 10 takes few; 15, 20, 30 and 45 take many. -->
+    <!-- A habit's snooze length; a ring left alone waits twice as long each time, up to an hour. -->
     <string name="snooze_length_change">Cambiar tiempo para posponer</string>
     <string name="snooze_length_dialog_title">Posponer</string>
     <string name="snooze_length_help">Cuánto tarda en volver a sonar un recordatorio pospuesto</string>

@@ -23,7 +23,7 @@
 	<!-- The sync server, from Config/Sync.xcconfig. -->
 	<key>SyncBaseURL</key>
 	<string>$(SYNC_BASE_URL)</string>
-	<!-- Android's three typefaces, from android/src/main/res/font (project.yml), in the `font` folder. -->
+	<!-- Android's typefaces, from android/src/main/res/font (project.yml), in the `font` folder. -->
 	<key>UIAppFonts</key>
 	<array>
 		<string>font/manrope_bold.ttf</string>

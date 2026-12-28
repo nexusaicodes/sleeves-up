@@ -96,7 +96,7 @@ the email address and the purchase; the widget's collects nothing.
 - **`Theme/`**: the app's look, Android's on iOS's own behaviour: the system tab bar, navigation,
   sheets, lists and swipe-back stay, painted by `AppChrome` (paper bars, ink selection, Outfit
   titles). `AppFont` is Android's type split (Outfit for display, headline and title sizes,
-  Manrope for body and label, IBM Plex Sans Arabic for both under Arabic), each style scaling with
+  Manrope for body and label, IBM Plex Sans Arabic for both under Arabic and IBM Plex Sans Devanagari under Hindi), each style scaling with
   Dynamic Type; the faces are Android's own files in `android/src/main/res/font`, referenced by
   `project.yml` and registered in `UIAppFonts`. `BrandMark` draws the mark from the shared
   `BrandGridMotion`, still, settling or pulsing (the Check-In gauge), and honours Reduce Motion.
@@ -194,7 +194,7 @@ the email address and the purchase; the widget's collects nothing.
   VoiceOver). About links to the privacy policy, a feedback email the user reads before sending
   (`Feedback`; with no mail app the address is copied), the App Store's write-a-review page (its
   Apple ID a placeholder until #153) and the licences (`LicensesView`: GRDB, the Kotlin standard library, kotlinx-datetime,
-  kotlinx.serialization and the three typefaces, with GRDB's MIT notice from `Licences/` and the
+  kotlinx.serialization and the typefaces, with GRDB's MIT notice from `Licences/` and the
   Apache 2.0 and OFL 1.1 texts the Android app bundles), above the app's name, developer and
   version. The Notifications row, in Habits, opens the app's notification settings in iOS Settings, asks for
   notifications instead when they have never been asked for, and reads Off while they are refused.

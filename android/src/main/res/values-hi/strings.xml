@@ -219,7 +219,7 @@
     <string name="export_nothing">एक्सपोर्ट करने के लिए अभी कोई पूरा दिन नहीं है</string>
     <string name="export_failed">एक्सपोर्ट नहीं हो सका: %1$s</string>
 
-    <!-- A habit's reminder minute; no two active habits share one. "Around" (قرابة) is load-bearing: the alarm is inexact. -->
+    <!-- A habit's reminder minute; no two active habits share one. "लगभग" is load-bearing: the alarm is inexact. -->
     <string name="reminder_time_value">लगभग %1$s</string>
     <string name="reminder_time_change">रिमाइंडर का समय बदलें</string>
     <string name="reminder_time_dialog_title">रिमाइंडर का समय</string>
@@ -227,7 +227,7 @@
     <string name="reminder_time_taken">यह समय %1$s का है</string>
     <string name="reminder_time_taken_unnamed">यह समय किसी और आदत का है</string>
 
-    <!-- A habit's snooze length; a ring left alone waits twice as long each time, up to an hour. "About" (تقريبًا) in the help is load-bearing: the alarm is inexact. 10 takes few; 15, 20, 30 and 45 take many. -->
+    <!-- A habit's snooze length; a ring left alone waits twice as long each time, up to an hour. -->
     <string name="snooze_length_change">कितनी देर बाद, यह बदलें</string>
     <string name="snooze_length_dialog_title">कितनी देर बाद</string>
     <string name="snooze_length_help">टाला गया रिमाइंडर कितनी देर बाद बजेगा</string>

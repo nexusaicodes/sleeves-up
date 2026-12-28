@@ -27,7 +27,7 @@ struct OpenSourceLibrary: Identifiable {
     var id: String { name }
 
     /// Everything linked into the app: GRDB through Swift Package Manager, the shared Kotlin code's
-    /// runtime dependencies (`:shared`'s iOS klibraries), and the three typefaces, which Android ships
+    /// runtime dependencies (`:shared`'s iOS klibraries), and the typefaces, which Android ships
     /// too. Each font's copyright is the string in its own name table. Names, copyrights and licences stay
     /// English, as Android's do; only each note is in the app's language.
     static var all: [OpenSourceLibrary] {

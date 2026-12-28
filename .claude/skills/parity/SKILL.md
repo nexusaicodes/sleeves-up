@@ -35,7 +35,7 @@ Android is in `android/src/main/java/com/checkin/app/`, iOS in `ios/SleevesUp/` 
 | `widget/` | `ios/SleevesUpWidgets/` |
 | `notify/` and `notify/nudge/` | `Notify/` |
 
-Strings: `android/src/main/res/values/strings.xml` and `values-ar/`; `ios/Common/Localizable.xcstrings`.
+Strings: `android/src/main/res/values/strings.xml` and each language's `values-*/`; `ios/Common/Localizable.xcstrings`.
 
 Start with the feature's row under Components in `docs/design-system.md`: nearly every surface has one, naming its type on Android, its parts and what iOS does instead.
 
@@ -45,7 +45,7 @@ Read both sides in full, down to the shared component each draws with: a size is
 
 Go through every element and every state. Write down both values with their `path:line` before calling them equal or different.
 
-- **Content**: the same parts in the same order; the same words in English and in Arabic; the same plurals.
+- **Content**: the same parts in the same order; the same words in every language; the same plurals.
 - **States**: empty, loading, failed, locked while a session runs, archived, no permission, offline.
 - **Values**: colour, opacity, type style, spacing, size, corner, stroke, duration and easing, each against its token. A literal that equals a token's value but does not read the token is a finding too.
 - **Behaviour**: what each tap, swipe and Back does, what is disabled and when, what is written to the record, what is said after it fails.

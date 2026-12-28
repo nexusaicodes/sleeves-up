@@ -131,7 +131,7 @@ private fun LibraryCard(library: OpenSourceLibrary) {
     // Every card ends in its links' 48 targets, so its bottom padding gives up their overhang.
     SectionCard(title = library.name, endsWithTarget = true) {
         // Maven coordinates are code, so they take monospace, the app's one code face. They and
-        // the copyright line are Latin text in either language, so each is isolated left to right
+        // the copyright line are Latin text in every language, so each is isolated left to right
         // and keeps its order ("androidx.*", a closing full stop) on an Arabic page.
         Text(
             text = isolatedLtr(library.coordinates),
@@ -196,7 +196,7 @@ private fun LazyListScope.fullTextItems(
         }
     }
     if (open) {
-        // The licence texts are English documents in either language, so they read left to right,
+        // The licence texts are English documents in every language, so they read left to right,
         // each paragraph the list's full width so a one-line paragraph sits at the left edge too.
         items(paragraphs) { paragraph ->
             Text(
