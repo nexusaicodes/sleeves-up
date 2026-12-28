@@ -2,6 +2,7 @@ package com.checkin.app.session
 
 import com.checkin.app.session.SessionRules.OpenConflict
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -13,8 +14,8 @@ import kotlin.test.assertEquals
 class SessionRulesTest {
 
     private val utc = TimeZone.UTC
-    private val kolkata = TimeZone.of("Asia/Kolkata")
-    private val santiago = TimeZone.of("America/Santiago")
+    private val kolkata = TimeZoneContext.System.get("Asia/Kolkata")
+    private val santiago = TimeZoneContext.System.get("America/Santiago")
 
     // Epoch millis computed with java.time, an independent reading of the zone rules.
     private val utcJun15At0900 = 1_781_514_000_000L

@@ -103,7 +103,7 @@ class FailureRecorder(
         try {
             block()
         } catch (own: Throwable) {
-            runCatching { mirror("The failure log failed: ${own.javaClass.name}") }
+            val _ = runCatching { mirror("The failure log failed: ${own.javaClass.name}") }
         }
     }
 

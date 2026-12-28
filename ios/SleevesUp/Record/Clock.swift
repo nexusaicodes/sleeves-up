@@ -57,6 +57,6 @@ enum Clock {
 
     /// The shared code's zone for a Foundation zone, by its IANA identifier.
     static func kotlinZone(_ zone: TimeZone) -> Kotlinx_datetimeTimeZone {
-        Kotlinx_datetimeTimeZone.companion.of(zoneId: zone.identifier)
+        RecordFormats.shared.zoneOf(id: zone.identifier)
     }
 }

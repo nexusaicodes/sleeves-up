@@ -1,6 +1,7 @@
 package com.checkin.app.notify.nudge
 
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -250,7 +251,7 @@ class NudgeDayTest {
      */
     @Test
     fun `the interval counts real instants across the Nuuk autumn change`() {
-        val nuuk = TimeZone.of("America/Nuuk")
+        val nuuk = TimeZoneContext.System.get("America/Nuuk")
         val oct24At2355Summer = 1_792_889_700_000L
         val oct24At2305Standard = 1_792_890_300_000L
         val reminder = 21 * 60
@@ -263,7 +264,7 @@ class NudgeDayTest {
     /** 2026-03-08 in New York is 23 hours long; its ladder ends at its own midnight, pinned with java.time. */
     @Test
     fun `the ladder ends at a short day's own midnight`() {
-        val newYork = TimeZone.of("America/New_York")
+        val newYork = TimeZoneContext.System.get("America/New_York")
         val mar8At2345Edt = 1_773_027_900_000L
         val mar8At2355Edt = 1_773_028_500_000L
         val mar9Midnight = 1_773_028_800_000L

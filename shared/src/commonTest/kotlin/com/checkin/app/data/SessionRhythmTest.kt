@@ -5,6 +5,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,8 +21,8 @@ class SessionRhythmTest {
     private val zone = TimeZone.UTC
 
     /** A UTC wall time as epoch millis; UTC has no transitions, so this cannot disagree with `java.time`. */
-    private fun at(hour: Int, minute: Int = 0): Long =
-        LocalDateTime(LocalDate(2026, 6, 15), LocalTime(hour, minute)).toInstant(zone).toEpochMilliseconds()
+    private fun at(hour: Int, minute: Int = 0): Long = LocalDateTime(LocalDate(2026, 6, 15), LocalTime(hour, minute))
+        .toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
     private fun day(key: String, sessions: Int) =
         key to DailyAggregate(key, 3_600_000L, sessions, 0L, 0L, 0, sessions, 0, 0, 0, 0)
@@ -71,7 +73,7 @@ class SessionRhythmTest {
         val nineUtc = at(9)
 
         assertEquals(StartBucket.MORNING, SessionRhythm.bucketOf(nineUtc, zone))
-        assertEquals(StartBucket.EVENING, SessionRhythm.bucketOf(nineUtc, TimeZone.of("Asia/Tokyo")))
+        assertEquals(StartBucket.EVENING, SessionRhythm.bucketOf(nineUtc, TimeZoneContext.System.get("Asia/Tokyo")))
     }
 
     // --- Sessions per day ---

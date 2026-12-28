@@ -5,8 +5,8 @@
 agp = "9.5.3"
 # AGP 9 bundles its own Kotlin Gradle plugin; the root script's buildscript classpath raises it to this
 # one, which the Compose and serialization compiler plugins must match.
-kotlin = "2.4.21"
-ksp = "2.3.12"
+kotlin = "2.5.0"
+ksp = "2.3.16"
 detekt = "1.23.8"
 ktlint-plugin = "15.0.1"
 # The engine the ktlint plugin runs.
@@ -24,7 +24,7 @@ core-splashscreen = "1.0.1"
 coroutines = "1.11.0"
 fragment = "1.8.2"
 junit = "4.13.2"
-kotlinx-datetime = "0.8.0"
+kotlinx-datetime = "0.9.1"
 kotlinx-serialization = "1.13.0"
 lifecycle = "2.11.0"
 navigation = "2.10.2"

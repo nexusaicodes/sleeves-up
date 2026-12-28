@@ -184,7 +184,7 @@ object RecordMerge {
     fun handOver(state: MutableMap<String, SessionWithMeta>) {
         val open = state.values.filter { it.session.isOpen }
             .sortedWith(compareBy({ it.session.startedAt }, { it.id }))
-        open.zipWithNext { earlier, next -> state[earlier.id] = closeBefore(earlier, next.session) }
+        open.zipWithNext().forEach { (earlier, next) -> state[earlier.id] = closeBefore(earlier, next.session) }
     }
 
     private fun closeBefore(earlier: SessionWithMeta, next: SessionRow): SessionWithMeta {

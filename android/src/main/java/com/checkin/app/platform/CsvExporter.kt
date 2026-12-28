@@ -7,7 +7,7 @@ import com.checkin.app.R
 import com.checkin.app.data.local.DailyAggregate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import java.io.File
 import java.io.FileWriter
 
@@ -69,7 +69,7 @@ class AndroidCsvExporter(private val context: Context) : CsvExporter {
         val file = File(exportDir, exportFileName(habitName, startKey, endKey))
 
         // The clock columns read the device's zone, as the person exporting would read them.
-        val zone = TimeZone.currentSystemDefault()
+        val zone = TimeZoneContext.System.currentTimeZone()
         FileWriter(file).use { writer -> csvLines(startKey, endKey, summaries, zone).forEach(writer::write) }
         return file
     }
