@@ -1,6 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// The `verify*` tasks and the packaging steps android/build.gradle.kts applies as `checkin.verification`.
+// The `verify*` tasks and the packaging steps android/build.gradle.kts applies as `checkin.verification`,
+// and :shared's one as `checkin.verification.shared`.
 // An included build, so its Kotlin is Gradle's embedded one, not the app's.
 plugins {
     `kotlin-dsl`
@@ -31,6 +32,10 @@ gradlePlugin {
     plugins.create("verification") {
         id = "checkin.verification"
         implementationClass = "com.checkin.buildlogic.VerificationPlugin"
+    }
+    plugins.create("sharedVerification") {
+        id = "checkin.verification.shared"
+        implementationClass = "com.checkin.buildlogic.SharedVerificationPlugin"
     }
 }
 

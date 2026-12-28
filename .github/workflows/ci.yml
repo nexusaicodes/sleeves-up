@@ -1,13 +1,12 @@
 name: CI
 
-# One job per app, each run only when a change reaches it. docs/build-and-ci.md, CI.
+# One job per app, each run only when a change reaches it, through the Makefile a person uses too. docs/build-and-ci.md, CI.
 on:
   # `main` has no run of its own: the PR into it has checked the same tree.
   push:
     branches: [ develop ]
-  # feat/** is a large feature's own branch, which its parts merge into.
+  # Any base, so that a PR stacked on another, or on a large feature's branch, is checked too.
   pull_request:
-    branches: [ main, develop, 'feat/**' ]
     types: [ opened, synchronize, reopened, ready_for_review ]
   workflow_dispatch:
 
@@ -19,14 +18,10 @@ concurrency:
 permissions:
   contents: read
 
-# Packaging either app requires the sync server's https URL (docs/build-and-ci.md): Gradle reads it as
-# the SYNC_BASE_URL property, and the iOS job writes it into ios/Config/Sync.xcconfig.
-env:
-  ORG_GRADLE_PROJECT_SYNC_BASE_URL: ${{ secrets.SYNC_BASE_URL }}
-
 jobs:
   # Which apps the change reaches. A plain diff rather than an action: only GitHub's and verified
-  # creators' may run. An unknown base (a new branch, a manual run) reaches both.
+  # creators' may run. A push to develop names no base and so reaches both: a newer push cancels an
+  # older one's run, and only a run of everything also covers what the cancelled one left unchecked.
   changes:
     name: Changes
     # A draft runs nothing until it is marked ready. The other jobs follow this one.
@@ -37,23 +32,33 @@ jobs:
       android: ${{ steps.diff.outputs.android }}
       ios: ${{ steps.diff.outputs.ios }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Check out the code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
           persist-credentials: false
-      - id: diff
+      - name: Work out which apps the change reaches
+        id: diff
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          both='shared/|build-logic/|gradle/|gradlew(\.bat)?$|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|\.github/(workflows/ci\.yml$|actions/)'
-          # verifyDocMap reads CLAUDE.md and docs/ against the tree, iOS's Swift included.
-          android="^($both|android/|config/|\.editorconfig$|CLAUDE\.md$|docs/[^/]+\.(md|txt)$|ios/.*\.swift$)"
-          # What ios/project.yml bundles from Android, and what the iOS tests compare with it.
-          ios="^($both|ios/|android/schemas/|android/src/main/res/(raw|font)/|android/src/main/res/values(-ar)?/strings\.xml$|android/.*/NudgeCatalog\.kt$)"
-          reaches() { ! git cat-file -e "$BASE^{commit}" 2>/dev/null || git diff --name-only "$BASE" HEAD | grep -E "$1" > /dev/null; }
-          for app in android ios; do
-            if reaches "${!app}"; then echo "$app=true"; else echo "$app=false"; fi
-          done | tee -a "$GITHUB_OUTPUT"
+          BASE: ${{ github.event.pull_request.base.sha }}
+        # Named, since only a named bash fails a pipe whose first command failed.
+        shell: bash
+        run: scripts/changed-apps.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
+
+  # Quick, and so always run: what the other jobs stand on.
+  scripts:
+    name: Scripts
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Check the scripts, hooks and workflows
+        run: make check-scripts
 
   android:
     name: Android
@@ -62,30 +67,38 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Check out the code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-build
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
 
-      # The runner's preinstalled platforms can trail compileSdk.
-      - name: Install the compileSdk platform
+      # The compileSdk, which the runner's preinstalled platforms can trail.
+      - name: Select Android SDK 37
         run: >-
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0"
 
-      # ktlint, detekt, unit tests, Android lint, the verify* tasks and the release build. --continue
-      # reports every failure rather than the first. The iOS job runs the excluded task, on a Mac.
-      - name: Check
-        run: >-
-          ./gradlew check --continue --stacktrace
-          -x :shared:iosSimulatorArm64Test
-          -Dorg.gradle.java.installations.paths="$JAVA_HOME"
+      # Packaging either app requires a sync server's https URL (docs/build-and-ci.md). Nothing built here
+      # ships or syncs, so neither job is given the real one.
+      - name: Set a placeholder sync server
+        run: echo "ORG_GRADLE_PROJECT_SYNC_BASE_URL=https://sync.invalid" >> "$GITHUB_ENV"
 
-      - name: Upload the reports on failure
+      # --continue reports every failure rather than the first.
+      - name: Check Android
+        run: make check-android ARGS="--continue --stacktrace"
+
+      # What a store gets, which the checks never build.
+      - name: Build the release
+        if: github.base_ref == 'main'
+        run: make build-android-release
+
+      - name: Upload the results on failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: android-reports
+          name: android-results
           path: |
             android/build/reports
             build-logic/build/reports
@@ -97,37 +110,62 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Check out the code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-build
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
 
       # Inside Kotlin's tested range. CHECKED_XCODE_VERSION in ios/project.yml names the same one.
       - name: Select Xcode 26.3
         run: sudo xcode-select -s /Applications/Xcode_26.3.app
 
-      - name: Name the sync server
-        run: ios/Config/write-sync-config.sh "$ORG_GRADLE_PROJECT_SYNC_BASE_URL"
+      - name: Set a placeholder sync server
+        run: ios/Config/write-sync-config.sh https://sync.invalid
 
-      - name: Test the shared code and the app
-        run: ios/test.sh
+      - name: Check iOS
+        run: make check-ios
+
+      # What a store gets, which the checks never build.
+      - name: Build the release
+        if: github.base_ref == 'main'
+        run: make build-ios-release
+
+      - name: Upload the results on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-results
+          path: |
+            ios/build/tests.xcresult
+            shared/build/reports
+          if-no-files-found: ignore
 
   # The one check a ruleset may require: it passes when every job the change needed passed, so the jobs
   # above can be renamed or split without touching the ruleset. A failed `changes` skips both apps, and
   # fails here.
   passed:
     name: CI passed
-    needs: [ changes, android, ios ]
+    needs: [ changes, scripts, android, ios ]
     if: ${{ always() && needs.changes.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Check out the code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
       - name: Every job passed or was not needed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          echo "changes, android, ios: $RESULTS"
-          ! grep -qE 'failure|cancelled' <<< "$RESULTS"
+          CHANGES: ${{ needs.changes.result }}
+          SCRIPTS: ${{ needs.scripts.result }}
+          ANDROID: ${{ needs.android.result }}
+          ANDROID_REACHED: ${{ needs.changes.outputs.android }}
+          IOS: ${{ needs.ios.result }}
+          IOS_REACHED: ${{ needs.changes.outputs.ios }}
+        run: scripts/ci-passed.sh "$CHANGES" "$SCRIPTS" "$ANDROID" "$ANDROID_REACHED" "$IOS" "$IOS_REACHED"

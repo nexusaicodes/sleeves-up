@@ -7,4 +7,5 @@ case "${1:-}" in
   *) echo "usage: $0 https://…  (the sync server's URL)" >&2; exit 1 ;;
 esac
 # `//` opens a comment in an xcconfig, so the scheme's slashes are split by an empty `$()`.
+# shellcheck disable=SC2016 # the `$()` is for Xcode to read, not this shell
 printf 'SYNC_BASE_URL = https:/$()/%s\n' "${1#https://}" > "$(dirname "$0")/Sync.xcconfig"

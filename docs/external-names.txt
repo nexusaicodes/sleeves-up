@@ -136,7 +136,6 @@ MissingQuantity
 MissingTranslation
 Project
 SingleArtifact
-UnusedResources
 WildcardImport
 
 # Apple's frameworks and GRDB.
@@ -162,3 +161,4 @@ LaunchBackground
 LaunchMark
 Shared
 SyncBaseURL
+Makefile
