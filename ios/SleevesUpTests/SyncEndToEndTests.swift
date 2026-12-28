@@ -58,7 +58,8 @@ final class SyncEndToEndTests: XCTestCase {
         await tablet.turnOn()
         let habitId = try phone.habits.id(nil)
         let reminders = HabitReminders(
-            stores: phone.stores, plan: try .inMemory(), center: FakeNotificationCenter(), now: clock.now, zone: clock.zoneNow
+            stores: phone.stores, plan: try .inMemory(), center: FakeNotificationCenter(),
+            now: clock.now, zone: clock.zoneNow
         )
         try reminders.replan()
         clock.nowMs += hour + 60_000

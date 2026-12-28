@@ -67,7 +67,9 @@ struct ReminderTimeButton: View {
                 Label(ReminderText.summary(minute: minute), systemImage: "alarm")
             }
             .buttonStyle(.secondary)
-            .accessibilityHint([taken(minute), String(app: "Change reminder time")].compactMap(\.self).joined(separator: ". "))
+            .accessibilityHint(
+                [taken(minute), String(app: "Change reminder time")].compactMap(\.self).joined(separator: ". ")
+            )
             .accessibilityIdentifier("reminderTime")
             if let problem = taken(minute) {
                 Text(problem)
@@ -176,6 +178,7 @@ enum ReminderText {
     }
 
     static func taken(by holder: StoredHabit) -> String {
-        holder.name.map { String(app: "\($0) already has this time") } ?? String(app: "Another habit already has this time")
+        holder.name.map { String(app: "\($0) already has this time") }
+            ?? String(app: "Another habit already has this time")
     }
 }

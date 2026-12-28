@@ -6,6 +6,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
@@ -109,7 +110,7 @@ object NudgeSchedule {
      */
     fun bandOn(date: LocalDate, zone: TimeZone, reminderMinute: Int): LongRange =
         LocalDateTime(date, LocalTime(reminderMinute / MINUTES_PER_HOUR, reminderMinute % MINUTES_PER_HOUR))
-            .toInstant(zone).toEpochMilliseconds() until
+            .toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds() until
             date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone).toEpochMilliseconds()
 
     /** How far apart [freeMinute]'s candidates step, from the preferred minute's own offset. */

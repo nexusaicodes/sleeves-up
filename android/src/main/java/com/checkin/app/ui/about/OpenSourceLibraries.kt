@@ -33,8 +33,8 @@ enum class LibraryLicense(val displayName: String, val url: String, val bundled:
     ),
 
     /**
-     * Spark and FileKit. Bundled text: MIT asks for the copyright and permission notice to be
-     * included with every copy, and both ship inside the APK.
+     * Spark, FileKit and the Checker Framework. Bundled text: MIT asks for the copyright and
+     * permission notice to be included with every copy, and all three ship inside the APK.
      */
     MIT(
         displayName = "MIT License",
@@ -75,16 +75,15 @@ data class OpenSourceLibrary(
 /**
  * Everything redistributed inside the app, grouped by project rather than by artifact.
  *
- * The release runtime classpath resolves to 71 group ids, which collapse into the projects below.
- * Grouping is only sound because the license is uniform within each group — where it isn't, the
+ * The release runtime classpath's group ids collapse into the projects below. Grouping is only sound because the license is uniform within each group — where it isn't, the
  * group carries both, as CameraX does: its camera-core POM declares BSD alongside Apache-2.0 for the
  * libyuv it embeds.
  *
- * **This list is the resolved classpath, not the dependency block.** Guava's ListenableFuture,
- * AutoValue's annotations and JSpecify are all redistributed in the APK without
- * appearing in `android/build.gradle.kts`, so a list built from that file alone would omit them.
+ * **This list is the resolved classpath, not the dependency block.** Guava, Dagger,
+ * AutoValue's annotations and JSpecify are all redistributed in the APK without appearing in
+ * `android/build.gradle.kts`, so a list built from that file alone would omit them.
  *
- * Every entry is Apache-2.0, MIT (Spark and FileKit), the OFL, or the BSD that rides along with
+ * Every entry is Apache-2.0, MIT (Spark, FileKit and the Checker Framework), the OFL, or the BSD that rides along with
  * CameraX, except the in-app update stack: Play In-App Updates (Play Core terms) and the two Play
  * services artifacts it needs, basement and tasks (Android SDK License). Presence detection runs
  * on the camera hardware, so no ML library is on the classpath, and no other Play services
@@ -131,8 +130,8 @@ val OPEN_SOURCE_LIBRARIES: List<OpenSourceLibrary> = listOf(
         licenses = listOf(LibraryLicense.APACHE_2_0),
     ),
     OpenSourceLibrary(
-        name = "Guava ListenableFuture",
-        coordinates = "com.google.guava:listenablefuture:1.0",
+        name = "Guava",
+        coordinates = "com.google.guava:*",
         copyright = "Copyright © The Guava Authors",
         licenses = listOf(LibraryLicense.APACHE_2_0),
     ),
@@ -195,6 +194,42 @@ val OPEN_SOURCE_LIBRARIES: List<OpenSourceLibrary> = listOf(
         coordinates = "javax.inject:javax.inject",
         copyright = "Copyright © The JSR-330 Expert Group",
         licenses = listOf(LibraryLicense.APACHE_2_0),
+    ),
+    OpenSourceLibrary(
+        name = "Jakarta Inject",
+        coordinates = "jakarta.inject:jakarta.inject-api",
+        copyright = "Copyright © Eclipse Foundation and contributors",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
+    ),
+    OpenSourceLibrary(
+        name = "Dagger",
+        coordinates = "com.google.dagger:dagger",
+        copyright = "Copyright © The Dagger Authors",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
+    ),
+    OpenSourceLibrary(
+        name = "FindBugs JSR-305 Annotations",
+        coordinates = "com.google.code.findbugs:jsr305",
+        copyright = "Copyright © The JSR-305 Expert Group",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
+    ),
+    OpenSourceLibrary(
+        name = "Error Prone Annotations",
+        coordinates = "com.google.errorprone:error_prone_annotations",
+        copyright = "Copyright © The Error Prone Authors",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
+    ),
+    OpenSourceLibrary(
+        name = "J2ObjC Annotations",
+        coordinates = "com.google.j2objc:j2objc-annotations",
+        copyright = "Copyright © Google LLC",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
+    ),
+    OpenSourceLibrary(
+        name = "Checker Framework Qualifiers",
+        coordinates = "org.checkerframework:checker-qual",
+        copyright = "Copyright © The Checker Framework developers",
+        licenses = listOf(LibraryLicense.MIT),
     ),
     OpenSourceLibrary(
         name = "Spark",

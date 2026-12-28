@@ -455,7 +455,9 @@ final class SyncModel {
                         lastSeenAt: $0.lastActiveAt?.int64Value, isThisDevice: $0.current || $0.id == me, device: $0
                     )
                 }
-                .sorted { ($0.isThisDevice ? 1 : 0, $0.lastSeenAt ?? 0) > ($1.isThisDevice ? 1 : 0, $1.lastSeenAt ?? 0) }
+                .sorted {
+                    ($0.isThisDevice ? 1 : 0, $0.lastSeenAt ?? 0) > ($1.isThisDevice ? 1 : 0, $1.lastSeenAt ?? 0)
+                }
             }
             if store.token != nil {
                 try await readStatus()

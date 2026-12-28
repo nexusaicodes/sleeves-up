@@ -47,7 +47,9 @@ final class RecordSchemaParityTests: XCTestCase {
                     .filter { ($0["origin"] as String) == "c" }
                     .map { row in
                         let name: String = row["name"]
-                        let columns = try String.fetchAll(db, sql: "SELECT name FROM pragma_index_info(?)", arguments: [name])
+                        let columns = try String.fetchAll(
+                            db, sql: "SELECT name FROM pragma_index_info(?)", arguments: [name]
+                        )
                         return Index(name: name, unique: row["unique"] == 1, columns: columns)
                     }
                 XCTAssertEqual(actual.sorted { $0.name < $1.name }, expected.sorted { $0.name < $1.name }, table)
@@ -56,14 +58,19 @@ final class RecordSchemaParityTests: XCTestCase {
     }
 
     /// The columns and indexes of each table in Android's exported schema, at its highest version.
-    private static func androidSchema(_ name: String) throws -> (columns: [String: [Column]], indexes: [String: [Index]]) {
+    private static func androidSchema(_ name: String) throws
+        -> (columns: [String: [Column]], indexes: [String: [Index]]) {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("../android/schemas/\(name)").standardized
         let versions = try FileManager.default.contentsOfDirectory(atPath: folder.path)
             .compactMap { Int($0.replacingOccurrences(of: ".json", with: "")) }
         let latest = try XCTUnwrap(versions.max())
-        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("\(latest).json")))
-        let entities = try XCTUnwrap(((json as? [String: Any])?["database"] as? [String: Any])?["entities"] as? [[String: Any]])
+        let json = try JSONSerialization.jsonObject(
+            with: Data(contentsOf: folder.appendingPathComponent("\(latest).json"))
+        )
+        let entities = try XCTUnwrap(
+            ((json as? [String: Any])?["database"] as? [String: Any])?["entities"] as? [[String: Any]]
+        )
         var columns: [String: [Column]] = [:]
         var indexes: [String: [Index]] = [:]
         for entity in entities {

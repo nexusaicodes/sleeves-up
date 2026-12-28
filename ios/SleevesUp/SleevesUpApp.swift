@@ -36,7 +36,9 @@ struct SleevesUpApp: App {
                         let step = firstRunStep(habits)
                         if step == .welcome {
                             WelcomeView { exit in
-                                prompts.endWelcome(asksNotifications: FirstRun.shared.asksNotificationsAfter(exit: exit))
+                                prompts.endWelcome(
+                                    asksNotifications: FirstRun.shared.asksNotificationsAfter(exit: exit)
+                                )
                             }
                         } else if step == .joinAccount, let sync {
                             JoinAccountView(model: sync.model)
@@ -87,7 +89,9 @@ struct SleevesUpApp: App {
                                 WidgetPageView { showWidgetPage = false }
                             }
                             // A rename of the running habit reaches its Live Activity.
-                            .onChange(of: habits.active.map(\.name)) { recorded("SessionStore.refresh") { try store.refresh() } }
+                            .onChange(of: habits.active.map(\.name)) {
+                                recorded("SessionStore.refresh") { try store.refresh() }
+                            }
                         }
                     }
                     // On the group rather than the tab view, so a habit named on the naming page still

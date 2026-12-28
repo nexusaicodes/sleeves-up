@@ -63,7 +63,9 @@ struct FaceProvider: TimelineProvider {
         do {
             let queue = try DatabaseQueue(path: path, configuration: configuration)
             let (names, open) = try queue.read { db in
-                let names = try String?.fetchAll(db, sql: "SELECT name FROM habits WHERE status = 'active' ORDER BY created_at, id")
+                let names = try String?.fetchAll(
+                    db, sql: "SELECT name FROM habits WHERE status = 'active' ORDER BY created_at, id"
+                )
                 let open = try Row.fetchOne(db, sql: """
                     SELECT sessions.id AS id, habits.name AS name FROM sessions
                     JOIN habits ON habits.id = sessions.habit_id

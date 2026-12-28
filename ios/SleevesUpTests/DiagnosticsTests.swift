@@ -83,7 +83,9 @@ final class DiagnosticsTests: XCTestCase {
 
     func testTheWidgetsLinesReadAsTheSharedLog() throws {
         let file = folder.appendingPathComponent(WidgetFailures.fileName)
-        for second in 1...2 { try WidgetFailures.append(failure("CheckInWidget.read", at: TimeInterval(second)), to: file) }
+        for second in 1...2 {
+            try WidgetFailures.append(failure("CheckInWidget.read", at: TimeInterval(second)), to: file)
+        }
         let store = store { WidgetFailures.text(of: file) }
         store.keep(failure("A.read", at: 5))
         XCTAssertEqual(store.recent(), [

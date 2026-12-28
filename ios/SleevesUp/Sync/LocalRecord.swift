@@ -46,7 +46,9 @@ final class LocalRecord: @preconcurrency SyncRecord {
     /// Oldest first: their ids are in order of writing.
     private func outbox(_ db: Database) throws -> [OutgoingEntry] {
         try Row.fetchAll(db, sql: "SELECT * FROM outbox ORDER BY id").map {
-            OutgoingEntry(entryId: $0["id"], recordSchemaVersion: $0["record_schema_version"], changeSet: $0["change_set"])
+            OutgoingEntry(
+                entryId: $0["id"], recordSchemaVersion: $0["record_schema_version"], changeSet: $0["change_set"]
+            )
         }
     }
 
@@ -131,7 +133,8 @@ final class LocalRecord: @preconcurrency SyncRecord {
     private func snapshot(_ db: Database) throws -> ChangeSet {
         let sessions = try Sessions.all(db).map(\.shared)
         return ChangeSet(
-            habits: try Habits.all(db).map(\.shared), sessions: sessions.map(\.session), sessionMeta: sessions.map(\.meta),
+            habits: try Habits.all(db).map(\.shared), sessions: sessions.map(\.session),
+            sessionMeta: sessions.map(\.meta),
             nudges: try Nudges.due(db, sinceMs: cutoff), nudgeEvents: try Nudges.allEvents(db, sinceMs: cutoff)
         )
     }
@@ -155,14 +158,18 @@ final class LocalRecord: @preconcurrency SyncRecord {
     private func merge(
         _ db: Database, _ entries: [IncomingEntry], aboutToQueue: Set<String> = []
     ) throws -> AppliedChanges {
-        guard !entries.isEmpty else { return AppliedChanges(opened: false, closed: false, habitsChanged: false, remindersChanged: false) }
+        guard !entries.isEmpty else {
+            return AppliedChanges(opened: false, closed: false, habitsChanged: false, remindersChanged: false)
+        }
         let named = RecordMerge.shared.named(entries: entries)
         var sessions: [String: SessionWithMeta] = [:]
         for id in named.sessionIds { sessions[id] = try Sessions.byId(db, id)?.shared }
         if let open = try Sessions.open(db) { sessions[open.id] = open.shared }
         var eventIds = Set<String>()
         for id in named.eventIds
-        where try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM nudge_events WHERE id = ?)", arguments: [id]) == true {
+        where try Bool.fetchOne(
+            db, sql: "SELECT EXISTS(SELECT 1 FROM nudge_events WHERE id = ?)", arguments: [id]
+        ) == true {
             eventIds.insert(id)
         }
         let base = MergeBase(

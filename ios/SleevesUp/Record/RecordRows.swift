@@ -96,7 +96,8 @@ extension StoredSession {
             ),
             meta: SessionMetaRow(
                 sessionId: id, startSource: row.meta.startSource, startDeviceId: startDeviceId,
-                endReason: close.reason, endSource: close.source, endDeviceId: close.reason == .handover ? nil : deviceId
+                endReason: close.reason, endSource: close.source,
+                endDeviceId: close.reason == .handover ? nil : deviceId
             )
         ))
     }
@@ -188,7 +189,8 @@ enum Sessions {
         let key = today.description()
         return try StoredSession.fetchAll(
             db,
-            sql: StoredSession.select + " WHERE s.habit_id = ? AND s.started_at <= ? ORDER BY s.started_at DESC LIMIT 16",
+            sql: StoredSession.select
+                + " WHERE s.habit_id = ? AND s.started_at <= ? ORDER BY s.started_at DESC LIMIT 16",
             arguments: [habitId, RecordDays.shared.window(from: today, to: today).last]
         ).map(\.dateKey).filter { $0 < key }.max()
     }
@@ -245,7 +247,9 @@ final class StoredHabit: NSObject, HabitFacts, FetchableRecord, @unchecked Senda
     }
 
     static func time(_ minute: Int) -> String {
-        RecordFormats.shared.reminderTime(minuteOfDay: NudgeSchedule.shared.clampMinute(minute: Int32(clamping: minute)))
+        RecordFormats.shared.reminderTime(
+            minuteOfDay: NudgeSchedule.shared.clampMinute(minute: Int32(clamping: minute))
+        )
     }
 
     static func snooze(_ minutes: Int) -> String {

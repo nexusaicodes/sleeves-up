@@ -50,7 +50,9 @@ enum Feedback {
 
 /// This build and device, as the feedback footer and About state them.
 enum AppBuild {
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
+    static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    }
     static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "" }
 
     /// The hardware model identifier ("iPhone15,4"), which names the exact device.
@@ -58,7 +60,7 @@ enum AppBuild {
         var info = utsname()
         uname(&info)
         return withUnsafeBytes(of: &info.machine) { bytes in
-            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
+            String(bytes: bytes.prefix { $0 != 0 }, encoding: .utf8) ?? ""
         }
     }
 }

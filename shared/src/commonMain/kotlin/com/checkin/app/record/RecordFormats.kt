@@ -4,6 +4,7 @@ import com.checkin.app.notify.nudge.NudgeConfig
 import kotlinx.datetime.IllegalTimeZoneException
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
@@ -53,7 +54,6 @@ object RecordFormats {
         return runCatching { Duration.parseIsoString(text).inWholeMinutes.toInt() }.getOrNull()
     }
 
-    /** Whether [id] names a zone this platform knows: an IANA id, never an offset. */
     /**
      * A stored name as the record holds it: control characters become spaces, the ends are trimmed,
      * and a blank name becomes null, owed a name. The migration maps today's names through this,
@@ -62,21 +62,16 @@ object RecordFormats {
     fun habitName(raw: String?): String? =
         raw?.map { if (it.isISOControl()) ' ' else it }?.joinToString("")?.trim()?.takeIf { it.isNotEmpty() }
 
-    fun isZone(id: String?): Boolean {
-        if (id.isNullOrEmpty()) return false
-        return try {
-            TimeZone.of(id)
-            true
-        } catch (_: IllegalTimeZoneException) {
-            false
-        }
-    }
+    /** Whether [id] names a zone this platform knows: an IANA id, never an offset. */
+    fun isZone(id: String?): Boolean = !id.isNullOrEmpty() && zoneOrNull(id) != null
 
     /** [id]'s zone, or UTC for one no device should have written, so a merge never stops on it. */
-    fun zoneOf(id: String): TimeZone = try {
-        TimeZone.of(id)
+    fun zoneOf(id: String): TimeZone = zoneOrNull(id) ?: TimeZone.UTC
+
+    private fun zoneOrNull(id: String): TimeZone? = try {
+        TimeZoneContext.System.get(id)
     } catch (_: IllegalTimeZoneException) {
-        TimeZone.UTC
+        null
     }
 
     private fun pad(value: Int): String = value.toString().padStart(2, '0')

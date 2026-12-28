@@ -33,7 +33,9 @@ enum HabitText {
         return String(app: "Restored \(name)")
     }
 
-    static func restoreRefused(_ habit: StoredHabit) -> String { String(app: "Another habit is already called \(name(habit))") }
+    static func restoreRefused(_ habit: StoredHabit) -> String {
+        String(app: "Another habit is already called \(name(habit))")
+    }
 
     /// A habit restored onto a reminder minute another active habit took meanwhile: it comes back on
     /// the nearest free time, `minute`.

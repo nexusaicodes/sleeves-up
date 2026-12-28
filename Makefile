@@ -19,12 +19,17 @@ help: ## List the commands
 setup: ## Turn on the git hooks, and say what this machine still needs
 	scripts/setup.sh
 
+# A check runs to its end and then fails, so one run reports every failure rather than the first. Gradle and
+# make each have their own option for that.
 .PHONY: check check-android check-ios check-scripts
-check: check-scripts check-android $(call ios,check-ios) ## Everything, as CI runs it
+check: ## Everything, as CI runs it
+	@$(MAKE) --no-print-directory --keep-going check-scripts check-android $(if $(MAC),check-ios,lint-swift skipped-check-ios)
 check-android: ## Kotlin lint, unit tests, Android lint and every guard that reads the sources
-	$(GRADLE) check -x :shared:iosSimulatorArm64Test $(ARGS)
-check-ios: test-ios ## The shared code and the app, on a simulator
-check-scripts: lint-scripts test-scripts ## The scripts, git hooks and workflows
+	$(GRADLE) check -x :shared:iosSimulatorArm64Test --continue --stacktrace $(ARGS)
+check-ios: ## Swift lint, and the shared code's and the app's tests on a simulator
+	@$(MAKE) --no-print-directory --keep-going lint-swift test-ios
+check-scripts: ## The scripts, git hooks and workflows
+	@$(MAKE) --no-print-directory --keep-going lint-scripts test-scripts
 
 .PHONY: test test-android test-shared test-ios test-scripts
 test: test-scripts test-android test-shared $(call ios,test-ios) ## Every unit test
@@ -38,13 +43,13 @@ test-scripts: ## The scripts and git hooks, each against a planted defect
 	scripts/test.sh
 
 .PHONY: lint lint-kotlin lint-scripts lint-swift
-lint: lint-kotlin lint-scripts ## Static analysis
+lint: lint-kotlin lint-scripts lint-swift ## Static analysis
 lint-kotlin: ## ktlint and detekt
 	$(GRADLE) staticAnalysis $(ARGS)
 lint-scripts: ## shellcheck and actionlint
 	scripts/lint.sh scripts
 lint-swift: ## SwiftLint
-	scripts/lint.sh swift $(ARGS)
+	scripts/lint.sh swift
 
 .PHONY: format format-kotlin format-swift
 format: format-kotlin format-swift ## Fix what can be fixed automatically

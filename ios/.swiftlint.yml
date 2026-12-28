@@ -7,12 +7,15 @@ excluded:
 disabled_rules:
   # A type's length is bounded below. A file may hold several small ones, as a Kotlin file may.
   - file_length
-  # Needs SourceKit, which the Linux build of SwiftLint that CI runs does not have.
+  # Needs SourceKit, which SwiftLint's Linux build does not have, so a Mac alone would report it.
   - statement_position
 
 line_length:
   warning: 120
   ignores_urls: true
+  # A sentence the user reads is its own key in the string catalog, so it stays in one piece.
+  excluded_lines_patterns:
+    - 'String\(app: ".{60,}"\)'
 # `x`, `id`, `db` and a `UI` namespace say enough where they are used; detekt sets no minimum either.
 identifier_name:
   min_length: 1

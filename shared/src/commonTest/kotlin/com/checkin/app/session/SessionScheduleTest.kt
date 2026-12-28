@@ -1,6 +1,7 @@
 package com.checkin.app.session
 
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -16,7 +17,7 @@ class SessionScheduleTest {
     private val utc = TimeZone.UTC
 
     /** A zone at a non-whole-hour offset, where a naive "round up to the next 24h" would be wrong. */
-    private val kolkata = TimeZone.of("Asia/Kolkata")
+    private val kolkata = TimeZoneContext.System.get("Asia/Kolkata")
 
     // Expected instants are pinned epoch millis, computed with java.time rather than the library
     // under test, so the check stays independent on every platform.
@@ -98,7 +99,7 @@ class SessionScheduleTest {
      */
     @Test
     fun `a DST transition does not push the boundary past midnight`() {
-        val newYork = TimeZone.of("America/New_York")
+        val newYork = TimeZoneContext.System.get("America/New_York")
         // 2026-03-08 is the US spring-forward date; the pin is 2026-03-09T00:00 in New York.
         assertEquals(newYorkMar9Midnight, SessionSchedule.dayBoundaryOf("2026-03-08", newYork))
     }
@@ -109,7 +110,10 @@ class SessionScheduleTest {
      */
     @Test
     fun `a midnight skipped by DST resolves to the first instant after it`() {
-        assertEquals(santiagoSep6At0100, SessionSchedule.dayBoundaryOf("2026-09-05", TimeZone.of("America/Santiago")))
+        assertEquals(
+            santiagoSep6At0100,
+            SessionSchedule.dayBoundaryOf("2026-09-05", TimeZoneContext.System.get("America/Santiago")),
+        )
     }
 
     @Test

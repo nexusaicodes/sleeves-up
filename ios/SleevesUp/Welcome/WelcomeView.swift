@@ -396,9 +396,9 @@ struct WelcomePageView: View {
                             .buttonStyle(.primary)
                             .accessibilityFocused($addWidgetFocused)
                             .padding(.top, Spacing.xl)
-                            .sheet(isPresented: $showingSteps, onDismiss: { addWidgetFocused = true }) {
+                            .sheet(isPresented: $showingSteps, onDismiss: { addWidgetFocused = true }, content: {
                                 WidgetStepsSheet(steps: steps)
-                            }
+                            })
                     }
                     if let onNotNow {
                         Button("Not now", action: onNotNow)

@@ -30,6 +30,11 @@ if staged '\.sh$|^githooks/|^\.github/.*\.yml$'; then
     scripts/lint.sh scripts
 fi
 
+if staged '\.swift$|^ios/\.swiftlint\.yml$'; then
+    echo "pre-commit: running SwiftLint..."
+    scripts/lint.sh swift
+fi
+
 if staged '\.kts?$'; then
     echo "pre-commit: running ktlint + detekt..."
     if ! scripts/gradle.sh --quiet staticAnalysis; then

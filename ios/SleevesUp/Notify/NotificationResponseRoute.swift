@@ -23,7 +23,9 @@ enum NotificationResponseRoute: Equatable {
     /// The response's meaning, or nil when it asks for nothing: the session reminder's Dismiss, a
     /// dismissal (no category asks for one, and a Clear is a ring left alone), or a ring that does not
     /// say which it was.
-    static func route(category: String, action: String, habitId: String?, day: String?, step: Int?) -> NotificationResponseRoute? {
+    static func route(
+        category: String, action: String, habitId: String?, day: String?, step: Int?
+    ) -> NotificationResponseRoute? {
         switch category {
         case NotificationKinds.sessionReminder
             where action == NotificationKinds.checkOutAction || action == UNNotificationDefaultActionIdentifier:

@@ -106,11 +106,11 @@ One product, several names. The code's predates the product's, and the shipped o
 
 ```bash
 make check           # everything below and every test, as CI runs it on every PR
-make lint            # ktlint + detekt, shellcheck + actionlint (no baseline: fix or suppress at the site)
+make lint            # ktlint + detekt, SwiftLint, shellcheck + actionlint (no baseline: fix or suppress at the site)
 make format          # fix what can be fixed automatically
 make check-android   # Kotlin and Android lint, tests, and guards that hold to the sources:
                      # the docs' names, both licence lists, the merged manifest, versions
-make check-ios       # the shared code and the iOS app, on a simulator
+make check-ios       # Swift lint, and the shared code's and the iOS app's tests on a simulator
 make build-android-release   # what CI adds on a PR into main: the release APK, and the fonts it carries
 make build-ios-release       # ...and the iOS Release build, for a device and unsigned
 make outdated        # newer releases of every library, plugin, action and tool

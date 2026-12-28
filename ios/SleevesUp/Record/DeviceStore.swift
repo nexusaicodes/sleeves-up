@@ -43,7 +43,7 @@ final class DeviceStore: @preconcurrency SyncStore {
     }
 
     var token: String? {
-        get { secrets.get(Self.tokenName).map { String(decoding: $0, as: UTF8.self) } }
+        get { secrets.get(Self.tokenName).flatMap { String(bytes: $0, encoding: .utf8) } }
         set {
             if let newValue {
                 secrets.set(Data(newValue.utf8), for: Self.tokenName)
@@ -101,7 +101,8 @@ final class DeviceStore: @preconcurrency SyncStore {
     func forgetAccount(note: SyncTrouble?) {
         token = nil
         file.remove([
-            Self.accountIdKey, Self.pendingEmailKey, Self.signedInEmailKey, Self.leaseKey, Self.linksKey, Self.deletionKey,
+            Self.accountIdKey, Self.pendingEmailKey, Self.signedInEmailKey,
+            Self.leaseKey, Self.linksKey, Self.deletionKey,
             Self.lastSyncedKey,
         ])
         lastSyncProblem = note
@@ -121,7 +122,11 @@ final class KeychainSecrets: SyncSecrets {
     private let service = "com.nexusai.sleevesup.sync"
 
     private func query(_ name: String) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: name]
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: name,
+        ]
     }
 
     func get(_ name: String) -> Data? {

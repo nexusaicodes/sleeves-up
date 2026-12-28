@@ -12,10 +12,10 @@ import com.checkin.app.util.animationScaleOn
  */
 internal fun SplashScreen.fadeIntoApp(context: Context, onRemoved: () -> Unit) {
     setOnExitAnimationListener { provider ->
-        // A splash drawn without its icon has no icon view, and androidx's getter throws on the
-        // platform's null rather than returning it.
-        val icon = runCatching { provider.iconView }.getOrNull()
-        if (icon == null || !context.animationScaleOn()) {
+        // A splash drawn without its icon has no icon view, and androidx's getter then returns a new view
+        // that is in no window.
+        val icon = provider.iconView
+        if (icon.parent == null || !context.animationScaleOn()) {
             provider.remove()
             onRemoved()
             return@setOnExitAnimationListener

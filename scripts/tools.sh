@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-XCODEGEN=2.48.0
+XCODEGEN=2.49.1
 SWIFTLINT=0.65.1
 ACTIONLINT=1.7.12
 SHELLCHECK=0.12.0
@@ -19,7 +19,7 @@ case "$name $machine" in
     "xcodegen Darwin-"*)
         version=$XCODEGEN
         url=$github/yonaskolb/XcodeGen/releases/download/$version/xcodegen.zip
-        sha256=620c9f0dc10849f94728ab5df52d225ebab8187439dd6fee1925e59e80dff892
+        sha256=85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
         binary=xcodegen/bin/xcodegen ;;
     "swiftlint Darwin-"*)
         version=$SWIFTLINT

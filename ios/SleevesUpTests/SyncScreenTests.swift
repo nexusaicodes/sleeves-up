@@ -29,7 +29,9 @@ final class SyncScreenTests: XCTestCase {
     }
 
     func testACallWithNoAnswerSaysWhyAndLeavesTheStepWhereItWas() async {
-        for (why, problem) in [(NoAnswer.offline, SyncModel.Problem.offline), (.timeout, .timeout), (.server, .server)] {
+        for (why, problem) in [
+            (NoAnswer.offline, SyncModel.Problem.offline), (.timeout, .timeout), (.server, .server),
+        ] {
             server.goDown(why)
             await model.submitEmail("a@example.com")
             XCTAssertEqual(model.problem, problem)

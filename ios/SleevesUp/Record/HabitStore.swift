@@ -103,8 +103,9 @@ final class HabitStore {
         Self.clash(minute, active, excluding: excluding)
     }
 
-    /// Creates a habit from `draft`, refused when its name or its minute is. The selection stays where it is, unless the stored one names no active habit
-    /// (`HabitWrites.takesSelection`), when the new habit takes it.
+    /// Creates a habit from `draft`, refused when its name or its minute is. The selection stays where it is,
+    /// unless the stored one names no active habit (`HabitWrites.takesSelection`), when the new habit takes
+    /// it.
     func create(_ draft: HabitDraft) throws -> Edit {
         let before = try writer.database.read(Habits.active)
         let edit: Edit = try writer.write { db, changes in

@@ -19,7 +19,9 @@ struct ArchivedHabitsSheet: View {
                         Text(HabitText.name(habit)).foregroundStyle(Palette.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding([.leading, .vertical], Spacing.l)
-                        CircleIconButton("arrow.uturn.backward", label: String(app: "Restore \(HabitText.name(habit))")) {
+                        CircleIconButton(
+                            "arrow.uturn.backward", label: String(app: "Restore \(HabitText.name(habit))")
+                        ) {
                             onRestore(habit)
                         }
                         .padding(.trailing, Spacing.s)

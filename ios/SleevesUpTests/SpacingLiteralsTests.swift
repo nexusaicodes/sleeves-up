@@ -28,7 +28,9 @@ final class SpacingLiteralsTests: XCTestCase {
         }
         for call in padding.matches(in: text, range: whole) {
             let arguments = Self.arguments(in: source, from: call.range.upperBound)
-            if number.firstMatch(in: arguments, range: NSRange(location: 0, length: (arguments as NSString).length)) != nil {
+            if number.firstMatch(
+                in: arguments, range: NSRange(location: 0, length: (arguments as NSString).length)
+            ) != nil {
                 found.append("\(line(call.range.location)) padding(\(arguments))")
             }
         }
@@ -73,7 +75,8 @@ final class SpacingLiteralsTests: XCTestCase {
             XCTAssertEqual(try literals(in: caught).count, 1, caught)
         }
         for allowed in [
-            ".padding()", ".padding(.horizontal, Spacing.l)", ".padding(.bottom, on ? Spacing.s : 0)", "VStack(spacing: 0)",
+            ".padding()", ".padding(.horizontal, Spacing.l)", ".padding(.bottom, on ? Spacing.s : 0)",
+            "VStack(spacing: 0)",
             ".padding(.top, 2 * Spacing.xs)", "strokeBorder(ink, lineWidth: Size.hairline)", ".frame(width: 32)",
         ] {
             XCTAssertEqual(try literals(in: allowed), [], allowed)

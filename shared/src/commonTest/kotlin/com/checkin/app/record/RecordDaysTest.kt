@@ -10,7 +10,8 @@ import com.checkin.app.record.RecordFixtures.habit
 import com.checkin.app.record.RecordFixtures.session
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,8 +35,10 @@ class RecordDaysTest {
         val day = LocalDate(2025, 12, 21)
         val window = RecordDays.window(day, day)
         listOf("Pacific/Kiritimati", "Pacific/Pago_Pago", "UTC").forEach { zone ->
-            val first = LocalDateTime(2025, 12, 21, 0, 0).toInstant(TimeZone.of(zone)).toEpochMilliseconds()
-            val last = LocalDateTime(2025, 12, 21, 23, 59).toInstant(TimeZone.of(zone)).toEpochMilliseconds()
+            fun at(hour: Int, minute: Int) = LocalDateTime(2025, 12, 21, hour, minute)
+                .toInstant(TimeZoneContext.System.get(zone), TransitionHandler.REJECT_TRANSITIONS).toEpochMilliseconds()
+            val first = at(0, 0)
+            val last = at(23, 59)
             assertTrue(first in window && last in window, zone)
         }
     }

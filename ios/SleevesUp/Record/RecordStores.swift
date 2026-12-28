@@ -28,7 +28,8 @@ final class RecordStores {
         let device = DeviceStore(file: try .named(DeviceStore.name), secrets: KeychainSecrets(), nowMs: nowMs)
         let database = try RecordDatabase.openOnDisk(deviceId: device.deviceId, nowMs: nowMs)
         let stores = RecordStores(
-            device: device, settings: SettingsStore(), writer: RecordWriter(database: database, deviceId: device.deviceId)
+            device: device, settings: SettingsStore(),
+            writer: RecordWriter(database: database, deviceId: device.deviceId)
         )
         onDisk = stores
         return stores
