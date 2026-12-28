@@ -109,6 +109,15 @@ final class SyncModel {
     /// The account's purchase was refunded or revoked, so the finished page offers it again.
     var offersPurchase: Bool { step == .done && status?.problem == .notPaid }
 
+    /// The device is signed in, so the account can be deleted; not while a step runs by itself.
+    var offersDeletion: Bool {
+        switch step {
+        case .email, .code: false
+        case .working: problem != nil
+        case .purchase, .mergePreview, .done: true
+        }
+    }
+
     @ObservationIgnored private let account: SyncAccount
     @ObservationIgnored private let store: DeviceStore
     @ObservationIgnored private let runner: SyncRunner
@@ -414,8 +423,13 @@ final class SyncModel {
 
     // MARK: Devices and deletion
 
+    /// "Delete sync account", called once device unlock passed, or at once with no passcode to ask for. It
+    /// waits for a step under way rather than being dropped, since the user has confirmed it.
     func deleteAccount() async {
+        while let current { _ = await current.result }
         await run(.delete) {
+            // The step it waited for can have ended in the account being forgotten.
+            guard self.store.token != nil else { return }
             let asked = try await self.account.ask { try await $0.requestDeletion() }
             guard asked.isOk else { return try await self.fail(asked) }
             self.deletionDueAt = asked.answer?.int64Value

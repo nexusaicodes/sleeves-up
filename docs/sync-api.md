@@ -29,7 +29,7 @@ What a device does with the API is [`app-data.md`](app-data.md) §9; in `:shared
 
 - **A round** pushes the outbox in pages and moves the anchor, pulls the log a page at a time and applies each page in one transaction, takes or releases the lease, then uploads a snapshot when a push reply asked for one. One round runs at a time; one asked for while another runs follows it once, and one asked for as it ends is never lost.
 - **Setup** reads the account, then uploads this record as the account's first snapshot when the account holds none (past the snapshot cap, it pushes the record as entries instead), or downloads the account's record, previews it and merges it in one transaction. Each step is worked out from facts on every resume, never stored.
-- **Leaving.** Before setup completes, Cancel revokes the token and keeps the record. Once set up there is no way to turn sync off. A `signed_out` refusal forgets the account and keeps a note of why, `account_deleted` when the device last saw a deletion due and that date has passed. **Delete sync account** asks for device unlock, then asks the server for a deletion seven days out, which **Keep my account** cancels.
+- **Leaving.** Before setup completes, Cancel revokes the token and keeps the record. Once set up there is no way to turn sync off. A `signed_out` refusal forgets the account and keeps a note of why, `account_deleted` when the device last saw a deletion due and that date has passed. **Delete sync account**, offered from sign-in on, asks for device unlock where the device has a screen lock, then asks the server for a deletion seven days out, which **Keep my account** cancels.
 
 ## Leases
 

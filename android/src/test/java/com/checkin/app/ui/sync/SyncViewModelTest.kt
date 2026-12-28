@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -47,7 +48,13 @@ class SyncViewModelTest {
 
         override suspend fun owned(): String? = held
 
-        override suspend fun unacknowledged(): String? = null
+        /** Held open to keep the purchase step's own check running. */
+        var checking: CompletableDeferred<Unit>? = null
+
+        override suspend fun unacknowledged(): String? {
+            checking?.await()
+            return null
+        }
 
         override val completed: Flow<String> = emptyFlow()
 
@@ -177,6 +184,49 @@ class SyncViewModelTest {
 
         assertEquals(listOf("play-token"), purchases.acknowledged)
         assertEquals(SetupStep.DONE, vm.uiState.value.progress.step)
+    }
+
+    @Test
+    fun `an account can be deleted and kept before the purchase`() = runTest {
+        val phone = SyncDevice(server, time, "Reading")
+        val vm = viewModel(phone, FakePurchases(), backgroundScope)
+        vm.onResumed()
+        runCurrent()
+        assertFalse(vm.uiState.value.offersDeletion)
+
+        phone.signIn()
+        vm.onResumed()
+        runCurrent()
+        assertEquals(SetupStep.PURCHASE, vm.uiState.value.progress.step)
+        assertTrue(vm.uiState.value.offersDeletion)
+
+        vm.deleteAccount()
+        runCurrent()
+        assertNotNull(server.deletionDueAt)
+        assertEquals(server.deletionDueAt, vm.uiState.value.deletionDueAt)
+
+        vm.keepAccount()
+        runCurrent()
+        assertNull(server.deletionDueAt)
+        assertNull(vm.uiState.value.deletionDueAt)
+    }
+
+    @Test
+    fun `a deletion confirmed while a step runs waits for it`() = runTest {
+        val phone = SyncDevice(server, time, "Reading")
+        val purchases = FakePurchases().apply { checking = CompletableDeferred() }
+        val vm = viewModel(phone, purchases, backgroundScope)
+        phone.signIn()
+        vm.onResumed()
+        runCurrent()
+
+        vm.deleteAccount()
+        runCurrent()
+        assertNull(server.deletionDueAt)
+
+        purchases.checking?.complete(Unit)
+        runCurrent()
+        assertNotNull(server.deletionDueAt)
     }
 
     @Test

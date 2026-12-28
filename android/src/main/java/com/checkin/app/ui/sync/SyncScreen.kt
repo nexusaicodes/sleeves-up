@@ -1,7 +1,6 @@
 package com.checkin.app.ui.sync
 
 import androidx.activity.compose.LocalActivity
-import androidx.biometric.BiometricManager
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +85,7 @@ import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.dismissKeyboardOnTap
 import com.checkin.app.ui.components.screenContentPadding
-import com.checkin.app.ui.presence.deviceUnlockStatus
+import com.checkin.app.ui.presence.hasScreenLock
 import com.checkin.app.ui.presence.rememberDeviceUnlock
 import com.checkin.app.ui.sync.SyncViewModel.Action
 import com.checkin.app.ui.sync.SyncViewModel.Problem
@@ -106,8 +105,7 @@ import java.time.ZoneId
  * Before setup finishes, **Cancel** on the purchase and merge steps leaves it, signed out. Once it has
  * finished there is no way out: sync stays on, and the page shows when it last synced, what waits to
  * sync, any problem with its way on, and the account's devices, each but this one removable. **Delete
- * sync account** asks for device unlock first; a deletion under way shows its day with **Keep my
- * account**.
+ * sync account** is offered from sign-in on ([DeletionPart]).
  */
 @Composable
 fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel(factory = SyncViewModel.Factory)) {
@@ -153,6 +151,7 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
                     text = stringResource(if (cancelling) R.string.sync_cancelling else R.string.action_cancel),
                     enabled = !cancelling,
                 )
+                if (state.offersDeletion) DeletionPart(state, viewModel)
             }
         }
     }
@@ -464,7 +463,6 @@ private fun OnStep(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
             }
         }
     }
-    Spacer(modifier = Modifier.height(Spacing.S))
     DeletionPart(state, viewModel)
 }
 
@@ -502,12 +500,13 @@ private fun DeviceInfoRow(
 
 /**
  * The account's deletion: under way, its day and **Keep my account**; otherwise what deleting does,
- * and **Delete sync account** behind device unlock, or the way to set up a screen lock when there is
- * none to ask for.
+ * and **Delete sync account** behind device unlock. A device with no screen lock deletes at the tap: the
+ * seven days and **Keep my account** are its way back. A lock that fails to answer never does.
  */
 @Composable
-private fun DeletionPart(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
+internal fun DeletionPart(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
     val context = LocalContext.current
+    Spacer(modifier = Modifier.height(Spacing.S))
     val due = state.deletionDueAt
     if (due != null) {
         val day = Instant.ofEpochMilli(due).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -525,24 +524,20 @@ private fun DeletionPart(state: SyncViewModel.UiState, viewModel: SyncViewModel)
         activity = LocalActivity.current as? FragmentActivity,
         promptTitle = stringResource(R.string.sync_delete_prompt_title),
         promptSubtitle = stringResource(R.string.sync_delete_prompt_subtitle),
-        unavailableMessage = stringResource(R.string.sync_delete_no_lock),
+        unavailableMessage = stringResource(R.string.biometric_unavailable),
         onSucceeded = viewModel::deleteAccount,
         onRaised = { problem = null },
         onEnded = {},
         onError = { problem = it },
     )
     Body(stringResource(R.string.sync_delete_body))
-    if (deviceUnlockStatus(context) == BiometricManager.BIOMETRIC_SUCCESS) {
-        Button.Tertiary(
-            onClick = unlock,
-            text = stringResource(
-                if (state.working == Action.DELETE) R.string.sync_deleting else R.string.sync_delete_account,
-            ),
-            enabled = !state.busy,
-        )
-    } else {
-        Body(stringResource(R.string.sync_delete_no_lock))
-    }
+    Button.Tertiary(
+        onClick = { if (hasScreenLock(context)) unlock() else viewModel.deleteAccount() },
+        text = stringResource(
+            if (state.working == Action.DELETE) R.string.sync_deleting else R.string.sync_delete_account,
+        ),
+        enabled = !state.busy,
+    )
     problem?.let { Text(it, style = SparkTheme.typography.body2, color = SparkTheme.colors.error) }
 }
 

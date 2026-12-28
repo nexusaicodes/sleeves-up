@@ -10,6 +10,14 @@ enum DeviceUnlock {
         LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
     }
 
+    /// Whether the device has a passcode at all. False only on the system's word that none is set, never
+    /// for an unlock that cannot be asked for right now.
+    static func hasPasscode() -> Bool {
+        var error: NSError?
+        if LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) { return true }
+        return (error as? LAError)?.code != .passcodeNotSet
+    }
+
     /// Asks for the device's unlock, and returns whether it was given.
     static func ask(reason: String) async -> Bool {
         do {

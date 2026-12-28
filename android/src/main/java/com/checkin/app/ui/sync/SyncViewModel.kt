@@ -136,6 +136,14 @@ class SyncViewModel(
 
         /** The account's purchase was refunded or revoked, so the finished page offers it again. */
         val offersPurchase: Boolean get() = progress.step == SetupStep.DONE && status?.problem == Problem.NOT_PAID
+
+        /** The device is signed in, so the account can be deleted; not while a step runs by itself. */
+        val offersDeletion: Boolean
+            get() = when (progress.step) {
+                SetupStep.EMAIL, SetupStep.CODE -> false
+                SetupStep.WORKING -> problem != null
+                SetupStep.PURCHASE, SetupStep.MERGE_PREVIEW, SetupStep.DONE -> true
+            }
     }
 
     private val steps = Mutex()
@@ -390,8 +398,13 @@ class SyncViewModel(
         }
     }
 
-    /** "Delete sync account", called only once device unlock passed. */
-    fun deleteAccount() = launchStep(Action.DELETE) {
+    /**
+     * "Delete sync account", called once device unlock passed, or at once with no screen lock to ask
+     * for. It waits for a step under way rather than being dropped, since the user has confirmed it.
+     */
+    fun deleteAccount() = launchInTurn(Action.DELETE) {
+        // The step it waited for can have ended in the account being forgotten.
+        if (store.token == null) return@launchInTurn
         when (val result = account.requestDeletion()) {
             is ApiResult.Ok -> _uiState.update { it.copy(deletionDueAt = result.value) }
             else -> fail(result)
@@ -500,6 +513,16 @@ class SyncViewModel(
                 runStep(action, block)
             } finally {
                 steps.unlock()
+            }
+        }
+    }
+
+    /** [launchStep], waiting for the step under way instead of being dropped. */
+    private fun launchInTurn(action: Action, block: suspend () -> Unit) {
+        viewModelScope.launch {
+            steps.withLock {
+                current = coroutineContext[Job]
+                runStep(action, block)
             }
         }
     }

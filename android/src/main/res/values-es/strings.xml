@@ -472,7 +472,6 @@
     <string name="sync_delete_body">En siete días se eliminan la copia de tu registro en el servidor y tu cuenta de sincronización. Tu registro se queda en este dispositivo, y puedes restaurar tu compra en una cuenta nueva.</string>
     <string name="sync_delete_prompt_title">Eliminar cuenta de sincronización</string>
     <string name="sync_delete_prompt_subtitle">Desbloquea para confirmar que eres tú</string>
-    <string name="sync_delete_no_lock">Configura un bloqueo de pantalla para eliminar tu cuenta de sincronización.</string>
     <string name="sync_remove_device">Quitar</string>
     <string name="sync_channel_name">Sincronización</string>
     <string name="sync_channel_description">Avisa cuando otro dispositivo tiene tu sesión</string>

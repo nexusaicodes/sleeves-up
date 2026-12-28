@@ -275,6 +275,37 @@ final class SyncScreenTests: XCTestCase {
         XCTAssertNil(server.deletionDueAt)
     }
 
+    func testAnAccountCanBeDeletedAndKeptBeforeThePurchase() async {
+        server.entitled = false
+        await toCode()
+        XCTAssertFalse(model.offersDeletion)
+        await model.submitCode(FakeSyncServer.code)
+        XCTAssertEqual(model.step, .purchase)
+        XCTAssertTrue(model.offersDeletion)
+
+        await model.deleteAccount()
+        XCTAssertNotNil(server.deletionDueAt)
+        XCTAssertEqual(model.deletionDueAt, server.deletionDueAt)
+        await model.keepAccount()
+        XCTAssertNil(server.deletionDueAt)
+        XCTAssertNil(model.deletionDueAt)
+    }
+
+    func testADeletionConfirmedWhileAStepRunsWaitsForIt() async {
+        server.entitled = false
+        await toCode()
+        await model.submitCode(FakeSyncServer.code)
+        server.intercept = { request in
+            if request.method == "GET" { try? await Task.sleep(for: .milliseconds(200)) }
+            return nil
+        }
+        let restoring = Task { await model.restore() }
+        await settle { self.model.working == .restore }
+        await model.deleteAccount()
+        await restoring.value
+        XCTAssertNotNil(server.deletionDueAt)
+    }
+
     func testTheMergePreviewCountsInTheAppsWords() {
         XCTAssertEqual(
             SyncView.mergeLine(JoinPreview(newSessions: 1, newHabits: 1)),

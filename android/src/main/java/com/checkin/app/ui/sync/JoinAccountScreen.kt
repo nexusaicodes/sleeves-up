@@ -90,6 +90,7 @@ private fun SignInSteps(state: SyncViewModel.UiState, viewModel: SyncViewModel) 
             ) {
                 PurchaseStep(state, viewModel::buy, viewModel::restore)
                 state.problem?.let { Problem(it, state.message) }
+                DeletionPart(state, viewModel)
             }
             // The download's own steps: drawn by the download page, never here.
             SetupStep.WORKING, SetupStep.MERGE_PREVIEW, SetupStep.DONE -> Unit
