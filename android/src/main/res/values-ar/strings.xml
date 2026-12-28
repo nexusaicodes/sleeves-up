@@ -501,7 +501,6 @@
     <string name="sync_delete_body">بعد سبعة أيام تُحذف نسخة سجلك على الخادم وحساب المزامنة. يبقى سجلك على هذا الجهاز، ويمكن استعادة شرائك على حساب جديد.</string>
     <string name="sync_delete_prompt_title">حذف حساب المزامنة</string>
     <string name="sync_delete_prompt_subtitle">افتح القفل لتأكيد هويتك</string>
-    <string name="sync_delete_no_lock">اضبط قفل الشاشة لحذف حساب المزامنة.</string>
     <string name="sync_remove_device">إزالة</string>
     <string name="sync_channel_name">المزامنة</string>
     <string name="sync_channel_description">يُعلمك حين تكون جلستك على جهاز آخر</string>

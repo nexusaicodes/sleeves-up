@@ -654,7 +654,6 @@
     <string name="sync_delete_body">In seven days the server’s copy of your record and your sync account are deleted. Your record stays on this device, and your purchase can be restored on a new account.</string>
     <string name="sync_delete_prompt_title">Delete sync account</string>
     <string name="sync_delete_prompt_subtitle">Unlock to confirm it’s you</string>
-    <string name="sync_delete_no_lock">Set up a screen lock to delete your sync account.</string>
     <string name="sync_remove_device">Remove</string>
     <!-- The notification when a check-in or check-out is refused because of another device. -->
     <string name="sync_channel_name">Sync</string>

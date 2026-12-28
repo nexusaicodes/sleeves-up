@@ -8186,28 +8186,6 @@
         }
       }
     },
-    "Set up a screen lock to delete your sync account." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اضبط قفل الشاشة لحذف حساب المزامنة."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configura un bloqueo de pantalla para eliminar tu cuenta de sincronización."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "सिंक खाता मिटाने के लिए स्क्रीन लॉक सेट करें।"
-          }
-        }
-      }
-    },
     "Setting up sync" : {
       "localizations" : {
         "ar" : {

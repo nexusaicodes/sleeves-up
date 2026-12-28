@@ -462,7 +462,6 @@
     <string name="sync_delete_body">सात दिन में सर्वर पर रखी आपके रिकॉर्ड की कॉपी और आपका सिंक खाता मिटा दिए जाएँगे। आपका रिकॉर्ड इस डिवाइस पर रहेगा, और आपकी ख़रीद नए खाते पर वापस लाई जा सकती है।</string>
     <string name="sync_delete_prompt_title">सिंक खाता मिटाएँ</string>
     <string name="sync_delete_prompt_subtitle">यह आप ही हैं, इसकी पुष्टि के लिए अनलॉक करें</string>
-    <string name="sync_delete_no_lock">सिंक खाता मिटाने के लिए स्क्रीन लॉक सेट करें।</string>
     <string name="sync_remove_device">हटाएँ</string>
     <string name="sync_channel_name">सिंक</string>
     <string name="sync_channel_description">बताता है कि आपका सेशन किसी दूसरे डिवाइस पर है</string>

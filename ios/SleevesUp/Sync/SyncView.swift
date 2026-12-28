@@ -207,6 +207,9 @@ struct SyncView: View {
                         .buttonStyle(.tertiary)
                         .disabled(model.working == .cancel)
                     }
+                    if model.offersDeletion {
+                        VStack(alignment: .leading, spacing: Spacing.l) { deletion }.padding(.top, Spacing.s)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // First run's page keeps a full-screen message's sides.
@@ -335,7 +338,8 @@ struct SyncView: View {
     }
 
     /// The account's deletion: under way, its day and Keep my account; otherwise what deleting does, and
-    /// Delete sync account behind device unlock, or the way to set up a screen lock when there is none.
+    /// Delete sync account behind device unlock. A device with no passcode deletes at the tap: the seven
+    /// days and Keep my account are its way back. An unlock that fails never does.
     @ViewBuilder private var deletion: some View {
         if let due = model.deletionDueAt {
             line(String(app: "Your sync account will be deleted on \(Self.date(Clock.date(ms: due)))."))
@@ -344,14 +348,11 @@ struct SyncView: View {
             }
         } else {
             line(String(app: "In seven days the server’s copy of your record and your sync account are deleted. Your record stays on this device, and your purchase can be restored on a new account."))
-            if DeviceUnlock.isAvailable() {
-                action(String(app: "Delete sync account"), .delete, String(app: "Deleting…"), style: .tertiary) {
-                    if await DeviceUnlock.ask(reason: String(app: "Unlock to confirm it’s you")) {
-                        await model.deleteAccount()
-                    }
+            action(String(app: "Delete sync account"), .delete, String(app: "Deleting…"), style: .tertiary) {
+                if DeviceUnlock.hasPasscode() {
+                    guard await DeviceUnlock.ask(reason: String(app: "Unlock to confirm it’s you")) else { return }
                 }
-            } else {
-                line(String(app: "Set up a screen lock to delete your sync account."))
+                await model.deleteAccount()
             }
         }
     }
