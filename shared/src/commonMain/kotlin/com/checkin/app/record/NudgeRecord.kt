@@ -12,11 +12,18 @@ import com.checkin.app.notify.nudge.RingWording
  * A ring posted on several devices holds one `nudges` row (its key) and one `shown` event per device.
  * The ladder counts rings by key, at the earliest time any device recorded it, so two devices showing
  * one ring do not double its back-off.
+ *
+ * A refused ring reached nobody, so it counts only on the device that refused it: what the ladder reads
+ * is [heardOn] that device.
  */
 object NudgeRecord {
 
-    /** The step the next ring of a day takes: one past the day's highest, 0 for its first. */
-    fun nextStep(todaysNudges: List<NudgeRow>): Int = (todaysNudges.maxOfOrNull { it.step } ?: -1) + 1
+    /** [events] as [deviceId]'s ladder reads them: every device's, less the refusals of the others. */
+    fun heardOn(deviceId: String, events: List<NudgeEventRow>): List<NudgeEventRow> =
+        events.filter { it.kind != NudgeEventKind.REFUSED || it.deviceId == deviceId }
+
+    /** The step the next ring of a day takes: one past the highest in [todaysEvents], 0 for its first. */
+    fun nextStep(todaysEvents: List<NudgeEventRow>): Int = (todaysEvents.maxOfOrNull { it.step } ?: -1) + 1
 
     /** A nudge's state: its latest event from any device, by `occurred_at`, then `id`. */
     fun stateOf(events: List<NudgeEventRow>): NudgeEventKind? =
@@ -24,7 +31,7 @@ object NudgeRecord {
 
     /**
      * The ladder's facts for one habit's day. [todaysEvents] are the events of the habit's nudges
-     * whose `day` is today, from every device; the session facts come from the record as before.
+     * whose `day` is today, as [heardOn] this device; the session facts come from the record as before.
      */
     @Suppress("LongParameterList") // One argument per fact NudgeFacts holds; a holder would only rename them.
     fun facts(

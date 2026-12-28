@@ -125,13 +125,14 @@ Append-only: what happened to a nudge. **Each event has one author**: the device
 |---|---|---|---|
 | `id` | TEXT | no | Primary key, UUIDv7. |
 | `habit_id`, `day`, `step` | TEXT, TEXT, INTEGER | no | Together, the nudge it happened to: they reference `nudges`' key. |
-| `kind` | TEXT | no | `shown` (reached the tray), `refused` (the system refused the post; ends the habit's ladder for the day), `snoozed` (Snooze), `skipped` (Skip today; ends the habit's ladder for the day), `tapped` (the ring or its Check In opened the presence gate; the ladder reads it as a snooze). |
+| `kind` | TEXT | no | `shown` (reached the tray), `refused` (the system refused the post; ends the habit's ladder for the day on that device alone), `snoozed` (Snooze), `skipped` (Skip today; ends the habit's ladder for the day), `tapped` (the ring or its Check In opened the presence gate; the ladder reads it as a snooze). |
 | `device_id` | TEXT | no | The device it happened on; every event is written after `device_id` exists. Kept on the event rather than in a meta table: this table is itself a log of what happened where. |
 | `title_key` | TEXT | yes | `NudgeCatalog` key of the title this device displayed. Set on `shown` only, null on every other kind. |
 | `body_key` | TEXT | yes | `NudgeCatalog` key of the body this device displayed. Set on `shown` only, null on every other kind. |
 | `occurred_at` | INTEGER | no | Instant. |
 
 - **Nothing updates an event** (a trigger refuses it), and only two writes delete one: the retention prune ([§4](#retention)) and joining, for a habit about to take an account habit's id ([§9](#joining)).
+- **A refusal counts only on the device it happened on.** The ring reached nobody, so every other device's ladder reads the day without it: it ends nothing there, starts no back-off and takes no step (`NudgeRecord.heardOn`).
 - **The wording rotation reads `shown` events**: every device's, over the last 60 days.
 - **`tapped` counts as a snooze until a check-in.** A tap opens the gate; it checks nothing in. If the gate passes, the session records it (`start_source` `nudge`) and the day is Done, which outranks every event. If the gate is abandoned, no session is written, and the ladder rings again one snooze length after the tap, rather than over the gate or wherever its backoff falls. The tap is recorded because it is the one moment the app reliably sees: an abandoned gate can end with the process killed, writing nothing. It stays its own kind, not `snoozed`, so the record never says Snooze when the user did not press it.
 - **No `dismissed`.** A swipe or Clear all runs no code on either platform (Android sets no delete intent on a reminder; iOS leaves out `.customDismissAction`), so the ladder reads it as a ring left alone and keeps backing off. Recording one would need a rule for what a swipe does to the ladder, a product decision.

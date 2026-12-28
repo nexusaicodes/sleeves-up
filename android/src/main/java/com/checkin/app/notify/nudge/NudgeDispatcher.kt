@@ -324,7 +324,7 @@ class NudgeDispatcher(
         val log = log()
 
         val states = habits.activeHabits().map { habit ->
-            // Every device's events of this habit's rings today: a ring shown on two devices counts once.
+            // Every device's rings of this habit today: one shown on two devices counts once.
             val events = log.eventsOn(habit.id, todayKey)
             HabitState(
                 habit = habit,
@@ -338,7 +338,7 @@ class NudgeDispatcher(
                     lastCheckOutTodayMs = lastCheckOut,
                 ),
                 todaysWording = NudgeRecord.todaysWording(events),
-                nextStep = (events.maxOfOrNull { it.step } ?: -1) + 1,
+                nextStep = NudgeRecord.nextStep(events),
             )
         }
         return Day(zone, today, states)

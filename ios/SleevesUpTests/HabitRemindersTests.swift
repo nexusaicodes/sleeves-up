@@ -464,6 +464,30 @@ final class HabitRemindersTests: XCTestCase {
         XCTAssertTrue(rings(id, on: today).isEmpty)
     }
 
+    func testAnotherDevicesRefusalLeavesThisOnesRemindersRinging() throws {
+        let stores = try makeStores()
+        let id = try seedId(stores)
+        try stores.reminders.replan()
+        nowMs = at(10, 5)
+        try stores.reminders.replan()
+        let planned = rings(id, on: today)
+        XCTAssertFalse(planned.isEmpty)
+
+        // The ring this device showed, and one past it, refused elsewhere.
+        try stores.record.database.write { db in
+            try Nudges.insert(db, NudgeRow(habitId: id, day: today, step: 1, dueAt: nowMs))
+            for step in [Int32(0), 1] {
+                try Nudges.insert(db, NudgeEventRow(
+                    id: stores.record.writer.newId(), habitId: id, day: today, step: step, kind: .refused,
+                    deviceId: Uuid7.shared.at(ms: 1), titleKey: nil, bodyKey: nil, occurredAt: nowMs
+                ))
+            }
+        }
+        try stores.reminders.replan()
+        XCTAssertFalse(center.removedDelivered.contains(ringId(id, 0)))
+        XCTAssertEqual(rings(id, on: today).count, planned.count)
+    }
+
     func testAnArchivedHabitsAnswerRecordsNothing() throws {
         let stores = try makeStores()
         let id = try seedId(stores)

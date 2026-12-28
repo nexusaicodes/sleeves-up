@@ -202,8 +202,9 @@ final class HabitReminders {
             let open = sessions.first { $0.stoppedAt == nil }
             let lastCheckOut = sessions.compactMap(\.stoppedAt).max()
             return try Habits.active(db).map { habit in
-                let events = try Nudges.events(db, habitId: habit.id, day: key)
-                let nudges = try Nudges.of(db, habitId: habit.id, day: key)
+                let events = NudgeRecord.shared.heardOn(
+                    deviceId: writer.deviceId, events: try Nudges.events(db, habitId: habit.id, day: key)
+                )
                 let facts = NudgeRecord.shared.facts(
                     nowMs: nowMs,
                     reminderMinute: Int32(habit.reminderMinute),
@@ -213,7 +214,7 @@ final class HabitReminders {
                     heldByOtherSession: open.map { $0.habitId != habit.id } ?? false,
                     lastCheckOutTodayMs: lastCheckOut.map { KotlinLong(value: $0) }
                 )
-                let newest = nudges.max { $0.step < $1.step }
+                let newest = events.max { $0.step < $1.step }
                 let answered = events.contains { $0.step == newest?.step && $0.kind != .shown }
                 return HabitDay(
                     habit: habit,
@@ -222,13 +223,13 @@ final class HabitReminders {
                         today: facts,
                         lastSessionDayBeforeToday: try Sessions.lastDay(db, habitId: habit.id, before: today)
                             .flatMap(Clock.localDate(key:)),
-                        nextStepToday: NudgeRecord.shared.nextStep(todaysNudges: nudges),
+                        nextStepToday: NudgeRecord.shared.nextStep(todaysEvents: events),
                         todaysWording: NudgeRecord.shared.todaysWording(todaysEvents: events),
                         shownWording: NudgeRecord.shared.wordingHistory(shownEvents: try Nudges.shown(
                             db, habitId: habit.id, sinceMs: nowMs - NudgeVoice.shared.HISTORY_MS
                         ))
                     ),
-                    ringing: facts.hasCheckedInToday || facts.skippedToday || answered ? nil : newest?.key
+                    ringing: facts.hasCheckedInToday || facts.skippedToday || answered ? nil : newest?.nudgeKey
                 )
             }
         }

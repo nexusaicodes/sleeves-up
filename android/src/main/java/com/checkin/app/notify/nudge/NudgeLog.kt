@@ -7,6 +7,7 @@ import com.checkin.app.data.repository.RecordWriter
 import com.checkin.app.record.ChangeSet
 import com.checkin.app.record.NudgeEventKind
 import com.checkin.app.record.NudgeEventRow
+import com.checkin.app.record.NudgeRecord
 import com.checkin.app.record.NudgeRow
 
 /**
@@ -41,7 +42,7 @@ interface NudgeLog {
      */
     suspend fun answer(habitId: String, day: String, step: Int?, kind: NudgeEventKind, atMillis: Long)
 
-    /** Every event of [habitId]'s rings on [day], every device's, oldest first. */
+    /** The events of [habitId]'s rings on [day] as this device's ladder reads them (`NudgeRecord.heardOn`), oldest first. */
     suspend fun eventsOn(habitId: String, day: String): List<NudgeEventRow>
 
     /** [habitId]'s shown rings since [sinceMs], every device's: the wording rotation's history. */
@@ -96,9 +97,8 @@ class RecordNudgeLog(
         }
     }
 
-    override suspend fun eventsOn(habitId: String, day: String): List<NudgeEventRow> = dao.eventsOn(habitId, day).map {
-        it.row()
-    }
+    override suspend fun eventsOn(habitId: String, day: String): List<NudgeEventRow> =
+        NudgeRecord.heardOn(deviceId(), dao.eventsOn(habitId, day).map { it.row() })
 
     override suspend fun shownSince(habitId: String, sinceMs: Long): List<NudgeEventRow> =
         dao.shownSince(habitId, sinceMs).map { it.row() }
