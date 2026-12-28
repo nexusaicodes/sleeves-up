@@ -71,12 +71,11 @@ enum AppChrome {
 
     @MainActor
     private static func appearances() -> Appearances {
-        let hairline = Palette.UI.outline.withAlphaComponent(Opacity.divider)
-
         let nav = UINavigationBarAppearance()
         nav.configureWithOpaqueBackground()
         nav.backgroundColor = Palette.UI.paper
-        nav.shadowColor = hairline
+        // No rule under the bar or over the tabs: both are the page's own paper, as Android's.
+        nav.shadowColor = .clear
         nav.titleTextAttributes = [
             .foregroundColor: Palette.UI.ink,
             // Top-bar title: Outfit 22 Regular, `titleLarge`, as Android's bar and the switcher.
@@ -93,7 +92,7 @@ enum AppChrome {
         let tab = UITabBarAppearance()
         tab.configureWithOpaqueBackground()
         tab.backgroundColor = Palette.UI.paper
-        tab.shadowColor = hairline
+        tab.shadowColor = .clear
         let label = AppFont.uiFont(display: false, size: 10, weight: .medium, textStyle: .caption2)
         for item in [tab.stackedLayoutAppearance, tab.inlineLayoutAppearance, tab.compactInlineLayoutAppearance] {
             item.normal.iconColor = Palette.UI.inkMuted
@@ -164,18 +163,28 @@ struct SettingsLabel: View {
 }
 
 /// A settings row that leaves the app (Safari, Mail, iOS Settings): a plain action with no chevron,
-/// since a chevron promises a screen inside the app. An optional `value` trails it, muted, as an
-/// iOS settings row states its current setting.
+/// since a chevron promises a screen inside the app. `marked`, for a row to another app or site rather
+/// than to this app's page in iOS Settings, it ends in an outward arrow, Android's
+/// `AppIcons.OpenElsewhere`. An optional `value` trails it, muted, as an iOS settings row states its
+/// current setting.
 struct ExternalRow: View {
     private let title: LocalizedStringKey
     private let icon: String
     private let value: LocalizedStringKey?
+    private let marked: Bool
     private let action: () -> Void
 
-    init(_ title: LocalizedStringKey, icon: String, value: LocalizedStringKey? = nil, action: @escaping () -> Void) {
+    init(
+        _ title: LocalizedStringKey,
+        icon: String,
+        value: LocalizedStringKey? = nil,
+        marked: Bool = false,
+        action: @escaping () -> Void
+    ) {
         self.title = title
         self.icon = icon
         self.value = value
+        self.marked = marked
         self.action = action
     }
 
@@ -183,9 +192,11 @@ struct ExternalRow: View {
         Button(action: action) {
             HStack {
                 SettingsLabel(title, icon: icon)
-                if let value {
-                    Spacer()
-                    Text(value).foregroundStyle(Palette.inkMuted)
+                Spacer()
+                if let value { Text(value).foregroundStyle(Palette.inkMuted) }
+                if marked {
+                    // The `forward` symbol mirrors itself under right-to-left.
+                    Image(systemName: "arrow.up.forward").foregroundStyle(Palette.inkMuted).accessibilityHidden(true)
                 }
             }
             .contentShape(Rectangle())

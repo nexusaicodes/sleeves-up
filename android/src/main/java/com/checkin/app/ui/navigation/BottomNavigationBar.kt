@@ -1,9 +1,11 @@
 package com.checkin.app.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import com.adevinta.spark.ExperimentalSparkApi
+import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.appbar.NavigationBar
 import com.adevinta.spark.components.appbar.NavigationBarItem
 import com.adevinta.spark.components.text.Text
@@ -15,11 +17,13 @@ internal fun BottomNavigationBar(navController: NavController, currentScreen: Sc
     NavigationBar {
         tabs.forEach { screen ->
             val title = stringResource(screen.titleRes)
+            val selected = selectedTab == screen
             NavigationBarItem(
                 // Spark draws the icon with no description: the label beneath names the tab.
                 icon = screen.icon,
-                label = { Text(title) },
-                selected = selectedTab == screen,
+                // Ink when selected, as the icon above it: Spark's default would draw it in brass.
+                label = { Text(title, color = if (selected) SparkTheme.colors.onSurface else Color.Unspecified) },
+                selected = selected,
                 onClick = {
                     // Details are popped first, down to whichever tab sits beneath them. `saveState`
                     // would otherwise store a detail as part of that tab's stack and `restoreState`

@@ -10,7 +10,7 @@ enum Opacity {
     static let disabled = 0.40
     /// A pressed button.
     static let pressed = 0.80
-    /// `outline` at this strength is every rule and hairline, the bars' included.
+    /// `outline` at this strength is every rule and hairline.
     static let divider = 0.50
     /// The ongoing row's pulse at its faintest.
     static let pulseFloor = 0.25

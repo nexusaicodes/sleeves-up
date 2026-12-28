@@ -61,7 +61,8 @@ struct NameHabitView: View {
             }
             // The other way in floats over the content's foot rather than taking height from it, so the
             // anchor measures the same height whichever form the page takes; the content ends in room to
-            // scroll clear of it. It fades out while the keyboard is up, which carries it into the fields.
+            // scroll clear of it. It is gone the moment the keyboard starts up, since a fade would ghost as
+            // the page rises, and fades back in as the keyboard leaves.
             // The action's own 24 above it is the gap between the two.
             .overlay(alignment: .bottom) {
                 if let onSignIn, !keyboardUp {
@@ -73,10 +74,10 @@ struct NameHabitView: View {
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                             if height > 0 { otherWayInHeight = height }
                         }
-                        .transition(.opacity)
+                        .transition(.asymmetric(insertion: .opacity, removal: .identity))
                 }
             }
-            .animation(reduceMotion ? nil : .crossfade, value: keyboardUp)
+            .animation(reduceMotion || keyboardUp ? nil : .crossfade, value: keyboardUp)
             Button(action: save) {
                 Text("Continue").frame(maxWidth: .infinity)
             }

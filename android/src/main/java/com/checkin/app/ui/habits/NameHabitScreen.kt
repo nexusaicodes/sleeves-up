@@ -1,20 +1,22 @@
 package com.checkin.app.ui.habits
 
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -81,6 +83,7 @@ import com.checkin.app.ui.components.dismissKeyboardOnTap
  * [entry] is keyed by the caller so a second unnamed habit — which nothing creates today — would get
  * fresh fields rather than inherit the first one's typing.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel, offerSignIn: Boolean, onSignIn: () -> Unit) {
     val form = rememberHabitForm(
@@ -122,10 +125,14 @@ fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel, offerSignIn: 
         ) {
             // The other way in, if any, floats over the message's foot rather than taking height from
             // it, so the anchor measures the same area whichever form the page takes; the message ends
-            // in room to scroll its fields clear of it. It fades out while the keyboard is up, and the
-            // room keeps its last measured height, so the fields hold still as it goes and comes back.
+            // in room to scroll its fields clear of it. It is gone the moment the keyboard starts up, since
+            // a fade would ghost as the page rises, and fades back in once it is down. The room keeps
+            // its last measured height, so the fields hold still as it goes and comes back.
             var otherWayInHeight by remember { mutableStateOf(0.dp) }
-            val keyboardUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            // The animation's target is set before the keyboard first moves, so the door is gone by the
+            // page's first risen frame; the inset itself holds it away until the keyboard is fully down.
+            val keyboardUp = WindowInsets.imeAnimationTarget.getBottom(LocalDensity.current) > 0 ||
+                WindowInsets.ime.getBottom(LocalDensity.current) > 0
             Box(modifier = Modifier.weight(1f)) {
                 FullScreenMessage(
                     icon = { HabitExampleIcon(example) },
@@ -156,7 +163,7 @@ fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel, offerSignIn: 
                         visible = !keyboardUp,
                         modifier = otherWayIn,
                         enter = fadeIn(fade),
-                        exit = fadeOut(fade),
+                        exit = ExitTransition.None,
                     ) {
                         // On the page's paper, so fields scrolling under it at a large font never show through.
                         Box(
