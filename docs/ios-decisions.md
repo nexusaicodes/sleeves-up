@@ -103,6 +103,13 @@ ladders, 44 requests in all (from 05:50 on, both ladders always fit; an earlier 
 five habits get five days each (25 first rings) and 27 re-rings, six or seven rings each today,
 reaching three hours or more past each first ring (`NudgePlanTest`).
 
+**A time zone change waits for the next code run.** Each ring is scheduled as a time interval, so
+after a change pending rings keep the old zone's time until the app is opened, a background refresh
+runs or a sync ping arrives, and any of them replans in the new zone. Accepted (2026-12-28).
+Calendar triggers would follow the new zone by themselves, but nothing runs when a ring fires: the
+app takes a ring as shown once its planned instant has passed, so a ring that moved with the zone
+would be recorded as shown before it rang, or missed and rung again. Android re-arms on the change.
+
 **What it costs.** An ignored ladder rings only as far as the plan reaches: until midnight or the
 plan's end, whichever comes first, unless code runs and extends it. Background refresh is a hint,
 so a user who never opens the app may see a long ladder stop early. This is accepted as the

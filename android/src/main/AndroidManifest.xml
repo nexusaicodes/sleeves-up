@@ -114,6 +114,18 @@
             </intent-filter>
         </receiver>
 
+        <!-- Re-arms the habit reminders' alarm when the time zone or the clock changes. Not exported: the
+             system server, the only sender of either, reaches it all the same. -->
+        <receiver
+            android:name=".notify.nudge.NudgeClockReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
+
         <!-- A habit reminder's Snooze and Skip today; a swipe or Clear all sends nothing. Writes
              reminder scheduler state only, never the record, and never starts an activity. Not
              exported: only the app's own PendingIntents send these. The class path and both actions
