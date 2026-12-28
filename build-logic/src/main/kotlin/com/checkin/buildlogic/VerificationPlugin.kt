@@ -87,12 +87,14 @@ private fun modulesReachableFrom(root: ResolvedComponentResult): Set<String> {
 }
 
 private fun Project.registerDocMap(): TaskProvider<out Task> = tasks.register<VerifyDocMap>("verifyDocMap") {
-    description = "Fails if CLAUDE.md or docs/ names a package, file or type the sources do not hold, or omits a " +
-        "package, or a comment names a gone member of a project type."
+    description =
+        "Fails if CLAUDE.md, docs/ or a skill names a package, file or type the sources do not hold, or omits " +
+        "a package, or a comment names a gone member of a project type."
     val root = isolated.rootProject.projectDirectory
     repository.set(root)
     map.set(root.file("CLAUDE.md"))
     pages.from(fileTree(root.dir("docs")) { include("*.md") })
+    pages.from(fileTree(root.dir(".claude/skills")) { include("**/*.md") })
     externalNames.set(root.file("docs/external-names.txt"))
     mainSources.from(
         layout.projectDirectory.dir("src/main/java"),

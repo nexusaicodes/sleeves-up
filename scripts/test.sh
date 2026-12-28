@@ -43,6 +43,7 @@ passes "Android's strings reach iOS" reach "android=true ios=true" android/src/m
 passes "an iOS resource reaches iOS" reach "android=false ios=true" ios/Common/Localizable.xcstrings
 passes "Swift reaches both, for verifyDocMap" reach "android=true ios=true" ios/SleevesUp/A.swift
 passes "iOS's version reaches both, for verifyVersions" reach "android=true ios=true" ios/project.yml
+passes "a skill reaches Android, for verifyDocMap" reach "android=true ios=false" .claude/skills/parity/SKILL.md
 passes "a README reaches neither" reach "android=false ios=false" README.md release-assets/README.md
 passes "a path that only contains another is not it" reach "android=false ios=false" x/shared/A.kt
 passes "an unknown base reaches both" sh -c "'$repo/scripts/changed-apps.sh' '' | grep -c true | grep -qx 2"
