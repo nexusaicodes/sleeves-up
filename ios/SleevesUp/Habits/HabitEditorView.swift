@@ -86,7 +86,8 @@ struct HabitNameField: View {
                 .multilineTextAlignment(.center)
                 .padding(Spacing.l)
                 .overlay(alignment: .bottom) {
-                    Rectangle().fill(ruleColor).frame(height: focused || shownProblem != nil ? Size.emphasis : Size.hairline)
+                    Rectangle().fill(ruleColor)
+                        .frame(height: focused || shownProblem != nil ? Size.emphasis : Size.hairline)
                         .animation(problemFade, value: shownProblem)
                 }
         } else {
@@ -127,7 +128,8 @@ private struct HabitNameFooter: View {
                 Spacer(minLength: 0)
                 // The shared rule's count, code points of the normalised name, so the count and a too-long
                 // refusal agree.
-                Text(verbatim: "\(HabitRules.shared.normalise(name: name).unicodeScalars.count)/\(HabitRules.shared.MAX_NAME_LENGTH)")
+                let length = HabitRules.shared.normalise(name: name).unicodeScalars.count
+                Text(verbatim: "\(length)/\(HabitRules.shared.MAX_NAME_LENGTH)")
                     .monospacedDigit()
                     .foregroundStyle(problem == nil ? Palette.inkMuted : Palette.vermilion)
                     .accessibilityHidden(true)

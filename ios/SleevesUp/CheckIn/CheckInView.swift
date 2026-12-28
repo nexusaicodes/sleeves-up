@@ -118,7 +118,7 @@ struct CheckInView: View {
             gateClosing = false
             celebration = pendingCelebration
             pendingCelebration = nil
-        }) { action in
+        }, content: { action in
             PresenceGateView(
                 title: actionLabel(running: action.startSource == nil),
                 onPassed: {
@@ -128,7 +128,7 @@ struct CheckInView: View {
                 },
                 onDismiss: { gateFor = nil }
             )
-        }
+        })
     }
 
     /// The Check-In action's height, the one button labelled in Action label.
@@ -176,7 +176,11 @@ struct CheckInView: View {
             GeometryReader { proxy in
                 ScrollView {
                     CheckInColumn(viewport: proxy.size.height, markSide: markSide, displayScale: displayScale) {
-                        Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.abbreviated).locale(AppLocale.current)))
+                        Text(
+                            Date.now.formatted(
+                                .dateTime.weekday(.wide).day().month(.abbreviated).locale(AppLocale.current)
+                            )
+                        )
                             .font(AppFont.bodyMediumEmphasis)
                             .foregroundStyle(Palette.inkMuted)
                             .checkInPart(.date)
@@ -285,7 +289,9 @@ struct CheckInView: View {
         }
         .buttonStyle(.pressed)
         .accessibilityIdentifier("todaySessions")
-        .accessibilityHint(sessionsExpanded ? String(app: "Hide today's sessions") : String(app: "Show today's sessions"))
+        .accessibilityHint(
+            sessionsExpanded ? String(app: "Hide today's sessions") : String(app: "Show today's sessions")
+        )
     }
 
     /// The opened ledger with its gap below the pill, scrolling inside itself where `CheckInColumn` gives

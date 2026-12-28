@@ -7,10 +7,10 @@ import SwiftUI
 /// shared `PresenceCheckRules`: the first face the camera reports passes, with nothing to press;
 /// device unlock is offered after `DEVICE_UNLOCK_OFFERED_AFTER_MS`, or at once when the camera
 /// cannot look; and it is never a dead end. A pass plays the shared confirmation (the viewfinder
-/// closing, the brand mark settling in it, a success haptic) before handing back. With no passcode set, iOS gives an app no way to open
-/// passcode settings, so the fallback says where to set one (iOS rule 6). **Not now** always leaves
-/// with nothing written. The gate is titled with what it will write, and a gate left for longer than
-/// the shared `REQUEST_EXPIRY_MS` is dismissed when the app comes back, as Android's is.
+/// closing, the brand mark settling in it, a success haptic) before handing back. With no passcode set, iOS
+/// gives an app no way to open passcode settings, so the fallback says where to set one (iOS rule 6). **Not
+/// now** always leaves with nothing written. The gate is titled with what it will write, and a gate left for
+/// longer than the shared `REQUEST_EXPIRY_MS` is dismissed when the app comes back, as Android's is.
 struct PresenceGateView: View {
 
     /// The action and the habit it writes to, in the Check-In button's words.
@@ -88,7 +88,9 @@ struct PresenceGateView: View {
                             .font(AppFont.bodyMedium)
                             .foregroundStyle(stage == .looking ? Palette.nightInkMuted : Palette.nightInk)
                             .multilineTextAlignment(.center)
-                        if rules.offersFallback(passed: passed != nil, usingDeviceUnlock: usingDeviceUnlock, searchTimedOut: searchTimedOut) {
+                        if rules.offersFallback(
+                            passed: passed != nil, usingDeviceUnlock: usingDeviceUnlock, searchTimedOut: searchTimedOut
+                        ) {
                             Button(action: useDeviceUnlock) {
                                 HStack(spacing: Spacing.s) {
                                     Image(systemName: biometrySymbol)
@@ -123,7 +125,8 @@ struct PresenceGateView: View {
         .sensoryFeedback(.success, trigger: stage) { _, new in new == .confirmed }
         .onDisappear { watcher?.stop() }
         .onChange(of: face != nil) { _, present in
-            guard rules.passes(facePresent: present, usingDeviceUnlock: usingDeviceUnlock), passed == nil else { return }
+            guard rules.passes(facePresent: present, usingDeviceUnlock: usingDeviceUnlock), passed == nil
+            else { return }
             passed = .face
         }
         .onChange(of: scenePhase) { _, phase in

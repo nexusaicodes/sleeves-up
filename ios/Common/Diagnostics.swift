@@ -54,7 +54,10 @@ enum Diagnostics {
     static func record(_ place: String, _ error: Error) {
         if error is CancellationError { return }
         let failure = Failure(place, error)
-        logger.warning("\(failure.place, privacy: .public) \(failure.type, privacy: .public) \(failure.code, privacy: .public)")
+        logger.warning("""
+            \(failure.place, privacy: .public) \(failure.type, privacy: .public) \
+            \(failure.code, privacy: .public)
+            """)
         let keep = state.withLock { state in
             if state.keep == nil, state.early.count < earlyCapacity { state.early.append(failure) }
             return state.keep

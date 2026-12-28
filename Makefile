@@ -20,7 +20,7 @@ setup: ## Turn on the git hooks, and say what this machine still needs
 	scripts/setup.sh
 
 .PHONY: check check-android check-ios check-scripts
-check: check-scripts check-android $(call ios,check-ios) ## Everything, as CI runs it
+check: check-scripts lint-swift check-android $(call ios,check-ios) ## Everything, as CI runs it
 check-android: ## Kotlin lint, unit tests, Android lint, every verify* guard and the release APK
 	$(GRADLE) check -x :shared:iosSimulatorArm64Test $(ARGS)
 check-ios: test-ios ## The shared code and the app, on a simulator
@@ -38,7 +38,7 @@ test-scripts: ## The scripts and git hooks, each against a planted defect
 	scripts/test.sh
 
 .PHONY: lint lint-kotlin lint-scripts lint-swift
-lint: lint-kotlin lint-scripts ## Static analysis
+lint: lint-kotlin lint-scripts lint-swift ## Static analysis
 lint-kotlin: ## ktlint and detekt
 	$(GRADLE) staticAnalysis $(ARGS)
 lint-scripts: ## shellcheck and actionlint

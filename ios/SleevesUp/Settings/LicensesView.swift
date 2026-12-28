@@ -114,7 +114,9 @@ struct LicensesView: View {
                         Text(verbatim: "\u{2066}\(library.copyright)\u{2069}")
                             .font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
                         Text(library.license.rawValue).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
-                        if let note = library.note { Text(note).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted) }
+                        if let note = library.note {
+                            Text(note).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
+                        }
                     }
                     .padding(.vertical, Spacing.xs)
                     .rowOnPaper()

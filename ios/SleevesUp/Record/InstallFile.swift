@@ -42,7 +42,7 @@ final class InstallFile {
     }
 
     static func inMemory() -> InstallFile {
-        // Only reading an existing file throws.
+        // swiftlint:disable:next force_try - Only reading an existing file throws.
         try! InstallFile(url: nil)
     }
 

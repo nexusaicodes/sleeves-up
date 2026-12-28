@@ -188,7 +188,8 @@ final class HabitStoreTests: XCTestCase {
         let gym = try XCTUnwrap(habits.active.first)
         XCTAssertEqual(try habits.create(HabitDraft(name: "Swim", minute: 600)), .timeTaken(by: gym))
         XCTAssertEqual(
-            try habits.edit(try habits.id("Guitar"), HabitDraft(name: "Guitar", minute: 600, snooze: 10)), .timeTaken(by: gym)
+            try habits.edit(try habits.id("Guitar"), HabitDraft(name: "Guitar", minute: 600, snooze: 10)),
+            .timeTaken(by: gym)
         )
         XCTAssertEqual(habits.active.count, 3)
     }

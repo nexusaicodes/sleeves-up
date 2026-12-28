@@ -5,8 +5,8 @@ import UIKit
 /// The welcome tour's clip, Android's `VideoPlayback`: the bundled `welcome_intro.mp4` (Android's own
 /// file, referenced by `project.yml`) on the platform's `AVPlayer`, silent, played once while
 /// `playing`, paused while the app is not in front or a finger holds the tour, played from its start
-/// again by `restart`, and reported through `progress` for the tour's bar. `onEnded` runs once it has played through, or at once if it cannot play, so the tour never
-/// waits on a clip that will not come.
+/// again by `restart`, and reported through `progress` for the tour's bar. `onEnded` runs once it has played
+/// through, or at once if it cannot play, so the tour never waits on a clip that will not come.
 @MainActor
 @Observable
 final class VideoPlayback {
@@ -124,7 +124,8 @@ final class VideoPlayback {
     }
 
     private func tick(_ time: CMTime) {
-        guard !finished, seeking == nil, let duration = item?.duration, duration.isNumeric, duration.seconds > 0 else { return }
+        guard !finished, seeking == nil, let duration = item?.duration, duration.isNumeric, duration.seconds > 0
+        else { return }
         progress = min(1, max(0, time.seconds / duration.seconds))
     }
 
@@ -154,6 +155,7 @@ struct IntroVideo: UIViewRepresentable {
 
     final class PlayerView: UIView {
         override static var layerClass: AnyClass { AVPlayerLayer.self }
+        // swiftlint:disable:next force_cast - `layerClass` above is what makes the layer.
         var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
     }
 }

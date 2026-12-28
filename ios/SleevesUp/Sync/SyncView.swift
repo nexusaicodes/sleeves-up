@@ -5,8 +5,9 @@ import SwiftUI
 /// purchase, merge preview), then where sync stands once it is on. Its state is `SyncModel`'s, as
 /// Android's `SyncScreen` reads `SyncViewModel`'s. On the email step it opens on `SyncIntroView` each
 /// time; the email and code steps are full-screen pages in Android's `FullScreenMessage` rhythm, and the
-/// steps after them a column on the paper, a list once sync is on. First run's sign-in (`JoinAccountView`) shows it too, with no introduction
-/// (the naming page's button already said what this is) and no Cancel, since its Back is the way out.
+/// steps after them a column on the paper, a list once sync is on. First run's sign-in (`JoinAccountView`)
+/// shows it too, with no introduction (the naming page's button already said what this is) and no Cancel,
+/// since its Back is the way out.
 ///
 /// While a call runs, its own button says what it is doing and only the step's actions wait on it:
 /// the screen and the navigation bar's Back stay live. Before setup finishes, Cancel on the purchase
@@ -215,7 +216,9 @@ struct SyncView: View {
                 let habits = String(app: "\(preview.newHabits) habits")
                 line(String(app: "Your account adds \(sessions) and \(habits) to this device. Nothing here is removed."))
             }
-            action(String(app: "Merge"), .merge, String(app: "Merging…"), style: .primary) { await model.confirmMerge() }
+            action(String(app: "Merge"), .merge, String(app: "Merging…"), style: .primary) {
+                await model.confirmMerge()
+            }
         default:
             title(String(app: "Setting up sync"))
         }
@@ -254,7 +257,9 @@ struct SyncView: View {
                 onPaper {
                     if let problem = model.problem ?? model.status?.problem { SyncProblemView(problem: problem) }
                     if model.offersPurchase { purchase }
-                    Button(model.syncing || model.working == .sync ? String(app: "Syncing…") : String(app: "Sync now")) {
+                    Button(
+                        model.syncing || model.working == .sync ? String(app: "Syncing…") : String(app: "Sync now")
+                    ) {
                         Task { await model.syncNow() }
                     }
                     .buttonStyle(.secondary)

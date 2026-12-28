@@ -60,6 +60,10 @@ jobs:
       - name: Check the scripts, hooks and workflows
         run: make check-scripts
 
+      # On Linux and in seconds, where the iOS job would hold a Mac for it.
+      - name: Lint Swift
+        run: make lint-swift
+
   android:
     name: Android
     needs: changes

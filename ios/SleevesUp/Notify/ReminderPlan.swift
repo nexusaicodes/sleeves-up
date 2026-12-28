@@ -104,7 +104,8 @@ final class ReminderPlan {
                 )
             }
             try db.execute(
-                sql: "INSERT INTO plan_cut (id, cut_at) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET cut_at = excluded.cut_at",
+                sql: "INSERT INTO plan_cut (id, cut_at) VALUES (1, ?) "
+                    + "ON CONFLICT (id) DO UPDATE SET cut_at = excluded.cut_at",
                 arguments: [cutMs]
             )
         }

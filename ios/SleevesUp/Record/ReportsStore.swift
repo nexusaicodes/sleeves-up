@@ -145,7 +145,8 @@ final class ReportsStore {
 
         // The clock columns read the device's zone, as the person exporting would read them.
         let lines = CsvFormatKt.csvLines(
-            startKey: startKey, endKey: endKey, summaries: DailyAggregates.byDateKey(days), zone: Clock.kotlinZone(zone())
+            startKey: startKey, endKey: endKey, summaries: DailyAggregates.byDateKey(days),
+            zone: Clock.kotlinZone(zone())
         ).iterator()
         var text = ""
         while lines.hasNext() {

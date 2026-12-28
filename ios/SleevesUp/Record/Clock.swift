@@ -33,7 +33,9 @@ enum Clock {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         let day = calendar.dateComponents([.year, .month, .day], from: date)
-        return Kotlinx_datetimeLocalDate(year: Int32(day.year ?? 0), month: Int32(day.month ?? 1), day: Int32(day.day ?? 1))
+        return Kotlinx_datetimeLocalDate(
+            year: Int32(day.year ?? 0), month: Int32(day.month ?? 1), day: Int32(day.day ?? 1)
+        )
     }
 
     /// The `LocalDate` a `date_key` names, or nil for a malformed key.

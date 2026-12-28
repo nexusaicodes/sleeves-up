@@ -9,20 +9,26 @@ import XCTest
 final class NudgeCatalogTests: XCTestCase {
 
     private var repository: URL {
-        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     }
 
     private func androidStrings(_ folder: String = "values") throws -> [String: String] {
         let xml = try String(
             contentsOf: repository.appendingPathComponent("android/src/main/res/\(folder)/strings.xml"), encoding: .utf8
         )
-        let pattern = try NSRegularExpression(pattern: #"<string name="([^"]+)"[^>]*>(.*?)</string>"#, options: [.dotMatchesLineSeparators])
+        let pattern = try NSRegularExpression(
+            pattern: #"<string name="([^"]+)"[^>]*>(.*?)</string>"#, options: [.dotMatchesLineSeparators]
+        )
         var strings: [String: String] = [:]
         for match in pattern.matches(in: xml, range: NSRange(xml.startIndex..., in: xml)) {
             let name = String(xml[Range(match.range(at: 1), in: xml)!])
             var value = String(xml[Range(match.range(at: 2), in: xml)!]).trimmingCharacters(in: .whitespaces)
-            if value.count >= 2, value.hasPrefix("\""), value.hasSuffix("\"") { value = String(value.dropFirst().dropLast()) }
-            strings[name] = value.replacingOccurrences(of: "\\'", with: "'").replacingOccurrences(of: "\\\"", with: "\"")
+            if value.count >= 2, value.hasPrefix("\""), value.hasSuffix("\"") {
+                value = String(value.dropFirst().dropLast())
+            }
+            strings[name] = value.replacingOccurrences(of: "\\'", with: "'")
+                .replacingOccurrences(of: "\\\"", with: "\"")
         }
         return strings
     }
@@ -33,9 +39,13 @@ final class NudgeCatalogTests: XCTestCase {
             contentsOf: repository.appendingPathComponent("android/src/main/res/\(folder)/strings.xml"), encoding: .utf8
         )
         let block = try XCTUnwrap(
-            try matches(#"<plurals name="\#(name)">(.*?)</plurals>"#, in: xml, options: [.dotMatchesLineSeparators]).first
+            try matches(
+                #"<plurals name="\#(name)">(.*?)</plurals>"#, in: xml, options: [.dotMatchesLineSeparators]
+            ).first
         )[0]
-        return Dictionary(uniqueKeysWithValues: try matches(#"<item quantity="(\w+)">(.*?)</item>"#, in: block).map { ($0[0], $0[1]) })
+        return Dictionary(
+            uniqueKeysWithValues: try matches(#"<item quantity="(\w+)">(.*?)</item>"#, in: block).map { ($0[0], $0[1]) }
+        )
     }
 
     /// The app's Arabic translations, as iOS reads them with the app in Arabic.
@@ -44,7 +54,9 @@ final class NudgeCatalogTests: XCTestCase {
     }
 
     private func titleVariants() throws -> [[String]] {
-        try matches(#"TitleVariant\(\s*"([^"]+)",\s*R\.string\.(\w+),\s*R\.string\.(\w+),?\s*\)"#, in: try androidCatalog())
+        try matches(
+            #"TitleVariant\(\s*"([^"]+)",\s*R\.string\.(\w+),\s*R\.string\.(\w+),?\s*\)"#, in: try androidCatalog()
+        )
     }
 
     private func bodyVariants() throws -> [[String]] {
@@ -79,7 +91,9 @@ final class NudgeCatalogTests: XCTestCase {
             let title = try XCTUnwrap(ios.first { $0.key == entry[0] })
             XCTAssertEqual(title.named, strings[entry[1]], entry[0])
             XCTAssertEqual(title.unnamed, strings[entry[2]], entry[0])
-            XCTAssertTrue(NudgeCatalog.titles[String(entry[0].split(separator: ".")[0])]?.contains { $0.key == entry[0] } == true)
+            XCTAssertTrue(
+                NudgeCatalog.titles[String(entry[0].split(separator: ".")[0])]?.contains { $0.key == entry[0] } == true
+            )
         }
     }
 
@@ -128,7 +142,9 @@ final class NudgeCatalogTests: XCTestCase {
         let english = try androidStrings()
         let arabic = try androidStrings("values-ar")
         let bundle = try arabicBundle()
-        for (title, name) in [("Check In", "check_in"), ("Snooze", "nudge_action_snooze"), ("Skip today", "nudge_action_skip_today")] {
+        for (title, name) in [
+            ("Check In", "check_in"), ("Snooze", "nudge_action_snooze"), ("Skip today", "nudge_action_skip_today"),
+        ] {
             XCTAssertEqual(english[name], title, name)
             XCTAssertEqual(bundle.localizedString(forKey: title, value: nil, table: nil), arabic[name], name)
         }
@@ -139,7 +155,9 @@ final class NudgeCatalogTests: XCTestCase {
     func testSnoozeLengthsMatchAndroidsPlural() throws {
         let english = try androidPlural("snooze_minutes")
         let arabic = try androidPlural("snooze_minutes", "values-ar")
-        let englishBundle = try XCTUnwrap(Bundle.main.path(forResource: "en", ofType: "lproj").flatMap(Bundle.init(path:)))
+        let englishBundle = try XCTUnwrap(
+            Bundle.main.path(forResource: "en", ofType: "lproj").flatMap(Bundle.init(path:))
+        )
         let arabicCategory = [10: "few", 15: "many", 20: "many", 30: "many", 45: "many"]
         XCTAssertEqual(ReminderText.snoozeChoices, [10, 15, 20, 30, 45])
         for minutes in ReminderText.snoozeChoices {
@@ -148,8 +166,12 @@ final class NudgeCatalogTests: XCTestCase {
                 english["other"]?.replacingOccurrences(of: "%d", with: "\(minutes)"), "\(minutes)"
             )
             XCTAssertEqual(
-                String(localized: "\(minutes) minutes", bundle: try arabicBundle(), locale: Locale(identifier: "ar@numbers=latn")),
-                arabic[arabicCategory[minutes] ?? "other"]?.replacingOccurrences(of: "%d", with: "\(minutes)"), "\(minutes)"
+                String(
+                    localized: "\(minutes) minutes", bundle: try arabicBundle(),
+                    locale: Locale(identifier: "ar@numbers=latn")
+                ),
+                arabic[arabicCategory[minutes] ?? "other"]?.replacingOccurrences(of: "%d", with: "\(minutes)"),
+                "\(minutes)"
             )
         }
     }

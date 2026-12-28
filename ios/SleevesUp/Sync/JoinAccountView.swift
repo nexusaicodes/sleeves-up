@@ -5,8 +5,9 @@ import SwiftUI
 /// once that record is here.
 ///
 /// Until the download begins, Back in the bar returns to naming, signed out, stopping any call under
-/// way: it is never held by one. From then on there is no way back: leaving the app and coming back finds the join still owed. **Try again** is always
-/// offered; once `feedbackAfter` attempts have failed, **Send feedback** joins it.
+/// way: it is never held by one. From then on there is no way back: leaving the app and coming back finds the
+/// join still owed. **Try again** is always offered; once `feedbackAfter` attempts have failed, **Send
+/// feedback** joins it.
 struct JoinAccountView: View {
     let model: SyncModel
 

@@ -106,7 +106,7 @@ One product, several names. The code's predates the product's, and the shipped o
 
 ```bash
 make check           # everything below and every test, as CI runs it
-make lint            # ktlint + detekt, shellcheck + actionlint (no baseline: fix or suppress at the site)
+make lint            # ktlint + detekt, SwiftLint, shellcheck + actionlint (no baseline: fix or suppress at the site)
 make format          # fix what can be fixed automatically
 make check-android   # Kotlin and Android lint, tests, the release APK, and guards that hold to the sources:
                      # the docs' names, both licence lists, the merged manifest, packaged fonts, versions

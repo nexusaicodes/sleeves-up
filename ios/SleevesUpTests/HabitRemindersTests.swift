@@ -155,7 +155,9 @@ final class HabitRemindersTests: XCTestCase {
         XCTAssertEqual(try shownAt(stores, id), [at(10)])
         let later = rings(id, on: today)
         XCTAssertEqual(later.first?.identifier, ringId(id, 1), "one snooze length after the ring")
-        XCTAssertTrue(later.allSatisfy { $0.content.title == shown.content.title && $0.content.body == shown.content.body })
+        XCTAssertTrue(
+            later.allSatisfy { $0.content.title == shown.content.title && $0.content.body == shown.content.body }
+        )
     }
 
     func testTomorrowsWordingMovesOn() throws {

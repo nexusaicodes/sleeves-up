@@ -1,7 +1,6 @@
 import Shared
 import SwiftUI
 
-
 /// The month's grid: weekday initials from the device's week start, then each day in the state
 /// the shared `CalendarMonth` gives it.
 struct CalendarGridView: View {
@@ -68,7 +67,9 @@ private struct DayCell: View {
     /// shade carries no hours, so a recorded day's are spoken.
     private var label: String {
         let date = HistoryText.dateWithWeekday(day.dateKey)
-        let dated = day.recorded ? summary.map { String(app: "\(date), \(SessionText.short($0.totalDurationMs))") } : nil
+        let dated = day.recorded
+            ? summary.map { String(app: "\(date), \(SessionText.short($0.totalDurationMs))") }
+            : nil
         return day.today ? String(app: "\(dated ?? date), today") : dated ?? date
     }
 
