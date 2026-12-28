@@ -18,11 +18,6 @@ concurrency:
 permissions:
   contents: read
 
-# Packaging either app requires the sync server's https URL (docs/build-and-ci.md): Gradle reads it as
-# the SYNC_BASE_URL property, and the iOS job writes it into ios/Config/Sync.xcconfig.
-env:
-  ORG_GRADLE_PROJECT_SYNC_BASE_URL: ${{ secrets.SYNC_BASE_URL }}
-
 jobs:
   # Which apps the change reaches. A plain diff rather than an action: only GitHub's and verified
   # creators' may run. A push to develop names no base and so reaches both: a newer push cancels an
@@ -37,13 +32,17 @@ jobs:
       android: ${{ steps.diff.outputs.android }}
       ios: ${{ steps.diff.outputs.ios }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - id: diff
+      - name: Work out which apps the change reaches
+        id: diff
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
+        # Named, since only a named bash fails a pipe whose first command failed.
+        shell: bash
         run: scripts/changed-apps.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
 
   # Quick, and so always run: what the other jobs stand on.
@@ -53,7 +52,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -71,27 +71,38 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-build
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
 
-      # The runner's preinstalled platforms can trail compileSdk.
-      - name: Install the compileSdk platform
+      # The compileSdk, which the runner's preinstalled platforms can trail.
+      - name: Select Android SDK 37
         run: >-
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0"
 
-      # ktlint, detekt, unit tests, Android lint, the verify* tasks and the release build. --continue
-      # reports every failure rather than the first.
-      - name: Check
+      # Packaging either app requires a sync server's https URL (docs/build-and-ci.md). Nothing built here
+      # ships or syncs, so neither job is given the real one.
+      - name: Set a placeholder sync server
+        run: echo "ORG_GRADLE_PROJECT_SYNC_BASE_URL=https://sync.invalid" >> "$GITHUB_ENV"
+
+      # --continue reports every failure rather than the first.
+      - name: Check Android
         run: make check-android ARGS="--continue --stacktrace"
 
-      - name: Upload the reports on failure
+      # What a store gets, which the checks never build.
+      - name: Build the release
+        if: github.base_ref == 'main'
+        run: make build-android-release
+
+      - name: Upload the results on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-reports
+          name: android-results
           path: |
             android/build/reports
             build-logic/build/reports
@@ -105,28 +116,30 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-build
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
 
       # Inside Kotlin's tested range. CHECKED_XCODE_VERSION in ios/project.yml names the same one.
       - name: Select Xcode 26.3
         run: sudo xcode-select -s /Applications/Xcode_26.3.app
 
-      - name: Name the sync server
-        run: ios/Config/write-sync-config.sh "$ORG_GRADLE_PROJECT_SYNC_BASE_URL"
+      - name: Set a placeholder sync server
+        run: ios/Config/write-sync-config.sh https://sync.invalid
 
-      - name: Test the shared code and the app
+      - name: Check iOS
         run: make check-ios
 
-      # What a store gets is a Release build for a device, which the tests never make.
-      - name: Build Release, on the way to main
+      # What a store gets, which the checks never build.
+      - name: Build the release
         if: github.base_ref == 'main'
         run: make build-ios-release
 
-      - name: Upload the test results on failure
+      - name: Upload the results on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -146,7 +159,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -155,5 +169,7 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           SCRIPTS: ${{ needs.scripts.result }}
           ANDROID: ${{ needs.android.result }}
+          ANDROID_REACHED: ${{ needs.changes.outputs.android }}
           IOS: ${{ needs.ios.result }}
-        run: scripts/ci-passed.sh "$CHANGES" "$SCRIPTS" "$ANDROID" "$IOS"
+          IOS_REACHED: ${{ needs.changes.outputs.ios }}
+        run: scripts/ci-passed.sh "$CHANGES" "$SCRIPTS" "$ANDROID" "$ANDROID_REACHED" "$IOS" "$IOS_REACHED"

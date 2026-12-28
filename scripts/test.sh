@@ -24,12 +24,15 @@ refuses() {
 
 # --- ci-passed.sh
 verdict="$repo/scripts/ci-passed.sh"
-passes "every job succeeded" "$verdict" success success success
-passes "a job was not needed" "$verdict" success skipped success
+passes "every job succeeded" "$verdict" success success success true success true
+passes "an app was not reached" "$verdict" success success skipped false success true
 for result in failure cancelled abandoned timed_out ''; do
-    refuses "a job ended as '$result'" "ended as '$result'" "$verdict" success success "$result"
+    refuses "iOS ended as '$result'" "iOS ended as '$result'" "$verdict" success success success true "$result" true
 done
-refuses "Changes failed, so the rest were skipped" "never worked out" "$verdict" failure skipped skipped
+refuses "Changes failed, so the rest were skipped" "never worked out" "$verdict" failure skipped skipped '' skipped ''
+refuses "Changes passed and named no app" "Android ended as 'skipped'" "$verdict" success success skipped '' skipped ''
+refuses "an app the change reaches was skipped" "iOS ended as 'skipped'" "$verdict" success success success true skipped true
+refuses "Scripts was skipped" "Scripts ended as 'skipped'" "$verdict" success skipped success true success true
 
 # --- changed-apps.sh
 reach() { [[ "$(printf '%s\n' "${@:2}" | "$repo/scripts/changed-apps.sh" - | xargs)" == "$1" ]]; }
@@ -65,7 +68,7 @@ commit first
 git push -q origin main
 
 stage() { git reset -q; mkdir -p "$(dirname "$1")"; echo x > "$1"; git add -f "$1"; git commit -q -m x; }
-for secret in upload.jks a/b.keystore AuthKey_1.p8 dist.p12 key.pem x.mobileprovision keystore.properties \
+for secret in upload.jks clé.p12 a/b.keystore AuthKey_1.p8 dist.p12 key.pem x.mobileprovision keystore.properties \
     android/keystore.properties local.properties; do
     refuses "$secret is committed" "  $secret" stage "$secret"
 done

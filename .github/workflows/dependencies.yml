@@ -22,13 +22,15 @@ jobs:
       # Required by the Dependency Submission API.
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-build
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
 
-      - name: Install the compileSdk platform
+      - name: Select Android SDK 37
         run: >-
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0"
 

@@ -129,15 +129,19 @@ android {
         // tools:ignore carrying the reason, never a blanket disable here.
         error += "UnusedResources"
 
-        // Any other warning fails too, for the reason a Kotlin one does. These four turn on what others
-        // have released, not on what a change did, so they inform: `make outdated` prints the first three,
-        // and a targetSdk bump is behaviour work of its own (docs/build-and-ci.md, SDK levels).
+        // Any other warning fails too, for the reason a Kotlin one does. These turn on what others have
+        // released or on the date, not on what a change did, so they inform: `make outdated` prints the
+        // libraries' and plugins' news, and a targetSdk bump is behaviour work of its own
+        // (docs/build-and-ci.md, SDK levels).
         warningsAsErrors = true
         informational += listOf(
             "GradleDependency",
             "NewerVersionAvailable",
             "AndroidGradlePluginVersion",
+            "OutdatedLibrary",
+            "RiskyLibrary",
             "OldTargetApi",
+            "ExpiringTargetSdkVersion",
         )
     }
 }

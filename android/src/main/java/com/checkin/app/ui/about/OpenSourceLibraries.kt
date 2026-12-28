@@ -95,8 +95,8 @@ data class OpenSourceLibrary(
  * shape of the list but cannot see the Gradle graph, and **`scripts/gradle.sh :app:verifyLicenseCoverage`**
  * (defined in `build-logic/`, hooked to `check`, run in CI) resolves the release runtime
  * classpath and fails naming any group id no entry's `coordinates` covers. It checks `res/font/`
- * the same way, since a typeface is redistributed like a dependency but has no Maven coordinate,
- * and fails on any typeface in the release build's final assets, where a library can slip one in.
+ * the same way, since a typeface is redistributed like a dependency but has no Maven coordinate.
+ * One a library slips into the app is `verifyPackagedFonts`'s to find, in the finished release APK.
  *
  * So a new dependency does not need anyone to remember: the build says which group is unattributed.
  * To write the entry, list the graph with

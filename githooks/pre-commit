@@ -13,7 +13,8 @@ cd "$REPO_ROOT"
 
 # Refuse to commit a signing key (Android's or Apple's) or a populated secrets file, even if `git add -f` got past
 # .gitignore. These are unrecoverable once pushed.
-STAGED_ALL=$(git diff --cached --name-only --diff-filter=ACMR)
+# Unquoted, since git otherwise puts a name with an accent in quotes, which hides its extension.
+STAGED_ALL=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR)
 SECRETS=$(printf '%s\n' "$STAGED_ALL" |
     grep -E '\.(jks|keystore|p8|p12|pem|mobileprovision)$|(^|/)(keystore|local)\.properties$' || true)
 if [ -n "$SECRETS" ]; then

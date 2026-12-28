@@ -11,7 +11,7 @@ ios = $(if $(MAC),$(1),skipped-$(1))
 .DEFAULT_GOAL := help
 .PHONY: help
 help: ## List the commands
-	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  \033[1m%-18s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  \033[1m%-22s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 	@echo
 	@echo "  ARGS reaches the tool underneath: make test-shared ARGS='--tests \"*ConsistencyStatsTest\"'"
 
@@ -21,7 +21,7 @@ setup: ## Turn on the git hooks, and say what this machine still needs
 
 .PHONY: check check-android check-ios check-scripts
 check: check-scripts lint-swift check-android $(call ios,check-ios) ## Everything, as CI runs it
-check-android: ## Kotlin lint, unit tests, Android lint, every verify* guard and the release APK
+check-android: ## Kotlin lint, unit tests, Android lint and every guard that reads the sources
 	$(GRADLE) check -x :shared:iosSimulatorArm64Test $(ARGS)
 check-ios: test-ios ## The shared code and the app, on a simulator
 check-scripts: lint-scripts test-scripts ## The scripts, git hooks and workflows
@@ -53,13 +53,15 @@ format-kotlin: ## ktlint's fixes
 format-swift: ## SwiftLint's fixes
 	scripts/lint.sh swift --fix $(ARGS)
 
-.PHONY: build build-android build-ios build-ios-release install-android
+.PHONY: build build-android build-android-release build-ios build-ios-release install-android
 build: build-android $(call ios,build-ios) ## A debug build of each app
 build-android: ## The debug APK
 	$(GRADLE) :app:assembleDebug $(ARGS)
+build-android-release: ## The release APK, and the guard that reads it
+	$(GRADLE) :app:assembleRelease :app:verifyPackagedFonts $(ARGS)
 build-ios: ## The app for the simulator
 	ios/build.sh simulator $(ARGS)
-build-ios-release: ## The Release build a store gets, unsigned, to show that it compiles
+build-ios-release: ## The Release build for a device, unsigned
 	ios/build.sh device $(ARGS)
 install-android: ## The debug APK, onto a connected device
 	$(GRADLE) :app:installDebug $(ARGS)
