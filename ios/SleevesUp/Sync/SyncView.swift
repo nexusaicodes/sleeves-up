@@ -125,7 +125,7 @@ struct SyncView: View {
                         Text(model.working == .signIn ? String(app: "Signing in…") : String(app: "Sign in"))
                             .frame(maxWidth: .infinity)
                     }
-                    .disabled(code.count != 6 || model.busy)
+                    .disabled(code.count != codeLength || model.busy)
                 } else {
                     Button { Task { await model.submitEmail(email) } } label: {
                         Text(sendLabel).frame(maxWidth: .infinity)
@@ -140,12 +140,14 @@ struct SyncView: View {
         .onAppear { focused = onCode ? .code : .email }
         .onChange(of: model.step) { focused = onCode ? .code : .email }
         .onChange(of: code) { _, typed in
-            let digits = String(typed.filter(\.isNumber).prefix(6))
+            let digits = SignInCode.shared.digitsOf(typed: typed)
             if digits != typed { code = digits }
             // Once per change of the code, so a wrong one is not sent again until it is edited.
-            if digits.count == 6, digits == typed, !model.busy { Task { await model.submitCode(digits) } }
+            if digits.count == codeLength, digits == typed, !model.busy { Task { await model.submitCode(digits) } }
         }
     }
+
+    private var codeLength: Int { Int(SignInCode.shared.LENGTH) }
 
     private var sendLabel: String {
         if model.working == .sendCode { return String(app: "Sending code…") }

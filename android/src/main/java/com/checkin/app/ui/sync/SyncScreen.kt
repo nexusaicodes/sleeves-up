@@ -69,6 +69,7 @@ import com.adevinta.spark.components.icons.Icon
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
+import com.checkin.app.sync.SignInCode
 import com.checkin.app.ui.about.ExternalLinks
 import com.checkin.app.ui.about.Feedback
 import com.checkin.app.ui.about.feedbackDraft
@@ -206,7 +207,7 @@ internal fun CodePage(
     modifier: Modifier = Modifier,
 ) {
     var code by rememberSaveable { mutableStateOf("") }
-    val complete = code.length == CODE_LENGTH
+    val complete = code.length == SignInCode.LENGTH
     FullScreenStep(
         icon = SparkIcon.Vector(Icons.Outlined.MarkEmailRead),
         title = stringResource(R.string.sync_code_title),
@@ -221,10 +222,10 @@ internal fun CodePage(
         LineField(
             value = code,
             onValueChange = { typed ->
-                val digits = typed.filter(Char::isDigit).take(CODE_LENGTH)
+                val digits = SignInCode.digitsOf(typed)
                 // Sent as the sixth digit arrives, typed or pasted: a wrong code goes again only once
                 // it is edited, and a page recreated with a code in it sends nothing.
-                if (digits != code && digits.length == CODE_LENGTH) onSubmit(digits)
+                if (digits != code && digits.length == SignInCode.LENGTH) onSubmit(digits)
                 code = digits
             },
             label = stringResource(R.string.sync_code_label),
@@ -681,6 +682,5 @@ internal val Problem.text: Int
         Problem.ACCOUNT_DELETED -> R.string.sync_problem_account_deleted
     }
 
-private const val CODE_LENGTH = 6
 private const val PLATFORM_ANDROID = "android"
 private const val PLATFORM_IOS = "ios"
