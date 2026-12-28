@@ -56,6 +56,7 @@ import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.components.measuredOnly
 import com.checkin.app.ui.components.sampleSessions
+import com.checkin.app.ui.components.snackbarFloor
 import com.checkin.app.ui.theme.CheckInAppTheme
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
@@ -265,7 +266,11 @@ private fun NoActiveHabit(innerPadding: PaddingValues, onNewHabit: () -> Unit, o
                     tint = SparkTheme.colors.main,
                 )
             }
-            Button.Ghost(onClick = onRestoreHabit, text = stringResource(R.string.empty_no_habit_restore))
+            Button.Ghost(
+                onClick = onRestoreHabit,
+                modifier = Modifier.snackbarFloor(),
+                text = stringResource(R.string.empty_no_habit_restore),
+            )
             Spacer(modifier = Modifier.height(Spacing.Xl))
             Button.Primary(
                 onClick = onNewHabit,

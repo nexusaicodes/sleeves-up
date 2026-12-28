@@ -150,6 +150,7 @@ struct CheckInView: View {
             readFailed
             Button(String(app: "Restore habit")) { door = .archived }
                 .buttonStyle(.ghost)
+                .toastFloor()
                 .accessibilityIdentifier("restoreHabit")
             Button { door = .new } label: {
                 Text("New habit").frame(maxWidth: .infinity)
@@ -199,6 +200,7 @@ struct CheckInView: View {
                 readFailed
                 action
             }
+            .toastFloor()
             .padding(.horizontal, Spacing.gutter)
             .padding(.top, store.todaySessions.isEmpty ? 0 : Spacing.m)
             .readableWidth()

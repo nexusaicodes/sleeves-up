@@ -882,16 +882,6 @@
         }
       }
     },
-    "CSV ready to share" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ملف CSV جاهز للمشاركة"
-          }
-        }
-      }
-    },
     "Cancel" : {
       "localizations" : {
         "ar" : {

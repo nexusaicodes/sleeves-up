@@ -10,7 +10,7 @@ enum Opacity {
     static let disabled = 0.40
     /// A pressed button.
     static let pressed = 0.80
-    /// `outline` at this strength is every rule and hairline, the bars' included.
+    /// `outline` at this strength is every rule and hairline.
     static let divider = 0.50
     /// The ongoing row's pulse at its faintest.
     static let pulseFloor = 0.25
@@ -18,8 +18,6 @@ enum Opacity {
     static let chartFill = 0.16
     /// The viewfinder's cream brackets while the gate looks.
     static let lookingBrackets = 0.75
-    /// The toast's ink card over the content: paper text keeps over 9:1 on any page beneath.
-    static let snackbar = 0.92
 
     // Night paper over the camera preview, at one of three strengths.
 

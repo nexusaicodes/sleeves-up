@@ -68,9 +68,9 @@ struct SettingsView: View {
                 }
                 .rowOnPaper()
                 Section {
-                    ExternalRow("Privacy policy", icon: "doc") { openURL(Self.privacyPolicy) }
-                    ExternalRow("Send feedback", icon: "envelope", action: sendFeedback)
-                    ExternalRow("Rate on the App Store", icon: "star", action: rate)
+                    ExternalRow("Privacy policy", icon: "doc", marked: true) { openURL(Self.privacyPolicy) }
+                    ExternalRow("Send feedback", icon: "envelope", marked: true, action: sendFeedback)
+                    ExternalRow("Rate on the App Store", icon: "star", marked: true, action: rate)
                     NavigationLink { LicensesView() } label: { SettingsLabel("Licences", icon: "book") }
                 } header: {
                     SectionHeader("About")

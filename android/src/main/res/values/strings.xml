@@ -332,7 +332,6 @@
     <string name="export_scope">Export %1$s</string>
     <string name="export_chooser_title">Export Sessions</string>
     <!-- Posted once the file exists and the share sheet is up; the user has not picked a target yet. -->
-    <string name="export_success">CSV ready to share</string>
     <string name="export_nothing">No completed days to export yet</string>
     <string name="export_failed">Export failed: %1$s</string>
 

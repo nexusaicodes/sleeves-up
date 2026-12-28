@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.Spacing
+import com.checkin.app.ui.components.snackbarFloor
 
 /**
  * The Check-In tab's column: [date], [gauge], [pill] and [sessions] over the [action], which stands
@@ -50,7 +51,11 @@ internal fun CheckInLayout(
                 .padding(horizontal = SCREEN_GUTTER),
         )
         val gapAbove = if (pill != null) SESSIONS_TO_ACTION_GAP else 0.dp
-        Box(modifier = Modifier.padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, top = gapAbove)) { action() }
+        Box(
+            modifier = Modifier
+                .padding(start = SCREEN_GUTTER, end = SCREEN_GUTTER, top = gapAbove)
+                .snackbarFloor(),
+        ) { action() }
     }
 }
 

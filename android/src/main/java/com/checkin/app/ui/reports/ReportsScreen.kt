@@ -54,17 +54,18 @@ fun ReportsScreen(
         onPauseOrDispose { }
     }
 
-    // Surface each export outcome once as an auto-dismissing snackbar. The event flow is
+    // Surface each export that shared nothing once as an auto-dismissing snackbar. The event flow is
     // non-replaying, so a config-change re-collect can't re-show a past result.
     // Posted from the scaffold's scope, so a result is not cut short by leaving the tab.
     val messages = LocalAppMessages.current
     // The failure case interpolates a runtime message, so this reads resources rather than hoisting
-    // three `stringResource` values, one of which cannot be resolved ahead of the event.
+    // `stringResource` values, one of which cannot be resolved ahead of the event.
     val resources = LocalResources.current
     LaunchedEffect(Unit) {
         viewModel.exportEvents.collect { event ->
             val message = when (event) {
-                ExportResult.Success -> resources.getString(R.string.export_success)
+                // The share sheet, already open, says it.
+                ExportResult.Success -> return@collect
                 ExportResult.Nothing -> resources.getString(R.string.export_nothing)
                 is ExportResult.Failure -> resources.getString(R.string.export_failed, event.message ?: "")
             }
