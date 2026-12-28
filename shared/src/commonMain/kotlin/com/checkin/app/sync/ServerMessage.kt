@@ -8,9 +8,8 @@ package com.checkin.app.sync
 data class ServerMessage(val text: String, val language: String) {
 
     /**
-     * The words for a screen in [shown], a language tag, or null when they are in another language: one
-     * switched since the call, or one the server does not write, which it answers in English. The app's
-     * own text stands in.
+     * The words for a screen in [shown], a language tag, or null when they are in another language, as
+     * after a switch since the call. The app's own text stands in.
      */
     fun textIn(shown: String): String? = text.takeIf { primary(language) == primary(shown) }
 

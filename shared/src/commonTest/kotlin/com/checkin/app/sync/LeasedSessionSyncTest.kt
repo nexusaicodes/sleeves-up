@@ -37,6 +37,7 @@ class LeasedSessionSyncTest {
 
         override fun clear() {
             refusal = null
+            message = null
         }
     }
 
@@ -108,6 +109,8 @@ class LeasedSessionSyncTest {
 
         assertNull(phone.checkIn())
         assertEquals(ServerMessage("Estás en otro dispositivo.", "es"), phone.said.message)
+        phone.sync.afterCheckIn(opened = true)
+        assertNull(phone.said.message, "the next check-in that opens clears the words too")
     }
 
     @Test

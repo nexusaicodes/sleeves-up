@@ -251,7 +251,7 @@ struct CheckInView: View {
                 )
                 .monospacedDigit()
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                .minimumScaleFactor(Size.shrinkFloor)
                 .foregroundStyle(Palette.ink)
         }
     }

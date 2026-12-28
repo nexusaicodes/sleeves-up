@@ -224,6 +224,7 @@ A 4-point scale. Three values sit off it, each with one job.
 | Duration column | 60, up to 120 | `SessionIntervalRow`, scaled with font scale |
 | Width cap | 600 (`CONTENT_MAX_WIDTH`; iOS `readableWidth()`) | `ConstrainedContent`: large screens |
 | Full-screen anchor | 0.22 of the viewport's height | `FullScreenMessage(anchorTop = true)` (iOS `Size.fullScreenAnchor`): the icon's top, for a run of pages that must not shift: the tour's pages, the naming step, and sync's introduction and its email and code pages, whose two forms differ only below the title. The introduction's pages count the height their dots take (`anchorAllowance`), so the icon stays still on to the email page |
+| Shrink floor | 0.6 of the type size | iOS `Size.shrinkFloor`: the least a one-line figure shrinks to where a large text size outgrows its place, the gauge's clock and a calendar day's number |
 
 Every button but the Check-In action is labelled in Label (14 Medium), so the three heights are the only difference between them.
 

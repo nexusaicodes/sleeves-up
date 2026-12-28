@@ -95,7 +95,8 @@ enum AppChrome {
         tab.shadowColor = .clear
         let label = AppFont.uiFont(display: false, size: 10, weight: .medium, textStyle: .caption2)
         // Devanagari's vowel signs rise above the capitals the bar leaves room for, into the icon.
-        let drop = UIOffset(horizontal: 0, vertical: AppLocale.languageCode == "hi" ? Spacing.xxs : 0)
+        let raised = AppLocale.current.language.languageCode == .hindi
+        let drop = UIOffset(horizontal: 0, vertical: raised ? Spacing.xxs : 0)
         for item in [tab.stackedLayoutAppearance, tab.inlineLayoutAppearance, tab.compactInlineLayoutAppearance] {
             item.normal.iconColor = Palette.UI.inkMuted
             item.normal.titleTextAttributes = [.foregroundColor: Palette.UI.inkMuted, .font: label]

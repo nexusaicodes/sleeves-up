@@ -49,7 +49,7 @@ private struct DayCell: View {
                     .foregroundStyle(numberStyle)
                     // Two digits outgrow a seventh of the width at the accessibility sizes.
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(Size.shrinkFloor)
                 if day.today {
                     Circle().fill(Palette.ink).frame(width: Size.dotSmall, height: Size.dotSmall)
                 }

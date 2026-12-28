@@ -73,22 +73,18 @@ private val Devanagari = FontFamily(
     Font(R.font.plex_devanagari_bold, FontWeight.Bold),
 )
 
-/** The families one language is set in: [display] for Outfit's sizes, [text] for Manrope's. */
-private class Faces(val display: FontFamily, val text: FontFamily) {
-
-    /**
-     * Whether letters may stand apart. Devanagari's hang from one headline, which Material 3's letter
-     * spacing would cut between every two of them.
-     */
-    val spaced: Boolean get() = this !== Hindi
-}
-
-private val Hindi = Faces(display = Devanagari, text = Devanagari)
+/**
+ * The families one language is set in: [display] for Outfit's sizes, [text] for Manrope's.
+ *
+ * [spaced] is whether letters may stand apart. Devanagari's hang from one headline, which Material 3's
+ * letter spacing would cut between every two of them.
+ */
+private class Faces(val display: FontFamily, val text: FontFamily, val spaced: Boolean)
 
 private fun facesFor(locale: Locale): Faces = when (locale.language) {
-    "ar" -> Faces(display = Arabic, text = Arabic)
-    "hi" -> Hindi
-    else -> Faces(display = Display, text = Text)
+    "ar" -> Faces(display = Arabic, text = Arabic, spaced = true)
+    "hi" -> Faces(display = Devanagari, text = Devanagari, spaced = false)
+    else -> Faces(display = Display, text = Text, spaced = true)
 }
 
 // Only the family is swapped: every size and line height stays as Material 3 tuned it, and so does the
@@ -108,24 +104,24 @@ fun typographyFor(locale: Locale): Typography {
     val faces = facesFor(locale)
     val display = faces.display
     val text = faces.text
-    fun TextStyle.set(family: FontFamily) =
+    fun TextStyle.inFamily(family: FontFamily) =
         copy(fontFamily = family, letterSpacing = if (faces.spaced) letterSpacing else 0.sp)
     return Typography(
-        displayLarge = Default.displayLarge.set(display),
-        displayMedium = Default.displayMedium.set(display),
-        displaySmall = Default.displaySmall.set(display),
-        headlineLarge = Default.headlineLarge.set(display),
-        headlineMedium = Default.headlineMedium.set(display),
-        headlineSmall = Default.headlineSmall.set(display),
-        titleLarge = Default.titleLarge.set(display),
-        titleMedium = Default.titleMedium.set(display),
-        titleSmall = Default.titleSmall.set(display),
-        bodyLarge = Default.bodyLarge.set(text),
-        bodyMedium = Default.bodyMedium.set(text),
-        bodySmall = Default.bodySmall.set(text),
-        labelLarge = Default.labelLarge.set(text),
-        labelMedium = Default.labelMedium.set(text),
-        labelSmall = Default.labelSmall.set(text),
+        displayLarge = Default.displayLarge.inFamily(display),
+        displayMedium = Default.displayMedium.inFamily(display),
+        displaySmall = Default.displaySmall.inFamily(display),
+        headlineLarge = Default.headlineLarge.inFamily(display),
+        headlineMedium = Default.headlineMedium.inFamily(display),
+        headlineSmall = Default.headlineSmall.inFamily(display),
+        titleLarge = Default.titleLarge.inFamily(display),
+        titleMedium = Default.titleMedium.inFamily(display),
+        titleSmall = Default.titleSmall.inFamily(display),
+        bodyLarge = Default.bodyLarge.inFamily(text),
+        bodyMedium = Default.bodyMedium.inFamily(text),
+        bodySmall = Default.bodySmall.inFamily(text),
+        labelLarge = Default.labelLarge.inFamily(text),
+        labelMedium = Default.labelMedium.inFamily(text),
+        labelSmall = Default.labelSmall.inFamily(text),
     )
 }
 
@@ -226,7 +222,7 @@ val LocalAppTypography = staticCompositionLocalOf<AppTypography> {
  * For a clock that ticks, and load-bearing rather than a nicety: Outfit's default `1` is 321 units
  * against `0` at 659, a 2.05x spread that would make the gauge lurch sideways every time a `1`
  * entered or left the readout. `tnum` is an OpenType feature, independent of which family the style
- * carries, and both families here resolve it to genuinely uniform widths (Outfit 590, Manrope 1240).
+ * carries, and Outfit and Manrope resolve it to genuinely uniform widths (590 and 1240).
  * A face without the feature ignores it and renders unchanged.
  */
 fun TextStyle.tabularFigures(): TextStyle = copy(fontFeatureSettings = "tnum")
