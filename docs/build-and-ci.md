@@ -62,6 +62,7 @@ Every other branch is short-lived and goes when it merges:
 | Branch | Cut from | Merges into | For |
 |---|---|---|---|
 | `feat/`, `fix/`, `refactor/`, `perf/`, `docs/`, `test/`, `chore/` | `develop` | `develop`, squashed | one change |
+| `claude/` | `develop` | `develop`, squashed | one change, on the branch a Claude cloud session names itself |
 | `hotfix/` | `main` | `main`, a merge commit; then `main` into `develop` | an urgent fix to a live release |
 
 A large feature lands on `develop` as several small PRs where it can. One that cannot takes its own branch (`feat/sync`), which its parts merge into; no branch is named for a version.
