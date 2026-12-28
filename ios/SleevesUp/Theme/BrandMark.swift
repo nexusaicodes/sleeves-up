@@ -7,8 +7,9 @@ import SwiftUI
 /// image is drawn instead.
 ///
 /// - `still`: the mark at rest in `color`.
-/// - `settle`: the cells land in reading order once, the last with an overshoot, then rest. The
-///   check-out celebration's one motion.
+/// - `settle`: the cells land in reading order once, the last with an overshoot, then rest;
+///   again each time the mark comes back on screen. Kept for moments that do not become routine, never
+///   the gauge between sessions.
 /// - `pulse`: the open session's state. Running, a wave of brightness travels the seven cells, each
 ///   tracing the identical curve a beat apart, so no cell's place means anything; at rest every cell
 ///   sits at the track colour. With Reduce Motion, running is every cell at full colour, still
@@ -49,8 +50,14 @@ struct BrandMark: View {
             start = Date()
             settled = false
             guard mode == .settle else { return }
-            try? await Task.sleep(for: .milliseconds(Int(Self.settledMs) + 50))
+            guard (try? await Task.sleep(for: .milliseconds(Int(Self.settledMs) + 50))) != nil else { return }
             settled = true
+        }
+        // Cleared while off screen, so the settle that plays on return never opens on a finished mark.
+        .onDisappear {
+            guard mode == .settle else { return }
+            start = .distantFuture
+            settled = false
         }
     }
 

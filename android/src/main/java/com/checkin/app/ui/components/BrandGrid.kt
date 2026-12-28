@@ -47,9 +47,10 @@ import com.checkin.app.ui.theme.CheckInAppTheme
  *
  * [settle] runs the arrival once and then rests: the cells land in reading order and the last one
  * overshoots slightly, so a mark that was already there reads as a mark that has just gained an
- * entry. It never repeats and there is nothing to retire; its one caller is the check-out
- * celebration, the one moment the app spends on motion. With the system
- * animation scale off it is drawn at rest immediately, like every other animation in the app.
+ * entry. It never repeats and there is nothing to retire. It is kept for moments that do not become
+ * routine (a check-out, a passed presence check, a habit not yet checked in to), never the gauge between
+ * sessions. With the system animation scale off it is drawn at rest immediately, like every other
+ * animation in the app.
  */
 @Composable
 fun BrandGrid(color: Color, modifier: Modifier = Modifier, settle: Boolean = false) {

@@ -2,6 +2,9 @@ package com.checkin.app.ui.checkin
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -18,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -26,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
+import com.checkin.app.ui.components.BrandGrid
 import com.checkin.app.ui.components.BrandGridPulse
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.CheckInAppTheme
@@ -45,7 +50,7 @@ internal val COMPACT_MARK = 110.dp
 internal val MARK_MIN = 150.dp
 internal val MARK_MAX = 200.dp
 
-/** The mark over the readout, the mark giving way first to a height too short for both ([CheckInFit.markSide]). */
+/** The mark over the readout or the welcome's words, the mark giving way first to a height too short for both ([CheckInFit.markSide]). */
 private class GaugeMeasurePolicy(private val markSize: Dp) : MeasurePolicy {
 
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
@@ -137,6 +142,37 @@ internal fun SessionTimer(elapsedMs: Long, running: Boolean, modifier: Modifier 
     )
 }
 
+/**
+ * What stands in the gauge's place until a habit's first check-in, where a readout could only be zero:
+ * the mark at the gauge's size, settling and then still, over an invitation. The message says that any
+ * length counts and leaves the action to the button. Every new habit shows this, so the words must suit
+ * a third habit as well as a first and never welcome anyone to the app.
+ */
+@Composable
+internal fun FirstCheckInWelcome(modifier: Modifier = Modifier, markSize: Dp = MARK_MAX) {
+    Layout(
+        measurePolicy = remember(markSize) { GaugeMeasurePolicy(markSize) },
+        modifier = modifier,
+        content = {
+            BrandGrid(color = SparkTheme.colors.main, settle = true)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = stringResource(R.string.empty_checkin_title),
+                    style = LocalAppTypography.current.titleLarge,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(Spacing.Xs))
+                Text(
+                    text = stringResource(R.string.empty_checkin_message),
+                    style = SparkTheme.typography.body2,
+                    color = SparkTheme.colors.onBackgroundVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        },
+    )
+}
+
 @Preview(showBackground = true)
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
@@ -144,6 +180,17 @@ private fun SessionTimerRunningPreview() {
     CheckInAppTheme {
         Box(modifier = Modifier.padding(Spacing.L)) {
             SessionTimer(elapsedMs = 5 * MILLIS_PER_HOUR + 45 * MILLIS_PER_MINUTE, running = true)
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun FirstCheckInWelcomePreview() {
+    CheckInAppTheme {
+        Box(modifier = Modifier.padding(Spacing.L)) {
+            FirstCheckInWelcome()
         }
     }
 }
