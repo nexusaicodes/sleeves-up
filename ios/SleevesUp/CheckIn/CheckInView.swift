@@ -32,7 +32,7 @@ struct CheckInView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayScale) private var displayScale
     @ScaledMetric(relativeTo: .title2) private var actionIconSize: CGFloat = 28
-    /// The pill's chevron, the 24-point inline icon, as the month stepper's arrows are.
+    /// The slot of the pill's chevron, drawn in it as the habit switcher's is.
     @ScaledMetric(relativeTo: .subheadline) private var chevronSize: CGFloat = Size.icon
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -276,7 +276,9 @@ struct CheckInView: View {
                     Text(String(app: "\(ReportText.sessions(store.todaySessions.count)) · \(SessionText.short(todayTotal(at: context.date))) today"))
                         .font(AppFont.bodyMedium)
                     Image(systemName: sessionsExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: chevronSize, weight: .medium))
+                        .font(AppFont.bodyMedium)
+                        .imageScale(.large)
+                        .frame(width: chevronSize, height: chevronSize)
                         .accessibilityHidden(true)
                 }
             }

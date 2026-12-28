@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// What sync is, ahead of its sign-in: three pages drawn as the welcome tour's (`WelcomePageView`),
-/// swiped or stepped with Next, then Get started opens the email step. Shown each time the Sync
-/// screen opens on the email step, so it stands until an email is set up. The price page states the
-/// App Store's price when the store answers, and the one-time purchase alone when it does not.
+/// What sync is, ahead of its sign-in: three pages drawn by `WelcomePageView`, the icon held at the
+/// full-screen anchor so nothing shifts between them or on to the email page, swiped or stepped with
+/// Next, then Get started opens the email step. Shown each time the Sync screen opens on the email step,
+/// so it stands until an email is set up. The price page states the App Store's price when the store
+/// answers, and the one-time purchase alone when it does not.
 struct SyncIntroView: View {
     let price: String?
     let onFinish: () -> Void
@@ -37,6 +38,9 @@ struct SyncIntroView: View {
         ]
     }
 
+    /// What the dots take from the pages' height, which the email page after them keeps.
+    private static let dotsHeight = Size.dot + Spacing.xl
+
     private var onLastPage: Bool { page == pages.count - 1 }
 
     /// The pages fill the screen under the navigation bar; the dots and the one primary sit at the
@@ -44,7 +48,7 @@ struct SyncIntroView: View {
     var body: some View {
         TabView(selection: $page) {
             ForEach(pages) { page in
-                WelcomePageView(page: page).tag(page.id)
+                WelcomePageView(page: page, anchorTop: true, anchorAllowance: Self.dotsHeight).tag(page.id)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))

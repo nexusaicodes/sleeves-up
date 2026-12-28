@@ -48,23 +48,6 @@ struct HabitDrawerDivider: View {
     }
 }
 
-/// An ink symbol in the inline icon's slot.
-struct HabitDrawerIcon: View {
-
-    private let name: String
-    @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = Size.icon
-
-    init(_ name: String) { self.name = name }
-
-    var body: some View {
-        Image(systemName: name)
-            .imageScale(.large)
-            .foregroundStyle(Palette.ink)
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
-    }
-}
-
 /// An icon button on a row that may have a tap of its own: an ink symbol in a filled circle, so the two
 /// read as separate targets, in the middle of a 48 target. `label` is what VoiceOver says.
 struct CircleIconButton: View {

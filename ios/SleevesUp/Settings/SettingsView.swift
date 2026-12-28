@@ -89,6 +89,7 @@ struct SettingsView: View {
                 .rowOnPaper()
             }
             .font(AppFont.bodyMedium)
+            .listGutter()
             .screenBackground()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

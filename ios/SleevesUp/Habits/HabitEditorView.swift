@@ -234,6 +234,7 @@ struct HabitEditorView: View {
             // content re-snaps once it has been measured, and resizes again when the keyboard rises
             // under it.
             .presentationDetents([.large])
+            .listGutter()
             .screenBackground()
             .safeAreaInset(edge: .bottom) { actionRow }
             .navigationTitle(title)

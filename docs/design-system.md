@@ -184,7 +184,7 @@ A 4-point scale. Three values sit off it, each with one job.
 | 12 | `Spacing.M` | `Spacing.m` | A card's content gap; the gauge-to-readout gap; an icon beside a title; a row's leading icon beside its label; a one-line tappable row's vertical padding when it leads with a 24 icon; a dialog choice's radio beside its label; a snackbar's vertical padding, and its gap above the bottom bar or a pinned action |
 | 14 | `ROW_VERTICAL_PADDING` | — (rows come from `List`) | **A tappable row's vertical padding only**: one line of body text makes the row exactly 48. A one-line row leading with a 24 icon takes 12 instead (24 + 2 × 12 = 48), so one-line rows with and without an icon are the same height; a row with a value beneath its label is taller than the icon and keeps 14 |
 | 16 | `Spacing.L` | `Spacing.l` | A card's padding; the gap between a screen's sections; a screen's top inset (the Check-In screen's date row included); a snackbar's horizontal padding; the gate card's distance above the navigation bar's inset, and the dismiss control's below the status bar's |
-| 20 | `SCREEN_GUTTER` | `Spacing.gutter` | **The screen gutter only** (start and end of every scrolling screen, the top bar's title, back arrow and switcher, a snackbar's sides, and the gate's card and dismiss control from the screen's sides) |
+| 20 | `SCREEN_GUTTER` | `Spacing.gutter` | **The screen gutter only** (start and end of every scrolling screen, an iOS list's tiles included (`listGutter()`; a wide iPad keeps the system's own margins), the top bar's title, back arrow and switcher, a snackbar's sides, and the gate's card and dismiss control from the screen's sides) |
 | 24 | `Spacing.Xl` | `Spacing.xl` | Full-screen messages and empty states; a donut beside its legend; the habit editor sheet's action row below its reminder rows |
 | 32 | `Spacing.Xxl` | `Spacing.xxl` | A full-screen message's own padding; the celebration's padding |
 | 48 | `DISMISS_HINT_BOTTOM_GAP` | `Spacing.dismissHintBottom` | The check-out celebration's dismiss hint, above the navigation bar's inset |
@@ -203,7 +203,7 @@ A 4-point scale. Three values sit off it, each with one job.
 | Check-In action | 64 | `ACTION_HEIGHT`, the one button labelled in Action label |
 | Button, full-screen | 56 | Spark's `ButtonSize.Large` (`FullScreenAction`), the action pinned below a full-screen surface: the tour, the naming step, the gate's messages (`GateMessageScreen`), and sync's introduction and its email and code pages |
 | Button, default | Spark's default size; iOS 48 (`minTouchTarget`), every `AppButtonStyle` but `fullScreen` | Every action in content, such as the gate's fallback |
-| Icon | 24 | Spark's default (`IconSize.Medium`); every inline icon, icon buttons included (`AppIconButton`: the 24 glyph in the 48 target) |
+| Icon | 24 | Spark's default (`IconSize.Medium`); every inline icon, icon buttons included (`AppIconButton`: the 24 glyph in the 48 target). iOS: a 24 slot growing with the text, the symbol in it `bodyMedium` at the large image scale (`InlineIcon`, `SettingsLabel`, the switcher's and the sessions pill's chevrons), so a symbol draws at its own width inside the slot; the device-unlock icon is fitted to the slot. Five draw outside it: the month stepper's arrows, buttons of their own, at a 24 point size; the outward arrow at a row's end, at the text's own scale beside the system's chevrons; a button's leading symbol, at its label's size; the Snooze length row's up-down chevron, at the small image scale; and **Archived habits**' `archivebox`, at the large image scale with no slot |
 | Row icon button | 32, its glyph 16 | Spark's small icon button (iOS `Size.iconCircle`), inside the 48 target |
 | Action icon | 28 (`ACTION_ICON_SIZE`) | The Check-In button's open door: hinged left to check in, mirrored to check out, the same in both reading directions |
 | Hero icon | 56 | `MessageIcon`, `EmptyState` and the welcome tour's icons, drawn bare (no disc); the face inside the typed page's brackets |
@@ -220,9 +220,10 @@ A 4-point scale. Three values sit off it, each with one job.
 | Line chart, bar chart | 140, 120 tall | Reports' Daily Hours and Hours by Month |
 | Donut | 112, growing with the font to 136 | Reports' splits |
 | Live Activity mark | 18 on the Lock Screen, 24 expanded, 16 compact and minimal | iOS `SessionLiveActivity`, whose Check Out is 48 tall in both |
+| Live Activity clock, max width | 110 expanded, 64 compact | iOS `SessionLiveActivity`: the system's timer text otherwise takes all the width the island offers |
 | Duration column | 60, up to 120 | `SessionIntervalRow`, scaled with font scale |
 | Width cap | 600 (`CONTENT_MAX_WIDTH`; iOS `readableWidth()`) | `ConstrainedContent`: large screens |
-| Full-screen anchor | 0.22 of the viewport's height | `FullScreenMessage(anchorTop = true)` (iOS `Size.fullScreenAnchor`): the icon's top, for a run of pages that must not shift: the tour's pages, the naming step, and sync's introduction and its email and code pages, whose two forms differ only below the title |
+| Full-screen anchor | 0.22 of the viewport's height | `FullScreenMessage(anchorTop = true)` (iOS `Size.fullScreenAnchor`): the icon's top, for a run of pages that must not shift: the tour's pages, the naming step, and sync's introduction and its email and code pages, whose two forms differ only below the title. The introduction's pages count the height their dots take (`anchorAllowance`), so the icon stays still on to the email page |
 
 Every button but the Check-In action is labelled in Label (14 Medium), so the three heights are the only difference between them.
 
@@ -247,7 +248,7 @@ The brand mark's corners are geometry (`BrandGridMotion.CORNER_FRAC`), not a sha
 |---|---|---|
 | `hairline` | 1 | A text field's border at rest, chart grid lines and baselines (the bar and line charts' foot, at `divider`), the naming step's link underline, sync's email and code fields at rest, the switcher sheet's card; iOS `Size.hairline` |
 | `emphasis` | 2 (`EMPHASIS`; iOS `Size.emphasis`) | A focused field (sync's email and code fields too, in `onSurface`, or `error` while a problem shows), the calendar's selected-day ring, the line chart's line; the welcome tour's progress bar (`TOUR_BAR_HEIGHT`; iOS `TourProgressBar.height`), square-ended, a segment a page with `Spacing.Xs` (4) between, `main` filling over `outline` at `divider` (over the clip, the dark scheme's `main` over its `outline`, crossing as the page slides), the full content width below the status bar, filling from the reading side |
-| `bracket` | 4 | The viewfinder's brackets, over a 1.5 halo each side. Around a face they stand 0.18 of its size outside it; idle, they frame 0.72 of the width, 1.3 times as tall up to 0.6 of the height, centred 0.42 down. Each corner's radius is 0.12 of the frame's shorter side and its run 0.24 |
+| `bracket` | 4 | The viewfinder's brackets, over a 1.5 halo each side, their centre line 3.5 inside the frame so the halo never clips. Around a face they stand 0.18 of its size outside it; idle, they frame 0.72 of the width, 1.3 times as tall up to 0.6 of the height, centred 0.42 down. Each corner's radius is 0.12 of the frame's shorter side and its run 0.24 |
 | `donut` | 12 | The donut chart's ring |
 | `dash` | 4 on, 4 off | Dashed chart lines, in dp/pt on both apps (iOS `ChartStroke.dash`) |
 

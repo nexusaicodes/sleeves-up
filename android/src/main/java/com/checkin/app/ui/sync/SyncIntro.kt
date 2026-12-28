@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
+import com.checkin.app.ui.components.DOT_SIZE
 import com.checkin.app.ui.components.FullScreenAction
 import com.checkin.app.ui.components.FullScreenMessage
 import com.checkin.app.ui.components.MessageIcon
@@ -78,6 +79,8 @@ internal fun SyncIntro(price: String?, onFinished: () -> Unit, modifier: Modifie
                 title = page.title,
                 message = page.body,
                 anchorTop = true,
+                // What the dots take from the pages' height, which the email page after them keeps.
+                anchorAllowance = DOT_SIZE + Spacing.Xl,
             )
         }
         PageDots(pageCount = pages.size, current = pagerState.currentPage)

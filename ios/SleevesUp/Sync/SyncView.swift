@@ -284,6 +284,7 @@ struct SyncView: View {
             }
         }
         .font(AppFont.bodyMedium)
+        .listGutter()
     }
 
     /// Content between the list's tiles, on the paper itself: Android's column between its `RowGroup`s. A
@@ -297,10 +298,8 @@ struct SyncView: View {
 
     private func deviceRow(_ device: SyncModel.DeviceRow) -> some View {
         HStack(spacing: Spacing.m) {
-            Image(systemName: device.platform == "android" ? "smartphone" : "iphone")
-                .foregroundStyle(Palette.ink)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
+            InlineIcon(device.platform == "android" ? "smartphone" : "iphone")
+            VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: device.name ?? fallbackName(device.platform))
                     .font(AppFont.bodyMedium)
                     .foregroundStyle(Palette.ink)
@@ -318,6 +317,8 @@ struct SyncView: View {
                 }
                 .buttonStyle(.ghost)
                 .disabled(model.busy)
+                // Out of the list's 16 inset, to end 8 from the tile's edge.
+                .padding(.trailing, -Spacing.s)
             }
         }
     }

@@ -32,6 +32,8 @@ struct Viewfinder: View {
     static let strokeWidth: CGFloat = 4
     /// The halo under the stroke, with this much showing on each side of it.
     private static let haloWidth: CGFloat = 1.5
+    /// The stroke and its halo together.
+    private static let haloStrokeWidth = strokeWidth + 2 * haloWidth
 
     var body: some View {
         GeometryReader { proxy in
@@ -50,11 +52,12 @@ struct Viewfinder: View {
                 // Each change animates on its own clock: the brass first, then the fade, with the
                 // widening (and the breath settling at rest) spanning both.
                 ZStack {
-                    Brackets().stroke(
+                    Brackets(inset: Self.haloStrokeWidth / 2).stroke(
                         Palette.nightPaper.opacity(Opacity.overlayHalo),
-                        style: StrokeStyle(lineWidth: Self.strokeWidth + 2 * Self.haloWidth, lineCap: .round)
+                        style: StrokeStyle(lineWidth: Self.haloStrokeWidth, lineCap: .round)
                     )
-                    Brackets().stroke(color, style: StrokeStyle(lineWidth: Self.strokeWidth, lineCap: .round))
+                    Brackets(inset: Self.haloStrokeWidth / 2)
+                        .stroke(color, style: StrokeStyle(lineWidth: Self.strokeWidth, lineCap: .round))
                 }
                 .animation(reduceMotion ? nil : .fastOutSlowIn(brass), value: stage)
                 // The phases stay fixed while the gate is open, so the cycle never has to restart;
@@ -98,7 +101,7 @@ struct Viewfinder: View {
 /// preview, half the stroke where there is none): each an arc with a straight run along both edges,
 /// sized from the shorter side so a tall frame keeps square corners.
 struct Brackets: Shape {
-    var inset: CGFloat = 4
+    let inset: CGFloat
 
     func path(in rect: CGRect) -> Path {
         let box = rect.insetBy(dx: inset, dy: inset)
