@@ -56,7 +56,7 @@ data class SyncProblem(
          * The refusal a `4xx` reply carries. A body that is no problem document still yields a code:
          * a 429 reads as `rate_limited` (api.md §3), and anything else as [Code.UNKNOWN].
          */
-        fun of(status: Int, body: String?, retryAfterSeconds: Long?, contentLanguage: String? = null): SyncProblem {
+        fun of(status: Int, body: String?, retryAfterSeconds: Long?, contentLanguage: String?): SyncProblem {
             val obj = body?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
             val key = (obj?.get("code") as? JsonPrimitive)?.contentOrNull
                 ?: (obj?.get("type") as? JsonPrimitive)?.contentOrNull?.removePrefix(SyncRelations.PROBLEM_BASE)

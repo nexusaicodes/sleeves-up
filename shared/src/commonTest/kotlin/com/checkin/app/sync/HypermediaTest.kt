@@ -113,13 +113,13 @@ class HypermediaTest {
     fun `problems read their code and held lease`() {
         val body = """{"type":"https://nexusai.world/sleeves-up/sync/problems/lease_held","status":409,"code":"lease_held",
             "held":{"session_id":"s1","device_id":"d2","expires_at":"2025-12-21T20:00:00.000Z"}}"""
-        val problem = SyncProblem.of(409, body, null)
+        val problem = SyncProblem.of(409, body, null, null)
         assertEquals(SyncProblem.Code.LEASE_HELD, problem.code)
         assertEquals("d2", problem.held?.deviceId)
-        assertEquals(SyncProblem.Code.RATE_LIMITED, SyncProblem.of(429, "busy", 30).code)
-        assertEquals(SyncProblem.Code.UNKNOWN, SyncProblem.of(400, null, null).code)
+        assertEquals(SyncProblem.Code.RATE_LIMITED, SyncProblem.of(429, "busy", 30, null).code)
+        assertEquals(SyncProblem.Code.UNKNOWN, SyncProblem.of(400, null, null, null).code)
         val typeOnly = """{"type":"https://nexusai.world/sleeves-up/sync/problems/log_trimmed","status":410}"""
-        assertEquals(SyncProblem.Code.LOG_TRIMMED, SyncProblem.of(410, typeOnly, null).code)
+        assertEquals(SyncProblem.Code.LOG_TRIMMED, SyncProblem.of(410, typeOnly, null, null).code)
     }
 
     @Test
