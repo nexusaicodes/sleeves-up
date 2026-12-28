@@ -83,8 +83,8 @@ private struct DownloadPage: View {
                     SyncProblemView(problem: problem, message: model.message, centred: true)
                         .padding(.top, Spacing.xl)
                 }
-                // A failed purchase brings its own Send feedback.
-                if model.downloadFailures >= Self.feedbackAfter, model.problem != .purchaseFailed {
+                // Some problems bring their own Send feedback.
+                if model.downloadFailures >= Self.feedbackAfter, model.problem?.offersFeedback != true {
                     SendFeedbackButton(centred: true)
                         .padding(.top, Spacing.l)
                 }
