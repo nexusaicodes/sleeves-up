@@ -59,7 +59,7 @@ abstract class VerifyLicenseCoverage : VerificationTask() {
 }
 
 /**
- * The same for the iOS app, whose list is `OpenSourceLibrary.all` in Swift. It is matched by module, since
+ * The same for the iOS app, whose list is in LicensesView.swift. It is matched by module, since
  * most of what it ships shares the one group `org.jetbrains.kotlinx`, and a Swift package, which has no
  * Maven coordinate, by its identity in `Package.resolved`: `swift:grdb.swift`.
  */
