@@ -5,7 +5,7 @@
 # build/tests.xcresult, which Xcode opens.
 set -eu
 cd "$(dirname "$0")"
-Config/gradle.sh :shared:iosSimulatorArm64Test --stacktrace
+../scripts/gradle.sh :shared:iosSimulatorArm64Test --stacktrace
 ./generate.sh
 rm -rf build/tests.xcresult
 xcodebuild -project SleevesUp.xcodeproj -scheme SleevesUp \

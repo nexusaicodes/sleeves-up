@@ -6,8 +6,9 @@
 *.xcarchive/
 *.xcresult/
 
-# Gradle, Kotlin and Xcode output (ios/build included)
+# Gradle, Kotlin and Xcode output (ios/build included), and the tools scripts/tools.sh fetches
 .gradle/
+.tools/
 .kotlin/
 build/
 DerivedData/

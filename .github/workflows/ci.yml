@@ -1,6 +1,6 @@
 name: CI
 
-# One job per app, each run only when a change reaches it. docs/build-and-ci.md, CI.
+# One job per app, each run only when a change reaches it, through the Makefile a person uses too. docs/build-and-ci.md, CI.
 on:
   # `main` has no run of its own: the PR into it has checked the same tree.
   push:
@@ -44,16 +44,21 @@ jobs:
       - id: diff
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          both='shared/|scripts/|build-logic/|gradle/|gradlew(\.bat)?$|build\.gradle\.kts$|settings\.gradle\.kts$|gradle\.properties$|\.github/(workflows/ci\.yml$|actions/)'
-          # verifyDocMap reads CLAUDE.md and docs/ against the tree, iOS's Swift included.
-          android="^($both|android/|config/|\.editorconfig$|CLAUDE\.md$|docs/[^/]+\.(md|txt)$|ios/.*\.swift$)"
-          # What ios/project.yml bundles from Android, and what the iOS tests compare with it.
-          ios="^($both|ios/|android/schemas/|android/src/main/res/(raw|font)/|android/src/main/res/values(-ar)?/strings\.xml$|android/.*/NudgeCatalog\.kt$)"
-          reaches() { ! git cat-file -e "$BASE^{commit}" 2>/dev/null || git diff --name-only "$BASE" HEAD | grep -E "$1" > /dev/null; }
-          for app in android ios; do
-            if reaches "${!app}"; then echo "$app=true"; else echo "$app=false"; fi
-          done | tee -a "$GITHUB_OUTPUT"
+        run: scripts/changed-apps.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
+
+  # Quick, and so always run: what the other jobs stand on.
+  scripts:
+    name: Scripts
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Check the scripts, hooks and workflows
+        run: make check-scripts
 
   android:
     name: Android
@@ -74,12 +79,9 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0"
 
       # ktlint, detekt, unit tests, Android lint, the verify* tasks and the release build. --continue
-      # reports every failure rather than the first. The iOS job runs the excluded task, on a Mac.
+      # reports every failure rather than the first.
       - name: Check
-        run: >-
-          ./gradlew check --continue --stacktrace
-          -x :shared:iosSimulatorArm64Test
-          -Dorg.gradle.java.installations.paths="$JAVA_HOME"
+        run: make check-android ARGS="--continue --stacktrace"
 
       - name: Upload the reports on failure
         if: failure()
@@ -113,7 +115,7 @@ jobs:
         run: ios/Config/write-sync-config.sh "$ORG_GRADLE_PROJECT_SYNC_BASE_URL"
 
       - name: Test the shared code and the app
-        run: ios/test.sh
+        run: make check-ios
 
       - name: Upload the test results on failure
         if: failure()
@@ -130,7 +132,7 @@ jobs:
   # fails here.
   passed:
     name: CI passed
-    needs: [ changes, android, ios ]
+    needs: [ changes, scripts, android, ios ]
     if: ${{ always() && needs.changes.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -142,5 +144,7 @@ jobs:
       - name: Every job passed or was not needed
         env:
           CHANGES: ${{ needs.changes.result }}
-          APPS: ${{ needs.android.result }} ${{ needs.ios.result }}
-        run: scripts/ci-passed.sh "$CHANGES" $APPS
+          SCRIPTS: ${{ needs.scripts.result }}
+          ANDROID: ${{ needs.android.result }}
+          IOS: ${{ needs.ios.result }}
+        run: scripts/ci-passed.sh "$CHANGES" "$SCRIPTS" "$ANDROID" "$IOS"

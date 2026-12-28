@@ -1,14 +1,10 @@
 #!/bin/sh
 #
-# Runs ktlint and detekt before a commit lands, so local enforcement matches the CI gate
-# (.github/workflows/ci.yml runs `check`, which includes the same linters).
+# Runs the linters for what is staged before a commit lands, so local enforcement matches CI's, which runs
+# the same scripts (.github/workflows/ci.yml). Enable once per clone with `make setup`.
 #
-# Enable once per clone:
-#     git config core.hooksPath githooks
-#
-# Skips static analysis when no Kotlin is staged, so a docs- or resource-only commit costs nothing;
-# the credential check below runs on every commit.
-# Tests are deliberately not run here — they belong in CI, not in the commit path.
+# A commit that stages no Kotlin, script or workflow costs nothing; the credential check below runs on
+# every commit. Tests are deliberately not run here — they belong in CI, not in the commit path.
 
 set -e
 
@@ -26,26 +22,20 @@ if [ -n "$SECRETS" ]; then
     exit 1
 fi
 
-STAGED_KT=$(printf '%s\n' "$STAGED_ALL" | grep -E '\.kts?$' || true)
-if [ -z "$STAGED_KT" ]; then
-    exit 0
+staged() { printf '%s\n' "$STAGED_ALL" | grep -qE "$1"; }
+
+if staged '\.sh$|^githooks/|^\.github/.*\.yml$'; then
+    echo "pre-commit: linting scripts and workflows..."
+    scripts/lint.sh
 fi
 
-# The Gradle daemon is pinned to a JetBrains-vendor JDK 21 (gradle/gradle-daemon-jvm.properties).
-# Point toolchain detection at the JBR bundled with Android Studio when it is present; otherwise
-# fall back to JAVA_HOME and let Gradle report a missing toolchain itself.
-JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-if [ -d "$JBR" ]; then
-    INSTALLATIONS="$JBR"
-else
-    INSTALLATIONS="$JAVA_HOME"
-fi
-
-echo "pre-commit: running ktlint + detekt..."
-if ! ./gradlew --quiet -Dorg.gradle.java.installations.paths="$INSTALLATIONS" staticAnalysis; then
-    echo >&2
-    echo "pre-commit: static analysis failed." >&2
-    echo "  Most formatting issues fix themselves:  ./gradlew ktlintFormat" >&2
-    echo "  Detekt findings need a real change or a justified @Suppress." >&2
-    exit 1
+if staged '\.kts?$'; then
+    echo "pre-commit: running ktlint + detekt..."
+    if ! scripts/gradle.sh --quiet staticAnalysis; then
+        echo >&2
+        echo "pre-commit: static analysis failed." >&2
+        echo "  Most formatting issues fix themselves:  make format" >&2
+        echo "  Detekt findings need a real change or a justified @Suppress." >&2
+        exit 1
+    fi
 fi
