@@ -66,7 +66,7 @@ final class HabitReminders {
         let isAnswered = { (ring: ReminderPlan.Ring) in
             ring.habitId == habitId && ring.day == ringDay && ring.step == step
         }
-        try settle(where: { $0.fireAt <= nowMs || isAnswered($0) }) { db, changes in
+        try settle(where: { $0.fireAt <= nowMs || isAnswered($0) }, then: { db, changes in
             // ISO dates order as strings.
             guard ringDay >= today, let habit = try Habits.byId(db, habitId), !habit.archived else { return }
             let rung = try Nudges.of(db, habitId: habitId, day: today)
@@ -79,7 +79,7 @@ final class HabitReminders {
             )
             try Nudges.insert(db, event)
             changes.add(.of(nudges: [], events: [event]))
-        }
+        })
         return try replan()
     }
 
@@ -163,7 +163,8 @@ final class HabitReminders {
                 )
                 let event = NudgeEventRow(
                     id: self.writer.newId(), habitId: ring.habitId, day: ring.day, step: Int32(ring.step), kind: .shown,
-                    deviceId: self.writer.deviceId, titleKey: ring.titleKey, bodyKey: ring.bodyKey, occurredAt: ring.fireAt
+                    deviceId: self.writer.deviceId, titleKey: ring.titleKey, bodyKey: ring.bodyKey,
+                    occurredAt: ring.fireAt
                 )
                 let isNew = try Nudges.insert(db, nudge)
                 try Nudges.insert(db, event)

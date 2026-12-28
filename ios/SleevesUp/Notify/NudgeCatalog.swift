@@ -21,14 +21,26 @@ enum NudgeCatalog {
     static let titles: [String: [Title]] = [
         "not_started": [
             Title(key: "not_started.t1", named: "%1$s: ready when you are", unnamed: "Ready when you are"),
-            Title(key: "not_started.t2", named: "%1$s: time to begin this journey", unnamed: "Time to begin this journey"),
-            Title(key: "not_started.t3", named: "%1$s: let's start, nobody's judging", unnamed: "Let's start, nobody's judging"),
-            Title(key: "not_started.t4", named: "%1$s: today could still be yours", unnamed: "Today could still be yours"),
+            Title(
+                key: "not_started.t2", named: "%1$s: time to begin this journey",
+                unnamed: "Time to begin this journey"
+            ),
+            Title(
+                key: "not_started.t3", named: "%1$s: let's start, nobody's judging",
+                unnamed: "Let's start, nobody's judging"
+            ),
+            Title(
+                key: "not_started.t4", named: "%1$s: today could still be yours",
+                unnamed: "Today could still be yours"
+            ),
         ],
         "steady": [
             Title(key: "steady.t1", named: "%1$s: make a dent today", unnamed: "Make a dent today"),
             Title(key: "steady.t2", named: "%1$s: keep showing up", unnamed: "Keep showing up"),
-            Title(key: "steady.t3", named: "%1$s: time to roll your sleeves up", unnamed: "Time to roll your sleeves up"),
+            Title(
+                key: "steady.t3", named: "%1$s: time to roll your sleeves up",
+                unnamed: "Time to roll your sleeves up"
+            ),
             Title(key: "steady.t4", named: "%1$s: it's a good moment to start", unnamed: "It's a good moment to start"),
         ],
         "returning": [
@@ -43,8 +55,14 @@ enum NudgeCatalog {
         "not_started": [
             Body(key: "not_started.b1", text: "Check in now, even for a few minutes. It counts."),
             Body(key: "not_started.b2", text: "You're all set up. Check in to begin."),
-            Body(key: "not_started.b3", text: "A short session counts exactly as much as a long one. Showing up is what matters."),
-            Body(key: "not_started.b4", text: "The hardest session is the first. Show up however you can, it'll count."),
+            Body(
+                key: "not_started.b3",
+                text: "A short session counts exactly as much as a long one. Showing up is what matters."
+            ),
+            Body(
+                key: "not_started.b4",
+                text: "The hardest session is the first. Show up however you can, it'll count."
+            ),
             Body(key: "not_started.b5", text: "Nothing to prepare. Check in, and you've begun."),
             Body(key: "not_started.b6", text: "Ten minutes is a real start."),
             Body(key: "not_started.b7", text: "You don't need a plan for today, just a start."),
@@ -79,7 +97,10 @@ enum NudgeCatalog {
             Body(key: "returning.b8", text: "Make it as small as you like. Showing up is what counts."),
             Body(key: "returning.b9", text: "Today can count, whatever shape it takes."),
             Body(key: "returning.b10", text: "Easy does it. One short and sincere session is enough."),
-            Body(key: "returning.b11", text: "There's no perfect moment. Now works, so does any time today. It'll count."),
+            Body(
+                key: "returning.b11",
+                text: "There's no perfect moment. Now works, so does any time today. It'll count."
+            ),
             Body(key: "returning.b12", text: "A short check-in today is a full day in the record."),
         ],
     ]

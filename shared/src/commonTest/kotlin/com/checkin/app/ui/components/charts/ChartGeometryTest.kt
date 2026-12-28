@@ -53,7 +53,7 @@ class ChartGeometryTest {
     fun `segments are contiguous and close the circle exactly`() {
         val segments = ChartGeometry.donutSegments(listOf(1f, 1f, 1f))
 
-        segments.zipWithNext { a, b ->
+        segments.zipWithNext().forEach { (a, b) ->
             assertEquals(a.startAngle + a.sweepAngle, b.startAngle, tolerance)
         }
         val last = segments.last()

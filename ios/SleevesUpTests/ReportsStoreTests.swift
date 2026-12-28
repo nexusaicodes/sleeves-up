@@ -173,6 +173,8 @@ final class ReportsStoreTests: XCTestCase {
         nowMs += hour
         try sessions.checkOut()
         try reports.previousMonth()
-        XCTAssertEqual(try reports.export(habitName: "Gym", into: exportFolder()), .nothing, "a month before the record")
+        XCTAssertEqual(
+            try reports.export(habitName: "Gym", into: exportFolder()), .nothing, "a month before the record"
+        )
     }
 }

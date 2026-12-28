@@ -28,15 +28,15 @@ abstract class VerifySyncBaseUrl : DefaultTask() {
     fun verify() = checkSyncBaseUrl(url.get())
 }
 
-/** The message leaves the value out: CI holds it as a secret. */
+/** The message leaves the value out, which a public CI log would otherwise show. */
 internal fun checkSyncBaseUrl(url: String) = require(url.startsWith("https://")) {
     "SYNC_BASE_URL must name the sync server over https (-PSYNC_BASE_URL=https://…); see docs/build-and-ci.md"
 }
 
 /**
  * The release bundle waits on this: a bundle is only ever built to upload, and Play refuses one signed
- * with the debug key. The release APK does not wait, since `check` builds one on machines that hold no
- * key, where it falls back to the debug key.
+ * with the debug key. The release APK does not wait, since `make build-android-release` builds one on
+ * machines that hold no key, where it falls back to the debug key.
  */
 @DisableCachingByDefault(because = "Reads one small file")
 abstract class VerifyReleaseSigning : DefaultTask() {

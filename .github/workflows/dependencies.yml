@@ -22,13 +22,15 @@ jobs:
       # Required by the Dependency Submission API.
       contents: write
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-build
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
 
-      - name: Install the compileSdk platform
+      - name: Select Android SDK 37
         run: >-
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0"
 
@@ -37,4 +39,3 @@ jobs:
         uses: gradle/actions/dependency-submission@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           dependency-graph-include-configurations: '^releaseRuntimeClasspath$'
-          additional-arguments: -Dorg.gradle.java.installations.paths=${{ env.JAVA_HOME }}

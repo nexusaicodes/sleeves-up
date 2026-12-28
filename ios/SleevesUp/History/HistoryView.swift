@@ -10,8 +10,8 @@ struct HistoryView: View {
     let habits: HabitStore
 
     @Environment(\.horizontalSizeClass) private var widthClass
-    /// The area between the bars, so the grid is sized to what shows. The scroll view is the stack's root, as on every tab, which is what lets the
-    /// navigation stack inset its content below the bar.
+    /// The area between the bars, so the grid is sized to what shows. The scroll view is the stack's root, as
+    /// on every tab, which is what lets the navigation stack inset its content below the bar.
     @State private var viewport: CGSize = .zero
 
     var body: some View {

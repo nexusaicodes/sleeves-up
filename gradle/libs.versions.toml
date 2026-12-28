@@ -1,46 +1,44 @@
-# Every plugin and library version the Gradle build and build-logic/ use. Two stay outside it: the foojay resolver's in
-# settings.gradle.kts, whose plugins block is read before any catalog, and Gradle's own in
-# gradle/wrapper/. Why a library is declared at all is said beside its use, in the module's build script.
+# Every plugin and library version the Gradle build and build-logic/ use. Only Gradle's own stays outside
+# it, in gradle/wrapper/. Why a library is declared at all is said beside its use, in the module's build script.
 
 [versions]
-agp = "9.4.1"
+agp = "9.5.3"
 # AGP 9 bundles its own Kotlin Gradle plugin; the root script's buildscript classpath raises it to this
 # one, which the Compose and serialization compiler plugins must match.
-kotlin = "2.4.21"
-ksp = "2.3.12"
+kotlin = "2.5.0"
+ksp = "2.3.16"
 detekt = "1.23.8"
-ktlint-plugin = "14.2.0"
+ktlint-plugin = "15.0.1"
 # The engine the ktlint plugin runs.
-ktlint-engine = "1.5.0"
+ktlint-engine = "1.8.0"
 
-activity = "1.13.0"
+activity = "1.13.1"
 app-update = "2.1.0"
 billing = "9.2.1"
-# Still the newest stable. It would pin fragment 1.2.5, which `fragment` below raises.
-biometric = "1.1.0"
-camera = "1.5.0"
+biometric = "1.4.0"
+camera = "1.7.0"
+# Spark's own: it is built against this one, and 2026.12.00 drops methods its slider calls. Moves with Spark.
 compose-bom = "2026.09.00"
-core = "1.19.1"
-core-splashscreen = "1.0.1"
+core = "1.20.0"
+core-splashscreen = "1.2.0"
 coroutines = "1.11.0"
-fragment = "1.8.2"
+fragment = "1.9.2"
 junit = "4.13.2"
-kotlinx-datetime = "0.8.0"
+kotlinx-datetime = "0.9.1"
 kotlinx-serialization = "1.13.0"
-lifecycle = "2.11.0"
+lifecycle = "2.11.1"
 navigation = "2.10.2"
 room = "2.8.5"
 spark = "4.2.1"
-sqlite = "2.6.2"
+sqlite = "2.7.1"
 work = "2.12.0"
 
 # Floors for libraries that arrive only transitively, at the versions Spark resolves them to; the
 # constraints block in android/build.gradle.kts says why.
-floor-annotation-experimental = "1.5.1"
+floor-annotation-experimental = "1.6.0"
 floor-appcompat = "1.8.0"
 floor-exifinterface = "1.4.2"
 floor-profileinstaller = "1.4.1"
-floor-serialization-core = "1.11.0"
 floor-startup = "1.2.0"
 floor-window = "1.5.1"
 
@@ -96,7 +94,6 @@ floor-appcompat-resources = { module = "androidx.appcompat:appcompat-resources",
 floor-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 floor-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "floor-exifinterface" }
 floor-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "floor-profileinstaller" }
-floor-serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "floor-serialization-core" }
 floor-startup-runtime = { module = "androidx.startup:startup-runtime", version.ref = "floor-startup" }
 floor-window = { module = "androidx.window:window", version.ref = "floor-window" }
 

@@ -5,6 +5,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
@@ -28,8 +30,8 @@ class NudgeScheduleTest {
     private val minute = hour * 60
 
     /** A UTC wall time as epoch millis; UTC has no transitions, so this cannot disagree with `java.time`. */
-    private fun at(date: LocalDate, hour: Int, minute: Int = 0): Long =
-        LocalDateTime(date, LocalTime(hour, minute)).toInstant(utc).toEpochMilliseconds()
+    private fun at(date: LocalDate, hour: Int, minute: Int = 0): Long = LocalDateTime(date, LocalTime(hour, minute))
+        .toInstant(utc, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
     // Instants in zones with an offset or a transition, computed with `java.time` so the schedule is
     // checked against an independent reading of the zone rules rather than against itself.
@@ -119,7 +121,7 @@ class NudgeScheduleTest {
     /** The alarm is armed in local wall time, so the zone has to reach the calculation. */
     @Test
     fun `the zone decides which instant the band opens at`() {
-        val kolkata = TimeZone.of("Asia/Kolkata")
+        val kolkata = TimeZoneContext.System.get("Asia/Kolkata")
         assertEquals(kolkataJun15At0800, NudgeSchedule.nextBandAfter(kolkataJun15At0700, kolkata, minute))
     }
 
@@ -129,7 +131,7 @@ class NudgeScheduleTest {
      */
     @Test
     fun `a DST day still opens the band at its stated local hour`() {
-        val newYork = TimeZone.of("America/New_York")
+        val newYork = TimeZoneContext.System.get("America/New_York")
         val springForward = LocalDate(2026, 3, 8)
 
         assertEquals(newYorkMar8At0800, NudgeSchedule.nextBandAfter(newYorkMar8At0100, newYork, minute))
@@ -138,7 +140,7 @@ class NudgeScheduleTest {
 
     @Test
     fun `a minute a spring-forward skips opens the band a gap later`() {
-        val newYork = TimeZone.of("America/New_York")
+        val newYork = TimeZoneContext.System.get("America/New_York")
         assertEquals(
             newYorkMar8At0330 until newYorkMar9Midnight,
             NudgeSchedule.bandOn(LocalDate(2026, 3, 8), newYork, 2 * 60 + 30),
@@ -147,7 +149,7 @@ class NudgeScheduleTest {
 
     @Test
     fun `a minute a fall-back repeats opens at its first occurrence`() {
-        val london = TimeZone.of("Europe/London")
+        val london = TimeZoneContext.System.get("Europe/London")
         assertEquals(londonOct25At0130FirstBst, NudgeSchedule.bandOn(LocalDate(2026, 10, 25), london, 90).first)
     }
 

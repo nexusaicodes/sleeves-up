@@ -5,6 +5,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
@@ -26,7 +28,8 @@ class NudgeEligibilityTest {
 
     /** A UTC wall time as epoch millis; UTC has no transitions, so this cannot disagree with `java.time`. */
     private fun at(hour: Int, minute: Int = 0, date: LocalDate = day): Long =
-        LocalDateTime(date, LocalTime(hour, minute)).toInstant(utc).toEpochMilliseconds()
+        LocalDateTime(date, LocalTime(hour, minute))
+            .toInstant(utc, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
     // --- the ladder rules: ringNow, nextRingAt, nextRingAcross ---
 
@@ -225,10 +228,10 @@ class NudgeEligibilityTest {
     /** Santiago moves its clocks at midnight, so the day's end is the instant in question; London inside the night. */
     private val changeDays = listOf(
         TimeZone.UTC to LocalDate(2026, 6, 15),
-        TimeZone.of("America/Santiago") to LocalDate(2026, 9, 5),
-        TimeZone.of("America/Santiago") to LocalDate(2026, 4, 4),
-        TimeZone.of("Europe/London") to LocalDate(2026, 3, 29),
-        TimeZone.of("Europe/London") to LocalDate(2026, 10, 25),
+        TimeZoneContext.System.get("America/Santiago") to LocalDate(2026, 9, 5),
+        TimeZoneContext.System.get("America/Santiago") to LocalDate(2026, 4, 4),
+        TimeZoneContext.System.get("Europe/London") to LocalDate(2026, 3, 29),
+        TimeZoneContext.System.get("Europe/London") to LocalDate(2026, 10, 25),
     )
 
     /** The day's first and last minute, the chosen hour, and a time off it (reminders are chosen to the minute). */

@@ -21,6 +21,10 @@ ij_kotlin_allow_trailing_comma_on_call_site = true
 # has no built-in exemption for them, so it is named here explicitly.
 ktlint_function_naming_ignore_when_annotated_with = Composable
 
+# Blank lines between `when` branches only when one of them is long: off, since the branches of one choice
+# read best together, and it would add hundreds of lines.
+ktlint_standard_blank-line-between-when-conditions = disabled
+
 [*.{yml,yaml,json}]
 indent_size = 2
 

@@ -94,11 +94,11 @@ class OpenSourceLibrariesTest {
         assertEquals(setOf(LibraryLicense.APACHE_2_0, LibraryLicense.OFL_1_1, LibraryLicense.MIT), bundled)
     }
 
-    /** res/raw/mit.txt holds exactly these two projects' notices, so a third MIT entry needs its own. */
+    /** res/raw/mit.txt holds exactly these three projects' notices, so a fourth MIT entry needs its own. */
     @Test
-    fun `mit covers spark and filekit and nothing else`() {
+    fun `mit covers spark, filekit and the checker framework and nothing else`() {
         val underMit = OPEN_SOURCE_LIBRARIES.filter { LibraryLicense.MIT in it.licenses }
-        assertEquals(listOf("Spark", "FileKit"), underMit.map { it.name })
+        assertEquals(listOf("Checker Framework Qualifiers", "Spark", "FileKit"), underMit.map { it.name })
     }
 
     @Test

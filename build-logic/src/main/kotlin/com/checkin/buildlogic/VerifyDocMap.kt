@@ -35,7 +35,7 @@ abstract class VerifyDocMap : VerificationTask() {
 
     /**
      * Source roots, each required to hold Kotlin. The app's main sources and
-     * `:shared`'s common ones are one map: a type moved into `:shared` is still the app's code, so its
+     * `:shared`'s common and iOS ones are one map: a type moved into `:shared` is still the app's code, so its
      * package is documented and its comments checked like any other.
      */
     @get:InputFiles
@@ -215,7 +215,8 @@ private fun wordsIn(text: String): Set<String> =
 
 /**
  * Comments naming a member that has been renamed or deleted off a project type. Both halves are
- * deliberately narrow, because a noisy gate here is worse than none.
+ * deliberately narrow, because a noisy gate here is worse than none. A member counts as there when the
+ * file declaring its owner holds the word, or when code reaches it through the owner.
  *
  * Only *top-level* project types count as owners. That excludes platform names the prose
  * legitimately discusses without calling (Intent.ACTION_SEND, Face.getScore), and it excludes
@@ -228,15 +229,31 @@ private fun wordsIn(text: String): Set<String> =
  * uncaught on purpose rather than gated dishonestly.
  */
 private fun staleMembersIn(sources: List<SourceFile>): Set<String> {
-    val text = sources.joinToString("\n") { it.text }
-    val code = comments.replace(text, " ")
-    val codeWords = wordsIn(code)
-    val owners = Regex(
-        """(?m)^(?:internal |private |public |abstract |sealed |data |open )*(?:class|object|interface)\s+([A-Z][A-Za-z0-9_]*)""",
-    ).findAll(code).map { it.groupValues[1] }.toSet()
-    return comments.findAll(text)
-        .flatMap { Regex("""\b([A-Z][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)\b""").findAll(it.value) }
-        .filter { it.groupValues[1] in owners && it.groupValues[2] !in codeWords }
+    val code = sources.map { maskKotlin(it.text) }
+    // By owner: every word of the files declaring it, and every member some code reaches through it, which
+    // is how an extension declared elsewhere counts.
+    val members = mutableMapOf<String, MutableSet<String>>()
+    code.forEach { file ->
+        val words by lazy { wordsIn(file) }
+        topLevelTypes.findAll(file).forEach { members.getOrPut(it.groupValues[1], ::mutableSetOf) += words }
+    }
+    code.forEach { file ->
+        memberReferences.findAll(file).forEach { (_, owner, member) -> members[owner]?.add(member) }
+    }
+    return sources.asSequence()
+        .flatMap { comments.findAll(it.text) }
+        .flatMap { memberReferences.findAll(it.value) }
+        .filter { (_, owner, member) -> members[owner]?.contains(member) == false }
         .map { it.value }
         .toSortedSet()
 }
+
+private operator fun MatchResult.component1() = value
+private operator fun MatchResult.component2() = groupValues[1]
+private operator fun MatchResult.component3() = groupValues[2]
+
+private val topLevelTypes = Regex(
+    """(?m)^(?:internal |private |public |abstract |sealed |data |open )*(?:class|object|interface)\s+([A-Z][A-Za-z0-9_]*)""",
+)
+
+private val memberReferences = Regex("""\b([A-Z][A-Za-z0-9_]*)\.([A-Za-z_][A-Za-z0-9_]*)\b""")

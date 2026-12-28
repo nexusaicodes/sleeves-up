@@ -34,29 +34,19 @@ android {
         // Android 12. docs/build-and-ci.md (SDK levels) has what breaks below it and what branches above it.
         minSdk = 31
         targetSdk = 36
-        // Sourced from gradle.properties (VERSION_CODE / VERSION_NAME) — the single source of
-        // truth. Override per-build with -PVERSION_CODE / -PVERSION_NAME. Fallbacks keep a fresh
-        // checkout building if the properties are ever absent.
-        versionCode = (project.findProperty("VERSION_CODE") as String? ?: "1").toInt()
-        versionName = project.findProperty("VERSION_NAME") as String? ?: "1.0"
+        // gradle.properties holds both and says how each is written; -P overrides one for one build.
+        versionCode = providers.gradleProperty("VERSION_CODE").get().toInt()
+        versionName = providers.gradleProperty("VERSION_NAME").get()
 
         // The sync server; `verifySyncBaseUrl` refuses to package an app without it.
         buildConfigField("String", "SYNC_BASE_URL", "\"${syncBaseUrl.get()}\"")
-
-        // AGP template residue: there is no androidTest source set, so nothing runs this. Kept
-        // as the declaration a future instrumentation set would need, and harmless until then —
-        // adding one also means adding the androidx.test dependency that puts this class on a
-        // classpath. See the test-source note further down this file.
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        vectorDrawables {
-            useSupportLibrary = true
-        }
     }
 
     signingConfigs {
         create("release") {
             if (keystorePropertiesFile.exists()) {
-                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                // A key the file leaves out stays null here, for `verifyReleaseSigning` to name.
+                storeFile = keystoreProperties.getProperty("storeFile")?.let(rootProject::file)
                 storePassword = keystoreProperties.getProperty("storePassword")
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
@@ -133,11 +123,26 @@ android {
         // catches it — verifyLicenseCoverage guards res/font against the classpath, ktlint and detekt
         // never see resources at all, and lint is the only gate that reads them.
         //
-        // An error rather than the default warning, for the same reason detekt runs at maxIssues = 0:
+        // An error rather than the default warning, for the same reason a detekt finding is one:
         // a warning nobody has to clear is a finding that accumulates. Anything genuinely referenced
         // only indirectly — from the manifest, a theme, or the icon generator — takes a scoped
         // tools:ignore carrying the reason, never a blanket disable here.
         error += "UnusedResources"
+
+        // Any other warning fails too, for the reason a Kotlin one does. These turn on what others have
+        // released or on the date, not on what a change did, so they inform: `make outdated` prints the
+        // libraries' and plugins' news, and a targetSdk bump is behaviour work of its own
+        // (docs/build-and-ci.md, SDK levels).
+        warningsAsErrors = true
+        informational += listOf(
+            "GradleDependency",
+            "NewerVersionAvailable",
+            "AndroidGradlePluginVersion",
+            "OutdatedLibrary",
+            "RiskyLibrary",
+            "OldTargetApi",
+            "ExpiringTargetSdkVersion",
+        )
     }
 }
 
@@ -197,15 +202,9 @@ dependencies {
     // finding anyone for DeviceUnlock.DEVICE_UNLOCK_OFFERED_AFTER_MS
     implementation(libs.biometric)
 
-    // Declared only to raise the version biometric 1.1.0 would otherwise pin, and it is load-bearing:
-    // that release depends on fragment 1.2.5, whose FragmentActivity.startActivityForResult still
-    // rejects any request code above 16 bits, while ActivityResultRegistry — which every
-    // rememberLauncherForActivityResult goes through — generates them from 65536 up. MainActivity is
-    // a FragmentActivity (BiometricPrompt requires one), so the pair crashed the app outright at
-    // every runtime permission request: the POST_NOTIFICATIONS ask after the welcome tour, and the
-    // camera request inside PresenceGate. Nothing else in the graph pulls fragment forward, and
-    // biometric 1.1.0 is still the newest stable, so the floor has to be stated here.
-    // A removed dependency can lower a version another relied on, as this one shows: diff
+    // MainActivity is a FragmentActivity, which BiometricPrompt requires. Never below 1.3: an older one
+    // rejects the request codes every permission launcher uses, and the app crashed at each ask.
+    // A removed dependency can lower a version another relied on: diff
     // `:app:dependencies --configuration releaseRuntimeClasspath` after any removal.
     implementation(libs.fragment)
 
@@ -235,12 +234,11 @@ dependencies {
         implementation(libs.floor.startup.runtime)
         implementation(libs.floor.window)
         implementation(libs.floor.coroutines.android)
-        implementation(libs.floor.serialization.core)
     }
 
     // Testing
-    // JUnit plus the coroutines test dispatcher, and nothing else: the suite is pure JVM and mocks
-    // nothing, standing every seam up with a hand-written fake instead (`testing/`).
+    // The suite is pure JVM and mocks nothing, standing every seam up with a hand-written fake instead
+    // (`testing/`), so no mocking library and no Robolectric.
     // There is no androidTest source set, so no instrumentation dependency has anything to run.
     testImplementation(libs.junit)
     // A real SQLite for the record's migration and trigger tests, on the JVM; never packaged.

@@ -13,10 +13,10 @@ settings:
     # The Xcode CI selects, as XCODE_VERSION_ACTUAL spells it; the app's first build phase warns on another.
     CHECKED_XCODE_VERSION: "2630"
     # The app and its extension carry the same version, which an extension needs to install. The
-    # build is the day it was cut, YYYYMMDD (YYYYMMDDNN for a same-day rebuild), strictly increasing
-    # across uploads, as Android's VERSION_CODE; a live release is tagged ios/vX.Y on main (CLAUDE.md).
+    # build is the day it was cut and a counter from 01, YYYYMMDDNN, strictly increasing across
+    # uploads, as Android's VERSION_CODE (gradle.properties says why); a live release is tagged ios/vX.Y on main (CLAUDE.md).
     MARKETING_VERSION: "5.0"
-    CURRENT_PROJECT_VERSION: "20261210"
+    CURRENT_PROJECT_VERSION: "2026122801"
     # Strings are looked up by key (`String(app:)`), and the catalog keeps Android's `%1$s`
     # placeholders, which generated symbols cannot type.
     STRING_CATALOG_GENERATE_SYMBOLS: NO
@@ -27,7 +27,7 @@ packages:
   # SQLite for the record (MIT). Pinned exactly: a release is adopted on purpose, never by resolution.
   GRDB:
     url: https://github.com/groue/GRDB.swift
-    exactVersion: 7.12.0
+    exactVersion: 7.12.1
 targets:
   SleevesUp:
     type: application
@@ -116,7 +116,7 @@ targets:
           esac
       - name: Build the shared Kotlin framework
         basedOnDependencyAnalysis: false
-        script: '"$SRCROOT/Config/gradle.sh" :shared:embedAndSignAppleFrameworkForXcode'
+        script: '"$SRCROOT/../scripts/gradle.sh" :shared:embedAndSignAppleFrameworkForXcode'
   SleevesUpWidgets:
     type: app-extension
     platform: iOS

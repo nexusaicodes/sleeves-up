@@ -9,7 +9,9 @@ import Shared
 enum HabitReminderResponses {
     static func record(_ kind: NudgeEventKind, habitId: String, ringDay: String, step: Int) {
         recorded("HabitReminderResponses.record") {
-            try BackgroundRefresh.refresh(responding: (kind, habitId, ringDay, step))
+            try BackgroundRefresh.refresh(
+                responding: .init(kind: kind, habitId: habitId, ringDay: ringDay, step: step)
+            )
         }
         BackgroundRefresh.schedule()
     }

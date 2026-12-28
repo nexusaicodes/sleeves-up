@@ -15,8 +15,9 @@ import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.withType
 
 /**
- * Registers the Android app's checks and hooks each to `check` or to the packaging it guards. Applied
- * after the Android application plugin. What a check allows is not decided here but in the
+ * Registers the Android app's checks and hooks each to `check` or to the packaging it guards. The one that
+ * reads the release APK is hooked to neither: `check` builds no app, and `make build-android-release` runs
+ * it. Applied after the Android application plugin. What a check allows is not decided here but in the
  * file it compares with, or where android/build.gradle.kts configures the task.
  */
 class VerificationPlugin : Plugin<Project> {
@@ -25,16 +26,26 @@ class VerificationPlugin : Plugin<Project> {
             project.registerLicenseCoverage(),
             project.registerDocMap(),
             project.registerMergedManifest(),
-            project.registerPackagedFonts(),
             project.registerComposableLength(),
+            project.registerVersions(),
         )
-        project.tasks.withType<VerificationTask>().configureEach {
-            stamp.convention(project.layout.buildDirectory.file("reports/verification/$name.txt"))
-        }
-        project.tasks.named("check") { dependsOn(checks) }
+        project.runWithCheck(checks)
+        project.registerPackagedFonts()
         project.registerPackagingGuards()
         project.stripSparkFonts()
     }
+}
+
+/** `:shared`'s own check: what it brings to the iOS app is attributed there. Applied after Kotlin's plugin. */
+class SharedVerificationPlugin : Plugin<Project> {
+    override fun apply(project: Project) = project.runWithCheck(listOf(project.registerIosLicenseCoverage()))
+}
+
+private fun Project.runWithCheck(checks: List<TaskProvider<out Task>>) {
+    tasks.withType<VerificationTask>().configureEach {
+        stamp.convention(layout.buildDirectory.file("reports/verification/$name.txt"))
+    }
+    tasks.named("check") { dependsOn(checks) }
 }
 
 private fun Project.registerLicenseCoverage(): TaskProvider<out Task> =
@@ -44,6 +55,20 @@ private fun Project.registerLicenseCoverage(): TaskProvider<out Task> =
         fonts.set(layout.projectDirectory.dir("src/main/res/font"))
         resolvedModules.set(
             configurations.named("releaseRuntimeClasspath")
+                .flatMap { it.incoming.resolutionResult.rootComponent }
+                .map(::modulesReachableFrom),
+        )
+    }
+
+private fun Project.registerIosLicenseCoverage(): TaskProvider<out Task> =
+    tasks.register<VerifyIosLicenseCoverage>("verifyIosLicenseCoverage") {
+        description = "Fails if the iOS app's licence list and what it ships (Kotlin, Swift packages, fonts) disagree."
+        val root = isolated.rootProject.projectDirectory
+        licenseList.set(root.file("ios/SleevesUp/Settings/LicensesView.swift"))
+        swiftPackages.set(root.file("ios/Package.resolved"))
+        fonts.set(root.dir("android/src/main/res/font"))
+        resolvedModules.set(
+            configurations.named("iosArm64CompileKlibraries")
                 .flatMap { it.incoming.resolutionResult.rootComponent }
                 .map(::modulesReachableFrom),
         )
@@ -69,7 +94,11 @@ private fun Project.registerDocMap(): TaskProvider<out Task> = tasks.register<Ve
     map.set(root.file("CLAUDE.md"))
     pages.from(fileTree(root.dir("docs")) { include("*.md") })
     externalNames.set(root.file("docs/external-names.txt"))
-    mainSources.from(layout.projectDirectory.dir("src/main/java"), root.dir("shared/src/commonMain/kotlin"))
+    mainSources.from(
+        layout.projectDirectory.dir("src/main/java"),
+        root.dir("shared/src/commonMain/kotlin"),
+        root.dir("shared/src/iosMain/kotlin"),
+    )
     buildSources.from(layout.projectDirectory.file("build.gradle.kts"), root.dir("build-logic/src"))
     otherSources.from(
         layout.projectDirectory.dir("src/test/java"),
@@ -94,7 +123,7 @@ private fun Project.registerMergedManifest(): TaskProvider<out Task> {
     return task
 }
 
-private fun Project.registerPackagedFonts(): TaskProvider<out Task> {
+private fun Project.registerPackagedFonts() {
     val task = tasks.register<VerifyPackagedFonts>("verifyPackagedFonts") {
         description = "Fails unless the release APK's typefaces are exactly the app's own res/font files."
         ownFonts.set(layout.projectDirectory.dir("src/main/res/font"))
@@ -107,7 +136,6 @@ private fun Project.registerPackagedFonts(): TaskProvider<out Task> {
             }
         }
     }
-    return task
 }
 
 private fun Project.registerComposableLength(): TaskProvider<out Task> =
@@ -115,6 +143,13 @@ private fun Project.registerComposableLength(): TaskProvider<out Task> =
         description = "Fails if a top-level @Composable function runs past the limit, or an exception covers none."
         sources.set(layout.projectDirectory.dir("src/main/java"))
     }
+
+private fun Project.registerVersions(): TaskProvider<out Task> = tasks.register<VerifyVersions>("verifyVersions") {
+    description = "Fails unless both apps' build numbers are YYYYMMDDNN and their labels X.Y or X.Y.Z."
+    val root = isolated.rootProject.projectDirectory
+    android.set(root.file("gradle.properties"))
+    ios.set(root.file("ios/project.yml"))
+}
 
 /** An app needs the sync server's URL to be packaged, and a release bundle the upload key as well. */
 private fun Project.registerPackagingGuards() {

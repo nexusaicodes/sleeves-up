@@ -1,3 +1,5 @@
+// swiftlint:disable force_cast force_try - a malformed request is a defect in the client, and stops the test here.
+
 import Foundation
 import Shared
 @testable import SleevesUp
@@ -10,7 +12,9 @@ import Shared
 final class FakeSyncServer {
 
     struct Entry { let seq: Int64, id: String, deviceId: String, schema: Int, changeSet: String }
-    struct Snapshot { let id: String, throughSeq: Int64, schema: Int, size: Int64, deviceId: String, parts: [Int: Data] }
+    struct Snapshot {
+        let id: String, throughSeq: Int64, schema: Int, size: Int64, deviceId: String, parts: [Int: Data]
+    }
     struct Lease { let sessionId: String, deviceId: String, expiresAt: String }
 
     static let root = "https://sync.test/"
@@ -65,11 +69,13 @@ final class FakeSyncServer {
     }
 
     /// The server's own answer; an `intercept` calls it to have a request land and its reply lost.
-    func answer(_ request: SyncRequest) -> SyncReply {
+    /// One flat table of the platform's routes, so its length is theirs.
+    func answer(_ request: SyncRequest) -> SyncReply { // swiftlint:disable:this cyclomatic_complexity
         let url = URLComponents(string: request.url)!
         let query = Dictionary(uniqueKeysWithValues: (url.queryItems ?? []).map { ($0.name, $0.value ?? "") })
         let path = url.path.split(separator: "/").map(String.init)
-        let body = request.body.flatMap { try? JSONSerialization.jsonObject(with: $0.toNSData()) } as? [String: Any] ?? [:]
+        let body = request.body.flatMap { try? JSONSerialization.jsonObject(with: $0.toNSData()) }
+            as? [String: Any] ?? [:]
         let device = request.token.flatMap { tokens[$0] }
         let method = request.method
         switch path.first {
@@ -175,14 +181,15 @@ final class FakeSyncServer {
     }
 
     private func devicesDoc(me: String) -> [String: Any] {
-        ["_embedded": [rel("devices"): devices.map { device -> [String: Any] in
+        let docs = devices.map { device -> [String: Any] in
             var doc: [String: Any] = [
                 "id": device.id, "platform": device.platform, "model": device.model, "current": device.id == me,
                 "last_active_at": SyncInstants.shared.format(ms: nowMs),
             ]
             if device.id != me { doc["_links"] = [rel("remove"): ["href": "/devices/\(device.id)"]] }
             return doc
-        }]]
+        }
+        return ["_embedded": [rel("devices"): docs]]
     }
 
     private func snapshotDoc(_ held: Snapshot) -> [String: Any] {
@@ -239,15 +246,13 @@ final class FakeSyncServer {
         let after = query["after"].flatMap(Int64.init) ?? 0
         if after < trimmedThrough { return Self.problem(410, "log_trimmed") }
         let page = log.filter { $0.seq > after }.prefix(pageSize)
-        var doc: [String: Any] = [
-            "latest_seq": latestSeq,
-            "_embedded": [rel("entries"): page.map {
-                [
-                    "seq": $0.seq, "entry_id": $0.id, "device_id": $0.deviceId, "record_schema_version": $0.schema,
-                    "change_set": $0.changeSet,
-                ] as [String: Any]
-            }],
-        ]
+        let entries = page.map {
+            [
+                "seq": $0.seq, "entry_id": $0.id, "device_id": $0.deviceId, "record_schema_version": $0.schema,
+                "change_set": $0.changeSet,
+            ] as [String: Any]
+        }
+        var doc: [String: Any] = ["latest_seq": latestSeq, "_embedded": [rel("entries"): entries]]
         if let last = page.last, last.seq < latestSeq {
             doc["_links"] = ["next": ["href": "/log?after=\(last.seq){&anchor_seq,anchor_id}", "templated": true]]
         }
@@ -299,7 +304,9 @@ final class FakeSyncServer {
     private func ok(_ doc: [String: Any]) -> SyncReply { reply(200, doc) }
 
     private func reply(_ status: Int, _ doc: [String: Any]? = nil, headers: [String: String] = [:]) -> SyncReply {
-        SyncReply.Answered(status: Int32(status), headers: headers, body: BytesKt.bytesOf(data: doc.map(Self.data) ?? Data()))
+        SyncReply.Answered(
+            status: Int32(status), headers: headers, body: BytesKt.bytesOf(data: doc.map(Self.data) ?? Data())
+        )
     }
 
     private static func data(_ doc: [String: Any]) -> Data { try! JSONSerialization.data(withJSONObject: doc) }
@@ -308,3 +315,5 @@ final class FakeSyncServer {
         SyncReply.Answered(status: Int32(status), headers: [:], body: BytesKt.bytesOf(data: data(["code": code])))
     }
 }
+
+// swiftlint:enable force_cast force_try

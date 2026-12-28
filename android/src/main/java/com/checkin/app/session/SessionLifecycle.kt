@@ -254,12 +254,6 @@ class SessionLifecycle(
         Outcome.Closed(closeAt)
     }
 
-    /**
-     * The midnight that ends [session]'s own day.
-     *
-     * A malformed `date_key` falls back to the boundary of the day the session *started* in, so a
-     * corrupt row cannot strand a session open forever: wrong by at most a day beats unbounded.
-     */
     /** The midnight ending [session]'s day, in the zone it was checked in under, which its row records. */
     private fun dayBoundaryFor(session: CheckInSession): Long = RecordDays.midnightOf(session.row.session)
 

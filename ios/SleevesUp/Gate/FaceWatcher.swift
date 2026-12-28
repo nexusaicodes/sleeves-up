@@ -102,7 +102,11 @@ final class FaceWatcher: NSObject, AVCaptureMetadataOutputObjectsDelegate, @unch
 
     /// The shared whole-face rule, asked of a face already in the preview layer's coordinates.
     private static func isWhole(_ face: CGRect, in frame: CGRect) -> Bool {
-        let box = FaceBox(left: Float(face.minX), top: Float(face.minY), right: Float(face.maxX), bottom: Float(face.maxY))
-        return PresenceCheckRules.shared.wholeFaceVisible(face: box, width: Float(frame.width), height: Float(frame.height))
+        let box = FaceBox(
+            left: Float(face.minX), top: Float(face.minY), right: Float(face.maxX), bottom: Float(face.maxY)
+        )
+        return PresenceCheckRules.shared.wholeFaceVisible(
+            face: box, width: Float(frame.width), height: Float(frame.height)
+        )
     }
 }

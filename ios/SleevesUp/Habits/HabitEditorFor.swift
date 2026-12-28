@@ -39,7 +39,9 @@ struct HabitEditorFor: View {
                     settings.setRemindersOn(on, for: created.id)
                     // Shown at once; nothing holds the selection, since the switcher opens on no session.
                     if selectsNew {
-                        if recorded("HabitStore.select", { try habits.select(created.id) }) == nil { notice = HabitText.saveFailed }
+                        if recorded("HabitStore.select", { try habits.select(created.id) }) == nil {
+                            notice = HabitText.saveFailed
+                        }
                     }
                 }
             )

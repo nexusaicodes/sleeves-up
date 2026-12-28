@@ -1,0 +1,34 @@
+# SwiftLint's rules for the iOS app, run by `make lint-swift`, where any finding fails. Swift is held to what
+# Kotlin is (.editorconfig and config/detekt/detekt.yml), so a limit below is detekt's own. There is no
+# baseline: a finding gets a real fix, or a site-level `swiftlint:disable` carrying its reason.
+excluded:
+  - build
+
+disabled_rules:
+  # A type's length is bounded below. A file may hold several small ones, as a Kotlin file may.
+  - file_length
+  # Needs SourceKit, which SwiftLint's Linux build does not have, so a Mac alone would report it.
+  - statement_position
+
+line_length:
+  warning: 120
+  ignores_urls: true
+  # A sentence the user reads is its own key in the string catalog, so it stays in one piece.
+  excluded_lines_patterns:
+    - 'String\(app: ".{60,}"\)'
+# `x`, `id`, `db` and a `UI` namespace say enough where they are used; detekt sets no minimum either.
+identifier_name:
+  min_length: 1
+type_name:
+  min_length: 2
+# As ktlint has it: a line added to a list changes that line alone.
+trailing_comma:
+  mandatory_comma: true
+type_body_length:
+  warning: 600
+function_body_length:
+  warning: 60
+cyclomatic_complexity:
+  warning: 15
+large_tuple:
+  warning: 3

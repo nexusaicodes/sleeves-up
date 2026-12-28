@@ -55,14 +55,22 @@ enum BackgroundRefresh {
         recorded("BackgroundRefresh.schedule") { try BGTaskScheduler.shared.submit(request) }
     }
 
+    /// A reminder's answer, and the ring it is to.
+    struct Answer {
+        let kind: NudgeEventKind
+        let habitId: String
+        let ringDay: String
+        let step: Int
+    }
+
     /// Closes a forgotten session, re-syncs the open session's reminders and Live Activity, records
-    /// `responding` (a reminder's answer and the ring it is to) if given, replans the
+    /// `responding` if given, replans the
     /// habits' reminders and redraws the widget. The one sequence a background refresh and a
     /// reminder's background action both run. Every step runs even when one before it fails, and the
     /// first failure is rethrown, a second recorded. Returns the new plan's cut.
     @MainActor
     @discardableResult
-    static func refresh(responding: (kind: NudgeEventKind, habitId: String, ringDay: String, step: Int)? = nil) throws -> Int64? {
+    static func refresh(responding: Answer? = nil) throws -> Int64? {
         let stores = try RecordStores.sharedOnDisk()
         var firstError: Error?
         do {

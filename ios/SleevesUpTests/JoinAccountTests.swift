@@ -39,7 +39,9 @@ final class JoinAccountTests: XCTestCase {
     }
 
     func testADownloadThatKeepsFailingHoldsTheJoinAndCountsEachTry() async throws {
-        server.intercept = { $0.url.contains("/log") || $0.url.contains("/snapshots") ? SyncReply.Unanswered(why: .offline) : nil }
+        server.intercept = {
+            $0.url.contains("/log") || $0.url.contains("/snapshots") ? SyncReply.Unanswered(why: .offline) : nil
+        }
         await signIn()
         XCTAssertTrue(model.downloading)
         XCTAssertEqual(model.downloadFailures, 1)
@@ -57,11 +59,14 @@ final class JoinAccountTests: XCTestCase {
 
     /// The facts alone say a join is still owed: an app opened again shows it without being told.
     func testAJoinCutShortByARelaunchIsStillOwed() async throws {
-        server.intercept = { $0.url.contains("/log") || $0.url.contains("/snapshots") ? SyncReply.Unanswered(why: .offline) : nil }
+        server.intercept = {
+            $0.url.contains("/log") || $0.url.contains("/snapshots") ? SyncReply.Unanswered(why: .offline) : nil
+        }
         await signIn()
         let relaunched = AppSync(
             transport: FakeSyncServer.Transport(server: server), rootURL: FakeSyncServer.root, stores: fresh.stores,
-            purchases: FakePurchases(), refusals: RefusalNotices(center: FakeNotificationCenter()), deviceModel: "Test iPhone",
+            purchases: FakePurchases(), refusals: RefusalNotices(center: FakeNotificationCenter()),
+            deviceModel: "Test iPhone",
             now: clock.now
         )
         relaunched.onApplied = {}

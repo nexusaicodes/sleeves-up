@@ -36,7 +36,8 @@ extension RecordStores {
         let database = try DatabaseQueue()
         try RecordDatabase.prepare(database, deviceId: device.deviceId, nowMs: 0)
         return RecordStores(
-            device: device, settings: settings, writer: RecordWriter(database: database, deviceId: device.deviceId, now: now)
+            device: device, settings: settings,
+            writer: RecordWriter(database: database, deviceId: device.deviceId, now: now)
         )
     }
 }

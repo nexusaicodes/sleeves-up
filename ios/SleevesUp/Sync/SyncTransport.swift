@@ -29,7 +29,8 @@ final class HTTPSyncTransport: @preconcurrency RequestSender {
     }
 
     private func exchange(_ request: SyncRequest) async -> SyncReply {
-        guard let url = URL(string: request.url), url.scheme == "https" else { return SyncReply.Unanswered(why: .offline) }
+        guard let url = URL(string: request.url), url.scheme == "https"
+        else { return SyncReply.Unanswered(why: .offline) }
         var http = URLRequest(url: url)
         http.httpMethod = request.method
         http.setValue(userAgent, forHTTPHeaderField: "User-Agent")
@@ -50,7 +51,9 @@ final class HTTPSyncTransport: @preconcurrency RequestSender {
             for (name, value) in answer.allHeaderFields {
                 if let name = name as? String, let value = value as? String { headers[name.lowercased()] = value }
             }
-            return SyncReply.Answered(status: Int32(answer.statusCode), headers: headers, body: BytesKt.bytesOf(data: data))
+            return SyncReply.Answered(
+                status: Int32(answer.statusCode), headers: headers, body: BytesKt.bytesOf(data: data)
+            )
         } catch {
             return SyncReply.Unanswered(why: (error as? URLError)?.code == .timedOut ? .timeout : .offline)
         }

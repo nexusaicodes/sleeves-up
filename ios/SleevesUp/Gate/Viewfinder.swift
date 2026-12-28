@@ -7,9 +7,10 @@ import SwiftUI
 /// draws them onto it, following it. Once the pass shows they let go of the face: they turn brass,
 /// then fade as they widen from where it was, the live preview dims towards the night paper, and the
 /// brand mark settles where the idle frame sits, a little above centre. Nothing in the confirmation
-/// is drawn over the face, so a face moving out of frame meanwhile leaves no empty box. A thin night-paper halo under each
-/// stroke keeps the brackets visible over a white wall. Hidden from VoiceOver: the card under it says the same thing in words.
-/// With Reduce Motion, every stage is drawn at rest and moves without animating.
+/// is drawn over the face, so a face moving out of frame meanwhile leaves no empty box. A thin night-paper
+/// halo under each stroke keeps the brackets visible over a white wall. Hidden from VoiceOver: the card under
+/// it says the same thing in words. With Reduce Motion, every stage is drawn at rest and moves without
+/// animating.
 ///
 /// `face` is in the coordinates of the full-screen preview, which this view also fills.
 struct Viewfinder: View {

@@ -8,9 +8,9 @@ import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
 import android.util.Log
 import androidx.annotation.OptIn
-import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.camera2.interop.cameraCharacteristics
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -27,22 +27,19 @@ import com.checkin.app.platform.Diagnostics
 
 private const val TAG = "PresenceHardware"
 
-// Both Camera2 interop helpers are top-level rather than inline in the composable because
-// `@OptIn` does not reach into a lambda or an anonymous object body as far as lint's Java-side
-// marker analysis is concerned — annotated there, `UnsafeOptInUsageError` still fires.
+// The Camera2 interop helper is top-level rather than inline in the composable because `@OptIn` does not
+// reach into a lambda or an anonymous object body as far as lint's Java-side marker analysis is
+// concerned — annotated there, `UnsafeOptInUsageError` still fires.
 
 /**
  * The face-detection mode the front camera advertises, or null when it offers none — which is also
  * the answer when the characteristics cannot be read at all, since the recovery is identical.
  */
-@OptIn(markerClass = [ExperimentalCamera2Interop::class])
 @Suppress("TooGenericExceptionCaught")
 internal fun frontCameraDetectMode(provider: ProcessCameraProvider): Int? = try {
     val info = provider.getCameraInfo(CameraSelector.DEFAULT_FRONT_CAMERA)
     FaceDetectSupport.preferredMode(
-        Camera2CameraInfo.from(info).getCameraCharacteristic(
-            CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES,
-        ),
+        info.cameraCharacteristics.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES),
     )
 } catch (e: Exception) {
     Log.e(TAG, "Could not read face-detect modes", e)
@@ -51,6 +48,9 @@ internal fun frontCameraDetectMode(provider: ProcessCameraProvider): Int? = try 
 }
 
 /** A preview that asks the HAL for [mode] and hands every capture result to [onResult]. */
+// The extender's replacement sets a capture option on a whole session, which the gate would have to bind in
+// place of the preview. That is a change to try on devices, not to make for a deprecation.
+@Suppress("DEPRECATION")
 @OptIn(markerClass = [ExperimentalCamera2Interop::class])
 internal fun faceDetectingPreview(mode: Int, onResult: (TotalCaptureResult) -> Unit): Preview {
     val builder = Preview.Builder()
@@ -72,11 +72,10 @@ internal fun faceDetectingPreview(mode: Int, onResult: (TotalCaptureResult) -> U
  * The front camera's active pixel array, the space its face rectangles are reported in; the crop
  * region when a result carries none. Null when it cannot be read, and faces are then not mapped.
  */
-@OptIn(markerClass = [ExperimentalCamera2Interop::class])
 @Suppress("TooGenericExceptionCaught")
 internal fun frontCameraActiveArray(provider: ProcessCameraProvider): Rect? = try {
-    Camera2CameraInfo.from(provider.getCameraInfo(CameraSelector.DEFAULT_FRONT_CAMERA))
-        .getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
+    provider.getCameraInfo(CameraSelector.DEFAULT_FRONT_CAMERA)
+        .cameraCharacteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
 } catch (e: Exception) {
     Log.e(TAG, "Could not read the active array", e)
     Diagnostics.record("PresenceHardware.activeArray", e)

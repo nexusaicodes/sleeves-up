@@ -2,6 +2,7 @@ package com.checkin.app.platform
 
 import com.checkin.app.data.local.DailyAggregate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -15,7 +16,7 @@ import kotlin.test.assertEquals
 class CsvFormatTest {
 
     private val utc = TimeZone.UTC
-    private val kolkata = TimeZone.of("Asia/Kolkata")
+    private val kolkata = TimeZoneContext.System.get("Asia/Kolkata")
 
     @Test
     fun `the header is the agreed column order`() {

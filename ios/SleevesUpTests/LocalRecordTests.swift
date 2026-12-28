@@ -48,10 +48,11 @@ final class LocalRecordTests: XCTestCase {
 
     /// The phone's whole record as one entry of the log.
     private func phonesRecord(seq: Int64 = 1) async throws -> [IncomingEntry] {
-        [IncomingEntry(
+        let entry = IncomingEntry(
             seq: seq, entryId: entryId(seq), deviceId: phone.stores.device.deviceId,
             changeSet: try await phone.record.snapshot()
-        )]
+        )
+        return [entry]
     }
 
     /// The tablet with the phone's record joined.
@@ -60,7 +61,9 @@ final class LocalRecordTests: XCTestCase {
         let account = Array(LocalRecord.latestHabits(entries).values)
         let matches = AccountJoin.shared.matches(local: try await tablet.record.habitsForJoin(), account: account)
         XCTAssertEqual(matches.isEmpty, !matching)
-        let applied = try await tablet.record.join(downloaded: entries, matches: matches, appliedSeq: 1, anchor: anchor(1))
+        let applied = try await tablet.record.join(
+            downloaded: entries, matches: matches, appliedSeq: 1, anchor: anchor(1)
+        )
         try tablet.habits.reload()
         try tablet.sessions.show(habitId: try XCTUnwrap(tablet.habits.active.first?.id))
         return applied

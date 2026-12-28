@@ -8,7 +8,9 @@ import XCTest
 /// categories those actions come from.
 final class NotificationResponseRouteTests: XCTestCase {
 
-    private func route(_ action: String, day: String? = "2026-06-15", id: String? = "a", step: Int? = 2) -> NotificationResponseRoute? {
+    private func route(
+        _ action: String, day: String? = "2026-06-15", id: String? = "a", step: Int? = 2
+    ) -> NotificationResponseRoute? {
         NotificationResponseRoute.route(
             category: NotificationKinds.habitReminder, action: action, habitId: id, day: day, step: step
         )
@@ -38,7 +40,9 @@ final class NotificationResponseRouteTests: XCTestCase {
     func testTheSessionReminderChecksOut() {
         for action in [UNNotificationDefaultActionIdentifier, NotificationKinds.checkOutAction] {
             XCTAssertEqual(
-                NotificationResponseRoute.route(category: NotificationKinds.sessionReminder, action: action, habitId: nil, day: nil, step: nil),
+                NotificationResponseRoute.route(
+                    category: NotificationKinds.sessionReminder, action: action, habitId: nil, day: nil, step: nil
+                ),
                 .checkOut
             )
         }
@@ -50,8 +54,12 @@ final class NotificationResponseRouteTests: XCTestCase {
     }
 
     func testTheSessionCategoryHasDismissThenCheckOut() throws {
-        let category = try XCTUnwrap(NotificationKinds.categories().first { $0.identifier == NotificationKinds.sessionReminder })
-        XCTAssertEqual(category.actions.map(\.identifier), [NotificationKinds.dismissAction, NotificationKinds.checkOutAction])
+        let category = try XCTUnwrap(
+            NotificationKinds.categories().first { $0.identifier == NotificationKinds.sessionReminder }
+        )
+        XCTAssertEqual(
+            category.actions.map(\.identifier), [NotificationKinds.dismissAction, NotificationKinds.checkOutAction]
+        )
         XCTAssertEqual(category.actions.map(\.title), ["Dismiss", "Check Out"])
         XCTAssertEqual(category.actions[0].options, [], "Dismiss runs in the background, unlocked or not")
         XCTAssertEqual(category.actions[1].options, [.foreground], "Check Out opens the gate")
@@ -63,7 +71,9 @@ final class NotificationResponseRouteTests: XCTestCase {
     }
 
     func testARingThatDoesNotSayWhichItWasAsksForNothing() {
-        for action in [UNNotificationDefaultActionIdentifier, NotificationKinds.snoozeAction, NotificationKinds.skipTodayAction] {
+        for action in [
+            UNNotificationDefaultActionIdentifier, NotificationKinds.snoozeAction, NotificationKinds.skipTodayAction,
+        ] {
             XCTAssertNil(route(action, id: nil))
             XCTAssertNil(route(action, day: nil))
             XCTAssertNil(route(action, step: nil))
@@ -78,7 +88,9 @@ final class NotificationResponseRouteTests: XCTestCase {
     }
 
     func testTheHabitCategoryHasThreeActionsAndNoCustomDismiss() throws {
-        let category = try XCTUnwrap(NotificationKinds.categories().first { $0.identifier == NotificationKinds.habitReminder })
+        let category = try XCTUnwrap(
+            NotificationKinds.categories().first { $0.identifier == NotificationKinds.habitReminder }
+        )
         XCTAssertEqual(
             category.actions.map(\.identifier),
             [NotificationKinds.checkInAction, NotificationKinds.snoozeAction, NotificationKinds.skipTodayAction]
@@ -91,8 +103,11 @@ final class NotificationResponseRouteTests: XCTestCase {
         }
         // The frozen identifiers a delivered ring carries across an update.
         XCTAssertEqual(
-            [NotificationKinds.checkInAction, NotificationKinds.snoozeAction, NotificationKinds.skipTodayAction,
-             NotificationKinds.dateKeyKey, NotificationKinds.habitIdKey, NotificationKinds.stepKey, NotificationKinds.habitReminder],
+            [
+                NotificationKinds.checkInAction, NotificationKinds.snoozeAction, NotificationKinds.skipTodayAction,
+                NotificationKinds.dateKeyKey, NotificationKinds.habitIdKey, NotificationKinds.stepKey,
+                NotificationKinds.habitReminder,
+            ],
             ["CHECK_IN", "SNOOZE", "SKIP_TODAY", "dateKey", "habitUuid", "step", "HABIT_REMINDER"]
         )
     }

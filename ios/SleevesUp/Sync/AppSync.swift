@@ -49,7 +49,8 @@ final class AppSync {
     }
 
     init(
-        transport: RequestSender, rootURL: String, stores: RecordStores, purchases: SyncPurchases, refusals: SyncRefusals,
+        transport: RequestSender, rootURL: String, stores: RecordStores, purchases: SyncPurchases,
+        refusals: SyncRefusals,
         deviceModel: String, now: @escaping () -> Date = Date.init, zone: @escaping () -> TimeZone = { .current },
         serverWaitMs: Int64 = LeasedSessionSync.companion.SERVER_WAIT_MS,
         tick: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(1)) },
@@ -85,8 +86,10 @@ final class AppSync {
             serverWaitMs: serverWaitMs
         ))
         model = SyncModel(
-            account: account, store: stores.device, runner: runner, rounds: rounds, purchases: purchases, settler: settler,
-            isOn: local.isOn, habitOwedName: { try stores.database.read(Habits.active).contains { $0.name == nil } }, tick: tick
+            account: account, store: stores.device, runner: runner, rounds: rounds, purchases: purchases,
+            settler: settler,
+            isOn: local.isOn, habitOwedName: { try stores.database.read(Habits.active).contains { $0.name == nil } },
+            tick: tick
         )
         stores.writer.onQueued = { [weak runner] in runner?.requestRound() }
     }
@@ -96,7 +99,8 @@ final class AppSync {
     /// The process's one sync; nil when the build names no server or the record cannot be opened.
     static func sharedOnDisk() -> AppSync? {
         if let shared { return shared }
-        guard let baseURL, let stores = recorded("AppSync.open", { try RecordStores.sharedOnDisk() }) else { return nil }
+        guard let baseURL, let stores = recorded("AppSync.open", { try RecordStores.sharedOnDisk() })
+        else { return nil }
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
         let sync = AppSync(
             transport: HTTPSyncTransport(build: build, language: { AppLocale.current.identifier(.bcp47) }),
