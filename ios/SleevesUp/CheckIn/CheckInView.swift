@@ -185,7 +185,8 @@ struct CheckInView: View {
                             mark.checkInPart(.mark)
                             readout(markSide: markSide).checkInPart(.readout)
                         } else {
-                            welcome.checkInPart(.welcome)
+                            BrandMark(mode: .settle, color: Palette.ink).checkInPart(.mark)
+                            welcome.checkInPart(.readout)
                         }
                         if !store.todaySessions.isEmpty {
                             pill.checkInPart(.pill)
@@ -210,25 +211,33 @@ struct CheckInView: View {
         .padding(.vertical, Spacing.l)
     }
 
-    /// The first-run empty state, in place of a gauge that would only ever read zero: the mark at the
-    /// hero size and a title, as Android's `EmptyState`, no message, since the action below already
-    /// says what to do.
-    private var welcome: some View { emptyState(title: String(app: "Ready when you are")) }
+    /// The words under the settling mark until a habit's first check-in, where a readout could only be
+    /// zero, Android's `FirstCheckInWelcome`. The message says that any length counts and leaves the action
+    /// to the button. Every new habit shows this, so the words must suit a third habit as well as a first.
+    private var welcome: some View {
+        VStack(spacing: Spacing.xs) {
+            Text(String(app: "Ready when you are"))
+                .font(AppFont.titleLarge)
+                .foregroundStyle(Palette.ink)
+            Text(String(app: "Even a few minutes counts."))
+                .font(AppFont.bodyMedium)
+                .foregroundStyle(Palette.inkMuted)
+        }
+        .multilineTextAlignment(.center)
+    }
 
     /// `EmptyState` under the brand mark in ink rather than a symbol.
-    private func emptyState(title: String, message: String? = nil) -> some View {
+    private func emptyState(title: String, message: String) -> some View {
         VStack(spacing: 0) {
             BrandMark(color: Palette.ink).frame(width: Size.heroIcon, height: Size.heroIcon)
             Text(title)
                 .font(AppFont.titleMedium)
                 .foregroundStyle(Palette.ink)
                 .padding(.top, Spacing.m)
-            if let message {
-                Text(message)
-                    .font(AppFont.bodyMedium)
-                    .foregroundStyle(Palette.inkMuted)
-                    .padding(.top, Spacing.xs)
-            }
+            Text(message)
+                .font(AppFont.bodyMedium)
+                .foregroundStyle(Palette.inkMuted)
+                .padding(.top, Spacing.xs)
         }
         .multilineTextAlignment(.center)
     }

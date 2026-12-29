@@ -223,15 +223,7 @@ private fun Gauge(uiState: CheckInUiState, elapsed: Long, markSize: Dp) {
             markSize = markSize,
         )
 
-        // The first-run empty state, shown instead of a gauge that would only ever read zero.
-        // The brand mark rather than an action icon, and a title with no message: this is the
-        // one moment on the screen that introduces the app instead of asking for something,
-        // and the button below already states the action.
-        else -> EmptyState(
-            icon = painterResource(R.drawable.ic_stat_check_in),
-            title = stringResource(R.string.empty_checkin_title),
-            tint = SparkTheme.colors.main,
-        )
+        else -> FirstCheckInWelcome(markSize = markSize)
     }
 }
 

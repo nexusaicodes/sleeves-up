@@ -154,6 +154,7 @@
 
     <!-- Empty / first-run states -->
     <string name="empty_checkin_title">جاهز متى كنت جاهزًا</string>
+    <string name="empty_checkin_message">حتى بضع دقائق تُحتسب.</string>
     <string name="empty_no_habit_title">لا توجد عادة نشطة</string>
     <string name="empty_no_habit_message">أضف عادة أو استعد عادة مؤرشفة لتسجيل حضورك.</string>
     <string name="empty_no_habit_restore">استعادة عادة</string>

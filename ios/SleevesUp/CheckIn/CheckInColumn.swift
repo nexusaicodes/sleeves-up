@@ -11,12 +11,11 @@ struct CheckInColumn: Layout {
 
     enum Part {
         case date
-        /// The gauge's two parts, the mark sized here and the readout 12 below it.
+        /// The gauge's two parts, the mark sized here and 12 below it the readout, or the welcome's words
+        /// before the habit's first session.
         case mark, readout
-        /// What stands in the gauge's place before the habit's first session.
-        case welcome
         case pill, ledger
-        fileprivate var isGauge: Bool { self == .mark || self == .readout || self == .welcome }
+        fileprivate var isGauge: Bool { self == .mark || self == .readout }
     }
 
     let viewport: CGFloat
@@ -60,7 +59,7 @@ struct CheckInColumn: Layout {
         let others = height(.date) + height(.pill)
         let least = Self.leastAbove + Self.leastBelow
 
-        var heights: [Part: CGFloat] = [.date: height(.date), .pill: height(.pill), .welcome: height(.welcome)]
+        var heights: [Part: CGFloat] = [.date: height(.date), .pill: height(.pill)]
         if subviews.contains(where: { $0[PartKey.self] == .mark }) {
             let readout = height(.readout)
             heights[.readout] = readout

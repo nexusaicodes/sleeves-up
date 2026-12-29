@@ -225,7 +225,9 @@
     <string name="welcome_start">Get started</string>
 
     <!-- Empty / first-run states -->
+    <!-- Check-In until a habit's first session, for every new habit. The message says any length counts. -->
     <string name="empty_checkin_title">Ready when you are</string>
+    <string name="empty_checkin_message">Even a few minutes counts.</string>
     <!-- Check-In while every habit is archived, over Restore habit and New habit (habit_new). -->
     <string name="empty_no_habit_title">No active habit</string>
     <string name="empty_no_habit_message">Add a habit or restore one to check in.</string>

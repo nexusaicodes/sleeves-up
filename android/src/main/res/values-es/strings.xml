@@ -152,6 +152,7 @@
 
     <!-- Empty / first-run states -->
     <string name="empty_checkin_title">Cuando quieras</string>
+    <string name="empty_checkin_message">Hasta unos minutos cuentan.</string>
     <string name="empty_no_habit_title">Ningún hábito activo</string>
     <string name="empty_no_habit_message">Añade un hábito o restaura uno para hacer check-in.</string>
     <string name="empty_no_habit_restore">Restaurar hábito</string>
