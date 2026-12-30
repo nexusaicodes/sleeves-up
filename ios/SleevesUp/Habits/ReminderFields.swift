@@ -78,13 +78,14 @@ struct ReminderTimeButton: View {
                     .foregroundStyle(Palette.vermilion)
                     .multilineTextAlignment(.center)
                     .accessibilityHidden(true)
-            } else if ReminderText.isPast(minute: minute) {
-                Text(ReminderText.startsTomorrow)
+            } else if ReminderText.startsTomorrow(minute: minute) {
+                Text(ReminderText.startsTomorrowText)
                     .font(AppFont.bodySmall)
                     .foregroundStyle(Palette.inkMuted)
                     .multilineTextAlignment(.center)
             }
         }
+        .announcesStartsTomorrow(taken(minute) == nil && ReminderText.startsTomorrow(minute: minute))
         .sheet(isPresented: $picking) {
             ReminderTimeSheet(minute: minute, taken: taken) { minute = $0 }
         }
@@ -145,6 +146,16 @@ private struct ReminderTimeSheet: View {
     }
 }
 
+extension View {
+    /// Has VoiceOver read `ReminderText.startsTomorrowText` as its line appears, which is in answer to a
+    /// choice made elsewhere on the form.
+    func announcesStartsTomorrow(_ shown: Bool) -> some View {
+        onChange(of: shown) { _, shown in
+            if shown { AccessibilityNotification.Announcement(ReminderText.startsTomorrowText).post() }
+        }
+    }
+}
+
 /// How a reminder's time is written and picked, in the app's language with Latin digits.
 enum ReminderText {
 
@@ -170,10 +181,10 @@ enum ReminderText {
     static func summary(minute: Int) -> String { String(app: "Around \(clock(minute))") }
 
     /// Under a time already past today: a habit saved with it now is silent until tomorrow.
-    static var startsTomorrow: String { String(app: "Rings tomorrow onwards") }
+    static var startsTomorrowText: String { String(app: "Rings tomorrow onwards") }
 
-    /// Whether `minute` is past today, so a habit saved now first rings tomorrow.
-    static func isPast(minute: Int) -> Bool {
+    /// Whether a habit saved now with its reminder at `minute` first rings tomorrow, the minute being past.
+    static func startsTomorrow(minute: Int) -> Bool {
         let nowMs = Clock.nowMs(Date())
         return NudgeSchedule.shared.savedAfterOpening(
             savedAtMs: nowMs, nowMs: nowMs, zone: Clock.kotlinZone(.current), reminderMinute: Int32(minute)

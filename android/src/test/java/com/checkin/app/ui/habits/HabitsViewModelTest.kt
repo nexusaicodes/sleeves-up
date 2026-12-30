@@ -28,6 +28,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
+import java.time.ZoneId
 
 /** The habit screens' writes: what each stores, what it reports back, and when it reports it. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -135,6 +136,19 @@ class HabitsViewModelTest {
 
         assertEquals(HabitSaveResult.Saved(gym.id), result)
         assertEquals(0, rearms)
+    }
+
+    /** The clock reads 12:00 where the device is and 08:00 UTC, so a minute read in UTC would pass for ahead. */
+    @Test
+    fun `a minute starts tomorrow once the device's own clock has reached it`() {
+        val day = LocalDate.of(2026, 6, 15)
+        val dubai = ZoneId.of("Asia/Dubai")
+        val noon = day.atTime(12, 0).atZone(dubai).toInstant().toEpochMilli()
+        val viewModel = HabitsViewModel(habits, sessions, FakeTimeSource(noon, day, dubai)) {}
+
+        assertTrue(viewModel.startsTomorrow(10 * 60))
+        assertTrue(viewModel.startsTomorrow(12 * 60))
+        assertFalse(viewModel.startsTomorrow(12 * 60 + 1))
     }
 
     @Test

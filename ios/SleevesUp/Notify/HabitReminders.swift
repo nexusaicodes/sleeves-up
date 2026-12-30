@@ -217,10 +217,7 @@ final class HabitReminders {
                     lastCheckOutTodayMs: lastCheckOut.map { KotlinLong(value: $0) }
                 )
                 let newest = events.max { $0.step < $1.step }
-                let savedLate = NudgeSchedule.shared.savedAfterOpening(
-                    savedAtMs: habit.shared.updatedAt, nowMs: nowMs, zone: Clock.kotlinZone(zone()),
-                    reminderMinute: Int32(habit.reminderMinute)
-                )
+                let day = NudgeDayCompanion.shared.of(facts: facts, zone: Clock.kotlinZone(zone()))
                 let answered = events.contains { $0.step == newest?.step && $0.kind != .shown }
                 return HabitDay(
                     habit: habit,
@@ -235,8 +232,7 @@ final class HabitReminders {
                             db, habitId: habit.id, sinceMs: nowMs - NudgeVoice.shared.HISTORY_MS
                         ))
                     ),
-                    ringing: facts.hasCheckedInToday || facts.skippedToday || savedLate || answered
-                        ? nil : newest?.nudgeKey
+                    ringing: day.clearsReminder || answered ? nil : newest?.nudgeKey
                 )
             }
         }

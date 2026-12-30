@@ -140,13 +140,6 @@ class HabitRepository(
         HabitEdit.Saved(put(edited, changes))
     }
 
-    /** Names [habitId] (first run's naming step); its reminder is left as it is. */
-    suspend fun rename(habitId: String, name: String): HabitEdit = writer.write { changes ->
-        val habit = byId(habitId) ?: return@write HabitEdit.Missing
-        HabitRules.nameProblem(name, activeHabits(), forId = habitId)?.let { return@write HabitEdit.Rejected(it) }
-        HabitEdit.Saved(put(habit.copy(name = HabitRules.normalise(name)), changes))
-    }
-
     /** Archives [habitId] unless it is running; moves a selection it held. */
     suspend fun archive(habitId: String): ArchiveResult = writer.write { changes ->
         HabitWrites.archiveRefusal(habitId, sessionDao.open()?.session?.habitId)?.let { return@write it }

@@ -1,6 +1,7 @@
 package com.checkin.app.data.repository
 
 import com.checkin.app.data.ArchiveResult
+import com.checkin.app.data.HabitDraft
 import com.checkin.app.data.NameProblem
 import com.checkin.app.data.local.ClosedBy
 import com.checkin.app.data.local.Habit
@@ -54,14 +55,14 @@ class HabitRepositoryTest {
         habits.create("Gym")
 
         assertEquals(HabitEdit.Rejected(NameProblem.DUPLICATE), habits.create("gym"))
-        assertEquals(HabitEdit.Rejected(NameProblem.BLANK), habits.rename(SEED_HABIT_ID, "   "))
+        assertEquals(HabitEdit.Rejected(NameProblem.BLANK), habits.edit(SEED_HABIT_ID, HabitDraft("   ", 600)))
         assertEquals(2, habitDao.habits.size)
     }
 
     /** An unknown id is not a name problem: nothing is wrong with the name, there is just no habit. */
     @Test
-    fun `renaming or restoring an unknown habit writes nothing and says so`() = runTest {
-        assertEquals(HabitEdit.Missing, habits.rename("missing", "Gym"))
+    fun `editing or restoring an unknown habit writes nothing and says so`() = runTest {
+        assertEquals(HabitEdit.Missing, habits.edit("missing", HabitDraft("Gym", 600)))
         assertEquals(HabitEdit.Missing, habits.restore("missing"))
         assertEquals(1, habitDao.habits.size)
     }

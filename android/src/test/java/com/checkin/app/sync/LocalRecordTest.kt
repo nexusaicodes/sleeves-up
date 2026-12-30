@@ -138,7 +138,8 @@ class LocalRecordTest {
         val tablet = SyncDevice(server, time, "Gym").apply { join() }
         val restored = phonesRecord()
         time.now += HOUR
-        tablet.habitRepository.rename(phone.seedId, "Guitar")
+        val held = tablet.habitRepository.byId(phone.seedId)!!
+        tablet.habitRepository.edit(held.id, held.draft.copy(name = "Guitar"))
         tablet.local.confirm(tablet.local.outboxEntries().map { it.entryId }, anchor(5))
 
         tablet.local.rejoin(restored, 1, anchor(1))

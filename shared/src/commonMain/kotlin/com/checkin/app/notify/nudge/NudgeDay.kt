@@ -105,6 +105,16 @@ sealed interface NudgeDay {
     /** Rung today; the next ring is due once now reaches [nextAt]. */
     data class Ringing(val nextAt: Long) : NudgeDay
 
+    /**
+     * Whether a reminder of the habit still showing comes down: the user has settled its day, by a
+     * check-in, Skip today or a late save, on this device or another.
+     */
+    val clearsReminder: Boolean
+        get() = when (this) {
+            Done, Skipped, SavedLate -> true
+            Refused, Held, Over, is BeforeBand, FirstDue, is Ringing -> false
+        }
+
     /** Which ring of the day is due. Never persisted: [FIRST] picks the day's wording and [AGAIN] reuses it. */
     enum class Ring { FIRST, AGAIN }
 

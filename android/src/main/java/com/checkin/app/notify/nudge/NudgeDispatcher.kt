@@ -33,7 +33,8 @@ import java.time.format.DateTimeFormatter
  * [runOnce] is the only way a reminder is ever posted — there is no bypass and no forced send, so
  * what a device shows is whatever the rules produce. Each habit's day is a ladder (see [NudgeDay]):
  * a first ring at its minute, then one every snooze length, until a check-in, Skip today, a refused
- * ring or midnight. Every ring of a day carries the first ring's wording and replaces it in place.
+ * ring, a save of the habit past its minute or midnight. Every ring of a day carries the first ring's
+ * wording and replaces it in place.
  *
  * Every read here is a read-only observation of tracking state — this layer never writes to the
  * sessions table, and the decision itself stays in the pure rules. Archived habits are never read:
@@ -279,14 +280,15 @@ class NudgeDispatcher(
     /**
      * Must be called holding [passLock]. Reads afresh, so it sees whatever was just recorded.
      *
-     * Also clears the reminder of every habit checked into today, or saved past its minute today, whose
-     * reminder would otherwise ask on with a Snooze that rings nothing. A check-in retires its habit's
+     * Also clears the reminder of every habit whose day is settled ([NudgeDay.clearsReminder]), which
+     * would otherwise ask on with a Snooze that rings nothing; a Skip today can come from another
+     * device. A check-in retires its habit's
      * reminder outside the lock, so a pass that read the day before the row was written can post that
      * ring after the retire; the writer's re-arm waits for that pass to end and clears it here.
      */
     private suspend fun armFromLedger() {
         val day = readDay()
-        day?.states?.filter { asksNoMore(it, day.zone) }?.forEach {
+        day?.states?.filter { NudgeDay.of(it.facts, day.zone.toKotlinTimeZone()).clearsReminder }?.forEach {
             guarded("NudgeDispatcher.retire") { retire(it.habit.id) }
         }
         if (day == null) {
@@ -298,12 +300,6 @@ class NudgeDispatcher(
         val at = NudgeEligibility.nextRingAcross(day.states.map { it.facts }, day.zone.toKotlinTimeZone())
         if (at != null) guarded("NudgeDispatcher.arm") { alarms.arm(at) }
     }
-
-    private fun asksNoMore(state: HabitState, zone: ZoneId): Boolean =
-        when (NudgeDay.of(state.facts, zone.toKotlinTimeZone())) {
-            NudgeDay.Done, NudgeDay.SavedLate -> true
-            else -> false
-        }
 
     private fun armFallback() {
         guarded("NudgeDispatcher.armFallback") {

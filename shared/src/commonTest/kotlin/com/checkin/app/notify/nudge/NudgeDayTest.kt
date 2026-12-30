@@ -6,6 +6,8 @@ import kotlinx.datetime.UtcOffset
 import kotlinx.datetime.asTimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * One habit's day as the ladder rules read it. Each test breaks one fact at a time away from a habit
@@ -297,6 +299,18 @@ class NudgeDayTest {
     fun `a habit saved before its minute or on an earlier day still rings`() {
         assertEquals(NudgeDay.FirstDue, day(facts(utcAt(14), habitSavedAtMs = utcAt(8) - 1)))
         assertEquals(NudgeDay.FirstDue, day(facts(utcAt(14), habitSavedAtMs = utcAt(15) - 24 * hour)))
+    }
+
+    @Test
+    fun `a day done skipped or saved late clears its reminder and no other does`() {
+        val rang = facts(utcAt(9), lastRingAtMs = utcAt(8, 55))
+        assertTrue(day(rang.copy(hasCheckedInToday = true)).clearsReminder)
+        assertTrue(day(rang.copy(skippedToday = true)).clearsReminder)
+        assertTrue(day(rang.copy(habitSavedAtMs = utcAt(8, 58))).clearsReminder)
+        assertFalse(day(rang).clearsReminder)
+        assertFalse(day(rang.copy(refusedToday = true)).clearsReminder)
+        assertFalse(day(rang.copy(heldByOtherSession = true)).clearsReminder)
+        assertFalse(day(facts(utcAt(23, 56), lastRingAtMs = utcAt(23, 55))).clearsReminder)
     }
 
     @Test

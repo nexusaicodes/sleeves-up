@@ -230,12 +230,15 @@ struct HabitEditorView: View {
                     if let taken = minuteProblem(reminderMinute) {
                         Text(verbatim: taken).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
                     } else if startsTomorrow {
-                        Text(ReminderText.startsTomorrow).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
+                        Text(ReminderText.startsTomorrowText)
+                            .font(AppFont.bodySmall)
+                            .foregroundStyle(Palette.inkMuted)
                     }
                 }
                 .rowOnPaper()
             }
             .font(AppFont.bodyMedium)
+            .announcesStartsTomorrow(minuteProblem(reminderMinute) == nil && startsTomorrow)
             // Full height from the start, as the system's own editors open: a sheet fitted to its
             // content re-snaps once it has been measured, and resizes again when the keyboard rises
             // under it.
@@ -260,7 +263,7 @@ struct HabitEditorView: View {
     /// Saving now would leave the habit silent until tomorrow. Not for a draft that changes nothing,
     /// whose save writes nothing, nor with the reminders off.
     private var startsTomorrow: Bool {
-        reminderOn && stored.map(draft.sameAs(stored:)) != true && ReminderText.isPast(minute: reminderMinute)
+        reminderOn && stored.map(draft.sameAs(stored:)) != true && ReminderText.startsTomorrow(minute: reminderMinute)
     }
 
     /// The sheet's bottom row on its paper, inside the screen gutter: Archive at the leading

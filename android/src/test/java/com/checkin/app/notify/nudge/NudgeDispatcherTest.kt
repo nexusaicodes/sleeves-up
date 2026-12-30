@@ -782,7 +782,6 @@ class NudgeDispatcherTest {
         assertEquals(listOf(at(21, date = today.plusDays(1))), alarms.armed)
     }
 
-    /** Each habit's reminder columns, set straight on the table as a test's setup. */
     @Test
     fun `a habit saved past its minute posts nothing, clears its reminder and arms tomorrow`() = runTest {
         rang(seed, at(chosenHour))
@@ -793,6 +792,18 @@ class NudgeDispatcherTest {
         assertEquals(1, shownCount())
         assertTrue(seedReminderId in notifier.cancelled)
         assertEquals(tomorrowsBand, alarms.armed.last())
+    }
+
+    /** Skipped on another device, the ring is in the record while this device's reminder still shows. */
+    @Test
+    fun `a rearm clears the reminder of a habit skipped elsewhere`() = runTest {
+        rang(seed, triggerHour)
+        log.recordResponse(seed.id, NudgeResponse.SKIP, at(chosenHour, 5))
+
+        dispatcherAt(chosenHour, 6).rearm()
+
+        assertEquals(listOf(seedReminderId), notifier.cancelled)
+        assertEquals(listOf(tomorrowsBand), alarms.armed)
     }
 
     @Test
@@ -817,6 +828,7 @@ class NudgeDispatcherTest {
         assertTrue(dispatcherAt(chosenHour + 1, date = today.plusDays(1)).runOnce().any { it.id == gym.id })
     }
 
+    /** Each habit's reminder columns, set straight on the table as a test's setup. */
     private class Reminders(private val dao: FakeHabitDao) {
         /** Dated long before the day, so the minute is in force whatever the clock reads. */
         fun setReminderMinute(id: String, minute: Int) =
