@@ -1,5 +1,6 @@
 package com.checkin.app.data.local
 
+import com.checkin.app.data.HabitDraft
 import com.checkin.app.data.HabitFacts
 import com.checkin.app.notify.nudge.NudgeConfig
 import com.checkin.app.notify.nudge.NudgeSchedule
@@ -33,6 +34,9 @@ data class Habit(
      * for the archive and nothing edits an archived habit.
      */
     val archivedAt: Long? get() = updatedAt.takeIf { archived }
+
+    /** The habit as its form opens on it, an unnamed one with an empty name. */
+    val draft: HabitDraft get() = HabitDraft(name.orEmpty(), reminderMinute, snoozeMinutes)
 
     fun row() = HabitRow(
         id = id,

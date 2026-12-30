@@ -21,6 +21,11 @@ data class NudgeFacts(
     /** The habit's snooze length, already read through [NudgeConfig.snoozeMinutes]. */
     val snoozeMinutes: Int,
     /**
+     * When the user last saved the habit: its row's `updated_at`. It decides [NudgeDay.SavedLate], so
+     * a write that is not the user's own must leave that column alone, or it silences a day.
+     */
+    val habitSavedAtMs: Long,
+    /**
      * This habit has a session dated today, open or closed. It is about today's record, never about
      * whether a session is open now: a session left open from an earlier day is one whose day-boundary
      * close was lost, and letting it silence the reminder would silence the one thing that surfaces it.
@@ -62,8 +67,9 @@ data class NudgeFacts(
  *
  * The day is a ladder: a first ring at the habit's minute, then another one gap after the latest of
  * the last ring, the last snooze and today's last check-out, until a check-in, Skip today, a refused
- * ring or midnight. The gap is the snooze length after a reset and doubles with each ring left alone,
- * up to an hour ([NudgeConfig.gapMs]), so an ignored reminder backs off instead of nagging.
+ * ring, a save of the habit past its minute or midnight. The gap is the snooze length after a reset
+ * and doubles with each ring left alone, up to an hour ([NudgeConfig.gapMs]), so an ignored reminder
+ * backs off instead of nagging.
  * Spacing runs from the instant a ring actually happened, not the instant it was armed for, so an
  * inexact alarm that delivered late spaces the next ring from when the user heard it and the ladder
  * never bursts to catch up.
@@ -77,6 +83,12 @@ sealed interface NudgeDay {
 
     /** A ring today was refused on this device, which ends the day's ladder here. */
     data object Refused : NudgeDay
+
+    /**
+     * The habit was created, edited or restored today with its minute already past: nothing was
+     * missed, so it is silent until tomorrow's band.
+     */
+    data object SavedLate : NudgeDay
 
     /** Rung today, and another habit's session from today is open; the first ring is never held. */
     data object Held : NudgeDay
@@ -100,7 +112,8 @@ sealed interface NudgeDay {
         /**
          * The habit's state at `facts.nowMillis`. The checks run in precedence order and the first match
          * wins, so a check-in outranks a skip, a skip outranks a refusal, and nothing that happened
-         * later in the day can reopen a ladder one of them closed.
+         * later in the day can reopen a ladder one of them closed. A late save closes it only while the
+         * minute it was saved with stands: a new minute still ahead opens it again.
          */
         fun of(facts: NudgeFacts, zone: TimeZone): NudgeDay {
             val today = Instant.fromEpochMilliseconds(facts.nowMillis).toLocalDateTime(zone).date
@@ -110,6 +123,8 @@ sealed interface NudgeDay {
                 facts.hasCheckedInToday -> Done
                 facts.skippedToday -> Skipped
                 facts.refusedToday -> Refused
+                NudgeSchedule.savedAfterOpening(facts.habitSavedAtMs, facts.nowMillis, zone, facts.reminderMinute) ->
+                    SavedLate
                 lastRing == null && facts.nowMillis < band.first -> BeforeBand(band.first)
                 lastRing == null -> FirstDue
                 facts.heldByOtherSession -> Held

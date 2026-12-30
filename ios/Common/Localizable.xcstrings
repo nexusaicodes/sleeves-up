@@ -334,6 +334,29 @@
         }
       }
     },
+    "Rings tomorrow onwards" : {
+      "comment" : "Under a reminder time already past today, when saving leaves the habit silent until tomorrow (Android reminder_starts_tomorrow).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يرنّ بدءًا من الغد"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suena a partir de mañana"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कल से बजेगा"
+          }
+        }
+      }
+    },
     "Archived %@" : {
       "localizations" : {
         "ar" : {

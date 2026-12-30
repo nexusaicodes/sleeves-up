@@ -133,7 +133,7 @@ class NudgeDispatcher(
      * overwritten by an arm derived from the value it replaced.
      *
      * A ring already due when the alarm was lost is put off one snooze length rather than rung at
-     * once: these sites are usually the user opening the app or changing a time, and a "you haven't
+     * once: these sites are usually the user opening the app or changing a habit, and a "you haven't
      * checked in" posted seconds later over that screen is noise. Never throws except to cancel — a
      * failed read arms the plain fallback, and a cancelled one arms nothing, leaving the alarm already
      * set in place rather than replacing it with one that knows less.
@@ -279,13 +279,14 @@ class NudgeDispatcher(
     /**
      * Must be called holding [passLock]. Reads afresh, so it sees whatever was just recorded.
      *
-     * Also clears the reminder of every habit checked into today. A check-in retires its habit's
+     * Also clears the reminder of every habit checked into today, or saved past its minute today, whose
+     * reminder would otherwise ask on with a Snooze that rings nothing. A check-in retires its habit's
      * reminder outside the lock, so a pass that read the day before the row was written can post that
      * ring after the retire; the writer's re-arm waits for that pass to end and clears it here.
      */
     private suspend fun armFromLedger() {
         val day = readDay()
-        day?.states?.filter { it.facts.hasCheckedInToday }?.forEach {
+        day?.states?.filter { asksNoMore(it, day.zone) }?.forEach {
             guarded("NudgeDispatcher.retire") { retire(it.habit.id) }
         }
         if (day == null) {
@@ -297,6 +298,12 @@ class NudgeDispatcher(
         val at = NudgeEligibility.nextRingAcross(day.states.map { it.facts }, day.zone.toKotlinTimeZone())
         if (at != null) guarded("NudgeDispatcher.arm") { alarms.arm(at) }
     }
+
+    private fun asksNoMore(state: HabitState, zone: ZoneId): Boolean =
+        when (NudgeDay.of(state.facts, zone.toKotlinTimeZone())) {
+            NudgeDay.Done, NudgeDay.SavedLate -> true
+            else -> false
+        }
 
     private fun armFallback() {
         guarded("NudgeDispatcher.armFallback") {
@@ -332,6 +339,7 @@ class NudgeDispatcher(
                     nowMs = now,
                     reminderMinute = habit.reminderMinute,
                     snoozeMinutes = habit.snoozeMinutes,
+                    habitSavedAtMs = habit.updatedAt,
                     todaysEvents = events,
                     hasCheckedInToday = rows.any { it.habitId == habit.id },
                     heldByOtherSession = open != null && open.habitId != habit.id,

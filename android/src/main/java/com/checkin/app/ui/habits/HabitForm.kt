@@ -42,9 +42,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -77,10 +79,11 @@ import com.checkin.app.ui.theme.LocalAppTypography
 /** What a form hands its save: the habit as filled in, and where the result goes. */
 typealias HabitSave = (draft: HabitDraft, onResult: (HabitSaveProblem?) -> Unit) -> Unit
 
-/** What a [HabitForm] asks of its caller, read afresh at each use: the name rule, the time rule and the write. */
+/** What a [HabitForm] asks of its caller, read afresh at each use: the name rule, the two time rules and the write. */
 internal class HabitFormActions(
     val nameProblem: (String) -> NameProblem?,
     val timeClash: (Int) -> Habit?,
+    val startsTomorrow: (Int) -> Boolean,
     val onSave: HabitSave,
 )
 
@@ -98,6 +101,8 @@ class HabitForm internal constructor(
     private val snoozeState: MutableIntState,
     private val saveAttemptedState: MutableState<Boolean>,
     private val refusedState: MutableState<NameProblem?>,
+    /** The habit as stored, or null for one not made or named yet, which any save changes. */
+    private val stored: HabitDraft?,
     private val actions: State<HabitFormActions>,
 ) {
     // Held for the form's own life rather than saved: after a configuration change the list is read
@@ -137,6 +142,15 @@ class HabitForm internal constructor(
      */
     val clash: Habit? get() = refusedTimeState.value ?: actions.value.timeClash(minuteState.intValue)
 
+    /**
+     * Whether saving now would leave the habit silent until tomorrow, its minute being past today. Not
+     * for a form that changes nothing, since that save writes nothing and today's reminders go on.
+     */
+    val startsTomorrow: Boolean
+        get() = stored?.let(draft::sameAs) != true && actions.value.startsTomorrow(minute)
+
+    private val draft: HabitDraft get() = HabitDraft(name, minute, snoozeMinutes)
+
     /** The active habit holding [minute] as last listed, for the picker to refuse it before it is chosen. */
     fun holderOf(minute: Int): Habit? = actions.value.timeClash(minute)
 
@@ -156,7 +170,7 @@ class HabitForm internal constructor(
         saveAttemptedState.value = true
         if (problem != null || clash != null || savingState.value) return
         savingState.value = true
-        actions.value.onSave(HabitDraft(name, minute, snoozeMinutes)) { result ->
+        actions.value.onSave(draft) { result ->
             savingState.value = false
             when (result) {
                 is HabitSaveProblem.Name -> refusedState.value = result.problem
@@ -169,23 +183,26 @@ class HabitForm internal constructor(
 
 /**
  * A [HabitForm] opening on [initial], whose fields survive a configuration change. [nameProblem] is
- * asked on every read of [HabitForm.problem], [timeClash] on every read of [HabitForm.clash], and
- * [onSave] performs the write; each is read at the moment it is used.
+ * asked on every read of [HabitForm.problem], [timeClash] on every read of [HabitForm.clash],
+ * [startsTomorrow] on every read of [HabitForm.startsTomorrow], and [onSave] performs the write;
+ * each is read at the moment it is used.
  */
 @Composable
 fun rememberHabitForm(
     initial: HabitDraft,
     nameProblem: (String) -> NameProblem?,
     timeClash: (Int) -> Habit?,
+    startsTomorrow: (Int) -> Boolean,
     onSave: HabitSave,
+    stored: HabitDraft? = null,
 ): HabitForm {
     val name = rememberSaveable { mutableStateOf(initial.name) }
     val minute = rememberSaveable { mutableIntStateOf(initial.reminderMinute) }
     val snooze = rememberSaveable { mutableIntStateOf(initial.snoozeMinutes) }
     val saveAttempted = rememberSaveable { mutableStateOf(false) }
     val refused = rememberSaveable { mutableStateOf<NameProblem?>(null) }
-    val actions = rememberUpdatedState(HabitFormActions(nameProblem, timeClash, onSave))
-    return remember { HabitForm(name, minute, snooze, saveAttempted, refused, actions) }
+    val actions = rememberUpdatedState(HabitFormActions(nameProblem, timeClash, startsTomorrow, onSave))
+    return remember { HabitForm(name, minute, snooze, saveAttempted, refused, stored, actions) }
 }
 
 /** How [HabitFields] lays out the reminder settings beneath the name. */
@@ -217,7 +234,8 @@ sealed interface HabitFieldsStyle {
  * The name's problem is [HabitForm.shownProblem]: a blank name is flagged only on an attempt to save,
  * so a field opened or emptied does not greet the user with an error for something they have not
  * done yet, while a name too long or taken shows as it is typed. A taken time is shown at once, under
- * the time it is about, naming the habit holding it. The
+ * the time it is about, naming the habit holding it; where there is none, that line says when a save
+ * would leave the habit silent until tomorrow. The
  * keyboard's Done only puts the keyboard away: the screen's own button saves.
  */
 @Composable
@@ -300,7 +318,8 @@ fun HabitFields(form: HabitForm, style: HabitFieldsStyle, modifier: Modifier = M
 /**
  * The naming step's reminder time: a brass button showing the time, sized to its text rather than the
  * field above it — a full-width bar would read as a second primary action beside Continue, where this
- * is a setting with a sensible default — with [clashText] centred beneath in the error colour.
+ * is a setting with a sensible default — with [clashText] centred beneath in the error colour, or
+ * [HabitForm.startsTomorrow]'s line in the muted one.
  */
 @Composable
 private fun TimeButton(form: HabitForm, clashText: String?, onPick: () -> Unit) {
@@ -324,6 +343,8 @@ private fun TimeButton(form: HabitForm, clashText: String?, onPick: () -> Unit) 
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = Spacing.Xs),
             )
+        } else if (form.startsTomorrow) {
+            StartsTomorrowLine(Modifier.padding(top = Spacing.Xs), TextAlign.Center)
         }
     }
 }
@@ -334,6 +355,7 @@ private fun TimeButton(form: HabitForm, clashText: String?, onPick: () -> Unit) 
  * [clashText] sits below the group on the page, 16 in from its start, level with the rows' icons, in the error
  * colour, which keeps its contrast on paper where a tile's fill would lower it; the Reminder row
  * carries it as its error, so a screen reader hears it with the row it is about.
+ * [HabitForm.startsTomorrow]'s line takes the same place in the muted colour.
  */
 @Composable
 private fun ReminderRows(form: HabitForm, clashText: String?, onPickTime: () -> Unit, onPickSnooze: () -> Unit) {
@@ -368,8 +390,23 @@ private fun ReminderRows(form: HabitForm, clashText: String?, onPickTime: () -> 
                     .padding(start = Spacing.L, end = Spacing.L, top = Spacing.S)
                     .clearAndSetSemantics { },
             )
+        } else if (form.startsTomorrow) {
+            StartsTomorrowLine(Modifier.padding(start = Spacing.L, end = Spacing.L, top = Spacing.S))
         }
     }
+}
+
+/** Under a reminder time already past today: a save rings nothing until tomorrow. */
+@Composable
+private fun StartsTomorrowLine(modifier: Modifier, textAlign: TextAlign = TextAlign.Start) {
+    Text(
+        text = stringResource(R.string.reminder_starts_tomorrow),
+        style = SparkTheme.typography.caption,
+        color = SparkTheme.colors.onBackgroundVariant,
+        textAlign = textAlign,
+        // Appears in answer to a choice made elsewhere, so TalkBack reads it out.
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 /**

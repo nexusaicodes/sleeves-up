@@ -65,7 +65,8 @@ must close it before drawing, never draw an open session from yesterday first.
 ## 3. Reminders that decide when they fire
 
 **Android rule.** One alarm wakes `NudgeDispatcher`, which asks the ladder rules (`NudgeDay`, through
-`NudgeEligibility`) at that moment: has this habit had a session today, was the day skipped, when
+`NudgeEligibility`) at that moment: has this habit had a session today, was the day skipped, was
+the habit saved past its minute today, when
 did it last ring or get snoozed, is another habit's session today holding it, and which wording is
 today's. Each answer sets the next alarm, one gap on: the snooze length after a reset, doubling
 with each ring left alone up to an hour (`NudgeConfig.gapMs`).

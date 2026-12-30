@@ -21,7 +21,9 @@ flowchart TD
     S -- yes --> X1
     S -- no --> RF{A ring today<br/>refused?}
     RF -- yes --> X1
-    RF -- no --> FR{Rung today?}
+    RF -- no --> SL{Habit saved today<br/>past its minute?}
+    SL -- yes --> X1
+    SL -- no --> FR{Rung today?}
     FR -- no --> E{Past the habit's<br/>reminder minute?}
     E -- no --> X2([Alarm armed for the minute])
     E -- yes --> G[[first ring: choose the wording]]

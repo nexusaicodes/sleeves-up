@@ -242,6 +242,7 @@
     <string name="reminder_time_confirm">تعيين</string>
     <string name="reminder_time_taken">هذا الوقت مختار بالفعل لعادة %1$s</string>
     <string name="reminder_time_taken_unnamed">هذا الوقت مختار بالفعل لعادة أخرى</string>
+    <string name="reminder_starts_tomorrow">يرنّ بدءًا من الغد</string>
 
     <!-- A habit's snooze length; a ring left alone waits twice as long each time, up to an hour. 10 takes few; 15, 20, 30 and 45 take many. -->
     <string name="snooze_length_change">تغيير مدة الغفوة</string>

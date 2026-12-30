@@ -90,6 +90,7 @@ fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel, offerSignIn: 
         initial = HabitDraft(name = "", entry.reminderMinute, entry.snoozeMinutes),
         nameProblem = { viewModel.nameProblem(it, entry.habit.id) },
         timeClash = { viewModel.timeClash(it, entry.habit.id) },
+        startsTomorrow = viewModel::startsTomorrow,
         onSave = { draft, onResult ->
             viewModel.save(entry.habit.id, draft) { onResult(it.problem) }
         },

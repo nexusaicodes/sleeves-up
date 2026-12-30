@@ -14,7 +14,8 @@ import UserNotifications
 /// pending ring with the new plan. Each ring is its own request (`identifier`), named by the record's
 /// key for it, since a delivered one cannot be replaced in place; a habit's rings share one thread in
 /// Notification Center, and every replan takes out all but the newest one still ringing, and every
-/// ring answered on any device, or of a habit checked in to, skipped, switched off or archived since.
+/// ring answered on any device, or of a habit checked in to, skipped, saved past its minute, switched
+/// off or archived since.
 ///
 /// Done comes from the record (a session dated today), as on Android, and so does the Hold: another
 /// habit's session open and dated today plans no re-rings, and the ladder resumes one snooze length
@@ -209,12 +210,17 @@ final class HabitReminders {
                     nowMs: nowMs,
                     reminderMinute: Int32(habit.reminderMinute),
                     snoozeMinutes: Int32(habit.snoozeMinutes),
+                    habitSavedAtMs: habit.shared.updatedAt,
                     todaysEvents: events,
                     hasCheckedInToday: sessions.contains { $0.habitId == habit.id },
                     heldByOtherSession: open.map { $0.habitId != habit.id } ?? false,
                     lastCheckOutTodayMs: lastCheckOut.map { KotlinLong(value: $0) }
                 )
                 let newest = events.max { $0.step < $1.step }
+                let savedLate = NudgeSchedule.shared.savedAfterOpening(
+                    savedAtMs: habit.shared.updatedAt, nowMs: nowMs, zone: Clock.kotlinZone(zone()),
+                    reminderMinute: Int32(habit.reminderMinute)
+                )
                 let answered = events.contains { $0.step == newest?.step && $0.kind != .shown }
                 return HabitDay(
                     habit: habit,
@@ -229,7 +235,8 @@ final class HabitReminders {
                             db, habitId: habit.id, sinceMs: nowMs - NudgeVoice.shared.HISTORY_MS
                         ))
                     ),
-                    ringing: facts.hasCheckedInToday || facts.skippedToday || answered ? nil : newest?.nudgeKey
+                    ringing: facts.hasCheckedInToday || facts.skippedToday || savedLate || answered
+                        ? nil : newest?.nudgeKey
                 )
             }
         }

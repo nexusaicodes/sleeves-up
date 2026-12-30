@@ -118,7 +118,10 @@ class HabitRepository(
         HabitEdit.Saved(habit)
     }
 
-    /** Stores [draft] on [habitId]; the name and minute are checked before either is written. */
+    /**
+     * Stores [draft] on [habitId]; the name and minute are checked before either is written. A draft
+     * that changes nothing writes nothing ([HabitDraft.sameAs]).
+     */
     suspend fun edit(habitId: String, draft: HabitDraft): HabitEdit = writer.write { changes ->
         val habit = byId(habitId) ?: return@write HabitEdit.Missing
         val active = activeHabits()
@@ -128,6 +131,7 @@ class HabitRepository(
                 return@write HabitEdit.TimeTaken(it)
             }
         }
+        if (draft.sameAs(habit.draft)) return@write HabitEdit.Saved(habit)
         val edited = habit.copy(
             name = HabitRules.normalise(draft.name),
             reminderMinute = NudgeSchedule.clampMinute(draft.reminderMinute),

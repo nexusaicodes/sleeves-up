@@ -58,7 +58,7 @@ The tables and their links are drawn in [`room-architecture.md`](room-architectu
 | `reminder_time` | TEXT | no | The local time of day the reminder rings, as ISO 8601 `HH:MM`: 24-hour, zero-padded, no seconds, no offset (`18:30`). Written only through `LocalTime`'s ISO format, never a locale formatter, so the digits are always Latin. Zero-padding makes text order time order. Unique among active habits (the scheduling rule; a merge can break it, and the existing clash rule then moves one habit a minute, with `LocalTime` arithmetic). |
 | `snooze_duration` | TEXT | no | The snooze length as an ISO 8601 duration (`PT15M`), one of the snooze choices (`NudgeConfig`). Written only through `Duration.toIsoString()`, which picks one spelling (`PT1H`, never `PT60M`); read with `Duration.parseIsoString()`, and compared as parsed values, never as text. |
 | `created_at` | INTEGER | no | Instant. With `id`, the order every device shares for the clash rule. |
-| `updated_at` | INTEGER | no | Instant of the last edit; equals `created_at` until one. |
+| `updated_at` | INTEGER | no | Instant of the last edit; equals `created_at` until one. A save that changes nothing leaves it alone, since it also decides whether today's reminder was in force at its minute (`docs/invariants.md`, Reminders). |
 
 - **Never deleted.** Archiving is the only removal. A trigger refuses a `DELETE`.
 - **An edit writes the whole row.** The Edit dialog holds every field, so there is no partial update to merge.

@@ -213,4 +213,18 @@ class HabitRepositoryTest {
     private companion object {
         val DAY: LocalDate = LocalDate.of(2026, 6, 15)
     }
+
+    /** `updated_at` decides whether today's reminders ring, so only a real change may move it. */
+    @Test
+    fun `an edit that changes nothing leaves the row as it was`() = runTest {
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        val laterTime = FakeTimeSource(9_000L, DAY)
+        val later = testHabitRepository(habitDao, sessions, laterTime, settings = appState) { "x" }
+
+        assertEquals(HabitEdit.Saved(gym), later.edit(gym.id, gym.draft.copy(name = " Gym ")))
+        assertEquals(gym.updatedAt, habitDao.habit(gym.id)!!.updatedAt)
+
+        later.edit(gym.id, gym.draft.copy(snoozeMinutes = 20))
+        assertEquals(laterTime.nowMillis(), habitDao.habit(gym.id)!!.updatedAt)
+    }
 }

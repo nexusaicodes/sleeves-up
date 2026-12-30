@@ -91,6 +91,7 @@ class RecordDaysTest {
             nowMs = T0 + HOUR,
             reminderMinute = 600,
             snoozeMinutes = 10,
+            habitSavedAtMs = 0L,
             todaysEvents = listOf(
                 event(id = RecordFixtures.id(1), at = T0 + 5_000, device = RecordFixtures.DEVICE_B),
                 event(id = RecordFixtures.id(2), at = T0),
@@ -129,6 +130,7 @@ class RecordDaysTest {
         nowMs = T0 + HOUR,
         reminderMinute = 600,
         snoozeMinutes = 10,
+        habitSavedAtMs = 0L,
         todaysEvents = events,
         hasCheckedInToday = false,
         heldByOtherSession = false,

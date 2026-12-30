@@ -113,6 +113,14 @@ object NudgeSchedule {
             .toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds() until
             date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone).toEpochMilliseconds()
 
+    /**
+     * Whether a habit saved at [savedAtMs] was saved today with its reminder minute already past, so
+     * its reminder was not in force when that minute came and first rings tomorrow. A form asks it of
+     * a save made now. The minute itself counts as past.
+     */
+    fun savedAfterOpening(savedAtMs: Long, nowMs: Long, zone: TimeZone, reminderMinute: Int): Boolean =
+        savedAtMs in bandOn(Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(zone).date, zone, reminderMinute)
+
     /** How far apart [freeMinute]'s candidates step, from the preferred minute's own offset. */
     const val FREE_STEP_MINUTES = 15
 

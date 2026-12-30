@@ -19,6 +19,7 @@ import com.checkin.app.notify.nudge.NudgeRearm
 import com.checkin.app.notify.nudge.NudgeSchedule
 import com.checkin.app.notify.nudge.ReminderSlot
 import com.checkin.app.platform.guarded
+import com.checkin.app.time.TimeSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.toKotlinTimeZone
 
 /** An active habit with the time its first reminder is due and how long it waits between rings. */
 data class HabitEntry(val habit: Habit, val reminderMinute: Int, val snoozeMinutes: Int)
@@ -128,6 +130,7 @@ sealed interface HabitsEvent {
 class HabitsViewModel(
     private val habits: HabitRepository,
     repository: CheckInRepository,
+    private val timeSource: TimeSource,
     private val habitReminders: NudgeRearm,
 ) : ViewModel() {
 
@@ -182,6 +185,12 @@ class HabitsViewModel(
         return state.active.firstOrNull { it.habit.id == holder.habitUuid }?.habit
     }
 
+    /** Whether a habit saved now with its reminder at [minute] first rings tomorrow, the minute being past. */
+    fun startsTomorrow(minute: Int): Boolean {
+        val now = timeSource.nowMillis()
+        return NudgeSchedule.savedAfterOpening(now, now, timeSource.zone().toKotlinTimeZone(), minute)
+    }
+
     /**
      * Creates a habit from [draft] when [habitId] is null, otherwise stores [draft] on that habit, then
      * calls [onResult] with [HabitSaveResult.Saved] and the habit's id — or [HabitSaveResult.Refused]
@@ -202,11 +211,8 @@ class HabitsViewModel(
             val edit = if (habitId == null) habits.create(draft) else habits.edit(habitId, draft)
             when (edit) {
                 is HabitEdit.Saved -> {
-                    // A rename alone moves no reminder; anything else re-arms.
-                    val sameReminder = before != null &&
-                        before.reminderMinute == edit.habit.reminderMinute &&
-                        before.snoozeMinutes == edit.habit.snoozeMinutes
-                    if (!sameReminder) habitReminders.launchRearm()
+                    // Any change re-arms, a rename too: one made past the minute quiets the day.
+                    if (edit.habit != before) habitReminders.launchRearm()
                     onResult(HabitSaveResult.Saved(edit.habit.id))
                 }
                 is HabitEdit.Rejected -> onResult(HabitSaveResult.Refused(HabitSaveProblem.Name(edit.problem)))
@@ -274,6 +280,7 @@ class HabitsViewModel(
                 HabitsViewModel(
                     container.habitRepository,
                     container.checkInRepository,
+                    container.timeSource,
                     container.nudges,
                 )
             }

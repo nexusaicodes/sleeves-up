@@ -65,12 +65,12 @@ object NudgeEligibility {
      * A band still ahead is its opening, and a ladder's next ring still ahead is that ring. A ring
      * already due — the first or a later one — is armed one snooze length out, whatever step its
      * ladder's back-off has reached: only an arm made off the back of something else lands on a due
-     * ring (a process start, a new time, a pass that threw), the commonest is the user opening the app,
+     * ring (a process start, another habit's change, a pass that threw), the commonest is the user opening the app,
      * and ringing then would land over the screen they opened to check in from. It also bounds a pass
      * that throws every time to one wake per interval.
      *
      * An instant that leaves today's band, and every state with nothing left today (done, skipped,
-     * refused, held or over), arms tomorrow's band opening instead. Held arms nothing today on
+     * refused, saved late, held or over), arms tomorrow's band opening instead. Held arms nothing today on
      * purpose: the other habit's check-out re-arms.
      */
     fun nextRingAt(facts: NudgeFacts, zone: TimeZone): Long {

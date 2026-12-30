@@ -52,8 +52,9 @@ struct ReminderFields: View {
 }
 
 /// The naming step's time, Android's `TimeButton`: a brass button saying when the reminder comes around,
-/// as wide as its words, opening the time in a sheet, with a taken time centred 4 under it. `taken` says
-/// which habit holds a minute; nil when it is free.
+/// as wide as its words, opening the time in a sheet, with a taken time centred 4 under it, or, for one
+/// already past today, that it rings from tomorrow. `taken` says which habit holds a minute; nil when it is
+/// free.
 struct ReminderTimeButton: View {
 
     @Binding var minute: Int
@@ -77,6 +78,11 @@ struct ReminderTimeButton: View {
                     .foregroundStyle(Palette.vermilion)
                     .multilineTextAlignment(.center)
                     .accessibilityHidden(true)
+            } else if ReminderText.isPast(minute: minute) {
+                Text(ReminderText.startsTomorrow)
+                    .font(AppFont.bodySmall)
+                    .foregroundStyle(Palette.inkMuted)
+                    .multilineTextAlignment(.center)
             }
         }
         .sheet(isPresented: $picking) {
@@ -162,6 +168,17 @@ enum ReminderText {
 
     /// "Around 10:00". A time, never a figure.
     static func summary(minute: Int) -> String { String(app: "Around \(clock(minute))") }
+
+    /// Under a time already past today: a habit saved with it now is silent until tomorrow.
+    static var startsTomorrow: String { String(app: "Rings tomorrow onwards") }
+
+    /// Whether `minute` is past today, so a habit saved now first rings tomorrow.
+    static func isPast(minute: Int) -> Bool {
+        let nowMs = Clock.nowMs(Date())
+        return NudgeSchedule.shared.savedAfterOpening(
+            savedAtMs: nowMs, nowMs: nowMs, zone: Clock.kotlinZone(.current), reminderMinute: Int32(minute)
+        )
+    }
 
     /// The snooze lengths a habit may choose, ascending (`NudgeConfig.SNOOZE_MINUTES`).
     static var snoozeChoices: [Int] { NudgeConfig.shared.SNOOZE_MINUTES.map(\.intValue) }

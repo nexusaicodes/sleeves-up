@@ -48,7 +48,8 @@ struct HabitEditorFor: View {
         case .edit(let habit):
             HabitEditorView(
                 title: "Edit Habit",
-                initial: HabitDraft(name: habit.name ?? "", minute: habit.reminderMinute, snooze: habit.snoozeMinutes),
+                initial: habit.draft,
+                stored: habit.draft,
                 reminderOn: settings.remindersOn(habit.id),
                 problemFor: {
                     HabitRules.shared.nameProblem(name: $0, activeHabits: habits.active, forId: habit.id)

@@ -46,7 +46,7 @@ class HabitsViewModelTest {
     private val reminders = Reminders(habitDao)
     private var rearms = 0
 
-    private fun viewModel() = HabitsViewModel(habits, sessions) { rearms++ }
+    private fun viewModel() = HabitsViewModel(habits, sessions, time) { rearms++ }
 
     @Test
     fun `a new habit stores its time, re-arms, reports success and is not selected`() = runTest {
@@ -113,7 +113,7 @@ class HabitsViewModelTest {
     }
 
     @Test
-    fun `an unchanged time and snooze length re-arm nothing`() = runTest {
+    fun `a rename re-arms, since past the minute it quiets the day`() = runTest {
         val gym = (habits.create("Gym") as HabitEdit.Saved).habit
         reminders.setReminderMinute(gym.id, 8 * 60)
         reminders.setSnoozeMinutes(gym.id, 20)
@@ -122,6 +122,18 @@ class HabitsViewModelTest {
         advanceUntilIdle()
 
         assertEquals("Gym club", habitDao.habit(gym.id)?.name)
+        assertEquals(1, rearms)
+    }
+
+    @Test
+    fun `a save that changes nothing re-arms nothing`() = runTest {
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        var result: HabitSaveResult? = null
+
+        viewModel().save(habitId = gym.id, draft = gym.draft) { result = it }
+        advanceUntilIdle()
+
+        assertEquals(HabitSaveResult.Saved(gym.id), result)
         assertEquals(0, rearms)
     }
 

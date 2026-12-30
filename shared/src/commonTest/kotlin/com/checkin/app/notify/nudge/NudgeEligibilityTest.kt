@@ -41,6 +41,7 @@ class NudgeEligibilityTest {
         now: Long,
         reminderMinute: Int = chosen * 60,
         snoozeMinutes: Int = NudgeConfig.DEFAULT_SNOOZE_MINUTES,
+        habitSavedAtMs: Long = 0L,
         hasCheckedInToday: Boolean = false,
         skippedToday: Boolean = false,
         refusedToday: Boolean = false,
@@ -53,6 +54,7 @@ class NudgeEligibilityTest {
         nowMillis = now,
         reminderMinute = reminderMinute,
         snoozeMinutes = snoozeMinutes,
+        habitSavedAtMs = habitSavedAtMs,
         hasCheckedInToday = hasCheckedInToday,
         skippedToday = skippedToday,
         refusedToday = refusedToday,
@@ -331,5 +333,12 @@ class NudgeEligibilityTest {
     private companion object {
         /** Far beyond a day of ten-minute rings, so a ladder that never ends fails rather than hangs. */
         const val MAX_RINGS_A_DAY = 300
+    }
+
+    @Test
+    fun `a habit saved late rings nothing and arms tomorrow's band`() {
+        val late = ladder(at(chosen + 2), habitSavedAtMs = at(chosen + 1))
+        assertNull(NudgeEligibility.ringNow(late, utc))
+        assertEquals(tomorrowsBand, NudgeEligibility.nextRingAt(late, utc))
     }
 }
