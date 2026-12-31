@@ -2,8 +2,12 @@ package com.checkin.app.notify.nudge
 
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.UtcOffset
+import kotlinx.datetime.asTimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * One habit's day as the ladder rules read it. Each test breaks one fact at a time away from a habit
@@ -26,6 +30,7 @@ class NudgeDayTest {
         now: Long,
         reminderMinute: Int = 8 * 60,
         snoozeMinutes: Int = 10,
+        habitSavedAtMs: Long = 0L,
         hasCheckedInToday: Boolean = false,
         skippedToday: Boolean = false,
         refusedToday: Boolean = false,
@@ -38,6 +43,7 @@ class NudgeDayTest {
         nowMillis = now,
         reminderMinute = reminderMinute,
         snoozeMinutes = snoozeMinutes,
+        habitSavedAtMs = habitSavedAtMs,
         hasCheckedInToday = hasCheckedInToday,
         skippedToday = skippedToday,
         refusedToday = refusedToday,
@@ -279,5 +285,65 @@ class NudgeDayTest {
             NudgeDay.Over,
             day(facts(mar8At2350Edt + minute, reminderMinute = reminder, lastRingAtMs = mar8At2350Edt), newYork),
         )
+    }
+
+    /** The band opens at 08:00: a habit saved from that minute on was not in force when it came. */
+    @Test
+    fun `a habit saved at or after its minute is silent for the day`() {
+        assertEquals(NudgeDay.SavedLate, day(facts(utcAt(8), habitSavedAtMs = utcAt(8))))
+        assertEquals(NudgeDay.SavedLate, day(facts(utcAt(20), habitSavedAtMs = utcAt(15))))
+    }
+
+    /** The reminder was in force when its minute came, so it was missed and still rings. */
+    @Test
+    fun `a habit saved before its minute or on an earlier day still rings`() {
+        assertEquals(NudgeDay.FirstDue, day(facts(utcAt(14), habitSavedAtMs = utcAt(8) - 1)))
+        assertEquals(NudgeDay.FirstDue, day(facts(utcAt(14), habitSavedAtMs = utcAt(15) - 24 * hour)))
+    }
+
+    @Test
+    fun `a day done skipped or saved late clears its reminder and no other does`() {
+        val rang = facts(utcAt(9), lastRingAtMs = utcAt(8, 55))
+        assertTrue(day(rang.copy(hasCheckedInToday = true)).clearsReminder)
+        assertTrue(day(rang.copy(skippedToday = true)).clearsReminder)
+        assertTrue(day(rang.copy(habitSavedAtMs = utcAt(8, 58))).clearsReminder)
+        assertFalse(day(rang).clearsReminder)
+        assertFalse(day(rang.copy(refusedToday = true)).clearsReminder)
+        assertFalse(day(rang.copy(heldByOtherSession = true)).clearsReminder)
+        assertFalse(day(facts(utcAt(23, 56), lastRingAtMs = utcAt(23, 55))).clearsReminder)
+    }
+
+    @Test
+    fun `a late save ends a ladder already ringing`() {
+        val rung =
+            facts(utcAt(9), lastRingAtMs = utcAt(8), lastSnoozeAtMs = utcAt(8, 30), habitSavedAtMs = utcAt(8, 45))
+        assertEquals(NudgeDay.SavedLate, day(rung))
+    }
+
+    @Test
+    fun `a minute corrected to one still ahead rings today`() {
+        val evening = facts(utcAt(15, 1), reminderMinute = 21 * 60, habitSavedAtMs = utcAt(15))
+        assertEquals(NudgeDay.BeforeBand(utcAt(21)), day(evening))
+        assertEquals(NudgeDay.FirstDue, day(evening.copy(nowMillis = utcAt(21))))
+    }
+
+    @Test
+    fun `a skip outlasts a minute moved later`() {
+        val moved = facts(utcAt(18), reminderMinute = 18 * 60, skippedToday = true, habitSavedAtMs = utcAt(8, 10))
+        assertEquals(NudgeDay.Skipped, day(moved))
+    }
+
+    @Test
+    fun `the day after a late save rings as any other`() {
+        assertEquals(NudgeDay.FirstDue, day(facts(utcAt(8) + 24 * hour, habitSavedAtMs = utcAt(15))))
+    }
+
+    /** Five hours west the minute has not come yet, so the reminder is in force when it does. */
+    @Test
+    fun `a late save followed by a westward zone change rings at the minute there`() {
+        val west = UtcOffset(hours = -5).asTimeZone()
+        val saved = utcAt(9)
+        assertEquals(NudgeDay.SavedLate, day(facts(utcAt(10), habitSavedAtMs = saved)))
+        assertEquals(NudgeDay.BeforeBand(utcAt(13)), day(facts(utcAt(10), habitSavedAtMs = saved), west))
     }
 }

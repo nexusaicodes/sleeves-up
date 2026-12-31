@@ -52,8 +52,9 @@ struct ReminderFields: View {
 }
 
 /// The naming step's time, Android's `TimeButton`: a brass button saying when the reminder comes around,
-/// as wide as its words, opening the time in a sheet, with a taken time centred 4 under it. `taken` says
-/// which habit holds a minute; nil when it is free.
+/// as wide as its words, opening the time in a sheet, with a taken time centred 4 under it, or, for one
+/// already past today, that it rings from tomorrow. `taken` says which habit holds a minute; nil when it is
+/// free.
 struct ReminderTimeButton: View {
 
     @Binding var minute: Int
@@ -77,8 +78,14 @@ struct ReminderTimeButton: View {
                     .foregroundStyle(Palette.vermilion)
                     .multilineTextAlignment(.center)
                     .accessibilityHidden(true)
+            } else if ReminderText.startsTomorrow(minute: minute) {
+                Text(ReminderText.startsTomorrowText)
+                    .font(AppFont.bodySmall)
+                    .foregroundStyle(Palette.inkMuted)
+                    .multilineTextAlignment(.center)
             }
         }
+        .announcesStartsTomorrow(taken(minute) == nil && ReminderText.startsTomorrow(minute: minute))
         .sheet(isPresented: $picking) {
             ReminderTimeSheet(minute: minute, taken: taken) { minute = $0 }
         }
@@ -139,6 +146,16 @@ private struct ReminderTimeSheet: View {
     }
 }
 
+extension View {
+    /// Has VoiceOver read `ReminderText.startsTomorrowText` as its line appears, which is in answer to a
+    /// choice made elsewhere on the form.
+    func announcesStartsTomorrow(_ shown: Bool) -> some View {
+        onChange(of: shown) { _, shown in
+            if shown { AccessibilityNotification.Announcement(ReminderText.startsTomorrowText).post() }
+        }
+    }
+}
+
 /// How a reminder's time is written and picked, in the app's language with Latin digits.
 enum ReminderText {
 
@@ -162,6 +179,17 @@ enum ReminderText {
 
     /// "Around 10:00". A time, never a figure.
     static func summary(minute: Int) -> String { String(app: "Around \(clock(minute))") }
+
+    /// Under a time already past today: a habit saved with it now is silent until tomorrow.
+    static var startsTomorrowText: String { String(app: "Rings tomorrow onwards") }
+
+    /// Whether a habit saved now with its reminder at `minute` first rings tomorrow, the minute being past.
+    static func startsTomorrow(minute: Int) -> Bool {
+        let nowMs = Clock.nowMs(Date())
+        return NudgeSchedule.shared.savedAfterOpening(
+            savedAtMs: nowMs, nowMs: nowMs, zone: Clock.kotlinZone(.current), reminderMinute: Int32(minute)
+        )
+    }
 
     /// The snooze lengths a habit may choose, ascending (`NudgeConfig.SNOOZE_MINUTES`).
     static var snoozeChoices: [Int] { NudgeConfig.shared.SNOOZE_MINUTES.map(\.intValue) }

@@ -498,4 +498,47 @@ final class HabitRemindersTests: XCTestCase {
         try stores.reminders.respond(.skipped, habitId: id, ringDay: today, step: 0)
         XCTAssertFalse(try events(stores, id).contains { $0.kind == .skipped })
     }
+
+    // MARK: - Saved past its minute
+
+    func testAHabitSavedPastItsMinutePlansFromTomorrowAndLeavesTheTray() throws {
+        let stores = try makeStores()
+        let id = try seedId(stores)
+        assertSaved(try stores.habits.rename(id, to: "Gym"))
+        try stores.reminders.replan()
+
+        nowMs = at(10, 5)
+        assertSaved(try stores.habits.edit(id, HabitDraft(name: "Gym", minute: 9 * 60)))
+        try stores.reminders.replan()
+
+        XCTAssertEqual(try fireTimes(id, on: today), [])
+        XCTAssertEqual(try fireTimes(id, on: "2026-06-16").first, at(9, days: 1))
+        XCTAssertEqual(try shownAt(stores, id), [at(10)], "the ring that came is still recorded")
+        XCTAssertTrue(center.removedDelivered.contains(ringId(id, 0)))
+    }
+
+    func testAMinuteCorrectedToOneAheadRingsToday() throws {
+        let stores = try makeStores()
+        let id = try seedId(stores)
+        nowMs = at(15)
+        assertSaved(try stores.habits.edit(id, HabitDraft(name: "Gym", minute: 9 * 60)))
+        assertSaved(try stores.habits.edit(id, HabitDraft(name: "Gym", minute: 21 * 60)))
+        try stores.reminders.replan()
+        XCTAssertEqual(try fireTimes(id, on: today).first, at(21))
+    }
+
+    /// The editor saves its unchanged fields with the switch, which must not count as a save.
+    func testTurningOnlyTheSwitchOnPastTheMinuteStillRingsToday() throws {
+        let stores = try makeStores()
+        let id = try seedId(stores)
+        assertSaved(try stores.habits.rename(id, to: "Gym"))
+        stores.record.settings.setRemindersOn(false, for: id)
+
+        nowMs = at(15)
+        let gym = try XCTUnwrap(stores.habits.active.first)
+        assertSaved(try stores.habits.edit(id, gym.draft))
+        stores.record.settings.setRemindersOn(true, for: id)
+        try stores.reminders.replan()
+        XCTAssertEqual(try fireTimes(id, on: today).first, at(15, 10))
+    }
 }

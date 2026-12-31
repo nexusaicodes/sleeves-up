@@ -38,6 +38,7 @@ class NudgePlanTest {
         id: Long,
         minuteOfDay: Int = 10 * 60,
         snoozeMinutes: Int = NudgeConfig.DEFAULT_SNOOZE_MINUTES,
+        savedAt: Long = 0L,
         lastSession: LocalDate? = null,
         sessionToday: Boolean = false,
         skipped: Boolean = false,
@@ -54,6 +55,7 @@ class NudgePlanTest {
             nowMillis = 0L,
             reminderMinute = minuteOfDay,
             snoozeMinutes = snoozeMinutes,
+            habitSavedAtMs = savedAt,
             hasCheckedInToday = sessionToday,
             skippedToday = skipped,
             refusedToday = false,
@@ -385,5 +387,15 @@ class NudgePlanTest {
     fun `rings due together keep the order the habits are given in`() {
         val plan = ladders(ladderHabit(2), ladderHabit(1), now = jun15 + 9 * hour)
         assertEquals(listOf(habitId(2), habitId(1)), plan.rings.take(2).map { it.habitId })
+    }
+
+    @Test
+    fun `a habit saved late plans nothing today and tomorrow whole`() {
+        val plan = ladders(ladderHabit(1, savedAt = jun15 + 15 * hour), now = jun15 + 15 * hour)
+        assertTrue(plan.todays().isEmpty())
+        val tomorrows = plan.rings.filter { it.date == jun16 }
+        assertEquals(jun15 + 34 * hour, tomorrows.first().fireAtMs)
+        assertEquals(NudgeDay.Ring.FIRST, tomorrows.first().ring)
+        assertEquals(1 + tenMinuteBackOff.size, tomorrows.size)
     }
 }

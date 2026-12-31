@@ -33,7 +33,8 @@ import java.time.format.DateTimeFormatter
  * [runOnce] is the only way a reminder is ever posted — there is no bypass and no forced send, so
  * what a device shows is whatever the rules produce. Each habit's day is a ladder (see [NudgeDay]):
  * a first ring at its minute, then one every snooze length, until a check-in, Skip today, a refused
- * ring or midnight. Every ring of a day carries the first ring's wording and replaces it in place.
+ * ring, a save of the habit past its minute or midnight. Every ring of a day carries the first ring's
+ * wording and replaces it in place.
  *
  * Every read here is a read-only observation of tracking state — this layer never writes to the
  * sessions table, and the decision itself stays in the pure rules. Archived habits are never read:
@@ -133,7 +134,7 @@ class NudgeDispatcher(
      * overwritten by an arm derived from the value it replaced.
      *
      * A ring already due when the alarm was lost is put off one snooze length rather than rung at
-     * once: these sites are usually the user opening the app or changing a time, and a "you haven't
+     * once: these sites are usually the user opening the app or changing a habit, and a "you haven't
      * checked in" posted seconds later over that screen is noise. Never throws except to cancel — a
      * failed read arms the plain fallback, and a cancelled one arms nothing, leaving the alarm already
      * set in place rather than replacing it with one that knows less.
@@ -279,13 +280,15 @@ class NudgeDispatcher(
     /**
      * Must be called holding [passLock]. Reads afresh, so it sees whatever was just recorded.
      *
-     * Also clears the reminder of every habit checked into today. A check-in retires its habit's
+     * Also clears the reminder of every habit whose day is settled ([NudgeDay.clearsReminder]), which
+     * would otherwise ask on with a Snooze that rings nothing; a Skip today can come from another
+     * device. A check-in retires its habit's
      * reminder outside the lock, so a pass that read the day before the row was written can post that
      * ring after the retire; the writer's re-arm waits for that pass to end and clears it here.
      */
     private suspend fun armFromLedger() {
         val day = readDay()
-        day?.states?.filter { it.facts.hasCheckedInToday }?.forEach {
+        day?.states?.filter { NudgeDay.of(it.facts, day.zone.toKotlinTimeZone()).clearsReminder }?.forEach {
             guarded("NudgeDispatcher.retire") { retire(it.habit.id) }
         }
         if (day == null) {
@@ -332,6 +335,7 @@ class NudgeDispatcher(
                     nowMs = now,
                     reminderMinute = habit.reminderMinute,
                     snoozeMinutes = habit.snoozeMinutes,
+                    habitSavedAtMs = habit.updatedAt,
                     todaysEvents = events,
                     hasCheckedInToday = rows.any { it.habitId == habit.id },
                     heldByOtherSession = open != null && open.habitId != habit.id,

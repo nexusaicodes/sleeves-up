@@ -11,4 +11,12 @@ data class HabitDraft(
     val name: String,
     val reminderMinute: Int,
     val snoozeMinutes: Int = NudgeConfig.DEFAULT_SNOOZE_MINUTES,
-)
+) {
+    /**
+     * Whether saving this over [stored] would change nothing, the name compared as it would be stored.
+     * Such a save writes nothing, since a write stamps `updated_at`, which can quiet the day's reminders.
+     */
+    fun sameAs(stored: HabitDraft): Boolean = HabitRules.normalise(name) == HabitRules.normalise(stored.name) &&
+        reminderMinute == stored.reminderMinute &&
+        snoozeMinutes == stored.snoozeMinutes
+}

@@ -108,10 +108,12 @@ internal fun HabitEditorSheet(
     }
 
     val form = rememberHabitForm(
-        initial = entry?.run { HabitDraft(habit.name.orEmpty(), reminderMinute, snoozeMinutes) }
+        initial = entry?.habit?.draft
             ?: HabitDraft(name = "", reminderMinute = state.freeMinute),
         nameProblem = { viewModel.nameProblem(it, habitId) },
         timeClash = { viewModel.timeClash(it, entry?.habit?.id) },
+        startsTomorrow = viewModel::startsTomorrow,
+        stored = entry?.habit?.draft,
         onSave = { draft, onResult ->
             // Once the sheet is sliding away, a further Save writes nothing: the first has landed.
             if (closing) {

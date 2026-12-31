@@ -28,6 +28,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
+import java.time.ZoneId
 
 /** The habit screens' writes: what each stores, what it reports back, and when it reports it. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -46,7 +47,7 @@ class HabitsViewModelTest {
     private val reminders = Reminders(habitDao)
     private var rearms = 0
 
-    private fun viewModel() = HabitsViewModel(habits, sessions) { rearms++ }
+    private fun viewModel() = HabitsViewModel(habits, sessions, time) { rearms++ }
 
     @Test
     fun `a new habit stores its time, re-arms, reports success and is not selected`() = runTest {
@@ -113,7 +114,7 @@ class HabitsViewModelTest {
     }
 
     @Test
-    fun `an unchanged time and snooze length re-arm nothing`() = runTest {
+    fun `a rename re-arms, since past the minute it quiets the day`() = runTest {
         val gym = (habits.create("Gym") as HabitEdit.Saved).habit
         reminders.setReminderMinute(gym.id, 8 * 60)
         reminders.setSnoozeMinutes(gym.id, 20)
@@ -122,7 +123,32 @@ class HabitsViewModelTest {
         advanceUntilIdle()
 
         assertEquals("Gym club", habitDao.habit(gym.id)?.name)
+        assertEquals(1, rearms)
+    }
+
+    @Test
+    fun `a save that changes nothing re-arms nothing`() = runTest {
+        val gym = (habits.create("Gym") as HabitEdit.Saved).habit
+        var result: HabitSaveResult? = null
+
+        viewModel().save(habitId = gym.id, draft = gym.draft) { result = it }
+        advanceUntilIdle()
+
+        assertEquals(HabitSaveResult.Saved(gym.id), result)
         assertEquals(0, rearms)
+    }
+
+    /** The clock reads 12:00 where the device is and 08:00 UTC, so a minute read in UTC would pass for ahead. */
+    @Test
+    fun `a minute starts tomorrow once the device's own clock has reached it`() {
+        val day = LocalDate.of(2026, 6, 15)
+        val dubai = ZoneId.of("Asia/Dubai")
+        val noon = day.atTime(12, 0).atZone(dubai).toInstant().toEpochMilli()
+        val viewModel = HabitsViewModel(habits, sessions, FakeTimeSource(noon, day, dubai)) {}
+
+        assertTrue(viewModel.startsTomorrow(10 * 60))
+        assertTrue(viewModel.startsTomorrow(12 * 60))
+        assertFalse(viewModel.startsTomorrow(12 * 60 + 1))
     }
 
     @Test

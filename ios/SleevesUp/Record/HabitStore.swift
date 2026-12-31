@@ -129,15 +129,18 @@ final class HabitStore {
         return edit
     }
 
-    /// Stores `draft` on `habitId`; the name and the minute are checked before either is written.
+    /// Stores `draft` on `habitId`; the name and the minute are checked before either is written. A draft
+    /// that changes nothing writes nothing, so an editor that only turned the reminders on leaves
+    /// `updated_at`, and with it today's reminders, alone.
     func edit(_ habitId: String, _ draft: HabitDraft) throws -> Edit {
         try change(habitId) { habit, active in
             if let problem = HabitRules.shared.nameProblem(name: draft.name, activeHabits: active, forId: habitId) {
-                return .refused(.rejected(problem))
+                return .unwritten(.rejected(problem))
             }
             if !habit.archived, let holder = Self.clash(draft.minute, active, excluding: habitId) {
-                return .refused(.timeTaken(by: holder))
+                return .unwritten(.timeTaken(by: holder))
             }
+            if draft.sameAs(stored: habit.draft) { return .unwritten(.saved(habit, movedToMinute: nil)) }
             return .put(habit.with(
                 name: HabitRules.shared.normalise(name: draft.name),
                 reminderMinute: draft.minute, snoozeMinutes: draft.snooze,
@@ -182,7 +185,7 @@ final class HabitStore {
         let before = try writer.database.read(Habits.active)
         let edit = try change(habitId) { habit, active in
             if let problem = HabitWrites.shared.restoreProblem(habit: habit, activeHabits: active) {
-                return .refused(.rejected(problem))
+                return .unwritten(.rejected(problem))
             }
             let moved = Self.clash(habit.reminderMinute, active, excluding: habitId) == nil ? nil
                 : Int(NudgeSchedule.shared.freeMinute(
@@ -201,7 +204,8 @@ final class HabitStore {
 
     private enum Change {
         case put(StoredHabit, movedToMinute: Int? = nil)
-        case refused(Edit)
+        /// Nothing to write: the edit's answer as it stands.
+        case unwritten(Edit)
     }
 
     /// One habit re-read, decided on and put back whole in one transaction.
@@ -209,7 +213,7 @@ final class HabitStore {
         let edit: Edit = try writer.write { db, changes in
             guard let habit = try Habits.byId(db, habitId) else { return .missing }
             switch decide(habit, try Habits.active(db)) {
-            case let .refused(edit): return edit
+            case let .unwritten(edit): return edit
             case let .put(row, moved):
                 try row.put(db)
                 changes.add(.of(habits: [row]))
@@ -233,6 +237,11 @@ final class HabitStore {
         NudgeSchedule.shared.clashFor(minute: Int32(clamping: minute), slots: active.map(\.slot), forUuid: excluding)
             .flatMap { holder in active.first { $0.id == holder.habitUuid } }
     }
+}
+
+extension StoredHabit {
+    /// The habit as its editor opens on it, an unnamed one with an empty name.
+    var draft: HabitDraft { HabitDraft(name: name ?? "", minute: reminderMinute, snooze: snoozeMinutes) }
 }
 
 /// The shared draft in Swift's own number type.

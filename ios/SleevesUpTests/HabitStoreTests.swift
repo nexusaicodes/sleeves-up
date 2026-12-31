@@ -216,4 +216,21 @@ final class HabitStoreTests: XCTestCase {
         try second.reload()
         XCTAssertEqual(second.selected?.name, "Reading")
     }
+
+    /// `updated_at` decides whether today's reminders ring, so only a real change may move it.
+    func testAnEditThatChangesNothingLeavesTheRowAsItWas() throws {
+        let clock = TestClock(5000)
+        let stores = try RecordStores.inMemory(now: clock.now)
+        let habits = HabitStore(stores: stores, now: clock.now)
+        try habits.reload()
+        assertSaved(try habits.create(name: "Gym"))
+        let gym = try XCTUnwrap(habits.active.first { $0.name == "Gym" })
+
+        clock.nowMs = 9000
+        assertSaved(try habits.edit(gym.id, gym.draft))
+        XCTAssertEqual(habits.active.first { $0.name == "Gym" }?.shared.updatedAt, 5000)
+
+        assertSaved(try habits.edit(gym.id, HabitDraft(name: "Gym", minute: gym.reminderMinute, snooze: 20)))
+        XCTAssertEqual(habits.active.first { $0.name == "Gym" }?.shared.updatedAt, 9000)
+    }
 }

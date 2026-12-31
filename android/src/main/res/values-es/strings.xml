@@ -231,6 +231,7 @@
     <string name="reminder_time_confirm">Aceptar</string>
     <string name="reminder_time_taken">%1$s ya tiene esta hora</string>
     <string name="reminder_time_taken_unnamed">Otro hábito ya tiene esta hora</string>
+    <string name="reminder_starts_tomorrow">Suena a partir de mañana</string>
 
     <!-- A habit's snooze length; a ring left alone waits twice as long each time, up to an hour. -->
     <string name="snooze_length_change">Cambiar tiempo para posponer</string>

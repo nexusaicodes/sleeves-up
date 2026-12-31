@@ -157,6 +157,8 @@ struct HabitEditorView: View {
     }
 
     let title: LocalizedStringKey
+    /// The habit as stored; nil for a new one, which any save changes.
+    let stored: HabitDraft?
     let problemFor: (String) -> NameProblem?
     /// Under the time when another active habit already holds that minute; nil when it is free.
     let minuteProblem: (Int) -> String?
@@ -181,6 +183,7 @@ struct HabitEditorView: View {
     init(
         title: LocalizedStringKey,
         initial: HabitDraft,
+        stored: HabitDraft? = nil,
         reminderOn: Bool = true,
         problemFor: @escaping (String) -> NameProblem?,
         minuteProblem: @escaping (Int) -> String?,
@@ -189,6 +192,7 @@ struct HabitEditorView: View {
         archive: Archive? = nil
     ) {
         self.title = title
+        self.stored = stored
         self.problemFor = problemFor
         self.minuteProblem = minuteProblem
         self.onSave = onSave
@@ -225,11 +229,16 @@ struct HabitEditorView: View {
                     // A taken time sits below the group on paper, where vermilion keeps 4.5:1.
                     if let taken = minuteProblem(reminderMinute) {
                         Text(verbatim: taken).font(AppFont.bodySmall).foregroundStyle(Palette.vermilion)
+                    } else if startsTomorrow {
+                        Text(ReminderText.startsTomorrowText)
+                            .font(AppFont.bodySmall)
+                            .foregroundStyle(Palette.inkMuted)
                     }
                 }
                 .rowOnPaper()
             }
             .font(AppFont.bodyMedium)
+            .announcesStartsTomorrow(minuteProblem(reminderMinute) == nil && startsTomorrow)
             // Full height from the start, as the system's own editors open: a sheet fitted to its
             // content re-snaps once it has been measured, and resizes again when the keyboard rises
             // under it.
@@ -247,6 +256,14 @@ struct HabitEditorView: View {
 
     private var shownNameProblem: NameProblem? {
         HabitRules.shared.shownNameProblem(problem: refused ?? problemFor(name), saveAttempted: saveAttempted)
+    }
+
+    private var draft: HabitDraft { HabitDraft(name: name, minute: reminderMinute, snooze: snoozeMinutes) }
+
+    /// Saving now would leave the habit silent until tomorrow. Not for a draft that changes nothing,
+    /// whose save writes nothing, nor with the reminders off.
+    private var startsTomorrow: Bool {
+        reminderOn && stored.map(draft.sameAs(stored:)) != true && ReminderText.startsTomorrow(minute: reminderMinute)
     }
 
     /// The sheet's bottom row on its paper, inside the screen gutter: Archive at the leading
@@ -289,7 +306,7 @@ struct HabitEditorView: View {
     private func save() {
         saveAttempted = true
         guard refused == nil, problemFor(name) == nil, minuteProblem(reminderMinute) == nil else { return }
-        switch onSave(HabitDraft(name: name, minute: reminderMinute, snooze: snoozeMinutes)) {
+        switch onSave(draft) {
         case let .saved(habit, _):
             onSaved(habit, reminderOn)
             dismiss()

@@ -2,6 +2,7 @@ package com.checkin.app.notify.nudge
 
 import androidx.core.app.NotificationCompat
 import com.checkin.app.R
+import com.checkin.app.data.HabitDraft
 import com.checkin.app.data.local.Habit
 import com.checkin.app.data.repository.HabitEdit
 import com.checkin.app.notify.LaunchExtras
@@ -781,9 +782,57 @@ class NudgeDispatcherTest {
         assertEquals(listOf(at(21, date = today.plusDays(1))), alarms.armed)
     }
 
+    @Test
+    fun `a habit saved past its minute posts nothing, clears its reminder and arms tomorrow`() = runTest {
+        rang(seed, at(chosenHour))
+        habitDao.edit(SEED_HABIT_ID) { it.copy(updatedAt = at(chosenHour, 30)) }
+
+        assertEquals(emptyList<Habit>(), dispatcherAt(chosenHour + 2).runOnce())
+
+        assertEquals(1, shownCount())
+        assertTrue(seedReminderId in notifier.cancelled)
+        assertEquals(tomorrowsBand, alarms.armed.last())
+    }
+
+    /** Skipped on another device, the ring is in the record while this device's reminder still shows. */
+    @Test
+    fun `a rearm clears the reminder of a habit skipped elsewhere`() = runTest {
+        rang(seed, triggerHour)
+        log.recordResponse(seed.id, NudgeResponse.SKIP, at(chosenHour, 5))
+
+        dispatcherAt(chosenHour, 6).rearm()
+
+        assertEquals(listOf(seedReminderId), notifier.cancelled)
+        assertEquals(listOf(tomorrowsBand), alarms.armed)
+    }
+
+    @Test
+    fun `a habit created past its minute first rings tomorrow`() = runTest {
+        val late = FakeTimeSource(at(chosenHour + 5), today)
+        val created = testHabitRepository(habitDao, dao, late, settings = testSettings()) { "late" }
+            .create(HabitDraft("Gym", chosenHour * 60 + 5, 10)) as HabitEdit.Saved
+
+        assertFalse(created.habit in dispatcherAt(chosenHour + 6).runOnce())
+        assertTrue(created.habit in dispatcherAt(chosenHour + 1, date = today.plusDays(1)).runOnce())
+    }
+
+    @Test
+    fun `a habit restored past its minute first rings tomorrow`() = runTest {
+        val gym = newHabit("Gym", chosenHour, 5)
+        val late = FakeTimeSource(at(chosenHour + 5), today)
+        val lateHabits = testHabitRepository(habitDao, dao, late, settings = testSettings()) { "unused" }
+        lateHabits.archive(gym.id)
+        lateHabits.restore(gym.id)
+
+        assertFalse(dispatcherAt(chosenHour + 6).runOnce().any { it.id == gym.id })
+        assertTrue(dispatcherAt(chosenHour + 1, date = today.plusDays(1)).runOnce().any { it.id == gym.id })
+    }
+
     /** Each habit's reminder columns, set straight on the table as a test's setup. */
     private class Reminders(private val dao: FakeHabitDao) {
-        fun setReminderMinute(id: String, minute: Int) = dao.edit(id) { it.copy(reminderMinute = minute) }
+        /** Dated long before the day, so the minute is in force whatever the clock reads. */
+        fun setReminderMinute(id: String, minute: Int) =
+            dao.edit(id) { it.copy(reminderMinute = minute, updatedAt = 0L) }
 
         fun setSnoozeMinutes(id: String, minutes: Int) = dao.edit(id) { it.copy(snoozeMinutes = minutes) }
 

@@ -227,6 +227,7 @@
     <string name="reminder_time_confirm">सेट करें</string>
     <string name="reminder_time_taken">यह समय %1$s का है</string>
     <string name="reminder_time_taken_unnamed">यह समय किसी और आदत का है</string>
+    <string name="reminder_starts_tomorrow">कल से बजेगा</string>
 
     <!-- A habit's snooze length; a ring left alone waits twice as long each time, up to an hour. -->
     <string name="snooze_length_change">कितनी देर बाद, यह बदलें</string>
