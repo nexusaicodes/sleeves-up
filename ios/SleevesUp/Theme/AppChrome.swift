@@ -204,8 +204,8 @@ struct SettingsLabel: View {
     }
 }
 
-/// The brass crown on a row that opens a paid feature, bought or not, so its cost is known before it is
-/// tapped; VoiceOver reads it in words.
+/// The brass crown on a row that opens a paid feature, so its cost is known before it is tapped;
+/// VoiceOver reads it in words.
 private struct PaidMark: View {
     var body: some View {
         Image(systemName: "crown.fill")

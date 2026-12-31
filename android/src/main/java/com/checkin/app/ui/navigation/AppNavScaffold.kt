@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -24,6 +25,7 @@ import com.adevinta.spark.components.icons.IconSize
 import com.adevinta.spark.components.scaffold.Scaffold
 import com.adevinta.spark.components.snackbars.SnackbarHostState
 import com.adevinta.spark.components.text.Text
+import com.checkin.app.CheckInApplication
 import com.checkin.app.R
 import com.checkin.app.ui.checkin.CheckInUiState
 import com.checkin.app.ui.checkin.CheckInViewModel
@@ -67,6 +69,10 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
     // this one instance.
     val habitsViewModel: HabitsViewModel = viewModel(factory = HabitsViewModel.Factory)
     val habitsState by habitsViewModel.uiState.collectAsStateWithLifecycle()
+    // Read here rather than in Settings, so its Sync row opens already knowing which mark to draw.
+    val context = LocalContext.current
+    val syncIsOnFlow = remember(context) { (context.applicationContext as CheckInApplication).container.syncIsOn }
+    val syncIsOn by syncIsOnFlow.collectAsStateWithLifecycle(initialValue = null)
 
     if (checkInState.showPresenceGate) {
         InAppGate(checkInState, checkInViewModel)
@@ -130,6 +136,7 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
                 innerPadding = innerPadding,
                 checkInViewModel = checkInViewModel,
                 runningHabitName = runningName,
+                syncIsOn = syncIsOn,
                 onNewHabit = { sheets.adding = true },
                 onRestoreHabit = { sheets.archived = true },
                 onManageHabits = { sheets.switching = true },

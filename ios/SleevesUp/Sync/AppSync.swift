@@ -10,6 +10,8 @@ final class AppSync {
     let runner: SyncRunner
     /// The runner's rounds, as the screens observe them.
     let rounds: SyncRounds
+    /// Whether sync is set up here, as Settings observes it.
+    let setup: SyncSetup
     let account: SyncAccount
     let sessions: SyncSessions
     let settler: PurchaseSettler
@@ -78,6 +80,7 @@ final class AppSync {
         self.device = stores.device
         self.runner = runner
         self.rounds = rounds
+        setup = SyncSetup(database: stores.database, deviceId: stores.device.deviceId)
         self.account = account
         self.settler = settler
         sessions = SyncSessions(leased: LeasedSessionSync(

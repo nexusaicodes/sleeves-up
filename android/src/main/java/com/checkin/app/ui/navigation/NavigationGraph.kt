@@ -30,6 +30,8 @@ internal fun NavigationGraph(
     checkInViewModel: CheckInViewModel,
     /** The habit with the open session, named; null when none is open. Managing habits waits for it. */
     runningHabitName: String?,
+    /** Whether sync is set up here; null until read. */
+    syncIsOn: Boolean?,
     /** Opens the editor on a new habit, which every tab then shows. */
     onNewHabit: () -> Unit,
     /** Opens the archived habits' sheet. */
@@ -71,6 +73,7 @@ internal fun NavigationGraph(
                 SettingsScreen(
                     innerPadding = innerPadding,
                     runningHabitName = runningHabitName,
+                    syncIsOn = syncIsOn,
                     onManageHabits = onManageHabits,
                     // launchSingleTop: a double tap on a row would otherwise push two identical
                     // entries, so the first back press appears to do nothing.

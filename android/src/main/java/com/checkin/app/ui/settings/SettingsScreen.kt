@@ -19,6 +19,7 @@ import com.checkin.app.CheckInApplication
 import com.checkin.app.R
 import com.checkin.app.ui.about.AboutSection
 import com.checkin.app.ui.components.ActionRow
+import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.LocalAppMessages
 import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.Spacing
@@ -32,20 +33,22 @@ import com.checkin.app.ui.components.screenContentPadding
  * joins it. The shortness is by design.
  *
  * There is no daily target to configure, sessions are immutable, and a notification's opt-out is its
- * channel — an in-app switch beside one could only ever agree with it or lie about it, and Android
- * has no API to migrate a stored opt-out back into the system. The two things a user does set for
- * each habit, its reminder time and snooze length, are *timing*, not consent — no channel setting can
- * say when a reminder is due or how soon it rings again — and they live in each habit's editor beside
- * the habit they belong to, so this screen holds no state of its own; [runningHabitName] is passed in
- * only to lock the Habits link while a session runs. The language is the platform's per-app
- * setting: [LanguageRow] reads and writes it through `LocaleManager`, so its short list and
- * Android's own screen cannot disagree. Below API 33 there is no per-app setting, so the row is
- * absent, the first group holds Sync alone, and the app follows the system language.
+ * channel — an in-app switch beside one could only ever agree with it or lie about it, and Android has
+ * no API to migrate a stored opt-out back into the system. The two things a user does set for each
+ * habit, its reminder time and snooze length, are *timing*, not consent — no channel setting can say
+ * when a reminder is due or how soon it rings again — and they live in each habit's editor beside the
+ * habit they belong to, so this screen holds no state of its own; [runningHabitName] is passed in only
+ * to lock the Habits link while a session runs, and [syncIsOn] only to mark the Sync row: a crown until
+ * sync is set up here, a chevron from then on, and neither while it is unread. The language is the
+ * platform's per-app setting: [LanguageRow] reads and writes it through `LocaleManager`, so its short
+ * list and Android's own screen cannot disagree. Below API 33 there is no per-app setting, so the row
+ * is absent, the first group holds Sync alone, and the app follows the system language.
  */
 @Composable
 fun SettingsScreen(
     innerPadding: PaddingValues,
     runningHabitName: String?,
+    syncIsOn: Boolean?,
     onManageHabits: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenSync: () -> Unit,
@@ -71,10 +74,10 @@ fun SettingsScreen(
                 row {
                     ActionRow(
                         label = stringResource(R.string.sync_row),
-                        icon = null,
+                        icon = if (syncIsOn == true) AppIcons.ChevronEnd else null,
                         contentDescription = null,
                         leadingIcon = SparkIcon.Vector(Icons.Outlined.Devices),
-                        paidFeature = true,
+                        paidFeature = syncIsOn == false,
                         onClick = onOpenSync,
                     )
                 }

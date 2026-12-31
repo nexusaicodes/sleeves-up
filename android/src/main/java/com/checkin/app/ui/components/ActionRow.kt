@@ -30,8 +30,8 @@ import com.checkin.app.ui.theme.dayColor
  * that is not [enabled] ignores taps and dims its label and icons to Spark's `dim3`; the [value] keeps
  * its full muted strength, since it is text that must still be read. [stateDescription] is spoken
  * with the row and never drawn: the reason a screen keeps silent (Settings' locked Manage habits row).
- * A [paidFeature] row ends in a brass crown, bought or not, so what it opens is known to cost money before
- * it is tapped; a screen reader hears it in words. It passes no [icon]: the crown takes the chevron's place.
+ * A [paidFeature] row ends in a brass crown, so what it opens is known to cost money before it is tapped;
+ * a screen reader hears it in words. It passes no [icon]: the crown takes the chevron's place.
  * A row that opens a dialog in place leads nowhere, so it passes no [icon] — a chevron promises a new
  * screen — and names its action through [onClickLabel] instead.
  *

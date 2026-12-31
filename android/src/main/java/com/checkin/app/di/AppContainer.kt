@@ -79,6 +79,7 @@ import com.checkin.app.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -173,6 +174,9 @@ interface AppContainer {
     val syncApi: SyncApi
     val syncRunner: SyncRunner
     val syncAccount: SyncAccount
+
+    /** Whether sync is set up on this install, as it changes. */
+    val syncIsOn: Flow<Boolean>
     val syncSessions: SyncSessions
     val syncPurchases: SyncPurchases
 
@@ -376,6 +380,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
             newId,
         )
     }
+
+    override val syncIsOn: Flow<Boolean> by lazy { database.outboxDao().isOnFlow() }
 
     override val syncRunner: SyncRunner by lazy {
         SyncRunner(
