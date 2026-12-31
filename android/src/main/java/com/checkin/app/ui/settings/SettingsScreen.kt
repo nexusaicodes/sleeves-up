@@ -38,8 +38,8 @@ import com.checkin.app.ui.components.screenContentPadding
  * habit, its reminder time and snooze length, are *timing*, not consent — no channel setting can say
  * when a reminder is due or how soon it rings again — and they live in each habit's editor beside the
  * habit they belong to, so this screen holds no state of its own; [runningHabitName] is passed in only
- * to lock the Habits link while a session runs, and [syncIsOn] only to mark the Sync row: a crown until
- * sync is set up here, a chevron from then on, and neither while it is unread. The language is the
+ * to lock the Habits link while a session runs, and [syncIsOn] only to mark the Sync row: a crown and an
+ * outline while sync is not set up here, a chevron while it is, and neither while it is unread. The language is the
  * platform's per-app setting: [LanguageRow] reads and writes it through `LocaleManager`, so its short
  * list and Android's own screen cannot disagree. Below API 33 there is no per-app setting, so the row
  * is absent, the first group holds Sync alone, and the app follows the system language.
@@ -74,7 +74,7 @@ fun SettingsScreen(
                 row {
                     ActionRow(
                         label = stringResource(R.string.sync_row),
-                        icon = AppIcons.ChevronEnd.takeIf { syncIsOn != null },
+                        icon = AppIcons.ChevronEnd.takeIf { syncIsOn == true },
                         contentDescription = null,
                         leadingIcon = SparkIcon.Vector(Icons.Outlined.Devices),
                         paidFeature = syncIsOn == false,

@@ -132,6 +132,9 @@ class SyncViewModel(
     ) {
         val busy: Boolean get() = working != null
 
+        /** Setup back at its start, keeping what is observed rather than set by a step. */
+        fun startedOver() = UiState(loaded = true, isOn = isOn, joining = false, syncing = syncing)
+
         /** The seconds a code for [email] must still wait, 0 when it may be asked for. */
         fun codeWaitFor(email: String): Int = if (CodeWait.holds(email, refusedEmail)) codeWait else 0
 
@@ -385,7 +388,7 @@ class SyncViewModel(
         interrupt {
             account.cancel()
             countdown?.cancel()
-            _uiState.update { UiState(loaded = true, isOn = it.isOn, joining = false, syncing = it.syncing) }
+            _uiState.update { it.startedOver() }
         }
     }
 
@@ -398,7 +401,7 @@ class SyncViewModel(
             account.cancel()
             plan = null
             countdown?.cancel()
-            _uiState.update { UiState(loaded = true, isOn = it.isOn, joining = false, syncing = it.syncing) }
+            _uiState.update { it.startedOver() }
             advance()
         }
     }

@@ -187,7 +187,7 @@ class SyncViewModelTest {
         assertEquals(SetupStep.DONE, vm.uiState.value.progress.step)
     }
 
-    /** Settings' crown: signing in alone does not lift it, and a cancel or a sign-out brings it back. */
+    /** Settings' crown: signing in alone or cancelling leaves it, setup lifts it, and a sign-out brings it back. */
     @Test
     fun `whether sync is on follows setup and a sign-out`() = runTest {
         val phone = SyncDevice(server, time, "Reading")

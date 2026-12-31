@@ -43,7 +43,8 @@ enum Palette {
 
     // --- app tokens ------------------------------------------------------------------------------
 
-    /// A recorded day on the calendar: brass at one fixed strength, never scaled by hours.
+    /// A recorded day on the calendar: brass at one fixed strength, never scaled by hours. The other marks
+    /// that take it are under Colour in `docs/design-system.md`.
     static let dayColor = brass
     static let recordedDayAlpha = 0.40
 
