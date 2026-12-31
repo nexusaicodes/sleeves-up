@@ -6,7 +6,7 @@ What the two apps' data layer holds and what a device does with it, column by co
 
 1. **Three core entities: habits, sessions, nudges.** Everything a screen, widget, notification or CSV shows is derived from them.
 2. **Nothing derived is stored.** A session's duration, a session's day, a day's total, the days counted, a nudge's state and the selection shown are computed when read ([§6](#6-derived-values)).
-3. **Identity is a UUIDv7, the same on every device** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)). There is no local row number. Anything that names a row, from another table, another store or another device, names its `id`. A nudge is the one row with a natural identity, a habit's ring on a day, so it is keyed by that, `(habit_id, day, step)`, and has no `id`. An `id` never changes once the record holds it (the migration minted every habit's afresh, before any left a device), with one exception: on joining an account, a device's unused habits can take the ids of the account's habits ([§9](#joining)).
+3. **Identity is a UUIDv7, the same on every device** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)). There is no local row number. Anything that names a row, from another table, another store or another device, names its `id`. A nudge is the one row with a natural identity, a habit's ring on a day, so it is keyed by that, `(habit_id, day, step)`, and has no `id`. An `id` never changes once the record holds it (the migration mints every habit's afresh, which is safe because no other device or server holds the old ids), with one exception: on joining an account, a device's unused habits can take the ids of the account's habits ([§9](#joining)).
 4. **Meta is first-class but kept apart.** How and where something happened (source, device, reason) lives in `*_meta` tables, so the core tables hold no field that exists for sync's sake, and replacing the sync algorithm never changes their shape. Meta is written in the same transaction as its core row, and a failed meta write fails the whole write, so the two never disagree. One exception: `nudge_events` keeps the device on each event, since that table is itself a log of what happened where.
 5. **The record is one database file.** Every synced table, the outbox that carries their changes, and sync's position in the server's log commit together. Cross-file transactions do not exist in Room or GRDB, so the outbox pattern needs one file.
 6. **Local-only state is key-value**, split into stores by who may receive them in a backup ([§8](#8-local-key-value-stores)). The one exception is sync's position in the server's log, a one-row table in the record database, because it must commit with the rows it describes ([§9](#sync-position)).
@@ -115,7 +115,7 @@ One row per reminder ring, as the reminder schedule (the ladder) defines it. Wri
 - **`day` is stored, not derived.** It is the date in the ringing device's zone, and that zone is kept nowhere, so it cannot be worked out from `due_at` again; it is part of what the ring is. Two devices in different zones on one account can name the day differently around midnight and so write two rows; that edge is accepted as rare.
 - **A day's rings are read by key**: `WHERE habit_id = ? AND day = ?`, through the primary key.
 - **No kind column.** `Nudge` has one value (`NOT_CHECKED_IN`); a second kind adds the column.
-- **No wording here.** What a ring said is a fact about the device that showed it, so it is on that device's `shown` event. Wording is chosen deterministically ([`nudge-voices.md`](nudge-voices.md)), so devices that are up to date pick the same words. A device behind on sync can pick different ones, and its `shown` event records what it really displayed. The tie-break seed is the habit id's `String.hashCode()` folded with the day (`NudgeVoice.seedFor`). Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, so `NudgeVoiceTest` pins its value for a known id and day, and runs on the JVM in the required CI check and on an iOS simulator in the macOS job: a platform that hashed differently fails that test.
+- **No wording here.** What a ring said is a fact about the device that showed it, so it is on that device's `shown` event. Wording is chosen deterministically ([`nudge-voices.md`](nudge-voices.md)), so devices that are up to date pick the same words. A device behind on sync can pick different ones, and its `shown` event records what it really displayed. The tie-break seed is the habit id's `String.hashCode()` folded with the day (`NudgeVoice.seedFor`). Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, so `NudgeVoiceTest` pins its value for a known id and day, and runs on the JVM and on an iOS simulator in CI: a platform that hashed differently fails that test.
 
 ### `nudge_events`
 
@@ -551,7 +551,7 @@ Android's alone: no released iOS build holds an earlier record, so iOS creates t
 
 | Before | After |
 |---|---|
-| `habits.uuid` (v4) | `habits.id` = a new UUIDv7 per habit, its time taken from `created_at`, so every id in the record is a v7. Rewritten in place, in this migration, everywhere a habit is named: `sessions.habit_id`, `settings.selected_habit_id`, and the `reminder_prefs` lookup below (by the old uuid). Safe because sync never shipped, so no other device or server holds the old ids. The integer id goes. |
+| `habits.uuid` (v4) | `habits.id` = a new UUIDv7 per habit, its time taken from `created_at`, so every id in the record is a v7. Rewritten in place, in this migration, everywhere a habit is named: `sessions.habit_id`, `settings.selected_habit_id`, and the `reminder_prefs` lookup below (by the old uuid). Safe because no released build with this older record syncs, so no other device or server holds the old ids. The integer id goes. |
 | `habits.archived` | `status`: `archived` when 1, else `active` |
 | `habits.name` | Trimmed; blank becomes null, owed a name |
 | The minute of day and snooze minutes, kept outside the record by the old uuid (`reminder_prefs`) | `reminder_time` as `HH:MM`; `snooze_duration` as an ISO 8601 duration written by `toIsoString()` (30 minutes is `PT30M`). Unset, or not one of the choices: the default, `PT10M` |
@@ -570,7 +570,7 @@ Android's alone: no released iOS build holds an earlier record, so iOS creates t
 
 **The migration never refuses the data it finds.** The record has no destructive fallback, so an abort leaves the app unable to open. A value the validation triggers would refuse is mapped, never carried: an end before its start, a snooze length that is not a choice, a blank name, as the rows above say.
 
-`outbox` and `sync_position` are created empty: sync never shipped, so nothing carries over, and sync is off until a setup completes.
+`outbox` and `sync_position` are created empty: no released build with the older record syncs, so nothing carries over, and sync is off until a setup completes.
 
 ### The other stores
 

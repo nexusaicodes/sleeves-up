@@ -21,8 +21,8 @@ App Store-only notes for Claude; layout, commands, copy rules, seed and brand ar
   No frame reaches the app (`AVCaptureMetadataOutput` face bounds). The record rides the iPhone's
   own backup.
 - App Privacy: linked to the user, app functionality (data collected: `../README.md`).
-- **Open:** App Review needs a way into Sync. Sign-in is an emailed code, so the server needs a
-  review account the notes can name; until then the notes' last-but-one paragraph is a promise.
+- App Review needs a way into Sync. Sign-in is an emailed code, so before submitting, the server needs
+  a review account, with its details in App Review Information as the notes' last-but-one paragraph says.
 
 ## Screenshot slots
 

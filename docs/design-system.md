@@ -6,7 +6,7 @@ Every colour, opacity, type style, spacing, size, corner, stroke and timing the 
 
 - **A value comes from this file.** A colour, an alpha, a type style or weight, a spacing, a size, a corner, a stroke, a duration or an easing that a feature needs is one of the tokens below, read through its platform name.
 - **A value that is not here is asked before it is built.** Raise it with the owner (what it is for, the nearest existing token, why that one does not fit). Once agreed, it is added here and to both platforms' token files in the same change as the code that uses it.
-- **A neighbouring screen is not a source.** Copying a literal from code beside the feature, or eyeballing a shade that "looks close", is exactly how the drift in *Open deviations* arose.
+- **A neighbouring screen is not a source.** Copying a literal from code beside the feature, or eyeballing a shade that "looks close", is how the two apps drift apart.
 - **Both apps take the same token.** Android is the reference for how a thing looks; iOS matches it in its own controls (iOS rule 7's platform behaviour aside). A difference between the apps is either listed under *Platform differences* with its reason, or it is a bug.
 - **Contrast is part of the token.** A new pair that carries text or must be seen gets a row in the contrast table, measured from the hex values, before it ships.
 
@@ -37,7 +37,7 @@ Mudda's roles at 0.2.0:
 - **Teal**: the third chart hue only.
 - **There is no red in the app** beyond vermilion's errors, no success or danger colour, and no ramp: nothing has a strength that grades.
 
-**How the roles map.** Spark's intents follow the mapping mudda already uses for daisyUI (its `engine.css`): primary → ink, secondary → brass-fill, accent and error → vermilion, neutral and info → ink-muted, success → ink, warning → brass-fill. Some Spark slots have no mudda colour: containers, variants, the outline and the dark elevation tint. Those are derived from mudda's own colours, and the **From** column says how. Mudda is the source; nothing gates the copy. Mudda-design plans an Android output (`values` and `values-night` resources, in its `docs/how-changes-flow.md`); once it exists, the mudda columns come from there and only the derived values stay in the app.
+**How the roles map.** Spark's intents follow the mapping mudda already uses for daisyUI (its `engine.css`): primary → ink, secondary → brass-fill, accent and error → vermilion, neutral and info → ink-muted, success → ink, warning → brass-fill. Some Spark slots have no mudda colour: containers, variants, the outline and the dark elevation tint. Those are derived from mudda's own colours, and the **From** column says how. Mudda is the source; nothing gates the copy.
 
 ### Spark slots (Android)
 
@@ -381,7 +381,7 @@ Deliberate, and the only ones:
 
 **One known miss: vermilion as small text on paper-200 in dark (4.31:1).** Every red text sits on paper (the page or a dialog) or on the gate's overlay, never on a card. Keep error text off `backgroundVariant` surfaces. If one ever needs it, lift the dark error to `#e66649` (vermilion moved 10% toward cream: 4.73:1 there) rather than move mudda's vermilion.
 
-**The recorded-day alpha is 0.40.** A brass cell then stands off the page at 1.63:1 in light and 2.23:1 in dark (0.35 gave only 1.52:1 and 1.99:1), and the day number on the cell stays at 7.04:1 and 6.24:1. It is one fixed constant, so the binary rule is untouched.
+**The recorded-day alpha is 0.40.** A brass cell stands off the page at 1.63:1 in light and 2.23:1 in dark (at 0.35 it would be only 1.52:1 and 1.99:1), and the day number on the cell reads at 7.04:1 and 6.24:1. It is one fixed constant, as the binary calendar requires.
 
 ## What Spark's source does with colour
 
@@ -401,6 +401,6 @@ Read at the 4.2.1 tag. These hold whatever the palette; the tables above already
 
 ## Open deviations
 
-Found by the design review of 2026-12-04 and the v5.0 polish audit of 2026-12-09, and agreed with the owner; each is fixed in `v5.0` and removed from this list by the change that fixes it. Until then, none is a precedent.
+Known drift from this file, agreed with the owner. The change that fixes one removes it from this list, and none is a precedent.
 
-None open: the iOS welcome tour port brought iOS level with every row above.
+None.
