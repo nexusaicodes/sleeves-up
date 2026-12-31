@@ -2,8 +2,7 @@ import Shared
 import SwiftUI
 
 /// A message page: today only the widget page, shown alone once after the first check-out.
-struct WelcomePage: Identifiable {
-    let id: Int
+struct WelcomePage {
     /// The page's icon, or nil for the brand mark.
     let symbol: String?
     let title: String
@@ -16,7 +15,6 @@ struct WelcomePage: Identifiable {
     /// never in the tour.
     static var widget: WelcomePage {
         WelcomePage(
-            id: 2,
             symbol: "square.grid.2x2",
             title: String(app: "Checking in or out can be easier"),
             body: String(app: "Add the widget to do it right from your home screen."),
@@ -356,14 +354,6 @@ private struct ClipScrim: View {
 struct WelcomePageView: View {
     let page: WelcomePage
 
-    /// Holds the icon's top at the full-screen anchor, for a run of pages that must not shift, rather
-    /// than centring the page.
-    var anchorTop = false
-
-    /// The height something under this page takes that the pages after it do not give up. The anchor counts
-    /// it, so the icon stays still from one to the next.
-    var anchorAllowance: CGFloat = 0
-
     /// The widget page's Not now, under its Add widget; nil in the tour.
     var onNotNow: (() -> Void)?
 
@@ -371,8 +361,8 @@ struct WelcomePageView: View {
     @AccessibilityFocusState private var addWidgetFocused: Bool
 
     /// Android's `FullScreenMessage`: the hero icon drawn bare in ink, 24 from the icon to the title,
-    /// 16 from the title to the body, 32 at the sides, centred down the page unless
-    /// `anchorTop`; it scrolls when the text outgrows the page.
+    /// 16 from the title to the body, 32 at the sides, centred down the page; it scrolls when
+    /// the text outgrows the page.
     /// The widget page's Add widget sits 24 below the body, as Android's, and opens the steps in a
     /// sheet; closing it returns VoiceOver's focus to the button. Not now sits 8 below it.
     var body: some View {
@@ -414,10 +404,8 @@ struct WelcomePageView: View {
                             .padding(.top, Spacing.s)
                     }
                 }
-                .padding(.horizontal, Spacing.xxl)
-                .padding(.top, anchorTop ? (proxy.size.height + anchorAllowance) * Size.fullScreenAnchor : Spacing.xxl)
-                .padding(.bottom, Spacing.xxl)
-                .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: anchorTop ? .top : .center)
+                .padding(Spacing.xxl)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
         }

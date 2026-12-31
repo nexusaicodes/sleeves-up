@@ -29,29 +29,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
 import com.adevinta.spark.components.buttons.Ghost
-import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.data.HabitDraft
 import com.checkin.app.ui.components.CROSSFADE_MS
 import com.checkin.app.ui.components.ConstrainedContent
 import com.checkin.app.ui.components.FullScreenAction
 import com.checkin.app.ui.components.FullScreenMessage
-import com.checkin.app.ui.components.HAIRLINE
 import com.checkin.app.ui.components.HabitExampleIcon
 import com.checkin.app.ui.components.MESSAGE_BODY_TO_ACTION_GAP
 import com.checkin.app.ui.components.Spacing
+import com.checkin.app.ui.components.UnderlinedLabel
 import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.components.cyclingHabitExample
 import com.checkin.app.ui.components.dismissKeyboardOnTap
@@ -188,34 +183,6 @@ fun NameHabitScreen(entry: HabitEntry, viewModel: HabitsViewModel, offerSignIn: 
         }
     }
 }
-
-/**
- * The other way in's label, underlined [UNDERLINE_GAP] below each line's baseline in a [HAIRLINE] of
- * the label's own colour, clear of descenders, where a text decoration's underline would touch them.
- */
-@Composable
-private fun UnderlinedLabel(text: String) {
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    Text(
-        text = text,
-        onTextLayout = { layout = it },
-        modifier = Modifier
-            .padding(bottom = UNDERLINE_GAP)
-            .drawBehind {
-                val drawn = layout ?: return@drawBehind
-                val color = drawn.layoutInput.style.color
-                if (!color.isSpecified) return@drawBehind
-                val stroke = HAIRLINE.toPx()
-                for (line in 0 until drawn.lineCount) {
-                    val y = drawn.getLineBaseline(line) + UNDERLINE_GAP.toPx() - stroke / 2
-                    drawLine(color, Offset(drawn.getLineLeft(line), y), Offset(drawn.getLineRight(line), y), stroke)
-                }
-            },
-    )
-}
-
-/** The underline's distance below the baseline: `Spacing.S`, clear of the label's descenders. */
-private val UNDERLINE_GAP = Spacing.S
 
 /** How far the step rises into place as it enters: `Spacing.Xxl`, the distance the tour's lines rise out. */
 private val ENTRANCE_RISE = Spacing.Xxl

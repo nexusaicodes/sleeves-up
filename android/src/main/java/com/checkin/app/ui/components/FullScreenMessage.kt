@@ -30,7 +30,7 @@ import com.checkin.app.ui.theme.LocalAppTypography
 
 /**
  * The app's one full-screen message: an icon, a title, a paragraph, and whatever the caller puts
- * below them.
+ * below them. A null [message] draws no paragraph and leaves no gap for one.
  *
  * The presence gate's stops, the welcome tour's pages and the naming step are this arrangement with
  * different words, drawn from here so that a change to the spacing, the insets or the behaviour at a
@@ -47,7 +47,7 @@ import com.checkin.app.ui.theme.LocalAppTypography
 fun FullScreenMessage(
     icon: @Composable () -> Unit,
     title: String,
-    message: String,
+    message: String?,
     modifier: Modifier = Modifier,
     anchorTop: Boolean = false,
     anchorAllowance: Dp = 0.dp,
@@ -71,13 +71,15 @@ fun FullScreenMessage(
                 style = LocalAppTypography.current.headlineSmall,
                 textAlign = TextAlign.Center,
             )
-            Spacer(modifier = Modifier.height(Spacing.L))
-            Text(
-                text = message,
-                style = SparkTheme.typography.body2,
-                textAlign = TextAlign.Center,
-                color = SparkTheme.colors.onBackgroundVariant,
-            )
+            if (message != null) {
+                Spacer(modifier = Modifier.height(Spacing.L))
+                Text(
+                    text = message,
+                    style = SparkTheme.typography.body2,
+                    textAlign = TextAlign.Center,
+                    color = SparkTheme.colors.onBackgroundVariant,
+                )
+            }
             actions()
         }
     }
@@ -130,8 +132,9 @@ fun FullScreenAction(text: String, onClick: () -> Unit, modifier: Modifier = Mod
 val MESSAGE_PADDING = Spacing.Xxl
 
 /**
- * The space between the paragraph and whatever a caller puts in `actions`. The slot adds none of its
- * own, so each caller spaces from this one value rather than choosing a gap of its own.
+ * The space between the paragraph, or the title with none, and whatever a caller puts in `actions`.
+ * The slot adds none of its own, so each caller spaces from this one value rather than choosing a gap
+ * of its own.
  */
 val MESSAGE_BODY_TO_ACTION_GAP = Spacing.Xl
 

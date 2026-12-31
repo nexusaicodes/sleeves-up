@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// The app's buttons, Spark's rebranded set: `primary` is ink (one per screen), `secondary` brass,
-/// `tertiary` outlined and `ghost` text alone (`link` the same, its label underlined: the naming
-/// step's other way in), every label in Label (`labelLarge`). Each is 48 tall in content;
-/// `fullScreen` is the primary at 56, the action pinned below a full-screen page. None is ever red: an
-/// action is coloured by what it does, never by an outcome.
+/// `tertiary` outlined and `ghost` text alone (`link` the same, its label underlined: the other
+/// way in on the naming step and sync's introduction), every label in Label (`labelLarge`). Each is 48
+/// tall in content; `fullScreen` is the primary at 56, the action pinned below a full-screen page. None
+/// is ever red: an action is coloured by what it does, never by an outcome.
 struct AppButtonStyle: ButtonStyle {
 
     enum Kind { case primary, secondary, tertiary, ghost }

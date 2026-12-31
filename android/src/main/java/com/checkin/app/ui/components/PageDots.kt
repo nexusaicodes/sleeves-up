@@ -17,7 +17,7 @@ import com.checkin.app.R
 
 /**
  * A pager's position: a [DOT_SIZE] dot a page, [Spacing.Xs] apart, the current one in `main` and the
- * rest in `outline`. The welcome tour's pages and sync's introduction.
+ * rest in `outline`. The welcome tour's pages.
  *
  * The row speaks the position and its dots say nothing, because `HorizontalPager` publishes a scroll
  * range and no page count — TalkBack never announces "page 2 of 3" on its own, and three unlabelled

@@ -439,14 +439,12 @@
         <item quantity="many">Enviar un código nuevo en %d de minutos</item>
         <item quantity="other">Enviar un código nuevo en %d minutos</item>
     </plurals>
-    <string name="sync_intro_devices_title">Un solo registro en todos tus dispositivos</string>
-    <string name="sync_intro_devices_body">Crea una cuenta con tu correo, y tus hábitos y sesiones te seguirán a cada dispositivo en el que inicies sesión.</string>
-    <string name="sync_intro_private_title">Siempre privado</string>
-    <string name="sync_intro_private_body">Tu registro viaja por una conexión cifrada y se guarda de forma segura. Nunca se comparte, se vende ni se usa para anuncios.</string>
-    <string name="sync_intro_cost_title">Una sola compra, tuya para siempre</string>
-    <string name="sync_intro_cost_priced">La sincronización cuesta %1$s una sola vez, sin suscripción.</string>
-    <string name="sync_intro_cost_unpriced">La sincronización es una compra única, sin suscripción.</string>
-    <string name="sync_intro_covers">Cubre todos los dispositivos en los que inicies sesión con este correo.</string>
+    <string name="sync_intro_title">Un solo registro en todos tus dispositivos</string>
+    <string name="sync_intro_devices">Tus hábitos y sesiones te siguen a cada dispositivo en el que inicies sesión.</string>
+    <string name="sync_intro_private">Cifrado en tránsito y guardado de forma segura. Nunca se comparte, se vende ni se usa para anuncios.</string>
+    <string name="sync_intro_price">%1$s una sola vez, sin suscripción.</string>
+    <string name="sync_intro_price_unknown">Una sola compra, sin suscripción.</string>
+    <string name="sync_intro_have_account">Ya tengo una cuenta</string>
     <string name="sync_status_never">Aún sin sincronizar.</string>
     <string name="sync_last_synced_today">Última sincronización: %1$s.</string>
     <string name="sync_last_synced">Última sincronización: %1$s, %2$s.</string>

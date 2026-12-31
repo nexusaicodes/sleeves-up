@@ -429,14 +429,12 @@
         <item quantity="one">%d मिनट में नया कोड भेजें</item>
         <item quantity="other">%d मिनट में नया कोड भेजें</item>
     </plurals>
-    <string name="sync_intro_devices_title">हर डिवाइस पर एक ही रिकॉर्ड</string>
-    <string name="sync_intro_devices_body">अपने ईमेल से खाता बनाएँ, और आपकी आदतें और सेशन हर उस डिवाइस पर मिलेंगे जिस पर आप साइन इन करेंगे।</string>
-    <string name="sync_intro_private_title">निजी रहता है</string>
-    <string name="sync_intro_private_body">आपका रिकॉर्ड एन्क्रिप्टेड कनेक्शन से जाता है और सुरक्षित रखा जाता है। इसे कभी शेयर नहीं किया जाता, बेचा नहीं जाता और विज्ञापनों के लिए इस्तेमाल नहीं किया जाता।</string>
-    <string name="sync_intro_cost_title">एक बार ख़रीदें, हमेशा के लिए आपका</string>
-    <string name="sync_intro_cost_priced">सिंक की क़ीमत %1$s है, सिर्फ़ एक बार, कोई सब्सक्रिप्शन नहीं।</string>
-    <string name="sync_intro_cost_unpriced">सिंक एक बार की ख़रीद है, कोई सब्सक्रिप्शन नहीं।</string>
-    <string name="sync_intro_covers">इस ईमेल से आप जिस भी डिवाइस पर साइन इन करेंगे, सब इसमें शामिल हैं।</string>
+    <string name="sync_intro_title">हर डिवाइस पर एक ही रिकॉर्ड</string>
+    <string name="sync_intro_devices">आपकी आदतें और सेशन हर उस डिवाइस पर मिलेंगे जिस पर आप साइन इन करेंगे।</string>
+    <string name="sync_intro_private">भेजते समय एन्क्रिप्टेड और सुरक्षित रखा जाता है। कभी शेयर नहीं किया जाता, बेचा नहीं जाता और न विज्ञापनों में इस्तेमाल होता है।</string>
+    <string name="sync_intro_price">%1$s सिर्फ़ एक बार, कोई सब्सक्रिप्शन नहीं।</string>
+    <string name="sync_intro_price_unknown">एक बार की ख़रीद, कोई सब्सक्रिप्शन नहीं।</string>
+    <string name="sync_intro_have_account">मेरा खाता पहले से है</string>
     <string name="sync_status_never">अभी सिंक नहीं हुआ है।</string>
     <string name="sync_last_synced_today">पिछला सिंक: %1$s।</string>
     <string name="sync_last_synced">पिछला सिंक: %1$s, %2$s।</string>

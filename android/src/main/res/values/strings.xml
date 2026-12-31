@@ -625,14 +625,12 @@
         <item quantity="one">Send a new code in %d minute</item>
         <item quantity="other">Send a new code in %d minutes</item>
     </plurals>
-    <string name="sync_intro_devices_title">One record on every device</string>
-    <string name="sync_intro_devices_body">Create an account with your email, and your habits and sessions follow you to every device you sign in on.</string>
-    <string name="sync_intro_private_title">Kept private</string>
-    <string name="sync_intro_private_body">Your record travels over an encrypted connection and is stored securely. It\'s never shared, sold or used for ads.</string>
-    <string name="sync_intro_cost_title">One purchase, yours for good</string>
-    <string name="sync_intro_cost_priced">Sync costs %1$s once, with no subscription.</string>
-    <string name="sync_intro_cost_unpriced">Sync is a one-time purchase, with no subscription.</string>
-    <string name="sync_intro_covers">It covers every device you sign in on with this email.</string>
+    <string name="sync_intro_title">One record on every device</string>
+    <string name="sync_intro_devices">Your habits and sessions follow you to every device you sign in on.</string>
+    <string name="sync_intro_private">Encrypted on the way and stored securely. Never shared, sold or used for ads.</string>
+    <string name="sync_intro_price">%1$s once, with no subscription.</string>
+    <string name="sync_intro_price_unknown">One purchase, with no subscription.</string>
+    <string name="sync_intro_have_account">I already have an account</string>
     <string name="sync_status_never">Not synced yet.</string>
     <string name="sync_last_synced_today">Last synced at %1$s.</string>
     <string name="sync_last_synced">Last synced %1$s at %2$s.</string>

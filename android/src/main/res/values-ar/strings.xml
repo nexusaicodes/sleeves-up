@@ -468,14 +468,12 @@
         <item quantity="many">أرسل رمزًا جديدًا بعد %d دقيقة</item>
         <item quantity="other">أرسل رمزًا جديدًا بعد %d دقيقة</item>
     </plurals>
-    <string name="sync_intro_devices_title">سجلّ واحد على كل أجهزتك</string>
-    <string name="sync_intro_devices_body">أنشئ حسابًا ببريدك الإلكتروني، فتنتقل عاداتك وجلساتك معك إلى كل جهاز تسجّل الدخول فيه.</string>
-    <string name="sync_intro_private_title">خاصّ بك</string>
-    <string name="sync_intro_private_body">يُنقل سجلّك عبر اتصال مشفّر ويُحفظ بأمان، ولا يُشارَك أو يُباع أو يُستخدم للإعلانات أبدًا.</string>
-    <string name="sync_intro_cost_title">شراء واحد يبقى لك دائمًا</string>
-    <string name="sync_intro_cost_priced">تكلفة المزامنة %1$s مرة واحدة، بلا اشتراك.</string>
-    <string name="sync_intro_cost_unpriced">المزامنة شراء لمرة واحدة، بلا اشتراك.</string>
-    <string name="sync_intro_covers">ويشمل كل جهاز تسجّل الدخول فيه بهذا البريد.</string>
+    <string name="sync_intro_title">سجلّ واحد على كل أجهزتك</string>
+    <string name="sync_intro_devices">عاداتك وجلساتك معك على كل جهاز تسجّل الدخول فيه.</string>
+    <string name="sync_intro_private">مشفّرة أثناء النقل ومحفوظة بأمان. لا تُشارَك أو تُباع أو تُستخدم للإعلانات أبدًا.</string>
+    <string name="sync_intro_price">%1$s مرة واحدة، بلا اشتراك.</string>
+    <string name="sync_intro_price_unknown">شراء واحد، بلا اشتراك.</string>
+    <string name="sync_intro_have_account">لديّ حساب بالفعل</string>
     <string name="sync_status_never">لم تتم المزامنة بعد.</string>
     <string name="sync_last_synced_today">آخر مزامنة الساعة %1$s.</string>
     <string name="sync_last_synced">آخر مزامنة %1$s الساعة %2$s.</string>
