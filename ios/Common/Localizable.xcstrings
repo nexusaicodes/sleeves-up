@@ -2389,28 +2389,6 @@
         }
       }
     },
-    "Even a few minutes counts." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "حتى بضع دقائق تُحتسب."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hasta unos minutos cuentan."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "कुछ मिनट भी गिने जाते हैं।"
-          }
-        }
-      }
-    },
     "Evening" : {
       "localizations" : {
         "ar" : {
@@ -6880,207 +6858,94 @@
         }
       }
     },
-    "Create an account with your email, and your habits and sessions follow you to every device you sign in on." : {
+    "Your habits and sessions follow you to every device you sign in on." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أنشئ حسابًا ببريدك الإلكتروني، فتنتقل عاداتك وجلساتك معك إلى كل جهاز تسجّل الدخول فيه."
+            "value" : "عاداتك وجلساتك معك على كل جهاز تسجّل الدخول فيه."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crea una cuenta con tu correo, y tus hábitos y sesiones te seguirán a cada dispositivo en el que inicies sesión."
+            "value" : "Tus hábitos y sesiones te siguen a cada dispositivo en el que inicies sesión."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "अपने ईमेल से खाता बनाएँ, और आपकी आदतें और सेशन हर उस डिवाइस पर मिलेंगे जिस पर आप साइन इन करेंगे।"
+            "value" : "आपकी आदतें और सेशन हर उस डिवाइस पर मिलेंगे जिस पर आप साइन इन करेंगे।"
           }
         }
       }
     },
-    "Kept private" : {
+    "Encrypted on the way and stored securely. Never shared, sold or used for ads." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "خاصّ بك"
+            "value" : "مشفّرة أثناء النقل ومحفوظة بأمان. لا تُشارَك أو تُباع أو تُستخدم للإعلانات أبدًا."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Siempre privado"
+            "value" : "Cifrado en tránsito y guardado de forma segura. Nunca se comparte, se vende ni se usa para anuncios."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "निजी रहता है"
+            "value" : "भेजते समय एन्क्रिप्टेड और सुरक्षित रखा जाता है। कभी शेयर नहीं किया जाता, बेचा नहीं जाता और न विज्ञापनों में इस्तेमाल होता है।"
           }
         }
       }
     },
-    "Your record travels over an encrypted connection and is stored securely. It's never shared, sold or used for ads." : {
+    "%@ once for all your devices. No subscription." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يُنقل سجلّك عبر اتصال مشفّر ويُحفظ بأمان، ولا يُشارَك أو يُباع أو يُستخدم للإعلانات أبدًا."
+            "value" : "%@ مرة واحدة لكل أجهزتك. بلا اشتراك."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu registro viaja por una conexión cifrada y se guarda de forma segura. Nunca se comparte, se vende ni se usa para anuncios."
+            "value" : "%@ una sola vez para todos tus dispositivos. Sin suscripción."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "आपका रिकॉर्ड एन्क्रिप्टेड कनेक्शन से जाता है और सुरक्षित रखा जाता है। इसे कभी शेयर नहीं किया जाता, बेचा नहीं जाता और विज्ञापनों के लिए इस्तेमाल नहीं किया जाता।"
+            "value" : "%@ सिर्फ़ एक बार, आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।"
           }
         }
       }
     },
-    "One purchase, yours for good" : {
+    "One purchase for all your devices. No subscription." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "شراء واحد يبقى لك دائمًا"
+            "value" : "شراء واحد لكل أجهزتك. بلا اشتراك."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una sola compra, tuya para siempre"
+            "value" : "Una sola compra para todos tus dispositivos. Sin suscripción."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "एक बार ख़रीदें, हमेशा के लिए आपका"
-          }
-        }
-      }
-    },
-    "Sync costs %@ once, with no subscription." : {
-      "comment" : "Sync screen (Android sync_*).",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تكلفة المزامنة %1$@ مرة واحدة، بلا اشتراك."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La sincronización cuesta %@ una sola vez, sin suscripción."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "सिंक की क़ीमत %@ है, सिर्फ़ एक बार, कोई सब्सक्रिप्शन नहीं।"
-          }
-        }
-      }
-    },
-    "Sync is a one-time purchase, with no subscription." : {
-      "comment" : "Sync screen (Android sync_*).",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "المزامنة شراء لمرة واحدة، بلا اشتراك."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La sincronización es una compra única, sin suscripción."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "सिंक एक बार की ख़रीद है, कोई सब्सक्रिप्शन नहीं।"
-          }
-        }
-      }
-    },
-    "It covers every device you sign in on with this email." : {
-      "comment" : "Sync screen (Android sync_*).",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ويشمل كل جهاز تسجّل الدخول فيه بهذا البريد."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cubre todos los dispositivos en los que inicies sesión con este correo."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "इस ईमेल से आप जिस भी डिवाइस पर साइन इन करेंगे, सब इसमें शामिल हैं।"
-          }
-        }
-      }
-    },
-    "Next" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "التالي"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siguiente"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "आगे"
-          }
-        }
-      }
-    },
-    "Page %lld of %lld" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الصفحة %1$lld من %2$lld"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Página %1$lld de %2$lld"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "पेज %1$lld, कुल %2$lld"
+            "value" : "एक ही ख़रीद, आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।"
           }
         }
       }
@@ -7108,25 +6973,25 @@
         }
       }
     },
-    "We'll send you a 6-digit code to sign in. A new email starts a new account." : {
+    "We'll send you a 6-digit code. If you already have an account, use the same email." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "سنرسل إليك رمزًا من 6 أرقام لتسجيل الدخول. والبريد الجديد يبدأ حسابًا جديدًا."
+            "value" : "سنرسل إليك رمزًا من 6 أرقام. إذا كان لديك حساب بالفعل، فاستخدم البريد نفسه."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Te enviaremos un código de 6 dígitos para iniciar sesión. Un correo nuevo crea una cuenta nueva."
+            "value" : "Te enviaremos un código de 6 dígitos. Si ya tienes una cuenta, usa el mismo correo."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "साइन इन के लिए हम आपको 6 अंकों का कोड भेजेंगे। नए ईमेल से नया खाता बनता है।"
+            "value" : "हम आपको 6 अंकों का कोड भेजेंगे। अगर आपका खाता पहले से है, तो वही ईमेल इस्तेमाल करें।"
           }
         }
       }

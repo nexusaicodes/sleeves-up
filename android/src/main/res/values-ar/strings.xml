@@ -154,7 +154,6 @@
 
     <!-- Empty / first-run states -->
     <string name="empty_checkin_title">جاهز متى كنت جاهزًا</string>
-    <string name="empty_checkin_message">حتى بضع دقائق تُحتسب.</string>
     <string name="empty_no_habit_title">لا توجد عادة نشطة</string>
     <string name="empty_no_habit_message">أضف عادة أو استعد عادة مؤرشفة لتسجيل حضورك.</string>
     <string name="empty_no_habit_restore">استعادة عادة</string>
@@ -399,7 +398,7 @@
     <string name="sync_row">المزامنة بين الأجهزة</string>
     <string name="cd_paid_feature">ميزة مدفوعة</string>
     <string name="sync_email_title">أدخل بريدك الإلكتروني</string>
-    <string name="sync_email_body">سنرسل إليك رمزًا من 6 أرقام لتسجيل الدخول. والبريد الجديد يبدأ حسابًا جديدًا.</string>
+    <string name="sync_email_body">سنرسل إليك رمزًا من 6 أرقام. إذا كان لديك حساب بالفعل، فاستخدم البريد نفسه.</string>
     <string name="sync_email_label">البريد الإلكتروني</string>
     <string name="sync_send_code">أرسل الرمز</string>
     <string name="sync_code_body">أدخل الرمز المكوّن من 6 أرقام المرسل إلى %1$s.</string>
@@ -468,14 +467,11 @@
         <item quantity="many">أرسل رمزًا جديدًا بعد %d دقيقة</item>
         <item quantity="other">أرسل رمزًا جديدًا بعد %d دقيقة</item>
     </plurals>
-    <string name="sync_intro_devices_title">سجلّ واحد على كل أجهزتك</string>
-    <string name="sync_intro_devices_body">أنشئ حسابًا ببريدك الإلكتروني، فتنتقل عاداتك وجلساتك معك إلى كل جهاز تسجّل الدخول فيه.</string>
-    <string name="sync_intro_private_title">خاصّ بك</string>
-    <string name="sync_intro_private_body">يُنقل سجلّك عبر اتصال مشفّر ويُحفظ بأمان، ولا يُشارَك أو يُباع أو يُستخدم للإعلانات أبدًا.</string>
-    <string name="sync_intro_cost_title">شراء واحد يبقى لك دائمًا</string>
-    <string name="sync_intro_cost_priced">تكلفة المزامنة %1$s مرة واحدة، بلا اشتراك.</string>
-    <string name="sync_intro_cost_unpriced">المزامنة شراء لمرة واحدة، بلا اشتراك.</string>
-    <string name="sync_intro_covers">ويشمل كل جهاز تسجّل الدخول فيه بهذا البريد.</string>
+    <string name="sync_intro_title">سجلّ واحد على كل أجهزتك</string>
+    <string name="sync_intro_devices">عاداتك وجلساتك معك على كل جهاز تسجّل الدخول فيه.</string>
+    <string name="sync_intro_private">مشفّرة أثناء النقل ومحفوظة بأمان. لا تُشارَك أو تُباع أو تُستخدم للإعلانات أبدًا.</string>
+    <string name="sync_intro_price">%1$s مرة واحدة لكل أجهزتك. بلا اشتراك.</string>
+    <string name="sync_intro_price_unknown">شراء واحد لكل أجهزتك. بلا اشتراك.</string>
     <string name="sync_status_never">لم تتم المزامنة بعد.</string>
     <string name="sync_last_synced_today">آخر مزامنة الساعة %1$s.</string>
     <string name="sync_last_synced">آخر مزامنة %1$s الساعة %2$s.</string>

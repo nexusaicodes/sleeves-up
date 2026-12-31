@@ -212,18 +212,13 @@ struct CheckInView: View {
     }
 
     /// The words under the settling mark until a habit's first check-in, where a readout could only be
-    /// zero, Android's `FirstCheckInWelcome`. The message says that any length counts and leaves the action
-    /// to the button. Every new habit shows this, so the words must suit a third habit as well as a first.
+    /// zero, Android's `FirstCheckInWelcome`. They leave the action to the button. Every new habit shows
+    /// this, so they must suit a third habit as well as a first.
     private var welcome: some View {
-        VStack(spacing: Spacing.xs) {
-            Text(String(app: "Ready when you are"))
-                .font(AppFont.titleLarge)
-                .foregroundStyle(Palette.ink)
-            Text(String(app: "Even a few minutes counts."))
-                .font(AppFont.bodyMedium)
-                .foregroundStyle(Palette.inkMuted)
-        }
-        .multilineTextAlignment(.center)
+        Text(String(app: "Ready when you are"))
+            .font(AppFont.titleLarge)
+            .foregroundStyle(Palette.ink)
+            .multilineTextAlignment(.center)
     }
 
     /// `EmptyState` under the brand mark in ink rather than a symbol.

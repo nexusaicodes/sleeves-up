@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.buttons.Button
@@ -30,7 +29,7 @@ import com.checkin.app.ui.theme.LocalAppTypography
 
 /**
  * The app's one full-screen message: an icon, a title, a paragraph, and whatever the caller puts
- * below them.
+ * below them. A null [message] draws no paragraph and leaves no gap for one.
  *
  * The presence gate's stops, the welcome tour's pages and the naming step are this arrangement with
  * different words, drawn from here so that a change to the spacing, the insets or the behaviour at a
@@ -40,21 +39,19 @@ import com.checkin.app.ui.theme.LocalAppTypography
  *
  * The content is centred in the viewport, unless [anchorTop]: then the icon's top sits at
  * [ANCHOR_TOP_FRACTION] of the viewport's height, so a run of pages with paragraphs of different
- * lengths keeps its icon and title still from page to page. [anchorAllowance] is the height something
- * under this page takes that the pages after it do not give up, counted so the icon stays still there too.
+ * lengths keeps its icon and title still from page to page.
  */
 @Composable
 fun FullScreenMessage(
     icon: @Composable () -> Unit,
     title: String,
-    message: String,
+    message: String?,
     modifier: Modifier = Modifier,
     anchorTop: Boolean = false,
-    anchorAllowance: Dp = 0.dp,
     actions: @Composable ColumnScope.() -> Unit = {},
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val anchor = ((maxHeight + anchorAllowance) * ANCHOR_TOP_FRACTION - MESSAGE_PADDING).coerceAtLeast(0.dp)
+        val anchor = (maxHeight * ANCHOR_TOP_FRACTION - MESSAGE_PADDING).coerceAtLeast(0.dp)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -71,13 +68,15 @@ fun FullScreenMessage(
                 style = LocalAppTypography.current.headlineSmall,
                 textAlign = TextAlign.Center,
             )
-            Spacer(modifier = Modifier.height(Spacing.L))
-            Text(
-                text = message,
-                style = SparkTheme.typography.body2,
-                textAlign = TextAlign.Center,
-                color = SparkTheme.colors.onBackgroundVariant,
-            )
+            if (message != null) {
+                Spacer(modifier = Modifier.height(Spacing.L))
+                Text(
+                    text = message,
+                    style = SparkTheme.typography.body2,
+                    textAlign = TextAlign.Center,
+                    color = SparkTheme.colors.onBackgroundVariant,
+                )
+            }
             actions()
         }
     }
@@ -130,8 +129,9 @@ fun FullScreenAction(text: String, onClick: () -> Unit, modifier: Modifier = Mod
 val MESSAGE_PADDING = Spacing.Xxl
 
 /**
- * The space between the paragraph and whatever a caller puts in `actions`. The slot adds none of its
- * own, so each caller spaces from this one value rather than choosing a gap of its own.
+ * The space between the paragraph, or the title with none, and whatever a caller puts in `actions`.
+ * The slot adds none of its own, so each caller spaces from this one value rather than choosing a gap
+ * of its own.
  */
 val MESSAGE_BODY_TO_ACTION_GAP = Spacing.Xl
 

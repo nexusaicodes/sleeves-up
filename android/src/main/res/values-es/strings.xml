@@ -152,7 +152,6 @@
 
     <!-- Empty / first-run states -->
     <string name="empty_checkin_title">Cuando quieras</string>
-    <string name="empty_checkin_message">Hasta unos minutos cuentan.</string>
     <string name="empty_no_habit_title">Ningún hábito activo</string>
     <string name="empty_no_habit_message">Añade un hábito o restaura uno para hacer check-in.</string>
     <string name="empty_no_habit_restore">Restaurar hábito</string>
@@ -382,7 +381,7 @@
     <string name="sync_row">Sincronizar entre dispositivos</string>
     <string name="cd_paid_feature">Función de pago</string>
     <string name="sync_email_title">Escribe tu correo</string>
-    <string name="sync_email_body">Te enviaremos un código de 6 dígitos para iniciar sesión. Un correo nuevo crea una cuenta nueva.</string>
+    <string name="sync_email_body">Te enviaremos un código de 6 dígitos. Si ya tienes una cuenta, usa el mismo correo.</string>
     <string name="sync_email_label">Correo</string>
     <string name="sync_send_code">Enviar código</string>
     <string name="sync_code_body">Escribe el código de 6 dígitos enviado a %1$s.</string>
@@ -439,14 +438,11 @@
         <item quantity="many">Enviar un código nuevo en %d de minutos</item>
         <item quantity="other">Enviar un código nuevo en %d minutos</item>
     </plurals>
-    <string name="sync_intro_devices_title">Un solo registro en todos tus dispositivos</string>
-    <string name="sync_intro_devices_body">Crea una cuenta con tu correo, y tus hábitos y sesiones te seguirán a cada dispositivo en el que inicies sesión.</string>
-    <string name="sync_intro_private_title">Siempre privado</string>
-    <string name="sync_intro_private_body">Tu registro viaja por una conexión cifrada y se guarda de forma segura. Nunca se comparte, se vende ni se usa para anuncios.</string>
-    <string name="sync_intro_cost_title">Una sola compra, tuya para siempre</string>
-    <string name="sync_intro_cost_priced">La sincronización cuesta %1$s una sola vez, sin suscripción.</string>
-    <string name="sync_intro_cost_unpriced">La sincronización es una compra única, sin suscripción.</string>
-    <string name="sync_intro_covers">Cubre todos los dispositivos en los que inicies sesión con este correo.</string>
+    <string name="sync_intro_title">Un solo registro en todos tus dispositivos</string>
+    <string name="sync_intro_devices">Tus hábitos y sesiones te siguen a cada dispositivo en el que inicies sesión.</string>
+    <string name="sync_intro_private">Cifrado en tránsito y guardado de forma segura. Nunca se comparte, se vende ni se usa para anuncios.</string>
+    <string name="sync_intro_price">%1$s una sola vez para todos tus dispositivos. Sin suscripción.</string>
+    <string name="sync_intro_price_unknown">Una sola compra para todos tus dispositivos. Sin suscripción.</string>
     <string name="sync_status_never">Aún sin sincronizar.</string>
     <string name="sync_last_synced_today">Última sincronización: %1$s.</string>
     <string name="sync_last_synced">Última sincronización: %1$s, %2$s.</string>

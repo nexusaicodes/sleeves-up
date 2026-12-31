@@ -2,9 +2,6 @@ package com.checkin.app.ui.checkin
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -144,9 +141,9 @@ internal fun SessionTimer(elapsedMs: Long, running: Boolean, modifier: Modifier 
 
 /**
  * What stands in the gauge's place until a habit's first check-in, where a readout could only be zero:
- * the mark at the gauge's size, settling and then still, over an invitation. The message says that any
- * length counts and leaves the action to the button. Every new habit shows this, so the words must suit
- * a third habit as well as a first and never welcome anyone to the app.
+ * the mark at the gauge's size, settling and then still, over an invitation that leaves the action to
+ * the button. Every new habit shows this, so the words must suit a third habit as well as a first and
+ * never welcome anyone to the app.
  */
 @Composable
 internal fun FirstCheckInWelcome(modifier: Modifier = Modifier, markSize: Dp = MARK_MAX) {
@@ -155,20 +152,11 @@ internal fun FirstCheckInWelcome(modifier: Modifier = Modifier, markSize: Dp = M
         modifier = modifier,
         content = {
             BrandGrid(color = SparkTheme.colors.main, settle = true)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = stringResource(R.string.empty_checkin_title),
-                    style = LocalAppTypography.current.titleLarge,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(Spacing.Xs))
-                Text(
-                    text = stringResource(R.string.empty_checkin_message),
-                    style = SparkTheme.typography.body2,
-                    color = SparkTheme.colors.onBackgroundVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
+            Text(
+                text = stringResource(R.string.empty_checkin_title),
+                style = LocalAppTypography.current.titleLarge,
+                textAlign = TextAlign.Center,
+            )
         },
     )
 }

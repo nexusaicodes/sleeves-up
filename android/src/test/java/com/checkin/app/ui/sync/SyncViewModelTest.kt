@@ -179,6 +179,7 @@ class SyncViewModelTest {
         vm.onResumed()
         runCurrent()
         assertEquals(SetupStep.PURCHASE, vm.uiState.value.progress.step)
+        assertEquals("the step names its account", "a@example.com", vm.uiState.value.progress.email)
 
         vm.restore()
         runCurrent()

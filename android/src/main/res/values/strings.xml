@@ -225,9 +225,8 @@
     <string name="welcome_start">Get started</string>
 
     <!-- Empty / first-run states -->
-    <!-- Check-In until a habit's first session, for every new habit. The message says any length counts. -->
+    <!-- Check-In until a habit's first session, for every new habit. -->
     <string name="empty_checkin_title">Ready when you are</string>
-    <string name="empty_checkin_message">Even a few minutes counts.</string>
     <!-- Check-In while every habit is archived, over Restore habit and New habit (habit_new). -->
     <string name="empty_no_habit_title">No active habit</string>
     <string name="empty_no_habit_message">Add a habit or restore one to check in.</string>
@@ -572,7 +571,7 @@
     <!-- The crown on a row that opens a paid feature, spoken. -->
     <string name="cd_paid_feature">Paid feature</string>
     <string name="sync_email_title">Enter your email</string>
-    <string name="sync_email_body">We\'ll send you a 6-digit code to sign in. A new email starts a new account.</string>
+    <string name="sync_email_body">We\'ll send you a 6-digit code. If you already have an account, use the same email.</string>
     <string name="sync_email_label">Email</string>
     <string name="sync_send_code">Send code</string>
     <string name="sync_code_body">Enter the 6-digit code sent to %1$s.</string>
@@ -625,14 +624,11 @@
         <item quantity="one">Send a new code in %d minute</item>
         <item quantity="other">Send a new code in %d minutes</item>
     </plurals>
-    <string name="sync_intro_devices_title">One record on every device</string>
-    <string name="sync_intro_devices_body">Create an account with your email, and your habits and sessions follow you to every device you sign in on.</string>
-    <string name="sync_intro_private_title">Kept private</string>
-    <string name="sync_intro_private_body">Your record travels over an encrypted connection and is stored securely. It\'s never shared, sold or used for ads.</string>
-    <string name="sync_intro_cost_title">One purchase, yours for good</string>
-    <string name="sync_intro_cost_priced">Sync costs %1$s once, with no subscription.</string>
-    <string name="sync_intro_cost_unpriced">Sync is a one-time purchase, with no subscription.</string>
-    <string name="sync_intro_covers">It covers every device you sign in on with this email.</string>
+    <string name="sync_intro_title">One record on every device</string>
+    <string name="sync_intro_devices">Your habits and sessions follow you to every device you sign in on.</string>
+    <string name="sync_intro_private">Encrypted on the way and stored securely. Never shared, sold or used for ads.</string>
+    <string name="sync_intro_price">%1$s once for all your devices. No subscription.</string>
+    <string name="sync_intro_price_unknown">One purchase for all your devices. No subscription.</string>
     <string name="sync_status_never">Not synced yet.</string>
     <string name="sync_last_synced_today">Last synced at %1$s.</string>
     <string name="sync_last_synced">Last synced %1$s at %2$s.</string>
