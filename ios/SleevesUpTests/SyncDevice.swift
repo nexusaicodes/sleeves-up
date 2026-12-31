@@ -11,7 +11,7 @@ final class FakePurchases: SyncPurchases {
     var ownedProof: String?
     var unfinishedProof: String?
     var priced: String? = "$9.99"
-    var refundSent = false
+    var refund = RefundRequest.cancelled
     private(set) var finished: [String] = []
     /// The account each purchase was tied to, in order; nil for one bought signed out.
     private(set) var ties: [String?] = []
@@ -23,7 +23,7 @@ final class FakePurchases: SyncPurchases {
         if case let .purchased(proof) = bought { ownedProof = proof }
         return bought
     }
-    func requestRefund() async -> Bool { refundSent }
+    func requestRefund() async -> RefundRequest { refund }
     func owned() async -> String? { ownedProof }
     func unfinished() async -> String? { unfinishedProof }
     func finish(_ proof: String) async {

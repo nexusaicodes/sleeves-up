@@ -207,6 +207,7 @@ class SyncViewModel(
     private suspend fun advance() {
         val stage = account.stage()
         val joining = _uiState.value.joining ?: owesJoin(stage)
+        val paidTwice = owesRefund()
         _uiState.update {
             it.copy(
                 loaded = true,
@@ -214,7 +215,7 @@ class SyncViewModel(
                 hasToken = store.token != null,
                 note = noteOf(store.lastSyncProblem),
                 deletionDueAt = store.deletionDueAt,
-                paidTwice = store.signedOutPurchase == SignedOutPurchase.DUPLICATE,
+                paidTwice = paidTwice,
             )
         }
         when (stage) {
@@ -231,6 +232,10 @@ class SyncViewModel(
             }
         }
     }
+
+    /** A second payment to give back: paid, and acknowledged for no account, so Play still refunds it. */
+    private suspend fun owesRefund(): Boolean =
+        store.signedOutPurchase == SignedOutPurchase.DUPLICATE && purchases.unacknowledged() != null
 
     private suspend fun owesJoin(stage: SetupStage): Boolean = SyncSetupRules.showsFirstRunJoin(
         habitOwedName = habitOwedName(),
@@ -354,7 +359,7 @@ class SyncViewModel(
         when (val result = account.signIn(code.trim())) {
             is ApiResult.Ok -> {
                 // Said here alone: on any later read, a paid account may owe that to this very purchase.
-                if (store.signedOutPurchase == SignedOutPurchase.WAITING && result.value.account?.entitled == true) {
+                if (store.signedOutPurchase != null && result.value.account?.entitled == true) {
                     store.signedOutPurchase = SignedOutPurchase.DUPLICATE
                 }
                 advance()
@@ -387,7 +392,10 @@ class SyncViewModel(
                 hold()
             }
             SyncPurchases.Bought.AlreadyOwned -> alreadyOwned(signedIn)
-            SyncPurchases.Bought.Pending -> _uiState.update { it.copy(pending = true) }
+            SyncPurchases.Bought.Pending -> {
+                if (!signedIn) store.signedOutPurchase = SignedOutPurchase.PENDING
+                _uiState.update { it.copy(pending = true) }
+            }
             SyncPurchases.Bought.Cancelled -> Unit
             SyncPurchases.Bought.Failed -> say(Problem.PURCHASE_FAILED)
         }
@@ -431,9 +439,9 @@ class SyncViewModel(
         store.signedOutPurchase = null
         when (val result = account.registerPurchase(SyncPurchases.PRODUCT_ID, purchaseToken)) {
             is ApiResult.Ok -> {
-                purchases.acknowledge(purchaseToken)
                 // Going on would come straight back here, to register it again without end.
                 if (!result.value.entitled) return say(Problem.NOT_PAID)
+                purchases.acknowledge(purchaseToken)
                 _uiState.update { it.copy(held = false) }
                 runner.resume(entitled = true)
                 paid()

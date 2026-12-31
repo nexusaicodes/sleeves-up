@@ -212,11 +212,74 @@ final class SyncScreenTests: XCTestCase {
 
         await model.requestRefund()
         XCTAssertTrue(model.paidTwice, "the form was closed with nothing sent")
-        device.purchases.refundSent = true
+        XCTAssertNil(model.problem)
+        device.purchases.refund = .failed
+        await model.requestRefund()
+        XCTAssertTrue(model.paidTwice)
+        XCTAssertEqual(model.problem, .device)
+        device.purchases.refund = .sent
         await model.requestRefund()
         XCTAssertFalse(model.paidTwice)
         await model.onAppear()
         XCTAssertFalse(model.paidTwice)
+    }
+
+    func testAPendingPaymentIsStillSaidWhenTheScreenOpensAgain() async {
+        await settle { self.model.price != nil }
+        device.purchases.bought = .pending
+        await model.buy()
+        await model.onAppear()
+        XCTAssertTrue(model.pending)
+        await model.cancelSetup()
+        XCTAssertFalse(model.pending)
+    }
+
+    func testASlowPaymentIsCalledASecondOneOnlyOnceItIsPaid() async {
+        server.entitled = true
+        device.purchases.bought = .pending
+        await model.buy()
+        await signIn()
+        XCTAssertEqual(model.step, .done)
+        XCTAssertFalse(model.paidTwice, "nothing is paid yet")
+        device.purchases.ownedProof = "approved"
+        await model.onAppear()
+        XCTAssertTrue(model.paidTwice)
+    }
+
+    func testASlowPaymentAnUnpaidAccountTakesIsNoSecondOne() async {
+        server.entitled = false
+        device.purchases.bought = .pending
+        await model.buy()
+        device.purchases.ownedProof = "approved"
+        await signIn()
+        XCTAssertEqual(model.step, .done)
+        XCTAssertEqual(device.purchases.finished, ["approved"])
+        XCTAssertNil(device.stores.device.signedOutPurchase)
+    }
+
+    func testARegistrationThatLeavesTheAccountUnpaidIsSaidOnceAndNotFinished() async {
+        server.entitled = false
+        device.purchases.ownedProof = "jws"
+        server.intercept = { [server] request in
+            guard request.url.hasSuffix("/purchases") else { return nil }
+            return server!.answer(SyncRequest(
+                method: "GET", url: FakeSyncServer.root + "account", body: nil, contentType: request.contentType,
+                token: request.token, ifMatch: nil
+            ))
+        }
+        await signIn()
+        XCTAssertEqual(model.step, .purchase)
+        XCTAssertEqual(model.problem, .notPaid)
+        XCTAssertEqual(purchasesSent, 1)
+        XCTAssertTrue(device.purchases.finished.isEmpty)
+    }
+
+    func testAProofNamesItsTransactionWhateverItsSignature() {
+        // {"transactionId":"2000000123456789"}, in unpadded base64url.
+        let payload = "eyJ0cmFuc2FjdGlvbklkIjoiMjAwMDAwMDEyMzQ1Njc4OSJ9"
+        XCTAssertEqual(StorePurchases.transactionId(of: "a.\(payload).b"), 2_000_000_123_456_789)
+        XCTAssertEqual(StorePurchases.transactionId(of: "c.\(payload).d"), 2_000_000_123_456_789)
+        XCTAssertNil(StorePurchases.transactionId(of: "jws"))
     }
 
     /// Apple hands an earlier purchase over again without charging, so it is no second payment.

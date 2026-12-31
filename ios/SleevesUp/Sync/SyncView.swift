@@ -17,7 +17,8 @@ struct SyncView: View {
 
     @State private var email = ""
     @State private var code = ""
-    /// The introduction has been passed, for as long as this screen is open.
+    /// The introduction has been passed, for as long as this screen is open. The code step counts as past
+    /// it, so that Use another email leads to the email page.
     @State private var introDone = false
     /// The page's one field, by which it is: each page's field takes focus on arrival.
     private enum Field { case email, code }
@@ -27,8 +28,7 @@ struct SyncView: View {
         Group {
             if !model.loaded {
                 Color.clear
-            } else if model.step == .email && !introDone && !model.held && !model.joining
-                && model.problem != .signedOut && model.note == nil {
+            } else if model.step == .email && !introDone && !model.skipsIntro && !model.joining {
                 SyncIntroView(model: model) {
                     model.beginSignIn()
                     introDone = true
@@ -43,6 +43,7 @@ struct SyncView: View {
         .navigationTitle(Text(String(app: "Sync")))
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.onAppear() }
+        .onChange(of: model.step, initial: true) { if onCode { introDone = true } }
         // Each round that ends, whoever started it, refreshes the finished page.
         .onChange(of: model.roundsEnded) { Task { await model.roundEnded() } }
     }

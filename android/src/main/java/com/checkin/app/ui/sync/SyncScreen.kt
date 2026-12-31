@@ -115,8 +115,10 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
         onPauseOrDispose { }
     }
     if (!state.loaded) return
-    // Passed once each time the screen opens, unless `skipsIntro`.
+    // Passed once each time the screen opens, unless `skipsIntro`. The code step counts as past it, so
+    // that Use another email leads to the email page.
     var introDone by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.progress.step) { if (state.progress.step == SetupStep.CODE) introDone = true }
     val page = Modifier
         .fillMaxSize()
         .padding(innerPadding)

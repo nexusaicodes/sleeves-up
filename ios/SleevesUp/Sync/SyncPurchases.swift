@@ -18,8 +18,15 @@ protocol SyncPurchases: AnyObject {
     func finish(_ proof: String) async
     /// Hears each purchase completed outside `buy`: approved later, or made on another device.
     func listen(_ onPurchase: @escaping @MainActor (String) async -> Void)
-    /// Apple's own refund form for the purchase. True once a request was sent.
-    func requestRefund() async -> Bool
+    /// Apple's own refund form for the purchase.
+    func requestRefund() async -> RefundRequest
+}
+
+enum RefundRequest {
+    /// Apple has the request, from now or from before.
+    case sent
+    case cancelled
+    case failed
 }
 
 enum Bought: Equatable {
@@ -96,9 +103,23 @@ final class StorePurchases: SyncPurchases {
     }
 
     func finish(_ proof: String) async {
-        for await result in Transaction.unfinished where result.jwsRepresentation == proof {
-            if case let .verified(transaction) = result { await transaction.finish() }
+        guard let id = Self.transactionId(of: proof) else { return }
+        for await result in Transaction.unfinished {
+            if case let .verified(transaction) = result, transaction.id == id { await transaction.finish() }
         }
+    }
+
+    /// The transaction a proof is of. Apple may sign one transaction more than once, so its id tells it
+    /// and never the signed text.
+    static func transactionId(of proof: String) -> UInt64? {
+        struct Payload: Decodable { let transactionId: String }
+        let parts = proof.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 3 else { return nil }
+        var text = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        text += String(repeating: "=", count: (4 - text.count % 4) % 4)
+        guard let data = Data(base64Encoded: text),
+              let payload = try? JSONDecoder().decode(Payload.self, from: data) else { return nil }
+        return UInt64(payload.transactionId)
     }
 
     func listen(_ onPurchase: @escaping @MainActor (String) async -> Void) {
@@ -115,16 +136,21 @@ final class StorePurchases: SyncPurchases {
 }
 
 extension StorePurchases {
-    func requestRefund() async -> Bool {
+    func requestRefund() async -> RefundRequest {
         let scene = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive }
         guard let scene, case let .verified(transaction) = await Transaction.latest(for: SyncProduct.id) else {
-            return false
+            return .failed
         }
-        return await recorded("StorePurchases.requestRefund") {
-            try await transaction.beginRefundRequest(in: scene) == .success
-        } ?? false
+        do {
+            return try await transaction.beginRefundRequest(in: scene) == .success ? .sent : .cancelled
+        } catch Transaction.RefundRequestError.duplicateRequest {
+            return .sent
+        } catch {
+            Diagnostics.record("StorePurchases.requestRefund", error)
+            return .failed
+        }
     }
 }
 
@@ -166,7 +192,7 @@ final class PurchaseSettler {
             onSettled()
             return false
         }
-        if store.signedOutPurchase == .waiting { store.signedOutPurchase = nil }
+        if store.signedOutPurchase != .duplicate { store.signedOutPurchase = nil }
         do {
             let held = try await account.ask { try await $0.settlePurchase(productId: SyncProduct.id, proof: proof) }
             guard held.boolValue else { return false }

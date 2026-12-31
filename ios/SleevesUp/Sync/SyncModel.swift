@@ -99,6 +99,10 @@ final class SyncModel {
 
     var busy: Bool { working != nil }
 
+    /// The email step opens past the introduction: a purchase already made leaves nothing to sell, and a
+    /// sign-in the server dropped has something to say on the email page.
+    var skipsIntro: Bool { held || problem == .signedOut || note != nil }
+
     /// The seconds a code for `email` must still wait, 0 when it may be asked for.
     func codeWait(for email: String) -> Int {
         CodeWait.shared.holds(email: email, refusedEmail: refusedEmail) ? codeWait : 0
@@ -185,7 +189,12 @@ final class SyncModel {
         loaded = true
         note = Self.note(store.lastSyncProblem)
         deletionDueAt = store.deletionDueAt?.int64Value
-        paidTwice = store.signedOutPurchase == .duplicate
+        if store.signedOutPurchase == .duplicate {
+            paidTwice = await purchases.owned() != nil
+            try Task.checkCancellation()
+        } else {
+            paidTwice = false
+        }
         switch stage {
         case .email:
             if store.signedOutPurchase == .waiting { held = true }
@@ -207,7 +216,7 @@ final class SyncModel {
         step = next
         email = store.pendingSignInEmail ?? store.signedInEmail
         preview = nil
-        if next != .purchase { pending = false }
+        if next == .done { pending = false }
     }
 
     private func loadPrice() {
@@ -348,7 +357,7 @@ final class SyncModel {
             let signedIn = try await self.account.ask { try await $0.signIn(code: digits) }
             guard signedIn.isOk else { return try await self.fail(signedIn) }
             // Said here alone: on any later read, a paid account may owe that to this very purchase.
-            if self.store.signedOutPurchase == .waiting, self.account.account?.entitled == true {
+            if self.store.signedOutPurchase != nil, self.account.account?.entitled == true {
                 self.store.signedOutPurchase = .duplicate
             }
             try await self.advance()
@@ -375,7 +384,9 @@ final class SyncModel {
                 self.store.signedOutPurchase = .waiting
                 self.hold()
             case .alreadyOwned: self.hold()
-            case .pending: self.pending = true
+            case .pending:
+                if !signedIn { self.store.signedOutPurchase = .pending }
+                self.pending = true
             case .cancelled: break
             case .failed: self.problem = .purchaseFailed
             }
@@ -388,7 +399,11 @@ final class SyncModel {
     /// "Request a refund" of the second payment, by Apple's own form; sent, the note has done its work.
     func requestRefund() async {
         await run(.refund) {
-            if await self.purchases.requestRefund() { self.dismissPaidTwice() }
+            switch await self.purchases.requestRefund() {
+            case .sent: self.dismissPaidTwice()
+            case .cancelled: break
+            case .failed: self.problem = .device
+            }
         }
     }
 
@@ -425,12 +440,12 @@ final class SyncModel {
             if problem == .purchaseFailed { held = false }
             return
         }
-        await purchases.finish(proof)
         // Going on would come straight back here, to register it again without end.
         guard registered.answer?.entitled == true else {
             problem = .notPaid
             return
         }
+        await purchases.finish(proof)
         held = false
         runner.resume(entitled: true)
         try await settled()

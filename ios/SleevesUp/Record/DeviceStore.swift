@@ -119,9 +119,11 @@ final class DeviceStore: @preconcurrency SyncStore {
 
 /// A purchase made while signed out, until an account is asked to take it, as Android's.
 enum SignedOutPurchase: String {
+    /// Bought with an approval or payment still to come, and not known to be paid yet.
+    case pending
     /// Paid, and sent to no account yet.
     case waiting
-    /// The account signed in to had already paid, so this one is owed back.
+    /// The account signed in to had already paid, so this one is owed back once it is paid.
     case duplicate
 }
 

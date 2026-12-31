@@ -8,6 +8,7 @@ import com.checkin.app.sync.ServerMessage
 import com.checkin.app.sync.SignedOutPurchase
 import com.checkin.app.sync.SyncPurchases
 import com.checkin.app.sync.SyncReply
+import com.checkin.app.sync.SyncRequest
 import com.checkin.app.sync.SyncTrouble
 import com.checkin.app.sync.isOn
 import com.checkin.app.testing.FakeSyncServer
@@ -576,5 +577,67 @@ class SyncViewModelTest {
         }
         runCurrent()
         assertTrue(vm.uiState.value.held)
+    }
+
+    @Test
+    fun `a slow payment is called a second one only once it is paid`() = runTest {
+        server.entitled = true
+        val purchases = FakePurchases()
+        val phone = SyncDevice(server, time, "Reading")
+        val vm = viewModel(phone, purchases, backgroundScope)
+        vm.onResumed()
+        runCurrent()
+        vm.buyThrough { SyncPurchases.Bought.Pending }
+        runCurrent()
+        signIn(vm)
+        assertEquals(SetupStep.DONE, vm.uiState.value.progress.step)
+        assertFalse("nothing is paid yet", vm.uiState.value.paidTwice)
+
+        purchases.held = "slow"
+        vm.onResumed()
+        runCurrent()
+        assertTrue(vm.uiState.value.paidTwice)
+
+        purchases.acknowledged += "slow"
+        vm.onResumed()
+        runCurrent()
+        assertFalse("an account holds it", vm.uiState.value.paidTwice)
+    }
+
+    @Test
+    fun `a slow payment an unpaid account takes is no second one`() = runTest {
+        val purchases = FakePurchases()
+        val phone = SyncDevice(server, time, "Reading")
+        val vm = viewModel(phone, purchases, backgroundScope)
+        vm.onResumed()
+        runCurrent()
+        vm.buyThrough { SyncPurchases.Bought.Pending }
+        runCurrent()
+        purchases.held = "slow"
+        signIn(vm)
+        assertEquals(SetupStep.DONE, vm.uiState.value.progress.step)
+        assertEquals(listOf("slow"), purchases.acknowledged)
+        assertNull(phone.store.signedOutPurchase)
+    }
+
+    @Test
+    fun `a registration that leaves the account unpaid is said once and not acknowledged`() = runTest {
+        val purchases = FakePurchases(held = "play-token")
+        val phone = SyncDevice(server, time, "Reading")
+        val vm = viewModel(phone, purchases, backgroundScope)
+        vm.onResumed()
+        runCurrent()
+        server.intercept = { request ->
+            if (request.url.endsWith("/purchases")) {
+                server.answer(SyncRequest("GET", FakeSyncServer.ROOT + "account", token = request.token))
+            } else {
+                null
+            }
+        }
+        signIn(vm)
+        assertEquals(SetupStep.PURCHASE, vm.uiState.value.progress.step)
+        assertEquals(SyncViewModel.Problem.NOT_PAID, vm.uiState.value.problem)
+        assertEquals(1, purchasesSent())
+        assertTrue(purchases.acknowledged.isEmpty())
     }
 }

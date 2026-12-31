@@ -119,9 +119,12 @@ class DeviceStore(
 
 /** A purchase made while signed out, until an account is asked to take it. */
 enum class SignedOutPurchase(val key: String) {
+    /** Bought by a slow method, and not known to be paid yet. */
+    PENDING("pending"),
+
     /** Paid, and sent to no account yet. */
     WAITING("waiting"),
 
-    /** The account signed in to had already paid, so this one is owed back. */
+    /** The account signed in to had already paid, so this one is owed back once it is paid. */
     DUPLICATE("duplicate"),
 }
