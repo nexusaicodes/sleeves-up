@@ -12,38 +12,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.adevinta.spark.ExperimentalSparkApi
 import com.adevinta.spark.components.appbar.CenterAlignedTopAppBar
-import com.adevinta.spark.components.appbar.TopAppBar
-import com.adevinta.spark.components.icons.IconSize
 import com.adevinta.spark.components.scaffold.Scaffold
 import com.adevinta.spark.components.snackbars.SnackbarHostState
-import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.ui.checkin.CheckInUiState
 import com.checkin.app.ui.checkin.CheckInViewModel
-import com.checkin.app.ui.components.AppIconButton
-import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.AppMessages
 import com.checkin.app.ui.components.BottomSnackbarHost
+import com.checkin.app.ui.components.DetailTopBar
 import com.checkin.app.ui.components.LocalAppMessages
 import com.checkin.app.ui.components.LocalSnackbarFloor
 import com.checkin.app.ui.components.LocalSnackbarHostState
-import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SnackbarFloor
-import com.checkin.app.ui.components.Spacing
+import com.checkin.app.ui.components.TOP_BAR_SLOT_INSET
+import com.checkin.app.ui.components.TopBarTitle
 import com.checkin.app.ui.habits.HabitEventSnackbars
 import com.checkin.app.ui.habits.HabitsUiState
 import com.checkin.app.ui.habits.HabitsViewModel
 import com.checkin.app.ui.presence.PresenceGate
 import com.checkin.app.ui.presence.gateTitle
-import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.update.AppUpdateOffer
 import com.checkin.app.ui.update.ForfeitUpdateCheck
 import com.checkin.app.ui.update.UpdateCheckTurn
@@ -194,45 +188,18 @@ private fun Screen.isTitledByHabit(habits: HabitsUiState): Boolean = when (this)
 @OptIn(ExperimentalSparkApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun AppTopBar(currentScreen: Screen, onBack: (() -> Unit)?, habitTitle: (@Composable () -> Unit)?) {
-    val title: @Composable () -> Unit = {
-        Text(
-            stringResource(currentScreen.titleRes),
-            style = LocalAppTypography.current.titleLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
     if (onBack == null) {
         // A tab: its subject centred, the habit on a habit's tab and Settings on its own, with nothing
         // beside it, since the bottom bar already names the tab. Held the screen gutter in from each
         // edge, so a long habit name ellipsizes where the content's edge is.
         CenterAlignedTopAppBar(
             title = {
-                Box(modifier = Modifier.padding(horizontal = SCREEN_GUTTER - SLOT_INSET)) {
-                    (habitTitle ?: title)()
+                Box(modifier = Modifier.padding(horizontal = SCREEN_GUTTER - TOP_BAR_SLOT_INSET)) {
+                    if (habitTitle != null) habitTitle() else TopBarTitle(stringResource(currentScreen.titleRes))
                 }
             },
         )
         return
     }
-    // A detail screen: start-aligned after the back arrow, padded out to the screen gutter, since
-    // Spark's bar insets its slots by its own amounts: the arrow's glyph sits SCREEN_GUTTER from the
-    // edge, as the content does, and the title follows the arrow's target at Spark's own spacing.
-    TopAppBar(
-        title = title,
-        navigationIcon = {
-            AppIconButton(
-                icon = AppIcons.Back,
-                contentDescription = stringResource(R.string.nav_back),
-                onClick = onBack,
-                modifier = Modifier.padding(start = SCREEN_GUTTER - SLOT_INSET - BACK_GLYPH_INSET),
-            )
-        },
-    )
+    DetailTopBar(title = stringResource(currentScreen.titleRes), onBack = onBack)
 }
-
-/** Spark's top bar insets its navigation and actions slots this far from the edges. */
-private val SLOT_INSET = Spacing.Xs
-
-/** How far an [AppIconButton]'s 24dp glyph sits inside its 48dp target. */
-private val BACK_GLYPH_INSET = (MIN_TOUCH_TARGET - IconSize.Medium.size) / 2

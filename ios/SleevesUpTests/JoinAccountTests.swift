@@ -38,16 +38,39 @@ final class JoinAccountTests: XCTestCase {
         XCTAssertEqual(try fresh.all().count, 1)
     }
 
-    func testADownloadThatKeepsFailingHoldsTheJoinAndCountsEachTry() async throws {
+    /// The account's record out of reach, its sign-in and account not.
+    private func recordOutOfReach() {
         server.intercept = {
-            $0.url.contains("/log") || $0.url.contains("/snapshots") ? SyncReply.Unanswered(why: .offline) : nil
+            $0.url.contains("/log") || $0.url.contains("/snapshot") ? SyncReply.Unanswered(why: .offline) : nil
         }
+    }
+
+    /// Tries again until four attempts have failed, the first already made, checking the count at each.
+    private func failFourTimes(_ model: SyncModel, line: UInt = #line) async {
+        for attempt in 1 ... 4 {
+            if attempt > 1 { await model.retryDownload() }
+            XCTAssertTrue(model.downloading, line: line)
+            XCTAssertEqual(model.problem, .offline, line: line)
+            XCTAssertEqual(model.downloadFailures, attempt, line: line)
+        }
+    }
+
+    /// The same install, opened again.
+    private func relaunch() -> AppSync {
+        let relaunched = AppSync(
+            transport: FakeSyncServer.Transport(server: server), rootURL: FakeSyncServer.root, stores: fresh.stores,
+            purchases: FakePurchases(), refusals: RefusalNotices(center: FakeNotificationCenter()),
+            deviceModel: "Test iPhone",
+            now: clock.now
+        )
+        relaunched.onApplied = {}
+        return relaunched
+    }
+
+    func testADownloadThatKeepsFailingHoldsTheJoinAndCountsEachTry() async throws {
+        recordOutOfReach()
         await signIn()
-        XCTAssertTrue(model.downloading)
-        XCTAssertEqual(model.downloadFailures, 1)
-        await model.retryDownload()
-        XCTAssertEqual(model.downloadFailures, 2)
-        XCTAssertEqual(model.problem, .offline)
+        await failFourTimes(model)
         await model.leaveJoin()
         XCTAssertTrue(model.downloading, "no way back once the download has begun")
 
@@ -57,19 +80,37 @@ final class JoinAccountTests: XCTestCase {
         XCTAssertEqual(fresh.habits.active.map(\.name), ["Gym"])
     }
 
+    func testAFirstUploadThatKeepsFailingCountsEachTry() async throws {
+        server.log = []
+        server.snapshot = nil
+        recordOutOfReach()
+        await signIn()
+        await failFourTimes(model)
+    }
+
+    func testAnAccountThatCannotBeReadAfterARelaunchCountsEachTry() async throws {
+        recordOutOfReach()
+        await signIn()
+        let relaunched = relaunch()
+        server.goDown()
+        await relaunched.model.onAppear()
+        await failFourTimes(relaunched.model)
+    }
+
+    func testAFailedStepOutsideTheJoinCountsNoAttempt() async throws {
+        await model.leaveJoin()
+        recordOutOfReach()
+        await model.onAppear()
+        await signIn()
+        XCTAssertEqual(model.problem, .offline)
+        XCTAssertEqual(model.downloadFailures, 0)
+    }
+
     /// The facts alone say a join is still owed: an app opened again shows it without being told.
     func testAJoinCutShortByARelaunchIsStillOwed() async throws {
-        server.intercept = {
-            $0.url.contains("/log") || $0.url.contains("/snapshots") ? SyncReply.Unanswered(why: .offline) : nil
-        }
+        recordOutOfReach()
         await signIn()
-        let relaunched = AppSync(
-            transport: FakeSyncServer.Transport(server: server), rootURL: FakeSyncServer.root, stores: fresh.stores,
-            purchases: FakePurchases(), refusals: RefusalNotices(center: FakeNotificationCenter()),
-            deviceModel: "Test iPhone",
-            now: clock.now
-        )
-        relaunched.onApplied = {}
+        let relaunched = relaunch()
         XCTAssertTrue(relaunched.model.joining)
         server.comeBack()
         await relaunched.model.onAppear()

@@ -124,6 +124,7 @@ class SyncViewModel(
         /** Paid here, then signed in to an account that had already paid ([GuestPurchaseStatus.DUPLICATE]). */
         val paidTwice: Boolean = false,
         val joining: Boolean? = null,
+        /** Steps that ended in a problem on first run's download page. */
         val downloadFailures: Int = 0,
         val codeWait: Int = 0,
         val refusedEmail: String? = null,
@@ -285,7 +286,10 @@ class SyncViewModel(
         when (val result = account.upload()) {
             UploadResult.Done -> advance()
             // Another device set the account up meanwhile: read it again and join.
-            UploadResult.AccountHasRecord -> account.refresh().also { advance() }
+            UploadResult.AccountHasRecord -> when (val read = account.refresh()) {
+                is ApiResult.Ok -> advance()
+                else -> fail(read)
+            }
             is UploadResult.Failed -> showOutcome(result.outcome)
         }
     }
@@ -295,7 +299,6 @@ class SyncViewModel(
             is SyncAccount.Prepared.Ready -> prepared.plan.also { plan = it }
             is SyncAccount.Prepared.Failed -> {
                 show(SetupStep.WORKING)
-                _uiState.update { it.copy(downloadFailures = it.downloadFailures + 1) }
                 return showOutcome(prepared.outcome)
             }
         }
@@ -645,6 +648,9 @@ class SyncViewModel(
             guarded("SyncViewModel.runStep", onFailure = { sayDeviceProblem() }) { block() }
         } finally {
             _uiState.update { it.copy(working = null, removing = null) }
+        }
+        _uiState.update {
+            if (it.downloading && it.problem != null) it.copy(downloadFailures = it.downloadFailures + 1) else it
         }
     }
 

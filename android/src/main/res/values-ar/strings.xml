@@ -309,7 +309,6 @@
     <string name="join_download_title">نجلب عاداتك</string>
     <string name="join_download_body">ننقل سجلك إلى هذا الجهاز.</string>
     <string name="join_retry">حاول مجددًا</string>
-    <string name="join_back">رجوع</string>
     <string name="habit_picker_title">تسجيل الحضور في…</string>
     <string name="widget_description">سجّل حضورك أو انصرافك من الشاشة الرئيسية</string>
     <string name="habit_example_running">الجري</string>

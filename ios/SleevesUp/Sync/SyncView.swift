@@ -20,6 +20,8 @@ struct SyncView: View {
     /// The introduction has been passed, for as long as this screen is open. The code step counts as past
     /// it, so that Use another email leads to the email page.
     @State private var introDone = false
+    /// The unlock that Delete sync account asks for was not given, other than by the user's own Cancel.
+    @State private var unlockFailed = false
     /// The page's one field, by which it is: each page's field takes focus on arrival.
     private enum Field { case email, code }
     @FocusState private var focused: Field?
@@ -43,7 +45,10 @@ struct SyncView: View {
         .navigationTitle(Text(String(app: "Sync")))
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.onAppear() }
-        .onChange(of: model.step, initial: true) { if onCode { introDone = true } }
+        .onChange(of: model.step, initial: true) {
+            // A code belongs to the email it was sent to, so none outlives its page.
+            if onCode { introDone = true } else { code = "" }
+        }
         // Each round that ends, whoever started it, refreshes the finished page.
         .onChange(of: model.roundsEnded) { Task { await model.roundEnded() } }
     }
@@ -76,6 +81,7 @@ struct SyncView: View {
                             .font(AppFont.headlineSmall)
                             .foregroundStyle(Palette.ink)
                             .multilineTextAlignment(.center)
+                            .accessibilityAddTraits(.isHeader)
                             .padding(.top, Spacing.xl)
                         Text(
                             onCode
@@ -99,6 +105,12 @@ struct SyncView: View {
                                     .keyboardType(.emailAddress)
                                     .textInputAutocapitalization(.never)
                                     .autocorrectionDisabled()
+                                    .submitLabel(.send)
+                                    .onSubmit {
+                                        // Return gives focus up; the page keeps it until its step moves on.
+                                        focused = .email
+                                        if canSendCode { Task { await model.submitEmail(email) } }
+                                    }
                             }
                         }
                         .padding(.top, Spacing.xl)
@@ -109,10 +121,7 @@ struct SyncView: View {
                                 .buttonStyle(.ghost)
                                 .disabled(model.busy || codeWait > 0)
                                 .padding(.top, Spacing.s)
-                            Button(String(app: "Use another email")) {
-                                code = ""
-                                Task { await model.changeEmail() }
-                            }
+                            Button(String(app: "Use another email")) { Task { await model.changeEmail() } }
                             .buttonStyle(.ghost)
                             .disabled(model.busy)
                         }
@@ -136,7 +145,7 @@ struct SyncView: View {
                     Button { Task { await model.submitEmail(email) } } label: {
                         Text(sendLabel).frame(maxWidth: .infinity)
                     }
-                    .disabled(!email.contains("@") || model.busy || codeWait > 0)
+                    .disabled(!canSendCode)
                 }
             }
             .buttonStyle(.fullScreen)
@@ -145,6 +154,9 @@ struct SyncView: View {
         .readableWidth()
         .onAppear { focused = onCode ? .code : .email }
         .onChange(of: model.step) { focused = onCode ? .code : .email }
+        .onChange(of: fieldProblem) { _, problem in
+            if let problem { AccessibilityNotification.Announcement(problem).post() }
+        }
         .onChange(of: code) { _, typed in
             let digits = SignInCode.shared.digitsOf(typed: typed)
             if digits != typed { code = digits }
@@ -157,6 +169,11 @@ struct SyncView: View {
 
     /// The seconds the email on this page must still wait for a code.
     private var codeWait: Int { model.codeWait(for: onCode ? model.email ?? "" : email) }
+
+    private var canSendCode: Bool { email.contains("@") && !model.busy && codeWait == 0 }
+
+    /// The words of the problem that turns the field vermilion.
+    private var fieldProblem: String? { model.problem.map { SyncProblemView.text($0, model.message) } }
 
     /// The wait in minutes while it is over one.
     private var waitLabel: String {
@@ -188,6 +205,8 @@ struct SyncView: View {
             .multilineTextAlignment(.center)
             .padding(Spacing.l)
             .focused($focused, equals: field)
+            .accessibilityLabel(label)
+            .accessibilityHint(fieldProblem ?? "")
             .overlay(alignment: .bottom) {
                 Rectangle()
                     .fill(model.problem != nil ? Palette.vermilion : isFocused ? Palette.ink : Palette.outline)
@@ -213,9 +232,7 @@ struct SyncView: View {
                         .buttonStyle(.tertiary)
                         .disabled(model.working == .cancel)
                     }
-                    if model.offersDeletion {
-                        VStack(alignment: .leading, spacing: Spacing.l) { deletion }.padding(.top, Spacing.s)
-                    }
+                    if model.offersDeletion { deletionSetApart }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // First run's page keeps a full-screen message's sides.
@@ -290,27 +307,33 @@ struct SyncView: View {
                     }
                     .buttonStyle(.secondary)
                     .disabled(model.busy || model.syncing)
+                    if !listsDevices { deletionSetApart }
                 }
                 .padding(.top, Spacing.l)
                 .padding(.bottom, Spacing.m)
             }
             .foregroundStyle(Palette.ink)
             .rowOnPaper()
-            if let devices = model.devices, !devices.isEmpty {
+            if listsDevices {
                 Section {
-                    ForEach(devices) { deviceRow($0) }
+                    ForEach(model.devices ?? []) { deviceRow($0) }
                 } header: {
                     SectionHeader("Devices")
                 } footer: {
                     onPaper { deletion }.padding(.top, Spacing.xl)
                 }
                 .rowOnPaper()
-            } else {
-                Section {} footer: { onPaper { deletion } }
             }
         }
         .font(AppFont.bodyMedium)
         .listGutter()
+    }
+
+    private var listsDevices: Bool { model.devices?.isEmpty == false }
+
+    /// The account's deletion, 24 below the part above it in a column whose parts are 16 apart.
+    private var deletionSetApart: some View {
+        VStack(alignment: .leading, spacing: Spacing.l) { deletion }.padding(.top, Spacing.s)
     }
 
     /// Content between the list's tiles, on the paper itself: Android's column between its `RowGroup`s. A
@@ -324,7 +347,7 @@ struct SyncView: View {
 
     private func deviceRow(_ device: SyncModel.DeviceRow) -> some View {
         HStack(spacing: Spacing.m) {
-            InlineIcon(device.platform == "android" ? "smartphone" : "iphone")
+            InlineIcon(device.platform == "ios" ? "iphone" : "smartphone")
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: device.name ?? fallbackName(device.platform))
                     .font(AppFont.bodyMedium)
@@ -373,13 +396,24 @@ struct SyncView: View {
         } else {
             line(String(app: "In seven days the server’s copy of your record and your sync account are deleted. Your record stays on this device, and your purchase can be restored on a new account."))
             action(String(app: "Delete sync account"), .delete, String(app: "Deleting…"), style: .tertiary) {
+                unlockFailed = false
                 if DeviceUnlock.hasPasscode() {
-                    guard await DeviceUnlock.ask(reason: String(app: "Unlock to confirm it’s you")) else { return }
+                    let answer = await DeviceUnlock.ask(reason: String(app: "Unlock to confirm it’s you"))
+                    guard answer == .unlocked else {
+                        unlockFailed = answer == .failed
+                        if unlockFailed { AccessibilityNotification.Announcement(Self.notDeleted).post() }
+                        return
+                    }
                 }
                 await model.deleteAccount()
             }
+            if unlockFailed {
+                Text(verbatim: Self.notDeleted).font(AppFont.bodyMedium).foregroundStyle(Palette.vermilion)
+            }
         }
     }
+
+    private static var notDeleted: String { String(app: "Your account wasn't deleted. Try again.") }
 
     /// What a device's row says under its name; nil when the server has not heard from it.
     private func detail(_ device: SyncModel.DeviceRow) -> String? {

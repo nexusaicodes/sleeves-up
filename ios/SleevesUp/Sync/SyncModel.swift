@@ -87,6 +87,7 @@ final class SyncModel {
     /// Paid here, then signed in to an account that had already paid (`GuestPurchaseStatus.duplicate`).
     private(set) var paidTwice = false
     private var joiningChoice: Bool?
+    /// Steps that ended in a problem on first run's download page.
     private(set) var downloadFailures = 0
     private(set) var codeWait = 0
     private(set) var refusedEmail: String?
@@ -249,7 +250,7 @@ final class SyncModel {
         if read.isOk {
             if read.answer != nil { try await advance() }
         } else {
-            try await failStarting(read)
+            try await fail(read)
         }
     }
 
@@ -272,7 +273,7 @@ final class SyncModel {
         // Another device set the account up meanwhile: read it again and join.
         case is UploadResult.AccountHasRecord:
             let read = try await account.ask { try await $0.refresh() }
-            if read.isOk { try await advance() } else { try await failStarting(read) }
+            if read.isOk { try await advance() } else { try await fail(read) }
         case let failed as UploadResult.Failed: try await show(failed.outcome)
         default: try await advance()
         }
@@ -288,7 +289,6 @@ final class SyncModel {
             try Task.checkCancellation()
             guard let found = prepared as? SyncAccount.PreparedReady else {
                 show(.working)
-                downloadFailures += 1
                 return try await show((prepared as? SyncAccount.PreparedFailed)?.outcome ?? RoundOutcome.Failed.shared)
             }
             plan = found.plan
@@ -613,12 +613,6 @@ final class SyncModel {
         }
     }
 
-    /// `fail`, on a stage that runs by itself: the download page counts the attempt.
-    private func failStarting<T: AnyObject>(_ result: ApiResult<T>) async throws {
-        if joining { downloadFailures += 1 }
-        try await fail(result)
-    }
-
     private func fail<T: AnyObject>(_ result: ApiResult<T>) async throws {
         try Task.checkCancellation()
         if let why = result.noAnswer { problem = Self.problem(why) }
@@ -680,6 +674,7 @@ final class SyncModel {
         if current == task {
             current = nil
             working = nil
+            if downloading, problem != nil { downloadFailures += 1 }
         }
     }
 

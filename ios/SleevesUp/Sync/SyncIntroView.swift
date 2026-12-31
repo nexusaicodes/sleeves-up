@@ -26,6 +26,7 @@ struct SyncIntroView: View {
                     VStack(spacing: 0) {
                         Image(systemName: "laptopcomputer.and.iphone")
                             .resizable().scaledToFit()
+                            .symbolRenderingMode(.monochrome)
                             .foregroundStyle(Palette.ink)
                             .frame(width: Size.heroIcon, height: Size.heroIcon)
                             .accessibilityHidden(true)
@@ -34,6 +35,7 @@ struct SyncIntroView: View {
                             .font(AppFont.headlineSmall)
                             .foregroundStyle(Palette.ink)
                             .multilineTextAlignment(.center)
+                            .accessibilityAddTraits(.isHeader)
                             .padding(.top, Spacing.xl)
                         VStack(spacing: Spacing.xxs) {
                             row(
@@ -43,7 +45,7 @@ struct SyncIntroView: View {
                             )
                             .background(Palette.paper200, in: Corner.tile(first: true, last: false))
                             row(
-                                "lock.shield",
+                                "checkmark.shield",
                                 String(app: "Private and encrypted"),
                                 detail: String(app: "Never shared, sold or used for ads.")
                             )

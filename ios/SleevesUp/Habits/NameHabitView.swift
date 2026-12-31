@@ -107,6 +107,7 @@ struct NameHabitView: View {
                 .font(AppFont.headlineSmall)
                 .foregroundStyle(Palette.ink)
                 .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
                 .padding(.top, Spacing.xl)
             Text(String(app: "Set up a habit that you want to build."))
                 .font(AppFont.bodyMedium)

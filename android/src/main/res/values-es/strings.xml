@@ -292,7 +292,6 @@
     <string name="join_download_title">Trayendo tus hábitos</string>
     <string name="join_download_body">Llevando tu registro a este dispositivo.</string>
     <string name="join_retry">Reintentar</string>
-    <string name="join_back">Atrás</string>
     <string name="habit_picker_title">Check-in en…</string>
     <string name="widget_description">Haz check-in o check-out desde la pantalla de inicio</string>
     <string name="habit_example_running">Correr</string>

@@ -6791,6 +6791,28 @@
         }
       }
     },
+    "Your account wasn't deleted. Try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُحذف حسابك. حاول مجددًا."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cuenta no se eliminó. Inténtalo de nuevo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका खाता नहीं मिटाया गया। फिर कोशिश करें।"
+          }
+        }
+      }
+    },
     "Your payment is pending. Sync unlocks once it goes through." : {
       "localizations" : {
         "ar" : {

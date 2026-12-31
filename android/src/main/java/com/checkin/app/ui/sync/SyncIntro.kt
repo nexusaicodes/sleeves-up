@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +33,7 @@ import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.Refresh
 import com.adevinta.spark.icons.SparkIcon
 import com.adevinta.spark.icons.TagOutline
+import com.adevinta.spark.icons.VerifiedShieldOutline
 import com.checkin.app.R
 import com.checkin.app.ui.components.FullScreenAction
 import com.checkin.app.ui.components.FullScreenMessage
@@ -115,7 +115,7 @@ private fun IntroRows() {
         row {
             InfoRow(
                 text = stringResource(R.string.sync_intro_private),
-                icon = SparkIcon.Vector(Icons.Outlined.Shield),
+                icon = LeboncoinIcons.VerifiedShieldOutline,
                 detail = stringResource(R.string.sync_intro_private_detail),
             )
         }

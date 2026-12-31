@@ -445,7 +445,6 @@
     <string name="join_download_title">Getting your habits</string>
     <string name="join_download_body">Bringing your record to this device.</string>
     <string name="join_retry">Try again</string>
-    <string name="join_back">Back</string>
     <!-- The picker the home-screen widget opens when there is more than one habit: names only, and a
          pick goes straight on to the presence gate. A line, so sentence case. -->
     <string name="habit_picker_title">Check in to…</string>

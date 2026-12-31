@@ -6,6 +6,7 @@ import com.checkin.app.sync.GuestPurchaseStatus
 import com.checkin.app.sync.NoAnswer
 import com.checkin.app.sync.PurchaseSettler
 import com.checkin.app.sync.ServerMessage
+import com.checkin.app.sync.SyncAccount
 import com.checkin.app.sync.SyncPurchases
 import com.checkin.app.sync.SyncReply
 import com.checkin.app.sync.SyncRequest
@@ -81,14 +82,16 @@ class SyncViewModelTest {
         purchases: SyncPurchases,
         scope: CoroutineScope,
         settler: PurchaseSettler = PurchaseSettler(device.account, device.store, purchases, scope),
+        account: SyncAccount = device.account,
+        habitOwedName: Boolean = false,
     ) = SyncViewModel(
-        device.account,
+        account,
         device.store,
         device.runner,
         purchases,
         settler,
         device.local.isOnFlow(),
-        habitOwedName = { false },
+        habitOwedName = { habitOwedName },
         nowMs = time::nowMillis,
     )
 
@@ -639,5 +642,107 @@ class SyncViewModelTest {
         assertEquals(SyncViewModel.Problem.NOT_PAID, vm.uiState.value.problem)
         assertEquals(1, purchasesSent())
         assertTrue(purchases.acknowledged.isEmpty())
+    }
+
+    // First run's join -----------------------------------------------------------------------------
+
+    /** The account's record out of reach, its sign-in and account not. */
+    private fun recordOutOfReach() {
+        server.intercept = {
+            if ("/log" in it.url || "/snapshot" in it.url) SyncReply.Unanswered(NoAnswer.OFFLINE) else null
+        }
+    }
+
+    /** Tries until four attempts have failed, checking the count after each. */
+    private fun TestScope.failFourTimes(vm: SyncViewModel) {
+        (1..4).forEach { attempt ->
+            if (attempt > 1) vm.retryDownload()
+            runCurrent()
+            assertTrue(vm.uiState.value.downloading)
+            assertEquals(SyncViewModel.Problem.OFFLINE, vm.uiState.value.problem)
+            assertEquals(attempt, vm.uiState.value.downloadFailures)
+        }
+    }
+
+    private suspend fun accountWithARecord() {
+        server.entitled = true
+        val other = SyncDevice(server, time, "Reading")
+        other.signIn()
+        other.account.upload()
+        assertTrue(server.hasRecord)
+    }
+
+    @Test
+    fun `each failed download counts and one that lands ends the join`() = runTest {
+        accountWithARecord()
+        val vm = viewModel(SyncDevice(server, time), FakePurchases(), backgroundScope, habitOwedName = true)
+        vm.startJoin()
+        runCurrent()
+        recordOutOfReach()
+        signIn(vm)
+        failFourTimes(vm)
+
+        server.comeBack()
+        vm.retryDownload()
+        runCurrent()
+        assertEquals(false, vm.uiState.value.joining)
+    }
+
+    @Test
+    fun `each failed first upload counts`() = runTest {
+        server.entitled = true
+        val vm = viewModel(SyncDevice(server, time), FakePurchases(), backgroundScope, habitOwedName = true)
+        vm.startJoin()
+        runCurrent()
+        recordOutOfReach()
+        signIn(vm)
+        failFourTimes(vm)
+    }
+
+    @Test
+    fun `each failed read of the account counts once the app is opened again`() = runTest {
+        accountWithARecord()
+        val phone = SyncDevice(server, time)
+        phone.signIn()
+        val reopened =
+            SyncAccount(phone.api, phone.store, phone.local, phone.runner, phone.effects, backgroundScope, "Test phone")
+        val vm = viewModel(phone, FakePurchases(), backgroundScope, account = reopened, habitOwedName = true)
+        server.goDown()
+        vm.onResumed()
+        failFourTimes(vm)
+    }
+
+    @Test
+    fun `a failed step outside first run's join counts no attempt`() = runTest {
+        server.entitled = true
+        val vm = viewModel(SyncDevice(server, time, "Reading"), FakePurchases(), backgroundScope)
+        vm.onResumed()
+        runCurrent()
+        recordOutOfReach()
+        signIn(vm)
+        assertEquals(SyncViewModel.Problem.OFFLINE, vm.uiState.value.problem)
+        assertEquals(0, vm.uiState.value.downloadFailures)
+    }
+
+    @Test
+    fun `an account another device set up meanwhile that cannot be read says so`() = runTest {
+        server.entitled = true
+        val vm = viewModel(SyncDevice(server, time, "Reading"), FakePurchases(), backgroundScope)
+        vm.onResumed()
+        runCurrent()
+        var taken = false
+        server.intercept = {
+            when {
+                taken -> SyncReply.Unanswered(NoAnswer.TIMEOUT)
+                it.url.endsWith("/snapshots") -> {
+                    taken = true
+                    FakeSyncServer.problem(409, "account_has_record")
+                }
+                else -> null
+            }
+        }
+        signIn(vm)
+        assertEquals(SyncViewModel.Problem.TIMEOUT, vm.uiState.value.problem)
+        assertEquals(1, server.requests.count { it.url.endsWith("/snapshots") })
     }
 }
