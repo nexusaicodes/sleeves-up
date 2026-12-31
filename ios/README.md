@@ -208,7 +208,7 @@ the email address and the purchase; the widget's collects nothing.
   and routes a check-out (`SessionStore.checkIn(asking:)`, `checkOut(closedBy:asking:)`, which
   `CheckInView` calls), `HTTPSyncTransport` carries the shared `SyncApi`'s requests, and
   `StorePurchases` sells `sync_lifetime` with StoreKit 2, tied to the account by
-  `appAccountToken`. `SyncModel` runs the shared setup flow for `SyncView`; `AppSync` builds it all
+  `appAccountToken`. `SyncModel` runs the shared setup flow for `SyncView` and tells Settings whether sync is on; `AppSync` builds it all
   against the server the build names, one instance per process;
   `RefusalNotices` says why sync refused a check-in or check-out, as a notification, as on Android. `PushPings` answers the server's ping, a background push
   with no content, with one round; it asks for a device token only after a round that synced, so a

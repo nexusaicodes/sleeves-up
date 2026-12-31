@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import Observation
 import Shared
 
@@ -72,6 +73,8 @@ final class SyncModel {
     private(set) var step = SetupStep.email
     private(set) var email: String?
     private(set) var loaded = false
+    /// Whether sync is set up on this install, as Settings observes it.
+    private(set) var isOn = false
     private(set) var working: Action?
     private(set) var problem: Problem? { didSet { message = nil } }
     private(set) var message: ServerMessage?
@@ -124,8 +127,8 @@ final class SyncModel {
     private let rounds: SyncRounds
     @ObservationIgnored private let purchases: SyncPurchases
     @ObservationIgnored private let settler: PurchaseSettler
-    /// Whether sync is set up on this install.
-    @ObservationIgnored private let isOn: () throws -> Bool
+    @ObservationIgnored private let local: LocalRecord
+    @ObservationIgnored private var watchingIsOn: AnyDatabaseCancellable?
     @ObservationIgnored private let habitOwedName: () throws -> Bool
     /// Waits one second of the code's countdown; tests pass their own.
     @ObservationIgnored private let tick: () async -> Void
@@ -137,7 +140,7 @@ final class SyncModel {
 
     init(
         account: SyncAccount, store: DeviceStore, runner: SyncRunner, rounds: SyncRounds,
-        purchases: SyncPurchases, settler: PurchaseSettler, isOn: @escaping () throws -> Bool,
+        purchases: SyncPurchases, settler: PurchaseSettler, local: LocalRecord,
         habitOwedName: @escaping () throws -> Bool, now: @escaping () -> Date,
         tick: @escaping () async -> Void = { try? await Task.sleep(for: .seconds(1)) }
     ) {
@@ -147,10 +150,11 @@ final class SyncModel {
         self.rounds = rounds
         self.purchases = purchases
         self.settler = settler
-        self.isOn = isOn
+        self.local = local
         self.habitOwedName = habitOwedName
         self.now = now
         self.tick = tick
+        watchingIsOn = local.watchIsOn { [weak self] in self?.isOn = $0 }
         recorded("SyncModel.readJoining") { try readJoining() }
         settler.onSettled = { [weak self] in Task { await self?.purchaseSettled() } }
     }
@@ -164,7 +168,7 @@ final class SyncModel {
         guard joiningChoice == nil else { return }
         joiningChoice = SyncSetupRules.shared.showsFirstRunJoin(
             habitOwedName: try habitOwedName(), hasToken: store.token != nil, pendingEmail: store.pendingSignInEmail,
-            isSetUp: try isOn()
+            isSetUp: try local.isOn()
         )
     }
 
@@ -355,7 +359,7 @@ final class SyncModel {
     /// The account holds its purchase: setup goes on, or a paused sync picks up again.
     private func settled() async throws {
         if account.account?.entitled != true { _ = try await account.ask { try await $0.refresh() } }
-        if try isOn() { await runner.round() }
+        if try local.isOn() { await runner.round() }
         try await advance()
     }
 

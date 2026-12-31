@@ -126,21 +126,21 @@ final class SyncScreenTests: XCTestCase {
 
     /// Settings' crown: it stays until sync is on, signing in alone not being enough, and comes back when
     /// the server signs this device out.
-    func testSetupIsObservedAsItTurnsOnAndOff() async {
-        XCTAssertFalse(device.sync.setup.isOn)
+    func testWhetherSyncIsOnFollowsSetupAndASignOut() async {
+        XCTAssertFalse(model.isOn)
         server.entitled = false
         await toCode()
         await model.submitCode(FakeSyncServer.code)
         XCTAssertEqual(model.step, .purchase)
-        XCTAssertFalse(device.sync.setup.isOn)
+        XCTAssertFalse(model.isOn)
 
         device.purchases.bought = .purchased(proof: "jws")
         await model.buy()
-        await settle { self.device.sync.setup.isOn }
+        await settle { self.model.isOn }
 
         server.revokeTokens()
         await device.round()
-        await settle { !self.device.sync.setup.isOn }
+        await settle { !self.model.isOn }
     }
 
     /// Approved later (Ask to Buy): registered, finished, and the flow goes on by itself.

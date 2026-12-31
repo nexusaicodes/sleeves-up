@@ -566,7 +566,7 @@
     <!-- The language this file is written in, as an ISO 639 code. The app reads it to know which
          language Android resolved, so it must name this file's language and nothing else. -->
     <string name="language_code">en</string>
-    <!-- Sync: the paid tier. Offered only when the build names a sync server. -->
+    <!-- Sync: the paid tier. -->
     <string name="nav_sync">Sync</string>
     <string name="sync_row">Sync across devices</string>
     <!-- The crown on a row that opens a paid feature, spoken. -->

@@ -13,6 +13,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -25,6 +27,9 @@ import com.adevinta.spark.components.text.Text
  * zero.
  */
 val LocalRowInset = compositionLocalOf { 0.dp }
+
+/** The shape of the [RowGroup] tile a row is drawn in, for a row that outlines itself. */
+internal val LocalRowShape = compositionLocalOf<Shape> { RectangleShape }
 
 /** The rows of one [RowGroup], each drawn as its own tile. */
 class RowGroupScope internal constructor() {
@@ -76,7 +81,7 @@ fun RowGroup(modifier: Modifier = Modifier, label: String? = null, rows: RowGrou
                     .clip(shape)
                     .background(SparkTheme.colors.backgroundVariant),
             ) {
-                CompositionLocalProvider(LocalRowInset provides Spacing.L) { row() }
+                CompositionLocalProvider(LocalRowInset provides Spacing.L, LocalRowShape provides shape) { row() }
             }
         }
     }

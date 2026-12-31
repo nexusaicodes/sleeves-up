@@ -74,7 +74,7 @@ fun SettingsScreen(
                 row {
                     ActionRow(
                         label = stringResource(R.string.sync_row),
-                        icon = if (syncIsOn == true) AppIcons.ChevronEnd else null,
+                        icon = AppIcons.ChevronEnd.takeIf { syncIsOn != null },
                         contentDescription = null,
                         leadingIcon = SparkIcon.Vector(Icons.Outlined.Devices),
                         paidFeature = syncIsOn == false,

@@ -40,11 +40,12 @@ struct SettingsView: View {
                         NavigationLink { SyncView(model: sync.model) } label: {
                             SettingsLabel(
                                 "Sync across devices", icon: "laptopcomputer.and.iphone",
-                                paidFeature: !sync.setup.isOn
+                                paidFeature: !sync.model.isOn
                             )
                         }
                         // Until sync is set up, the crown takes the disclosure indicator's place.
-                        .navigationLinkIndicatorVisibility(sync.setup.isOn ? .automatic : .hidden)
+                        .navigationLinkIndicatorVisibility(sync.model.isOn ? .automatic : .hidden)
+                        .listRowBackground(Palette.paper200.overlay { if !sync.model.isOn { PaidEdge() } })
                     }
                     if languageChoosable {
                         ExternalRow("App language", icon: "globe") {

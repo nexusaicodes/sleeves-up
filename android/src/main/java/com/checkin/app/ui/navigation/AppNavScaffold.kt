@@ -11,7 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,7 +24,6 @@ import com.adevinta.spark.components.icons.IconSize
 import com.adevinta.spark.components.scaffold.Scaffold
 import com.adevinta.spark.components.snackbars.SnackbarHostState
 import com.adevinta.spark.components.text.Text
-import com.checkin.app.CheckInApplication
 import com.checkin.app.R
 import com.checkin.app.ui.checkin.CheckInUiState
 import com.checkin.app.ui.checkin.CheckInViewModel
@@ -60,7 +58,12 @@ import com.checkin.app.ui.update.UpdateCheckTurn
  * while its presence gate is up, it forfeits the [updateTurn].
  */
 @Composable
-internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Boolean, updateTurn: UpdateCheckTurn) {
+internal fun AppNavScaffold(
+    navController: NavHostController,
+    syncIsOn: Boolean?,
+    offerUpdates: Boolean,
+    updateTurn: UpdateCheckTurn,
+) {
     // Hoisted here (shared with the Check-In tab) so its presence gate can render full-screen above
     // the chrome — the camera preview and the gate's own controls must not sit under the bottom nav.
     val checkInViewModel: CheckInViewModel = viewModel(factory = CheckInViewModel.Factory)
@@ -69,10 +72,6 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
     // this one instance.
     val habitsViewModel: HabitsViewModel = viewModel(factory = HabitsViewModel.Factory)
     val habitsState by habitsViewModel.uiState.collectAsStateWithLifecycle()
-    // Read here rather than in Settings, so its Sync row opens already knowing which mark to draw.
-    val context = LocalContext.current
-    val syncIsOnFlow = remember(context) { (context.applicationContext as CheckInApplication).container.syncIsOn }
-    val syncIsOn by syncIsOnFlow.collectAsStateWithLifecycle(initialValue = null)
 
     if (checkInState.showPresenceGate) {
         InAppGate(checkInState, checkInViewModel)

@@ -379,7 +379,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
         )
     }
 
-    override val syncIsOn: Flow<Boolean> by lazy { database.outboxDao().isOnFlow() }
+    override val syncIsOn: Flow<Boolean> by lazy { localRecord.isOnFlow() }
 
     override val syncRunner: SyncRunner by lazy {
         SyncRunner(

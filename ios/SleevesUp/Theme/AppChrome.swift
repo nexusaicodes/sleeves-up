@@ -193,11 +193,8 @@ struct SettingsLabel: View {
                     PaidMark()
                 }
             } else {
-                Text(title)
-                if paidFeature {
-                    Spacer(minLength: 0)
-                    PaidMark()
-                }
+                Text(title).frame(maxWidth: paidFeature ? .infinity : nil, alignment: .leading)
+                if paidFeature { PaidMark() }
             }
         }
         .foregroundStyle(Palette.ink.opacity(isEnabled ? 1 : Opacity.disabled))

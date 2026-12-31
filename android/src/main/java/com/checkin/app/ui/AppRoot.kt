@@ -71,9 +71,9 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: String) -> Unit) 
     val habitsViewModel: HabitsViewModel = viewModel(factory = HabitsViewModel.Factory)
     val habits by habitsViewModel.uiState.collectAsStateWithLifecycle()
     // Activity-scoped too: first run's sign-in holds the app on its join until the account's record
-    // has arrived, across launches.
+    // has arrived, across launches, and Settings opens already knowing whether sync is on.
     val syncViewModel: SyncViewModel = viewModel(factory = SyncViewModel.Factory)
-    val joining = syncViewModel.uiState.collectAsStateWithLifecycle().value.joining
+    val sync by syncViewModel.uiState.collectAsStateWithLifecycle()
 
     // Both mirrored so ending the welcome recomposes: SeenPrompts is a synchronous prefs read
     // with no Flow behind it, so the writes alone would leave the tour on screen — and a skip
@@ -84,7 +84,7 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: String) -> Unit) 
         seenWelcome = seenWelcome,
         habitOwed = if (habits.loading) null else habits.needingName != null,
         askedNotifications = askedNotifications,
-        joiningAccount = joining,
+        joiningAccount = sync.joining,
     )
 
     val widgetPage = rememberWidgetPage(container, step, completed)
@@ -160,6 +160,7 @@ fun AppRoot(onGatePassed: () -> Unit, onHabitPicked: (habitId: String) -> Unit) 
             // never under the celebration.
             AppNavScaffold(
                 navController,
+                syncIsOn = sync.isOn,
                 offerUpdates = !askingNotifications && completed == null,
                 updateTurn = updateTurn,
             )

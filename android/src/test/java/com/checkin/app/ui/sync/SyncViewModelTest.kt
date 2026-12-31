@@ -69,6 +69,7 @@ class SyncViewModelTest {
         device.runner,
         purchases,
         PurchaseSettler(device.account, device.store, purchases, scope),
+        device.local.isOnFlow(),
         habitOwedName = { false },
         nowMs = time::nowMillis,
     )
@@ -184,6 +185,34 @@ class SyncViewModelTest {
 
         assertEquals(listOf("play-token"), purchases.acknowledged)
         assertEquals(SetupStep.DONE, vm.uiState.value.progress.step)
+    }
+
+    /** Settings' crown: signing in alone does not lift it, and a cancel or a sign-out brings it back. */
+    @Test
+    fun `whether sync is on follows setup and a sign-out`() = runTest {
+        val phone = SyncDevice(server, time, "Reading")
+        val vm = viewModel(phone, FakePurchases(held = "play-token"), backgroundScope)
+        phone.signIn()
+        vm.onResumed()
+        runCurrent()
+        assertEquals(SetupStep.PURCHASE, vm.uiState.value.progress.step)
+        assertEquals(false, vm.uiState.value.isOn)
+
+        vm.cancelSetup()
+        runCurrent()
+        assertEquals(false, vm.uiState.value.isOn)
+
+        phone.signIn()
+        vm.onResumed()
+        runCurrent()
+        vm.restore()
+        runCurrent()
+        assertEquals(true, vm.uiState.value.isOn)
+
+        server.intercept = { FakeSyncServer.problem(401, "signed_out") }
+        phone.runner.sync()
+        runCurrent()
+        assertEquals(false, vm.uiState.value.isOn)
     }
 
     @Test

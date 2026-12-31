@@ -10,8 +10,6 @@ final class AppSync {
     let runner: SyncRunner
     /// The runner's rounds, as the screens observe them.
     let rounds: SyncRounds
-    /// Whether sync is set up here, as Settings observes it.
-    let setup: SyncSetup
     let account: SyncAccount
     let sessions: SyncSessions
     let settler: PurchaseSettler
@@ -80,7 +78,6 @@ final class AppSync {
         self.device = stores.device
         self.runner = runner
         self.rounds = rounds
-        setup = SyncSetup(database: stores.database, deviceId: stores.device.deviceId)
         self.account = account
         self.settler = settler
         sessions = SyncSessions(leased: LeasedSessionSync(
@@ -91,7 +88,7 @@ final class AppSync {
         model = SyncModel(
             account: account, store: stores.device, runner: runner, rounds: rounds, purchases: purchases,
             settler: settler,
-            isOn: local.isOn, habitOwedName: { try stores.database.read(Habits.active).contains { $0.name == nil } },
+            local: local, habitOwedName: { try stores.database.read(Habits.active).contains { $0.name == nil } },
             now: now, tick: tick
         )
         stores.writer.onQueued = { [weak runner] in runner?.requestRound() }
