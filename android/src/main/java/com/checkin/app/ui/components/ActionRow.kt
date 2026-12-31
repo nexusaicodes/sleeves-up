@@ -13,12 +13,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.icons.Icon
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.SparkIcon
+import com.checkin.app.R
+import com.checkin.app.ui.theme.dayColor
 
 /**
  * A tappable row, usually a [RowGroup] tile: an optional [leadingIcon] saying what the row is about, a
@@ -27,6 +30,8 @@ import com.adevinta.spark.icons.SparkIcon
  * that is not [enabled] ignores taps and dims its label and icons to Spark's `dim3`; the [value] keeps
  * its full muted strength, since it is text that must still be read. [stateDescription] is spoken
  * with the row and never drawn: the reason a screen keeps silent (Settings' locked Manage habits row).
+ * A [paidFeature] row ends in a brass crown, bought or not, so what it opens is known to cost money before
+ * it is tapped; a screen reader hears it in words. It passes no [icon]: the crown takes the chevron's place.
  * A row that opens a dialog in place leads nowhere, so it passes no [icon] — a chevron promises a new
  * screen — and names its action through [onClickLabel] instead.
  *
@@ -43,6 +48,7 @@ fun ActionRow(
     enabled: Boolean = true,
     onClickLabel: String? = null,
     stateDescription: String? = null,
+    paidFeature: Boolean = false,
     onClick: () -> Unit,
 ) {
     // Disabled reads as dimmed, at Spark's disabled emphasis, on everything but the value.
@@ -79,6 +85,15 @@ fun ActionRow(
                     color = SparkTheme.colors.onBackgroundVariant,
                 )
             }
+        }
+        if (paidFeature) {
+            Spacer(modifier = Modifier.width(Spacing.M))
+            Icon(
+                sparkIcon = SparkIcon.DrawableRes(R.drawable.ic_crown),
+                contentDescription = stringResource(R.string.cd_paid_feature),
+                tint = dayColor(),
+                modifier = dimmed,
+            )
         }
         if (icon != null) {
             Spacer(modifier = Modifier.width(Spacing.M))

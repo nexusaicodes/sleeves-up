@@ -569,6 +569,8 @@
     <!-- Sync: the paid tier. Offered only when the build names a sync server. -->
     <string name="nav_sync">Sync</string>
     <string name="sync_row">Sync across devices</string>
+    <!-- The crown on a row that opens a paid feature, spoken. -->
+    <string name="cd_paid_feature">Paid feature</string>
     <string name="sync_email_title">Enter your email</string>
     <string name="sync_email_body">We\'ll send you a 6-digit code to sign in. A new email starts a new account.</string>
     <string name="sync_email_label">Email</string>

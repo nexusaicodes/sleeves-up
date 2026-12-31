@@ -3961,6 +3961,28 @@
         }
       }
     },
+    "Paid feature" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ميزة مدفوعة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Función de pago"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सशुल्क सुविधा"
+          }
+        }
+      }
+    },
     "Passcode" : {
       "localizations" : {
         "ar" : {

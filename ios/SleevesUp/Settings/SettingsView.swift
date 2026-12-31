@@ -38,8 +38,12 @@ struct SettingsView: View {
                 Section {
                     if let sync {
                         NavigationLink { SyncView(model: sync.model) } label: {
-                            SettingsLabel("Sync across devices", icon: "laptopcomputer.and.iphone")
+                            SettingsLabel(
+                                "Sync across devices", icon: "laptopcomputer.and.iphone", paidFeature: true
+                            )
                         }
+                        // The crown takes the disclosure indicator's place.
+                        .navigationLinkIndicatorVisibility(.hidden)
                     }
                     if languageChoosable {
                         ExternalRow("App language", icon: "globe") {

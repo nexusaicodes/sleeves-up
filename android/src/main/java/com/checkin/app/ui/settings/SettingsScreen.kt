@@ -19,7 +19,6 @@ import com.checkin.app.CheckInApplication
 import com.checkin.app.R
 import com.checkin.app.ui.about.AboutSection
 import com.checkin.app.ui.components.ActionRow
-import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.LocalAppMessages
 import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.Spacing
@@ -72,9 +71,10 @@ fun SettingsScreen(
                 row {
                     ActionRow(
                         label = stringResource(R.string.sync_row),
-                        icon = AppIcons.ChevronEnd,
+                        icon = null,
                         contentDescription = null,
                         leadingIcon = SparkIcon.Vector(Icons.Outlined.Devices),
+                        paidFeature = true,
                         onClick = onOpenSync,
                     )
                 }
