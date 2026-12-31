@@ -151,7 +151,6 @@
 
     <!-- Empty / first-run states -->
     <string name="empty_checkin_title">जब आप तैयार हों</string>
-    <string name="empty_checkin_message">कुछ मिनट भी गिने जाते हैं।</string>
     <string name="empty_no_habit_title">कोई सक्रिय आदत नहीं</string>
     <string name="empty_no_habit_message">चेक इन करने के लिए आदत जोड़ें या कोई पुरानी आदत वापस लाएँ।</string>
     <string name="empty_no_habit_restore">आदत वापस लाएँ</string>

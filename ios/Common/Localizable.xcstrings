@@ -2389,28 +2389,6 @@
         }
       }
     },
-    "Even a few minutes counts." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "حتى بضع دقائق تُحتسب."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hasta unos minutos cuentan."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "कुछ मिनट भी गिने जाते हैं।"
-          }
-        }
-      }
-    },
     "Evening" : {
       "localizations" : {
         "ar" : {
