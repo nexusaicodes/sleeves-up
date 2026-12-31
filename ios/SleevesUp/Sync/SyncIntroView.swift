@@ -10,7 +10,7 @@ struct SyncIntroView: View {
     let onFinish: () -> Void
 
     /// Android's `FullScreenMessage` with `anchorTop`: the hero icon's top at the full-screen anchor, 24 to
-    /// the title, 24 to the lines, 32 from the sides; the primary pinned below.
+    /// the title, 24 to the tiles, 32 from the sides; the primary pinned below.
     var body: some View {
         // The page scrolls in its own area above the action, clipped there, as the email page does.
         VStack(spacing: 0) {
@@ -28,16 +28,25 @@ struct SyncIntroView: View {
                             .foregroundStyle(Palette.ink)
                             .multilineTextAlignment(.center)
                             .padding(.top, Spacing.xl)
-                        VStack(spacing: Spacing.l) {
-                            line(
+                        VStack(spacing: Spacing.xxs) {
+                            row(
                                 "arrow.triangle.2.circlepath",
-                                String(app: "Check in on one, check out on another. Your devices always sync in real time.")
+                                String(app: "Syncs in real time"),
+                                detail: String(app: "Check in on one, check out on another.")
                             )
-                            line(
+                            .background(Palette.paper200, in: Corner.tile(first: true, last: false))
+                            row(
                                 "lock.shield",
-                                String(app: "Your record stays private and encrypted, and is never shared, sold or used for ads.")
+                                String(app: "Private and encrypted"),
+                                detail: String(app: "Never shared, sold or used for ads.")
                             )
-                            line("tag", String(app: "Pay once, for all your devices. No subscription."))
+                            .background(Palette.paper200, in: Corner.tile(first: false, last: false))
+                            row(
+                                "tag",
+                                String(app: "Pay once"),
+                                detail: String(app: "For all your devices. No subscription.")
+                            )
+                            .background(Palette.paper200, in: Corner.tile(first: false, last: true))
                         }
                         .padding(.vertical, Spacing.xl)
                     }
@@ -56,14 +65,18 @@ struct SyncIntroView: View {
         .readableWidth()
     }
 
-    /// One of the page's lines: its icon beside the first line of its text, which wraps clear of it.
-    private func line(_ symbol: String, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: Spacing.m) {
+    /// One tile's content, Android's `InfoRow`: the icon centred beside the title and its detail.
+    private func row(_ symbol: String, _ title: String, detail: String) -> some View {
+        HStack(spacing: Spacing.m) {
             InlineIcon(symbol)
-            Text(text)
-                .font(AppFont.bodyMedium)
-                .foregroundStyle(Palette.inkMuted)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(AppFont.bodyMedium).foregroundStyle(Palette.ink)
+                Text(detail).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.horizontal, Spacing.l)
+        .padding(.vertical, Spacing.m)
+        .accessibilityElement(children: .combine)
     }
 }

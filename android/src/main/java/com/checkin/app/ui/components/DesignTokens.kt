@@ -48,7 +48,7 @@ val SCREEN_GUTTER = 20.dp
 val MIN_TOUCH_TARGET = 48.dp
 
 /**
- * A tappable row's vertical padding: with one line of body text it makes the row exactly
+ * A row's vertical padding: with one line of body text it makes the row exactly
  * [MIN_TOUCH_TARGET] tall, and a second line grows the row rather than squeezing it.
  */
 val ROW_VERTICAL_PADDING = 14.dp

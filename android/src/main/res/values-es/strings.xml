@@ -439,9 +439,12 @@
         <item quantity="other">Enviar un código nuevo en %d minutos</item>
     </plurals>
     <string name="sync_intro_title">Sincroniza tus hábitos en cualquier dispositivo</string>
-    <string name="sync_intro_devices">Haz check-in en uno y check-out en otro. Tus dispositivos siempre se sincronizan en tiempo real.</string>
-    <string name="sync_intro_private">Tu registro se mantiene privado y cifrado, y nunca se comparte, se vende ni se usa para anuncios.</string>
-    <string name="sync_intro_cost">Paga una vez para todos tus dispositivos. Sin suscripción.</string>
+    <string name="sync_intro_devices">Se sincroniza en tiempo real</string>
+    <string name="sync_intro_devices_detail">Haz check-in en uno y check-out en otro.</string>
+    <string name="sync_intro_private">Privado y cifrado</string>
+    <string name="sync_intro_private_detail">Nunca se comparte, se vende ni se usa para anuncios.</string>
+    <string name="sync_intro_cost">Paga una vez</string>
+    <string name="sync_intro_cost_detail">Para todos tus dispositivos. Sin suscripción.</string>
     <string name="sync_status_never">Aún sin sincronizar.</string>
     <string name="sync_last_synced_today">Última sincronización: %1$s.</string>
     <string name="sync_last_synced">Última sincronización: %1$s, %2$s.</string>

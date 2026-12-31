@@ -429,9 +429,12 @@
         <item quantity="other">%d मिनट में नया कोड भेजें</item>
     </plurals>
     <string name="sync_intro_title">अपनी आदतें किसी भी डिवाइस पर सिंक करें</string>
-    <string name="sync_intro_devices">एक पर चेक इन करें, दूसरे पर चेक आउट। आपके डिवाइस हमेशा रियल टाइम में सिंक होते हैं।</string>
-    <string name="sync_intro_private">आपका रिकॉर्ड निजी और एन्क्रिप्टेड रहता है। इसे कभी शेयर नहीं किया जाता, बेचा नहीं जाता और न विज्ञापनों में इस्तेमाल किया जाता है।</string>
-    <string name="sync_intro_cost">एक बार भुगतान करें, आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।</string>
+    <string name="sync_intro_devices">रियल टाइम में सिंक</string>
+    <string name="sync_intro_devices_detail">एक पर चेक इन करें, दूसरे पर चेक आउट।</string>
+    <string name="sync_intro_private">निजी और एन्क्रिप्टेड</string>
+    <string name="sync_intro_private_detail">कभी शेयर नहीं, बेचा नहीं, न विज्ञापनों में इस्तेमाल।</string>
+    <string name="sync_intro_cost">एक बार भुगतान करें</string>
+    <string name="sync_intro_cost_detail">आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।</string>
     <string name="sync_status_never">अभी सिंक नहीं हुआ है।</string>
     <string name="sync_last_synced_today">पिछला सिंक: %1$s।</string>
     <string name="sync_last_synced">पिछला सिंक: %1$s, %2$s।</string>

@@ -1,12 +1,9 @@
 package com.checkin.app.ui.sync
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Devices
@@ -14,9 +11,6 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.adevinta.spark.SparkTheme
-import com.adevinta.spark.components.icons.Icon
-import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.Refresh
 import com.adevinta.spark.icons.SparkIcon
@@ -26,7 +20,7 @@ import com.checkin.app.ui.components.FullScreenAction
 import com.checkin.app.ui.components.FullScreenMessage
 import com.checkin.app.ui.components.MESSAGE_BODY_TO_ACTION_GAP
 import com.checkin.app.ui.components.MessageIcon
-import com.checkin.app.ui.components.Spacing
+import com.checkin.app.ui.components.RowGroup
 
 /**
  * What sync is, ahead of its sign-in: one page saying what it does, how the record is treated and that
@@ -48,28 +42,32 @@ internal fun SyncIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
                 anchorTop = true,
                 actions = {
                     Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.L)) {
-                        IntroLine(LeboncoinIcons.Refresh, stringResource(R.string.sync_intro_devices))
-                        IntroLine(SparkIcon.Vector(Icons.Outlined.Shield), stringResource(R.string.sync_intro_private))
-                        IntroLine(LeboncoinIcons.TagOutline, stringResource(R.string.sync_intro_cost))
+                    RowGroup {
+                        row {
+                            InfoRow(
+                                text = stringResource(R.string.sync_intro_devices),
+                                icon = LeboncoinIcons.Refresh,
+                                detail = stringResource(R.string.sync_intro_devices_detail),
+                            )
+                        }
+                        row {
+                            InfoRow(
+                                text = stringResource(R.string.sync_intro_private),
+                                icon = SparkIcon.Vector(Icons.Outlined.Shield),
+                                detail = stringResource(R.string.sync_intro_private_detail),
+                            )
+                        }
+                        row {
+                            InfoRow(
+                                text = stringResource(R.string.sync_intro_cost),
+                                icon = LeboncoinIcons.TagOutline,
+                                detail = stringResource(R.string.sync_intro_cost_detail),
+                            )
+                        }
                     }
                 },
             )
         }
         FullScreenAction(text = stringResource(R.string.welcome_start), onClick = onFinished)
-    }
-}
-
-/** One of the page's lines: its icon beside the first line of its text, which wraps clear of it. */
-@Composable
-private fun IntroLine(icon: SparkIcon, text: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.M)) {
-        Icon(sparkIcon = icon, contentDescription = null, tint = SparkTheme.colors.main)
-        Text(
-            text = text,
-            modifier = Modifier.weight(1f),
-            style = SparkTheme.typography.body2,
-            color = SparkTheme.colors.onBackgroundVariant,
-        )
     }
 }

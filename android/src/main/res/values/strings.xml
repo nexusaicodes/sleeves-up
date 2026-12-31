@@ -625,9 +625,12 @@
         <item quantity="other">Send a new code in %d minutes</item>
     </plurals>
     <string name="sync_intro_title">Sync your habits on any device</string>
-    <string name="sync_intro_devices">Check in on one, check out on another. Your devices always sync in real time.</string>
-    <string name="sync_intro_private">Your record stays private and encrypted, and is never shared, sold or used for ads.</string>
-    <string name="sync_intro_cost">Pay once, for all your devices. No subscription.</string>
+    <string name="sync_intro_devices">Syncs in real time</string>
+    <string name="sync_intro_devices_detail">Check in on one, check out on another.</string>
+    <string name="sync_intro_private">Private and encrypted</string>
+    <string name="sync_intro_private_detail">Never shared, sold or used for ads.</string>
+    <string name="sync_intro_cost">Pay once</string>
+    <string name="sync_intro_cost_detail">For all your devices. No subscription.</string>
     <string name="sync_status_never">Not synced yet.</string>
     <string name="sync_last_synced_today">Last synced at %1$s.</string>
     <string name="sync_last_synced">Last synced %1$s at %2$s.</string>

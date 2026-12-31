@@ -584,7 +584,7 @@ private fun deviceFallbackName(platform: String?): String = stringResource(
  * wraps before. [MIN_TOUCH_TARGET] tall at least, padded as an `ActionRow` of its shape is.
  */
 @Composable
-private fun InfoRow(
+internal fun InfoRow(
     text: String,
     icon: SparkIcon? = null,
     detail: String? = null,
