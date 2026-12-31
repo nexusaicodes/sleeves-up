@@ -111,6 +111,7 @@ final class SyncScreenTests: XCTestCase {
         await toCode()
         await model.submitCode(FakeSyncServer.code)
         XCTAssertEqual(model.step, .purchase)
+        XCTAssertEqual(model.email, "a@example.com", "the purchase step names the account it is for")
 
         await model.restore()
         XCTAssertEqual(model.problem, .notPaid)

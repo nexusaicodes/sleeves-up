@@ -376,11 +376,18 @@ private fun ProblemLine(problem: Problem?, message: ServerMessage?) {
     }
 }
 
+/**
+ * The purchase, with Restore under it. As a step of setup it names the email signed in with, so that
+ * someone who paid under another one notices before paying again; the finished page already names it.
+ */
 @Composable
 internal fun PurchaseStep(state: SyncViewModel.UiState, onBuy: (android.app.Activity) -> Unit, onRestore: () -> Unit) {
     val activity = LocalActivity.current
     Title(stringResource(R.string.sync_purchase_title))
     Body(stringResource(R.string.sync_purchase_body))
+    if (state.progress.step == SetupStep.PURCHASE) {
+        state.progress.email?.let { Body(stringResource(R.string.sync_on_body, it)) }
+    }
     if (state.pending) Body(stringResource(R.string.sync_pending))
     Button.Primary(
         onClick = { activity?.let(onBuy) },

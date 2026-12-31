@@ -6904,71 +6904,48 @@
         }
       }
     },
-    "%@ once, with no subscription." : {
+    "%@ once for all your devices. No subscription." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ مرة واحدة، بلا اشتراك."
+            "value" : "%@ مرة واحدة لكل أجهزتك. بلا اشتراك."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ una sola vez, sin suscripción."
+            "value" : "%@ una sola vez para todos tus dispositivos. Sin suscripción."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ सिर्फ़ एक बार, कोई सब्सक्रिप्शन नहीं।"
+            "value" : "%@ सिर्फ़ एक बार, आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।"
           }
         }
       }
     },
-    "One purchase, with no subscription." : {
+    "One purchase for all your devices. No subscription." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "شراء واحد، بلا اشتراك."
+            "value" : "شراء واحد لكل أجهزتك. بلا اشتراك."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una sola compra, sin suscripción."
+            "value" : "Una sola compra para todos tus dispositivos. Sin suscripción."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "एक बार की ख़रीद, कोई सब्सक्रिप्शन नहीं।"
-          }
-        }
-      }
-    },
-    "I already have an account" : {
-      "comment" : "Sync screen (Android sync_*).",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لديّ حساب بالفعل"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya tengo una cuenta"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "मेरा खाता पहले से है"
+            "value" : "एक ही ख़रीद, आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।"
           }
         }
       }
@@ -6996,25 +6973,25 @@
         }
       }
     },
-    "We'll send you a 6-digit code to sign in. A new email starts a new account." : {
+    "We'll send you a 6-digit code. If you already have an account, use the same email." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "سنرسل إليك رمزًا من 6 أرقام لتسجيل الدخول. والبريد الجديد يبدأ حسابًا جديدًا."
+            "value" : "سنرسل إليك رمزًا من 6 أرقام. إذا كان لديك حساب بالفعل، فاستخدم البريد نفسه."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Te enviaremos un código de 6 dígitos para iniciar sesión. Un correo nuevo crea una cuenta nueva."
+            "value" : "Te enviaremos un código de 6 dígitos. Si ya tienes una cuenta, usa el mismo correo."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "साइन इन के लिए हम आपको 6 अंकों का कोड भेजेंगे। नए ईमेल से नया खाता बनता है।"
+            "value" : "हम आपको 6 अंकों का कोड भेजेंगे। अगर आपका खाता पहले से है, तो वही ईमेल इस्तेमाल करें।"
           }
         }
       }

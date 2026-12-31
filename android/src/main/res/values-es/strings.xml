@@ -381,7 +381,7 @@
     <string name="sync_row">Sincronizar entre dispositivos</string>
     <string name="cd_paid_feature">Función de pago</string>
     <string name="sync_email_title">Escribe tu correo</string>
-    <string name="sync_email_body">Te enviaremos un código de 6 dígitos para iniciar sesión. Un correo nuevo crea una cuenta nueva.</string>
+    <string name="sync_email_body">Te enviaremos un código de 6 dígitos. Si ya tienes una cuenta, usa el mismo correo.</string>
     <string name="sync_email_label">Correo</string>
     <string name="sync_send_code">Enviar código</string>
     <string name="sync_code_body">Escribe el código de 6 dígitos enviado a %1$s.</string>
@@ -441,9 +441,8 @@
     <string name="sync_intro_title">Un solo registro en todos tus dispositivos</string>
     <string name="sync_intro_devices">Tus hábitos y sesiones te siguen a cada dispositivo en el que inicies sesión.</string>
     <string name="sync_intro_private">Cifrado en tránsito y guardado de forma segura. Nunca se comparte, se vende ni se usa para anuncios.</string>
-    <string name="sync_intro_price">%1$s una sola vez, sin suscripción.</string>
-    <string name="sync_intro_price_unknown">Una sola compra, sin suscripción.</string>
-    <string name="sync_intro_have_account">Ya tengo una cuenta</string>
+    <string name="sync_intro_price">%1$s una sola vez para todos tus dispositivos. Sin suscripción.</string>
+    <string name="sync_intro_price_unknown">Una sola compra para todos tus dispositivos. Sin suscripción.</string>
     <string name="sync_status_never">Aún sin sincronizar.</string>
     <string name="sync_last_synced_today">Última sincronización: %1$s.</string>
     <string name="sync_last_synced">Última sincronización: %1$s, %2$s.</string>

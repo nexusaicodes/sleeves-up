@@ -5,21 +5,21 @@ import SwiftUI
 /// so it stands until an email is set up. The cost line states the App Store's price when the store
 /// answers, and the one-time purchase alone when it does not.
 ///
-/// Get started and the account link both open the email step, which signs in to an account or starts
-/// one: the link is there so that someone who has already paid does not think they must pay again.
+/// Get started is the one way on, with or without an account: the email step signs in to one or starts
+/// one, so a second door would lead to the same place.
 struct SyncIntroView: View {
     let price: String?
     let onFinish: () -> Void
 
     private var cost: String {
-        price.map { String(app: "\($0) once, with no subscription.") }
-            ?? String(app: "One purchase, with no subscription.")
+        price.map { String(app: "\($0) once for all your devices. No subscription.") }
+            ?? String(app: "One purchase for all your devices. No subscription.")
     }
 
     /// Android's `FullScreenMessage` with `anchorTop`: the hero icon's top at the full-screen anchor, 24 to
-    /// the title, 24 to the lines, 32 from the sides; the link and the primary pinned below, 24 apart.
+    /// the title, 24 to the lines, 32 from the sides; the primary pinned below.
     var body: some View {
-        // The page scrolls in its own area above the link, clipped there, as the email page does.
+        // The page scrolls in its own area above the action, clipped there, as the email page does.
         VStack(spacing: 0) {
             GeometryReader { proxy in
                 ScrollView {
@@ -29,9 +29,7 @@ struct SyncIntroView: View {
                             .foregroundStyle(Palette.ink)
                             .frame(width: Size.heroIcon, height: Size.heroIcon)
                             .accessibilityHidden(true)
-                            // The link's height counts, since the email page after this one keeps it: the
-                            // icon stays still from one to the next.
-                            .padding(.top, (proxy.size.height + Size.minTouchTarget) * Size.fullScreenAnchor)
+                            .padding(.top, proxy.size.height * Size.fullScreenAnchor)
                         Text(String(app: "One record on every device"))
                             .font(AppFont.headlineSmall)
                             .foregroundStyle(Palette.ink)
@@ -56,9 +54,6 @@ struct SyncIntroView: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .clipped()
             }
-            Button(String(app: "I already have an account"), action: onFinish)
-                .buttonStyle(.link)
-            // The action's own 24 above it is the gap between the two.
             Button(action: onFinish) {
                 Text(String(app: "Get started")).frame(maxWidth: .infinity)
             }
