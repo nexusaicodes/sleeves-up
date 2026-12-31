@@ -165,16 +165,20 @@ struct InlineIcon: View {
 /// A settings row's title 12 after its SF Symbol, in ink, as iOS settings rows are; dimmed while the
 /// row is disabled, since its explicit colour would otherwise override the system's dimming. Laid out
 /// here rather than by `Label`, whose gap in a list is the system's own. The symbol's slot holds its
-/// width alone, so a row with an icon is no taller than one without.
+/// width alone, so a row with an icon is no taller than one without. A `paidFeature` row ends in
+/// `PaidMark`; at the accessibility text sizes the mark goes under the title, which needs the row's width.
 struct SettingsLabel: View {
     private let title: LocalizedStringKey
     private let icon: String
+    private let paidFeature: Bool
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .subheadline) private var slot: CGFloat = Size.icon
 
-    init(_ title: LocalizedStringKey, icon: String) {
+    init(_ title: LocalizedStringKey, icon: String, paidFeature: Bool = false) {
         self.title = title
         self.icon = icon
+        self.paidFeature = paidFeature
     }
 
     var body: some View {
@@ -183,9 +187,28 @@ struct SettingsLabel: View {
                 .imageScale(.large)
                 .frame(width: slot)
                 .accessibilityHidden(true)
-            Text(title)
+            if paidFeature, textSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    Text(title)
+                    PaidMark()
+                }
+            } else {
+                Text(title).frame(maxWidth: paidFeature ? .infinity : nil, alignment: .leading)
+                if paidFeature { PaidMark() }
+            }
         }
         .foregroundStyle(Palette.ink.opacity(isEnabled ? 1 : Opacity.disabled))
+    }
+}
+
+/// The brass crown on a row that opens a paid feature, so its cost is known before it is tapped;
+/// VoiceOver reads it in words.
+private struct PaidMark: View {
+    var body: some View {
+        Image(systemName: "crown.fill")
+            .imageScale(.large)
+            .foregroundStyle(Palette.dayColor)
+            .accessibilityLabel("Paid feature")
     }
 }
 

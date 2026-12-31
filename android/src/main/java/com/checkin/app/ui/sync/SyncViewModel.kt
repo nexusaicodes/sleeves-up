@@ -29,6 +29,7 @@ import com.checkin.app.util.MILLIS_PER_SECOND
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,13 +58,14 @@ data class SetupProgress(val step: SetupStep = SetupStep.EMAIL, val email: Strin
  * The same flow serves first run's sign-in ([JoinAccountScreen]) while [UiState.joining] is set: a
  * habit is owed a name and a setup is unfinished, which can only mean a join begun from naming.
  */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LongParameterList") // One seam per parameter.
 class SyncViewModel(
     private val account: SyncAccount,
     private val store: DeviceStore,
     private val runner: SyncRunner,
     private val purchases: SyncPurchases,
     private val settler: PurchaseSettler,
+    private val isOn: Flow<Boolean>,
     private val habitOwedName: suspend () -> Boolean,
     private val nowMs: () -> Long,
 ) : ViewModel() {
@@ -108,6 +110,8 @@ class SyncViewModel(
     data class UiState(
         val progress: SetupProgress = SetupProgress(),
         val loaded: Boolean = false,
+        /** Whether sync is set up on this install; null until read. */
+        val isOn: Boolean? = null,
         val working: Action? = null,
         val problem: Problem? = null,
         val message: ServerMessage? = null,
@@ -127,6 +131,9 @@ class SyncViewModel(
         val hasToken: Boolean = false,
     ) {
         val busy: Boolean get() = working != null
+
+        /** Setup back at its start, keeping what is observed rather than set by a step. */
+        fun startedOver() = UiState(loaded = true, isOn = isOn, joining = false, syncing = syncing)
 
         /** The seconds a code for [email] must still wait, 0 when it may be asked for. */
         fun codeWaitFor(email: String): Int = if (CodeWait.holds(email, refusedEmail)) codeWait else 0
@@ -160,6 +167,7 @@ class SyncViewModel(
             val owes = owesJoin(account.stage())
             _uiState.update { if (it.joining == null) it.copy(joining = owes) else it }
         }
+        viewModelScope.launch { isOn.collect { on -> _uiState.update { it.copy(isOn = on) } } }
         viewModelScope.launch {
             settler.settled.collect {
                 steps.withLock {
@@ -380,7 +388,7 @@ class SyncViewModel(
         interrupt {
             account.cancel()
             countdown?.cancel()
-            _uiState.update { UiState(loaded = true, joining = false, syncing = it.syncing) }
+            _uiState.update { it.startedOver() }
         }
     }
 
@@ -393,7 +401,7 @@ class SyncViewModel(
             account.cancel()
             plan = null
             countdown?.cancel()
-            _uiState.update { UiState(loaded = true, joining = false, syncing = it.syncing) }
+            _uiState.update { it.startedOver() }
             advance()
         }
     }
@@ -584,6 +592,7 @@ class SyncViewModel(
                     container.syncRunner,
                     container.syncPurchases,
                     container.purchaseSettler,
+                    container.syncIsOn,
                     habitOwedName = { container.habitRepository.activeHabits().any { it.name == null } },
                     nowMs = container.timeSource::nowMillis,
                 )

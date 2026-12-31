@@ -374,6 +374,7 @@
     <string name="language_code">hi</string>
     <string name="nav_sync">सिंक</string>
     <string name="sync_row">सभी डिवाइस पर सिंक करें</string>
+    <string name="cd_paid_feature">सशुल्क सुविधा</string>
     <string name="sync_email_title">अपना ईमेल डालें</string>
     <string name="sync_email_body">साइन इन के लिए हम आपको 6 अंकों का कोड भेजेंगे। नए ईमेल से नया खाता बनता है।</string>
     <string name="sync_email_label">ईमेल</string>

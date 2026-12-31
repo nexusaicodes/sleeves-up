@@ -88,7 +88,7 @@ final class AppSync {
         model = SyncModel(
             account: account, store: stores.device, runner: runner, rounds: rounds, purchases: purchases,
             settler: settler,
-            isOn: local.isOn, habitOwedName: { try stores.database.read(Habits.active).contains { $0.name == nil } },
+            local: local, habitOwedName: { try stores.database.read(Habits.active).contains { $0.name == nil } },
             now: now, tick: tick
         )
         stores.writer.onQueued = { [weak runner] in runner?.requestRound() }

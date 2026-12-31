@@ -201,7 +201,8 @@ internal val LocalDarkPalette = staticCompositionLocalOf { false }
 private fun palette(): Palette = if (LocalDarkPalette.current) Dark else Light
 
 /**
- * Theme-aware colour for a day the user showed up: brass, mudda's colour for marks.
+ * Theme-aware colour for a day the user showed up: brass, mudda's colour for marks. The other marks that
+ * take it are under Colour in `docs/design-system.md`.
  *
  * There is deliberately **one** strength and no overload taking a fraction. An alpha proportional
  * to a day's hours against the user's longest day makes the shade a ranking: one nine-hour day

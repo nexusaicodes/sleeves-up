@@ -95,6 +95,7 @@ LockOutline
 NeutralFace
 Plus
 Popover
+PremiumFill
 Primary
 RadioButton
 RadioButtonLabelled

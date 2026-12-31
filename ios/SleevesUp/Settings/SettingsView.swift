@@ -12,7 +12,7 @@ import UserNotifications
 /// app's page in iOS Settings, where iOS keeps the per-app language; iOS lists a language there only
 /// while the device has more than one preferred language, so the row shows only then. The rating
 /// row opens the App Store's write-a-review page, Android's Rate on Google Play. The Sync row shows
-/// whenever sync could be opened (`AppSync.open`).
+/// whenever sync could be opened (`AppSync.sharedOnDisk`).
 struct SettingsView: View {
 
     let habits: HabitStore
@@ -36,11 +36,7 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section {
-                    if let sync {
-                        NavigationLink { SyncView(model: sync.model) } label: {
-                            SettingsLabel("Sync across devices", icon: "laptopcomputer.and.iphone")
-                        }
-                    }
+                    if let sync { syncRow(sync.model) }
                     if languageChoosable {
                         ExternalRow("App language", icon: "globe") {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -102,6 +98,16 @@ struct SettingsView: View {
             languageChoosable = Self.deviceOffersLanguageChoice
             Task { await refreshNotificationStatus() }
         }
+    }
+
+    /// The Sync row: marked as paid until sync is set up here, the crown in the disclosure indicator's place.
+    private func syncRow(_ model: SyncModel) -> some View {
+        let isPaid = !model.isOn
+        return NavigationLink { SyncView(model: model) } label: {
+            SettingsLabel("Sync across devices", icon: "laptopcomputer.and.iphone", paidFeature: isPaid)
+        }
+        .navigationLinkIndicatorVisibility(isPaid ? .hidden : .automatic)
+        .listRowBackground(Palette.paper200.overlay { if isPaid { PaidEdge() } })
     }
 
     /// Whether the app's page in iOS Settings carries a language choice: only while the device

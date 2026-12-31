@@ -18,6 +18,7 @@ import com.checkin.app.record.NudgeRecord
 import com.checkin.app.record.RecordCodec
 import com.checkin.app.record.RecordSchema
 import com.checkin.app.record.SessionWithMeta
+import kotlinx.coroutines.flow.Flow
 
 /**
  * The record as sync reads and writes it (docs/app-data.md §9): the outbox and `sync_position`, a page
@@ -41,6 +42,9 @@ class LocalRecord(
 
     override suspend fun position(): SyncPosition? = outbox.position()?.takeIf { it.deviceId == deviceId() }
         ?.let { SyncPosition(it.appliedSeq, Anchor(it.anchorSeq, it.anchorId)) }
+
+    /** Whether sync is set up on this install, as it changes. */
+    fun isOnFlow(): Flow<Boolean> = outbox.isOnFlow()
 
     override suspend fun outboxEntries(): List<OutgoingEntry> =
         outbox.all().map { OutgoingEntry(it.id, it.recordSchemaVersion, it.changeSet) }

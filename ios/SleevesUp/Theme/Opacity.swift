@@ -14,6 +14,8 @@ enum Opacity {
     static let divider = 0.50
     /// The ongoing row's pulse at its faintest.
     static let pulseFloor = 0.25
+    /// A paid row's brass outline where the glint is not.
+    static let paidEdge = 0.25
     /// The line chart's area: one flat fill, never a gradient, which would be denser where hours are higher.
     static let chartFill = 0.16
     /// The viewfinder's cream brackets while the gate looks.

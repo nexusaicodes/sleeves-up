@@ -19,7 +19,7 @@ struct SleevesUpApp: App {
     @State private var prompts = SeenPrompts()
     @State private var showWidgetPage = false
     @State private var openFailed = false
-    /// Paid sync; nil only when it could not be opened (`AppSync.open`).
+    /// Paid sync; nil only when it could not be opened (`AppSync.sharedOnDisk`).
     @State private var sync: AppSync?
 
     init() {

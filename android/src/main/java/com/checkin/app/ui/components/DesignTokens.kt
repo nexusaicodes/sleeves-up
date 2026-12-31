@@ -60,8 +60,7 @@ val HERO_ICON_SIZE = 56.dp
 val GLIMPSE_DOT = 20.dp
 
 /**
- * The `hairline` stroke: the bar and line charts' baseline, the line chart's dashed average, the naming
- * step's link underline and the switcher sheet's card.
+ * The `hairline` stroke, whose uses are under Strokes in `docs/design-system.md`.
  */
 val HAIRLINE = 1.dp
 

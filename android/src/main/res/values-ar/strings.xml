@@ -397,6 +397,7 @@
     <string name="language_code">ar</string>
     <string name="nav_sync">المزامنة</string>
     <string name="sync_row">المزامنة بين الأجهزة</string>
+    <string name="cd_paid_feature">ميزة مدفوعة</string>
     <string name="sync_email_title">أدخل بريدك الإلكتروني</string>
     <string name="sync_email_body">سنرسل إليك رمزًا من 6 أرقام لتسجيل الدخول. والبريد الجديد يبدأ حسابًا جديدًا.</string>
     <string name="sync_email_label">البريد الإلكتروني</string>

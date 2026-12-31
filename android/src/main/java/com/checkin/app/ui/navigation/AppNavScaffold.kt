@@ -58,7 +58,12 @@ import com.checkin.app.ui.update.UpdateCheckTurn
  * while its presence gate is up, it forfeits the [updateTurn].
  */
 @Composable
-internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Boolean, updateTurn: UpdateCheckTurn) {
+internal fun AppNavScaffold(
+    navController: NavHostController,
+    syncIsOn: Boolean?,
+    offerUpdates: Boolean,
+    updateTurn: UpdateCheckTurn,
+) {
     // Hoisted here (shared with the Check-In tab) so its presence gate can render full-screen above
     // the chrome — the camera preview and the gate's own controls must not sit under the bottom nav.
     val checkInViewModel: CheckInViewModel = viewModel(factory = CheckInViewModel.Factory)
@@ -130,6 +135,7 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
                 innerPadding = innerPadding,
                 checkInViewModel = checkInViewModel,
                 runningHabitName = runningName,
+                syncIsOn = syncIsOn,
                 onNewHabit = { sheets.adding = true },
                 onRestoreHabit = { sheets.archived = true },
                 onManageHabits = { sheets.switching = true },

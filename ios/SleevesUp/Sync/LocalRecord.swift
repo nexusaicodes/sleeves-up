@@ -32,7 +32,9 @@ final class LocalRecord: @preconcurrency SyncRecord {
     /// The position, read at once.
     private func held() throws -> SyncPosition? { try read(position) }
 
-    private func position(_ db: Database) throws -> SyncPosition? {
+    private func position(_ db: Database) throws -> SyncPosition? { try Self.position(db, of: deviceId) }
+
+    private nonisolated static func position(_ db: Database, of deviceId: String) throws -> SyncPosition? {
         try Row.fetchOne(db, sql: "SELECT * FROM sync_position WHERE device_id = ?", arguments: [deviceId]).map {
             SyncPosition(appliedSeq: $0["applied_seq"], anchor: Anchor(seq: $0["anchor_seq"], id: $0["anchor_id"]))
         }
@@ -40,6 +42,17 @@ final class LocalRecord: @preconcurrency SyncRecord {
 
     /// Whether sync is set up on this install.
     func isOn() throws -> Bool { try held() != nil }
+
+    /// Tells `onChange` whether sync is set up: at once, then as it changes, until the result is let go.
+    func watchIsOn(_ onChange: @escaping @MainActor (Bool) -> Void) -> AnyDatabaseCancellable {
+        ValueObservation
+            .tracking { [deviceId] db in try Self.position(db, of: deviceId) != nil }
+            .removeDuplicates()
+            .start(
+                in: writer.database, scheduling: .immediate,
+                onError: { Diagnostics.record("LocalRecord.watchIsOn", $0) }, onChange: onChange
+            )
+    }
 
     func outboxEntries() async throws -> [OutgoingEntry] { try read(outbox) }
 

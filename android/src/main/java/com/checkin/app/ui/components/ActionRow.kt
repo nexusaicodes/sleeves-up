@@ -13,12 +13,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.icons.Icon
 import com.adevinta.spark.components.text.Text
+import com.adevinta.spark.icons.LeboncoinIcons
+import com.adevinta.spark.icons.PremiumFill
 import com.adevinta.spark.icons.SparkIcon
+import com.checkin.app.R
+import com.checkin.app.ui.theme.dayColor
 
 /**
  * A tappable row, usually a [RowGroup] tile: an optional [leadingIcon] saying what the row is about, a
@@ -27,6 +32,8 @@ import com.adevinta.spark.icons.SparkIcon
  * that is not [enabled] ignores taps and dims its label and icons to Spark's `dim3`; the [value] keeps
  * its full muted strength, since it is text that must still be read. [stateDescription] is spoken
  * with the row and never drawn: the reason a screen keeps silent (Settings' locked Manage habits row).
+ * A [paidFeature] row is outlined by [paidEdge] and ends in a brass crown in its [icon]'s place, so what it
+ * opens is known to cost money before it is tapped; a screen reader hears it in words.
  * A row that opens a dialog in place leads nowhere, so it passes no [icon] — a chevron promises a new
  * screen — and names its action through [onClickLabel] instead.
  *
@@ -43,6 +50,7 @@ fun ActionRow(
     enabled: Boolean = true,
     onClickLabel: String? = null,
     stateDescription: String? = null,
+    paidFeature: Boolean = false,
     onClick: () -> Unit,
 ) {
     // Disabled reads as dimmed, at Spark's disabled emphasis, on everything but the value.
@@ -52,6 +60,7 @@ fun ActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (paidFeature) Modifier.paidEdge(LocalRowShape.current) else Modifier)
             .clickable(enabled = enabled, onClickLabel = onClickLabel, onClick = onClick)
             .semantics { stateDescription?.let { this.stateDescription = it } }
             // A floor, not a fixed height, so the row still grows with a large font scale; the
@@ -80,7 +89,15 @@ fun ActionRow(
                 )
             }
         }
-        if (icon != null) {
+        if (paidFeature) {
+            Spacer(modifier = Modifier.width(Spacing.M))
+            Icon(
+                sparkIcon = LeboncoinIcons.PremiumFill,
+                contentDescription = stringResource(R.string.cd_paid_feature),
+                tint = dayColor(),
+                modifier = dimmed,
+            )
+        } else if (icon != null) {
             Spacer(modifier = Modifier.width(Spacing.M))
             Icon(
                 sparkIcon = icon,

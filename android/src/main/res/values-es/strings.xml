@@ -380,6 +380,7 @@
     <string name="language_code">es</string>
     <string name="nav_sync">Sincronización</string>
     <string name="sync_row">Sincronizar entre dispositivos</string>
+    <string name="cd_paid_feature">Función de pago</string>
     <string name="sync_email_title">Escribe tu correo</string>
     <string name="sync_email_body">Te enviaremos un código de 6 dígitos para iniciar sesión. Un correo nuevo crea una cuenta nueva.</string>
     <string name="sync_email_label">Correo</string>
