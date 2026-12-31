@@ -6996,6 +6996,144 @@
         }
       }
     },
+    "Pay %@" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ادفع %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagar %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ का भुगतान करें"
+          }
+        }
+      }
+    },
+    "Buy Sync" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اشترِ المزامنة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprar la sincronización"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक ख़रीदें"
+          }
+        }
+      }
+    },
+    "Already paid? Sign in" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دفعت من قبل؟ سجّل الدخول"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Ya pagaste? Inicia sesión"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पहले ही भुगतान कर चुके हैं? साइन इन करें"
+          }
+        }
+      }
+    },
+    "You've paid for Sync. Enter your email to turn it on. If you already have an account, use the same email." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لقد دفعت مقابل المزامنة. أدخل بريدك الإلكتروني لتشغيلها. إذا كان لديك حساب بالفعل، فاستخدم البريد نفسه."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya pagaste la sincronización. Escribe tu correo para activarla. Si ya tienes una cuenta, usa el mismo correo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आप सिंक के लिए भुगतान कर चुके हैं। इसे चालू करने के लिए अपना ईमेल डालें। अगर आपका खाता पहले से है, तो वही ईमेल इस्तेमाल करें।"
+          }
+        }
+      }
+    },
+    "This account had already paid for Sync. You can ask Apple to refund your new payment." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كان هذا الحساب قد دفع مقابل المزامنة من قبل. يمكنك أن تطلب من Apple ردّ دفعتك الجديدة."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta ya había pagado la sincronización. Puedes pedirle a Apple que te reembolse el pago nuevo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस खाते से सिंक का भुगतान पहले ही हो चुका था। आप Apple से अपना नया भुगतान लौटाने के लिए कह सकते हैं।"
+          }
+        }
+      }
+    },
+    "Request a refund" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اطلب ردّ المبلغ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pedir un reembolso"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रिफ़ंड माँगें"
+          }
+        }
+      }
+    },
     "Enter your email" : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {

@@ -200,7 +200,7 @@ class FakeSyncServer(var nowMillis: Long = 0L, private val pageSize: Int = 2) {
             link(SyncRelations.DEVICES, "devices")
             link(SyncRelations.CURRENT_DEVICE, "devices/current")
             link(SyncRelations.CURRENT_TOKEN, "tokens/current")
-            link(SyncRelations.PURCHASES, "purchases")
+            if (!entitled) link(SyncRelations.PURCHASES, "purchases")
             link(SyncRelations.DELETION_REQUEST, "account/deletion-request")
             if (entitled) {
                 link(SyncRelations.LOG, "log{?after,anchor_seq,anchor_id,limit}", templated = true)

@@ -32,11 +32,17 @@ interface SyncPurchases {
     /** The product's price as the store formats it, or null when the store cannot say. */
     suspend fun price(): String?
 
-    /** Runs the store's purchase sheet, tied to [accountId] so the server can match the purchase. */
-    suspend fun buy(activity: Activity, accountId: String): Bought
+    /**
+     * Runs the store's purchase sheet, tied to [accountId] so the server can match the purchase. Signed
+     * out there is none, and the server gives the purchase to the account that registers it.
+     */
+    suspend fun buy(activity: Activity, accountId: String?): Bought
 
     /** The token of a purchase this store account already holds, for a purchase never verified. */
     suspend fun owned(): String?
+
+    /** Whether the store holds a purchase still being paid for, by a slow method. */
+    suspend fun pending(): Boolean
 
     /** The token of a paid purchase the store has not been told is delivered, or null. */
     suspend fun unacknowledged(): String?
@@ -57,6 +63,9 @@ interface SyncPurchases {
         data object Pending : Bought
 
         data object Cancelled : Bought
+
+        /** The store sold nothing: this store account already holds the purchase, paid or pending. */
+        data object AlreadyOwned : Bought
 
         data object Failed : Bought
     }
@@ -96,13 +105,13 @@ class PlayPurchases(context: Context) : SyncPurchases {
 
     override suspend fun price(): String? = details()?.oneTimePurchaseOfferDetails?.formattedPrice
 
-    override suspend fun buy(activity: Activity, accountId: String): SyncPurchases.Bought {
+    override suspend fun buy(activity: Activity, accountId: String?): SyncPurchases.Bought {
         val details = details() ?: return SyncPurchases.Bought.Failed
         val product = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details)
         details.oneTimePurchaseOfferDetails?.offerToken?.let(product::setOfferToken)
         val params = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(product.build()))
-            .setObfuscatedAccountId(accountId)
+            .apply { accountId?.let(::setObfuscatedAccountId) }
             .build()
         val waiting = Waiting(CompletableDeferred(), currentCoroutineContext().job)
         inFlight.set(waiting)
@@ -119,15 +128,17 @@ class PlayPurchases(context: Context) : SyncPurchases {
 
     override suspend fun unacknowledged(): String? = paid()?.takeIf { !it.isAcknowledged }?.purchaseToken
 
-    private suspend fun paid(): Purchase? {
+    override suspend fun pending(): Boolean = held(Purchase.PurchaseState.PENDING) != null
+
+    private suspend fun paid(): Purchase? = held(Purchase.PurchaseState.PURCHASED)
+
+    private suspend fun held(state: Int): Purchase? {
         if (!connected()) return null
         val params = QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build()
         return suspendCancellableCoroutine { continuation ->
             client.queryPurchasesAsync(params) { _, purchases ->
                 continuation.resume(
-                    purchases.firstOrNull {
-                        it.purchaseState == Purchase.PurchaseState.PURCHASED && it.holdsSync()
-                    },
+                    purchases.firstOrNull { it.purchaseState == state && it.holdsSync() },
                 )
             }
         }
@@ -178,6 +189,8 @@ class PlayPurchases(context: Context) : SyncPurchases {
         val purchase = purchases?.firstOrNull { it.holdsSync() }
         return when {
             result.responseCode == BillingClient.BillingResponseCode.USER_CANCELED -> SyncPurchases.Bought.Cancelled
+            result.responseCode == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED ->
+                SyncPurchases.Bought.AlreadyOwned
             result.responseCode != BillingClient.BillingResponseCode.OK || purchase == null ->
                 SyncPurchases.Bought.Failed
             purchase.purchaseState == Purchase.PurchaseState.PENDING -> SyncPurchases.Bought.Pending
@@ -190,8 +203,8 @@ class PlayPurchases(context: Context) : SyncPurchases {
  * Sees a paid purchase through to the server and the store with nobody waiting on the purchase
  * sheet: one paid by a slow method, or one whose registration did not reach the server. Play refunds
  * a purchase not acknowledged within three days, so every return to the foreground tries again,
- * while the account holds no purchase (api.md, Purchases). Signed out, it does nothing: no store or
- * server call. The store is acknowledged only once the server holds the purchase.
+ * while the account holds no purchase (api.md, Purchases). Signed out, it makes no store or server
+ * call, and only says that a purchase completed. The store is acknowledged only once the server holds the purchase.
  */
 class PurchaseSettler(
     private val account: SyncAccount,
@@ -203,7 +216,7 @@ class PurchaseSettler(
 
     private val _settled = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    /** Each purchase settled here, for a setup flow waiting on the purchase step. */
+    /** Each purchase settled here, or completed while signed out, for a setup flow waiting on one. */
     val settled: SharedFlow<Unit> = _settled
 
     /** In the background: settles any purchase not yet acknowledged, and from now on each that completes. */
@@ -222,6 +235,11 @@ class PurchaseSettler(
 
     /** True once the server holds [purchaseToken] for this account and the store has been told. */
     suspend fun settle(purchaseToken: String): Boolean {
+        if (store.token == null) {
+            _settled.tryEmit(Unit)
+            return false
+        }
+        if (store.signedOutPurchase == SignedOutPurchase.WAITING) store.signedOutPurchase = null
         if (!account.settlePurchase(SyncPurchases.PRODUCT_ID, purchaseToken)) return false
         purchases.acknowledge(purchaseToken)
         _settled.tryEmit(Unit)

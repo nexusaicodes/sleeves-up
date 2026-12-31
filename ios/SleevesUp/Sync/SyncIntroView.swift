@@ -1,16 +1,23 @@
 import SwiftUI
 
 /// What sync is, ahead of its sign-in: one page saying what it does, how the record is treated and that it
-/// is paid for once, all before an email is asked for; the purchase step states the price. Shown each time
-/// the Sync screen opens on the email step, so it stands until an email is set up.
+/// is paid for once, then its two ways on. **Pay** opens Apple's sheet, priced in the store's own words for
+/// the reader's region; the email step follows, for the account that takes the purchase. **Already paid?
+/// Sign in** goes straight to that step, so that someone who paid on another device or store is not charged
+/// again. While a payment is pending there is nothing to pay, and the page says so.
 ///
-/// Get started is the one way on, with or without an account: the email step signs in to one or starts
-/// one, so a second door would lead to the same place.
+/// Shown each time the Sync screen opens on the email step, so it stands until an email is set up or the
+/// store holds a purchase.
 struct SyncIntroView: View {
-    let onFinish: () -> Void
+    let model: SyncModel
+    let onSignIn: () -> Void
+
+    @State private var footHeight: CGFloat = 0
 
     /// Android's `FullScreenMessage` with `anchorTop`: the hero icon's top at the full-screen anchor, 24 to
     /// the title, 24 to the tiles, 32 from the sides; the primary pinned below.
+    /// The foot floats over the message rather than taking height from it, so the anchor measures the same
+    /// height as on the email page; the message ends in room to scroll clear of it.
     var body: some View {
         // The page scrolls in its own area above the action, clipped there, as the email page does.
         VStack(spacing: 0) {
@@ -48,7 +55,8 @@ struct SyncIntroView: View {
                             )
                             .background(Palette.paper200, in: Corner.tile(first: false, last: true))
                         }
-                        .padding(.vertical, Spacing.xl)
+                        .padding(.top, Spacing.xl)
+                        .padding(.bottom, footHeight)
                     }
                     .padding(.horizontal, Spacing.xxl)
                     .frame(maxWidth: .infinity)
@@ -56,13 +64,51 @@ struct SyncIntroView: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .clipped()
             }
-            Button(action: onFinish) {
-                Text(String(app: "Get started")).frame(maxWidth: .infinity)
+            .overlay(alignment: .bottom) { foot }
+            if !model.pending {
+                Button { Task { await model.buy() } } label: {
+                    Text(payLabel).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.fullScreen)
+                .fullScreenActionPadding()
+                .disabled(model.busy)
             }
-            .buttonStyle(.fullScreen)
-            .fullScreenActionPadding()
         }
         .readableWidth()
+    }
+
+    private var payLabel: String {
+        if model.working == .buy { return String(app: "Buying…") }
+        return model.price.map { String(app: "Pay \($0)") } ?? String(app: "Buy Sync")
+    }
+
+    /// Above the action, on the page's paper: the store's problem or the pending payment, then the sign-in.
+    /// The action's own 24 above it is the gap between the two.
+    private var foot: some View {
+        VStack(spacing: Spacing.m) {
+            // Said alone, without the Send feedback it carries elsewhere: Pay, just below, is the way on.
+            if let problem = model.problem {
+                Text(SyncView.text(problem))
+                    .font(AppFont.bodyMedium)
+                    .foregroundStyle(Palette.vermilion)
+                    .multilineTextAlignment(.center)
+            }
+            if model.pending {
+                Text(String(app: "Your payment is pending. Sync unlocks once it goes through."))
+                    .font(AppFont.bodyMedium)
+                    .foregroundStyle(Palette.inkMuted)
+                    .multilineTextAlignment(.center)
+            }
+            Button(String(app: "Already paid? Sign in"), action: onSignIn)
+                .buttonStyle(.link)
+                .disabled(model.busy)
+        }
+        .padding(.horizontal, Spacing.xxl)
+        .padding(.top, Spacing.m)
+        .padding(.bottom, model.pending ? Spacing.xl : 0)
+        .frame(maxWidth: .infinity)
+        .background(Palette.paper)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footHeight = $0 }
     }
 
     /// One tile's content, Android's `InfoRow`: the icon centred beside the title and its detail.

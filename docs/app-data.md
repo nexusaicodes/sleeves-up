@@ -270,6 +270,7 @@ The tour seen, the camera disclosure seen, notifications asked, the widget page 
 | `deletion_due_at` | integer, instant | The account's pending deletion's `due_at`, as last read from the account; removed when the account shows none. Kept so a device that then meets `signed_out` can tell the user the account was deleted ([Leaving](#leaving)). |
 | `last_synced_at` | integer, instant | When a round last succeeded, for the Sync screen. |
 | `last_sync_problem` | string | Why the last round failed, as a stable code (`no_network`, `server_failure`, `rate_limited`, `client_error`, `snapshot_too_large`, `undecodable_entry`, `update_needed`, `not_entitled`, `signed_out`, `account_deleted`…), never words: the Sync screen words it. `signed_out` and `account_deleted` alone outlive the account they came from ([Leaving](#leaving)). Removed by the next success. |
+| `signed_out_purchase` | string | What became of a purchase made here while signed out: `waiting` until it is first sent to an account, `duplicate` once the account signed in to had already paid, until the note saying so is dismissed. It belongs to the store account, so it outlives the sync account ([§9](#setup)). |
 
 Android's timer notification and session reminders keep their own cache, `checkin_timer_prefs`, which never travels either.
 
@@ -436,12 +437,14 @@ What the lease is for, when it expires and why no answer is not a refusal: [`syn
 
   | What the device holds | Step |
   |---|---|
-  | No token, no `pending_sign_in_email` | Email |
+  | No token, no `pending_sign_in_email` | Email, behind the introduction, which sells the purchase; with a purchase the store already holds, the email page itself, saying it is paid for |
   | No token, `pending_sign_in_email` | Code, showing that address |
-  | A token; the server says not entitled (the account's `entitlement` is `none`; it answers `has_record` too) | Purchase |
+  | A token; the server says not entitled (the account's `entitlement` is `none`; it answers `has_record` too) | Purchase. One the store already holds is registered at once and never sold again: only Restore is offered until the server takes it |
   | A token, entitled; the account holds a record | The download, then the merge preview until confirmed, then setup's transaction. The preview is skipped when this device's record holds no sessions, as on first run's join: there is nothing of its own to merge. It is skipped too when the account's snapshot is this device's own and the log after it is empty: an upload accepted just before a crash, which the record already holds |
   | A token, entitled; the account holds none | Finishes by itself: uploads the snapshot |
   | This install's `sync_position` row | Done: sync is on |
+
+  **Paying comes first, the account after.** The introduction's Pay buys with no account to tie the purchase to, and the server gives an untied purchase to the account that registers it. Until then it waits in the store: the app asks the store, not its own notes, whether one is held, so closing the app or reinstalling loses nothing. Play refunds one no account took within three days, and the introduction sells it again. **An account that had already paid** (on the other store, most likely) takes no second purchase: `signed_out_purchase` turns `duplicate`, the purchase is neither acknowledged nor finished, and the finished page says so until dismissed. Play then refunds it by itself; Apple does not, so iOS opens Apple's refund form. That is worked out only from the sign-in's own reply, and never for a purchase once sent to an account, since a reply lost on the way would make a user's only purchase look like a second one.
 
   **The purchase step offers this app's own store only**, never the other store, its price or the other platform's name.
 

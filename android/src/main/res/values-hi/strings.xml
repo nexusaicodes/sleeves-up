@@ -376,6 +376,7 @@
     <string name="cd_paid_feature">सशुल्क सुविधा</string>
     <string name="sync_email_title">अपना ईमेल डालें</string>
     <string name="sync_email_body">हम आपको 6 अंकों का कोड भेजेंगे। अगर आपका खाता पहले से है, तो वही ईमेल इस्तेमाल करें।</string>
+    <string name="sync_email_body_paid">आप सिंक के लिए भुगतान कर चुके हैं। इसे चालू करने के लिए अपना ईमेल डालें। अगर आपका खाता पहले से है, तो वही ईमेल इस्तेमाल करें।</string>
     <string name="sync_email_label">ईमेल</string>
     <string name="sync_send_code">कोड भेजें</string>
     <string name="sync_code_body">%1$s पर भेजा गया 6 अंकों का कोड डालें।</string>
@@ -388,6 +389,7 @@
     <string name="sync_buy_unpriced">ख़रीदें</string>
     <string name="sync_restore">ख़रीद वापस लाएँ</string>
     <string name="sync_pending">आपका भुगतान बाकी है। पूरा होते ही सिंक अनलॉक हो जाएगा।</string>
+    <string name="sync_paid_twice">इस खाते से सिंक का भुगतान पहले ही हो चुका था। Google आपका नया भुगतान तीन दिनों के अंदर लौटा देगा।</string>
     <string name="sync_preview_title">रिकॉर्ड मिलाएँ</string>
     <string name="sync_preview_body">आपके खाते से इस डिवाइस पर %1$s और %2$s जुड़ेंगे। यहाँ से कुछ नहीं हटेगा।</string>
     <plurals name="sync_preview_sessions">
@@ -435,6 +437,9 @@
     <string name="sync_intro_private_detail">कभी शेयर नहीं, बेचा नहीं, न विज्ञापनों में इस्तेमाल।</string>
     <string name="sync_intro_cost">एक बार भुगतान करें</string>
     <string name="sync_intro_cost_detail">आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।</string>
+    <string name="sync_intro_pay">%1$s का भुगतान करें</string>
+    <string name="sync_intro_pay_unpriced">सिंक ख़रीदें</string>
+    <string name="sync_intro_sign_in">पहले ही भुगतान कर चुके हैं? साइन इन करें</string>
     <string name="sync_status_never">अभी सिंक नहीं हुआ है।</string>
     <string name="sync_last_synced_today">पिछला सिंक: %1$s।</string>
     <string name="sync_last_synced">पिछला सिंक: %1$s, %2$s।</string>

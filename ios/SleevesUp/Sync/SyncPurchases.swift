@@ -1,13 +1,16 @@
 import Foundation
 import Shared
 import StoreKit
+import UIKit
 
 /// The one-time sync purchase, as Android's `SyncPurchases`. A proof is the transaction's JWS, which the
 /// server verifies with Apple; the transaction is finished only once the server has it.
 @MainActor
 protocol SyncPurchases: AnyObject {
     func price() async -> String?
-    func buy(accountId: String) async -> Bought
+    /// Runs Apple's purchase sheet, tied to the account; signed out there is none, and the server gives the
+    /// purchase to the account that registers it.
+    func buy(accountId: String?) async -> Bought
     /// The purchase this Apple Account holds, finished or not.
     func owned() async -> String?
     /// A purchase not yet finished: bought or approved, and never registered.
@@ -15,10 +18,14 @@ protocol SyncPurchases: AnyObject {
     func finish(_ proof: String) async
     /// Hears each purchase completed outside `buy`: approved later, or made on another device.
     func listen(_ onPurchase: @escaping @MainActor (String) async -> Void)
+    /// Apple's own refund form for the purchase. True once a request was sent.
+    func requestRefund() async -> Bool
 }
 
 enum Bought: Equatable {
     case purchased(proof: String)
+    /// Nothing was charged: this Apple Account bought it before, and Apple handed it over again.
+    case alreadyOwned(proof: String)
     case pending
     case cancelled
     case failed
@@ -30,6 +37,10 @@ enum SyncProduct {
 
 @MainActor
 final class StorePurchases: SyncPurchases {
+    /// How far a purchase's first date may lie behind Apple's signature for it to have been made just now.
+    /// Both are Apple's times, so this device's clock plays no part.
+    private static let justNow: TimeInterval = 10 * 60
+
     private var updates: Task<Void, Never>?
 
     deinit { updates?.cancel() }
@@ -43,13 +54,20 @@ final class StorePurchases: SyncPurchases {
         return product.price.formatted(product.priceFormatStyle.locale(AppLocale.current))
     }
 
-    func buy(accountId: String) async -> Bought {
-        guard let product = await product(), let token = UUID(uuidString: accountId) else { return .failed }
+    func buy(accountId: String?) async -> Bought {
+        guard let product = await product() else { return .failed }
+        var options: Set<Product.PurchaseOption> = []
+        if let accountId {
+            guard let token = UUID(uuidString: accountId) else { return .failed }
+            options.insert(.appAccountToken(token))
+        }
         do {
-            switch try await product.purchase(options: [.appAccountToken(token)]) {
+            switch try await product.purchase(options: options) {
             case let .success(verification):
-                guard case .verified = verification else { return .failed }
-                return .purchased(proof: verification.jwsRepresentation)
+                guard case let .verified(transaction) = verification else { return .failed }
+                let age = transaction.signedDate.timeIntervalSince(transaction.originalPurchaseDate)
+                let proof = verification.jwsRepresentation
+                return age > Self.justNow ? .alreadyOwned(proof: proof) : .purchased(proof: proof)
             case .pending:
                 return .pending
             case .userCancelled:
@@ -96,11 +114,26 @@ final class StorePurchases: SyncPurchases {
     }
 }
 
+extension StorePurchases {
+    func requestRefund() async -> Bool {
+        let scene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }
+        guard let scene, case let .verified(transaction) = await Transaction.latest(for: SyncProduct.id) else {
+            return false
+        }
+        return await recorded("StorePurchases.requestRefund") {
+            try await transaction.beginRefundRequest(in: scene) == .success
+        } ?? false
+    }
+}
+
 /// Registers a purchase the setup flow is not waiting for, as Android's `PurchaseSettler`: one approved
-/// later, or paid just before the app was closed. Asked at every return to the foreground.
+/// later, or paid just before the app was closed. Asked at every return to the foreground. Signed out, it
+/// sends nothing and only says that a purchase completed.
 @MainActor
 final class PurchaseSettler {
-    /// Hears that a purchase was registered.
+    /// Hears that a purchase was registered, or completed while signed out.
     var onSettled: () -> Void = {}
 
     private let account: SyncAccount
@@ -129,6 +162,11 @@ final class PurchaseSettler {
     }
 
     private func settle(_ proof: String) async -> Bool {
+        guard store.token != nil else {
+            onSettled()
+            return false
+        }
+        if store.signedOutPurchase == .waiting { store.signedOutPurchase = nil }
         do {
             let held = try await account.ask { try await $0.settlePurchase(productId: SyncProduct.id, proof: proof) }
             guard held.boolValue else { return false }

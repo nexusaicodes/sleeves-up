@@ -147,8 +147,9 @@ final class FakeSyncServer {
         var links: [String: Any] = [
             "self": ["href": "account"], rel("devices"): ["href": "devices"],
             rel("current-device"): ["href": "devices/current"], rel("current-token"): ["href": "tokens/current"],
-            rel("purchases"): ["href": "purchases"], rel("deletion-request"): ["href": "account/deletion-request"],
+            rel("deletion-request"): ["href": "account/deletion-request"],
         ]
+        if !entitled { links[rel("purchases")] = ["href": "purchases"] }
         if entitled {
             links[rel("log")] = ["href": "log{?after,anchor_seq,anchor_id,limit}", "templated": true]
             links[rel("snapshots")] = ["href": "snapshots{?anchor_seq,anchor_id}", "templated": true]

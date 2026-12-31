@@ -17,7 +17,7 @@ struct SyncView: View {
 
     @State private var email = ""
     @State private var code = ""
-    /// The introduction has been read through, for as long as this screen is open.
+    /// The introduction has been passed, for as long as this screen is open.
     @State private var introDone = false
     /// The page's one field, by which it is: each page's field takes focus on arrival.
     private enum Field { case email, code }
@@ -27,9 +27,12 @@ struct SyncView: View {
         Group {
             if !model.loaded {
                 Color.clear
-            } else if model.step == .email && !introDone && !model.joining
+            } else if model.step == .email && !introDone && !model.held && !model.joining
                 && model.problem != .signedOut && model.note == nil {
-                SyncIntroView { introDone = true }
+                SyncIntroView(model: model) {
+                    model.beginSignIn()
+                    introDone = true
+                }
             } else if onSignIn {
                 signIn
             } else {
@@ -76,7 +79,9 @@ struct SyncView: View {
                         Text(
                             onCode
                                 ? String(app: "Enter the 6-digit code sent to \(model.email ?? "").")
-                                : String(app: "We'll send you a 6-digit code. If you already have an account, use the same email.")
+                                : model.held
+                                    ? String(app: "You've paid for Sync. Enter your email to turn it on. If you already have an account, use the same email.")
+                                    : String(app: "We'll send you a 6-digit code. If you already have an account, use the same email.")
                         )
                         .font(AppFont.bodyMedium)
                         .foregroundStyle(Palette.inkMuted)
@@ -238,15 +243,18 @@ struct SyncView: View {
 
     /// The purchase, with Restore under it. As a step of setup it names the email signed in with, so that
     /// someone who paid under another one notices before paying again; the finished page already names it.
+    /// A purchase the store already holds is never sold again: Restore alone is offered, to register it.
     @ViewBuilder private var purchase: some View {
         title(String(app: "Unlock Sync"))
         line(String(app: "One purchase, yours for good. It covers every device you sign in on with this email."))
         if model.step == .purchase, let email = model.email { line(String(app: "Signed in as \(email).")) }
         if model.pending { line(String(app: "Your payment is pending. Sync unlocks once it goes through.")) }
-        action(
-            model.price.map { String(app: "Buy for \($0)") } ?? String(app: "Buy"),
-            .buy, String(app: "Buying…"), style: .primary
-        ) { await model.buy() }
+        if !model.held {
+            action(
+                model.price.map { String(app: "Buy for \($0)") } ?? String(app: "Buy"),
+                .buy, String(app: "Buying…"), style: .primary
+            ) { await model.buy() }
+        }
         action(String(app: "Restore purchase"), .restore, String(app: "Checking…"), style: .secondary) {
             await model.restore()
         }
@@ -265,6 +273,7 @@ struct SyncView: View {
                 onPaper {
                     title(String(app: "Sync Is On"))
                     if let email = model.email { line(String(app: "Signed in as \(email).")) }
+                    if model.paidTwice { paidTwice }
                 }
                 .padding(.vertical, Spacing.l)
             } footer: {
@@ -337,6 +346,18 @@ struct SyncView: View {
                 .padding(.trailing, -Spacing.s)
             }
         }
+    }
+
+    /// Paid here, then signed in to an account that had already paid. Apple alone decides a refund, and its
+    /// form is the way to ask.
+    @ViewBuilder private var paidTwice: some View {
+        line(String(app: "This account had already paid for Sync. You can ask Apple to refund your new payment."))
+        action(String(app: "Request a refund"), .refund, String(app: "Request a refund"), style: .secondary) {
+            await model.requestRefund()
+        }
+        Button(String(app: "Dismiss")) { model.dismissPaidTwice() }
+            .buttonStyle(.tertiary)
+            .disabled(model.busy)
     }
 
     /// The account's deletion: under way, its day and Keep my account; otherwise what deleting does, and

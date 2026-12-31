@@ -115,8 +115,7 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
         onPauseOrDispose { }
     }
     if (!state.loaded) return
-    // Read through once each time the screen opens; a sign-in the server dropped skips it, since the
-    // page then has something to say.
+    // Passed once each time the screen opens, unless `skipsIntro`.
     var introDone by rememberSaveable { mutableStateOf(false) }
     val page = Modifier
         .fillMaxSize()
@@ -124,10 +123,18 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
         .consumeWindowInsets(innerPadding)
         .imePadding()
     when (state.progress.step) {
-        SetupStep.EMAIL -> if (introDone || state.problem == Problem.SIGNED_OUT || state.note != null) {
+        SetupStep.EMAIL -> if (introDone || state.skipsIntro) {
             EmailPage(state, viewModel::submitEmail, page)
         } else {
-            SyncIntro(onFinished = { introDone = true }, modifier = page)
+            SyncIntro(
+                state = state,
+                onBuy = viewModel::buy,
+                onSignIn = {
+                    viewModel.beginSignIn()
+                    introDone = true
+                },
+                modifier = page,
+            )
         }
         SetupStep.CODE -> CodePage(state, viewModel::submitCode, viewModel::resendCode, viewModel::changeEmail, page)
         else -> Column(
@@ -170,7 +177,7 @@ internal fun EmailPage(state: SyncViewModel.UiState, onSubmit: (String) -> Unit,
     FullScreenStep(
         icon = SparkIcon.Vector(Icons.Outlined.Email),
         title = stringResource(R.string.sync_email_title),
-        body = stringResource(R.string.sync_email_body),
+        body = stringResource(if (state.held) R.string.sync_email_body_paid else R.string.sync_email_body),
         action = when {
             state.working == Action.SEND_CODE -> stringResource(R.string.sync_sending_code)
             wait > 0 -> codeWaitText(wait)
@@ -379,6 +386,7 @@ private fun ProblemLine(problem: Problem?, message: ServerMessage?) {
 /**
  * The purchase, with Restore under it. As a step of setup it names the email signed in with, so that
  * someone who paid under another one notices before paying again; the finished page already names it.
+ * A purchase the store already holds is never sold again: Restore alone is offered, to register it.
  */
 @Composable
 internal fun PurchaseStep(state: SyncViewModel.UiState, onBuy: (android.app.Activity) -> Unit, onRestore: () -> Unit) {
@@ -389,15 +397,17 @@ internal fun PurchaseStep(state: SyncViewModel.UiState, onBuy: (android.app.Acti
         state.progress.email?.let { Body(stringResource(R.string.sync_on_body, it)) }
     }
     if (state.pending) Body(stringResource(R.string.sync_pending))
-    Button.Primary(
-        onClick = { activity?.let(onBuy) },
-        text = when {
-            state.working == Action.BUY -> stringResource(R.string.sync_buying)
-            state.price != null -> stringResource(R.string.sync_buy, state.price)
-            else -> stringResource(R.string.sync_buy_unpriced)
-        },
-        enabled = !state.busy && activity != null,
-    )
+    if (!state.held) {
+        Button.Primary(
+            onClick = { activity?.let(onBuy) },
+            text = when {
+                state.working == Action.BUY -> stringResource(R.string.sync_buying)
+                state.price != null -> stringResource(R.string.sync_buy, state.price)
+                else -> stringResource(R.string.sync_buy_unpriced)
+            },
+            enabled = !state.busy && activity != null,
+        )
+    }
     Button.Secondary(
         onClick = onRestore,
         text = stringResource(if (state.working == Action.RESTORE) R.string.sync_checking else R.string.sync_restore),
@@ -434,6 +444,10 @@ private fun OnStep(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
     val today = LocalDate.now()
     Title(stringResource(R.string.sync_on_title))
     state.progress.email?.let { Body(stringResource(R.string.sync_on_body, it)) }
+    if (state.paidTwice) {
+        Body(stringResource(R.string.sync_paid_twice))
+        Button.Tertiary(onClick = viewModel::dismissPaidTwice, text = stringResource(R.string.presence_dismiss))
+    }
     val status = state.status
     RowGroup {
         row {
