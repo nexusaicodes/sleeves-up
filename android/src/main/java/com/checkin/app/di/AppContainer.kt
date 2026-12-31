@@ -174,8 +174,6 @@ interface AppContainer {
     val syncApi: SyncApi
     val syncRunner: SyncRunner
     val syncAccount: SyncAccount
-
-    /** Whether sync is set up on this install, as it changes. */
     val syncIsOn: Flow<Boolean>
     val syncSessions: SyncSessions
     val syncPurchases: SyncPurchases
