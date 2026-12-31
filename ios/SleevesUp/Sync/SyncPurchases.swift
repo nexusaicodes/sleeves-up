@@ -192,7 +192,7 @@ final class PurchaseSettler {
             onSettled()
             return false
         }
-        if store.signedOutPurchase != .duplicate { store.signedOutPurchase = nil }
+        if store.guestPurchaseStatus != .duplicate { store.guestPurchaseStatus = nil }
         do {
             let held = try await account.ask { try await $0.settlePurchase(productId: SyncProduct.id, proof: proof) }
             guard held.boolValue else { return false }

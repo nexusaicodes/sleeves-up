@@ -84,7 +84,7 @@ final class SyncModel {
     private(set) var pending = false
     /// The store holds a purchase no account has taken yet, so none is offered.
     private(set) var held = false
-    /// Paid here, then signed in to an account that had already paid (`SignedOutPurchase.duplicate`).
+    /// Paid here, then signed in to an account that had already paid (`GuestPurchaseStatus.duplicate`).
     private(set) var paidTwice = false
     private var joiningChoice: Bool?
     private(set) var downloadFailures = 0
@@ -189,7 +189,7 @@ final class SyncModel {
         loaded = true
         note = Self.note(store.lastSyncProblem)
         deletionDueAt = store.deletionDueAt?.int64Value
-        if store.signedOutPurchase == .duplicate {
+        if store.guestPurchaseStatus == .duplicate {
             paidTwice = await purchases.owned() != nil
             try Task.checkCancellation()
         } else {
@@ -197,7 +197,7 @@ final class SyncModel {
         }
         switch stage {
         case .email:
-            if store.signedOutPurchase == .waiting { held = true }
+            if store.guestPurchaseStatus == .paid { held = true }
             show(.email)
             if !joining { Task { await readStore() } }
         case .code: show(.code)
@@ -231,7 +231,7 @@ final class SyncModel {
         self.price = price
         // A store that gave its price has answered, so a purchase it does not list was refunded.
         if heldBefore, !owned, price != nil {
-            store.signedOutPurchase = nil
+            store.guestPurchaseStatus = nil
             held = false
         } else if owned {
             hold()
@@ -357,8 +357,8 @@ final class SyncModel {
             let signedIn = try await self.account.ask { try await $0.signIn(code: digits) }
             guard signedIn.isOk else { return try await self.fail(signedIn) }
             // Said here alone: on any later read, a paid account may owe that to this very purchase.
-            if self.store.signedOutPurchase != nil, self.account.account?.entitled == true {
-                self.store.signedOutPurchase = .duplicate
+            if self.store.guestPurchaseStatus != nil, self.account.account?.entitled == true {
+                self.store.guestPurchaseStatus = .duplicate
             }
             try await self.advance()
         }
@@ -381,11 +381,11 @@ final class SyncModel {
             case let .purchased(proof) where signedIn, let .alreadyOwned(proof) where signedIn:
                 try await self.register(proof)
             case .purchased:
-                self.store.signedOutPurchase = .waiting
+                self.store.guestPurchaseStatus = .paid
                 self.hold()
             case .alreadyOwned: self.hold()
             case .pending:
-                if !signedIn { self.store.signedOutPurchase = .pending }
+                if !signedIn { self.store.guestPurchaseStatus = .pending }
                 self.pending = true
             case .cancelled: break
             case .failed: self.problem = .purchaseFailed
@@ -409,7 +409,7 @@ final class SyncModel {
 
     /// The note that this account had already paid has been read.
     func dismissPaidTwice() {
-        store.signedOutPurchase = nil
+        store.guestPurchaseStatus = nil
         paidTwice = false
     }
 
@@ -430,7 +430,7 @@ final class SyncModel {
 
     private func register(_ proof: String) async throws {
         // From here the server may hold it, whatever is heard back, so it is never called a second payment.
-        store.signedOutPurchase = nil
+        store.guestPurchaseStatus = nil
         let registered = try await account.ask {
             try await $0.registerPurchase(productId: SyncProduct.id, proof: proof)
         }

@@ -151,7 +151,7 @@ final class SyncScreenTests: XCTestCase {
         XCTAssertEqual(purchasesSent, 1)
         XCTAssertEqual(device.purchases.finished, ["jws"])
         XCTAssertFalse(model.paidTwice)
-        XCTAssertNil(device.stores.device.signedOutPurchase)
+        XCTAssertNil(device.stores.device.guestPurchaseStatus)
     }
 
     func testAPurchaseMadeBeforeTheAppClosedIsHeldAndNeverSoldAgain() async {
@@ -165,7 +165,7 @@ final class SyncScreenTests: XCTestCase {
 
     func testARefundedPurchaseIsOfferedAgainAndOneTheStoreCannotCheckIsNot() async {
         await settle { self.model.price != nil }
-        device.stores.device.signedOutPurchase = .waiting
+        device.stores.device.guestPurchaseStatus = .paid
         device.purchases.priced = nil
         await model.onAppear()
         await settle { self.model.price == nil }
@@ -174,7 +174,7 @@ final class SyncScreenTests: XCTestCase {
         device.purchases.priced = "$9.99"
         await model.onAppear()
         await settle { !self.model.held }
-        XCTAssertNil(device.stores.device.signedOutPurchase)
+        XCTAssertNil(device.stores.device.guestPurchaseStatus)
     }
 
     func testACancelledPaymentSaysNothingAndAFailedOneSaysSoUntilSignInBegins() async {
@@ -254,7 +254,7 @@ final class SyncScreenTests: XCTestCase {
         await signIn()
         XCTAssertEqual(model.step, .done)
         XCTAssertEqual(device.purchases.finished, ["approved"])
-        XCTAssertNil(device.stores.device.signedOutPurchase)
+        XCTAssertNil(device.stores.device.guestPurchaseStatus)
     }
 
     func testARegistrationThatLeavesTheAccountUnpaidIsSaidOnceAndNotFinished() async {

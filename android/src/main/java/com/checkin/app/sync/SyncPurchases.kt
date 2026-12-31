@@ -239,7 +239,7 @@ class PurchaseSettler(
             _settled.tryEmit(Unit)
             return false
         }
-        if (store.signedOutPurchase != SignedOutPurchase.DUPLICATE) store.signedOutPurchase = null
+        if (store.guestPurchaseStatus != GuestPurchaseStatus.DUPLICATE) store.guestPurchaseStatus = null
         if (!account.settlePurchase(SyncPurchases.PRODUCT_ID, purchaseToken)) return false
         purchases.acknowledge(purchaseToken)
         _settled.tryEmit(Unit)

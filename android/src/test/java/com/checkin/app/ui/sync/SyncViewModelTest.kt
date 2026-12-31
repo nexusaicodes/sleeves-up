@@ -2,10 +2,10 @@ package com.checkin.app.ui.sync
 
 import android.app.Activity
 import com.checkin.app.sync.CodeWait
+import com.checkin.app.sync.GuestPurchaseStatus
 import com.checkin.app.sync.NoAnswer
 import com.checkin.app.sync.PurchaseSettler
 import com.checkin.app.sync.ServerMessage
-import com.checkin.app.sync.SignedOutPurchase
 import com.checkin.app.sync.SyncPurchases
 import com.checkin.app.sync.SyncReply
 import com.checkin.app.sync.SyncRequest
@@ -433,7 +433,7 @@ class SyncViewModelTest {
         assertEquals(1, purchasesSent())
         assertEquals(listOf("play-token"), purchases.acknowledged)
         assertFalse(vm.uiState.value.paidTwice)
-        assertNull(phone.store.signedOutPurchase)
+        assertNull(phone.store.guestPurchaseStatus)
     }
 
     @Test
@@ -454,7 +454,7 @@ class SyncViewModelTest {
     fun `a purchase refunded while signed out is offered again and one the store cannot check is not`() = runTest {
         val purchases = FakePurchases()
         val phone = SyncDevice(server, time, "Reading")
-        phone.store.signedOutPurchase = SignedOutPurchase.WAITING
+        phone.store.guestPurchaseStatus = GuestPurchaseStatus.PAID
         val vm = viewModel(phone, purchases, backgroundScope)
         purchases.priced = null
         vm.onResumed()
@@ -465,7 +465,7 @@ class SyncViewModelTest {
         vm.onResumed()
         runCurrent()
         assertFalse(vm.uiState.value.held)
-        assertNull(phone.store.signedOutPurchase)
+        assertNull(phone.store.guestPurchaseStatus)
     }
 
     @Test
@@ -617,7 +617,7 @@ class SyncViewModelTest {
         signIn(vm)
         assertEquals(SetupStep.DONE, vm.uiState.value.progress.step)
         assertEquals(listOf("slow"), purchases.acknowledged)
-        assertNull(phone.store.signedOutPurchase)
+        assertNull(phone.store.guestPurchaseStatus)
     }
 
     @Test
