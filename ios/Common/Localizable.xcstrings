@@ -6835,71 +6835,71 @@
         }
       }
     },
-    "Show up on any device" : {
+    "Sync your habits on any device" : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "احضر من أي جهاز"
+            "value" : "زامن عاداتك على أي جهاز"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ven desde cualquier dispositivo"
+            "value" : "Sincroniza tus hábitos en cualquier dispositivo"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "किसी भी डिवाइस से आइए"
+            "value" : "अपनी आदतें किसी भी डिवाइस पर सिंक करें"
           }
         }
       }
     },
-    "Check in on one, check out on another. Your devices pick up where you left off." : {
+    "Check in on one, check out on another. Your devices always sync in real time." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "سجّل حضورك على جهاز وانصرافك على آخر. أجهزتك تكمل من حيث توقفت."
+            "value" : "سجّل حضورك على جهاز وانصرافك على آخر. أجهزتك تتزامن دائمًا في الوقت الفعلي."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Haz check-in en uno y check-out en otro. Tus dispositivos siguen donde lo dejaste."
+            "value" : "Haz check-in en uno y check-out en otro. Tus dispositivos siempre se sincronizan en tiempo real."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "एक पर चेक इन करें, दूसरे पर चेक आउट। आपके डिवाइस वहीं से आगे बढ़ते हैं जहाँ आपने छोड़ा था।"
+            "value" : "एक पर चेक इन करें, दूसरे पर चेक आउट। आपके डिवाइस हमेशा रियल टाइम में सिंक होते हैं।"
           }
         }
       }
     },
-    "Your record stays yours. Encrypted, and never shared, sold or used for ads." : {
+    "Your record stays private and encrypted, and is never shared, sold or used for ads." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "سجلك يبقى لك. مشفّر، ولا يُشارَك أو يُباع أو يُستخدم للإعلانات أبدًا."
+            "value" : "يبقى سجلك خاصًا ومشفّرًا، ولا يُشارَك أو يُباع أو يُستخدم للإعلانات أبدًا."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu registro sigue siendo tuyo. Cifrado, y nunca se comparte, se vende ni se usa para anuncios."
+            "value" : "Tu registro se mantiene privado y cifrado, y nunca se comparte, se vende ni se usa para anuncios."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "आपका रिकॉर्ड आपका ही रहता है। एन्क्रिप्टेड, और कभी शेयर नहीं किया जाता, बेचा नहीं जाता और न विज्ञापनों में इस्तेमाल होता है।"
+            "value" : "आपका रिकॉर्ड निजी और एन्क्रिप्टेड रहता है। इसे कभी शेयर नहीं किया जाता, बेचा नहीं जाता और न विज्ञापनों में इस्तेमाल किया जाता है।"
           }
         }
       }

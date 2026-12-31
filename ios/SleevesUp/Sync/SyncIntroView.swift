@@ -23,7 +23,7 @@ struct SyncIntroView: View {
                             .frame(width: Size.heroIcon, height: Size.heroIcon)
                             .accessibilityHidden(true)
                             .padding(.top, proxy.size.height * Size.fullScreenAnchor)
-                        Text(String(app: "Show up on any device"))
+                        Text(String(app: "Sync your habits on any device"))
                             .font(AppFont.headlineSmall)
                             .foregroundStyle(Palette.ink)
                             .multilineTextAlignment(.center)
@@ -31,11 +31,11 @@ struct SyncIntroView: View {
                         VStack(spacing: Spacing.l) {
                             line(
                                 "arrow.triangle.2.circlepath",
-                                String(app: "Check in on one, check out on another. Your devices pick up where you left off.")
+                                String(app: "Check in on one, check out on another. Your devices always sync in real time.")
                             )
                             line(
                                 "lock.shield",
-                                String(app: "Your record stays yours. Encrypted, and never shared, sold or used for ads.")
+                                String(app: "Your record stays private and encrypted, and is never shared, sold or used for ads.")
                             )
                             line("tag", String(app: "Pay once, for all your devices. No subscription."))
                         }

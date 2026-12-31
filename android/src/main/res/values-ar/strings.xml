@@ -467,9 +467,9 @@
         <item quantity="many">أرسل رمزًا جديدًا بعد %d دقيقة</item>
         <item quantity="other">أرسل رمزًا جديدًا بعد %d دقيقة</item>
     </plurals>
-    <string name="sync_intro_title">احضر من أي جهاز</string>
-    <string name="sync_intro_devices">سجّل حضورك على جهاز وانصرافك على آخر. أجهزتك تكمل من حيث توقفت.</string>
-    <string name="sync_intro_private">سجلك يبقى لك. مشفّر، ولا يُشارَك أو يُباع أو يُستخدم للإعلانات أبدًا.</string>
+    <string name="sync_intro_title">زامن عاداتك على أي جهاز</string>
+    <string name="sync_intro_devices">سجّل حضورك على جهاز وانصرافك على آخر. أجهزتك تتزامن دائمًا في الوقت الفعلي.</string>
+    <string name="sync_intro_private">يبقى سجلك خاصًا ومشفّرًا، ولا يُشارَك أو يُباع أو يُستخدم للإعلانات أبدًا.</string>
     <string name="sync_intro_cost">ادفع مرة واحدة لكل أجهزتك. بلا اشتراك.</string>
     <string name="sync_status_never">لم تتم المزامنة بعد.</string>
     <string name="sync_last_synced_today">آخر مزامنة الساعة %1$s.</string>
