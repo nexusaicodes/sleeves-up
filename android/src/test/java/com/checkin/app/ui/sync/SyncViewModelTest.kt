@@ -93,7 +93,6 @@ class SyncViewModelTest {
         vm.onResumed()
         runCurrent()
         assertEquals(SetupStep.EMAIL, vm.uiState.value.progress.step)
-        assertEquals("₹199", vm.uiState.value.price)
 
         vm.submitEmail("a@example.com")
         runCurrent()
@@ -180,6 +179,7 @@ class SyncViewModelTest {
         runCurrent()
         assertEquals(SetupStep.PURCHASE, vm.uiState.value.progress.step)
         assertEquals("the step names its account", "a@example.com", vm.uiState.value.progress.email)
+        assertEquals("₹199", vm.uiState.value.price)
 
         vm.restore()
         runCurrent()

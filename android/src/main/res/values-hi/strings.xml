@@ -428,11 +428,10 @@
         <item quantity="one">%d मिनट में नया कोड भेजें</item>
         <item quantity="other">%d मिनट में नया कोड भेजें</item>
     </plurals>
-    <string name="sync_intro_title">हर डिवाइस पर एक ही रिकॉर्ड</string>
-    <string name="sync_intro_devices">आपकी आदतें और सेशन हर उस डिवाइस पर मिलेंगे जिस पर आप साइन इन करेंगे।</string>
-    <string name="sync_intro_private">भेजते समय एन्क्रिप्टेड और सुरक्षित रखा जाता है। कभी शेयर नहीं किया जाता, बेचा नहीं जाता और न विज्ञापनों में इस्तेमाल होता है।</string>
-    <string name="sync_intro_price">%1$s सिर्फ़ एक बार, आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।</string>
-    <string name="sync_intro_price_unknown">एक ही ख़रीद, आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।</string>
+    <string name="sync_intro_title">किसी भी डिवाइस से आइए</string>
+    <string name="sync_intro_devices">एक पर चेक इन करें, दूसरे पर चेक आउट। आपके डिवाइस वहीं से आगे बढ़ते हैं जहाँ आपने छोड़ा था।</string>
+    <string name="sync_intro_private">आपका रिकॉर्ड आपका ही रहता है। एन्क्रिप्टेड, और कभी शेयर नहीं किया जाता, बेचा नहीं जाता और न विज्ञापनों में इस्तेमाल होता है।</string>
+    <string name="sync_intro_cost">एक बार भुगतान करें, आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।</string>
     <string name="sync_status_never">अभी सिंक नहीं हुआ है।</string>
     <string name="sync_last_synced_today">पिछला सिंक: %1$s।</string>
     <string name="sync_last_synced">पिछला सिंक: %1$s, %2$s।</string>

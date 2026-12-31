@@ -127,7 +127,7 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
         SetupStep.EMAIL -> if (introDone || state.problem == Problem.SIGNED_OUT || state.note != null) {
             EmailPage(state, viewModel::submitEmail, page)
         } else {
-            SyncIntro(state.price, onFinished = { introDone = true }, modifier = page)
+            SyncIntro(onFinished = { introDone = true }, modifier = page)
         }
         SetupStep.CODE -> CodePage(state, viewModel::submitCode, viewModel::resendCode, viewModel::changeEmail, page)
         else -> Column(

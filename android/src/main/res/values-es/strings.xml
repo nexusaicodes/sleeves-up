@@ -438,11 +438,10 @@
         <item quantity="many">Enviar un código nuevo en %d de minutos</item>
         <item quantity="other">Enviar un código nuevo en %d minutos</item>
     </plurals>
-    <string name="sync_intro_title">Un solo registro en todos tus dispositivos</string>
-    <string name="sync_intro_devices">Tus hábitos y sesiones te siguen a cada dispositivo en el que inicies sesión.</string>
-    <string name="sync_intro_private">Cifrado en tránsito y guardado de forma segura. Nunca se comparte, se vende ni se usa para anuncios.</string>
-    <string name="sync_intro_price">%1$s una sola vez para todos tus dispositivos. Sin suscripción.</string>
-    <string name="sync_intro_price_unknown">Una sola compra para todos tus dispositivos. Sin suscripción.</string>
+    <string name="sync_intro_title">Ven desde cualquier dispositivo</string>
+    <string name="sync_intro_devices">Haz check-in en uno y check-out en otro. Tus dispositivos siguen donde lo dejaste.</string>
+    <string name="sync_intro_private">Tu registro sigue siendo tuyo. Cifrado, y nunca se comparte, se vende ni se usa para anuncios.</string>
+    <string name="sync_intro_cost">Paga una vez para todos tus dispositivos. Sin suscripción.</string>
     <string name="sync_status_never">Aún sin sincronizar.</string>
     <string name="sync_last_synced_today">Última sincronización: %1$s.</string>
     <string name="sync_last_synced">Última sincronización: %1$s, %2$s.</string>

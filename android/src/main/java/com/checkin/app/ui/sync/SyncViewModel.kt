@@ -205,7 +205,7 @@ class SyncViewModel(
             )
         }
         when (stage) {
-            SetupStage.EMAIL -> show(SetupStep.EMAIL) { loadPrice() }
+            SetupStage.EMAIL -> show(SetupStep.EMAIL)
             SetupStage.CODE -> show(SetupStep.CODE)
             SetupStage.READING_ACCOUNT -> readAccount()
             SetupStage.PURCHASE -> purchase()

@@ -184,7 +184,6 @@ final class SyncModel {
         switch stage {
         case .email:
             show(.email)
-            loadPrice()
         case .code: show(.code)
         case .readingAccount: try await readAccount()
         case .purchase: try await purchase()

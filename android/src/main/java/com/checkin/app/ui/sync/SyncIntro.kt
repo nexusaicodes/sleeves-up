@@ -29,19 +29,16 @@ import com.checkin.app.ui.components.MessageIcon
 import com.checkin.app.ui.components.Spacing
 
 /**
- * What sync is, ahead of its sign-in: one page saying what it does, how the record is treated and what
- * it costs, all before an email is asked for. Shown each time the Sync screen opens on the email step,
- * so it stands until an email is set up; never on first run's sign-in, whose naming page already said
- * what this is. The cost line states the Play price when the store answers, and the one-time purchase
- * alone when it does not. iOS: `SyncIntroView`.
+ * What sync is, ahead of its sign-in: one page saying what it does, how the record is treated and that
+ * it is paid for once, all before an email is asked for; the purchase step states the price. Shown each
+ * time the Sync screen opens on the email step, so it stands until an email is set up; never on first
+ * run's sign-in, whose naming page already said what this is. iOS: `SyncIntroView`.
  *
  * Get started is the one way on, with or without an account: the email step signs in to one or starts
  * one, so a second door would lead to the same place.
  */
 @Composable
-internal fun SyncIntro(price: String?, onFinished: () -> Unit, modifier: Modifier = Modifier) {
-    val cost = price?.let { stringResource(R.string.sync_intro_price, it) }
-        ?: stringResource(R.string.sync_intro_price_unknown)
+internal fun SyncIntro(onFinished: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.weight(1f)) {
             FullScreenMessage(
@@ -54,7 +51,7 @@ internal fun SyncIntro(price: String?, onFinished: () -> Unit, modifier: Modifie
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.L)) {
                         IntroLine(LeboncoinIcons.Refresh, stringResource(R.string.sync_intro_devices))
                         IntroLine(SparkIcon.Vector(Icons.Outlined.Shield), stringResource(R.string.sync_intro_private))
-                        IntroLine(LeboncoinIcons.TagOutline, cost)
+                        IntroLine(LeboncoinIcons.TagOutline, stringResource(R.string.sync_intro_cost))
                     }
                 },
             )

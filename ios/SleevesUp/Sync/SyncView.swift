@@ -29,7 +29,7 @@ struct SyncView: View {
                 Color.clear
             } else if model.step == .email && !introDone && !model.joining
                 && model.problem != .signedOut && model.note == nil {
-                SyncIntroView(price: model.price) { introDone = true }
+                SyncIntroView { introDone = true }
             } else if onSignIn {
                 signIn
             } else {

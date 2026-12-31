@@ -6835,117 +6835,94 @@
         }
       }
     },
-    "One record on every device" : {
+    "Show up on any device" : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "سجلّ واحد على كل أجهزتك"
+            "value" : "احضر من أي جهاز"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un solo registro en todos tus dispositivos"
+            "value" : "Ven desde cualquier dispositivo"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "हर डिवाइस पर एक ही रिकॉर्ड"
+            "value" : "किसी भी डिवाइस से आइए"
           }
         }
       }
     },
-    "Your habits and sessions follow you to every device you sign in on." : {
+    "Check in on one, check out on another. Your devices pick up where you left off." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "عاداتك وجلساتك معك على كل جهاز تسجّل الدخول فيه."
+            "value" : "سجّل حضورك على جهاز وانصرافك على آخر. أجهزتك تكمل من حيث توقفت."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus hábitos y sesiones te siguen a cada dispositivo en el que inicies sesión."
+            "value" : "Haz check-in en uno y check-out en otro. Tus dispositivos siguen donde lo dejaste."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "आपकी आदतें और सेशन हर उस डिवाइस पर मिलेंगे जिस पर आप साइन इन करेंगे।"
+            "value" : "एक पर चेक इन करें, दूसरे पर चेक आउट। आपके डिवाइस वहीं से आगे बढ़ते हैं जहाँ आपने छोड़ा था।"
           }
         }
       }
     },
-    "Encrypted on the way and stored securely. Never shared, sold or used for ads." : {
+    "Your record stays yours. Encrypted, and never shared, sold or used for ads." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "مشفّرة أثناء النقل ومحفوظة بأمان. لا تُشارَك أو تُباع أو تُستخدم للإعلانات أبدًا."
+            "value" : "سجلك يبقى لك. مشفّر، ولا يُشارَك أو يُباع أو يُستخدم للإعلانات أبدًا."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cifrado en tránsito y guardado de forma segura. Nunca se comparte, se vende ni se usa para anuncios."
+            "value" : "Tu registro sigue siendo tuyo. Cifrado, y nunca se comparte, se vende ni se usa para anuncios."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "भेजते समय एन्क्रिप्टेड और सुरक्षित रखा जाता है। कभी शेयर नहीं किया जाता, बेचा नहीं जाता और न विज्ञापनों में इस्तेमाल होता है।"
+            "value" : "आपका रिकॉर्ड आपका ही रहता है। एन्क्रिप्टेड, और कभी शेयर नहीं किया जाता, बेचा नहीं जाता और न विज्ञापनों में इस्तेमाल होता है।"
           }
         }
       }
     },
-    "%@ once for all your devices. No subscription." : {
+    "Pay once, for all your devices. No subscription." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ مرة واحدة لكل أجهزتك. بلا اشتراك."
+            "value" : "ادفع مرة واحدة لكل أجهزتك. بلا اشتراك."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ una sola vez para todos tus dispositivos. Sin suscripción."
+            "value" : "Paga una vez para todos tus dispositivos. Sin suscripción."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ सिर्फ़ एक बार, आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।"
-          }
-        }
-      }
-    },
-    "One purchase for all your devices. No subscription." : {
-      "comment" : "Sync screen (Android sync_*).",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "شراء واحد لكل أجهزتك. بلا اشتراك."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una sola compra para todos tus dispositivos. Sin suscripción."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "एक ही ख़रीद, आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।"
+            "value" : "एक बार भुगतान करें, आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।"
           }
         }
       }
