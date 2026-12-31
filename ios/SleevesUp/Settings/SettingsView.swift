@@ -12,7 +12,7 @@ import UserNotifications
 /// app's page in iOS Settings, where iOS keeps the per-app language; iOS lists a language there only
 /// while the device has more than one preferred language, so the row shows only then. The rating
 /// row opens the App Store's write-a-review page, Android's Rate on Google Play. The Sync row shows
-/// whenever sync could be opened (`AppSync.open`).
+/// whenever sync could be opened (`AppSync.sharedOnDisk`).
 struct SettingsView: View {
 
     let habits: HabitStore
