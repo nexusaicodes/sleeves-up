@@ -348,6 +348,8 @@ struct SyncView: View {
     private func deviceRow(_ device: SyncModel.DeviceRow) -> some View {
         HStack(spacing: Spacing.m) {
             InlineIcon(device.platform == "ios" ? "iphone" : "smartphone")
+                // Outlined, as Android's: the phone symbols otherwise fill their screens.
+                .symbolRenderingMode(.monochrome)
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: device.name ?? fallbackName(device.platform))
                     .font(AppFont.bodyMedium)
