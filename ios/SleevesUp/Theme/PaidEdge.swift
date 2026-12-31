@@ -33,8 +33,9 @@ struct PaidEdge: View {
         .accessibilityHidden(true)
     }
 
-    /// The corner the system gives a grouped list's row, which it clips to and does not publish.
-    private static var corner: CGFloat {
+    /// The corner the system gives a grouped list's row, which it clips to. No SwiftUI shape takes it on:
+    /// in a row's background `ConcentricRectangle` and `ContainerRelativeShape` draw square corners.
+    static var corner: CGFloat {
         if #available(iOS 26, *) { 26 } else { 10 }
     }
 }
