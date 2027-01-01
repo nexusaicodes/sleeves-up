@@ -10,13 +10,17 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.runtime.Composable
@@ -85,7 +89,7 @@ internal fun PaidMoment(onDone: () -> Unit, modifier: Modifier = Modifier) {
         done()
     }
     val words = stringResource(R.string.sync_paid_moment)
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -95,48 +99,72 @@ internal fun PaidMoment(onDone: () -> Unit, modifier: Modifier = Modifier) {
             .clearAndSetSemantics {
                 contentDescription = words
                 liveRegion = LiveRegionMode.Polite
-            }
-            .padding(MESSAGE_PADDING),
-        contentAlignment = Alignment.Center,
+            },
     ) {
-        Column(
+        // A phone turned sideways has no height for the crown above the words.
+        val sideBySide = maxHeight < maxWidth
+        Box(
             modifier = Modifier
-                .graphicsLayer {
-                    val entering = FastOutSlowInEasing.transform(PaidMomentMotion.card(cursor.value))
-                    val leaving = FastOutSlowInEasing.transform(PaidMomentMotion.leaving(cursor.value))
-                    alpha = entering * (1f - leaving)
-                    translationY = Spacing.Xxl.toPx() * (1f - entering - leaving)
-                }
-                .fillMaxWidth()
-                .clip(SparkTheme.shapes.large)
-                .background(SparkTheme.colors.backgroundVariant)
-                .paidEdge(SparkTheme.shapes.large)
-                .padding(Spacing.Xxl),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = MESSAGE_PADDING, vertical = if (sideBySide) Spacing.L else MESSAGE_PADDING),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                sparkIcon = LeboncoinIcons.PremiumFill,
-                contentDescription = null,
-                tint = dayColor(),
-                modifier = Modifier
-                    .size(CELEBRATION_MARK_SIZE)
-                    .graphicsLayer {
-                        val progress = PaidMomentMotion.crown(cursor.value)
-                        val grown = BrandGridMotion.MIN_SCALE +
-                            (1f - BrandGridMotion.MIN_SCALE) * EaseOutBack.transform(progress)
-                        alpha = EaseOutCubic.transform(progress)
-                        scaleX = grown
-                        scaleY = grown
-                    },
-            )
-            Spacer(modifier = Modifier.height(Spacing.Xl))
-            Text(
-                text = words,
-                style = LocalAppTypography.current.headlineSmall,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.risesIn { PaidMomentMotion.words(cursor.value) },
-            )
+            PaidCard(words, sideBySide, elapsedMs = { cursor.value })
         }
+    }
+}
+
+/** The card itself, as it stands [elapsedMs] into [PaidMomentMotion]: the crown over [words], or beside them. */
+@Composable
+private fun PaidCard(words: String, sideBySide: Boolean, elapsedMs: () -> Float) {
+    val card = Modifier
+        .graphicsLayer {
+            val entering = FastOutSlowInEasing.transform(PaidMomentMotion.card(elapsedMs()))
+            val leaving = FastOutSlowInEasing.transform(PaidMomentMotion.leaving(elapsedMs()))
+            alpha = entering * (1f - leaving)
+            translationY = Spacing.Xxl.toPx() * (1f - entering - leaving)
+        }
+        .fillMaxWidth()
+        .clip(SparkTheme.shapes.large)
+        .background(SparkTheme.colors.backgroundVariant)
+        .paidEdge(SparkTheme.shapes.large)
+        .padding(Spacing.Xxl)
+    val content = @Composable {
+        Icon(
+            sparkIcon = LeboncoinIcons.PremiumFill,
+            contentDescription = null,
+            tint = dayColor(),
+            modifier = Modifier
+                .size(CELEBRATION_MARK_SIZE)
+                .graphicsLayer {
+                    val progress = PaidMomentMotion.crown(elapsedMs())
+                    val grown = BrandGridMotion.MIN_SCALE +
+                        (1f - BrandGridMotion.MIN_SCALE) * EaseOutBack.transform(progress)
+                    alpha = EaseOutCubic.transform(progress)
+                    scaleX = grown
+                    scaleY = grown
+                },
+        )
+        Text(
+            text = words,
+            style = LocalAppTypography.current.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.risesIn { PaidMomentMotion.words(elapsedMs()) },
+        )
+    }
+    if (sideBySide) {
+        Row(
+            modifier = card,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.Xl, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { content() }
+    } else {
+        Column(
+            modifier = card,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.Xl),
+        ) { content() }
     }
 }
 

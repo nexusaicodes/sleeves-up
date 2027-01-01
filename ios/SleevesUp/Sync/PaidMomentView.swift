@@ -12,7 +12,7 @@ struct PaidMomentView: View {
     @State private var start: Date?
 
     private static let motion = PaidMomentMotion.shared
-    private let words = String(app: "Congratulations!\nYou have Sync now")
+    private let words = String(app: "Congratulations!\nYou've unlocked Sync.")
 
     var body: some View {
         TimelineView(.animation(paused: reduceMotion || start == nil)) { context in
@@ -54,8 +54,8 @@ struct PaidMomentView: View {
                 .resizable().scaledToFit()
                 .foregroundStyle(Palette.dayColor)
                 .frame(width: Size.celebrationMark, height: Size.celebrationMark)
-                .scaleEffect(least + (1 - least) * Ease.outBack(crown))
-                .opacity(Ease.outCubic(crown))
+                .scaleEffect(least + (1 - least) * MotionCurve.easeOutBack(crown))
+                .opacity(MotionCurve.easeOutCubic(crown))
             Text(words)
                 .font(AppFont.headlineSmall)
                 .foregroundStyle(Palette.ink)
@@ -108,7 +108,7 @@ private struct PaidPart: ViewModifier {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var beat: TimeInterval { Double(index) * Double(BrandGridMotion.shared.STAGGER_MS) / 1000 }
+    private var beat: TimeInterval { Double(PaidMomentMotion.shared.partDelayMs(index: Int32(index))) / 1000 }
 
     func body(content: Content) -> some View {
         content

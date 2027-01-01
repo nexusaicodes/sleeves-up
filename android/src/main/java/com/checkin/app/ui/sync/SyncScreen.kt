@@ -108,10 +108,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * The Sync screen: the introduction ([SyncIntro]), the moment after paying ([PaidMoment]), then one step of the setup flow at a time, then
- * where sync stands. The steps that need no answer (reading the account, the first upload, a join
- * with nothing to preview) show [SetupStep.WORKING]'s line while they run. The email and code steps are full-screen pages in the naming page's layout,
- * their action pinned at the foot; the steps after them, and sync once on, scroll as a list.
+ * The Sync screen: the introduction ([SyncIntro]), the moment after paying ([PaidMoment]), then one step
+ * of the setup flow at a time, then where sync stands. The steps that need no answer (reading the account,
+ * the first upload, a join with nothing to preview) show [SetupStep.WORKING]'s line while they run. The
+ * email and code steps are full-screen pages in the naming page's layout, their action pinned at the foot;
+ * the steps after them, and sync once on, scroll as a list.
  *
  * Before setup finishes, **Cancel** on the purchase and merge steps leaves it, signed out. Once it has
  * finished there is no way out: sync stays on, and the page shows when it last synced, what waits to
@@ -182,9 +183,9 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
 /**
  * The email step, a full-screen page: the mark, the title, the line under it, then the field with its
  * problem beneath; **Send code** pinned at the foot, saying so while the code is on its way, and held
- * while a new code must wait. Once paid for ([SyncViewModel.UiState.paidAwaitingAccount]), the page asks
- * in the field itself: the title, [PaidSymbols] under it, and under the field what the email is for, until
- * a problem takes that line; it arrives a part at a time. The caller holds [email], so that Use another
+ * while a new code must wait. Once paid for ([SyncViewModel.UiState.paidAwaitingAccount]), the page is
+ * shorter: the title, [PaidSymbols] under it, and under the field what the email is for, until a problem
+ * takes that line; it arrives a part at a time. The caller holds [email], so that Use another
  * email finds it as it was typed.
  */
 @Composable
@@ -228,10 +229,10 @@ internal fun EmailPage(
             autofill = ContentType.EmailAddress,
             modifier = part(2),
         )
-        ProblemLine(
+        FieldNote(
             problem = state.problem ?: state.note,
             message = state.message,
-            hint = if (paid) stringResource(R.string.sync_email_use) else null,
+            hint = if (paid) stringResource(R.string.sync_email_hint_paid) else null,
             modifier = part(2),
         )
     }
@@ -279,7 +280,7 @@ internal fun CodePage(
             inputTransformation = CodeDigits,
             autofill = ContentType.SmsOtpCode,
         )
-        ProblemLine(state.problem, state.message)
+        FieldNote(state.problem, state.message)
         Spacer(modifier = Modifier.height(Spacing.S))
         Button.Ghost(
             onClick = onResend,
@@ -422,27 +423,25 @@ private fun codeWaitText(seconds: Int): String = CodeWait.minutes(seconds)
     ?.let { pluralStringResource(R.plurals.sync_resend_wait_minutes, it, it) }
     ?: pluralStringResource(R.plurals.sync_resend_wait, seconds, seconds)
 
-/** The problem under a field; while there is none, [hint], or a line's space so what is under it does not move. */
+/** Under a field: its problem, else [hint], else a line's space so what is below does not move. */
 @Composable
-private fun ProblemLine(
+private fun FieldNote(
     problem: Problem?,
     message: ServerMessage?,
     modifier: Modifier = Modifier,
     hint: String? = null,
 ) {
-    Spacer(modifier = Modifier.height(Spacing.Xs))
-    if (problem != null) {
-        Problem(problem, message, centred = true)
-    } else if (hint != null) {
-        Text(
-            text = hint,
-            modifier = modifier.fillMaxWidth(),
-            style = SparkTheme.typography.body2,
-            color = SparkTheme.colors.onBackgroundVariant,
-            textAlign = TextAlign.Center,
-        )
-    } else {
-        Text(" ", style = SparkTheme.typography.body2, modifier = Modifier.clearAndSetSemantics { })
+    Box(modifier = modifier.fillMaxWidth().padding(top = Spacing.S), contentAlignment = Alignment.TopCenter) {
+        when {
+            problem != null -> Problem(problem, message, centred = true)
+            hint != null -> Text(
+                text = hint,
+                style = SparkTheme.typography.body2,
+                color = SparkTheme.colors.onBackgroundVariant,
+                textAlign = TextAlign.Center,
+            )
+            else -> Text(" ", style = SparkTheme.typography.body2, modifier = Modifier.clearAndSetSemantics { })
+        }
     }
 }
 

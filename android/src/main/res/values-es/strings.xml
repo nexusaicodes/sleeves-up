@@ -382,9 +382,9 @@
     <string name="sync_email_title">Escribe tu correo</string>
     <string name="sync_email_body">Te enviaremos un código de 6 dígitos. Si ya tienes una cuenta, usa el mismo correo.</string>
     <string name="sync_email_title_paid">Configuremos tu cuenta</string>
-    <string name="sync_paid_moment">¡Felicidades!\nYa tienes la sincronización</string>
-    <string name="sync_email_label_paid">¿Cuál es tu correo?</string>
-    <string name="sync_email_use">Lo usaremos para activar la sincronización.</string>
+    <string name="sync_paid_moment">¡Felicidades!\nDesbloqueaste la sincronización.</string>
+    <string name="sync_email_label_paid">Tu correo</string>
+    <string name="sync_email_hint_paid">Lo usaremos para activar la sincronización.</string>
     <string name="sync_email_label">Correo</string>
     <string name="sync_send_code">Enviar código</string>
     <string name="sync_code_body">Escribe el código de 6 dígitos enviado a %1$s.</string>

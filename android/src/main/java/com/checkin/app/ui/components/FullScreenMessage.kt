@@ -89,7 +89,7 @@ fun FullScreenMessage(
     }
 }
 
-/** The mark above a [FullScreenMessage], sized and tinted once for every caller. */
+/** A [FullScreenMessage]'s mark, in ink unless [tint] says otherwise. */
 @Composable
 fun MessageIcon(icon: SparkIcon, tint: Color = SparkTheme.colors.main) {
     Icon(

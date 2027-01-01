@@ -208,6 +208,30 @@ final class SyncScreenTests: XCTestCase {
         XCTAssertTrue(model.justPaid)
     }
 
+    func testAPaymentIsGreetedOnlyWhileTheScreenIsOpen() async {
+        device.sync.cameToFront()
+        device.purchases.bought = .pending
+        await model.buy()
+        model.onDisappear()
+        device.purchases.ownedProof = "approved"
+        await device.purchases.complete("approved")
+        await settle { self.model.held }
+        await model.onAppear()
+        XCTAssertFalse(model.justPaid, "it came through while the screen was closed")
+        XCTAssertTrue(model.paidAwaitingAccount)
+    }
+
+    func testACardLeftHalfWayIsNotShownAgain() async {
+        await settle { self.model.price != nil }
+        device.purchases.bought = .purchased(proof: "jws")
+        await model.buy()
+        device.purchases.ownedProof = "jws"
+        XCTAssertTrue(model.justPaid)
+        model.onDisappear()
+        await model.onAppear()
+        XCTAssertFalse(model.justPaid)
+    }
+
     func testSigningInToAPaidAccountAfterPayingSaysSoAndLeavesTheNewPurchaseUnfinished() async {
         server.entitled = true
         device.purchases.bought = .purchased(proof: "second")

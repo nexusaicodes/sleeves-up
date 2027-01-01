@@ -4,10 +4,11 @@ import SwiftUI
 /// The Sync screen, pushed from Settings: each step of the shared setup flow in turn (email, code,
 /// purchase, merge preview), then where sync stands once it is on. Its state is `SyncModel`'s, as
 /// Android's `SyncScreen` reads `SyncViewModel`'s. On the email step it opens on `SyncIntroView` each
-/// time; the email and code steps are full-screen pages in Android's `FullScreenMessage` rhythm, and the
-/// steps after them a column on the paper, a list once sync is on. First run's sign-in (`JoinAccountView`)
-/// shows it too, with no introduction (the naming page's button already said what this is) and no Cancel,
-/// since its Back is the way out.
+/// time, unless the model `skipsIntro`, and `PaidMomentView` greets a payment made there; the email and
+/// code steps are full-screen pages in Android's `FullScreenMessage` rhythm, and the steps after them a
+/// column on the paper, a list once sync is on. First run's sign-in (`JoinAccountView`) shows it too, with
+/// no introduction (the naming page's button already said what this is) and no Cancel, since its Back is
+/// the way out.
 ///
 /// While a call runs, its own button says what it is doing and only the step's actions wait on it:
 /// the screen and the navigation bar's Back stay live. Before setup finishes, Cancel on the purchase
@@ -50,6 +51,7 @@ struct SyncView: View {
         .navigationTitle(Text(String(app: "Sync")))
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.onAppear() }
+        .onDisappear(perform: model.onDisappear)
         .onChange(of: model.step, initial: true) {
             // A code belongs to the email it was sent to, so none outlives its page.
             if onCode { introDone = true } else { code = "" }
@@ -66,11 +68,11 @@ struct SyncView: View {
     private var onCode: Bool { model.step == .code }
 
     /// The email or code step, as Android's `FullScreenMessage` with `anchorTop`: the hero icon's top at the
-    /// full-screen anchor, 24 to the title, 16 to the line under it, 24 to the field, the problem under the
-    /// field, 32 from the sides; the primary pinned 16 above the bottom inset. Once paid for
-    /// (`paidAwaitingAccount`), the page asks in the field itself: the title, `PaidSymbols` 24 under it, the
-    /// field 16 below, and under that what the email is for, until a problem takes that line; it arrives a part
-    /// at a time. The field takes focus on arrival, and the code signs in by itself once its sixth digit is in.
+    /// full-screen anchor, 24 to the title, 16 to the line under it, 24 to the field, 8 to the problem under
+    /// it, 32 from the sides; the primary pinned 16 above the bottom inset. Once paid for
+    /// (`paidAwaitingAccount`), the page is shorter: the title, `PaidSymbols` 24 under it, the field 16 below,
+    /// and 8 under that what the email is for, until a problem takes that line; it arrives a part at a time.
+    /// The field takes focus on arrival, and the code signs in by itself once its sixth digit is in.
     private var signIn: some View {
         // The page scrolls in its own area above the action, clipped there as Android's column is,
         // so with the keyboard up the links never draw over the pinned button.
@@ -129,8 +131,8 @@ struct SyncView: View {
                         }
                         .padding(.top, showsPaid ? Spacing.l : Spacing.xl)
                         .paidPart(2, arrived: arrived || !showsPaid)
-                        problemLine
-                            .padding(.top, Spacing.xs)
+                        fieldNote
+                            .padding(.top, Spacing.s)
                             .paidPart(2, arrived: arrived || !showsPaid)
                         if onCode {
                             Button(resendLabel) { Task { await model.resendCode() } }
@@ -188,7 +190,7 @@ struct SyncView: View {
     /// The email page of someone who has paid and has no account yet to take the purchase.
     private var showsPaid: Bool { !onCode && model.paidAwaitingAccount }
 
-    private var emailLabel: String { showsPaid ? String(app: "What's your email?") : String(app: "Email") }
+    private var emailLabel: String { showsPaid ? String(app: "Your email") : String(app: "Email") }
 
     private var signInTitle: String {
         if onCode { return String(app: "Check your email") }
@@ -486,7 +488,7 @@ struct SyncView: View {
 
     /// The current problem under a field; while there is none, what the paid page's email is for, or a
     /// line's space so what is under the field does not move.
-    @ViewBuilder private var problemLine: some View {
+    @ViewBuilder private var fieldNote: some View {
         if let problem = model.problem ?? (model.step == .email ? model.note : nil) {
             SyncProblemView(problem: problem, message: model.message, centred: true)
         } else if showsPaid {

@@ -93,6 +93,8 @@ final class SyncModel {
     private(set) var held = false
     /// The purchase `held` was made, or came through, while this screen was open: greeted once (`PaidMomentView`).
     private(set) var justPaid = false
+    /// The screen is on show; this model outlives it.
+    @ObservationIgnored private var isOpen = false
     /// Paid here, then signed in to an account that had already paid (`GuestPurchaseStatus.duplicate`).
     private(set) var paidTwice = false
     private var joiningChoice: Bool?
@@ -183,7 +185,16 @@ final class SyncModel {
 
     // MARK: Where setup stands
 
-    func onAppear() async { await run(nil) { try await self.advance() } }
+    func onAppear() async {
+        isOpen = true
+        await run(nil) { try await self.advance() }
+    }
+
+    /// A payment not yet greeted is not greeted on the next visit.
+    func onDisappear() {
+        isOpen = false
+        justPaid = false
+    }
 
     /// Whether first run is still joining an account, read from facts once and then kept.
     private func readJoining() throws {
@@ -255,7 +266,7 @@ final class SyncModel {
 
     private func hold(justPaid: Bool = false) {
         held = true
-        self.justPaid = justPaid
+        self.justPaid = justPaid && isOpen
         pending = false
     }
 

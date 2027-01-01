@@ -455,6 +455,7 @@ class SyncViewModelTest {
         runCurrent()
         assertTrue(vm.uiState.value.held)
         assertFalse(vm.uiState.value.pending)
+        assertTrue(vm.uiState.value.justPaid)
         assertEquals("signed out, nothing is sent", 0, purchasesSent())
     }
 
