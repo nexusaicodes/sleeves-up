@@ -460,6 +460,19 @@ final class SyncScreenTests: XCTestCase {
         XCTAssertFalse(model.paidAwaitingAccount)
     }
 
+    func testADeletedAccountsPurchaseStillHeldAsksForAnAccountToBeSetUp() async throws {
+        await device.turnOn()
+        device.stores.device.deletionDueAt = KotlinLong(value: clock.nowMs - 1)
+        server.intercept = { _ in FakeSyncServer.problem(401, "signed_out") }
+        await model.syncNow()
+        device.purchases.ownedProof = "jws"
+        await model.onAppear()
+        await settle { self.model.held }
+        XCTAssertEqual(model.note, .accountDeleted)
+        XCTAssertTrue(model.paidAwaitingAccount)
+        XCTAssertFalse(model.justPaid)
+    }
+
     func testAnotherDeviceCanBeRemovedAndThenFindsItselfSignedOut() async throws {
         await device.turnOn()
         let other = try SyncDevice(server, clock: clock)
