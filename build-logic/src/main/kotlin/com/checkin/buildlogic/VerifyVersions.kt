@@ -11,10 +11,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 
 /**
- * Each app's build number is the day it was cut and a two-digit counter, `YYYYMMDDNN`, always with the
- * counter: both stores only take a higher number than the last, and any day written without one is lower
- * than every day written with one. That it is higher than the last release is `scripts/release-check.sh`'s
- * to say, since only the tags know.
+ * Each app's build number is the day it was cut, `YYYYMMDD`, and never longer: both stores only take a
+ * higher number than the last, and Play refuses one far above it. That it is higher than the last release
+ * is `scripts/release-check.sh`'s to say, since only the tags know.
  */
 @DisableCachingByDefault(because = "Reads two small files; its only output is a stamp")
 abstract class VerifyVersions : VerificationTask() {
@@ -60,18 +59,17 @@ internal fun checkVersions(vararg versions: DeclaredVersion): String {
     }
     check(wrong.isEmpty()) {
         "These versions are not written as a release needs them:\n" + bullets(wrong) +
-            "\n\nA build number is YYYYMMDDNN, the day and a counter from 01. A version is X.Y or X.Y.Z."
+            "\n\nA build number is YYYYMMDD, a real day. A version is X.Y or X.Y.Z."
     }
     return "Versions: " + versions.joinToString { "${it.source} ${it.label} (${it.build})" } + "."
 }
 
 private fun isBuildNumber(build: String): Boolean {
-    val (day, counter) = Regex("""(20\d{6})(\d\d)""").matchEntire(build)?.destructured ?: return false
-    return counter != "00" &&
-        try {
-            LocalDate.parse(day, DateTimeFormatter.BASIC_ISO_DATE)
-            true
-        } catch (_: DateTimeParseException) {
-            false
-        }
+    if (!build.matches(Regex("""20\d{6}"""))) return false
+    return try {
+        LocalDate.parse(build, DateTimeFormatter.BASIC_ISO_DATE)
+        true
+    } catch (_: DateTimeParseException) {
+        false
+    }
 }
