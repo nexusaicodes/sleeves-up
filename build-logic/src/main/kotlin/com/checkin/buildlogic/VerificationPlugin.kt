@@ -147,7 +147,7 @@ private fun Project.registerComposableLength(): TaskProvider<out Task> =
     }
 
 private fun Project.registerVersions(): TaskProvider<out Task> = tasks.register<VerifyVersions>("verifyVersions") {
-    description = "Fails unless Android's build number is YYYYMMDD, iOS's YYYYMMDDNN, and their labels X.Y or X.Y.Z."
+    description = "Fails unless both apps' build numbers are YYYYMMDD and their labels X.Y or X.Y.Z."
     val root = isolated.rootProject.projectDirectory
     android.set(root.file("gradle.properties"))
     ios.set(root.file("ios/project.yml"))

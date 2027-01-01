@@ -86,7 +86,7 @@ version() {
 commit() { unhook; git add -A; git commit -q --allow-empty -m "$1"; hook; }
 
 unhook
-version 2026010101 5.0
+version 20260101 5.0
 commit first
 git push -q origin main
 
@@ -115,7 +115,7 @@ passes "a branch" git push -q origin develop
 
 # --- release-check.sh, for an Android 5.1 cut from main after 5.0 went live
 git switch -q main
-version 2026020101 5.1
+version 20260201 5.1
 commit "5.1"
 unhook
 git push -q origin main
@@ -137,12 +137,12 @@ rm stray
 git tag android/v5.1
 refuses "a version already live" "already tagged" release android
 git tag -d android/v5.1 > /dev/null
-version 2026010101 5.2
+version 20260101 5.2
 commit "5.2"
 unhook
 refuses "a commit not on main" "not on main" release android
 git push -q origin main
-refuses "a build number no higher than the last" "not above 2026010101" release android
+refuses "a build number no higher than the last" "not above 20260101" release android
 
 [[ "$failed" == 0 ]] || exit 1
 echo "Script tests: $count cases pass."

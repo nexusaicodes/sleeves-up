@@ -40,7 +40,7 @@ Gradle wrapper **9.9.4**, AGP **9.5.3**, Kotlin **2.5.0** with the Compose compi
 
 **Release signing.** The upload key is named by the git-ignored `keystore.properties` (`keystore.properties.template` explains it; `-PKEYSTORE_PROPERTIES=<path>` reads another file). `verifyReleaseSigning` fails `bundleRelease` without it, before the bundle is packaged, since a bundle is only built to upload. The release APK falls back to the debug key, because `make build-android-release` builds one on machines that hold no key, CI's among them.
 
-**`verifyVersions`** fails unless Android's build number is `YYYYMMDD`, a real day, iOS's is `YYYYMMDDNN`, a real day and a counter from `01`, and their labels `X.Y` or `X.Y.Z`.
+**`verifyVersions`** fails unless both apps' build numbers are `YYYYMMDD`, a real day, and their labels `X.Y` or `X.Y.Z`.
 
 **`verifyComposableLength`** fails when a top-level `@Composable` function in `android/src/main` runs past 120 lines, from its `fun` line to its closing brace. detekt's `LongMethod` leaves composables alone. None is allowed past it: `android/build.gradle.kts` sets no `exceptions`, and one that covered no such function would fail too.
 
@@ -50,7 +50,7 @@ Gradle wrapper **9.9.4**, AGP **9.5.3**, Kotlin **2.5.0** with the Compose compi
 
 ## Versioning and branches
 
-**Versioning** (`gradle.properties`, overridable with `-P`): `VERSION_CODE` is the release day, `YYYYMMDD`, set by hand and strictly increasing across uploads, a testing track's included; a second upload in a day takes the next day's. **It never gets longer**: Play Console refuses a code far above the last release's ("significantly higher than your previous version code"), and once one is released every later code has to be higher still. `VERSION_NAME` is the user-facing label. Promoting an `.aab` across tracks reuses its code; a rebuild needs a new one. Never move or reuse a pushed tag. **iOS's are in `ios/project.yml`**: `CURRENT_PROJECT_VERSION` is `YYYYMMDDNN`, the day and a two-digit counter from `01`, strictly increasing across uploads to Apple. Its counter is always written, since `20261229` is lower than `2026122801`. `MARKETING_VERSION` is the label; the app and its extension share both. The two apps' labels are independent.
+**Versioning** (`gradle.properties`, overridable with `-P`): `VERSION_CODE` is the release day, `YYYYMMDD`, set by hand and strictly increasing across uploads, a testing track's included; a second upload in a day takes the next day's. **It never gets longer**: Play Console refuses a code far above the last release's ("significantly higher than your previous version code"), and once one is released every later code has to be higher still. `VERSION_NAME` is the user-facing label. Promoting an `.aab` across tracks reuses its code; a rebuild needs a new one. Never move or reuse a pushed tag. **iOS versions the same way in `ios/project.yml`**: `CURRENT_PROJECT_VERSION` is `YYYYMMDD`, strictly increasing across uploads to Apple, and `MARKETING_VERSION` is the label; the app and its extension share both. The two apps' labels are independent.
 
 **IMPORTANT — every change ships through `develop`.** Two branches are permanent, and neither names a version, since the two apps' versions can differ:
 
