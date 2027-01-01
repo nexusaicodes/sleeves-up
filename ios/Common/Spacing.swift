@@ -37,6 +37,8 @@ enum Size {
     static let iconCircle: CGFloat = 32
     /// A hero icon: the welcome tour's, an empty state's.
     static let heroIcon: CGFloat = 56
+    /// The mark of a celebration: the brand mark after a check-out, the crown after paying for sync.
+    static let celebrationMark: CGFloat = 72
     /// The welcome tour's glimpse dot: the week's cells met in the middle, half a cell across.
     static let glimpseDot: CGFloat = 20
     /// A dot: the pager's and the chart legend's.

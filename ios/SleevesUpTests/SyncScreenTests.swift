@@ -145,6 +145,10 @@ final class SyncScreenTests: XCTestCase {
         XCTAssertTrue(model.held)
         XCTAssertEqual(model.step, .email)
         XCTAssertEqual(purchasesSent, 0)
+        XCTAssertTrue(model.paidAwaitingAccount)
+        XCTAssertTrue(model.justPaid)
+        model.endPaidMoment()
+        XCTAssertFalse(model.justPaid)
 
         await signIn()
         XCTAssertEqual(model.step, .done)
@@ -158,7 +162,9 @@ final class SyncScreenTests: XCTestCase {
         device.purchases.ownedProof = "jws"
         await model.onAppear()
         await settle { self.model.held }
+        XCTAssertTrue(model.paidAwaitingAccount)
         await model.buy()
+        XCTAssertFalse(model.justPaid, "found, not just paid")
         XCTAssertTrue(device.purchases.ties.isEmpty)
         XCTAssertNil(model.problem)
     }
@@ -199,6 +205,7 @@ final class SyncScreenTests: XCTestCase {
         await settle { self.model.held }
         XCTAssertFalse(model.pending)
         XCTAssertEqual(purchasesSent, 0, "signed out, nothing is sent")
+        XCTAssertTrue(model.justPaid)
     }
 
     func testSigningInToAPaidAccountAfterPayingSaysSoAndLeavesTheNewPurchaseUnfinished() async {
@@ -416,6 +423,17 @@ final class SyncScreenTests: XCTestCase {
 
         await model.cancelSetup()
         XCTAssertFalse(model.skipsIntro)
+    }
+
+    func testASignInDroppedWithAPurchaseHeldAsksForTheEmailAloneNotForAnAccountToBeSetUp() async throws {
+        await device.turnOn()
+        server.intercept = { _ in FakeSyncServer.problem(401, "signed_out") }
+        await model.syncNow()
+        device.purchases.ownedProof = "jws"
+        await model.onAppear()
+        await settle { self.model.held }
+        XCTAssertEqual(model.step, .email)
+        XCTAssertFalse(model.paidAwaitingAccount)
     }
 
     func testAnotherDeviceCanBeRemovedAndThenFindsItselfSignedOut() async throws {

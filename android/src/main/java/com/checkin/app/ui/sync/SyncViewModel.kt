@@ -121,6 +121,8 @@ class SyncViewModel(
         val pending: Boolean = false,
         /** The store holds a purchase no account has taken yet, so none is offered. */
         val held: Boolean = false,
+        /** The purchase [held] was made, or came through, while this screen was open: greeted once ([PaidMoment]). */
+        val justPaid: Boolean = false,
         /** Paid here, then signed in to an account that had already paid ([GuestPurchaseStatus.DUPLICATE]). */
         val paidTwice: Boolean = false,
         val joining: Boolean? = null,
@@ -145,6 +147,12 @@ class SyncViewModel(
          * sign-in the server dropped is asked for again on the email page.
          */
         val skipsIntro: Boolean get() = held || signedOut || note != null
+
+        /**
+         * Paid for, with no account known to take the purchase: the email page sets one up. A dropped
+         * sign-in had an account already, so its page asks for the email alone.
+         */
+        val paidAwaitingAccount: Boolean get() = held && !signedOut && note != Problem.SIGNED_OUT
 
         /** Setup back at its start, keeping what is observed rather than set by a step. */
         fun startedOver() = UiState(loaded = true, isOn = isOn, joining = false, syncing = syncing)
@@ -264,7 +272,14 @@ class SyncViewModel(
         // A store that gave its price has answered, so a purchase it does not list was refunded.
         val refunded = heldBefore && !owned && price != null
         if (refunded) store.guestPurchaseStatus = null
-        _uiState.update { it.copy(price = price, held = (it.held && !refunded) || owned, pending = pending) }
+        _uiState.update {
+            it.copy(
+                price = price,
+                held = (it.held && !refunded) || owned,
+                justPaid = (it.justPaid && !refunded) || (it.pending && owned),
+                pending = pending,
+            )
+        }
     }
 
     private suspend fun readAccount() {
@@ -394,7 +409,7 @@ class SyncViewModel(
                 register(bought.purchaseToken)
             } else {
                 store.guestPurchaseStatus = GuestPurchaseStatus.PAID
-                hold()
+                hold(justPaid = true)
             }
             SyncPurchases.Bought.AlreadyOwned -> alreadyOwned(signedIn)
             SyncPurchases.Bought.Pending -> {
@@ -416,7 +431,11 @@ class SyncViewModel(
         }
     }
 
-    private fun hold() = _uiState.update { it.copy(held = true, pending = false) }
+    private fun hold(justPaid: Boolean = false) =
+        _uiState.update { it.copy(held = true, justPaid = justPaid, pending = false) }
+
+    /** The moment after paying has played, or was tapped away. */
+    fun endPaidMoment() = _uiState.update { it.copy(justPaid = false) }
 
     /** Leaves the introduction for the email step, whose field shows no problem of the store's. */
     fun beginSignIn() = say(null)

@@ -122,9 +122,9 @@ struct BrandMark: View {
     }
 }
 
-/// Compose's `EaseOutCubic` and `EaseOutBack` as functions of progress, so the settle lands as
+/// Compose's `EaseOutCubic` and `EaseOutBack` as functions of progress, so a settle lands as
 /// Android's does.
-private enum Ease {
+enum Ease {
     static func outCubic(_ t: Double) -> Double { bezier(t, 0.33, 1.0, 0.68, 1.0) }
     static func outBack(_ t: Double) -> Double { bezier(t, 0.34, 1.56, 0.64, 1.0) }
 

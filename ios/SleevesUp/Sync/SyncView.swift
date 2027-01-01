@@ -20,6 +20,8 @@ struct SyncView: View {
     /// The introduction has been passed, for as long as this screen is open. The code step counts as past
     /// it, so that Use another email leads to the email page.
     @State private var introDone = false
+    /// The paid email page has begun to arrive, for as long as this screen is open.
+    @State private var arrived = false
     /// The unlock that Delete sync account asks for was not given, other than by the user's own Cancel.
     @State private var unlockFailed = false
     /// The page's one field, by which it is: each page's field takes focus on arrival.
@@ -35,6 +37,9 @@ struct SyncView: View {
                     model.beginSignIn()
                     introDone = true
                 }
+            } else if !introDone && model.step == .email && model.justPaid && model.paidAwaitingAccount {
+                // Only from the introduction: on the email page it would cut in on someone typing.
+                PaidMomentView(onDone: model.endPaidMoment)
             } else if onSignIn {
                 signIn
             } else {
@@ -60,10 +65,12 @@ struct SyncView: View {
 
     private var onCode: Bool { model.step == .code }
 
-    /// The email or code step, as Android's `FullScreenMessage` with `anchorTop`: the hero icon's top at
-    /// the full-screen anchor, 24 to the title, 16 to the line under it, 24 to the field, the problem
-    /// under the field, 32 from the sides; the primary pinned 16 above the bottom inset. The field takes
-    /// focus on arrival, and the code signs in by itself once its sixth digit is in.
+    /// The email or code step, as Android's `FullScreenMessage` with `anchorTop`: the hero icon's top at the
+    /// full-screen anchor, 24 to the title, 16 to the line under it, 24 to the field, the problem under the
+    /// field, 32 from the sides; the primary pinned 16 above the bottom inset. Once paid for
+    /// (`paidAwaitingAccount`), the page asks in the field itself: the title, `PaidSymbols` 24 under it, the
+    /// field 16 below, and under that what the email is for, until a problem takes that line; it arrives a part
+    /// at a time. The field takes focus on arrival, and the code signs in by itself once its sixth digit is in.
     private var signIn: some View {
         // The page scrolls in its own area above the action, clipped there as Android's column is,
         // so with the keyboard up the links never draw over the pinned button.
@@ -71,36 +78,43 @@ struct SyncView: View {
             GeometryReader { proxy in
                 ScrollView {
                     VStack(spacing: 0) {
-                        Image(systemName: onCode ? "envelope.open" : "envelope")
-                            .resizable().scaledToFit()
-                            .foregroundStyle(Palette.ink)
-                            .frame(width: Size.heroIcon, height: Size.heroIcon)
-                            .accessibilityHidden(true)
-                            .padding(.top, proxy.size.height * Size.fullScreenAnchor)
-                        Text(onCode ? String(app: "Check your email") : String(app: "Enter your email"))
+                        Spacer().frame(height: proxy.size.height * Size.fullScreenAnchor)
+                        if !showsPaid {
+                            Image(systemName: onCode ? "envelope.open" : "envelope")
+                                .resizable().scaledToFit()
+                                .foregroundStyle(Palette.ink)
+                                .frame(width: Size.heroIcon, height: Size.heroIcon)
+                                .accessibilityHidden(true)
+                                .padding(.bottom, Spacing.xl)
+                        }
+                        Text(signInTitle)
                             .font(AppFont.headlineSmall)
                             .foregroundStyle(Palette.ink)
                             .multilineTextAlignment(.center)
                             .accessibilityAddTraits(.isHeader)
-                            .padding(.top, Spacing.xl)
-                        Text(
-                            onCode
-                                ? String(app: "Enter the 6-digit code sent to \(model.email ?? "").")
-                                : model.held
-                                    ? String(app: "You've paid for Sync. Enter your email to turn it on. If you already have an account, use the same email.")
+                            .paidPart(0, arrived: arrived || !showsPaid)
+                        if showsPaid {
+                            PaidSymbols()
+                                .paidPart(1, arrived: arrived)
+                                .padding(.top, Spacing.xl)
+                        } else {
+                            Text(
+                                onCode
+                                    ? String(app: "Enter the 6-digit code sent to \(model.email ?? "").")
                                     : String(app: "We'll send you a 6-digit code. If you already have an account, use the same email.")
-                        )
-                        .font(AppFont.bodyMedium)
-                        .foregroundStyle(Palette.inkMuted)
-                        .multilineTextAlignment(.center)
-                        .padding(.top, Spacing.l)
+                            )
+                            .font(AppFont.bodyMedium)
+                            .foregroundStyle(Palette.inkMuted)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, Spacing.l)
+                        }
                         Group {
                             if onCode {
                                 lineField(String(app: "Code"), text: $code, field: .code)
                                     .textContentType(.oneTimeCode)
                                     .keyboardType(.numberPad)
                             } else {
-                                lineField(String(app: "Email"), text: $email, field: .email)
+                                lineField(emailLabel, text: $email, field: .email)
                                     .textContentType(.emailAddress)
                                     .keyboardType(.emailAddress)
                                     .textInputAutocapitalization(.never)
@@ -113,9 +127,11 @@ struct SyncView: View {
                                     }
                             }
                         }
-                        .padding(.top, Spacing.xl)
+                        .padding(.top, showsPaid ? Spacing.l : Spacing.xl)
+                        .paidPart(2, arrived: arrived || !showsPaid)
                         problemLine
                             .padding(.top, Spacing.xs)
+                            .paidPart(2, arrived: arrived || !showsPaid)
                         if onCode {
                             Button(resendLabel) { Task { await model.resendCode() } }
                                 .buttonStyle(.ghost)
@@ -150,9 +166,13 @@ struct SyncView: View {
             }
             .buttonStyle(.fullScreen)
             .fullScreenActionPadding()
+            .paidPart(3, arrived: arrived || !showsPaid)
         }
         .readableWidth()
-        .onAppear { focused = onCode ? .code : .email }
+        .onAppear {
+            focused = onCode ? .code : .email
+            arrived = true
+        }
         .onChange(of: model.step) { focused = onCode ? .code : .email }
         .onChange(of: fieldProblem) { _, problem in
             if let problem { AccessibilityNotification.Announcement(problem).post() }
@@ -163,6 +183,16 @@ struct SyncView: View {
             // Once per change of the code, so a wrong one is not sent again until it is edited.
             if digits.count == codeLength, digits == typed, !model.busy { Task { await model.submitCode(digits) } }
         }
+    }
+
+    /// The email page of someone who has paid and has no account yet to take the purchase.
+    private var showsPaid: Bool { !onCode && model.paidAwaitingAccount }
+
+    private var emailLabel: String { showsPaid ? String(app: "What's your email?") : String(app: "Email") }
+
+    private var signInTitle: String {
+        if onCode { return String(app: "Check your email") }
+        return showsPaid ? String(app: "Let's set up your account") : String(app: "Enter your email")
     }
 
     private var codeLength: Int { Int(SignInCode.shared.LENGTH) }
@@ -454,11 +484,16 @@ struct SyncView: View {
         DateText.dateWithYear(Clock.localDate(date, in: .current))
     }
 
-    /// The current problem under a field, or a line's space held when there is none, so what is under the
-    /// field does not move.
+    /// The current problem under a field; while there is none, what the paid page's email is for, or a
+    /// line's space so what is under the field does not move.
     @ViewBuilder private var problemLine: some View {
         if let problem = model.problem ?? (model.step == .email ? model.note : nil) {
             SyncProblemView(problem: problem, message: model.message, centred: true)
+        } else if showsPaid {
+            Text(String(app: "We'll use it to turn on Sync."))
+                .font(AppFont.bodyMedium)
+                .foregroundStyle(Palette.inkMuted)
+                .multilineTextAlignment(.center)
         } else {
             Text(verbatim: " ").font(AppFont.bodyMedium).accessibilityHidden(true)
         }

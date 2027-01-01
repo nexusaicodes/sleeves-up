@@ -104,7 +104,7 @@ Every package, by what it holds and the types to start from; `verifyDocMap` hold
 - **`ui/about/`** — `OpenSourceLibraries` (the hand-maintained licence list), `ExternalLinks` (every outbound intent), `Feedback`.
 - **`ui/navigation/`** — `Screen` (`allScreens`, the one registry), `AppNavScaffold`, `NavigationGraph`, `HabitSwitcher`, `HabitDrawer` (the sheet the switcher and the archived habits share).
 - **`ui/welcome/`** — the tour and the widget page: `WelcomeScreen`, `WelcomeTour` (how it moves), `WelcomePages`, `TypedLinesPage`, `WidgetPageState`. Shared: `FirstRun` (first run's order), `TypingTimeline`, `GlimpseStage`, `TourTaps`.
-- **`ui/components/`** — building blocks several screens share, `DesignTokens` (spacing, size and motion) first. Shared: `BrandGridMotion`, `PaidEdgeMotion`.
+- **`ui/components/`** — building blocks several screens share, `DesignTokens` (spacing, size and motion) first. Shared: `BrandGridMotion`, `PaidEdgeMotion`, `PaidMomentMotion`.
 - **`ui/components/charts/`** — `DonutChart`, `LineChart`, `BarChart`. Shared: `ChartGeometry`.
 - **`ui/theme/`** — `CheckInAppTheme` (the only `SparkTheme`), and the colours and type it is built from.
 - **`util/`** — `TimeFormat` (every user-facing date, clock and duration), `LatinDigits`, `AppLanguage`, `AnimationScale`. Shared: `TimeUnits`, `DurationParts`.

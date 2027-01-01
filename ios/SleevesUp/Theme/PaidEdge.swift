@@ -1,10 +1,12 @@
 import Shared
 import SwiftUI
 
-/// The brass outline of a paid row, drawn in the row's background as Android's `paidEdge`: a faint
+/// The brass outline of a paid row or card, drawn in its background as Android's `paidEdge`: a faint
 /// hairline with a glint running round it (the shared `PaidEdgeMotion`). Under Reduce Motion the hairline
 /// stands alone.
 struct PaidEdge: View {
+    var cornerRadius = PaidEdge.corner
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let motion = PaidEdgeMotion.shared
@@ -12,7 +14,7 @@ struct PaidEdge: View {
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { context in
             Canvas { canvas, size in
-                let edge = RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
+                let edge = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .inset(by: Size.hairline / 2)
                     .path(in: CGRect(origin: .zero, size: size))
                 canvas.stroke(edge, with: .color(Palette.dayColor.opacity(Opacity.paidEdge)), lineWidth: Size.hairline)

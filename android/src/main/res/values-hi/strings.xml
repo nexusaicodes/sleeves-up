@@ -375,7 +375,10 @@
     <string name="cd_paid_feature">सशुल्क सुविधा</string>
     <string name="sync_email_title">अपना ईमेल डालें</string>
     <string name="sync_email_body">हम आपको 6 अंकों का कोड भेजेंगे। अगर आपका खाता पहले से है, तो वही ईमेल इस्तेमाल करें।</string>
-    <string name="sync_email_body_paid">आप सिंक के लिए भुगतान कर चुके हैं। इसे चालू करने के लिए अपना ईमेल डालें। अगर आपका खाता पहले से है, तो वही ईमेल इस्तेमाल करें।</string>
+    <string name="sync_email_title_paid">आइए, आपका खाता सेट अप करें</string>
+    <string name="sync_paid_moment">बधाई हो!\nसिंक अब आपका है</string>
+    <string name="sync_email_label_paid">आपका ईमेल क्या है?</string>
+    <string name="sync_email_use">इससे हम सिंक चालू करेंगे।</string>
     <string name="sync_email_label">ईमेल</string>
     <string name="sync_send_code">कोड भेजें</string>
     <string name="sync_code_body">%1$s पर भेजा गया 6 अंकों का कोड डालें।</string>

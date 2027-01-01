@@ -108,7 +108,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * The Sync screen: the introduction ([SyncIntro]), then one step of the setup flow at a time, then
+ * The Sync screen: the introduction ([SyncIntro]), the moment after paying ([PaidMoment]), then one step of the setup flow at a time, then
  * where sync stands. The steps that need no answer (reading the account, the first upload, a join
  * with nothing to preview) show [SetupStep.WORKING]'s line while they run. The email and code steps are full-screen pages in the naming page's layout,
  * their action pinned at the foot; the steps after them, and sync once on, scroll as a list.
@@ -137,10 +137,11 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
         .consumeWindowInsets(innerPadding)
         .imePadding()
     when (state.progress.step) {
-        SetupStep.EMAIL -> if (introDone || state.skipsIntro) {
-            EmailPage(state, email, viewModel::submitEmail, page)
-        } else {
-            SyncIntro(
+        SetupStep.EMAIL -> when {
+            // Only from the introduction: on the email page it would cut in on someone typing.
+            !introDone && state.justPaid && state.paidAwaitingAccount -> PaidMoment(viewModel::endPaidMoment, page)
+            introDone || state.skipsIntro -> EmailPage(state, email, viewModel::submitEmail, page)
+            else -> SyncIntro(
                 state = state,
                 onBuy = viewModel::buy,
                 onSignIn = {
@@ -181,7 +182,10 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
 /**
  * The email step, a full-screen page: the mark, the title, the line under it, then the field with its
  * problem beneath; **Send code** pinned at the foot, saying so while the code is on its way, and held
- * while a new code must wait. The caller holds [email], so that Use another email finds it as it was typed.
+ * while a new code must wait. Once paid for ([SyncViewModel.UiState.paidAwaitingAccount]), the page asks
+ * in the field itself: the title, [PaidSymbols] under it, and under the field what the email is for, until
+ * a problem takes that line; it arrives a part at a time. The caller holds [email], so that Use another
+ * email finds it as it was typed.
  */
 @Composable
 internal fun EmailPage(
@@ -193,10 +197,13 @@ internal fun EmailPage(
     val address = email.text.toString()
     val wait = state.codeWaitFor(address)
     val ready = !state.busy && '@' in address && wait == 0
+    val paid = state.paidAwaitingAccount
+    // An address already typed is someone back from the code page, who has seen it arrive.
+    val part = rememberPaidArrival(parts = PAID_PARTS, plays = paid && address.isEmpty())
     FullScreenStep(
-        icon = SparkIcon.Vector(Icons.Outlined.Email),
-        title = stringResource(R.string.sync_email_title),
-        body = stringResource(if (state.held) R.string.sync_email_body_paid else R.string.sync_email_body),
+        icon = if (paid) null else SparkIcon.Vector(Icons.Outlined.Email),
+        title = stringResource(if (paid) R.string.sync_email_title_paid else R.string.sync_email_title),
+        body = if (paid) null else stringResource(R.string.sync_email_body),
         action = when {
             state.working == Action.SEND_CODE -> stringResource(R.string.sync_sending_code)
             wait > 0 -> codeWaitText(wait)
@@ -205,16 +212,28 @@ internal fun EmailPage(
         actionEnabled = ready,
         onAction = { onSubmit(address) },
         modifier = modifier,
+        titleModifier = part(0),
+        actionModifier = part(PAID_PARTS - 1),
     ) {
+        if (paid) {
+            PaidSymbols(modifier = part(1))
+            Spacer(modifier = Modifier.height(Spacing.L))
+        }
         LineField(
             text = email,
-            label = stringResource(R.string.sync_email_label),
+            label = stringResource(if (paid) R.string.sync_email_label_paid else R.string.sync_email_label),
             problem = state.problem?.textWith(state.message),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
             onKeyboardAction = { if (ready) onSubmit(address) },
             autofill = ContentType.EmailAddress,
+            modifier = part(2),
         )
-        ProblemLine(state.problem ?: state.note, state.message)
+        ProblemLine(
+            problem = state.problem ?: state.note,
+            message = state.message,
+            hint = if (paid) stringResource(R.string.sync_email_use) else null,
+            modifier = part(2),
+        )
     }
 }
 
@@ -283,27 +302,30 @@ internal fun CodePage(
 }
 
 /**
- * A full-screen step: [FullScreenMessage] anchored as the naming page's, [fields] 24 below its line,
+ * A full-screen step: [FullScreenMessage] anchored as the naming page's, [fields] 24 below its text,
  * and the one action pinned at the foot, carried above the keyboard by the caller's `imePadding`.
  */
 @Composable
 private fun FullScreenStep(
-    icon: SparkIcon,
+    icon: SparkIcon?,
     title: String,
-    body: String,
+    body: String?,
     action: String,
     actionEnabled: Boolean,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
+    titleModifier: Modifier = Modifier,
+    actionModifier: Modifier = Modifier,
     fields: @Composable () -> Unit,
 ) {
     Column(modifier = modifier.dismissKeyboardOnTap()) {
         Box(modifier = Modifier.weight(1f)) {
             FullScreenMessage(
-                icon = { MessageIcon(icon) },
+                icon = icon?.let { { MessageIcon(it) } },
                 title = title,
                 message = body,
                 anchorTop = true,
+                titleModifier = titleModifier,
                 actions = {
                     Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
                     fields()
@@ -312,7 +334,7 @@ private fun FullScreenStep(
                 },
             )
         }
-        FullScreenAction(text = action, onClick = onAction, enabled = actionEnabled)
+        FullScreenAction(text = action, onClick = onAction, modifier = actionModifier, enabled = actionEnabled)
     }
 }
 
@@ -329,6 +351,7 @@ private fun LineField(
     keyboardOptions: KeyboardOptions,
     onKeyboardAction: KeyboardActionHandler,
     autofill: ContentType,
+    modifier: Modifier = Modifier,
     inputTransformation: InputTransformation? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -351,7 +374,7 @@ private fun LineField(
         onKeyboardAction = onKeyboardAction,
         interactionSource = interactionSource,
         cursorBrush = SolidColor(SparkTheme.colors.main),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .focusRequester(focus)
             .semantics {
@@ -384,6 +407,9 @@ private fun LineField(
     )
 }
 
+/** The paid email page's parts as they arrive: the title, the symbols, the field, the action. */
+private const val PAID_PARTS = 4
+
 /** Keeps what [SignInCode] takes as the code's digits, so a pasted "123 456" is the code. */
 private val CodeDigits = InputTransformation {
     val digits = SignInCode.digitsOf(asCharSequence().toString())
@@ -396,12 +422,25 @@ private fun codeWaitText(seconds: Int): String = CodeWait.minutes(seconds)
     ?.let { pluralStringResource(R.plurals.sync_resend_wait_minutes, it, it) }
     ?: pluralStringResource(R.plurals.sync_resend_wait, seconds, seconds)
 
-/** The problem under a field, or a line's space held while there is none, so what is under it does not move. */
+/** The problem under a field; while there is none, [hint], or a line's space so what is under it does not move. */
 @Composable
-private fun ProblemLine(problem: Problem?, message: ServerMessage?) {
+private fun ProblemLine(
+    problem: Problem?,
+    message: ServerMessage?,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+) {
     Spacer(modifier = Modifier.height(Spacing.Xs))
     if (problem != null) {
         Problem(problem, message, centred = true)
+    } else if (hint != null) {
+        Text(
+            text = hint,
+            modifier = modifier.fillMaxWidth(),
+            style = SparkTheme.typography.body2,
+            color = SparkTheme.colors.onBackgroundVariant,
+            textAlign = TextAlign.Center,
+        )
     } else {
         Text(" ", style = SparkTheme.typography.body2, modifier = Modifier.clearAndSetSemantics { })
     }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -31,7 +32,7 @@ import com.checkin.app.ui.theme.LocalAppTypography
 
 /**
  * The app's one full-screen message: an icon, a title, a paragraph, and whatever the caller puts
- * below them. A null [message] draws no paragraph and leaves no gap for one.
+ * below them. A null [icon] or [message] is not drawn and leaves no gap.
  *
  * The presence gate's stops, the welcome tour's pages and the naming step are this arrangement with
  * different words, drawn from here so that a change to the spacing, the insets or the behaviour at a
@@ -39,17 +40,18 @@ import com.checkin.app.ui.theme.LocalAppTypography
  * the largest accessibility font sizes this content is taller than a phone, and centred text with no
  * scroll puts the actions off screen.
  *
- * The content is centred in the viewport, unless [anchorTop]: then the icon's top sits at
- * [ANCHOR_TOP_FRACTION] of the viewport's height, so a run of pages with paragraphs of different
- * lengths keeps its icon and title still from page to page.
+ * The content is centred in the viewport, unless [anchorTop]: then the top of the icon, or of the title
+ * without one, sits at [ANCHOR_TOP_FRACTION] of the viewport's height, so a run of pages with paragraphs
+ * of different lengths keeps its icon and title still from page to page.
  */
 @Composable
 fun FullScreenMessage(
-    icon: @Composable () -> Unit,
+    icon: (@Composable () -> Unit)?,
     title: String,
     message: String?,
     modifier: Modifier = Modifier,
     anchorTop: Boolean = false,
+    titleModifier: Modifier = Modifier,
     actions: @Composable ColumnScope.() -> Unit = {},
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -63,13 +65,15 @@ fun FullScreenMessage(
             verticalArrangement = if (anchorTop) Arrangement.Top else Arrangement.Center,
         ) {
             if (anchorTop) Spacer(modifier = Modifier.height(anchor))
-            icon()
-            Spacer(modifier = Modifier.height(Spacing.Xl))
+            if (icon != null) {
+                icon()
+                Spacer(modifier = Modifier.height(Spacing.Xl))
+            }
             Text(
                 text = title,
                 style = LocalAppTypography.current.headlineSmall,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
+                modifier = titleModifier.semantics { heading() },
             )
             if (message != null) {
                 Spacer(modifier = Modifier.height(Spacing.L))
@@ -87,12 +91,12 @@ fun FullScreenMessage(
 
 /** The mark above a [FullScreenMessage], sized and tinted once for every caller. */
 @Composable
-fun MessageIcon(icon: SparkIcon) {
+fun MessageIcon(icon: SparkIcon, tint: Color = SparkTheme.colors.main) {
     Icon(
         sparkIcon = icon,
         contentDescription = null,
         modifier = Modifier.size(HERO_ICON_SIZE),
-        tint = SparkTheme.colors.main,
+        tint = tint,
     )
 }
 
