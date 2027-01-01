@@ -74,19 +74,17 @@ struct PaidMomentView: View {
     }
 }
 
-/// What was paid for, as the paid email page's mark, Android's `PaidSymbols`: the crown, the devices and the
-/// sync arrows, each crossfading into the next as the naming page's examples do. The arrows never turn,
-/// which would say wait.
+/// What was paid for, as the paid email page's mark, Android's `PaidSymbols`: the devices and the sync
+/// arrows, each crossfading into the other as the naming page's examples do. The arrows never turn, which
+/// would say wait.
 struct PaidSymbols: View {
-    private static let crown = "crown.fill"
-
     var body: some View {
-        Cycling([Self.crown, "laptopcomputer.and.iphone", "arrow.triangle.2.circlepath"]) { symbol in
+        Cycling(["laptopcomputer.and.iphone", "arrow.triangle.2.circlepath"]) { symbol in
             ZStack {
                 Image(systemName: symbol)
                     .resizable().scaledToFit()
                     .symbolRenderingMode(.monochrome)
-                    .foregroundStyle(symbol == Self.crown ? Palette.dayColor : Palette.ink)
+                    .foregroundStyle(Palette.ink)
                     .id(symbol)
                     .transition(.opacity)
             }

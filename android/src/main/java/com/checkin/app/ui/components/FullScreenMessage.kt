@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -89,14 +88,14 @@ fun FullScreenMessage(
     }
 }
 
-/** A [FullScreenMessage]'s mark, in ink unless [tint] says otherwise. */
+/** The mark above a [FullScreenMessage], sized and tinted once for every caller. */
 @Composable
-fun MessageIcon(icon: SparkIcon, tint: Color = SparkTheme.colors.main) {
+fun MessageIcon(icon: SparkIcon) {
     Icon(
         sparkIcon = icon,
         contentDescription = null,
         modifier = Modifier.size(HERO_ICON_SIZE),
-        tint = tint,
+        tint = SparkTheme.colors.main,
     )
 }
 

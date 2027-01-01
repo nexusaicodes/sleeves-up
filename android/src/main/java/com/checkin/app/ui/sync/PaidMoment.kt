@@ -186,13 +186,12 @@ internal fun rememberPaidArrival(parts: Int, plays: Boolean): (index: Int) -> Mo
 }
 
 /**
- * What was paid for, as the paid email page's mark: the crown, the devices and the sync arrows, each
- * crossfading into the next as the naming page's examples do. The arrows never turn, which would say wait.
+ * What was paid for, as the paid email page's mark: the devices and the sync arrows, each
+ * crossfading into the other as the naming page's examples do. The arrows never turn, which would say wait.
  */
 @Composable
 internal fun PaidSymbols(modifier: Modifier = Modifier) {
     val symbols = listOf(
-        LeboncoinIcons.PremiumFill,
         SparkIcon.Vector(Icons.Outlined.Devices),
         LeboncoinIcons.Refresh,
     )
@@ -202,7 +201,7 @@ internal fun PaidSymbols(modifier: Modifier = Modifier) {
         animationSpec = tween(CROSSFADE_MS),
         label = "paidSymbols",
     ) { index ->
-        MessageIcon(symbols[index], tint = if (index == 0) dayColor() else SparkTheme.colors.main)
+        MessageIcon(symbols[index])
     }
 }
 
