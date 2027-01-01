@@ -467,9 +467,9 @@ What the lease is for, when it expires and why no answer is not a refusal: [`syn
 
 ### Joining
 
-**A joining device's unused habits take the account's habits** instead of joining as duplicates (`AccountJoin`). "Unused" means an active habit with no sessions. Each is matched against the latest copies of the habits in the downloaded snapshot and log, before any of it is applied, in this order:
+**A joining device's unused habits take the account's habits** instead of joining as duplicates (`AccountJoin`). "Unused" means an active habit with no sessions. Each is matched against the latest copies of the habits in the downloaded snapshot and log, before any of it is applied, and takes only a habit this device does not hold, since two rows cannot share an `id`. In this order:
 
-1. **Named, and an active account habit has the same name** (trimmed, ignoring case, as the name rule compares): it takes that habit's `id` and every field (the oldest in shared order, should the account hold two of that name). The account's row wins because it is the record other devices already hold.
+1. **Named, and such an active account habit has the same name** (trimmed, ignoring case, as the name rule compares): it takes that habit's `id` and every field (the oldest in shared order, should the account hold two of that name). The account's row wins because it is the record other devices already hold.
 2. **Unnamed** (the seed habit, owed a name because first run's join comes before the naming step): it takes the account's oldest active habit, in shared order (`created_at`, `id`), that this device does not hold and no other local habit has taken.
 3. **Otherwise** it joins the account as its own habit.
 
@@ -481,7 +481,7 @@ A habit with sessions is never matched: its sessions name its `id`, and a sessio
 |---|---|---|---|
 | Already the account's (same `id`, from an earlier setup) | Merged by the habit rule; never matched | Merged by the habit rule | Merged by the habit rule |
 | Has sessions | Joins as its own habit; two active habits can share the name until the user renames one | Joins as its own habit | Joins as its own habit |
-| Unused, named | Takes that habit's `id` and fields (the oldest of that name) | Joins as its own habit | Joins as its own habit |
+| Unused, named | Takes that habit's `id` and fields (the oldest of that name this device lacks); with none, joins as its own habit | Joins as its own habit | Joins as its own habit |
 | Unused, unnamed (the seed) | Has no name to match | Takes the oldest such habit, in shared order | Joins as its own habit; naming is still owed |
 
 ### Leaving

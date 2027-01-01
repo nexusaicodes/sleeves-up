@@ -34,7 +34,7 @@ import kotlinx.coroutines.sync.withLock
  *   stamp) and [SessionClock] (the notification's chronometer base and elapsed time). None schedules
  *   anything; each is asked what an instant or an outcome should be.
  * - **Platform seams**, each an interface plus its Android implementation: [SessionAlarms], which
- *   is what actually reaches `AlarmManager`, and which persists the armed instants and the reminder
+ *   is what actually reaches `AlarmManager`, and which persists the next reminder and the reminder
  *   count. The zone a session was checked in under is on its row (`sessions.time_zone`), so a
  *   restored session still finds its own midnight.
  * - **Orchestration**, where the decisions live: [SessionActions] (the gated check-in and check-out,
@@ -87,6 +87,9 @@ class SessionLifecycle(
         /** The day boundary closed the session, stamped at [atMillis]. */
         data class Closed(val atMillis: Long) : Outcome
 
+        /** The open session's midnight is still ahead: nothing closed, and the alarm set for it. */
+        data object NotDue : Outcome
+
         /** Closed by another closer first: nothing written or cancelled, as what is armed may be newer. */
         data object AlreadyClosed : Outcome
     }
@@ -99,7 +102,7 @@ class SessionLifecycle(
      * refuse. Anything repairing an *existing* session's alarms wants [ensureArmed] instead: this
      * one cancels first, which resets the reminder count.
      *
-     * The boundary comes from the session's own `date_key`, not from [anchorMs], and an instant
+     * The boundary comes from the session's own row, not from [anchorMs], and an instant
      * already in the past is left as-is — the platform delivers a past-due alarm immediately, which
      * is exactly the wanted behaviour for a session that outlived its boundary.
      */
@@ -132,9 +135,9 @@ class SessionLifecycle(
      * of a user who opens the app more often than the interval.
      *
      * Safe to call on every app open, which is what its callers do (see [SessionWatchdog]). It
-     * re-arms the instants already stored (`AlarmManager` cannot be asked what is set), leaves the
-     * reminder count alone, re-derives the reminder only once its instant has passed, re-arms the
-     * boundary even when it is past, and drops both alarms when no session is open.
+     * re-arms the reminder at the instant already stored (`AlarmManager` cannot be asked what is set),
+     * leaves its count alone, re-derives it only once that instant has passed, arms the boundary of
+     * the session now open even when it is past, and drops both alarms when no session is open.
      */
     suspend fun ensureArmed(nowMs: Long): Boolean = lock.withLock {
         val active = repository.getActiveSession() ?: run {
@@ -151,12 +154,9 @@ class SessionLifecycle(
         val reminderAt = storedReminder.takeIf { it > nowMs } ?: SessionSchedule.nextReminderAt(nowMs)
         alarms.scheduleReminderAt(reminderAt)
 
-        // The boundary is re-armed at its stored instant even when that instant has passed: the
-        // platform delivers a past-due alarm immediately, and that is precisely what closes a
-        // session which outlived its boundary while nothing was armed to notice.
-        val storedBoundary = alarms.dayBoundaryAt
-        val boundaryAt = storedBoundary.takeIf { it > 0L } ?: dayBoundaryFor(active)
-        alarms.scheduleDayBoundaryAt(boundaryAt)
+        // Armed even when already past: the platform delivers a past-due alarm immediately, and that is
+        // precisely what closes a session which outlived its boundary while nothing was armed to notice.
+        alarms.scheduleDayBoundaryAt(dayBoundaryFor(active))
         true
     }
 
@@ -216,35 +216,27 @@ class SessionLifecycle(
      * to close a session the user has forgotten, and a forgotten session is precisely the one nobody
      * is present to authenticate.
      *
-     * Stamped from the instant the alarm was *armed* for, never from the fire time. The alarm is
-     * inexact and may land hours late; stamping when it fired would hand a forgotten session hours
-     * on a day it does not belong to, on a row the app deliberately gives no way to edit.
+     * Stamped at the session's own midnight, never at the fire time. The alarm is inexact and may land
+     * hours late; stamping when it fired would hand a forgotten session hours on a day it does not
+     * belong to, on a row the app deliberately gives no way to edit.
      *
-     * The armed instant is taken from [SessionAlarms.dayBoundaryAt] rather than recomputed here,
-     * because recomputing reads the device's **current** time zone while the alarm was set from the
-     * zone at check-in, which the session's row records. A session that crossed a zone
-     * change in between would otherwise be stamped hours into the future travelling west, or hours
-     * short travelling east, and stamping short silently deletes worked hours.
+     * The midnight is read from the open session's row, in the zone it was checked in under, and never
+     * from what was armed: a sync round can close the session an alarm was set for and bring in one
+     * opened on another device. An alarm that lands before the open session's midnight was another's,
+     * so it closes nothing and is set again for this one.
      *
      * The cost of a close the calendar fixes: a session started at 23:50 closes ten minutes later.
      */
     suspend fun onDayBoundaryFired(): Outcome = lock.withLock {
         val active = repository.getActiveSession() ?: return@withLock stale()
 
-        // Clamped at both ends as a last guard: a stop in the future is never right, and one
-        // before the check-in would put the row's stop ahead of its start. Neither is reachable
-        // through a stored instant or a recorded zone; both guard a fallback read in a zone other
-        // than the session's (a session opened by a build that recorded no zone, then restored or
-        // carried across zones). That fallback errs in both directions and only one is clamped: a
-        // late-evening check-in read further east lands before its start and is held there, while
-        // one read further west lands hours past its true midnight and passes, since nothing in
-        // the row distinguishes it from a session that really ran that long. A genuinely late
-        // alarm still back-stamps to its own midnight, which is the point of deriving the instant.
-        val closeAt = SessionRules.dayBoundaryStamp(
-            boundaryAtMs = alarms.dayBoundaryAt.takeIf { it > 0L } ?: dayBoundaryFor(active),
-            startedAtMs = active.startedAt,
-            nowMs = timeSource.nowMillis(),
-        )
+        val boundaryAt = dayBoundaryFor(active)
+        val firedAt = timeSource.nowMillis()
+        if (firedAt < boundaryAt) {
+            alarms.scheduleDayBoundaryAt(boundaryAt)
+            return@withLock Outcome.NotDue
+        }
+        val closeAt = SessionRules.dayBoundaryStamp(boundaryAt, startedAtMs = active.startedAt, nowMs = firedAt)
 
         // The only writer of ClosedBy.DAY_BOUNDARY on this device; a merged record can carry one too.
         repository.checkOutAt(active.id, closeAt, ClosedBy.DAY_BOUNDARY)

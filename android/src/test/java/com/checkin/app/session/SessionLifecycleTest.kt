@@ -276,6 +276,7 @@ class SessionLifecycleTest {
     @Test
     fun `the boundary drops both alarms and the reminder notification`() = runTest {
         repository.open()
+        time.now = boundary
 
         runner().onDayBoundaryFired()
 
@@ -283,17 +284,10 @@ class SessionLifecycleTest {
         assertTrue(NotificationIds.SESSION_REMINDER in notifier.cancelled)
     }
 
-    /**
-     * The close instant comes from what was armed, not from a fresh calculation, because a fresh one
-     * reads the device's *current* zone while the alarm was set from the zone at check-in — the zone
-     * the session's own `date_key` names.
-     */
+    /** The row records the zone at check-in, and its midnight is the one that counts, wherever the device is. */
     @Test
-    fun `the boundary closes at the instant it was armed for, not the current zone's midnight`() = runTest {
+    fun `the boundary closes at the midnight of the zone at check-in, not the current zone's`() = runTest {
         val session = repository.open()
-        alarms.seedArmed(reminderAt = 0L, boundaryAt = boundary)
-        // The device has moved five hours east: recomputing here would land well before the armed
-        // instant and silently delete hours the user worked.
         val moved = SessionLifecycle(
             repository = repository,
             notifier = notifier,
@@ -307,23 +301,26 @@ class SessionLifecycleTest {
         assertEquals(boundary, dao.session(session.id)!!.stoppedAt)
     }
 
-    /** Travelling the other way puts the recomputed midnight in the future; a stop instant never is. */
+    /**
+     * A sync round closes the session the alarms were armed for and brings in one opened on another
+     * device after that midnight. Neither the repair nor the late alarm may close the new one.
+     */
     @Test
-    fun `the boundary never stamps a stop in the future`() = runTest {
+    fun `an alarm left by an earlier session never closes the one open now`() = runTest {
+        time.now = boundary + 2 * 60 * 60 * 1000L
         val session = repository.open()
-        val fireAt = boundary - 4 * 60 * 60 * 1000L
         alarms.seedArmed(reminderAt = 0L, boundaryAt = boundary)
-        val early = SessionLifecycle(
-            repository = repository,
-            notifier = notifier,
-            strings = StringResolver { "copy-$it" },
-            alarms = alarms,
-            timeSource = FakeTimeSource(fireAt, today),
-        )
+        val ownMidnight = boundary + 24 * 60 * 60 * 1000L
 
-        early.onDayBoundaryFired()
+        runner().ensureArmed(time.now)
+        assertEquals(ownMidnight, alarms.lastDayBoundary)
 
-        assertEquals(fireAt, dao.session(session.id)!!.stoppedAt)
+        val outcome = runner().onDayBoundaryFired()
+
+        assertEquals(SessionLifecycle.Outcome.NotDue, outcome)
+        assertNull(dao.session(session.id)!!.stoppedAt)
+        assertEquals(ownMidnight, alarms.dayBoundaryAt)
+        assertEquals(0, alarms.cancelCount)
     }
 
     /**
@@ -332,7 +329,7 @@ class SessionLifecycleTest {
      * it at its own midnight, as the day boundary, not leave it running or stamp the open's time.
      */
     @Test
-    fun `a session restored open with no stored instants closes at its own midnight`() = runTest {
+    fun `a session restored open with nothing armed closes at its own midnight`() = runTest {
         val session = repository.open()
         val restoredAt = boundary + 3 * 24 * 60 * 60 * 1000L
         val later = FakeTimeSource(restoredAt, today.plusDays(3))
@@ -411,6 +408,7 @@ class SessionLifecycleTest {
     @Test
     fun `a boundary that finds its row already closed writes and cancels nothing`() = runTest {
         val session = repository.open()
+        time.now = boundary
         val racing = object : CheckInSessionDao by dao {
             override suspend fun open(): SessionJoin? = dao.open().also {
                 // Another closer lands between this read and the boundary's write.
