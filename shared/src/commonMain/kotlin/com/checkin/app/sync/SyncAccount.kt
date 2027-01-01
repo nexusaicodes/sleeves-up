@@ -150,11 +150,19 @@ class SyncAccount(
     /**
      * Registers a purchase the setup flow is not waiting for: one approved later, or paid just before
      * the app was closed. True once the server holds it for this account, which a flow that waits on
-     * the purchase then reads for itself.
+     * the purchase then reads for itself. Rounds a refund paused go on.
      */
     @Throws(Exception::class)
     suspend fun settlePurchase(productId: String, proof: String): Boolean = abandonable {
-        store.token != null && (api.purchase(productId, proof) as? ApiResult.Ok)?.value?.entitled == true
+        if (store.token == null) return@abandonable false
+        // The links kept while the account was paid offer no purchase; a refund since then brings it back.
+        if (store.links[SyncRelations.PURCHASES] == null) readAccount()
+        val entitled = (api.purchase(productId, proof) as? ApiResult.Ok)?.value?.entitled == true
+        if (entitled) {
+            runner.resume(entitled = true)
+            runner.requestRound()
+        }
+        entitled
     }
 
     // Setting up -----------------------------------------------------------------------------------

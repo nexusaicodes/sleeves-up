@@ -103,6 +103,18 @@ class PlayPurchases(context: Context) : SyncPurchases {
         .enableAutoServiceReconnection()
         .build()
 
+    // Shared, since the library may refuse a second `startConnection` while the first is connecting.
+    private val connection = SharedAttempt { finish ->
+        client.startConnection(
+            object : BillingClientStateListener {
+                override fun onBillingSetupFinished(result: BillingResult) =
+                    finish(result.responseCode == BillingClient.BillingResponseCode.OK)
+
+                override fun onBillingServiceDisconnected() = finish(false)
+            },
+        )
+    }
+
     override suspend fun price(): String? = details()?.oneTimePurchaseOfferDetails?.formattedPrice
 
     override suspend fun buy(activity: Activity, accountId: String?): SyncPurchases.Bought {
@@ -164,24 +176,7 @@ class PlayPurchases(context: Context) : SyncPurchases {
         }
     }
 
-    private suspend fun connected(): Boolean {
-        if (client.isReady) return true
-        return suspendCancellableCoroutine { continuation ->
-            client.startConnection(
-                object : BillingClientStateListener {
-                    override fun onBillingSetupFinished(result: BillingResult) {
-                        if (continuation.isActive) {
-                            continuation.resume(result.responseCode == BillingClient.BillingResponseCode.OK)
-                        }
-                    }
-
-                    override fun onBillingServiceDisconnected() {
-                        if (continuation.isActive) continuation.resume(false)
-                    }
-                },
-            )
-        }
-    }
+    private suspend fun connected(): Boolean = client.isReady || connection.await()
 
     private fun Purchase.holdsSync() = productsList.any { it.productId == SyncPurchases.PRODUCT_ID }
 

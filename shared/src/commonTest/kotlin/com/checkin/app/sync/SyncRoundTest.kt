@@ -537,6 +537,20 @@ class SyncRoundTest {
     }
 
     @Test
+    fun `a purchase settled after a refund lifts the pause and syncs`() = runTest {
+        val phone = device().apply { setUpFirst() }
+        phone.checkIn()
+        server.entitled = false
+        assertEquals(RoundOutcome.Stopped(SyncTrouble.NOT_ENTITLED), phone.runner.sync())
+
+        assertTrue(phone.account.settlePurchase("sync_lifetime", "proof"))
+        testScheduler.runCurrent()
+
+        assertNull(phone.store.lastSyncProblem)
+        assertFalse(phone.runner.owesPush())
+    }
+
+    @Test
     fun `the read at launch is made once and again only when it failed`() = runTest {
         val phone = device()
         phone.account.readAtLaunch()

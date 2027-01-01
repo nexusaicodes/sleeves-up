@@ -395,6 +395,29 @@ final class SyncScreenTests: XCTestCase {
         XCTAssertEqual(model.devices?.map(\.isThisDevice), [true])
     }
 
+    func testASignInDroppedBeforeSetupFinishedStaysOnTheEmailPageWhileACodeIsAskedFor() async throws {
+        device = try SyncDevice(server, clock: clock, tick: {})
+        server.entitled = false
+        await model.onAppear()
+        await toCode()
+        await settle { self.model.codeWait == 0 }
+        await model.submitCode(FakeSyncServer.code)
+        XCTAssertEqual(model.step, .purchase)
+        server.intercept = { _ in FakeSyncServer.problem(401, "signed_out") }
+        await model.restore()
+        XCTAssertEqual(model.step, .email)
+        XCTAssertEqual(model.problem, .signedOut)
+        XCTAssertTrue(model.skipsIntro)
+
+        server.intercept = { _ in FakeSyncServer.problem(429, "rate_limited") }
+        await model.submitEmail("b@example.com")
+        XCTAssertEqual(model.problem, .rateLimited)
+        XCTAssertTrue(model.skipsIntro)
+
+        await model.cancelSetup()
+        XCTAssertFalse(model.skipsIntro)
+    }
+
     func testAnotherDeviceCanBeRemovedAndThenFindsItselfSignedOut() async throws {
         await device.turnOn()
         let other = try SyncDevice(server, clock: clock)

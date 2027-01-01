@@ -76,7 +76,14 @@ final class SyncModel {
     /// Whether sync is set up on this install, as Settings observes it.
     private(set) var isOn = false
     private(set) var working: Action?
-    private(set) var problem: Problem? { didSet { message = nil } }
+    private(set) var problem: Problem? {
+        didSet {
+            message = nil
+            if problem == .signedOut { signedOut = true }
+        }
+    }
+    /// The server dropped the sign-in since setup last started; it outlives the problem that said so.
+    private(set) var signedOut = false
     private(set) var message: ServerMessage?
     private(set) var note: Problem?
     private(set) var price: String?
@@ -101,8 +108,8 @@ final class SyncModel {
     var busy: Bool { working != nil }
 
     /// The email step opens past the introduction: a purchase already made leaves nothing to sell, and a
-    /// sign-in the server dropped has something to say on the email page.
-    var skipsIntro: Bool { held || problem == .signedOut || note != nil }
+    /// sign-in the server dropped is asked for again on the email page.
+    var skipsIntro: Bool { held || signedOut || note != nil }
 
     /// The seconds a code for `email` must still wait, 0 when it may be asked for.
     func codeWait(for email: String) -> Int {
@@ -517,6 +524,7 @@ final class SyncModel {
         refusedEmail = nil
         pending = false
         held = false
+        signedOut = false
         downloadFailures = 0
         joiningChoice = false
         try await advance()

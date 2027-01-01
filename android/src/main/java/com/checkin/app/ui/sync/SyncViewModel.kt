@@ -134,15 +134,17 @@ class SyncViewModel(
         val syncing: Boolean = false,
         val deletionDueAt: Long? = null,
         val note: Problem? = null,
+        /** The server dropped the sign-in since setup last started; it outlives the problem that said so. */
+        val signedOut: Boolean = false,
         val hasToken: Boolean = false,
     ) {
         val busy: Boolean get() = working != null
 
         /**
          * The email step opens past the introduction: a purchase already made leaves nothing to sell, and a
-         * sign-in the server dropped has something to say on the email page.
+         * sign-in the server dropped is asked for again on the email page.
          */
-        val skipsIntro: Boolean get() = held || problem == Problem.SIGNED_OUT || note != null
+        val skipsIntro: Boolean get() = held || signedOut || note != null
 
         /** Setup back at its start, keeping what is observed rather than set by a step. */
         fun startedOver() = UiState(loaded = true, isOn = isOn, joining = false, syncing = syncing)
@@ -567,8 +569,9 @@ class SyncViewModel(
     }
 
     /** Every problem is said here, so a message never outlives the problem it words. */
-    private fun say(problem: Problem?, message: ServerMessage? = null) =
-        _uiState.update { it.copy(problem = problem, message = message) }
+    private fun say(problem: Problem?, message: ServerMessage? = null) = _uiState.update {
+        it.copy(problem = problem, message = message, signedOut = it.signedOut || problem == Problem.SIGNED_OUT)
+    }
 
     private suspend fun fail(result: ApiResult<*>) {
         val problem = when (result) {

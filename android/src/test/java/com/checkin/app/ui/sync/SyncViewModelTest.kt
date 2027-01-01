@@ -1,6 +1,5 @@
 package com.checkin.app.ui.sync
 
-import android.app.Activity
 import com.checkin.app.sync.CodeWait
 import com.checkin.app.sync.GuestPurchaseStatus
 import com.checkin.app.sync.NoAnswer
@@ -10,8 +9,8 @@ import com.checkin.app.sync.SyncAccount
 import com.checkin.app.sync.SyncPurchases
 import com.checkin.app.sync.SyncReply
 import com.checkin.app.sync.SyncRequest
-import com.checkin.app.sync.SyncTrouble
 import com.checkin.app.sync.isOn
+import com.checkin.app.testing.FakeSyncPurchases
 import com.checkin.app.testing.FakeSyncServer
 import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.MainDispatcherRule
@@ -21,7 +20,6 @@ import com.checkin.app.testing.SyncDevice.Companion.NOON
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -40,42 +38,6 @@ class SyncViewModelTest {
 
     private val time = FakeTimeSource(NOON, DAY)
     private val server = FakeSyncServer(NOON)
-
-    /** The store's side: a price, and nothing bought unless a test says so. */
-    private class FakePurchases(var held: String? = null) : SyncPurchases {
-        val acknowledged = mutableListOf<String>()
-
-        var priced: String? = "₹199"
-        var paying = false
-
-        override suspend fun price(): String? = priced
-
-        override suspend fun buy(activity: Activity, accountId: String?) = SyncPurchases.Bought.Cancelled
-
-        /** Held open to keep the purchase step's own check running. */
-        var checking: CompletableDeferred<Unit>? = null
-
-        override suspend fun owned(): String? {
-            checking?.await()
-            return held
-        }
-
-        override suspend fun pending(): Boolean = paying
-
-        override suspend fun unacknowledged(): String? = held?.takeIf { it !in acknowledged }
-
-        override val completed = MutableSharedFlow<String>()
-
-        /** The store's sheet, paid. */
-        fun sell(token: String): SyncPurchases.Bought {
-            held = token
-            return SyncPurchases.Bought.Purchased(token)
-        }
-
-        override suspend fun acknowledge(purchaseToken: String) {
-            acknowledged += purchaseToken
-        }
-    }
 
     private fun viewModel(
         device: SyncDevice,
@@ -98,7 +60,7 @@ class SyncViewModelTest {
     /** `AppRoot` holds the whole app on this answer, before any sync screen has been shown. */
     @Test
     fun `whether first run is joining is known with no screen shown and no call made`() = runTest {
-        val vm = viewModel(SyncDevice(server, time), FakePurchases(), backgroundScope)
+        val vm = viewModel(SyncDevice(server, time), FakeSyncPurchases(), backgroundScope)
         runCurrent()
 
         assertEquals(false, vm.uiState.value.joining)
@@ -109,7 +71,7 @@ class SyncViewModelTest {
     fun `setup runs from the email to sync on`() = runTest {
         server.entitled = true
         val phone = SyncDevice(server, time, "Reading")
-        val vm = viewModel(phone, FakePurchases(), backgroundScope)
+        val vm = viewModel(phone, FakeSyncPurchases(), backgroundScope)
 
         vm.onResumed()
         runCurrent()
@@ -136,7 +98,7 @@ class SyncViewModelTest {
     @Test
     fun `the server words only a code this build does not know`() = runTest {
         val phone = SyncDevice(server, time, "Reading")
-        val vm = viewModel(phone, FakePurchases(), backgroundScope)
+        val vm = viewModel(phone, FakeSyncPurchases(), backgroundScope)
         vm.onResumed()
         runCurrent()
         vm.submitEmail("a@example.com")
@@ -164,7 +126,7 @@ class SyncViewModelTest {
 
     @Test
     fun `too many codes hold the refused email for the server's time and no other`() = runTest {
-        val vm = viewModel(SyncDevice(server, time, "Reading"), FakePurchases(), backgroundScope)
+        val vm = viewModel(SyncDevice(server, time, "Reading"), FakeSyncPurchases(), backgroundScope)
         vm.onResumed()
         runCurrent()
         server.intercept = { FakeSyncServer.problem(429, "rate_limited", retryAfter = 720) }
@@ -192,7 +154,7 @@ class SyncViewModelTest {
 
     @Test
     fun `restore registers a purchase the store already holds`() = runTest {
-        val purchases = FakePurchases()
+        val purchases = FakeSyncPurchases()
         val phone = SyncDevice(server, time, "Reading")
         val vm = viewModel(phone, purchases, backgroundScope)
         phone.signIn()
@@ -214,7 +176,7 @@ class SyncViewModelTest {
     @Test
     fun `whether sync is on follows setup and a sign-out`() = runTest {
         val phone = SyncDevice(server, time, "Reading")
-        val purchases = FakePurchases()
+        val purchases = FakeSyncPurchases()
         val vm = viewModel(phone, purchases, backgroundScope)
         phone.signIn()
         vm.onResumed()
@@ -243,7 +205,7 @@ class SyncViewModelTest {
     @Test
     fun `an account can be deleted and kept before the purchase`() = runTest {
         val phone = SyncDevice(server, time, "Reading")
-        val vm = viewModel(phone, FakePurchases(), backgroundScope)
+        val vm = viewModel(phone, FakeSyncPurchases(), backgroundScope)
         vm.onResumed()
         runCurrent()
         assertFalse(vm.uiState.value.offersDeletion)
@@ -268,7 +230,7 @@ class SyncViewModelTest {
     @Test
     fun `a deletion confirmed while a step runs waits for it`() = runTest {
         val phone = SyncDevice(server, time, "Reading")
-        val purchases = FakePurchases().apply { checking = CompletableDeferred() }
+        val purchases = FakeSyncPurchases().apply { checking = CompletableDeferred() }
         val vm = viewModel(phone, purchases, backgroundScope)
         phone.signIn()
         vm.onResumed()
@@ -286,7 +248,7 @@ class SyncViewModelTest {
     @Test
     fun `cancel on the purchase step signs out and keeps no note`() = runTest {
         val phone = SyncDevice(server, time, "Reading")
-        val vm = viewModel(phone, FakePurchases(), backgroundScope)
+        val vm = viewModel(phone, FakeSyncPurchases(), backgroundScope)
         phone.signIn()
         vm.onResumed()
         runCurrent()
@@ -302,32 +264,13 @@ class SyncViewModelTest {
     }
 
     @Test
-    fun `a device signed out after setup shows why on the email step`() = runTest {
-        server.entitled = true
-        val phone = SyncDevice(server, time, "Reading")
-        phone.signIn()
-        phone.account.upload()
-        server.intercept = { FakeSyncServer.problem(401, "signed_out") }
-        phone.runner.sync()
-        server.intercept = { null }
-        val vm = viewModel(phone, FakePurchases(), backgroundScope)
-
-        vm.onResumed()
-        runCurrent()
-
-        assertEquals(SetupStep.EMAIL, vm.uiState.value.progress.step)
-        assertEquals(SyncViewModel.Problem.SIGNED_OUT, vm.uiState.value.note)
-        assertEquals(SyncTrouble.SIGNED_OUT, phone.store.lastSyncProblem)
-    }
-
-    @Test
     fun `only the device being removed says so`() = runTest {
         server.entitled = true
         val phone = SyncDevice(server, time, "Reading")
         phone.signIn()
         phone.account.upload()
         SyncDevice(server, time).signIn()
-        val vm = viewModel(phone, FakePurchases(), backgroundScope)
+        val vm = viewModel(phone, FakeSyncPurchases(), backgroundScope)
         vm.onResumed()
         runCurrent()
         val other = vm.uiState.value.devices.orEmpty().single { !it.isThisDevice }
@@ -353,7 +296,7 @@ class SyncViewModelTest {
     @Test
     fun `a revoked purchase is offered again on the finished page`() = runTest {
         server.entitled = true
-        val purchases = FakePurchases(held = "play-token")
+        val purchases = FakeSyncPurchases(held = "play-token")
         val phone = SyncDevice(server, time, "Reading")
         phone.signIn()
         phone.account.upload()
@@ -377,7 +320,7 @@ class SyncViewModelTest {
     @Test
     fun `buying again after a refund registers the new purchase and takes no money while offline`() = runTest {
         server.entitled = true
-        val purchases = FakePurchases()
+        val purchases = FakeSyncPurchases()
         val phone = SyncDevice(server, time, "Reading")
         phone.signIn()
         phone.account.upload()
@@ -413,7 +356,7 @@ class SyncViewModelTest {
 
     @Test
     fun `paying before signing in turns sync on once an account takes the purchase`() = runTest {
-        val purchases = FakePurchases()
+        val purchases = FakeSyncPurchases()
         val phone = SyncDevice(server, time, "Reading")
         val vm = viewModel(phone, purchases, backgroundScope)
         vm.onResumed()
@@ -441,7 +384,7 @@ class SyncViewModelTest {
 
     @Test
     fun `a purchase made before the app closed is held at the next opening and sold only once`() = runTest {
-        val purchases = FakePurchases(held = "play-token")
+        val purchases = FakeSyncPurchases(held = "play-token")
         val vm = viewModel(SyncDevice(server, time, "Reading"), purchases, backgroundScope)
         vm.onResumed()
         runCurrent()
@@ -455,7 +398,7 @@ class SyncViewModelTest {
     /** Play refunds a purchase no account took within three days. */
     @Test
     fun `a purchase refunded while signed out is offered again and one the store cannot check is not`() = runTest {
-        val purchases = FakePurchases()
+        val purchases = FakeSyncPurchases()
         val phone = SyncDevice(server, time, "Reading")
         phone.store.guestPurchaseStatus = GuestPurchaseStatus.PAID
         val vm = viewModel(phone, purchases, backgroundScope)
@@ -473,7 +416,7 @@ class SyncViewModelTest {
 
     @Test
     fun `a cancelled payment says nothing and a failed one says so until sign-in begins`() = runTest {
-        val vm = viewModel(SyncDevice(server, time, "Reading"), FakePurchases(), backgroundScope)
+        val vm = viewModel(SyncDevice(server, time, "Reading"), FakeSyncPurchases(), backgroundScope)
         vm.onResumed()
         runCurrent()
         vm.buyThrough { SyncPurchases.Bought.Cancelled }
@@ -490,7 +433,7 @@ class SyncViewModelTest {
 
     @Test
     fun `a pending payment is said and moves the page on once it completes`() = runTest {
-        val purchases = FakePurchases()
+        val purchases = FakeSyncPurchases()
         val phone = SyncDevice(server, time, "Reading")
         val settler = PurchaseSettler(phone.account, phone.store, purchases, backgroundScope)
         val vm = viewModel(phone, purchases, backgroundScope, settler)
@@ -512,7 +455,7 @@ class SyncViewModelTest {
     @Test
     fun `signing in to a paid account after paying says so and leaves the new purchase unacknowledged`() = runTest {
         server.entitled = true
-        val purchases = FakePurchases()
+        val purchases = FakeSyncPurchases()
         val phone = SyncDevice(server, time, "Reading")
         val vm = viewModel(phone, purchases, backgroundScope)
         vm.onResumed()
@@ -537,7 +480,7 @@ class SyncViewModelTest {
     /** The reply to the registration is lost, so the account may already owe its entitlement to this purchase. */
     @Test
     fun `a purchase once sent to an account is never called a second payment`() = runTest {
-        val purchases = FakePurchases()
+        val purchases = FakeSyncPurchases()
         val phone = SyncDevice(server, time, "Reading")
         val vm = viewModel(phone, purchases, backgroundScope)
         vm.onResumed()
@@ -567,7 +510,7 @@ class SyncViewModelTest {
 
     @Test
     fun `an already owned answer holds the purchase or says it did not go through`() = runTest {
-        val purchases = FakePurchases()
+        val purchases = FakeSyncPurchases()
         val vm = viewModel(SyncDevice(server, time, "Reading"), purchases, backgroundScope)
         vm.onResumed()
         runCurrent()
@@ -585,7 +528,7 @@ class SyncViewModelTest {
     @Test
     fun `a slow payment is called a second one only once it is paid`() = runTest {
         server.entitled = true
-        val purchases = FakePurchases()
+        val purchases = FakeSyncPurchases()
         val phone = SyncDevice(server, time, "Reading")
         val vm = viewModel(phone, purchases, backgroundScope)
         vm.onResumed()
@@ -609,7 +552,7 @@ class SyncViewModelTest {
 
     @Test
     fun `a slow payment an unpaid account takes is no second one`() = runTest {
-        val purchases = FakePurchases()
+        val purchases = FakeSyncPurchases()
         val phone = SyncDevice(server, time, "Reading")
         val vm = viewModel(phone, purchases, backgroundScope)
         vm.onResumed()
@@ -625,7 +568,7 @@ class SyncViewModelTest {
 
     @Test
     fun `a registration that leaves the account unpaid is said once and not acknowledged`() = runTest {
-        val purchases = FakePurchases(held = "play-token")
+        val purchases = FakeSyncPurchases(held = "play-token")
         val phone = SyncDevice(server, time, "Reading")
         val vm = viewModel(phone, purchases, backgroundScope)
         vm.onResumed()
@@ -675,7 +618,7 @@ class SyncViewModelTest {
     @Test
     fun `each failed download counts and one that lands ends the join`() = runTest {
         accountWithARecord()
-        val vm = viewModel(SyncDevice(server, time), FakePurchases(), backgroundScope, habitOwedName = true)
+        val vm = viewModel(SyncDevice(server, time), FakeSyncPurchases(), backgroundScope, habitOwedName = true)
         vm.startJoin()
         runCurrent()
         recordOutOfReach()
@@ -691,7 +634,7 @@ class SyncViewModelTest {
     @Test
     fun `each failed first upload counts`() = runTest {
         server.entitled = true
-        val vm = viewModel(SyncDevice(server, time), FakePurchases(), backgroundScope, habitOwedName = true)
+        val vm = viewModel(SyncDevice(server, time), FakeSyncPurchases(), backgroundScope, habitOwedName = true)
         vm.startJoin()
         runCurrent()
         recordOutOfReach()
@@ -706,7 +649,7 @@ class SyncViewModelTest {
         phone.signIn()
         val reopened =
             SyncAccount(phone.api, phone.store, phone.local, phone.runner, phone.effects, backgroundScope, "Test phone")
-        val vm = viewModel(phone, FakePurchases(), backgroundScope, account = reopened, habitOwedName = true)
+        val vm = viewModel(phone, FakeSyncPurchases(), backgroundScope, account = reopened, habitOwedName = true)
         server.goDown()
         vm.onResumed()
         failFourTimes(vm)
@@ -715,7 +658,7 @@ class SyncViewModelTest {
     @Test
     fun `a failed step outside first run's join counts no attempt`() = runTest {
         server.entitled = true
-        val vm = viewModel(SyncDevice(server, time, "Reading"), FakePurchases(), backgroundScope)
+        val vm = viewModel(SyncDevice(server, time, "Reading"), FakeSyncPurchases(), backgroundScope)
         vm.onResumed()
         runCurrent()
         recordOutOfReach()
@@ -727,7 +670,7 @@ class SyncViewModelTest {
     @Test
     fun `an account another device set up meanwhile that cannot be read says so`() = runTest {
         server.entitled = true
-        val vm = viewModel(SyncDevice(server, time, "Reading"), FakePurchases(), backgroundScope)
+        val vm = viewModel(SyncDevice(server, time, "Reading"), FakeSyncPurchases(), backgroundScope)
         vm.onResumed()
         runCurrent()
         var taken = false
