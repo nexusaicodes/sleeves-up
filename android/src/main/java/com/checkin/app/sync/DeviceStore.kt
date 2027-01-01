@@ -72,13 +72,22 @@ class DeviceStore(
         get() = SyncTrouble.of(values.string(LAST_SYNC_PROBLEM))
         set(value) = values.put(LAST_SYNC_PROBLEM, value?.key)
 
+    /**
+     * How a purchase made here while signed out stands; null when none is followed, which is no proof that
+     * the store holds none.
+     */
+    var guestPurchaseStatus: GuestPurchaseStatus?
+        get() = GuestPurchaseStatus.entries.firstOrNull { it.key == values.string(GUEST_PURCHASE_STATUS) }
+        set(value) = values.put(GUEST_PURCHASE_STATUS, value?.key)
+
     /** Every change of the sync bookkeeping, for the Sync screen. */
     fun changes(): Flow<String> = values.changes()
 
     /**
      * Leaving the account (docs/app-data.md §9, Leaving): the token, the account, its address, the lease
      * note, the links and the pending deletion go; [note] (`signed_out` or `account_deleted`) stays
-     * as the last problem, the one that outlives the account. The device id stays.
+     * as the last problem, the one that outlives the account. The device id stays, and so does
+     * [guestPurchaseStatus], which is the store account's.
      */
     override fun forgetAccount(note: SyncTrouble?) {
         listOf(
@@ -107,5 +116,18 @@ class DeviceStore(
         const val DELETION_DUE_AT = "deletion_due_at"
         const val LAST_SYNCED_AT = "last_synced_at"
         const val LAST_SYNC_PROBLEM = "last_sync_problem"
+        const val GUEST_PURCHASE_STATUS = "guest_purchase_status"
     }
+}
+
+/** How a purchase made while signed out stands, until an account is asked to take it. */
+enum class GuestPurchaseStatus(val key: String) {
+    /** Bought by a slow method, and not known to be paid yet. */
+    PENDING("pending"),
+
+    /** Paid, and sent to no account yet. */
+    PAID("paid"),
+
+    /** The account signed in to had already paid, so this one is owed back once it is paid. */
+    DUPLICATE("duplicate"),
 }

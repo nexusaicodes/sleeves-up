@@ -73,6 +73,7 @@ private struct DownloadPage: View {
                     .font(AppFont.headlineSmall)
                     .foregroundStyle(Palette.ink)
                     .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
                     .padding(.top, Spacing.xl)
                 Text("Bringing your record to this device.")
                     .font(AppFont.bodyMedium)

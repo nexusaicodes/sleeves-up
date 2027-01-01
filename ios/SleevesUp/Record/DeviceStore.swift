@@ -23,6 +23,7 @@ final class DeviceStore: @preconcurrency SyncStore {
     private static let deletionKey = "deletion_due_at"
     private static let lastSyncedKey = "last_synced_at"
     private static let problemKey = "last_sync_problem"
+    private static let guestPurchaseStatusKey = "guest_purchase_status"
 
     private let file: InstallFile
     private let secrets: SyncSecrets
@@ -96,8 +97,16 @@ final class DeviceStore: @preconcurrency SyncStore {
         set { file.set(newValue?.key, for: Self.problemKey) }
     }
 
+    /// How a purchase made here while signed out stands; nil when none is followed, which is no proof that
+    /// the store holds none.
+    var guestPurchaseStatus: GuestPurchaseStatus? {
+        get { file.string(Self.guestPurchaseStatusKey).flatMap(GuestPurchaseStatus.init) }
+        set { file.set(newValue?.rawValue, for: Self.guestPurchaseStatusKey) }
+    }
+
     /// Leaving the account: everything that names it goes; `note` (`signed_out` or `account_deleted`)
-    /// stays as the last problem, the one that outlives the account. The device id stays.
+    /// stays as the last problem, the one that outlives the account. The device id stays, and so does
+    /// `guestPurchaseStatus`, which is the Apple Account's.
     func forgetAccount(note: SyncTrouble?) {
         token = nil
         file.remove([
@@ -107,6 +116,16 @@ final class DeviceStore: @preconcurrency SyncStore {
         ])
         lastSyncProblem = note
     }
+}
+
+/// How a purchase made while signed out stands, until an account is asked to take it, as Android's.
+enum GuestPurchaseStatus: String {
+    /// Bought with an approval or payment still to come, and not known to be paid yet.
+    case pending
+    /// Paid, and sent to no account yet.
+    case paid
+    /// The account signed in to had already paid, so this one is owed back once it is paid.
+    case duplicate
 }
 
 /// Where the sign-in token is kept: `KeychainSecrets` on a device, memory in tests.

@@ -382,6 +382,7 @@ struct WelcomePageView: View {
                         .font(AppFont.headlineSmall)
                         .foregroundStyle(Palette.ink)
                         .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
                         .padding(.top, Spacing.xl)
                     Text(page.body)
                         .font(AppFont.bodyMedium)

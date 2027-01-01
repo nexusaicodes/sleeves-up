@@ -14,9 +14,14 @@ struct SyncProblemView: View {
     /// The App Store's page for the app, where an update is found.
     private static let listing = URL(string: "https://apps.apple.com/app/id\(SettingsView.appStoreId)")!
 
+    /// The server's words stand in only for a code this build does not know.
+    static func text(_ problem: SyncModel.Problem, _ message: ServerMessage?) -> String {
+        message?.textIn(shown: AppLocale.languageCode) ?? SyncView.text(problem)
+    }
+
     var body: some View {
         VStack(alignment: centred ? .center : .leading, spacing: Spacing.s) {
-            Text(message?.textIn(shown: AppLocale.languageCode) ?? SyncView.text(problem))
+            Text(Self.text(problem, message))
                 .font(AppFont.bodyMedium)
                 .foregroundStyle(Palette.vermilion)
                 .multilineTextAlignment(centred ? .center : .leading)

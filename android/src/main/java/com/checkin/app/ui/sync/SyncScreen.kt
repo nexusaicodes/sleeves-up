@@ -19,8 +19,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Email
@@ -33,8 +38,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -46,10 +53,13 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -92,6 +102,7 @@ import com.checkin.app.ui.sync.SyncViewModel.Problem
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
 import com.checkin.app.util.TimeFormat
+import kotlinx.coroutines.flow.drop
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -115,19 +126,29 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
         onPauseOrDispose { }
     }
     if (!state.loaded) return
-    // Read through once each time the screen opens; a sign-in the server dropped skips it, since the
-    // page then has something to say.
+    // Passed once each time the screen opens, unless `skipsIntro`. The code step counts as past it, so
+    // that Use another email leads to the email page.
     var introDone by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.progress.step) { if (state.progress.step == SetupStep.CODE) introDone = true }
+    val email = rememberTextFieldState()
     val page = Modifier
         .fillMaxSize()
         .padding(innerPadding)
         .consumeWindowInsets(innerPadding)
         .imePadding()
     when (state.progress.step) {
-        SetupStep.EMAIL -> if (introDone || state.problem == Problem.SIGNED_OUT || state.note != null) {
-            EmailPage(state, viewModel::submitEmail, page)
+        SetupStep.EMAIL -> if (introDone || state.skipsIntro) {
+            EmailPage(state, email, viewModel::submitEmail, page)
         } else {
-            SyncIntro(state.price, onFinished = { introDone = true }, modifier = page)
+            SyncIntro(
+                state = state,
+                onBuy = viewModel::buy,
+                onSignIn = {
+                    viewModel.beginSignIn()
+                    introDone = true
+                },
+                modifier = page,
+            )
         }
         SetupStep.CODE -> CodePage(state, viewModel::submitCode, viewModel::resendCode, viewModel::changeEmail, page)
         else -> Column(
@@ -160,33 +181,37 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
 /**
  * The email step, a full-screen page: the mark, the title, the line under it, then the field with its
  * problem beneath; **Send code** pinned at the foot, saying so while the code is on its way, and held
- * while a new code must wait.
+ * while a new code must wait. The caller holds [email], so that Use another email finds it as it was typed.
  */
 @Composable
-internal fun EmailPage(state: SyncViewModel.UiState, onSubmit: (String) -> Unit, modifier: Modifier = Modifier) {
-    var email by rememberSaveable { mutableStateOf("") }
-    val wait = state.codeWaitFor(email)
-    val ready = !state.busy && '@' in email && wait == 0
+internal fun EmailPage(
+    state: SyncViewModel.UiState,
+    email: TextFieldState,
+    onSubmit: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val address = email.text.toString()
+    val wait = state.codeWaitFor(address)
+    val ready = !state.busy && '@' in address && wait == 0
     FullScreenStep(
         icon = SparkIcon.Vector(Icons.Outlined.Email),
         title = stringResource(R.string.sync_email_title),
-        body = stringResource(R.string.sync_email_body),
+        body = stringResource(if (state.held) R.string.sync_email_body_paid else R.string.sync_email_body),
         action = when {
             state.working == Action.SEND_CODE -> stringResource(R.string.sync_sending_code)
             wait > 0 -> codeWaitText(wait)
             else -> stringResource(R.string.sync_send_code)
         },
         actionEnabled = ready,
-        onAction = { onSubmit(email) },
+        onAction = { onSubmit(address) },
         modifier = modifier,
     ) {
         LineField(
-            value = email,
-            onValueChange = { email = it },
+            text = email,
             label = stringResource(R.string.sync_email_label),
             problem = state.problem?.textWith(state.message),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { if (ready) onSubmit(email) }),
+            onKeyboardAction = { if (ready) onSubmit(address) },
             autofill = ContentType.EmailAddress,
         )
         ProblemLine(state.problem ?: state.note, state.message)
@@ -206,9 +231,15 @@ internal fun CodePage(
     onChangeEmail: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var code by rememberSaveable { mutableStateOf("") }
-    val complete = code.length == SignInCode.LENGTH
+    val code = rememberTextFieldState()
+    val complete = code.text.length == SignInCode.LENGTH
     val wait = state.codeWaitFor(state.progress.email.orEmpty())
+    val submit by rememberUpdatedState(onSubmit)
+    // Sent as the sixth digit arrives, typed or pasted: a wrong code goes again only once it is edited,
+    // and a page recreated with a code in it sends nothing.
+    LaunchedEffect(code) {
+        snapshotFlow { code.text.toString() }.drop(1).collect { if (it.length == SignInCode.LENGTH) submit(it) }
+    }
     FullScreenStep(
         icon = SparkIcon.Vector(Icons.Outlined.MarkEmailRead),
         title = stringResource(R.string.sync_code_title),
@@ -217,22 +248,16 @@ internal fun CodePage(
             if (state.working == Action.SIGN_IN) R.string.sync_signing_in else R.string.sync_sign_in,
         ),
         actionEnabled = !state.busy && complete,
-        onAction = { onSubmit(code) },
+        onAction = { onSubmit(code.text.toString()) },
         modifier = modifier,
     ) {
         LineField(
-            value = code,
-            onValueChange = { typed ->
-                val digits = SignInCode.digitsOf(typed)
-                // Sent as the sixth digit arrives, typed or pasted: a wrong code goes again only once
-                // it is edited, and a page recreated with a code in it sends nothing.
-                if (digits != code && digits.length == SignInCode.LENGTH) onSubmit(digits)
-                code = digits
-            },
+            text = code,
             label = stringResource(R.string.sync_code_label),
             problem = state.problem?.textWith(state.message),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { if (complete && !state.busy) onSubmit(code) }),
+            onKeyboardAction = { if (complete && !state.busy) onSubmit(code.text.toString()) },
+            inputTransformation = CodeDigits,
             autofill = ContentType.SmsOtpCode,
         )
         ProblemLine(state.problem, state.message)
@@ -248,7 +273,7 @@ internal fun CodePage(
         )
         Button.Ghost(
             onClick = {
-                code = ""
+                code.clearText()
                 onChangeEmail()
             },
             text = stringResource(R.string.sync_change_email),
@@ -298,13 +323,13 @@ private fun FullScreenStep(
  */
 @Composable
 private fun LineField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    text: TextFieldState,
     label: String,
     problem: String?,
     keyboardOptions: KeyboardOptions,
-    keyboardActions: KeyboardActions,
+    onKeyboardAction: KeyboardActionHandler,
     autofill: ContentType,
+    inputTransformation: InputTransformation? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
@@ -318,12 +343,12 @@ private fun LineField(
     val lineWidth = if (focused || problem != null) EMPHASIS else HAIRLINE
     val textStyle = SparkTheme.typography.body1.copy(textAlign = TextAlign.Center, color = SparkTheme.colors.onSurface)
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = text,
+        inputTransformation = inputTransformation,
         textStyle = textStyle,
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
+        onKeyboardAction = onKeyboardAction,
         interactionSource = interactionSource,
         cursorBrush = SolidColor(SparkTheme.colors.main),
         modifier = Modifier
@@ -334,7 +359,7 @@ private fun LineField(
                 contentType = autofill
                 if (problem != null) error(problem)
             },
-        decorationBox = { input ->
+        decorator = { input ->
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -345,7 +370,7 @@ private fun LineField(
                     .padding(Spacing.L),
                 contentAlignment = Alignment.Center,
             ) {
-                if (value.isEmpty()) {
+                if (text.text.isEmpty()) {
                     Text(
                         text = label,
                         style = textStyle.copy(color = SparkTheme.colors.onBackgroundVariant),
@@ -357,6 +382,12 @@ private fun LineField(
             }
         },
     )
+}
+
+/** Keeps what [SignInCode] takes as the code's digits, so a pasted "123 456" is the code. */
+private val CodeDigits = InputTransformation {
+    val digits = SignInCode.digitsOf(asCharSequence().toString())
+    if (!asCharSequence().contentEquals(digits)) replace(0, length, digits)
 }
 
 /** The wait before a code may be asked for, in minutes while it is over one. */
@@ -379,6 +410,7 @@ private fun ProblemLine(problem: Problem?, message: ServerMessage?) {
 /**
  * The purchase, with Restore under it. As a step of setup it names the email signed in with, so that
  * someone who paid under another one notices before paying again; the finished page already names it.
+ * A purchase the store already holds is never sold again: Restore alone is offered, to register it.
  */
 @Composable
 internal fun PurchaseStep(state: SyncViewModel.UiState, onBuy: (android.app.Activity) -> Unit, onRestore: () -> Unit) {
@@ -389,15 +421,17 @@ internal fun PurchaseStep(state: SyncViewModel.UiState, onBuy: (android.app.Acti
         state.progress.email?.let { Body(stringResource(R.string.sync_on_body, it)) }
     }
     if (state.pending) Body(stringResource(R.string.sync_pending))
-    Button.Primary(
-        onClick = { activity?.let(onBuy) },
-        text = when {
-            state.working == Action.BUY -> stringResource(R.string.sync_buying)
-            state.price != null -> stringResource(R.string.sync_buy, state.price)
-            else -> stringResource(R.string.sync_buy_unpriced)
-        },
-        enabled = !state.busy && activity != null,
-    )
+    if (!state.held) {
+        Button.Primary(
+            onClick = { activity?.let(onBuy) },
+            text = when {
+                state.working == Action.BUY -> stringResource(R.string.sync_buying)
+                state.price != null -> stringResource(R.string.sync_buy, state.price)
+                else -> stringResource(R.string.sync_buy_unpriced)
+            },
+            enabled = !state.busy && activity != null,
+        )
+    }
     Button.Secondary(
         onClick = onRestore,
         text = stringResource(if (state.working == Action.RESTORE) R.string.sync_checking else R.string.sync_restore),
@@ -434,6 +468,10 @@ private fun OnStep(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
     val today = LocalDate.now()
     Title(stringResource(R.string.sync_on_title))
     state.progress.email?.let { Body(stringResource(R.string.sync_on_body, it)) }
+    if (state.paidTwice) {
+        Body(stringResource(R.string.sync_paid_twice))
+        Button.Tertiary(onClick = viewModel::dismissPaidTwice, text = stringResource(R.string.presence_dismiss))
+    }
     val status = state.status
     RowGroup {
         row {
@@ -463,8 +501,7 @@ private fun OnStep(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
         enabled = !state.busy && !state.syncing,
     )
     state.devices?.takeIf { it.isNotEmpty() }?.let { devices ->
-        Spacer(modifier = Modifier.height(Spacing.S))
-        RowGroup(label = stringResource(R.string.sync_devices_title)) {
+        RowGroup(modifier = Modifier.padding(top = Spacing.S), label = stringResource(R.string.sync_devices_title)) {
             devices.forEach { device ->
                 row { DeviceInfoRow(device, today, state, onRemove = { viewModel.removeDevice(device) }) }
             }
@@ -509,11 +546,14 @@ private fun DeviceInfoRow(
  * The account's deletion: under way, its day and **Keep my account**; otherwise what deleting does,
  * and **Delete sync account** behind device unlock. A device with no screen lock deletes at the tap: the
  * seven days and **Keep my account** are its way back. A lock that fails to answer never does.
+ * It stands [Spacing.Xl] below the column's part above, [Spacing.S] of it here.
  */
 @Composable
-internal fun DeletionPart(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
+internal fun DeletionPart(state: SyncViewModel.UiState, viewModel: SyncViewModel) = Column(
+    modifier = Modifier.padding(top = Spacing.S),
+    verticalArrangement = Arrangement.spacedBy(Spacing.L),
+) {
     val context = LocalContext.current
-    Spacer(modifier = Modifier.height(Spacing.S))
     val due = state.deletionDueAt
     if (due != null) {
         val day = Instant.ofEpochMilli(due).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -524,7 +564,7 @@ internal fun DeletionPart(state: SyncViewModel.UiState, viewModel: SyncViewModel
             text = stringResource(if (keeping) R.string.sync_keeping else R.string.sync_deletion_keep),
             enabled = !state.busy,
         )
-        return
+        return@Column
     }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val unlock = rememberDeviceUnlock(
@@ -545,7 +585,14 @@ internal fun DeletionPart(state: SyncViewModel.UiState, viewModel: SyncViewModel
         ),
         enabled = !state.busy,
     )
-    problem?.let { Text(it, style = SparkTheme.typography.body2, color = SparkTheme.colors.error) }
+    problem?.let {
+        Text(
+            it,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            style = SparkTheme.typography.body2,
+            color = SparkTheme.colors.error,
+        )
+    }
 }
 
 /** [epochMillis] in [todayRes] ("at 14:05") on [today], else in [otherDayRes] ("18 Dec 2026 at 14:05"). */
@@ -584,7 +631,7 @@ private fun deviceFallbackName(platform: String?): String = stringResource(
  * wraps before. [MIN_TOUCH_TARGET] tall at least, padded as an `ActionRow` of its shape is.
  */
 @Composable
-private fun InfoRow(
+internal fun InfoRow(
     text: String,
     icon: SparkIcon? = null,
     detail: String? = null,
@@ -620,7 +667,11 @@ private fun InfoRow(
 }
 
 @Composable
-private fun Title(text: String) = Text(text, style = LocalAppTypography.current.headlineSmall)
+private fun Title(text: String) = Text(
+    text,
+    modifier = Modifier.semantics { heading() },
+    style = LocalAppTypography.current.headlineSmall,
+)
 
 @Composable
 private fun Body(text: String) = Text(text, style = SparkTheme.typography.body1)

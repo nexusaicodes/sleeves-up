@@ -292,7 +292,6 @@
     <string name="join_download_title">Trayendo tus hábitos</string>
     <string name="join_download_body">Llevando tu registro a este dispositivo.</string>
     <string name="join_retry">Reintentar</string>
-    <string name="join_back">Atrás</string>
     <string name="habit_picker_title">Check-in en…</string>
     <string name="widget_description">Haz check-in o check-out desde la pantalla de inicio</string>
     <string name="habit_example_running">Correr</string>
@@ -382,6 +381,7 @@
     <string name="cd_paid_feature">Función de pago</string>
     <string name="sync_email_title">Escribe tu correo</string>
     <string name="sync_email_body">Te enviaremos un código de 6 dígitos. Si ya tienes una cuenta, usa el mismo correo.</string>
+    <string name="sync_email_body_paid">Ya pagaste la sincronización. Escribe tu correo para activarla. Si ya tienes una cuenta, usa el mismo correo.</string>
     <string name="sync_email_label">Correo</string>
     <string name="sync_send_code">Enviar código</string>
     <string name="sync_code_body">Escribe el código de 6 dígitos enviado a %1$s.</string>
@@ -394,6 +394,7 @@
     <string name="sync_buy_unpriced">Comprar</string>
     <string name="sync_restore">Restaurar compra</string>
     <string name="sync_pending">Tu pago está pendiente. La sincronización se desbloquea cuando se complete.</string>
+    <string name="sync_paid_twice">Esta cuenta ya había pagado la sincronización. Google te reembolsará el pago nuevo en un plazo de tres días.</string>
     <string name="sync_preview_title">Combinar registros</string>
     <string name="sync_preview_body">Tu cuenta añade %1$s y %2$s a este dispositivo. Aquí no se elimina nada.</string>
     <plurals name="sync_preview_sessions">
@@ -438,11 +439,16 @@
         <item quantity="many">Enviar un código nuevo en %d de minutos</item>
         <item quantity="other">Enviar un código nuevo en %d minutos</item>
     </plurals>
-    <string name="sync_intro_title">Un solo registro en todos tus dispositivos</string>
-    <string name="sync_intro_devices">Tus hábitos y sesiones te siguen a cada dispositivo en el que inicies sesión.</string>
-    <string name="sync_intro_private">Cifrado en tránsito y guardado de forma segura. Nunca se comparte, se vende ni se usa para anuncios.</string>
-    <string name="sync_intro_price">%1$s una sola vez para todos tus dispositivos. Sin suscripción.</string>
-    <string name="sync_intro_price_unknown">Una sola compra para todos tus dispositivos. Sin suscripción.</string>
+    <string name="sync_intro_title">Sincroniza tus hábitos en cualquier dispositivo</string>
+    <string name="sync_intro_devices">Se sincroniza en tiempo real</string>
+    <string name="sync_intro_devices_detail">Haz check-in en uno y check-out en otro.</string>
+    <string name="sync_intro_private">Privado y cifrado</string>
+    <string name="sync_intro_private_detail">Nunca se comparte, se vende ni se usa para anuncios.</string>
+    <string name="sync_intro_cost">Paga una vez</string>
+    <string name="sync_intro_cost_detail">Para todos tus dispositivos. Sin suscripción.</string>
+    <string name="sync_intro_pay">Pagar %1$s</string>
+    <string name="sync_intro_pay_unpriced">Comprar la sincronización</string>
+    <string name="sync_intro_sign_in">¿Ya pagaste? Inicia sesión</string>
     <string name="sync_status_never">Aún sin sincronizar.</string>
     <string name="sync_last_synced_today">Última sincronización: %1$s.</string>
     <string name="sync_last_synced">Última sincronización: %1$s, %2$s.</string>

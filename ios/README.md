@@ -4,7 +4,7 @@ The iOS app (`SleevesUp/`), a SwiftUI app on the shared Kotlin code in [`../shar
 which builds for `iosArm64` (devices) and `iosSimulatorArm64` (Apple-silicon simulators) as well as
 for the JVM the Android app uses. CLAUDE.md's Key Source Paths says what each shared package holds.
 
-What it does today: the welcome tour and the naming step for the seed habit; habits, created, renamed, archived,
+What it does: the welcome tour and the naming step for the seed habit; habits, created, renamed, archived,
 restored and switched between, with one open session across all of them locking the switcher; the
 shown habit's check-in and check-out, each through the presence gate, the open session counting up,
 its sessions today, and the close of a forgotten session at its own midnight; and History, the
@@ -193,7 +193,7 @@ the email address and the purchase; the widget's collects nothing.
   Habits, and About. The Habits link is locked while a session runs (a lock, the reason read to
   VoiceOver). About links to the privacy policy, a feedback email the user reads before sending
   (`Feedback`; with no mail app the address is copied), the App Store's write-a-review page (its
-  Apple ID a placeholder until #153) and the licences (`LicensesView`: GRDB, the Kotlin standard library, kotlinx-datetime,
+  Apple ID is a placeholder; #153 tracks the real one) and the licences (`LicensesView`: GRDB, the Kotlin standard library, kotlinx-datetime,
   kotlinx.serialization and the typefaces, with GRDB's MIT notice from `Licences/` and the
   Apache 2.0 and OFL 1.1 texts the Android app bundles), above the app's name, developer and
   version. The Notifications row, in Habits, opens the app's notification settings in iOS Settings, asks for
@@ -312,10 +312,10 @@ xcodebuild -project SleevesUp.xcodeproj -scheme SleevesUp -destination 'id=<devi
 xcrun devicectl device install app --device <device> <derived data>/Build/Products/Debug-iphoneos/SleevesUp.app
 ```
 
-`xcodebuild -showdestinations` lists the device id. The face path was checked this way on an
-iPhone 15 (iOS 27.2.1, Xcode 26.3): the camera prompt, a face passing with nothing to press, the
-10-second device-unlock offer with the camera covered, and **Not now** writing nothing. The
-no-passcode instructions have not been seen, since showing them means removing the device's passcode.
+`xcodebuild -showdestinations` lists the device id. Check the face path this way: the camera
+prompt, a face passing with nothing to press, the 10-second device-unlock offer with the camera
+covered, and **Not now** writing nothing. The no-passcode instructions are unverified on a device,
+since showing them means removing its passcode.
 
 GRDB comes in through Swift Package Manager, pinned to an exact version in `project.yml`. It is MIT
 licensed and listed on the Licences screen; a new dependency, Swift or Kotlin, gets an entry in
@@ -344,7 +344,7 @@ How a `suspend` function behaves across that line:
   GRDB `DatabaseError` crosses a round. A Kotlin `Throwable` handed to Swift as a value is not unwrapped.
 
 The bundle ID is `com.nexusai.sleevesup`, the product's name rather than Android's `applicationId`
-(`com.nexusai.checkin.app`, which predates the rebrand), and becomes permanent at the first upload
+(`com.nexusai.checkin.app`, permanent on Play), and becomes permanent at the first upload
 to Apple. The minimum iOS version is 17.0 (Live Activities need 16.1, interactive widgets 17) and
 can change in any release.
 

@@ -177,7 +177,7 @@ struct PresenceGateView: View {
 
     private var passcodeHelp: some View {
         Group {
-            Text("Set a passcode to use device unlock").font(AppFont.titleMedium)
+            Text("Set a passcode to use device unlock").font(AppFont.titleMedium).accessibilityAddTraits(.isHeader)
             Text("Open Settings, then \(passcodeSettingsName), and turn on a passcode. Then come back here.")
                 .font(AppFont.bodyMedium)
                 .foregroundStyle(Palette.nightInkMuted)
@@ -261,7 +261,7 @@ struct PresenceGateView: View {
         usingDeviceUnlock = true
         Task {
             // The prompt names what the unlock will write, in the gate's own title.
-            let unlocked = await DeviceUnlock.ask(reason: title)
+            let unlocked = await DeviceUnlock.ask(reason: title) == .unlocked
             usingDeviceUnlock = false
             if unlocked, passed == nil { passed = .deviceUnlock }
         }

@@ -17,7 +17,7 @@ import com.checkin.app.service.CheckInService
  *
  * Both alarms are deliberately **inexact**. Neither instant needs to be hit precisely: the reminder
  * is a nudge on a two-hour cadence, and the day boundary stamps its check-out from the session's own
- * `date_key` rather than from when it fires, so landing late costs nothing. Exactness would cost a
+ * row rather than from when it fires, so landing late costs nothing. Exactness would cost a
  * runtime permission denied by default from Android 14, or the install-time alternative Play
  * restricts to alarm-clock apps. What is needed is the *wake*: [AlarmManager.setAndAllowWhileIdle]
  * fires through Doze, and a session forgotten overnight is exactly the case that matters.
@@ -27,7 +27,7 @@ import com.checkin.app.service.CheckInService
  *
  * This is an interface plus its Android implementation, which is the shape `platform/` holds — and
  * it lives here anyway, on purpose. The seams in `platform/` are general-purpose and say nothing
- * about sessions; this one persists a session's armed instants and its reminder count, so it is
+ * about sessions; this one persists a session's next reminder and its reminder count, so it is
  * inseparable from the session mechanics around it.
  */
 interface SessionAlarms {
@@ -37,23 +37,22 @@ interface SessionAlarms {
     /** Arms the day-boundary close at [atMillis], replacing any already set. */
     fun scheduleDayBoundaryAt(atMillis: Long)
 
-    /** Drops both alarms, both instants and the reminder count together. */
+    /** Drops both alarms, the reminder's instant and the reminder count together. */
     fun cancelAll()
 
     /** Reminders posted for the current session; only the first alerts. */
     var remindersSent: Int
 
     /**
-     * The instant each alarm is currently set for, or 0 when nothing is armed.
+     * The instant the reminder is currently set for, or 0 when none is.
      *
-     * Recorded because these alarms can be cancelled out from under an open session (see
+     * Recorded because the alarm can be cancelled out from under an open session (see
      * [SessionLifecycle.ensureArmed]) and `AlarmManager` offers no way to ask what is still
-     * standing. Persisting the instants lets the repair put back what was armed rather than derive
-     * fresh ones — re-deriving would push the reminder out by a full interval on every repair, and
-     * would recompute the day boundary against whatever time zone the device is in now.
+     * standing; deriving it afresh would push the reminder out by a full interval on every repair.
+     * The day boundary is not recorded: the session's row fixes it, and a sync round can change which
+     * session is open.
      */
     val nextReminderAt: Long
-    val dayBoundaryAt: Long
 }
 
 class AndroidSessionAlarms(private val context: Context) : SessionAlarms {
@@ -75,7 +74,6 @@ class AndroidSessionAlarms(private val context: Context) : SessionAlarms {
 
     override fun scheduleDayBoundaryAt(atMillis: Long) {
         alarmManager?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pendingIntent(DAY_BOUNDARY))
-        prefs.edit { putLong(KEY_DAY_BOUNDARY_AT, atMillis) }
     }
 
     override fun cancelAll() {
@@ -84,7 +82,6 @@ class AndroidSessionAlarms(private val context: Context) : SessionAlarms {
         prefs.edit {
             remove(KEY_REMINDERS_SENT)
             remove(KEY_NEXT_REMINDER_AT)
-            remove(KEY_DAY_BOUNDARY_AT)
         }
     }
 
@@ -94,9 +91,6 @@ class AndroidSessionAlarms(private val context: Context) : SessionAlarms {
 
     override val nextReminderAt: Long
         get() = prefs.getLong(KEY_NEXT_REMINDER_AT, 0L)
-
-    override val dayBoundaryAt: Long
-        get() = prefs.getLong(KEY_DAY_BOUNDARY_AT, 0L)
 
     /**
      * One PendingIntent per action, reused, so scheduling replaces rather than accumulates and
@@ -119,6 +113,5 @@ class AndroidSessionAlarms(private val context: Context) : SessionAlarms {
         const val REQUEST_CODE_DAY_BOUNDARY = 20_001
         const val KEY_REMINDERS_SENT = "reminders_sent"
         const val KEY_NEXT_REMINDER_AT = "next_reminder_at"
-        const val KEY_DAY_BOUNDARY_AT = "day_boundary_at"
     }
 }

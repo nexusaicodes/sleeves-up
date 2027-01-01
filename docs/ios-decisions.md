@@ -1,8 +1,7 @@
 # iOS: seven product decisions
 
-Seven of CLAUDE.md's rules rest on Android behaviour that iOS doesn't have. Each one needed a decision
-before the iOS app's code was written, because each one changes what the app promises. **The first
-five were signed off by the owner on 2026-11-22, the sixth on 2026-11-25 and the seventh on 2026-12-02, each as proposed below.** [`ios-rules.md`](ios-rules.md)
+Seven of CLAUDE.md's rules rest on Android behaviour that iOS doesn't have. Each one is the
+owner's decision, because it changes what the app promises. [`ios-rules.md`](ios-rules.md)
 states them as rules; this file keeps the reasoning and the sources.
 
 Every iOS claim below cites Apple's documentation, quoted from the JSON form of
@@ -30,8 +29,7 @@ app-wide switch stays the master: when it is off, nothing posts whatever the app
 **Decision.** On iOS only, each habit gets a reminder on/off in its editor,
 beside its reminder time. The system Settings screen links to it through the in-app
 notification-settings button. The app-wide system switch still governs everything. Android keeps
-channels and no in-app switch. The divergence is written into `ios-rules.md` as a platform rule, not left
-implicit.
+channels and no in-app switch. `ios-rules.md` states the divergence as a platform rule.
 
 **What it costs.** The two apps differ in where the switch lives. That's the platform's difference,
 not a new behaviour.
@@ -52,7 +50,7 @@ and this app sends none.
 
 **Decision.** Close the session the next time any of the app's code runs: launch, return to the
 foreground, or a background refresh. Stamp it with
-`SessionSchedule.dayBoundaryOf`, which is already shared and tested on iOS. The stored record is
+`SessionSchedule.dayBoundaryOf`, which is shared and tested on iOS. The stored record is
 **identical** to Android's: same stop instant, same `DAY_BOUNDARY` ending. The zone rule is the same
 too: use the zone the session was checked in under.
 
@@ -106,7 +104,7 @@ reaching three hours or more past each first ring (`NudgePlanTest`).
 
 **A time zone change waits for the next code run.** Each ring is scheduled as a time interval, so
 after a change pending rings keep the old zone's time until the app is opened, a background refresh
-runs or a sync ping arrives, and any of them replans in the new zone. Accepted (2026-12-28).
+runs or a sync ping arrives, and any of them replans in the new zone. This is accepted.
 Calendar triggers would follow the new zone by themselves, but nothing runs when a ring fires: the
 app takes a ring as shown once its planned instant has passed, so a ring that moved with the zone
 would be recorded as shown before it rang, or missed and rung again. Android re-arms on the change.
@@ -171,8 +169,8 @@ So there is no link to passcode settings.
 **Decision.** With no passcode, the fallback says where to set one: Settings, then Face ID &
 Passcode (or Touch ID & Passcode, or Passcode, by the device's biometry). Returning to the app
 re-checks, so a passcode set there makes device unlock available at once. **Not now** leaves with
-nothing written, as on every gate screen. Opening the app's own Settings page instead was rejected:
-it is the wrong page.
+nothing written, as on every gate screen. It does not open the app's own
+Settings page, which is the wrong page.
 
 **What it costs.** One more step for the user than Android's direct link.
 
@@ -215,9 +213,7 @@ Each re-ring replaces the last in place under the same notification id.
 - The habit reminder's category carries Check In (foreground: it opens the gate, as a tap does),
   Snooze and Skip today (background; neither destructive nor authentication-required, since both
   write only the reminder's own events), and no `.customDismissAction`: a Clear is a ring left alone, as
-  a swipe is on Android (changed 2026-12-12, when the ladder began to back off; until then an
-  explicit Clear counted as a snooze). A tap or Check In counts as a snooze, so no re-ring lands
-  over the gate.
+  a swipe is on Android. A tap or Check In counts as a snooze, so no re-ring lands over the gate.
 - The delegate uses the async form and returns only after the response is recorded and the plan
   redone, since iOS may suspend a background launch once it returns. That launch runs everything a
   background refresh runs (decision 2), so it also closes a forgotten session.
@@ -233,10 +229,7 @@ the next one sooner; it backs off as an unanswered ring does. Until code
 runs, a habit's older rings stay in its thread in Notification Center, where Android keeps one
 notification per habit.
 
-## Decided
-
-Decisions 1–5 on 2026-11-22, decision 6 on 2026-11-25, decision 7 on 2026-12-02 (its dismissal
-revised 2026-12-12).
+## Summary
 
 | # | Decision | Outcome |
 |---|---|---|
@@ -245,7 +238,5 @@ revised 2026-12-12).
 | 3 | Reminder timing | Plan each ladder ahead within 52 of the measured 64 pending, replan on every code run, refresh before the cut |
 | 4 | Running-session display | Live Activity, up to its 8-hour limit; session reminders cover the rest |
 | 5 | Widget | One name, or "Check In" with several habits; no cycling, no figures |
-| 6 | Gate with no passcode (2026-11-25) | Instructions for setting one, re-checked on return; Not now always |
-| 7 | Reminder actions and re-rings (2026-12-02) | Check In, Snooze, Skip today; a tap snoozes, a Clear is a ring left alone (2026-12-12); one id per ring, stacked per habit and cleaned by code |
-
-The pending-notification limit in decision 3 was measured on 2026-11-28: 64 per app.
+| 6 | Gate with no passcode | Instructions for setting one, re-checked on return; Not now always |
+| 7 | Reminder actions and re-rings | Check In, Snooze, Skip today; a tap snoozes, a Clear is a ring left alone; one id per ring, stacked per habit and cleaned by code |

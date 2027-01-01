@@ -445,7 +445,6 @@
     <string name="join_download_title">Getting your habits</string>
     <string name="join_download_body">Bringing your record to this device.</string>
     <string name="join_retry">Try again</string>
-    <string name="join_back">Back</string>
     <!-- The picker the home-screen widget opens when there is more than one habit: names only, and a
          pick goes straight on to the presence gate. A line, so sentence case. -->
     <string name="habit_picker_title">Check in to…</string>
@@ -572,6 +571,7 @@
     <string name="cd_paid_feature">Paid feature</string>
     <string name="sync_email_title">Enter your email</string>
     <string name="sync_email_body">We\'ll send you a 6-digit code. If you already have an account, use the same email.</string>
+    <string name="sync_email_body_paid">You\'ve paid for Sync. Enter your email to turn it on. If you already have an account, use the same email.</string>
     <string name="sync_email_label">Email</string>
     <string name="sync_send_code">Send code</string>
     <string name="sync_code_body">Enter the 6-digit code sent to %1$s.</string>
@@ -584,6 +584,7 @@
     <string name="sync_buy_unpriced">Buy</string>
     <string name="sync_restore">Restore purchase</string>
     <string name="sync_pending">Your payment is pending. Sync unlocks once it goes through.</string>
+    <string name="sync_paid_twice">This account had already paid for Sync. Google will refund your new payment within three days.</string>
     <string name="sync_preview_title">Merge Records</string>
     <string name="sync_preview_body">Your account adds %1$s and %2$s to this device. Nothing here is removed.</string>
     <plurals name="sync_preview_sessions">
@@ -624,11 +625,16 @@
         <item quantity="one">Send a new code in %d minute</item>
         <item quantity="other">Send a new code in %d minutes</item>
     </plurals>
-    <string name="sync_intro_title">One record on every device</string>
-    <string name="sync_intro_devices">Your habits and sessions follow you to every device you sign in on.</string>
-    <string name="sync_intro_private">Encrypted on the way and stored securely. Never shared, sold or used for ads.</string>
-    <string name="sync_intro_price">%1$s once for all your devices. No subscription.</string>
-    <string name="sync_intro_price_unknown">One purchase for all your devices. No subscription.</string>
+    <string name="sync_intro_title">Sync your habits on any device</string>
+    <string name="sync_intro_devices">Syncs in real time</string>
+    <string name="sync_intro_devices_detail">Check in on one, check out on another.</string>
+    <string name="sync_intro_private">Private and encrypted</string>
+    <string name="sync_intro_private_detail">Never shared, sold or used for ads.</string>
+    <string name="sync_intro_cost">Pay once</string>
+    <string name="sync_intro_cost_detail">For all your devices. No subscription.</string>
+    <string name="sync_intro_pay">Pay %1$s</string>
+    <string name="sync_intro_pay_unpriced">Buy Sync</string>
+    <string name="sync_intro_sign_in">Already paid? Sign in</string>
     <string name="sync_status_never">Not synced yet.</string>
     <string name="sync_last_synced_today">Last synced at %1$s.</string>
     <string name="sync_last_synced">Last synced %1$s at %2$s.</string>

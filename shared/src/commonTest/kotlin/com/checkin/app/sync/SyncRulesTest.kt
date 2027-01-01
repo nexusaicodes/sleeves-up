@@ -54,6 +54,16 @@ class SyncRulesTest {
     }
 
     @Test
+    fun `a named habit never takes an account habit this device already holds`() {
+        val renamedHere = AccountJoin.LocalHabit(account[1].copy(name = "Jog"), hasSessions = true)
+        val local = listOf(renamedHere, AccountJoin.LocalHabit(habit(HABIT_1, name = "Run"), hasSessions = false))
+        assertTrue(AccountJoin.matches(local, account).isEmpty())
+
+        val twin = habit(id(13), name = "Run", createdAt = T0 + 3)
+        assertEquals(mapOf(HABIT_1 to twin), AccountJoin.matches(local, account + twin))
+    }
+
+    @Test
     fun `with nothing to take a habit joins as its own`() {
         val archived = account.map { it.copy(status = HabitStatus.ARCHIVED) }
         val local = listOf(AccountJoin.LocalHabit(habit(HABIT_3, name = null), hasSessions = false))

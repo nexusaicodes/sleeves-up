@@ -12,6 +12,7 @@ import com.checkin.app.sync.ApiResult
 import com.checkin.app.sync.CodeWait
 import com.checkin.app.sync.DeviceRep
 import com.checkin.app.sync.DeviceStore
+import com.checkin.app.sync.GuestPurchaseStatus
 import com.checkin.app.sync.JoinPreview
 import com.checkin.app.sync.NoAnswer
 import com.checkin.app.sync.PurchaseSettler
@@ -118,7 +119,12 @@ class SyncViewModel(
         val price: String? = null,
         val preview: JoinPreview? = null,
         val pending: Boolean = false,
+        /** The store holds a purchase no account has taken yet, so none is offered. */
+        val held: Boolean = false,
+        /** Paid here, then signed in to an account that had already paid ([GuestPurchaseStatus.DUPLICATE]). */
+        val paidTwice: Boolean = false,
         val joining: Boolean? = null,
+        /** Steps that ended in a problem on first run's download page. */
         val downloadFailures: Int = 0,
         val codeWait: Int = 0,
         val refusedEmail: String? = null,
@@ -128,9 +134,17 @@ class SyncViewModel(
         val syncing: Boolean = false,
         val deletionDueAt: Long? = null,
         val note: Problem? = null,
+        /** The server dropped the sign-in since setup last started; it outlives the problem that said so. */
+        val signedOut: Boolean = false,
         val hasToken: Boolean = false,
     ) {
         val busy: Boolean get() = working != null
+
+        /**
+         * The email step opens past the introduction: a purchase already made leaves nothing to sell, and a
+         * sign-in the server dropped is asked for again on the email page.
+         */
+        val skipsIntro: Boolean get() = held || signedOut || note != null
 
         /** Setup back at its start, keeping what is observed rather than set by a step. */
         fun startedOver() = UiState(loaded = true, isOn = isOn, joining = false, syncing = syncing)
@@ -172,6 +186,7 @@ class SyncViewModel(
             settler.settled.collect {
                 steps.withLock {
                     runStep(null) {
+                        if (_uiState.value.progress.step == SetupStep.EMAIL) readStore()
                         if (_uiState.value.run { progress.step == SetupStep.PURCHASE || offersPurchase }) {
                             account.refresh()
                             paid()
@@ -195,6 +210,7 @@ class SyncViewModel(
     private suspend fun advance() {
         val stage = account.stage()
         val joining = _uiState.value.joining ?: owesJoin(stage)
+        val paidTwice = owesRefund()
         _uiState.update {
             it.copy(
                 loaded = true,
@@ -202,10 +218,11 @@ class SyncViewModel(
                 hasToken = store.token != null,
                 note = noteOf(store.lastSyncProblem),
                 deletionDueAt = store.deletionDueAt,
+                paidTwice = paidTwice,
             )
         }
         when (stage) {
-            SetupStage.EMAIL -> show(SetupStep.EMAIL) { loadPrice() }
+            SetupStage.EMAIL -> email()
             SetupStage.CODE -> show(SetupStep.CODE)
             SetupStage.READING_ACCOUNT -> readAccount()
             SetupStage.PURCHASE -> purchase()
@@ -219,12 +236,36 @@ class SyncViewModel(
         }
     }
 
+    /** A second payment to give back: paid, and acknowledged for no account, so Play still refunds it. */
+    private suspend fun owesRefund(): Boolean =
+        store.guestPurchaseStatus == GuestPurchaseStatus.DUPLICATE && purchases.unacknowledged() != null
+
     private suspend fun owesJoin(stage: SetupStage): Boolean = SyncSetupRules.showsFirstRunJoin(
         habitOwedName = habitOwedName(),
         hasToken = store.token != null,
         pendingEmail = store.pendingSignInEmail,
         isSetUp = stage == SetupStage.DONE,
     )
+
+    /** The email step, which first run's join opens on with nothing to sell. */
+    private suspend fun email() {
+        val paid = store.guestPurchaseStatus == GuestPurchaseStatus.PAID
+        _uiState.update { it.copy(held = it.held || paid) }
+        show(SetupStep.EMAIL)
+        if (_uiState.value.joining != true) load { readStore() }
+    }
+
+    /** The price, and whether the store already holds a purchase or one still being paid for. */
+    private suspend fun readStore() {
+        val heldBefore = _uiState.value.held
+        val price = purchases.price()
+        val owned = purchases.owned() != null
+        val pending = !owned && purchases.pending()
+        // A store that gave its price has answered, so a purchase it does not list was refunded.
+        val refunded = heldBefore && !owned && price != null
+        if (refunded) store.guestPurchaseStatus = null
+        _uiState.update { it.copy(price = price, held = (it.held && !refunded) || owned, pending = pending) }
+    }
 
     private suspend fun readAccount() {
         show(SetupStep.WORKING)
@@ -235,12 +276,11 @@ class SyncViewModel(
     }
 
     private suspend fun purchase() {
+        val token = purchases.owned()
+        _uiState.update { it.copy(held = token != null, working = if (token != null) Action.RESTORE else it.working) }
         show(SetupStep.PURCHASE) { loadPrice() }
-        // A purchase paid earlier and settled since: no need to buy again.
-        if (settler.settleUnacknowledged()) {
-            account.refresh()
-            advance()
-        }
+        // Paid before signing in, or paid earlier and never registered: no need to buy again.
+        if (token != null) register(token)
     }
 
     private suspend fun upload() {
@@ -248,7 +288,10 @@ class SyncViewModel(
         when (val result = account.upload()) {
             UploadResult.Done -> advance()
             // Another device set the account up meanwhile: read it again and join.
-            UploadResult.AccountHasRecord -> account.refresh().also { advance() }
+            UploadResult.AccountHasRecord -> when (val read = account.refresh()) {
+                is ApiResult.Ok -> advance()
+                else -> fail(read)
+            }
             is UploadResult.Failed -> showOutcome(result.outcome)
         }
     }
@@ -258,7 +301,6 @@ class SyncViewModel(
             is SyncAccount.Prepared.Ready -> prepared.plan.also { plan = it }
             is SyncAccount.Prepared.Failed -> {
                 show(SetupStep.WORKING)
-                _uiState.update { it.copy(downloadFailures = it.downloadFailures + 1) }
                 return showOutcome(prepared.outcome)
             }
         }
@@ -320,19 +362,69 @@ class SyncViewModel(
 
     fun submitCode(code: String) = launchStep(Action.SIGN_IN) {
         when (val result = account.signIn(code.trim())) {
-            is ApiResult.Ok -> advance()
+            is ApiResult.Ok -> {
+                // Said here alone: on any later read, a paid account may owe that to this very purchase.
+                if (store.guestPurchaseStatus != null && result.value.account?.entitled == true) {
+                    store.guestPurchaseStatus = GuestPurchaseStatus.DUPLICATE
+                }
+                advance()
+            }
             else -> fail(result)
         }
     }
 
-    fun buy(activity: Activity) = launchStep(Action.BUY) {
-        val accountId = store.accountId ?: return@launchStep
-        when (val bought = purchases.buy(activity, accountId)) {
-            is SyncPurchases.Bought.Purchased -> register(bought.purchaseToken)
-            SyncPurchases.Bought.Pending -> _uiState.update { it.copy(pending = true) }
+    fun buy(activity: Activity) = buyThrough { accountId -> purchases.buy(activity, accountId) }
+
+    /**
+     * Buys through [sheet], the store's own. Signed in, the purchase is registered at once; signed out,
+     * it waits for the sign-in that follows, and nothing is sold to a store account that already holds it.
+     */
+    internal fun buyThrough(sheet: suspend (accountId: String?) -> SyncPurchases.Bought) = launchStep(Action.BUY) {
+        val signedIn = store.token != null
+        if (!signedIn && purchases.owned() != null) return@launchStep hold()
+        // The links kept while the account was paid for hold none to register a purchase by, so they are
+        // read again before any money is taken.
+        if (_uiState.value.offersPurchase) {
+            val read = account.refresh()
+            if (read !is ApiResult.Ok) return@launchStep fail(read)
+            if (read.value?.entitled == true) return@launchStep paid()
+        }
+        when (val bought = sheet(store.accountId)) {
+            is SyncPurchases.Bought.Purchased -> if (signedIn) {
+                register(bought.purchaseToken)
+            } else {
+                store.guestPurchaseStatus = GuestPurchaseStatus.PAID
+                hold()
+            }
+            SyncPurchases.Bought.AlreadyOwned -> alreadyOwned(signedIn)
+            SyncPurchases.Bought.Pending -> {
+                if (!signedIn) store.guestPurchaseStatus = GuestPurchaseStatus.PENDING
+                _uiState.update { it.copy(pending = true) }
+            }
             SyncPurchases.Bought.Cancelled -> Unit
             SyncPurchases.Bought.Failed -> say(Problem.PURCHASE_FAILED)
         }
+    }
+
+    private suspend fun alreadyOwned(signedIn: Boolean) {
+        val token = purchases.owned()
+        when {
+            token == null && purchases.pending() -> _uiState.update { it.copy(pending = true) }
+            token == null -> say(Problem.PURCHASE_FAILED)
+            signedIn -> register(token)
+            else -> hold()
+        }
+    }
+
+    private fun hold() = _uiState.update { it.copy(held = true, pending = false) }
+
+    /** Leaves the introduction for the email step, whose field shows no problem of the store's. */
+    fun beginSignIn() = say(null)
+
+    /** The note that this account had already paid has been read. */
+    fun dismissPaidTwice() {
+        store.guestPurchaseStatus = null
+        _uiState.update { it.copy(paidTwice = false) }
     }
 
     /** "Restore purchase": the account read afresh, else a purchase this store account holds. */
@@ -348,13 +440,22 @@ class SyncViewModel(
     }
 
     private suspend fun register(purchaseToken: String) {
+        // From here the server may hold it, whatever is heard back, so it is never called a second payment.
+        store.guestPurchaseStatus = null
         when (val result = account.registerPurchase(SyncPurchases.PRODUCT_ID, purchaseToken)) {
             is ApiResult.Ok -> {
+                // Going on would come straight back here, to register it again without end.
+                if (!result.value.entitled) return say(Problem.NOT_PAID)
                 purchases.acknowledge(purchaseToken)
+                _uiState.update { it.copy(held = false) }
                 runner.resume(entitled = true)
                 paid()
             }
-            else -> fail(result)
+            else -> {
+                fail(result)
+                // The store calls it unpaid, so it may be bought again.
+                if (_uiState.value.problem == Problem.PURCHASE_FAILED) _uiState.update { it.copy(held = false) }
+            }
         }
     }
 
@@ -468,8 +569,9 @@ class SyncViewModel(
     }
 
     /** Every problem is said here, so a message never outlives the problem it words. */
-    private fun say(problem: Problem?, message: ServerMessage? = null) =
-        _uiState.update { it.copy(problem = problem, message = message) }
+    private fun say(problem: Problem?, message: ServerMessage? = null) = _uiState.update {
+        it.copy(problem = problem, message = message, signedOut = it.signedOut || problem == Problem.SIGNED_OUT)
+    }
 
     private suspend fun fail(result: ApiResult<*>) {
         val problem = when (result) {
@@ -549,6 +651,9 @@ class SyncViewModel(
             guarded("SyncViewModel.runStep", onFailure = { sayDeviceProblem() }) { block() }
         } finally {
             _uiState.update { it.copy(working = null, removing = null) }
+        }
+        _uiState.update {
+            if (it.downloading && it.problem != null) it.copy(downloadFailures = it.downloadFailures + 1) else it
         }
     }
 

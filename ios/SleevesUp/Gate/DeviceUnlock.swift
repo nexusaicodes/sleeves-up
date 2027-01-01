@@ -18,12 +18,20 @@ enum DeviceUnlock {
         return (error as? LAError)?.code != .passcodeNotSet
     }
 
-    /// Asks for the device's unlock, and returns whether it was given.
-    static func ask(reason: String) async -> Bool {
+    enum Answer { case unlocked, cancelled, failed }
+
+    /// Asks for the device's unlock.
+    static func ask(reason: String) async -> Answer {
         do {
-            return try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+            let given = try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+            return given ? .unlocked : .failed
         } catch {
-            return false
+            return answer(for: error)
         }
+    }
+
+    /// Only the user's own Cancel is one; the system taking the prompt away is a failure to report.
+    static func answer(for error: Error) -> Answer {
+        (error as? LAError)?.code == .userCancel ? .cancelled : .failed
     }
 }

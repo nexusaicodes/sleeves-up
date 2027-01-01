@@ -13,7 +13,8 @@ class FakeSessionAlarms(override var remindersSent: Int = 0) : SessionAlarms {
     override var nextReminderAt: Long = 0L
         private set
 
-    override var dayBoundaryAt: Long = 0L
+    /** What the day-boundary alarm stands at, which the real seam cannot say; 0 when none is armed. */
+    var dayBoundaryAt: Long = 0L
         private set
 
     override fun scheduleReminderAt(atMillis: Long) {
@@ -27,7 +28,7 @@ class FakeSessionAlarms(override var remindersSent: Int = 0) : SessionAlarms {
     }
 
     /**
-     * Mirrors the real seam: cancelling drops both alarms, both instants and the count together.
+     * Mirrors the real seam: cancelling drops both alarms, the reminder's instant and the count together.
      * Kept in step deliberately — a fake that diverges here lets a test only ever prove the fake.
      */
     override fun cancelAll() {

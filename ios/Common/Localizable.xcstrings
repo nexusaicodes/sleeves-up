@@ -6791,6 +6791,28 @@
         }
       }
     },
+    "Your account wasn't deleted. Try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُحذف حسابك. حاول مجددًا."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cuenta no se eliminó. Inténtalo de nuevo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका खाता नहीं मिटाया गया। फिर कोशिश करें।"
+          }
+        }
+      }
+    },
     "Your payment is pending. Sync unlocks once it goes through." : {
       "localizations" : {
         "ar" : {
@@ -6835,117 +6857,301 @@
         }
       }
     },
-    "One record on every device" : {
+    "Sync your habits on any device" : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "سجلّ واحد على كل أجهزتك"
+            "value" : "زامن عاداتك على أي جهاز"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un solo registro en todos tus dispositivos"
+            "value" : "Sincroniza tus hábitos en cualquier dispositivo"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "हर डिवाइस पर एक ही रिकॉर्ड"
+            "value" : "अपनी आदतें किसी भी डिवाइस पर सिंक करें"
           }
         }
       }
     },
-    "Your habits and sessions follow you to every device you sign in on." : {
+    "Syncs in real time" : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "عاداتك وجلساتك معك على كل جهاز تسجّل الدخول فيه."
+            "value" : "مزامنة في الوقت الفعلي"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus hábitos y sesiones te siguen a cada dispositivo en el que inicies sesión."
+            "value" : "Se sincroniza en tiempo real"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "आपकी आदतें और सेशन हर उस डिवाइस पर मिलेंगे जिस पर आप साइन इन करेंगे।"
+            "value" : "रियल टाइम में सिंक"
           }
         }
       }
     },
-    "Encrypted on the way and stored securely. Never shared, sold or used for ads." : {
+    "Check in on one, check out on another." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "مشفّرة أثناء النقل ومحفوظة بأمان. لا تُشارَك أو تُباع أو تُستخدم للإعلانات أبدًا."
+            "value" : "سجّل حضورك على جهاز وانصرافك على آخر."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cifrado en tránsito y guardado de forma segura. Nunca se comparte, se vende ni se usa para anuncios."
+            "value" : "Haz check-in en uno y check-out en otro."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "भेजते समय एन्क्रिप्टेड और सुरक्षित रखा जाता है। कभी शेयर नहीं किया जाता, बेचा नहीं जाता और न विज्ञापनों में इस्तेमाल होता है।"
+            "value" : "एक पर चेक इन करें, दूसरे पर चेक आउट।"
           }
         }
       }
     },
-    "%@ once for all your devices. No subscription." : {
+    "Private and encrypted" : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ مرة واحدة لكل أجهزتك. بلا اشتراك."
+            "value" : "خاص ومشفّر"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ una sola vez para todos tus dispositivos. Sin suscripción."
+            "value" : "Privado y cifrado"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ सिर्फ़ एक बार, आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।"
+            "value" : "निजी और एन्क्रिप्टेड"
           }
         }
       }
     },
-    "One purchase for all your devices. No subscription." : {
+    "Never shared, sold or used for ads." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "شراء واحد لكل أجهزتك. بلا اشتراك."
+            "value" : "لا يُشارَك أو يُباع أو يُستخدم للإعلانات أبدًا."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una sola compra para todos tus dispositivos. Sin suscripción."
+            "value" : "Nunca se comparte, se vende ni se usa para anuncios."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "एक ही ख़रीद, आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।"
+            "value" : "कभी शेयर नहीं, बेचा नहीं, न विज्ञापनों में इस्तेमाल।"
+          }
+        }
+      }
+    },
+    "Pay once" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ادفع مرة واحدة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paga una vez"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक बार भुगतान करें"
+          }
+        }
+      }
+    },
+    "For all your devices. No subscription." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لكل أجهزتك. بلا اشتراك."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para todos tus dispositivos. Sin suscripción."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।"
+          }
+        }
+      }
+    },
+    "Pay %@" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ادفع %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagar %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ का भुगतान करें"
+          }
+        }
+      }
+    },
+    "Buy Sync" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اشترِ المزامنة"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprar la sincronización"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिंक ख़रीदें"
+          }
+        }
+      }
+    },
+    "Already paid? Sign in" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دفعت من قبل؟ سجّل الدخول"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Ya pagaste? Inicia sesión"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पहले ही भुगतान कर चुके हैं? साइन इन करें"
+          }
+        }
+      }
+    },
+    "You've paid for Sync. Enter your email to turn it on. If you already have an account, use the same email." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لقد دفعت مقابل المزامنة. أدخل بريدك الإلكتروني لتشغيلها. إذا كان لديك حساب بالفعل، فاستخدم البريد نفسه."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya pagaste la sincronización. Escribe tu correo para activarla. Si ya tienes una cuenta, usa el mismo correo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आप सिंक के लिए भुगतान कर चुके हैं। इसे चालू करने के लिए अपना ईमेल डालें। अगर आपका खाता पहले से है, तो वही ईमेल इस्तेमाल करें।"
+          }
+        }
+      }
+    },
+    "This account had already paid for Sync. You can ask Apple to refund your new payment." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كان هذا الحساب قد دفع مقابل المزامنة من قبل. يمكنك أن تطلب من Apple ردّ دفعتك الجديدة."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta ya había pagado la sincronización. Puedes pedirle a Apple que te reembolse el pago nuevo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस खाते से सिंक का भुगतान पहले ही हो चुका था। आप Apple से अपना नया भुगतान लौटाने के लिए कह सकते हैं।"
+          }
+        }
+      }
+    },
+    "Request a refund" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اطلب ردّ المبلغ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pedir un reembolso"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रिफ़ंड माँगें"
           }
         }
       }

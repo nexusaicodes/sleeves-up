@@ -133,6 +133,7 @@ class SyncApiTest {
     fun `each app names its own platform and store`() = runTest {
         for (platform in SyncPlatform.entries) {
             store.forgetAccount(null)
+            server.entitled = false
             val api = apiOver(server.transport(), platform)
             api.refreshLinks()
             store.token = api.token("a@example.com", FakeSyncServer.CODE, "Test phone").answer?.token

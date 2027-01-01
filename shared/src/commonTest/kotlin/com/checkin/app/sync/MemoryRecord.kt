@@ -70,6 +70,7 @@ class MemoryRecord(private val deviceId: String, private val newId: () -> String
     ): AppliedChanges {
         var applied = AppliedChanges()
         commit { held ->
+            check(matches.values.none { it.id in held.habits }) { "UNIQUE constraint failed: habits.id" }
             held.copy(
                 habits = held.habits - matches.keys + matches.values.associateBy { it.id },
                 nudges = held.nudges.filterKeys { it.habitId !in matches },

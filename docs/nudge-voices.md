@@ -114,7 +114,7 @@ once shipped.
 
 ### STEADY
 
-Variant 1 keeps the names the single pre-voice reminder shipped under.
+Variant 1's strings are named `nudge_not_checked_in_*`, outside the numbered pattern.
 
 | Key | Title (named) | Title (unnamed) |
 |---|---|---|

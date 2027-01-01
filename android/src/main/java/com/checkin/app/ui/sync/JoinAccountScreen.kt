@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,9 +20,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.checkin.app.R
-import com.checkin.app.ui.components.AppIconButton
-import com.checkin.app.ui.components.AppIcons
 import com.checkin.app.ui.components.ConstrainedContent
+import com.checkin.app.ui.components.DetailTopBar
 import com.checkin.app.ui.components.FullScreenAction
 import com.checkin.app.ui.components.FullScreenMessage
 import com.checkin.app.ui.components.HabitExampleIcon
@@ -59,21 +59,16 @@ fun JoinAccountScreen(viewModel: SyncViewModel) {
 
 /**
  * The email and code steps as the Sync screen's full-screen pages, and the purchase step as its list,
- * under the back arrow.
+ * under the bar the Sync screen has.
  */
 @Composable
 private fun SignInSteps(state: SyncViewModel.UiState, viewModel: SyncViewModel) {
+    val email = rememberTextFieldState()
     Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-        AppIconButton(
-            icon = AppIcons.Back,
-            contentDescription = stringResource(R.string.join_back),
-            onClick = viewModel::leaveJoin,
-            // The arrow is drawn 12 inside its target, so its glyph stands on the 20 gutter.
-            modifier = Modifier.padding(start = Spacing.S),
-        )
+        DetailTopBar(title = stringResource(R.string.nav_sync), onBack = viewModel::leaveJoin)
         val page = Modifier.weight(1f)
         when (state.progress.step) {
-            SetupStep.EMAIL -> EmailPage(state, viewModel::submitEmail, page)
+            SetupStep.EMAIL -> EmailPage(state, email, viewModel::submitEmail, page)
             SetupStep.CODE -> CodePage(
                 state,
                 viewModel::submitCode,

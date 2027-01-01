@@ -50,7 +50,7 @@ final class SyncModel {
 
     /// The action a running call belongs to, which its button names while it runs.
     enum Action: Equatable {
-        case sendCode, resendCode, signIn, buy, restore, merge, sync, cancel, delete, keep, remove
+        case sendCode, resendCode, signIn, buy, restore, refund, merge, sync, cancel, delete, keep, remove
     }
 
     /// One device of the account, for the list on the finished page.
@@ -76,13 +76,25 @@ final class SyncModel {
     /// Whether sync is set up on this install, as Settings observes it.
     private(set) var isOn = false
     private(set) var working: Action?
-    private(set) var problem: Problem? { didSet { message = nil } }
+    private(set) var problem: Problem? {
+        didSet {
+            message = nil
+            if problem == .signedOut { signedOut = true }
+        }
+    }
+    /// The server dropped the sign-in since setup last started; it outlives the problem that said so.
+    private(set) var signedOut = false
     private(set) var message: ServerMessage?
     private(set) var note: Problem?
     private(set) var price: String?
     private(set) var preview: JoinPreview?
     private(set) var pending = false
+    /// The store holds a purchase no account has taken yet, so none is offered.
+    private(set) var held = false
+    /// Paid here, then signed in to an account that had already paid (`GuestPurchaseStatus.duplicate`).
+    private(set) var paidTwice = false
     private var joiningChoice: Bool?
+    /// Steps that ended in a problem on first run's download page.
     private(set) var downloadFailures = 0
     private(set) var codeWait = 0
     private(set) var refusedEmail: String?
@@ -94,6 +106,10 @@ final class SyncModel {
     var joining: Bool { joiningChoice ?? false }
 
     var busy: Bool { working != nil }
+
+    /// The email step opens past the introduction: a purchase already made leaves nothing to sell, and a
+    /// sign-in the server dropped is asked for again on the email page.
+    var skipsIntro: Bool { held || signedOut || note != nil }
 
     /// The seconds a code for `email` must still wait, 0 when it may be asked for.
     func codeWait(for email: String) -> Int {
@@ -181,10 +197,17 @@ final class SyncModel {
         loaded = true
         note = Self.note(store.lastSyncProblem)
         deletionDueAt = store.deletionDueAt?.int64Value
+        if store.guestPurchaseStatus == .duplicate {
+            paidTwice = await purchases.owned() != nil
+            try Task.checkCancellation()
+        } else {
+            paidTwice = false
+        }
         switch stage {
         case .email:
+            if store.guestPurchaseStatus == .paid { held = true }
             show(.email)
-            loadPrice()
+            if !joining { Task { await readStore() } }
         case .code: show(.code)
         case .readingAccount: try await readAccount()
         case .purchase: try await purchase()
@@ -201,11 +224,31 @@ final class SyncModel {
         step = next
         email = store.pendingSignInEmail ?? store.signedInEmail
         preview = nil
-        if next != .purchase { pending = false }
+        if next == .done { pending = false }
     }
 
     private func loadPrice() {
         Task { price = await purchases.price() }
+    }
+
+    /// The price, and whether this Apple Account already holds a purchase.
+    private func readStore() async {
+        let heldBefore = held
+        let price = await purchases.price()
+        let owned = await purchases.owned() != nil
+        self.price = price
+        // A store that gave its price has answered, so a purchase it does not list was refunded.
+        if heldBefore, !owned, price != nil {
+            store.guestPurchaseStatus = nil
+            held = false
+        } else if owned {
+            hold()
+        }
+    }
+
+    private func hold() {
+        held = true
+        pending = false
     }
 
     private func readAccount() async throws {
@@ -214,15 +257,21 @@ final class SyncModel {
         if read.isOk {
             if read.answer != nil { try await advance() }
         } else {
-            try await failStarting(read)
+            try await fail(read)
         }
     }
 
     private func purchase() async throws {
+        let proof = await purchases.owned()
+        try Task.checkCancellation()
+        held = proof != nil
         show(.purchase)
         loadPrice()
-        // A purchase paid earlier and settled since: no need to buy again.
-        if await settler.settleUnfinished() { try await settled() }
+        // Paid before signing in, or paid earlier and never registered: no need to buy again.
+        if let proof {
+            working = .restore
+            try await register(proof)
+        }
     }
 
     private func upload() async throws {
@@ -231,7 +280,7 @@ final class SyncModel {
         // Another device set the account up meanwhile: read it again and join.
         case is UploadResult.AccountHasRecord:
             let read = try await account.ask { try await $0.refresh() }
-            if read.isOk { try await advance() } else { try await failStarting(read) }
+            if read.isOk { try await advance() } else { try await fail(read) }
         case let failed as UploadResult.Failed: try await show(failed.outcome)
         default: try await advance()
         }
@@ -247,7 +296,6 @@ final class SyncModel {
             try Task.checkCancellation()
             guard let found = prepared as? SyncAccount.PreparedReady else {
                 show(.working)
-                downloadFailures += 1
                 return try await show((prepared as? SyncAccount.PreparedFailed)?.outcome ?? RoundOutcome.Failed.shared)
             }
             plan = found.plan
@@ -315,20 +363,61 @@ final class SyncModel {
             let digits = code.trimmingCharacters(in: .whitespacesAndNewlines)
             let signedIn = try await self.account.ask { try await $0.signIn(code: digits) }
             guard signedIn.isOk else { return try await self.fail(signedIn) }
+            // Said here alone: on any later read, a paid account may owe that to this very purchase.
+            if self.store.guestPurchaseStatus != nil, self.account.account?.entitled == true {
+                self.store.guestPurchaseStatus = .duplicate
+            }
             try await self.advance()
         }
     }
 
+    /// Signed in, the purchase is registered at once; signed out, it waits for the sign-in that follows, and
+    /// nothing is sold to an Apple Account that already holds it.
     func buy() async {
         await run(.buy) {
-            guard let accountId = self.store.accountId else { return }
-            switch await self.purchases.buy(accountId: accountId) {
-            case let .purchased(proof): try await self.register(proof)
-            case .pending: self.pending = true
+            let signedIn = self.store.token != nil
+            if !signedIn, await self.purchases.owned() != nil { return self.hold() }
+            // The links kept while the account was paid for hold none to register a purchase by, so they
+            // are read again before any money is taken.
+            if self.offersPurchase {
+                let read = try await self.account.ask { try await $0.refresh() }
+                guard read.isOk else { return try await self.fail(read) }
+                if read.answer?.entitled == true { return try await self.settled() }
+            }
+            switch await self.purchases.buy(accountId: self.store.accountId) {
+            case let .purchased(proof) where signedIn, let .alreadyOwned(proof) where signedIn:
+                try await self.register(proof)
+            case .purchased:
+                self.store.guestPurchaseStatus = .paid
+                self.hold()
+            case .alreadyOwned: self.hold()
+            case .pending:
+                if !signedIn { self.store.guestPurchaseStatus = .pending }
+                self.pending = true
             case .cancelled: break
             case .failed: self.problem = .purchaseFailed
             }
         }
+    }
+
+    /// Leaves the introduction for the email step, whose field shows no problem of the store's.
+    func beginSignIn() { problem = nil }
+
+    /// "Request a refund" of the second payment, by Apple's own form; sent, the note has done its work.
+    func requestRefund() async {
+        await run(.refund) {
+            switch await self.purchases.requestRefund() {
+            case .sent: self.dismissPaidTwice()
+            case .cancelled: break
+            case .failed: self.problem = .device
+            }
+        }
+    }
+
+    /// The note that this account had already paid has been read.
+    func dismissPaidTwice() {
+        store.guestPurchaseStatus = nil
+        paidTwice = false
     }
 
     /// "Restore purchase": the account's own entitlement, else a purchase this Apple Account holds.
@@ -347,11 +436,24 @@ final class SyncModel {
     }
 
     private func register(_ proof: String) async throws {
+        // From here the server may hold it, whatever is heard back, so it is never called a second payment.
+        store.guestPurchaseStatus = nil
         let registered = try await account.ask {
             try await $0.registerPurchase(productId: SyncProduct.id, proof: proof)
         }
-        guard registered.isOk else { return try await fail(registered) }
+        guard registered.isOk else {
+            try await fail(registered)
+            // The store calls it unpaid, so it may be bought again.
+            if problem == .purchaseFailed { held = false }
+            return
+        }
+        // Going on would come straight back here, to register it again without end.
+        guard registered.answer?.entitled == true else {
+            problem = .notPaid
+            return
+        }
         await purchases.finish(proof)
+        held = false
         runner.resume(entitled: true)
         try await settled()
     }
@@ -366,6 +468,7 @@ final class SyncModel {
     /// A purchase registered outside this flow: taken up when the flow waits on one.
     private func purchaseSettled() async {
         while let current { _ = await current.result }
+        if step == .email, !joining { await readStore() }
         guard step == .purchase || offersPurchase else { return }
         await run(nil) {
             _ = try await self.account.ask { try await $0.refresh() }
@@ -420,6 +523,8 @@ final class SyncModel {
         codeWait = 0
         refusedEmail = nil
         pending = false
+        held = false
+        signedOut = false
         downloadFailures = 0
         joiningChoice = false
         try await advance()
@@ -516,12 +621,6 @@ final class SyncModel {
         }
     }
 
-    /// `fail`, on a stage that runs by itself: the download page counts the attempt.
-    private func failStarting<T: AnyObject>(_ result: ApiResult<T>) async throws {
-        if joining { downloadFailures += 1 }
-        try await fail(result)
-    }
-
     private func fail<T: AnyObject>(_ result: ApiResult<T>) async throws {
         try Task.checkCancellation()
         if let why = result.noAnswer { problem = Self.problem(why) }
@@ -583,6 +682,7 @@ final class SyncModel {
         if current == task {
             current = nil
             working = nil
+            if downloading, problem != nil { downloadFailures += 1 }
         }
     }
 

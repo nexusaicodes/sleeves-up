@@ -309,7 +309,6 @@
     <string name="join_download_title">نجلب عاداتك</string>
     <string name="join_download_body">ننقل سجلك إلى هذا الجهاز.</string>
     <string name="join_retry">حاول مجددًا</string>
-    <string name="join_back">رجوع</string>
     <string name="habit_picker_title">تسجيل الحضور في…</string>
     <string name="widget_description">سجّل حضورك أو انصرافك من الشاشة الرئيسية</string>
     <string name="habit_example_running">الجري</string>
@@ -399,6 +398,7 @@
     <string name="cd_paid_feature">ميزة مدفوعة</string>
     <string name="sync_email_title">أدخل بريدك الإلكتروني</string>
     <string name="sync_email_body">سنرسل إليك رمزًا من 6 أرقام. إذا كان لديك حساب بالفعل، فاستخدم البريد نفسه.</string>
+    <string name="sync_email_body_paid">لقد دفعت مقابل المزامنة. أدخل بريدك الإلكتروني لتشغيلها. إذا كان لديك حساب بالفعل، فاستخدم البريد نفسه.</string>
     <string name="sync_email_label">البريد الإلكتروني</string>
     <string name="sync_send_code">أرسل الرمز</string>
     <string name="sync_code_body">أدخل الرمز المكوّن من 6 أرقام المرسل إلى %1$s.</string>
@@ -411,6 +411,7 @@
     <string name="sync_buy_unpriced">اشترِ</string>
     <string name="sync_restore">استعد عملية الشراء</string>
     <string name="sync_pending">الدفع قيد المعالجة. تُفتح المزامنة عند اكتماله.</string>
+    <string name="sync_paid_twice">كان هذا الحساب قد دفع مقابل المزامنة من قبل. ستعيد Google إليك دفعتك الجديدة خلال ثلاثة أيام.</string>
     <string name="sync_preview_title">دمج السجلات</string>
     <string name="sync_preview_body">يضيف حسابك %1$s و%2$s إلى هذا الجهاز. لا يُحذف شيء هنا.</string>
     <plurals name="sync_preview_sessions">
@@ -467,11 +468,16 @@
         <item quantity="many">أرسل رمزًا جديدًا بعد %d دقيقة</item>
         <item quantity="other">أرسل رمزًا جديدًا بعد %d دقيقة</item>
     </plurals>
-    <string name="sync_intro_title">سجلّ واحد على كل أجهزتك</string>
-    <string name="sync_intro_devices">عاداتك وجلساتك معك على كل جهاز تسجّل الدخول فيه.</string>
-    <string name="sync_intro_private">مشفّرة أثناء النقل ومحفوظة بأمان. لا تُشارَك أو تُباع أو تُستخدم للإعلانات أبدًا.</string>
-    <string name="sync_intro_price">%1$s مرة واحدة لكل أجهزتك. بلا اشتراك.</string>
-    <string name="sync_intro_price_unknown">شراء واحد لكل أجهزتك. بلا اشتراك.</string>
+    <string name="sync_intro_title">زامن عاداتك على أي جهاز</string>
+    <string name="sync_intro_devices">مزامنة في الوقت الفعلي</string>
+    <string name="sync_intro_devices_detail">سجّل حضورك على جهاز وانصرافك على آخر.</string>
+    <string name="sync_intro_private">خاص ومشفّر</string>
+    <string name="sync_intro_private_detail">لا يُشارَك أو يُباع أو يُستخدم للإعلانات أبدًا.</string>
+    <string name="sync_intro_cost">ادفع مرة واحدة</string>
+    <string name="sync_intro_cost_detail">لكل أجهزتك. بلا اشتراك.</string>
+    <string name="sync_intro_pay">ادفع %1$s</string>
+    <string name="sync_intro_pay_unpriced">اشترِ المزامنة</string>
+    <string name="sync_intro_sign_in">دفعت من قبل؟ سجّل الدخول</string>
     <string name="sync_status_never">لم تتم المزامنة بعد.</string>
     <string name="sync_last_synced_today">آخر مزامنة الساعة %1$s.</string>
     <string name="sync_last_synced">آخر مزامنة %1$s الساعة %2$s.</string>

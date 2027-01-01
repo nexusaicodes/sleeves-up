@@ -6,7 +6,7 @@ What the two apps' data layer holds and what a device does with it, column by co
 
 1. **Three core entities: habits, sessions, nudges.** Everything a screen, widget, notification or CSV shows is derived from them.
 2. **Nothing derived is stored.** A session's duration, a session's day, a day's total, the days counted, a nudge's state and the selection shown are computed when read ([§6](#6-derived-values)).
-3. **Identity is a UUIDv7, the same on every device** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)). There is no local row number. Anything that names a row, from another table, another store or another device, names its `id`. A nudge is the one row with a natural identity, a habit's ring on a day, so it is keyed by that, `(habit_id, day, step)`, and has no `id`. An `id` never changes once the record holds it (the migration minted every habit's afresh, before any left a device), with one exception: on joining an account, a device's unused habits can take the ids of the account's habits ([§9](#joining)).
+3. **Identity is a UUIDv7, the same on every device** ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)). There is no local row number. Anything that names a row, from another table, another store or another device, names its `id`. A nudge is the one row with a natural identity, a habit's ring on a day, so it is keyed by that, `(habit_id, day, step)`, and has no `id`. An `id` never changes once the record holds it (the migration mints every habit's afresh, which is safe because no other device or server holds the old ids), with one exception: on joining an account, a device's unused habits can take the ids of the account's habits ([§9](#joining)).
 4. **Meta is first-class but kept apart.** How and where something happened (source, device, reason) lives in `*_meta` tables, so the core tables hold no field that exists for sync's sake, and replacing the sync algorithm never changes their shape. Meta is written in the same transaction as its core row, and a failed meta write fails the whole write, so the two never disagree. One exception: `nudge_events` keeps the device on each event, since that table is itself a log of what happened where.
 5. **The record is one database file.** Every synced table, the outbox that carries their changes, and sync's position in the server's log commit together. Cross-file transactions do not exist in Room or GRDB, so the outbox pattern needs one file.
 6. **Local-only state is key-value**, split into stores by who may receive them in a backup ([§8](#8-local-key-value-stores)). The one exception is sync's position in the server's log, a one-row table in the record database, because it must commit with the rows it describes ([§9](#sync-position)).
@@ -115,7 +115,7 @@ One row per reminder ring, as the reminder schedule (the ladder) defines it. Wri
 - **`day` is stored, not derived.** It is the date in the ringing device's zone, and that zone is kept nowhere, so it cannot be worked out from `due_at` again; it is part of what the ring is. Two devices in different zones on one account can name the day differently around midnight and so write two rows; that edge is accepted as rare.
 - **A day's rings are read by key**: `WHERE habit_id = ? AND day = ?`, through the primary key.
 - **No kind column.** `Nudge` has one value (`NOT_CHECKED_IN`); a second kind adds the column.
-- **No wording here.** What a ring said is a fact about the device that showed it, so it is on that device's `shown` event. Wording is chosen deterministically ([`nudge-voices.md`](nudge-voices.md)), so devices that are up to date pick the same words. A device behind on sync can pick different ones, and its `shown` event records what it really displayed. The tie-break seed is the habit id's `String.hashCode()` folded with the day (`NudgeVoice.seedFor`). Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, so `NudgeVoiceTest` pins its value for a known id and day, and runs on the JVM in the required CI check and on an iOS simulator in the macOS job: a platform that hashed differently fails that test.
+- **No wording here.** What a ring said is a fact about the device that showed it, so it is on that device's `shown` event. Wording is chosen deterministically ([`nudge-voices.md`](nudge-voices.md)), so devices that are up to date pick the same words. A device behind on sync can pick different ones, and its `shown` event records what it really displayed. The tie-break seed is the habit id's `String.hashCode()` folded with the day (`NudgeVoice.seedFor`). Kotlin does not formally promise the same hash on the JVM and on Kotlin/Native, so `NudgeVoiceTest` pins its value for a known id and day, and runs on the JVM and on an iOS simulator in CI: a platform that hashed differently fails that test.
 
 ### `nudge_events`
 
@@ -261,7 +261,7 @@ The tour seen, the camera disclosure seen, notifications asked, the widget page 
 | Key | Type | Holds |
 |---|---|---|
 | `device_id` | string, UUIDv7 | This install's identity to the server and in `*_meta`. Minted at first launch; survives sign-out, never a reinstall. Not a secret, so kept in this store's file on both platforms, never in the Keychain: the file is removed with the app. |
-| `account_id` | string, UUIDv7 | The signed-in account, stored at sign-in: the purchase carries it (Play's `obfuscatedAccountId`, Apple's `appAccountToken`). The record database is that account's record once setup completes ([§9](#setup)). |
+| `account_id` | string, UUIDv7 | The signed-in account, stored at sign-in: a purchase made signed in carries it, one made before has no account to carry (Play's `obfuscatedAccountId`, Apple's `appAccountToken`). The record database is that account's record once setup completes ([§9](#setup)). |
 | `auth_token` | string | The server's bearer token. Android: sealed under a Keystore key. iOS: a Keychain item. |
 | `pending_sign_in_email` | string | The address a sign-in code was last sent to, so the code step survives the app being closed while the user reads their mail. Removed at sign-in and when setup is cancelled. Every other step of an unfinished setup is worked out, not stored ([§9](#setup)). |
 | `signed_in_email` | string | The address this device signed in with, stored at sign-in for the Sync screen's "Signed in as": the server never says it. |
@@ -270,6 +270,7 @@ The tour seen, the camera disclosure seen, notifications asked, the widget page 
 | `deletion_due_at` | integer, instant | The account's pending deletion's `due_at`, as last read from the account; removed when the account shows none. Kept so a device that then meets `signed_out` can tell the user the account was deleted ([Leaving](#leaving)). |
 | `last_synced_at` | integer, instant | When a round last succeeded, for the Sync screen. |
 | `last_sync_problem` | string | Why the last round failed, as a stable code (`no_network`, `server_failure`, `rate_limited`, `client_error`, `snapshot_too_large`, `undecodable_entry`, `update_needed`, `not_entitled`, `signed_out`, `account_deleted`…), never words: the Sync screen words it. `signed_out` and `account_deleted` alone outlive the account they came from ([Leaving](#leaving)). Removed by the next success. |
+| `guest_purchase_status` | string | How a purchase made here while signed out stands: `pending` while it is still being paid for, `paid` until it is first sent to an account, `duplicate` once the account signed in to had already paid, until the note saying so is dismissed. Absent is no proof that there is none, since a reinstall removes it: the store is asked for that. It belongs to the store account, so it outlives the sync account ([§9](#setup)). |
 
 Android's timer notification and session reminders keep their own cache, `checkin_timer_prefs`, which never travels either.
 
@@ -436,16 +437,18 @@ What the lease is for, when it expires and why no answer is not a refusal: [`syn
 
   | What the device holds | Step |
   |---|---|
-  | No token, no `pending_sign_in_email` | Email |
+  | No token, no `pending_sign_in_email` | Email, behind the introduction, which sells the purchase; with a purchase the store already holds, the email page itself, saying it is paid for |
   | No token, `pending_sign_in_email` | Code, showing that address |
-  | A token; the server says not entitled (the account's `entitlement` is `none`; it answers `has_record` too) | Purchase |
+  | A token; the server says not entitled (the account's `entitlement` is `none`; it answers `has_record` too) | Purchase. One the store already holds is registered at once and never sold again: only Restore is offered until the server takes it |
   | A token, entitled; the account holds a record | The download, then the merge preview until confirmed, then setup's transaction. The preview is skipped when this device's record holds no sessions, as on first run's join: there is nothing of its own to merge. It is skipped too when the account's snapshot is this device's own and the log after it is empty: an upload accepted just before a crash, which the record already holds |
   | A token, entitled; the account holds none | Finishes by itself: uploads the snapshot |
   | This install's `sync_position` row | Done: sync is on |
 
+  **Paying comes first, the account after.** The introduction's Pay buys with no account to tie the purchase to, and the server gives an untied purchase to the account that registers it. Until then it waits in the store: the app asks the store, not its own notes, whether one is held, so closing the app or reinstalling loses nothing. Play refunds one no account took within three days, and the introduction sells it again. **An account that had already paid** (on the other store, most likely) takes no second purchase: `guest_purchase_status` turns `duplicate`, the purchase is neither acknowledged nor finished, and the finished page says so until dismissed, once the store shows it paid. Play then refunds it by itself; Apple does not, so iOS opens Apple's refund form. That is worked out only from the sign-in's own reply, and never for a purchase once sent to an account, since a reply lost on the way would make a user's only purchase look like a second one.
+
   **The purchase step offers this app's own store only**, never the other store, its price or the other platform's name.
 
-  A purchase settled in the background needs no step to catch up: the next resume reads an `entitlement` other than `none`. Settling happens in two places. The server registers a purchase that completes later (a slow Play payment, Apple's Ask to Buy) when the store notifies it. And the app, at each resume while `entitlement` is `none`, sends any `sync_lifetime` purchase its store holds (`PurchaseSettler`), then acknowledges it (Play) or finishes it (Apple) once the server holds it.
+  A purchase settled in the background needs no step to catch up: the next resume reads an `entitlement` other than `none`. Settling happens in two places. The server registers a purchase that completes later (a slow Play payment, Apple's Ask to Buy) when the store notifies it, if it was bought signed in; one bought before has no account to go to until the app sends it. And the app, at each resume while `entitlement` is `none`, sends any `sync_lifetime` purchase its store holds (`PurchaseSettler`), then acknowledges it (Play) or finishes it (Apple) once the server holds it. That also lifts the pause a refund left and asks for a round.
 - **First run's join is worked out the same way**. On a fresh install the naming page offers "Sign in to sync" ([`first-run.md`](first-run.md)). First run shows the join screen in place of naming **while a habit is owed a name and a setup is unfinished** (`pending_sign_in_email` or a token, and no `sync_position` row). First run puts naming ahead of every other screen, so no setup can start from Settings while a habit is unnamed, and these two facts can only mean a join begun from the naming page. Back cancels the setup, so naming returns. A completed join inserts `sync_position`, and the seed habit takes an account habit's name ([joining](#joining)), so naming is not owed either. When the account has no active habit to give, or no record at all (setup then completes by uploading the snapshot), naming is still owed and comes next.
 - **Decided: declining the merge preview is Cancel.** The device signs out, forgets the account and keeps its record ([Leaving](#leaving)).
 - **A refusal at one of setup's steps** keeps the device on that step:
@@ -464,9 +467,9 @@ What the lease is for, when it expires and why no answer is not a refusal: [`syn
 
 ### Joining
 
-**A joining device's unused habits take the account's habits** instead of joining as duplicates (`AccountJoin`). "Unused" means an active habit with no sessions. Each is matched against the latest copies of the habits in the downloaded snapshot and log, before any of it is applied, in this order:
+**A joining device's unused habits take the account's habits** instead of joining as duplicates (`AccountJoin`). "Unused" means an active habit with no sessions. Each is matched against the latest copies of the habits in the downloaded snapshot and log, before any of it is applied, and takes only a habit this device does not hold, since two rows cannot share an `id`. In this order:
 
-1. **Named, and an active account habit has the same name** (trimmed, ignoring case, as the name rule compares): it takes that habit's `id` and every field (the oldest in shared order, should the account hold two of that name). The account's row wins because it is the record other devices already hold.
+1. **Named, and such an active account habit has the same name** (trimmed, ignoring case, as the name rule compares): it takes that habit's `id` and every field (the oldest in shared order, should the account hold two of that name). The account's row wins because it is the record other devices already hold.
 2. **Unnamed** (the seed habit, owed a name because first run's join comes before the naming step): it takes the account's oldest active habit, in shared order (`created_at`, `id`), that this device does not hold and no other local habit has taken.
 3. **Otherwise** it joins the account as its own habit.
 
@@ -478,7 +481,7 @@ A habit with sessions is never matched: its sessions name its `id`, and a sessio
 |---|---|---|---|
 | Already the account's (same `id`, from an earlier setup) | Merged by the habit rule; never matched | Merged by the habit rule | Merged by the habit rule |
 | Has sessions | Joins as its own habit; two active habits can share the name until the user renames one | Joins as its own habit | Joins as its own habit |
-| Unused, named | Takes that habit's `id` and fields (the oldest of that name) | Joins as its own habit | Joins as its own habit |
+| Unused, named | Takes that habit's `id` and fields (the oldest of that name this device lacks); with none, joins as its own habit | Joins as its own habit | Joins as its own habit |
 | Unused, unnamed (the seed) | Has no name to match | Takes the oldest such habit, in shared order | Joins as its own habit; naming is still owed |
 
 ### Leaving
@@ -548,7 +551,7 @@ Android's alone: no released iOS build holds an earlier record, so iOS creates t
 
 | Before | After |
 |---|---|
-| `habits.uuid` (v4) | `habits.id` = a new UUIDv7 per habit, its time taken from `created_at`, so every id in the record is a v7. Rewritten in place, in this migration, everywhere a habit is named: `sessions.habit_id`, `settings.selected_habit_id`, and the `reminder_prefs` lookup below (by the old uuid). Safe because sync never shipped, so no other device or server holds the old ids. The integer id goes. |
+| `habits.uuid` (v4) | `habits.id` = a new UUIDv7 per habit, its time taken from `created_at`, so every id in the record is a v7. Rewritten in place, in this migration, everywhere a habit is named: `sessions.habit_id`, `settings.selected_habit_id`, and the `reminder_prefs` lookup below (by the old uuid). Safe because no released build with this older record syncs, so no other device or server holds the old ids. The integer id goes. |
 | `habits.archived` | `status`: `archived` when 1, else `active` |
 | `habits.name` | Trimmed; blank becomes null, owed a name |
 | The minute of day and snooze minutes, kept outside the record by the old uuid (`reminder_prefs`) | `reminder_time` as `HH:MM`; `snooze_duration` as an ISO 8601 duration written by `toIsoString()` (30 minutes is `PT30M`). Unset, or not one of the choices: the default, `PT10M` |
@@ -567,7 +570,7 @@ Android's alone: no released iOS build holds an earlier record, so iOS creates t
 
 **The migration never refuses the data it finds.** The record has no destructive fallback, so an abort leaves the app unable to open. A value the validation triggers would refuse is mapped, never carried: an end before its start, a snooze length that is not a choice, a blank name, as the rows above say.
 
-`outbox` and `sync_position` are created empty: sync never shipped, so nothing carries over, and sync is off until a setup completes.
+`outbox` and `sync_position` are created empty: no released build with the older record syncs, so nothing carries over, and sync is off until a setup completes.
 
 ### The other stores
 

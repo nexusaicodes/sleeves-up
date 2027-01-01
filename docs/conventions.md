@@ -26,7 +26,7 @@ The detail behind CLAUDE.md's Conventions, read before changing the area each en
   - **Notification text is rewritten on a language change**: it recreates the activity, not the process, and channel names are stored by the system, so `CheckInApplication.onConfigurationChanged` re-runs `NotificationChannels.ensureAll` and `AppContainer.launchLanguageRefresh` (every habit's channel, and a re-post of a running timer).
   - **The CSV ignores all of it**: machine-read, so its clocks are written by hand in `CsvFormat` as `hh:mm a` in `Locale.US` would write them, its hours are rounded half up in whole hundredths as `%.2f` would, its header is English and `date_key` ISO, and nothing in it reads a locale. `CsvFormatTest` pins sample bytes on the JVM and iOS; `CsvFormatParityTest` (app, JVM) sweeps every rounding boundary and every minute of a DST day against the JVM formatters under Arabic, Spanish and Hindi defaults. The exporter passes the device's zone for the clocks. Only the file *name* follows the habit's name, and `exportFileName` keeps `\p{M}` so Arabic harakat do not split it.
   - **Charts mirror under RTL** via `graphicsLayer { scaleX = mirror }` in `LineChart`/`BarChart`, since a `Canvas` does not mirror but the axis-label `Row`s do; `ChartGeometry` is untouched. `BrandGrid` does not mirror — it is the logo.
-  - **Stays English on purpose**: library names, copyrights and licence names on the Licenses screen (only each entry's `note` is a resource), `Feedback.draft`'s subject and body, and the Play listing (a translated listing is separate work).
+  - **Stays English on purpose**: library names, copyrights and licence names on the Licenses screen (only each entry's `note` is a resource), and `Feedback.draft`'s subject and body.
 
 ## Spark
 

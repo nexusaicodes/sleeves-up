@@ -41,7 +41,7 @@ grade: a day counts because you turned up for it, not because its hours cleared 
 | **Check In** | Live timer and the check-in/out button, with today's sessions a tap away |
 | **History** | Monthly calendar marking every day you showed up; tap a day for its sessions |
 | **Reports** | A month or all time: the numbers, days split, daily hours, hours by month, start times, sessions per day, and CSV export of that span |
-| **Settings** | Manage habits (names, reminder times, snooze lengths, archive, restore), Sync (in a build that names a server), app language, and About: privacy, feedback, licences |
+| **Settings** | Manage habits (names, reminder times, snooze lengths, archive, restore), Sync, app language, and About: privacy, feedback, licences |
 
 ## Requirements
 
@@ -90,7 +90,7 @@ module holding the pure Kotlin both apps use, and `ios/` is the SwiftUI iPhone a
 
 ## Names
 
-One product, several names. The code's predates the product's, and the shipped ones are permanent.
+One product, several names. The code says CheckIn where the product says Sleeves Up, and the shipped ones are permanent.
 
 | Name | What it names |
 | --- | --- |

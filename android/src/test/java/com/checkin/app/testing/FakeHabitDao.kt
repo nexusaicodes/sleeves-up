@@ -73,6 +73,7 @@ class FakeHabitDao(seedName: String? = "Seed", seedId: String = SEED_HABIT_ID) :
 
     override suspend fun adopt(oldId: String, newId: String): Int {
         val held = store.value.firstOrNull { it.id == oldId } ?: return 0
+        check(store.value.none { it.id == newId }) { "UNIQUE constraint failed: habits.id" }
         store.value = store.value.map { if (it === held) it.copy(id = newId) else it }
         return 1
     }
