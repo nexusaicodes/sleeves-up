@@ -1,7 +1,10 @@
 package com.checkin.app.ui.history
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,8 +12,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,17 +25,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
 import com.checkin.app.data.local.DailyAggregate
+import com.checkin.app.ui.components.DOT_SIZE_SMALL
+import com.checkin.app.ui.components.EMPHASIS
+import com.checkin.app.ui.components.MIN_TOUCH_TARGET
+import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.CheckInAppTheme
+import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
+import com.checkin.app.ui.theme.RECORDED_DAY_ALPHA
 import com.checkin.app.ui.theme.dayColor
 import com.checkin.app.util.MILLIS_PER_HOUR
 import com.checkin.app.util.MILLIS_PER_MINUTE
@@ -61,7 +70,7 @@ import java.util.Locale
  * @param countedThrough the last day that shades. Today once it holds a completed session, otherwise
  *   yesterday, so a day takes its colour at check-out rather than at the next midnight.
  * @param cellHeight height of a single day cell. The caller derives it from the viewport so the grid
- *   can claim the top half of the screen instead of sitting in a fixed 48dp band.
+ *   can claim the top half of the screen instead of sitting in a fixed band of [MIN_TOUCH_TARGET].
  */
 @Composable
 fun CalendarGrid(
@@ -72,13 +81,12 @@ fun CalendarGrid(
     today: LocalDate,
     countedThrough: LocalDate,
     onDayClick: (String) -> Unit,
-    cellHeight: Dp = 48.dp,
+    cellHeight: Dp = MIN_TOUCH_TARGET,
 ) {
     val locale = LocalTimePatterns.current.locale
     val firstDayOfWeek = WeekFields.of(locale).firstDayOfWeek
     val weekStart = firstDayOfWeek.toKotlinWeekStart()
     val startOffset = CalendarMonth.leadingBlanks(yearMonth.toKotlinYearMonth(), weekStart)
-    val weekDays = (0L..6L).map { firstDayOfWeek.plus(it) }
     val days = CalendarMonth.days(
         month = yearMonth.toKotlinYearMonth(),
         recordedKeys = summaries.keys,
@@ -88,17 +96,7 @@ fun CalendarGrid(
     )
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            weekDays.forEach { day ->
-                Text(
-                    text = day.getDisplayName(TextStyle.NARROW, locale),
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    style = SparkTheme.typography.small,
-                    color = SparkTheme.colors.onBackgroundVariant,
-                )
-            }
-        }
+        WeekdayRow()
 
         val rows = CalendarMonth.weekRows(yearMonth.toKotlinYearMonth(), weekStart)
 
@@ -131,17 +129,32 @@ fun CalendarGrid(
     }
 }
 
-/**
- * The one weight a recorded day is drawn at. A full-strength fill would win against the day number
- * sitting on it, so the hue stays a tint rather than a block.
- *
- * A constant, not a figure derived from the day's hours: every day the user showed up is drawn
- * identically, whatever it held.
- */
-private const val RECORDED_DAY_ALPHA = 0.40f
+/** The weekdays' initials over the grid's columns, from the locale's first day of the week. */
+@Composable
+internal fun WeekdayRow() {
+    val locale = LocalTimePatterns.current.locale
+    val firstDayOfWeek = WeekFields.of(locale).firstDayOfWeek
+    Row(modifier = Modifier.fillMaxWidth()) {
+        List(CalendarMonth.DAYS_PER_WEEK) { firstDayOfWeek.plus(it.toLong()) }.forEach { day ->
+            Text(
+                text = day.getDisplayName(TextStyle.NARROW, locale),
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center,
+                style = SparkTheme.typography.small,
+                color = SparkTheme.colors.onBackgroundVariant,
+            )
+        }
+    }
+}
 
 /** The selected day's ring: ink, 7:1 on a recorded cell and 11:1 on the page. */
-private val SELECTION_RING = 2.dp
+private val SELECTION_RING = EMPHASIS
+
+/** The gap between neighbouring cells' drawn shapes, inside each cell's touch target. */
+private val CELL_INSET = Spacing.Xxs
+
+/** Today's marker sits this far under the number, so its row fits a 48dp cell at large font scales. */
+private val TODAY_MARKER_GAP = Spacing.Xxs
 
 @Composable
 private fun DayCell(
@@ -152,7 +165,7 @@ private fun DayCell(
     isToday: Boolean,
     isOutsideWindow: Boolean,
     modifier: Modifier = Modifier,
-    cellHeight: Dp = 48.dp,
+    cellHeight: Dp = MIN_TOUCH_TARGET,
     onClick: () -> Unit,
 ) {
     val patterns = LocalTimePatterns.current
@@ -173,13 +186,14 @@ private fun DayCell(
 
     val textColor = when {
         isToday -> SparkTheme.colors.main
-        // Only the future and the days before tracking began are faded, to Spark's disabled emphasis,
-        // and never a day the user missed. The fade separates "no record kept" from "in the record";
-        // applied to the past it would land on exactly the empty days the record covers, and a day
-        // drawn fainter for holding nothing is a verdict, which this calendar never renders. Colour
-        // alone is enough: a date after today reads as the future from its number, and a date before
-        // the record began sits outside every count the screen states.
-        isOutsideWindow -> SparkTheme.colors.onBackgroundVariant.copy(alpha = SparkTheme.colors.dim3)
+        // Only the future and the days before tracking began are quiet, in ink-muted at full
+        // strength (an alpha on text fails contrast), and never a day the user missed. The quiet
+        // colour separates "no record kept" from "in the record"; applied to the past it would land
+        // on exactly the empty days the record covers, and a day drawn fainter for holding nothing is
+        // a verdict, which this calendar never renders. Colour alone is enough: a date after today
+        // reads as the future from its number, and a date before the record began sits outside every
+        // count the screen states.
+        isOutsideWindow -> SparkTheme.colors.onBackgroundVariant
         else -> SparkTheme.colors.onSurface
     }
 
@@ -192,15 +206,25 @@ private fun DayCell(
     } ?: date
     val cellDescription = if (isToday) stringResource(R.string.cd_calendar_today, dated) else dated
 
+    // The whole cell is the touch target; the inset, the shape and the ripple are drawn inside it,
+    // so the gap between cells never shrinks what a tap can reach.
+    val interactions = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .heightIn(min = cellHeight)
-            .padding(2.dp)
+            .selectable(
+                selected = isSelected,
+                interactionSource = interactions,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = cellDescription }
+            .padding(CELL_INSET)
             .clip(cellShape)
             .background(bgColor)
             .then(selection)
-            .selectable(selected = isSelected, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = cellDescription },
+            .indication(interactions, LocalIndication.current),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -209,16 +233,15 @@ private fun DayCell(
         ) {
             Text(
                 text = day.toString(),
-                style = SparkTheme.typography.body2,
-                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                style = if (isToday) LocalAppTypography.current.todayNumber else SparkTheme.typography.body2,
                 color = textColor,
             )
             if (isToday) {
                 Box(
                     modifier = Modifier
-                        .padding(top = 2.dp)
-                        .background(SparkTheme.colors.main, SparkTheme.shapes.full)
-                        .padding(2.dp),
+                        .padding(top = TODAY_MARKER_GAP)
+                        .size(DOT_SIZE_SMALL)
+                        .background(SparkTheme.colors.main, SparkTheme.shapes.full),
                 )
             }
         }
@@ -231,9 +254,9 @@ private fun CalendarGridPreview() {
     CheckInAppTheme {
         val month = YearMonth.of(2026, 6)
         val summaries = mapOf(
-            "2026-06-02" to DailyAggregate("2026-06-02", 8 * MILLIS_PER_HOUR, 1, 0L, 0L, 0, 1, 0, 0, 0),
-            "2026-06-04" to DailyAggregate("2026-06-04", 4 * MILLIS_PER_HOUR, 1, 0L, 0L, 0, 1, 0, 0, 0),
-            "2026-06-05" to DailyAggregate("2026-06-05", 45 * MILLIS_PER_MINUTE, 1, 0L, 0L, 0, 1, 0, 0, 0),
+            "2026-06-02" to DailyAggregate("2026-06-02", 8 * MILLIS_PER_HOUR, 1, 0L, 0L, 0, 1, 0, 0, 0, 0),
+            "2026-06-04" to DailyAggregate("2026-06-04", 4 * MILLIS_PER_HOUR, 1, 0L, 0L, 0, 1, 0, 0, 0, 0),
+            "2026-06-05" to DailyAggregate("2026-06-05", 45 * MILLIS_PER_MINUTE, 1, 0L, 0L, 0, 1, 0, 0, 0, 0),
         )
         CalendarGrid(
             yearMonth = month,
@@ -251,7 +274,7 @@ private fun CalendarGridPreview() {
 private fun DayOfWeek.toKotlinWeekStart(): kotlinx.datetime.DayOfWeek = kotlinx.datetime.DayOfWeek(value)
 
 /**
- * Week rows [month] occupies under [locale]'s week start. `HistoryScreen` sizes a cell from it before
+ * Week rows [month] occupies under [locale]'s week start. `HistoryLayout` sizes a cell from it before
  * this grid is composed; both read [CalendarMonth.weekRows], so they count the same rows.
  */
 internal fun weekRowsIn(month: YearMonth, locale: Locale): Int =

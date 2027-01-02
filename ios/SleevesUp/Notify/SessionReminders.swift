@@ -19,7 +19,7 @@ final class SessionReminders {
 
     /// Schedules `open`'s reminders still ahead of `nowMs`, up to `dayBoundaryMs`, or clears them
     /// all when no session is open. Safe to call after every write and every refresh.
-    func sync(open: SessionRow?, dayBoundaryMs: Int64?, nowMs: Int64) {
+    func sync(open: StoredSession?, dayBoundaryMs: Int64?, nowMs: Int64) {
         center.removePending(Self.identifiers)
         guard let open, let dayBoundaryMs else { return }
         let first = SessionSchedule.shared.nextReminderAt(fromMs: open.startedAt)
@@ -29,7 +29,7 @@ final class SessionReminders {
         for (slot, fireAt) in zip(Self.identifiers, ahead) {
             let content = UNMutableNotificationContent()
             content.title = String(app: "Still checked in?")
-            content.body = String(app: "Your session is still running. It closes on its own at midnight.")
+            content.body = String(app: "If you've stepped off, you can check out now.")
             content.categoryIdentifier = NotificationKinds.sessionReminder
             if fireAt.int64Value == first {
                 content.sound = .default

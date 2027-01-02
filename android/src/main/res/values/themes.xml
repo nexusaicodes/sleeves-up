@@ -34,7 +34,7 @@
          font in a remote layout is not something every launcher honours. -->
     <style name="WidgetLabel">
         <item name="android:textColor">@color/widget_text</item>
-        <item name="android:textSize">15sp</item>
+        <item name="android:textSize">@dimen/widget_label_text_size</item>
         <item name="android:fontFamily">sans-serif-medium</item>
         <!-- Two lines: the name is what the widget says, and a verb that is longer in another
              language (Arabic's runs about twice the English) must wrap it, not ellipsize it. -->

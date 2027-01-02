@@ -14,11 +14,13 @@ class AppLanguageTest {
 
     private val arabicEmirates = Locale.forLanguageTag("ar-AE")
 
-    /** Each choice must name the file it resolves to, or choosing it would show the other language. */
+    /** A choice with no file would show another language, and a file with no choice could not be picked. */
     @Test
-    fun `each language names a shipped strings file`() {
-        assertEquals(ShippedPatterns.strings("values")["language_code"], AppLanguage.ENGLISH.code)
-        assertEquals(ShippedPatterns.strings("values-ar")["language_code"], AppLanguage.ARABIC.code)
+    fun `the choices are exactly the shipped strings files`() {
+        assertEquals(
+            ShippedPatterns.dirs.map { ShippedPatterns.strings(it)["language_code"] }.toSet(),
+            AppLanguage.entries.mapNotNull { it.code }.toSet(),
+        )
     }
 
     @Test
@@ -29,18 +31,21 @@ class AppLanguageTest {
     /** A region or regional preference stored with the choice would freeze as it stood that day. */
     @Test
     fun `a language is stored bare`() {
-        assertEquals(Locale.forLanguageTag("en"), AppLanguage.ENGLISH.locale)
-        assertEquals(Locale.forLanguageTag("ar"), AppLanguage.ARABIC.locale)
+        AppLanguage.entries.filter { it.code != null }.forEach { choice ->
+            assertEquals(Locale.forLanguageTag(choice.code!!), choice.locale)
+        }
     }
 
     /** Android lists the system locales after the stored one; the screen takes its region from them. */
     @Test
     fun `a bare stored language reads the live system region and preferences`() {
         val system = Locale.forLanguageTag("en-AE-u-fw-mon")
-        assertEquals(
-            Locale.forLanguageTag("ar-AE-u-fw-mon"),
-            displayLocale(listOf(AppLanguage.ARABIC.locale!!, system), "ar"),
-        )
+        AppLanguage.entries.mapNotNull { it.code }.filter { it != system.language }.forEach { code ->
+            assertEquals(
+                Locale.forLanguageTag("$code-AE-u-fw-mon"),
+                displayLocale(listOf(Locale.forLanguageTag(code), system), code),
+            )
+        }
     }
 
     @Test

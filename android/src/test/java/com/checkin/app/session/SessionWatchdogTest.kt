@@ -1,7 +1,6 @@
 package com.checkin.app.session
 
 import com.checkin.app.data.local.ClosedBy
-import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.notify.StringResolver
 import com.checkin.app.session.SessionLifecycle
 import com.checkin.app.session.SessionWatchdog
@@ -9,9 +8,9 @@ import com.checkin.app.testing.FakeCheckInSessionDao
 import com.checkin.app.testing.FakeNotifier
 import com.checkin.app.testing.FakeServiceController
 import com.checkin.app.testing.FakeSessionAlarms
-import com.checkin.app.testing.FakeSessionZones
 import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.open
+import com.checkin.app.testing.testCheckInRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -36,7 +35,7 @@ class SessionWatchdogTest {
 
     private val time = FakeTimeSource(now, today)
     private val dao = FakeCheckInSessionDao()
-    private val repository = CheckInRepository(dao, time)
+    private val repository = testCheckInRepository(dao, time)
     private val controller = FakeServiceController()
     private val alarms = FakeSessionAlarms()
 
@@ -45,7 +44,6 @@ class SessionWatchdogTest {
         notifier = FakeNotifier(),
         strings = StringResolver { "copy-$it" },
         alarms = alarms,
-        zones = FakeSessionZones(),
         timeSource = time,
     )
 

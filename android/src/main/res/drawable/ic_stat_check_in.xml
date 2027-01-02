@@ -3,7 +3,7 @@
      the alpha channel and tints the result, so this must be a white silhouette on
      transparent. Scaled to span 20 of 24 by its painted width — the grid's own edge, not the
      pitch span, which would count a half-gap nobody draws. pathData comes from
-     play-store-assets/generate_icons.py. -->
+     release-assets/src/release_assets/icons.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

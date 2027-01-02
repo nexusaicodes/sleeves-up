@@ -42,13 +42,16 @@ object TimeFormat {
         parts.second,
     )
 
-    /** Wall-clock time of an epoch-millis instant in the device zone (e.g. "09:05 am"). */
+    /**
+     * Wall-clock time of an epoch-millis instant in the device zone, on the device's 12- or 24-hour
+     * clock (e.g. "9:05 am" or "09:05").
+     */
     fun clock(epochMillis: Long, patterns: TimePatterns): String = Instant.ofEpochMilli(epochMillis)
         .atZone(ZoneId.systemDefault())
         .toLocalTime()
         .format(patterns.clockFormatter)
 
-    /** A local minute of the day, 0-1439, in the same form as [clock] (e.g. 615 is "10:15 am"). */
+    /** A local minute of the day, 0-1439, in the same form as [clock] (e.g. 615 is "10:15 am" or "10:15"). */
     fun timeOfDay(minuteOfDay: Int, patterns: TimePatterns): String =
         LocalTime.ofSecondOfDay(minuteOfDay * SECONDS_PER_MINUTE).format(patterns.clockFormatter)
 
@@ -106,13 +109,14 @@ object TimeFormat {
 /**
  * The language-owned half of [TimeFormat]: unit templates and date patterns, read from string
  * resources so each language sets its own field order and unit letters, plus the [locale] month and
- * weekday names are spelled in.
+ * weekday names are spelled in. The clock has a 12-hour and a 24-hour pattern per language, and
+ * [use24HourClock], the device's 24-hour setting, picks which one every clock prints in.
  *
  * The formatters are built once per instance rather than per call, since a screen formats dozens of
  * dates per frame and an instance lives as long as the configuration it was read from.
  */
-// One parameter per string resource: each is a separate translation, and grouping them would only
-// rename the same nine values.
+// One parameter per string resource, plus the device's clock setting: each pattern is a separate
+// translation, and grouping them would only rename the same values.
 @Suppress("LongParameterList")
 class TimePatterns(
     val locale: Locale,
@@ -120,7 +124,10 @@ class TimePatterns(
     val hoursMinutes: String,
     /** Two `%d` slots, minutes then seconds. */
     val minutesSeconds: String,
-    clock: String,
+    clock12: String,
+    clock24: String,
+    /** The device's 24-hour setting, which the reminder time dial follows too. */
+    val use24HourClock: Boolean,
     dateWithYear: String,
     dateWithWeekday: String,
     axisDay: String,
@@ -128,7 +135,10 @@ class TimePatterns(
     axisMonthWithYear: String,
     monthYear: String,
 ) {
-    internal val clockFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern(clock, locale)
+    internal val clockFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern(
+        if (use24HourClock) clock24 else clock12,
+        locale,
+    )
     internal val dateWithYearFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern(dateWithYear, locale)
     internal val dateWithWeekdayFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern(dateWithWeekday, locale)
     internal val axisDayFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern(axisDay, locale)

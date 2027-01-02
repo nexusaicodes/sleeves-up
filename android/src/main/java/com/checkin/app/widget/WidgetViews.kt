@@ -2,7 +2,6 @@ package com.checkin.app.widget
 
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
 import com.checkin.app.R
@@ -12,6 +11,10 @@ import com.checkin.app.notify.LaunchExtras
  * Builds the widget's views for a [WidgetFace]. Everything the launcher can draw on its own — the
  * colours for light and dark, the fade between names — is in the layout, resolved by the launcher in
  * its own configuration; only the words and which views show are set here.
+ *
+ * No Glance, and no dependency at all: a `ViewFlipper` is a supported `RemoteViews` class and
+ * Glance has none, so the widget is plain `RemoteViews`, which keeps the licence list and the
+ * merged manifest untouched.
  */
 object WidgetViews {
 
@@ -51,10 +54,11 @@ object WidgetViews {
         }
 
     /**
-     * The face in one line: the static label, and the description of every face. A cycling face's
-     * line is the plain "Check In", which a screen reader reads in place of the names going by.
+     * The face in one line: the static label, the description of every face, and the Quick Settings
+     * tile's label. A cycling face's line is the plain "Check In", which a screen reader reads in place
+     * of the names going by.
      */
-    private fun label(context: Context, face: WidgetFace): String = when (face) {
+    fun label(context: Context, face: WidgetFace): String = when (face) {
         is WidgetFace.Running -> checkOutLabel(context, face.name)
         is WidgetFace.Single -> checkInLabel(context, face.name)
         is WidgetFace.Cycling, WidgetFace.Plain -> context.getString(R.string.check_in)
@@ -74,10 +78,7 @@ object WidgetViews {
      * through it.
      */
     private fun tapIntent(context: Context): PendingIntent {
-        val intent = LaunchExtras.tapIntent(context).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(LaunchExtras.WIDGET_TAP, true)
-        }
+        val intent = LaunchExtras.widgetTapIntent(context)
         return PendingIntent.getActivity(
             context,
             TAP_REQUEST_CODE,

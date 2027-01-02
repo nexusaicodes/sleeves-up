@@ -2,7 +2,6 @@ package com.checkin.app.ui.history
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,13 +15,12 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -30,16 +28,23 @@ import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.CalendarDotOutline
 import com.adevinta.spark.icons.LeboncoinIcons
-import com.adevinta.spark.tokens.highlight
 import com.checkin.app.R
 import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.ui.components.ConstrainedContent
 import com.checkin.app.ui.components.EmptyState
 import com.checkin.app.ui.components.MonthStepper
+import com.checkin.app.ui.components.SAMPLE_DATE_KEY
+import com.checkin.app.ui.components.SCREEN_GUTTER
 import com.checkin.app.ui.components.SessionIntervalRow
+import com.checkin.app.ui.components.Spacing
+import com.checkin.app.ui.components.sampleSessions
+import com.checkin.app.ui.components.screenContentPadding
+import com.checkin.app.ui.theme.CheckInAppTheme
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
 import com.checkin.app.util.TimeFormat
+import java.time.LocalDate
+import java.time.YearMonth
 
 /**
  * The History tab: a calendar, and the sessions of whichever day you tap. It derives nothing — no
@@ -65,96 +70,80 @@ fun HistoryScreen(
         onPauseOrDispose { }
     }
 
-    val widthSizeClass = calculateWindowSizeClass(checkNotNull(LocalActivity.current)).widthSizeClass
-    val topPad = innerPadding.calculateTopPadding() + 16.dp
-    val bottomPad = innerPadding.calculateBottomPadding() + 8.dp
-
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        // Cells are sized from what the grid can actually have: the real viewport (not the physical
-        // screen, which counts the app bar and bottom nav as usable) less the chrome, the month
-        // selector, the weekday header and — on a phone — the day slot below the grid.
-        val available = maxHeight - topPad - bottomPad
-        // On an expanded width the day slot sits in its own pane beside the calendar, so it costs
-        // the grid no height at all; only the single-column layout has to reserve room under it.
-        val slotBudget = if (widthSizeClass == WindowWidthSizeClass.Expanded) {
-            0.dp
-        } else {
-            val textGrowth = TEXT_CONTENT_HEIGHT * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
-            DETAIL_SLOT_HEIGHT + SECTION_SPACING + textGrowth
-        }
-        val gridBudget = available - MONTH_SELECTOR_HEIGHT - WEEKDAY_HEADER_HEIGHT -
-            SECTION_SPACING - slotBudget
-        // The floor wins over fitting: 48dp is the minimum tap target, so a 6-row month on a small
-        // screen scrolls a little rather than shrinking its days below it.
-        val cellHeight = (gridBudget / weekRowsIn(uiState.currentMonth, LocalTimePatterns.current.locale))
-            .coerceIn(MIN_CELL_HEIGHT, MAX_CELL_HEIGHT)
-
-        HistoryContent(
-            uiState = uiState,
-            viewModel = viewModel,
-            widthSizeClass = widthSizeClass,
-            cellHeight = cellHeight,
-            topPad = topPad,
-            bottomPad = bottomPad,
-        )
-    }
+    val windowSize = calculateWindowSizeClass(checkNotNull(LocalActivity.current))
+    HistoryContent(
+        uiState = uiState,
+        twoPane = windowSize.widthSizeClass == WindowWidthSizeClass.Expanded,
+        contentPadding = screenContentPadding(innerPadding),
+        actions = remember(viewModel) {
+            HistoryActions(viewModel::previousMonth, viewModel::nextMonth, viewModel::selectDay)
+        },
+    )
 }
 
+/** What a tap on the calendar asks for. */
+private class HistoryActions(
+    val onPreviousMonth: () -> Unit,
+    val onNextMonth: () -> Unit,
+    val onDay: (dateKey: String) -> Unit,
+)
+
+/** The tab as drawn: the calendar over the selected day, or beside it with [twoPane]. */
 @Composable
 private fun HistoryContent(
     uiState: HistoryUiState,
-    viewModel: HistoryViewModel,
-    widthSizeClass: WindowWidthSizeClass,
-    cellHeight: Dp,
-    topPad: Dp,
-    bottomPad: Dp,
+    twoPane: Boolean,
+    contentPadding: PaddingValues,
+    actions: HistoryActions,
 ) {
-    if (widthSizeClass == WindowWidthSizeClass.Expanded) {
-        // Two-pane: the calendar on the left, the selected day's sessions on the right.
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                contentPadding = PaddingValues(top = topPad, bottom = bottomPad),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+    val topPad = contentPadding.calculateTopPadding()
+    val bottomPad = contentPadding.calculateBottomPadding()
+    HistoryLayout(
+        month = uiState.currentMonth,
+        twoPane = twoPane,
+        contentPadding = contentPadding,
+        monthHeading = { MonthHeading(uiState, actions) },
+        daySlotStates = daySlotProbes,
+    ) { cellHeight ->
+        if (twoPane) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = SCREEN_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(PANE_GAP),
             ) {
-                calendarItems(uiState, viewModel, cellHeight)
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    contentPadding = PaddingValues(top = topPad, bottom = bottomPad),
+                    verticalArrangement = Arrangement.spacedBy(SECTION_SPACING),
+                ) {
+                    calendarItems(uiState, actions, cellHeight)
+                }
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    contentPadding = PaddingValues(top = topPad, bottom = bottomPad),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.S),
+                ) {
+                    item { DaySlot(uiState.selectedDateKey, uiState.selectedDaySessions) }
+                }
             }
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                contentPadding = PaddingValues(top = topPad, bottom = bottomPad),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                daySlotItems(uiState)
-            }
-        }
-    } else {
-        ConstrainedContent {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = topPad, bottom = bottomPad),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                calendarItems(uiState, viewModel, cellHeight)
-                daySlotItems(uiState)
+        } else {
+            ConstrainedContent {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = contentPadding,
+                    verticalArrangement = Arrangement.spacedBy(SECTION_SPACING),
+                ) {
+                    calendarItems(uiState, actions, cellHeight)
+                    item { DaySlot(uiState.selectedDateKey, uiState.selectedDaySessions) }
+                }
             }
         }
     }
 }
 
-private fun LazyListScope.calendarItems(uiState: HistoryUiState, viewModel: HistoryViewModel, cellHeight: Dp) {
-    item {
-        MonthStepper(
-            label = TimeFormat.monthYear(uiState.currentMonth, LocalTimePatterns.current),
-            nextEnabled = uiState.hasNextMonth,
-            onPrevious = { viewModel.previousMonth() },
-            onNext = { viewModel.nextMonth() },
-        )
-    }
+private fun LazyListScope.calendarItems(uiState: HistoryUiState, actions: HistoryActions, cellHeight: Dp) {
+    item { MonthHeading(uiState, actions) }
     item {
         CalendarGrid(
             yearMonth = uiState.currentMonth,
@@ -163,48 +152,35 @@ private fun LazyListScope.calendarItems(uiState: HistoryUiState, viewModel: Hist
             trackingStartDate = uiState.trackingStartDate,
             today = uiState.today,
             countedThrough = uiState.countedThrough,
-            onDayClick = { viewModel.selectDay(it) },
+            onDayClick = actions.onDay,
             cellHeight = cellHeight,
         )
     }
 }
 
-private val MIN_CELL_HEIGHT = 48.dp
+@Composable
+private fun MonthHeading(uiState: HistoryUiState, actions: HistoryActions) {
+    MonthStepper(
+        label = TimeFormat.monthYear(uiState.currentMonth, LocalTimePatterns.current),
+        nextEnabled = uiState.hasNextMonth,
+        onPrevious = actions.onPreviousMonth,
+        onNext = actions.onNextMonth,
+    )
+}
 
-// A cell is only ~53dp wide on a phone, so an unbounded height stretches it into a ribbon. This cap
-// keeps the proportions sane and leaves the day slot on screen alongside the grid.
-private val MAX_CELL_HEIGHT = 80.dp
-
-// What the grid has to share the viewport with, measured from the composables themselves.
-private val MONTH_SELECTOR_HEIGHT = 48.dp
-private val WEEKDAY_HEADER_HEIGHT = 20.dp
-
-/**
- * The day-detail slot, sized to whichever of its states is tallest.
- *
- * That is the placeholder rather than the sessions. `EmptyState` is 24dp of padding at each end, a
- * 48dp icon, 12dp, a 24dp title line (Outfit `titleMedium`), 4dp and the message in `body2` at 20dp a
- * line: 176dp with two lines. Two is the most it takes at the default font scale, since the longest
- * message, "Tap a day in the calendar to see its sessions.", is 284dp of Manrope against 280dp of
- * room on a 360dp phone (20dp screen and 24dp placeholder padding each side), and still two lines in
- * the 232dp a 320dp phone leaves. The sessions state is a 24dp date, a 16dp summary and 4dp, then
- * three 28dp ledger rows at a 4dp pitch: 140dp.
- *
- * It is a constant rather than a measurement because the grid above has to be sized before the slot
- * below it is laid out. **Keep it in step with [daySlotItems]** — over-stating it costs the grid height
- * it could have used, and under-stating it pushes the slot off the bottom of the viewport.
- */
-private val DETAIL_SLOT_HEIGHT = 180.dp
-private val SECTION_SPACING = 16.dp
+/** How many sessions the day slot has room for under a calendar that fits; a longer day scrolls. */
+private const val LEDGER_ROWS_HELD = 3
 
 /**
- * The part of the above that grows with the user's font setting: the slot is text all the way down —
- * a title, a two-line message, or a date, a summary line and the ledger rows.
- *
- * Deliberately generous, and the two errors are not symmetric: over-stating only shrinks the grid,
- * which the 48dp cell floor absorbs by scrolling, whereas under-stating clips the slot.
+ * The day slot in each of its states, the ones the calendar leaves room for: nothing selected, a day
+ * that holds nothing, and a day of [LEDGER_ROWS_HELD] sessions. A sample's, never the record's, so the
+ * room is the same whichever day is tapped.
  */
-private val TEXT_CONTENT_HEIGHT = 110.dp
+private val daySlotProbes: List<@Composable () -> Unit> = listOf(
+    { DaySlot(dateKey = null, sessions = emptyList()) },
+    { DaySlot(SAMPLE_DATE_KEY, sessions = emptyList()) },
+    { DaySlot(SAMPLE_DATE_KEY, sampleSessions(LEDGER_ROWS_HELD)) },
+)
 
 /**
  * The selected day, as the rows the record actually holds.
@@ -217,67 +193,90 @@ private val TEXT_CONTENT_HEIGHT = 110.dp
  * There is no aggregation here beyond the day's own total, which is the sum of the rows printed
  * directly beneath it.
  */
-private fun LazyListScope.daySlotItems(uiState: HistoryUiState) {
-    val dateKey = uiState.selectedDateKey
-    val sessions = uiState.selectedDaySessions
-
+@Composable
+private fun DaySlot(dateKey: String?, sessions: List<CheckInSession>) {
     when {
-        dateKey == null -> item {
-            EmptyState(
-                icon = LeboncoinIcons.CalendarDotOutline,
-                title = stringResource(R.string.empty_day_detail_title),
-                message = stringResource(R.string.empty_day_detail_message),
+        dateKey == null -> EmptyState(
+            icon = LeboncoinIcons.CalendarDotOutline,
+            title = stringResource(R.string.empty_day_detail_title),
+            message = stringResource(R.string.empty_day_detail_message),
+        )
+
+        // The same start-aligned header a day with sessions has, so a tap on any day lands in one
+        // place; the line beneath names the absence where the summary would be. The hero placeholder
+        // above is for no selection only.
+        sessions.isEmpty() -> DayHeader(dateKey) {
+            Text(
+                text = stringResource(R.string.empty_day_sessions_message),
+                style = SparkTheme.typography.body2,
+                color = SparkTheme.colors.onBackgroundVariant,
             )
         }
 
-        sessions.isEmpty() -> item {
-            EmptyState(
-                icon = LeboncoinIcons.CalendarDotOutline,
-                // Names the day rather than restating "no day selected" — the tap did land.
-                title = TimeFormat.dateKeyWithWeekday(dateKey, LocalTimePatterns.current).orEmpty(),
-                message = stringResource(R.string.empty_day_sessions_message),
-            )
-        }
-
-        // Header and rows are **one** item, not one per session: the enclosing LazyColumn spaces
-        // its items for cards, and a ledger set at that pitch reads as a list of unrelated lines
-        // rather than as the shape of a day. The rows carry their own 4dp, as they do on Check-In.
-        else -> item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                DayHeader(dateKey, sessions)
-                // The open session is wanted: History would otherwise render today as incomplete
-                // against the Check-In screen, with nothing on the tab to explain the difference.
-                sessions.forEach { session -> SessionIntervalRow(session) }
-            }
+        // One item of the enclosing list, not one per session: that list spaces its items for cards,
+        // and a ledger set at that pitch reads as a list of unrelated lines rather than as the shape
+        // of a day. The rows carry their own 4dp, as they do on Check-In.
+        else -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.Xs)) {
+            DayHeader(dateKey) { DaySummary(sessions) }
+            // The open session is wanted: History would otherwise render today as incomplete
+            // against the Check-In screen, with nothing on the tab to explain the difference.
+            sessions.forEach { session -> SessionIntervalRow(session) }
         }
     }
 }
 
+/** The selected day's date in `titleMedium`, over [detail]: the day's summary, or the line saying it holds none. */
+@Composable
+private fun DayHeader(dateKey: String, detail: @Composable () -> Unit) {
+    Column(modifier = Modifier.padding(bottom = Spacing.Xs)) {
+        TimeFormat.dateKeyWithWeekday(dateKey, LocalTimePatterns.current)?.let { date ->
+            Text(
+                text = date,
+                style = LocalAppTypography.current.titleMedium,
+            )
+        }
+        detail()
+    }
+}
+
 /**
- * The day, and what it held.
+ * What the day held, as a subtitle in `caption`.
  *
  * The total sums only the completed intervals — an open one carries no `duration` — which is the
  * same figure the rows below print, added up. Nothing is measured against it.
  */
 @Composable
-private fun DayHeader(dateKey: String, sessions: List<CheckInSession>) {
-    val patterns = LocalTimePatterns.current
-    Column(modifier = Modifier.padding(bottom = 4.dp)) {
-        TimeFormat.dateKeyWithWeekday(dateKey, patterns)?.let { date ->
-            Text(
-                text = date,
-                style = LocalAppTypography.current.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-        Text(
-            text = stringResource(
-                R.string.day_sessions_summary,
-                pluralStringResource(R.plurals.sessions_count, sessions.size, sessions.size),
-                TimeFormat.durationShort(sessions.sumOf { it.duration ?: 0L }, patterns),
+private fun DaySummary(sessions: List<CheckInSession>) {
+    Text(
+        text = stringResource(
+            R.string.day_sessions_summary,
+            pluralStringResource(R.plurals.sessions_count, sessions.size, sessions.size),
+            TimeFormat.durationShort(sessions.sumOf { it.duration ?: 0L }, LocalTimePatterns.current),
+        ),
+        style = SparkTheme.typography.caption,
+        color = SparkTheme.colors.onBackgroundVariant,
+    )
+}
+
+@Preview(name = "English")
+@Preview(name = "Arabic", locale = "ar")
+@Preview(name = "2x font", fontScale = 2f)
+@Composable
+private fun HistoryContentPreview() {
+    val today = LocalDate.parse(SAMPLE_DATE_KEY)
+    CheckInAppTheme {
+        HistoryContent(
+            uiState = HistoryUiState(
+                currentMonth = YearMonth.from(today),
+                trackingStartDate = today.withDayOfMonth(1),
+                today = today,
+                countedThrough = today,
+                selectedDateKey = SAMPLE_DATE_KEY,
+                selectedDaySessions = sampleSessions(count = 2),
             ),
-            style = SparkTheme.typography.caption.highlight,
-            color = SparkTheme.colors.onBackgroundVariant,
+            twoPane = false,
+            contentPadding = screenContentPadding(PaddingValues()),
+            actions = HistoryActions(onPreviousMonth = {}, onNextMonth = {}, onDay = {}),
         )
     }
 }

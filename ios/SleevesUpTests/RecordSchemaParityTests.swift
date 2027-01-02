@@ -5,12 +5,8 @@ import XCTest
 
 /// The iOS record against the schema Android's Room exported for its current version: the same
 /// tables, columns, types, nullability, defaults, primary keys and indexes, so the SQL both apps
-/// write describes one record. `habits.channel_id`, a notification channel iOS has no counterpart
-/// for, is the one column Android has alone. Read from the repository through this file's path, so
-/// it runs on a simulator only.
+/// write describes one record. Read from the repository through this file's path, so it runs on a simulator only.
 final class RecordSchemaParityTests: XCTestCase {
-
-    private static let androidOnlyColumns: Set<String> = ["habits.channel_id"]
 
     private struct Column: Equatable, CustomStringConvertible {
         let name: String
@@ -29,8 +25,13 @@ final class RecordSchemaParityTests: XCTestCase {
     }
 
     func testTheRecordMatchesAndroidsExportedSchema() throws {
-        let android = try Self.androidSchema()
-        let database = try RecordDatabase.openInMemory(nowMs: 0)
+        let database = try DatabaseQueue()
+        try RecordDatabase.prepare(database, deviceId: "device", nowMs: 0)
+        try assertMatches(database, android: "com.checkin.app.data.local.AppDatabase")
+    }
+
+    private func assertMatches(_ database: DatabaseQueue, android name: String) throws {
+        let android = try Self.androidSchema(name)
         try database.read { db in
             for (table, expected) in android.columns {
                 let actual = try Row.fetchAll(db, sql: "PRAGMA table_info(\(table))").map { row in
@@ -39,15 +40,16 @@ final class RecordSchemaParityTests: XCTestCase {
                         defaultValue: row["dflt_value"], primaryKey: row["pk"] != 0
                     )
                 }
-                let shared = expected.filter { !Self.androidOnlyColumns.contains("\(table).\($0.name)") }
-                XCTAssertEqual(actual.sorted { $0.name < $1.name }, shared.sorted { $0.name < $1.name }, table)
+                XCTAssertEqual(actual.sorted { $0.name < $1.name }, expected.sorted { $0.name < $1.name }, table)
             }
             for (table, expected) in android.indexes {
                 let actual = try Row.fetchAll(db, sql: "PRAGMA index_list(\(table))")
                     .filter { ($0["origin"] as String) == "c" }
                     .map { row in
                         let name: String = row["name"]
-                        let columns = try String.fetchAll(db, sql: "SELECT name FROM pragma_index_info(?)", arguments: [name])
+                        let columns = try String.fetchAll(
+                            db, sql: "SELECT name FROM pragma_index_info(?)", arguments: [name]
+                        )
                         return Index(name: name, unique: row["unique"] == 1, columns: columns)
                     }
                 XCTAssertEqual(actual.sorted { $0.name < $1.name }, expected.sorted { $0.name < $1.name }, table)
@@ -56,14 +58,19 @@ final class RecordSchemaParityTests: XCTestCase {
     }
 
     /// The columns and indexes of each table in Android's exported schema, at its highest version.
-    private static func androidSchema() throws -> (columns: [String: [Column]], indexes: [String: [Index]]) {
+    private static func androidSchema(_ name: String) throws
+        -> (columns: [String: [Column]], indexes: [String: [Index]]) {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("../android/schemas/com.checkin.app.data.local.AppDatabase").standardized
+            .appendingPathComponent("../android/schemas/\(name)").standardized
         let versions = try FileManager.default.contentsOfDirectory(atPath: folder.path)
             .compactMap { Int($0.replacingOccurrences(of: ".json", with: "")) }
         let latest = try XCTUnwrap(versions.max())
-        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("\(latest).json")))
-        let entities = try XCTUnwrap(((json as? [String: Any])?["database"] as? [String: Any])?["entities"] as? [[String: Any]])
+        let json = try JSONSerialization.jsonObject(
+            with: Data(contentsOf: folder.appendingPathComponent("\(latest).json"))
+        )
+        let entities = try XCTUnwrap(
+            ((json as? [String: Any])?["database"] as? [String: Any])?["entities"] as? [[String: Any]]
+        )
         var columns: [String: [Column]] = [:]
         var indexes: [String: [Index]] = [:]
         for entity in entities {

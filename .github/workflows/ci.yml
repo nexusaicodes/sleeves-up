@@ -1,10 +1,14 @@
 name: CI
 
+# One job per app, each run only when a change reaches it, through the Makefile a person uses too. docs/build-and-ci.md, CI.
 on:
+  # `main` has no run of its own: the PR into it has checked the same tree.
   push:
-    branches: [ main, 'v[0-9]*' ]
+    branches: [ develop ]
+  # Any base, so that a PR stacked on another, or on a large feature's branch, is checked too.
   pull_request:
-    branches: [ main, 'v[0-9]*' ]
+    types: [ opened, synchronize, reopened, ready_for_review ]
+  workflow_dispatch:
 
 # One in-flight run per ref; newer pushes cancel older runs.
 concurrency:
@@ -15,178 +19,152 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Static analysis, tests, build & lint
+  # Which apps the change reaches. A plain diff rather than an action: only GitHub's and verified
+  # creators' may run. A push to develop names no base and so reaches both: a newer push cancels an
+  # older one's run, and only a run of everything also covers what the cancelled one left unchecked.
+  changes:
+    name: Changes
+    # A draft runs nothing until it is marked ready. The other jobs follow this one.
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          persist-credentials: false
-
-      # The wrapper jar is checked in and runs first; this fails on one that is not Gradle's own.
-      - name: Validate the Gradle wrapper
-        uses: gradle/actions/wrapper-validation@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
-
-      # The Gradle daemon is pinned to a JetBrains-vendor JDK 21
-      # (gradle/gradle-daemon-jvm.properties). Install JBR 21 so daemon toolchain
-      # detection has a matching JVM; JAVA_HOME then points at it.
-      - name: Set up JetBrains Runtime 21
-        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
-        with:
-          distribution: jetbrains
-          java-version: '21'
-          cache: gradle
-
-      # Static analysis runs before the build: ktlint and detekt need no compiled classpath, so a
-      # style or code-smell failure is reported in seconds rather than after a full assemble.
-      # verifyDocMap joins them for the same reason — it only reads CLAUDE.md and the source tree.
-      - name: Static analysis (ktlint + detekt) and doc map
-        run: >-
-          ./gradlew --stacktrace
-          -Dorg.gradle.java.installations.paths="$JAVA_HOME"
-          staticAnalysis :app:verifyDocMap
-
-      # The runner's preinstalled platforms can trail compileSdk. Platform packages carry a minor
-      # version from API 36.1 on, so compileSdk 37 is "android-37.0".
-      - name: Install the compileSdk platform
-        run: >-
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0"
-
-      # verifyLicenseCoverage resolves the release runtime classpath, so it runs here rather than
-      # with the static analysis above — that step is kept free of dependency resolution.
-      # verifyMergedManifest merges the release manifest, which also needs the resolved graph.
-      # :shared:jvmTest runs the shared module's tests on the JVM; its iOS targets need a macOS
-      # host, so this Linux runner does not build or run them.
-      - name: Run unit tests, verify licence coverage and merged manifest, assemble debug APK
-        run: >-
-          ./gradlew --stacktrace
-          -Dorg.gradle.java.installations.paths="$JAVA_HOME"
-          :app:testDebugUnitTest :shared:jvmTest :app:verifyLicenseCoverage :app:verifyMergedManifest
-          :app:assembleDebug
-
-      # verifyPackagedFonts reads the minified release APK, so it pays for the R8 build. It is kept
-      # in its own step so a typeface a library slipped in is named apart from a test failure.
-      - name: Verify packaged fonts (release APK)
-        run: >-
-          ./gradlew --stacktrace
-          -Dorg.gradle.java.installations.paths="$JAVA_HOME"
-          :app:verifyPackagedFonts
-
-      # Android lint catches what ktlint and detekt structurally cannot: manifest and resource
-      # problems, and AndroidX's own @RequiresOptIn markers, which the Kotlin compiler never
-      # enforces because they are declared Java-side. It needs a compiled classpath, so it runs
-      # last rather than with staticAnalysis.
-      - name: Android lint
-        run: >-
-          ./gradlew --stacktrace
-          -Dorg.gradle.java.installations.paths="$JAVA_HOME"
-          :app:lintDebug
-
-      - name: Upload lint report on failure
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: lint-report
-          path: android/build/reports/lint-results-debug.html
-          if-no-files-found: ignore
-
-      - name: Upload unit test report on failure
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: unit-test-report
-          path: |
-            android/build/reports/tests/testDebugUnitTest
-            shared/build/reports/tests/jvmTest
-          if-no-files-found: ignore
-
-      - name: Upload static analysis reports on failure
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: static-analysis-reports
-          path: |
-            android/build/reports/detekt
-            android/build/reports/ktlint
-            shared/build/reports/detekt
-            shared/build/reports/ktlint
-          if-no-files-found: ignore
-
-  # Whether the change reaches the iOS app or the shared code it links, which the iOS job builds.
-  # A plain diff rather than a paths action: only GitHub's and verified creators' actions may run.
-  ios-changes:
-    name: Detect iOS-relevant changes
-    runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
+      android: ${{ steps.diff.outputs.android }}
       ios: ${{ steps.diff.outputs.ios }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - id: diff
+      - name: Work out which apps the change reaches
+        id: diff
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null \
-            || git diff --name-only "$BASE" HEAD \
-              | grep -qE '^(shared/|ios/|gradle/|\.github/workflows/|android/schemas/|build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties)'; then
-            echo "ios=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ios=false" >> "$GITHUB_OUTPUT"
-          fi
+          BASE: ${{ github.event.pull_request.base.sha }}
+        # Named, since only a named bash fails a pipe whose first command failed.
+        shell: bash
+        run: scripts/changed-apps.sh "$BASE" | tee -a "$GITHUB_OUTPUT"
 
-  # The shared code's tests built for iOS, and the iOS app's unit tests, on a simulator. Advisory
-  # until it has run green for a while: it is not a required check, and a skipped run passes.
-  # The UI tests stay local (ios/README.md), since they keep state between runs.
-  ios:
-    name: iOS shared tests and app tests
-    needs: ios-changes
-    if: needs.ios-changes.outputs.ios == 'true'
-    runs-on: macos-26
-    timeout-minutes: 60
-    env:
-      XCODEGEN_SHA256: 620c9f0dc10849f94728ab5df52d225ebab8187439dd6fee1925e59e80dff892
+  # Quick, and so always run: what the other jobs stand on.
+  scripts:
+    name: Scripts
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Validate the Gradle wrapper
-        uses: gradle/actions/wrapper-validation@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+      - name: Check the scripts, hooks and workflows
+        run: make check-scripts
 
-      - name: Set up JetBrains Runtime 21
-        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+  android:
+    name: Android
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          distribution: jetbrains
-          java-version: '21'
-          cache: gradle
+          persist-credentials: false
 
-      # The Xcode the project is linked with locally (CLAUDE.md), inside Kotlin's tested range.
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+
+      # The compileSdk, which the runner's preinstalled platforms can trail.
+      - name: Select Android SDK 37
+        run: >-
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0"
+
+      # Packaging either app requires a sync server's https URL (docs/build-and-ci.md). Nothing built here
+      # ships or syncs, so neither job is given the real one.
+      - name: Set a placeholder sync server
+        run: echo "ORG_GRADLE_PROJECT_SYNC_BASE_URL=https://sync.invalid" >> "$GITHUB_ENV"
+
+      - name: Check Android
+        run: make check-android
+
+      # What a store gets, which the checks never build.
+      - name: Build the release
+        if: github.base_ref == 'main'
+        run: make build-android-release
+
+      - name: Upload the results on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-results
+          path: |
+            android/build/reports
+            build-logic/build/reports
+            shared/build/reports
+          if-no-files-found: ignore
+
+  ios:
+    name: iOS
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+
+      # Inside Kotlin's tested range. CHECKED_XCODE_VERSION in ios/project.yml names the same one.
       - name: Select Xcode 26.3
         run: sudo xcode-select -s /Applications/Xcode_26.3.app
 
-      - name: Run the shared tests on an iOS simulator
-        run: >-
-          ./gradlew --stacktrace
-          -Dorg.gradle.java.installations.paths="$JAVA_HOME"
-          :shared:iosSimulatorArm64Test
+      - name: Set a placeholder sync server
+        run: ios/Config/write-sync-config.sh https://sync.invalid
 
-      # XcodeGen 2.48.0's release, checked against its recorded hash.
-      - name: Install XcodeGen
-        run: |
-          curl -sSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.48.0/xcodegen.zip
-          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
-          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+      - name: Check iOS
+        run: make check-ios
 
-      # The committed Package.resolved pins GRDB's revision; resolving anything else fails.
-      - name: Generate the project and run the app's unit tests
-        working-directory: ios
-        run: |
-          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
-          mkdir -p SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
-          cp Package.resolved SleevesUp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
-          xcodebuild -project SleevesUp.xcodeproj -scheme SleevesUp \
-            -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
-            -disableAutomaticPackageResolution \
-            -only-testing:SleevesUpTests test
+      # What a store gets, which the checks never build.
+      - name: Build the release
+        if: github.base_ref == 'main'
+        run: make build-ios-release
+
+      - name: Upload the results on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-results
+          path: |
+            ios/build/tests.xcresult
+            shared/build/reports
+          if-no-files-found: ignore
+
+  # The one check a ruleset may require: it passes when every job the change needed passed, so the jobs
+  # above can be renamed or split without touching the ruleset. A failed `changes` skips both apps, and
+  # fails here.
+  passed:
+    name: CI passed
+    needs: [ changes, scripts, android, ios ]
+    if: ${{ always() && needs.changes.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Every job passed or was not needed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          SCRIPTS: ${{ needs.scripts.result }}
+          ANDROID: ${{ needs.android.result }}
+          ANDROID_REACHED: ${{ needs.changes.outputs.android }}
+          IOS: ${{ needs.ios.result }}
+          IOS_REACHED: ${{ needs.changes.outputs.ios }}
+        run: scripts/ci-passed.sh "$CHANGES" "$SCRIPTS" "$ANDROID" "$ANDROID_REACHED" "$IOS" "$IOS_REACHED"

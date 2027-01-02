@@ -8,13 +8,25 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تتحقق الكاميرا الأمامية من وجودك عند تسجيل الحضور أو الانصراف."
+            "value" : "تتحقق الكاميرا الأمامية من وجودك عند تسجيل الحضور أو تسجيل الانصراف."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The front camera checks you're here when you check in or out."
+            "value" : "The front camera checks you're here when you check in or check out."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cámara frontal comprueba que estás aquí cuando haces check-in o check-out."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक इन या चेक आउट करते समय सामने का कैमरा देखता है कि आप यहाँ हैं।"
           }
         }
       }
@@ -33,6 +45,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Face ID confirms it's you when the camera can't."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID confirma que eres tú cuando la cámara no puede."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जब कैमरा यह नहीं कर पाता, तब Face ID पुष्टि करता है कि यह आप ही हैं।"
           }
         }
       }

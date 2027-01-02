@@ -23,7 +23,7 @@ object SessionRules {
     }
 
     /** What a check-in for [habitId] meets, given the habit of the open session, or null with none open. */
-    fun conflictFor(openHabitId: Long?, habitId: Long): OpenConflict = when (openHabitId) {
+    fun conflictFor(openHabitId: String?, habitId: String): OpenConflict = when (openHabitId) {
         null -> OpenConflict.NONE
         habitId -> OpenConflict.SAME_HABIT
         else -> OpenConflict.OTHER_HABIT
@@ -46,7 +46,7 @@ object SessionRules {
 
     /**
      * The stop instant of a session closed at its day boundary, which nobody chose: [boundaryAtMs]
-     * (the instant an Android alarm was armed for, or else [dayBoundaryFor]), held no earlier than the
+     * (its own midnight), held no earlier than the
      * check-in and no later than [nowMs], in that order. When a clock moved back puts now before the
      * check-in, now wins: a stop in the future is never right.
      */

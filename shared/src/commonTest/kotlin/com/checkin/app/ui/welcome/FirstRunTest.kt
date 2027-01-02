@@ -19,7 +19,12 @@ class FirstRunTest {
     fun `a fresh install is owed the welcome before anything else`() {
         assertEquals(
             Step.WELCOME,
-            FirstRun.step(seenWelcome = false, habitNeedsName = true, askedNotifications = false),
+            FirstRun.step(
+                seenWelcome = false,
+                habitOwed = true,
+                askedNotifications = false,
+                joiningAccount = false,
+            ),
         )
     }
 
@@ -27,13 +32,26 @@ class FirstRunTest {
     fun `the welcome hands off to the notification request`() {
         assertEquals(
             Step.ASK_NOTIFICATIONS,
-            FirstRun.step(seenWelcome = true, habitNeedsName = false, askedNotifications = false),
+            FirstRun.step(
+                seenWelcome = true,
+                habitOwed = false,
+                askedNotifications = false,
+                joiningAccount = false,
+            ),
         )
     }
 
     @Test
     fun `nothing is owed once both have been done`() {
-        assertEquals(Step.NONE, FirstRun.step(seenWelcome = true, habitNeedsName = false, askedNotifications = true))
+        assertEquals(
+            Step.NONE,
+            FirstRun.step(
+                seenWelcome = true,
+                habitOwed = false,
+                askedNotifications = true,
+                joiningAccount = false,
+            ),
+        )
     }
 
     /**
@@ -45,25 +63,98 @@ class FirstRunTest {
     fun `an unnamed habit is named before the notification request and the app`() {
         assertEquals(
             Step.NAME_HABIT,
-            FirstRun.step(seenWelcome = true, habitNeedsName = true, askedNotifications = false),
+            FirstRun.step(
+                seenWelcome = true,
+                habitOwed = true,
+                askedNotifications = false,
+                joiningAccount = false,
+            ),
         )
         assertEquals(
             Step.NAME_HABIT,
-            FirstRun.step(seenWelcome = true, habitNeedsName = true, askedNotifications = true),
+            FirstRun.step(seenWelcome = true, habitOwed = true, askedNotifications = true, joiningAccount = false),
         )
     }
 
     /** The welcome still comes first: it is where a fresh install names its habit to begin with. */
     @Test
     fun `the welcome outranks naming`() {
-        assertEquals(Step.WELCOME, FirstRun.step(seenWelcome = false, habitNeedsName = true, askedNotifications = true))
+        assertEquals(
+            Step.WELCOME,
+            FirstRun.step(
+                seenWelcome = false,
+                habitOwed = true,
+                askedNotifications = true,
+                joiningAccount = false,
+            ),
+        )
     }
 
     /** Never guessed before the habits table answers, in either direction. */
     @Test
     fun `an unanswered naming question holds everything after the welcome`() {
-        assertEquals(Step.PENDING, FirstRun.step(seenWelcome = true, habitNeedsName = null, askedNotifications = false))
-        assertEquals(Step.PENDING, FirstRun.step(seenWelcome = true, habitNeedsName = null, askedNotifications = true))
+        assertEquals(
+            Step.PENDING,
+            FirstRun.step(
+                seenWelcome = true,
+                habitOwed = null,
+                askedNotifications = false,
+                joiningAccount = false,
+            ),
+        )
+        assertEquals(
+            Step.PENDING,
+            FirstRun.step(seenWelcome = true, habitOwed = null, askedNotifications = true, joiningAccount = false),
+        )
+    }
+
+    /** A sign-in begun from the naming page holds the app, and naming, until the record arrives. */
+    @Test
+    fun `joining an account outranks naming and the app`() {
+        assertEquals(
+            Step.JOIN_ACCOUNT,
+            FirstRun.step(seenWelcome = true, habitOwed = true, askedNotifications = false, joiningAccount = true),
+        )
+        assertEquals(
+            Step.JOIN_ACCOUNT,
+            FirstRun.step(seenWelcome = true, habitOwed = false, askedNotifications = true, joiningAccount = true),
+        )
+    }
+
+    /** Before sync's database answers, nothing is drawn: not naming, and not the app. */
+    @Test
+    fun `an unanswered join question holds everything after the welcome`() {
+        assertEquals(
+            Step.PENDING,
+            FirstRun.step(seenWelcome = true, habitOwed = true, askedNotifications = true, joiningAccount = null),
+        )
+    }
+
+    /** An account with no record yet leaves the habit unnamed, so naming is still owed after the join. */
+    @Test
+    fun `naming is still owed after a join that brought no names`() {
+        assertEquals(
+            Step.NAME_HABIT,
+            FirstRun.step(
+                seenWelcome = true,
+                habitOwed = true,
+                askedNotifications = false,
+                joiningAccount = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `the welcome outranks joining`() {
+        assertEquals(
+            Step.WELCOME,
+            FirstRun.step(
+                seenWelcome = false,
+                habitOwed = true,
+                askedNotifications = false,
+                joiningAccount = true,
+            ),
+        )
     }
 
     /**
@@ -76,7 +167,12 @@ class FirstRunTest {
     fun `an install updated onto this build still sees the welcome`() {
         assertEquals(
             Step.WELCOME,
-            FirstRun.step(seenWelcome = false, habitNeedsName = false, askedNotifications = true),
+            FirstRun.step(
+                seenWelcome = false,
+                habitOwed = false,
+                askedNotifications = true,
+                joiningAccount = false,
+            ),
         )
     }
 
@@ -89,18 +185,18 @@ class FirstRunTest {
         val walked = mutableListOf<Step>()
 
         repeat(4) {
-            val step = FirstRun.step(seenWelcome, needsName, askedNotifications)
+            val step = FirstRun.step(seenWelcome, needsName, askedNotifications, joiningAccount = false)
             walked += step
             when (step) {
                 Step.WELCOME -> seenWelcome = true
                 Step.NAME_HABIT -> needsName = false
                 Step.ASK_NOTIFICATIONS -> askedNotifications = true
-                Step.PENDING, Step.NONE -> Unit
+                Step.PENDING, Step.JOIN_ACCOUNT, Step.NONE -> Unit
             }
         }
 
         assertEquals(listOf(Step.WELCOME, Step.NAME_HABIT, Step.ASK_NOTIFICATIONS, Step.NONE), walked)
-        assertEquals(Step.NONE, FirstRun.step(seenWelcome, needsName, askedNotifications))
+        assertEquals(Step.NONE, FirstRun.step(seenWelcome, needsName, askedNotifications, joiningAccount = false))
     }
 
     /**
@@ -118,71 +214,14 @@ class FirstRunTest {
     }
 
     @Test
-    fun `the widget page waits for the second day with a session`() {
-        assertFalse(
-            FirstRun.widgetPageOwed(
-                seenWelcome = true,
-                seenWidgetPage = false,
-                daysWithSession = 0,
-                widgetPlaced = false,
-            ),
-        )
-        assertFalse(
-            FirstRun.widgetPageOwed(
-                seenWelcome = true,
-                seenWidgetPage = false,
-                daysWithSession = 1,
-                widgetPlaced = false,
-            ),
-        )
-        assertTrue(
-            FirstRun.widgetPageOwed(
-                seenWelcome = true,
-                seenWidgetPage = false,
-                daysWithSession = 2,
-                widgetPlaced = false,
-            ),
-        )
-        assertTrue(
-            FirstRun.widgetPageOwed(
-                seenWelcome = true,
-                seenWidgetPage = false,
-                daysWithSession = 40,
-                widgetPlaced = false,
-            ),
-        )
-    }
-
-    /** The tour carries the page, so an install still owing the tour meets it there, not alone. */
-    @Test
-    fun `the widget page is never owed ahead of the tour`() {
-        assertFalse(
-            FirstRun.widgetPageOwed(
-                seenWelcome = false,
-                seenWidgetPage = false,
-                daysWithSession = 5,
-                widgetPlaced = false,
-            ),
-        )
+    fun `the widget page waits for the first check-out`() {
+        assertFalse(FirstRun.widgetPageOwed(seenWidgetPage = false, checkedOut = false, widgetPlaced = false))
+        assertTrue(FirstRun.widgetPageOwed(seenWidgetPage = false, checkedOut = true, widgetPlaced = false))
     }
 
     @Test
     fun `the widget page is shown once and not to whoever has a widget placed`() {
-        assertFalse(
-            FirstRun.widgetPageOwed(
-                seenWelcome = true,
-                seenWidgetPage = true,
-                daysWithSession = 5,
-                widgetPlaced = false,
-            ),
-        )
-        assertFalse(
-            FirstRun.widgetPageOwed(
-                seenWelcome = true,
-                seenWidgetPage = false,
-                daysWithSession = 5,
-                widgetPlaced = true,
-            ),
-        )
+        assertFalse(FirstRun.widgetPageOwed(seenWidgetPage = true, checkedOut = true, widgetPlaced = false))
+        assertFalse(FirstRun.widgetPageOwed(seenWidgetPage = false, checkedOut = true, widgetPlaced = true))
     }
 }

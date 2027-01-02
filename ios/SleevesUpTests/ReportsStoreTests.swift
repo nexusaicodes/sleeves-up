@@ -14,26 +14,22 @@ final class ReportsStoreTests: XCTestCase {
     private let hour: Int64 = 3_600_000
 
     private var nowMs: Int64 = 0
-    private var defaults: UserDefaults!
-    private var uuids = 0
 
     override func setUp() async throws {
-        defaults = UserDefaults(suiteName: "ReportsStoreTests")!
-        defaults.removePersistentDomain(forName: "ReportsStoreTests")
         nowMs = utcJun15At0900
     }
 
     private func makeStores() throws -> (ReportsStore, SessionStore, HabitStore) {
-        let database = try RecordDatabase.openInMemory(nowMs: 0)
         let now = { [unowned self] in Clock.date(ms: self.nowMs) }
+        let stores = try RecordStores.inMemory(now: now)
         let utc = { TimeZone(identifier: "UTC")! }
-        let reports = ReportsStore(database: database, now: now, zone: utc)
-        let sessions = SessionStore(database: database, zones: SessionZones(defaults: defaults), now: now, zone: utc)
-        let habits = HabitStore(database: database, now: now) { [unowned self] in
-            uuids += 1
-            return "uuid-\(uuids)"
-        }
-        try reports.reload()
+        let reports = ReportsStore(database: stores.database, now: now, zone: utc)
+        let sessions = SessionStore(stores: stores, now: now, zone: utc)
+        let habits = HabitStore(stores: stores, now: now)
+        try habits.reload()
+        let seed = try habits.id(nil)
+        try reports.show(habitId: seed)
+        try sessions.show(habitId: seed)
         return (reports, sessions, habits)
     }
 
@@ -87,15 +83,38 @@ final class ReportsStoreTests: XCTestCase {
     func testFiguresAreTheShownHabitsAloneAndASwitchReturnsToTheMonthInProgress() throws {
         let (reports, sessions, habits) = try makeStores()
         try sessionOnJune10(sessions)
-        XCTAssertEqual(try habits.create(name: "Reading"), .saved)
+        assertSaved(try habits.create(name: "Reading"))
         try reports.previousMonth()
 
-        try reports.show(habitId: 2)
+        try reports.show(habitId: try habits.id("Reading"))
         XCTAssertEqual(ReportText.scopeLabel(reports.scope), "June 2026")
         XCTAssertNil(reports.figures)
 
-        try reports.show(habitId: 1)
+        try reports.show(habitId: try habits.id(nil))
         XCTAssertEqual(reports.figures?.showedUpDays, 1)
+    }
+
+    func testAnArchivedHabitCountsNoDayAfterItsArchive() throws {
+        let (reports, sessions, habits) = try makeStores()
+        try sessionOnJune10(sessions)
+        let id = try habits.id(nil)
+        nowMs = utcJun10At0900 + 48 * hour
+        XCTAssertEqual(try habits.archive(id), .archived)
+        nowMs = utcJun15At0900
+        try reports.reload()
+        XCTAssertEqual(reports.figures?.totalDays, 2, "the 10th and 11th, not the archive's own day")
+        XCTAssertEqual(reports.figures?.showedUpDays, 1)
+
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        guard case let .file(file) = try reports.export(habitName: "Gym", into: folder) else {
+            return XCTFail("the archived habit's record exports")
+        }
+        XCTAssertTrue(file.lastPathComponent.contains("2026-06-11"), file.lastPathComponent)
+
+        assertSaved(try habits.restore(id))
+        try reports.reload()
+        XCTAssertEqual(reports.figures?.totalDays, 5, "restored, it counts to yesterday again")
     }
 
     func testTheMonthAndAllTimeSteps() throws {
@@ -135,11 +154,11 @@ final class ReportsStoreTests: XCTestCase {
             return XCTFail("a window with a completed day writes a file")
         }
         XCTAssertEqual(url.lastPathComponent, "checkin_gym_2026-06-10_2026-06-14.csv", "today is still in progress")
-        let zeros = ",,,0.00,0,0,0,0,0,0\n"
+        let zeros = ",,,0.00,0,0,0,0,0,0,0\n"
         XCTAssertEqual(
             try String(contentsOf: url, encoding: .utf8),
             CsvFormatKt.csvHeader()
-                + "2026-06-10,09:00 AM,10:00 AM,1.00,1,0,1,0,0,0\n"
+                + "2026-06-10,09:00 AM,10:00 AM,1.00,1,0,1,0,0,0,0\n"
                 + "2026-06-11" + zeros + "2026-06-12" + zeros + "2026-06-13" + zeros + "2026-06-14" + zeros
         )
     }
@@ -154,6 +173,8 @@ final class ReportsStoreTests: XCTestCase {
         nowMs += hour
         try sessions.checkOut()
         try reports.previousMonth()
-        XCTAssertEqual(try reports.export(habitName: "Gym", into: exportFolder()), .nothing, "a month before the record")
+        XCTAssertEqual(
+            try reports.export(habitName: "Gym", into: exportFolder()), .nothing, "a month before the record"
+        )
     }
 }

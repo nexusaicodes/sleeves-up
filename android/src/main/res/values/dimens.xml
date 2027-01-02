@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The home-screen widget's metrics (docs/design-system.md, Platform differences: Android's
+         widget is a 3x1 strip with a 24dp mark and a 15sp label). -->
+    <dimen name="widget_label_text_size">15sp</dimen>
+    <dimen name="widget_padding">16dp</dimen>
+    <dimen name="widget_mark_size">24dp</dimen>
+    <dimen name="widget_label_gap">12dp</dimen>
+</resources>

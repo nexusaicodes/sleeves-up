@@ -1,6 +1,7 @@
 package com.checkin.app.time
 
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -29,7 +30,7 @@ class DayClockTest {
     fun `a DST-transition day still yields a positive delay to its own midnight`() {
         // US spring-forward day; the 02:00->03:00 jump is earlier and doesn't touch 23:45 -> next midnight.
         // 2026-03-08T23:45 in New York, pinned with java.time.
-        val delay = DayClock.millisUntilNextMidnight(1_773_027_900_000L, TimeZone.of("America/New_York"))
+        val delay = DayClock.millisUntilNextMidnight(1_773_027_900_000L, TimeZoneContext.System.get("America/New_York"))
         assertTrue(delay in 1L..DayClock.MAX_TICK_MS)
         assertEquals(15 * 60 * 1000L, delay)
     }

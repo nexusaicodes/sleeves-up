@@ -7,10 +7,10 @@ import SwiftUI
 /// shared `PresenceCheckRules`: the first face the camera reports passes, with nothing to press;
 /// device unlock is offered after `DEVICE_UNLOCK_OFFERED_AFTER_MS`, or at once when the camera
 /// cannot look; and it is never a dead end. A pass plays the shared confirmation (the viewfinder
-/// closing, the brand mark settling in it, a success haptic) before handing back. With no passcode set, iOS gives an app no way to open
-/// passcode settings, so the fallback says where to set one (iOS rule 6). **Not now** always leaves
-/// with nothing written. The gate is titled with what it will write, and a gate left for longer than
-/// the shared `REQUEST_EXPIRY_MS` is dismissed when the app comes back, as Android's is.
+/// closing, the brand mark settling in it, a success haptic) before handing back. With no passcode set, iOS
+/// gives an app no way to open passcode settings, so the fallback says where to set one (iOS rule 6). **Not
+/// now** always leaves with nothing written. The gate is titled with what it will write, and a gate left for
+/// longer than the shared `REQUEST_EXPIRY_MS` is dismissed when the app comes back, as Android's is.
 struct PresenceGateView: View {
 
     /// The action and the habit it writes to, in the Check-In button's words.
@@ -23,7 +23,7 @@ struct PresenceGateView: View {
     @State private var cameraUsable: Bool?
     /// The whole face in view, in the preview's coordinates; nil while there is none.
     @State private var face: CGRect?
-    /// Where the viewfinder holds once the pass is shown: the face as it was then.
+    /// Where the viewfinder fades from once the pass is shown: the face as it was then.
     @State private var lockedFace: CGRect?
     @State private var startedAt = Date()
     @State private var openedAtMs = Clock.nowMs(Date())
@@ -32,12 +32,16 @@ struct PresenceGateView: View {
     @State private var passed: Pass?
     @State private var stage = GateStage.looking
     @State private var needsPasscode = false
+    /// Whether the device has an unlock to fall back on, re-read on every return to the app.
+    @State private var unlockAvailable = DeviceUnlock.isAvailable()
+    @State private var biometry = Biometry.current
+    @ScaledMetric(relativeTo: .subheadline) private var biometryIconSize: CGFloat = Size.icon
 
     private var rules: PresenceCheckRules { PresenceCheckRules.shared }
 
-    /// The scrim under everything drawn over the preview, dense enough that the vermilion error still
-    /// reads 4.5:1 over a white wall.
-    private static let scrimAlpha = 0.88
+    /// Night paper under the title, the message and the fallback drawn over the preview; its strength
+    /// is `Opacity.overlayPanel`'s.
+    private static let panel = Palette.nightPaper.opacity(Opacity.overlayPanel)
 
     /// How the check passed, which decides whether the looking state's minimum still applies.
     private enum Pass { case face, deviceUnlock }
@@ -55,19 +59,26 @@ struct PresenceGateView: View {
                 Viewfinder(stage: stage, face: stage == .looking ? face : lockedFace)
                     .ignoresSafeArea()
             }
-            // What sits over the preview is in the night scheme on a scrim, whatever the appearance,
-            // so it reads over a white wall as over a dark room. The preview itself stays visible.
-            VStack(spacing: 20) {
+            statusScrim
+            // What sits over the preview is in the night scheme on night paper, whatever the
+            // appearance, so it reads over a white wall as over a dark room. The preview itself stays
+            // visible. **Not now** sits 16 below the status bar and the card 16 above the bottom safe
+            // area, both 20 from the screen's sides, as on Android.
+            VStack(spacing: Spacing.l) {
                 HStack {
                     Spacer()
-                    Button("Not now", action: onDismiss)
-                        .font(AppFont.labelLarge)
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: 48)
-                        .background(Palette.nightPaper.opacity(Self.scrimAlpha), in: Capsule())
+                    Button(action: onDismiss) {
+                        Text("Not now")
+                            .font(AppFont.labelLarge)
+                            .padding(.horizontal, Spacing.l)
+                            .frame(minHeight: Size.minTouchTarget)
+                            .background(Self.panel, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.pressed)
                 }
                 Spacer()
-                VStack(spacing: 16) {
+                VStack(spacing: Spacing.m) {
                     Text(title)
                         .font(AppFont.titleMedium)
                         .multilineTextAlignment(.center)
@@ -75,26 +86,39 @@ struct PresenceGateView: View {
                         passcodeHelp
                     } else {
                         Text(message)
-                            .font(AppFont.bodyLarge)
-                            .foregroundStyle(cameraUsable == false ? Palette.nightVermilion : Palette.nightInk)
+                            .font(AppFont.bodyMedium)
+                            .foregroundStyle(stage == .looking ? Palette.nightInkMuted : Palette.nightInk)
                             .multilineTextAlignment(.center)
-                        if rules.offersFallback(passed: passed != nil, usingDeviceUnlock: usingDeviceUnlock, searchTimedOut: searchTimedOut) {
+                        if rules.offersFallback(
+                            passed: passed != nil, usingDeviceUnlock: usingDeviceUnlock, searchTimedOut: searchTimedOut
+                        ) {
                             Button(action: useDeviceUnlock) {
-                                Text("Use device unlock").frame(maxWidth: .infinity)
+                                HStack(spacing: Spacing.s) {
+                                    Image(systemName: biometrySymbol)
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(width: biometryIconSize, height: biometryIconSize)
+                                        .accessibilityHidden(true)
+                                    Text("Use device unlock")
+                                }
                             }
-                            .buttonStyle(NightPrimaryButtonStyle())
+                            .buttonStyle(.tertiary)
                         }
                     }
                 }
-                .padding(20)
+                .padding(Spacing.l)
                 .frame(maxWidth: .infinity)
-                .background(Palette.nightPaper.opacity(Self.scrimAlpha), in: RoundedRectangle(cornerRadius: Corner.surface))
+                .background(Self.panel, in: RoundedRectangle(cornerRadius: Corner.surface))
                 .readableWidth()
             }
-            .padding(16)
+            .padding(.horizontal, Spacing.gutter)
+            .padding(.vertical, Spacing.l)
             .foregroundStyle(Palette.nightInk)
             .environment(\.colorScheme, .dark)
         }
+        // The preview runs under the status bar in both appearances, so its symbols are light
+        // throughout the check, over the scrim.
+        .preferredColorScheme(.dark)
         .task { await startLooking() }
         .task(id: cameraUsable) { await waitForFallback() }
         // Scoped to the view, so a gate dismissed inside the confirmation never goes on to pass.
@@ -102,45 +126,96 @@ struct PresenceGateView: View {
         .sensoryFeedback(.success, trigger: stage) { _, new in new == .confirmed }
         .onDisappear { watcher?.stop() }
         .onChange(of: face != nil) { _, present in
-            guard rules.passes(facePresent: present, usingDeviceUnlock: usingDeviceUnlock), passed == nil else { return }
+            guard rules.passes(facePresent: present, usingDeviceUnlock: usingDeviceUnlock), passed == nil
+            else { return }
             passed = .face
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             // The unlock prompt itself leaves and returns to active, and its answer is never stale.
             if !usingDeviceUnlock, passed == nil,
-               rules.isStale(raisedAtMs: openedAtMs, nowMs: Clock.nowMs(Date())) {
+               GateExpiry.shared.isStale(raisedAtMs: openedAtMs, nowMs: Clock.nowMs(Date())) {
                 onDismiss()
                 return
             }
             // Back from Settings: a passcode set there makes device unlock available.
-            if needsPasscode, DeviceUnlock.isAvailable() { needsPasscode = false }
+            biometry = Biometry.current
+            unlockAvailable = DeviceUnlock.isAvailable()
+            if needsPasscode, unlockAvailable { needsPasscode = false }
         }
     }
 
     private var message: String {
         if stage != .looking { return String(app: "You're here!") }
-        if cameraUsable == false { return String(app: "This camera can't check for a face. Use device unlock instead.") }
-        if searchTimedOut { return String(app: "Still looking. You can use device unlock instead.") }
-        return String(app: "Looking for a face…")
+        // With no passcode, the button beneath is the route to set one, so both fallback lines name it.
+        if cameraUsable == false {
+            return unlockAvailable
+                ? String(app: "This camera is unsupported. Use device unlock instead.")
+                : String(app: "This camera is unsupported. Set a passcode to use device unlock instead.")
+        }
+        if searchTimedOut {
+            return unlockAvailable
+                ? String(app: "Still looking. You can use device unlock instead.")
+                : String(app: "Still looking. Set a passcode to use device unlock instead.")
+        }
+        return String(app: "Looking for you…")
+    }
+
+    /// Night paper at `Opacity.overlayDim` behind the status bar, the status bar's height, so its
+    /// light symbols read over a white wall as over a dark room.
+    private var statusScrim: some View {
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                Palette.nightPaper.opacity(Opacity.overlayDim).frame(height: proxy.safeAreaInsets.top)
+                Spacer(minLength: 0)
+            }
+            .ignoresSafeArea(edges: .top)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private var passcodeHelp: some View {
-        VStack(spacing: 12) {
-            Text("Set a passcode to use device unlock").font(AppFont.titleMedium)
+        Group {
+            Text("Set a passcode to use device unlock").font(AppFont.titleMedium).accessibilityAddTraits(.isHeader)
             Text("Open Settings, then \(passcodeSettingsName), and turn on a passcode. Then come back here.")
+                .font(AppFont.bodyMedium)
+                .foregroundStyle(Palette.nightInkMuted)
                 .multilineTextAlignment(.center)
+        }
+    }
+
+    /// The device's biometry: the hardware it has, which names its Settings entry, and whether that
+    /// biometry can unlock right now (enrolled, not locked out, a passcode set). `LAContext` reports
+    /// the hardware whether or not it can be used.
+    private struct Biometry {
+        let hardware: LABiometryType
+        let usable: Bool
+
+        static var current: Biometry {
+            let context = LAContext()
+            let usable = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+            return Biometry(hardware: context.biometryType, usable: usable)
         }
     }
 
     /// The Settings entry for this device, which names its biometry.
     private var passcodeSettingsName: String {
-        let context = LAContext()
-        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
-        switch context.biometryType {
+        switch biometry.hardware {
         case .touchID: return String(app: "Touch ID & Passcode")
         case .faceID: return String(app: "Face ID & Passcode")
         default: return String(app: "Passcode")
+        }
+    }
+
+    /// The fallback's icon, Android's fingerprint in this device's own biometry, or a lock where the
+    /// unlock is a passcode alone.
+    private var biometrySymbol: String {
+        guard biometry.usable else { return "lock" }
+        switch biometry.hardware {
+        case .touchID: return "touchid"
+        case .faceID: return "faceid"
+        default: return "lock"
         }
     }
 
@@ -185,7 +260,8 @@ struct PresenceGateView: View {
         // Set before the prompt, so a face found behind it cannot pass the gate under the dialog.
         usingDeviceUnlock = true
         Task {
-            let unlocked = await DeviceUnlock.ask(reason: String(app: "Use your device unlock to verify your presence"))
+            // The prompt names what the unlock will write, in the gate's own title.
+            let unlocked = await DeviceUnlock.ask(reason: title) == .unlocked
             usingDeviceUnlock = false
             if unlocked, passed == nil { passed = .deviceUnlock }
         }
@@ -239,18 +315,5 @@ private struct CameraPreview: UIViewRepresentable {
             preview?.frame = bounds
             CATransaction.commit()
         }
-    }
-}
-
-/// The gate's one filled button, in the night scheme: cream under night paper.
-private struct NightPrimaryButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(AppFont.titleMedium)
-            .padding(.horizontal, 24)
-            .frame(minHeight: 56)
-            .foregroundStyle(Palette.nightPaper)
-            .background(Palette.nightInk, in: Capsule())
-            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }

@@ -1,13 +1,11 @@
 package com.checkin.app.launch
 
-import com.checkin.app.data.local.Habit
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.HabitRepository
-import com.checkin.app.notify.nudge.PostedNudges
+import com.checkin.app.launch.PresenceCheckSignal.Reason
+import com.checkin.app.notify.nudge.NudgeResponses
+import com.checkin.app.platform.guarded
 import com.checkin.app.time.TimeSource
-import com.checkin.app.ui.presence.PresenceCheckSignal
-import com.checkin.app.ui.presence.PresenceCheckSignal.Reason
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -29,19 +27,21 @@ interface TapNotices {
  * [TapRouting] against the rows as they are now — never by what the tapped surface showed, which can
  * be hours stale.
  *
- * The order inside each is the point: the rows are read before a nudge is retired, so a failed read
- * leaves the nudge to tap again, and a habit is selected before its gate is raised, so the screen
- * behind the gate is the habit the tap was about.
+ * The order inside each is the point: the rows are read before a reminder is snoozed and retired, so
+ * a failed read leaves the reminder posted to tap again and its ladder untouched, and a habit is
+ * selected before its gate is raised, so the screen behind the gate is the habit the tap was about.
  *
  * Runs on the application [scope], which has no exception handler, so nothing here throws: a failure
  * raises nothing, writes nothing and reports [TapNotices.notResolved]. [PresenceCheckSignal.resolvingTaps]
  * is raised for the whole of each resolution, so the root draws nothing (and a cold start keeps its
  * splash screen) until the outcome lands.
  */
+@Suppress("LongParameterList") // One seam per parameter; TapResolverTest stands each up on its own.
 class TapResolver(
     private val habits: HabitRepository,
     private val sessions: CheckInRepository,
-    private val postedNudges: PostedNudges,
+    private val responses: NudgeResponses,
+    private val signal: PresenceCheckSignal,
     private val timeSource: TimeSource,
     private val scope: CoroutineScope,
     private val notices: TapNotices,
@@ -50,15 +50,16 @@ class TapResolver(
 ) {
 
     /**
-     * A nudge was tapped, about one habit. The nudge is retired on the tap rather than after the gate
-     * resolves: it has served its purpose the moment it is tapped, whether or not the check-in that
-     * follows completes, and nothing the app posts is autoCancel. A nudge posted before habits existed
-     * carries no [habitUuid] and is about the seed habit.
+     * A habit reminder was tapped, or its Check In pressed, which is the same intent. The tap counts
+     * as a snooze, recorded and retired at the tap, after both reads, rather than after the gate
+     * resolves: the reminder has served its purpose the moment it is tapped, nothing the app posts is
+     * autoCancel, and if the gate is abandoned the next ring comes one snooze length after the tap
+     * rather than over the gate. A uuid no habit carries does nothing and records nothing.
      */
-    fun nudgeTapped(habitUuid: String?) = resolve {
-        val habit = if (habitUuid == null) habits.byId(Habit.SEED_ID) else habits.byUuid(habitUuid)
+    fun nudgeTapped(habitUuid: String) = resolve {
+        val habit = habits.byId(habitUuid)
         val runningHabitId = sessions.getActiveSession()?.habitId
-        habit?.let { postedNudges.retire(it.id) }
+        habit?.let { responses.tapped(it) }
         TapRouting.forHabit(habit, runningHabitId)
     }
 
@@ -77,27 +78,25 @@ class TapResolver(
      * rather than leaving the picker up. A second pick landing before the first has resolved is
      * ignored, since it would race the first to the gate.
      */
-    fun habitPicked(habitId: Long) {
-        if (PresenceCheckSignal.resolvingTaps.value > 0) return
+    fun habitPicked(habitId: String) {
+        if (signal.resolvingTaps.value > 0) return
         resolve {
-            PresenceCheckSignal.clear()
+            signal.clear()
             TapRouting.forHabit(habits.byId(habitId), sessions.getActiveSession()?.habitId)
         }
     }
 
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private fun resolve(decide: suspend () -> TapOutcome) {
         // Raised before the launch, so not one frame of the nav host is drawn in between.
-        PresenceCheckSignal.resolvingTaps.update { it + 1 }
+        signal.resolvingTaps.update { it + 1 }
         scope.launch {
             try {
-                apply(decide())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                withContext(noticeContext) { notices.notResolved() }
+                guarded(
+                    "TapResolver.resolve",
+                    onFailure = { withContext(noticeContext) { notices.notResolved() } },
+                ) { apply(decide()) }
             } finally {
-                PresenceCheckSignal.resolvingTaps.update { it - 1 }
+                signal.resolvingTaps.update { it - 1 }
             }
         }
     }
@@ -113,12 +112,12 @@ class TapResolver(
                 // A refused select means a session opened since the routing read; the repository's
                 // own check would refuse the check-in anyway.
                 if (habits.select(outcome.habitId)) {
-                    PresenceCheckSignal.raise(Reason.CHECK_IN, timeSource.nowMillis(), outcome.habitId)
+                    signal.raise(Reason.CHECK_IN, timeSource.nowMillis(), outcome.habitId)
                 } else {
                     withContext(noticeContext) { notices.notResolved() }
                 }
-            TapOutcome.CheckOut -> PresenceCheckSignal.raise(Reason.CHECK_OUT_FROM_WIDGET, timeSource.nowMillis())
-            TapOutcome.ChooseHabit -> PresenceCheckSignal.choose(timeSource.nowMillis())
+            TapOutcome.CheckOut -> signal.raise(Reason.CHECK_OUT_FROM_WIDGET, timeSource.nowMillis())
+            TapOutcome.ChooseHabit -> signal.choose(timeSource.nowMillis())
         }
     }
 }

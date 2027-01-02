@@ -33,8 +33,8 @@ enum class LibraryLicense(val displayName: String, val url: String, val bundled:
     ),
 
     /**
-     * Spark and FileKit. Bundled text: MIT asks for the copyright and permission notice to be
-     * included with every copy, and both ship inside the APK.
+     * Spark, FileKit and the Checker Framework. Bundled text: MIT asks for the copyright and
+     * permission notice to be included with every copy, and all three ship inside the APK.
      */
     MIT(
         displayName = "MIT License",
@@ -75,16 +75,15 @@ data class OpenSourceLibrary(
 /**
  * Everything redistributed inside the app, grouped by project rather than by artifact.
  *
- * The release runtime classpath resolves to 71 group ids, which collapse into the projects below.
- * Grouping is only sound because the license is uniform within each group — where it isn't, the
+ * The release runtime classpath's group ids collapse into the projects below. Grouping is only sound because the license is uniform within each group — where it isn't, the
  * group carries both, as CameraX does: its camera-core POM declares BSD alongside Apache-2.0 for the
  * libyuv it embeds.
  *
- * **This list is the resolved classpath, not the dependency block.** Guava's ListenableFuture,
- * AutoValue's annotations and JSpecify are all redistributed in the APK without
- * appearing in `app/build.gradle.kts`, so a list built from that file alone would omit them.
+ * **This list is the resolved classpath, not the dependency block.** Guava, Dagger,
+ * AutoValue's annotations and JSpecify are all redistributed in the APK without appearing in
+ * `android/build.gradle.kts`, so a list built from that file alone would omit them.
  *
- * Every entry is Apache-2.0, MIT (Spark and FileKit), the OFL, or the BSD that rides along with
+ * Every entry is Apache-2.0, MIT (Spark, FileKit and the Checker Framework), the OFL, or the BSD that rides along with
  * CameraX, except the in-app update stack: Play In-App Updates (Play Core terms) and the two Play
  * services artifacts it needs, basement and tasks (Android SDK License). Presence detection runs
  * on the camera hardware, so no ML library is on the classpath, and no other Play services
@@ -93,15 +92,15 @@ data class OpenSourceLibrary(
  *
  * Keeping this by hand means it can drift when a dependency is added, so drift detection is
  * automated while the wording stays human. Two checks cover it: `OpenSourceLibrariesTest` guards the
- * shape of the list but cannot see the Gradle graph, and **`./gradlew :app:verifyLicenseCoverage`**
- * (defined in `app/build.gradle.kts`, hooked to `check`, run in CI) resolves the release runtime
+ * shape of the list but cannot see the Gradle graph, and **`scripts/gradle.sh :app:verifyLicenseCoverage`**
+ * (defined in `build-logic/`, hooked to `check`, run in CI) resolves the release runtime
  * classpath and fails naming any group id no entry's `coordinates` covers. It checks `res/font/`
- * the same way, since a typeface is redistributed like a dependency but has no Maven coordinate,
- * and fails on any typeface in the release build's final assets, where a library can slip one in.
+ * the same way, since a typeface is redistributed like a dependency but has no Maven coordinate.
+ * One a library slips into the app is `verifyPackagedFonts`'s to find, in the finished release APK.
  *
  * So a new dependency does not need anyone to remember: the build says which group is unattributed.
  * To write the entry, list the graph with
- * `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` and group by Maven group id.
+ * `scripts/gradle.sh :app:dependencies --configuration releaseRuntimeClasspath` and group by Maven group id.
  */
 val OPEN_SOURCE_LIBRARIES: List<OpenSourceLibrary> = listOf(
     OpenSourceLibrary(
@@ -125,14 +124,14 @@ val OPEN_SOURCE_LIBRARIES: List<OpenSourceLibrary> = listOf(
         licenses = listOf(LibraryLicense.APACHE_2_0),
     ),
     OpenSourceLibrary(
-        name = "kotlinx libraries",
+        name = "kotlinx Libraries",
         coordinates = "org.jetbrains.kotlinx:*",
         copyright = "Copyright © JetBrains s.r.o.",
         licenses = listOf(LibraryLicense.APACHE_2_0),
     ),
     OpenSourceLibrary(
-        name = "Guava ListenableFuture",
-        coordinates = "com.google.guava:listenablefuture:1.0",
+        name = "Guava",
+        coordinates = "com.google.guava:*",
         copyright = "Copyright © The Guava Authors",
         licenses = listOf(LibraryLicense.APACHE_2_0),
     ),
@@ -161,12 +160,76 @@ val OPEN_SOURCE_LIBRARIES: List<OpenSourceLibrary> = listOf(
         licenses = listOf(LibraryLicense.PLAY_CORE_TOS),
         note = R.string.licenses_note_play,
     ),
+    // One literal, however long: verifyLicenseCoverage reads each entry's coordinates as one string.
+    @Suppress("ktlint:standard:max-line-length")
     OpenSourceLibrary(
         name = "Google Play services",
-        coordinates = "com.google.android.gms:play-services-basement,play-services-tasks",
+        coordinates = "com.google.android.gms:play-services-base,play-services-basement,play-services-location,play-services-places-placereport,play-services-tasks",
         copyright = "Copyright © Google LLC",
         licenses = listOf(LibraryLicense.ANDROID_SDK_LICENSE),
         note = R.string.licenses_note_play_services,
+    ),
+    OpenSourceLibrary(
+        name = "Play Billing",
+        coordinates = "com.android.billingclient:billing",
+        copyright = "Copyright © Google LLC",
+        licenses = listOf(LibraryLicense.ANDROID_SDK_LICENSE),
+        note = R.string.licenses_note_play_billing,
+    ),
+    OpenSourceLibrary(
+        name = "Google Datatransport",
+        coordinates = "com.google.android.datatransport:*",
+        copyright = "Copyright © Google LLC",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
+        note = R.string.licenses_note_datatransport,
+    ),
+    OpenSourceLibrary(
+        name = "Firebase Encoders",
+        coordinates = "com.google.firebase:firebase-encoders,firebase-encoders-json,firebase-encoders-proto",
+        copyright = "Copyright © Google LLC",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
+    ),
+    OpenSourceLibrary(
+        name = "javax.inject",
+        coordinates = "javax.inject:javax.inject",
+        copyright = "Copyright © The JSR-330 Expert Group",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
+    ),
+    OpenSourceLibrary(
+        name = "Jakarta Inject",
+        coordinates = "jakarta.inject:jakarta.inject-api",
+        copyright = "Copyright © Eclipse Foundation and contributors",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
+    ),
+    OpenSourceLibrary(
+        name = "Dagger",
+        coordinates = "com.google.dagger:dagger",
+        copyright = "Copyright © The Dagger Authors",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
+    ),
+    OpenSourceLibrary(
+        name = "FindBugs JSR-305 Annotations",
+        coordinates = "com.google.code.findbugs:jsr305",
+        copyright = "Copyright © The JSR-305 Expert Group",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
+    ),
+    OpenSourceLibrary(
+        name = "Error Prone Annotations",
+        coordinates = "com.google.errorprone:error_prone_annotations",
+        copyright = "Copyright © The Error Prone Authors",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
+    ),
+    OpenSourceLibrary(
+        name = "J2ObjC Annotations",
+        coordinates = "com.google.j2objc:j2objc-annotations",
+        copyright = "Copyright © Google LLC",
+        licenses = listOf(LibraryLicense.APACHE_2_0),
+    ),
+    OpenSourceLibrary(
+        name = "Checker Framework Qualifiers",
+        coordinates = "org.checkerframework:checker-qual",
+        copyright = "Copyright © The Checker Framework developers",
+        licenses = listOf(LibraryLicense.MIT),
     ),
     OpenSourceLibrary(
         name = "Spark",
@@ -240,5 +303,12 @@ val OPEN_SOURCE_LIBRARIES: List<OpenSourceLibrary> = listOf(
         copyright = "Copyright © 2019 IBM Corp.",
         licenses = listOf(LibraryLicense.OFL_1_1),
         note = R.string.licenses_note_plex_arabic,
+    ),
+    OpenSourceLibrary(
+        name = "IBM Plex Sans Devanagari",
+        coordinates = "font:plex_devanagari_*",
+        copyright = "Copyright © 2019 IBM Corp.",
+        licenses = listOf(LibraryLicense.OFL_1_1),
+        note = R.string.licenses_note_plex_devanagari,
     ),
 )

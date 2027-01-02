@@ -8,6 +8,7 @@ import com.adevinta.spark.icons.LeboncoinIcons
 import com.adevinta.spark.icons.ManWalkingOutline
 import com.adevinta.spark.icons.ShareExternal
 import com.adevinta.spark.icons.SparkIcon
+import com.adevinta.spark.icons.UndoArrow
 
 /**
  * The app's directional Spark icons, each flipped under a right-to-left layout by [mirroredInRtl].
@@ -23,5 +24,6 @@ object AppIcons {
     val ChevronEnd: SparkIcon = LeboncoinIcons.ChevronVerticalRight.mirroredInRtl()
     val Walking: SparkIcon = LeboncoinIcons.ManWalkingOutline.mirroredInRtl()
     val Book: SparkIcon = LeboncoinIcons.Book.mirroredInRtl()
+    val Restore: SparkIcon = LeboncoinIcons.UndoArrow.mirroredInRtl()
     val OpenElsewhere: SparkIcon = LeboncoinIcons.ShareExternal.mirroredInRtl()
 }

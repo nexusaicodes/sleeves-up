@@ -1,7 +1,6 @@
 package com.checkin.app.ui.presence
 
 import com.checkin.app.ui.components.BrandGridMotion
-import com.checkin.app.util.MILLIS_PER_MINUTE
 
 /**
  * How long the gate looks without finding a face before device unlock is offered.
@@ -14,12 +13,12 @@ import com.checkin.app.util.MILLIS_PER_MINUTE
  *
  * Long enough that a user raising the phone into position never sees the escape hatch at all, and
  * short enough that one the camera cannot resolve is not left waiting on it. Where the wait is
- * measured **from** is the call site's decision and a load-bearing one — see the effect that spends
- * this budget in `PresenceCheckScreen`.
+ * measured **from** is the call site's decision and a load-bearing one — see Android's
+ * `PresenceCheckState.awaitTimeout`.
  */
 const val DEVICE_UNLOCK_OFFERED_AFTER_MS = 10_000L
 
-/** The decisions `PresenceCheckScreen` makes over the readings, the clock and the prompt. */
+/** The decisions `PresenceCheckState` makes over the readings, the clock and the prompt. */
 object PresenceCheckRules {
 
     /**
@@ -72,14 +71,20 @@ object PresenceCheckRules {
      */
     const val MIN_LOOKING_MS = 600L
 
-    /** The viewfinder closing onto the face once a pass is shown, before the mark lands in it. */
+    /** The viewfinder turning brass once a pass is shown, before it starts to fade. */
+    const val BRASS_MS = 100L
+
+    /**
+     * The preview dimming once a pass is shown, before the mark lands. The viewfinder fades over the
+     * same length, starting [BRASS_MS] in, so it is gone early in the mark's settle.
+     */
     const val LOCK_MS = 250L
 
     /** The landed mark and "You're here!" staying up before the gate hands back. */
     const val HOLD_MS = 300L
 
     /**
-     * The whole confirmation, from the viewfinder locking to the gate handing back: the lock, the
+     * The whole confirmation, from the viewfinder letting go to the gate handing back: the release, the
      * brand mark's settle and the hold. About 1.2 seconds, the same on both apps.
      */
     val CONFIRMATION_MS: Long = LOCK_MS + BrandGridMotion.SETTLED_MS.toLong() + HOLD_MS
@@ -90,17 +95,4 @@ object PresenceCheckRules {
      */
     fun confirmationDelayMs(startedAtMs: Long, nowMs: Long): Long =
         (MIN_LOOKING_MS - (nowMs - startedAtMs)).coerceIn(0L, MIN_LOOKING_MS)
-
-    /**
-     * How long a gate request from a tap outside the app stays live unanswered.
-     *
-     * Long enough to cover the round trip the gate legitimately makes out of the app — the recovery
-     * screen sends the user to system settings and they come back — and far short of the gap that
-     * makes a request meaningless: a tap abandoned at 09:00 and answered that evening would write a
-     * check-in onto the wrong day, on a row nothing can edit.
-     */
-    const val REQUEST_EXPIRY_MS: Long = 10 * MILLIS_PER_MINUTE
-
-    /** Whether a request raised at [raisedAtMs] has outlived [REQUEST_EXPIRY_MS] by [nowMs]. */
-    fun isStale(raisedAtMs: Long, nowMs: Long): Boolean = nowMs - raisedAtMs > REQUEST_EXPIRY_MS
 }

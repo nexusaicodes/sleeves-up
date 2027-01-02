@@ -17,7 +17,7 @@ struct CheckInWidget: Widget {
                 .environment(\.locale, AppLocale.current)
         }
         .configurationDisplayName(Text(verbatim: "Sleeves Up"))
-        .description("Check in from your home screen")
+        .description("Check in or check out from your home screen")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -54,7 +54,7 @@ struct FaceProvider: TimelineProvider {
     /// a tap still opens the app, which decides. A session past its day boundary is drawn closed.
     static func read(now: Date) -> FaceRead {
         let unread = FaceRead(face: .checkIn, boundary: nil, afterBoundary: .checkIn)
-        guard let folder = try? RecordLocation.folder() else { return unread }
+        guard let folder = recorded("CheckInWidget.folder", { try RecordLocation.folder() }) else { return unread }
         let path = folder.appendingPathComponent(RecordLocation.fileName).path
         guard FileManager.default.fileExists(atPath: path) else { return unread }
         var configuration = Configuration()
@@ -63,11 +63,13 @@ struct FaceProvider: TimelineProvider {
         do {
             let queue = try DatabaseQueue(path: path, configuration: configuration)
             let (names, open) = try queue.read { db in
-                let names = try String?.fetchAll(db, sql: "SELECT name FROM habits WHERE archived = 0 ORDER BY id ASC")
+                let names = try String?.fetchAll(
+                    db, sql: "SELECT name FROM habits WHERE status = 'active' ORDER BY created_at, id"
+                )
                 let open = try Row.fetchOne(db, sql: """
                     SELECT sessions.id AS id, habits.name AS name FROM sessions
                     JOIN habits ON habits.id = sessions.habit_id
-                    WHERE sessions.stopped_at IS NULL LIMIT 1
+                    WHERE sessions.ended_at IS NULL LIMIT 1
                     """)
                 return (names, open)
             }
@@ -78,6 +80,7 @@ struct FaceProvider: TimelineProvider {
             let running = WidgetFace.of(activeNames: names, openSession: .some(open["name"] as String?))
             return FaceRead(face: running, boundary: boundary, afterBoundary: closed)
         } catch {
+            Diagnostics.record("CheckInWidget.read", error)
             return unread
         }
     }
@@ -87,13 +90,13 @@ private struct FaceView: View {
     let face: WidgetFace
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // The mark at rest is the ink at 40%, at full colour while a session is open.
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            // The mark at rest is the ink at the widget's rest alpha, at full colour while a session is open.
             Image("Mark")
                 .renderingMode(.template)
                 .resizable()
                 .frame(width: 32, height: 32)
-                .foregroundStyle(Palette.ink.opacity(face.sessionOpen ? 1 : 0.4))
+                .foregroundStyle(Palette.ink.opacity(face.sessionOpen ? 1 : Palette.widgetRestAlpha))
                 .accessibilityHidden(true)
             Spacer(minLength: 0)
             Text(face.text)

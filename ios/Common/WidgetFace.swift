@@ -38,4 +38,7 @@ enum WidgetFace: Equatable {
 
     /// The widget's kind, which a placed widget names: frozen once one is on a home screen.
     static let kind = "CheckInWidget"
+
+    /// The Control Center control's kind, which a placed control names: frozen once one is placed.
+    static let controlKind = "CheckInControl"
 }

@@ -3,43 +3,56 @@ package com.checkin.app.notify.nudge
 import com.checkin.app.util.MILLIS_PER_MINUTE
 
 /**
- * How often a nudge may be sent. Its own file because this is what anyone tuning nudge cadence is
- * looking for, and the three files they would try first — [NudgeEligibility], which reads these
- * values but does not own them, [NudgeSchedule], which owns the bands, and the Android app's
- * `NudgeCatalog`, which owns the copy — are all dead ends.
+ * How often a habit reminder may ring. Its own file because this is what anyone tuning reminder
+ * cadence is looking for, and the three files they would try first — [NudgeEligibility], which reads
+ * the snooze length through [NudgeFacts] but does not own it, [NudgeSchedule], which owns the bands,
+ * and the Android app's `NudgeCatalog`, which owns the copy — are all dead ends.
  *
- * Frequency is bounded two ways and the band is **not** one of them: this object holds the gap,
- * and [NudgeSnapshot.spentToday] is the other — one nudge per habit per day. **There is no daily
- * cap across habits**, deliberately: a user with four habits asked for four reminders, and a cap
- * would decide on their behalf which habits go unmentioned. The gap is what stops those reminders
- * arriving as a burst.
+ * The ladder rules ([NudgeDay]) take the gap between rings from here: the snooze length after a
+ * Snooze, a tap or a check-out, doubling with each ring left alone since then up to [MAX_GAP_MINUTES]
+ * ([gapMs]). A swipe or Clear is a ring left alone. **There is no daily cap across habits**, deliberately:
+ * a user with four habits asked for four reminders, and a cap would decide on their behalf which
+ * habits go unmentioned. Nor is there a gap between habits: no two active habits share a reminder
+ * minute ([NudgeSchedule.clashFor]). A ring already due when an alarm is armed or a plan is made
+ * comes one snooze length later, whatever step its ladder's back-off has reached, so nothing here
+ * sets a delay of its own.
  */
 object NudgeConfig {
     /**
-     * The minimum spacing between two nudges, **whichever habits they belong to**.
+     * The snooze lengths a habit may choose, in minutes, ascending. It is the gap before the next ring
+     * after a Snooze, a tap or a check-out, and the first step of the doubling ([gapMs]) when rings are
+     * left alone.
      *
-     * Global rather than per habit, because per habit it would bound nothing: each habit sends once
-     * a day anyway. What it stops is two habits with the same time — or one whose inexact alarm
-     * slipped into another's — arriving back to back as a pair of high-importance messages, which
-     * reads as the app malfunctioning rather than as two reminders.
-     *
-     * Note this defers a nudge rather than cancelling it: the nudge is not marked sent, and
-     * [NudgeEligibility.nextAlarmAcross] arms the alarm for the instant the gap clears while the
-     * band is still open. That is what keeps the rule from silently costing a habit its reminder,
-     * and why [NudgeSchedule]'s latest choosable time leaves room for it before midnight.
+     * None is under ten because Android's alarm quotas cannot hold one: an inexact allow-while-idle
+     * alarm fires at most about seven times an hour in Doze (the pre-S compat quota, which inexact
+     * ones keep whatever the target SDK), shared with the session reminders, and far less often in
+     * the lower standby buckets. The alarm is inexact besides, so copy that names the
+     * interval says "after" so many minutes and never promises an exact one.
      */
-    const val MIN_GAP_MS = 90L * MILLIS_PER_MINUTE
+    val SNOOZE_MINUTES: List<Int> = listOf(10, 15, 20, 30, 45)
+
+    /** A habit's snooze length before one has been chosen for it. */
+    const val DEFAULT_SNOOZE_MINUTES = 10
+
+    /** The snooze length a [stored] value stands for: a value that is not a choice reads as the default. */
+    fun snoozeMinutes(stored: Int): Int = if (stored in SNOOZE_MINUTES) stored else DEFAULT_SNOOZE_MINUTES
+
+    /** The longest gap between two rings of a ladder, however many were left alone. */
+    const val MAX_GAP_MINUTES = 60
 
     /**
-     * How long the alarm waits when the nudge it is armed for is already due — see
-     * [NudgeEligibility.nextAlarmAt].
-     *
-     * Only an arm made off the back of something else lands on a due nudge: a process start, a new
-     * reminder time, a pass that threw. The commonest of those is the user opening the app, and firing
-     * then posts "you haven't checked in" seconds later over the screen they opened to check in from.
-     * Half an hour gives them the chance to, and the pass that fires then asks again. It is also
-     * what keeps a pass that throws every time from re-arming itself at the alarm's minimum
-     * futurity, a wake every few seconds for the rest of the band.
+     * The gap after a ring, in milliseconds, when [ringsSinceReset] rings have gone unanswered since the
+     * last reset (a Snooze, a tap or any check-out today), that ring included: [snoozeMinutes] for none
+     * or one, then doubling with each further ring, up to [MAX_GAP_MINUTES]. With a 10-minute snooze
+     * the gaps run 10, 20, 40, 60, 60…
      */
-    const val DUE_NOW_DELAY_MS = 30L * MILLIS_PER_MINUTE
+    fun gapMs(snoozeMinutes: Int, ringsSinceReset: Int): Long {
+        var minutes = snoozeMinutes
+        var step = 1
+        while (step < ringsSinceReset && minutes < MAX_GAP_MINUTES) {
+            minutes *= 2
+            step++
+        }
+        return minOf(minutes, MAX_GAP_MINUTES) * MILLIS_PER_MINUTE
+    }
 }

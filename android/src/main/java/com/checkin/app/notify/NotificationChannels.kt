@@ -16,6 +16,9 @@ import com.checkin.app.R
  * changed value here is ignored on any install that already has the channel. Revising it for
  * everyone means a new id, which resets the settings above. The app has an install base, so both are
  * frozen in practice: append a new id, never edit one.
+ *
+ * Deleting a channel **tombstones** it, so a reused id inherits the old settings. Retired ids are
+ * appended to the retired lists, never replaced and never reused.
  */
 object NotificationChannels {
 
@@ -24,13 +27,13 @@ object NotificationChannels {
     /** The open session's "Still checked in?" reminder; a habit's own reminder is its nudge channel. */
     const val SESSION_REMINDER = "reminder_channel"
 
+    /** Why sync refused a check-in or check-out: another device holds the session (`RefusalNotices`). */
+    const val SYNC = "sync_channel"
+
     /**
-     * The seed habit's reminder channel — the id the single pre-habits nudge channel had, kept so an
-     * updated install's channel, and every setting the user made on it, becomes that habit's. Every
-     * later habit's channel is built from its uuid instead (see [HabitChannels]). The ids live on the
-     * habit row, so nothing posts by this constant; it stays as the frozen record of the id, and
-     * `HabitTest` pins it equal to `Habit.SEED_CHANNEL_ID`, which is what the database seeds.
-     * Frozen for the reasons in the object doc, like every habit's id.
+     * The single pre-habits reminder channel, later the seed habit's. Retired with the record's
+     * migration, which names every habit's channel from its id; the habit reconcile deletes it
+     * (`AndroidHabitChannels.sync`). Kept as the frozen record of the id, never reused.
      */
     const val NUDGE = "nudge_channel"
 
@@ -74,6 +77,18 @@ object NotificationChannels {
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
                 description = context.getString(R.string.reminder_channel_description)
+            },
+        )
+
+        // HIGH, as the session reminder: it answers a check-in or check-out just tapped, often from
+        // the widget or the tray with the app already gone, and nothing else says it did not happen.
+        manager.createNotificationChannel(
+            NotificationChannel(
+                SYNC,
+                context.getString(R.string.sync_channel_name),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = context.getString(R.string.sync_channel_description)
             },
         )
     }

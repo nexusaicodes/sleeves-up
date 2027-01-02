@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -31,6 +32,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
+/** Immutable snapshot the History screen renders. */
 data class HistoryUiState(
     val currentMonth: YearMonth,
     /** The day of the first session, or null until one exists. Read from the sessions, never stored. */
@@ -38,7 +40,7 @@ data class HistoryUiState(
     val today: LocalDate,
     /**
      * The last day the calendar shades — [today] once it has been checked out of, otherwise
-     * yesterday. See `ConsistencyStats.countedThrough`.
+     * yesterday; for an archived habit, where its counting ended. See `ConsistencyStats.countedThrough`.
      */
     val countedThrough: LocalDate,
     val summaries: Map<String, DailyAggregate> = emptyMap(),
@@ -52,6 +54,7 @@ data class HistoryUiState(
     )
 }
 
+/** The History tab: the shown habit's month of days, and the sessions of the day tapped. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModel(
     private val repository: CheckInRepository,
@@ -68,8 +71,9 @@ class HistoryViewModel(
     // The habit on screen. Every query below is scoped to it, and each re-subscribes only when it
     // actually changes — the flow is deduped at source, so a write to either table does not. Shared,
     // so the three pipelines below read one subscription rather than opening three.
-    private val habitId = habits.selectedHabitIdFlow()
+    private val record = habits.shownRecordFlow()
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
+    private val habitId = record.map { it.habitId }.distinctUntilChanged()
 
     // Month summaries, re-queried when the visible month or the habit changes and never on a
     // resume. The Room flow re-emits on every write on its own, so a resume tick would only tear the
@@ -103,15 +107,17 @@ class HistoryViewModel(
     private val day = timeSource.dayTrigger(refresh)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), timeSource.today())
 
-    val uiState: StateFlow<HistoryUiState> = combine(day, habitId) { today, habit ->
-        today to habit
+    val uiState: StateFlow<HistoryUiState> = combine(day, record) { today, shown ->
+        today to shown
     }
-        .flatMapLatest { (today, habit) -> repository.trackingStartFlow(habit).map { Triple(today, habit, it) } }
-        .flatMapLatest { (today, habit, start) ->
+        .flatMapLatest { (today, shown) ->
+            repository.trackingStartFlow(shown.habitId).map { Triple(today, shown, it) }
+        }
+        .flatMapLatest { (today, shown, start) ->
             combine(
                 monthData,
                 selectedSessions,
-                repository.countedThroughFlow(habit, today),
+                repository.countedThroughFlow(shown.habitId, today, shown.archivedAt),
             ) { monthPair, selection, countedThrough ->
                 val (month, summaries) = monthPair
                 val (selectedKey, sessions) = selection

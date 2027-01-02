@@ -22,7 +22,7 @@ data class UpdateStatus(val availableVersionCode: Int?, val flexibleAllowed: Boo
  * Seam over Play In-App Updates, flexible flow only.
  *
  * The library asks the Play Store app over IPC and declares no permission; the Play Store does the
- * network lookup, so the app's no-`INTERNET` claim stands. Every call answers "nothing to do" rather
+ * network lookup, so paid sync stays the app's one network use. Every call answers "nothing to do" rather
  * than throwing: a sideloaded or debug install, an account that doesn't own the app, a missing or
  * outdated Play Store and a failed `Task` all look the same to a user, which is no offer at all.
  */
@@ -47,34 +47,34 @@ class PlayAppUpdates(context: Context) : AppUpdates {
     private var lastInfo: AppUpdateInfo? = null
 
     override fun check(onResult: (UpdateStatus?) -> Unit) {
-        runCatching {
+        guarded("AppUpdates.check", onFailure = { onResult(null) }) {
             manager.appUpdateInfo
                 .addOnSuccessListener { info ->
                     lastInfo = info
                     onResult(info.toStatus())
                 }
                 .addOnFailureListener { onResult(null) }
-        }.onFailure { onResult(null) }
+        }
     }
 
     override fun startFlexible(launcher: ActivityResultLauncher<IntentSenderRequest>): Boolean {
         val info = lastInfo ?: return false
         lastInfo = null
-        return runCatching {
+        return guarded("AppUpdates.startFlexible", fallback = false) {
             manager.startUpdateFlowForResult(info, launcher, AppUpdateOptions.defaultOptions(AppUpdateType.FLEXIBLE))
-        }.getOrDefault(false)
+        }
     }
 
     override fun completeUpdate() {
-        runCatching { manager.completeUpdate() }
+        guarded("AppUpdates.completeUpdate") { manager.completeUpdate() }
     }
 
     override fun watchDownloads(onDownloaded: () -> Unit): () -> Unit {
         val listener = InstallStateUpdatedListener { state ->
             if (state.installStatus() == InstallStatus.DOWNLOADED) onDownloaded()
         }
-        runCatching { manager.registerListener(listener) }
-        return { runCatching { manager.unregisterListener(listener) } }
+        guarded("AppUpdates.watchDownloads") { manager.registerListener(listener) }
+        return { guarded("AppUpdates.unwatchDownloads") { manager.unregisterListener(listener) } }
     }
 
     private fun AppUpdateInfo.toStatus() = UpdateStatus(

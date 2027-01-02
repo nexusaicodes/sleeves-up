@@ -1,5 +1,6 @@
 package com.checkin.app.ui.presence
 
+import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -15,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.checkin.app.platform.Diagnostics
 
 private const val TAG = "DeviceUnlock"
 
@@ -32,6 +34,13 @@ private const val ALLOWED_AUTHENTICATORS = BIOMETRIC_STRONG or DEVICE_CREDENTIAL
  */
 internal fun deviceUnlockStatus(context: Context): Int =
     BiometricManager.from(context).canAuthenticate(ALLOWED_AUTHENTICATORS)
+
+/**
+ * Whether the device has a screen lock (a PIN, pattern or password) at all. Narrower than
+ * [deviceUnlockStatus], which also fails for a lock that cannot be asked for right now.
+ */
+internal fun hasScreenLock(context: Context): Boolean =
+    context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
 
 /**
  * Opens the system screen that sets up a screen lock — the fallback's fallback, when there is no
@@ -129,6 +138,7 @@ internal fun rememberDeviceUnlock(
             // camera path too.
             runCatching { prompt.authenticate(promptInfo) }.onFailure { e ->
                 Log.e(TAG, "Device unlock could not be raised", e)
+                Diagnostics.record("DeviceUnlock.authenticate", e)
                 onEnded()
                 onError(unavailableMessage)
             }

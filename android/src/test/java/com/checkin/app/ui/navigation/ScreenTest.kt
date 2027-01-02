@@ -21,6 +21,12 @@ class ScreenTest {
         assertEquals(routes.size, routes.toSet().size)
     }
 
+    /** The retired route keeps its own page in the graph, so a screen on it would register it twice. */
+    @Test
+    fun `no screen takes the retired route`() {
+        assertTrue(allScreens.none { it.route == RETIRED_HABITS_ROUTE })
+    }
+
     @Test
     fun `every screen carries a title`() {
         assertTrue(allScreens.all { it.titleRes != 0 })

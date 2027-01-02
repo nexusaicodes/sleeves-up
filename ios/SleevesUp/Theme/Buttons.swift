@@ -1,32 +1,51 @@
 import SwiftUI
 
 /// The app's buttons, Spark's rebranded set: `primary` is ink (one per screen), `secondary` brass,
-/// `tertiary` outlined and `ghost` text alone. Each keeps a 48-point target whatever it looks like.
-/// None is ever red: an action is coloured by what it does, never by an outcome.
+/// `tertiary` outlined and `ghost` text alone (`link` the same, its label underlined: the naming
+/// step's other way in), every label in Label (`labelLarge`). Each is 48 tall in content;
+/// `fullScreen` is the primary at 56, the action pinned below a full-screen page. None is ever red: an
+/// action is coloured by what it does, never by an outcome.
 struct AppButtonStyle: ButtonStyle {
 
     enum Kind { case primary, secondary, tertiary, ghost }
 
     var kind: Kind = .primary
-    var height: CGFloat = 56
-    var font: Font = AppFont.titleMedium
+    var height: CGFloat = Size.minTouchTarget
+    var font: Font = AppFont.labelLarge
+    /// A label colour other than the kind's own: the welcome tour's Skip, crossing to the night
+    /// scheme's ink over the clip.
+    var tint: Color?
+    /// Underlines the label, so a ghost reads as a link: a hairline `Spacing.s` below the last line's
+    /// baseline, clear of descenders, where `.underline()` would touch them.
+    var underlined = false
+
+    /// The design system's full-screen button: the tour's, the naming step's.
+    static let fullScreenHeight: CGFloat = 56
 
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(font)
+            .overlay(alignment: Alignment(horizontal: .center, vertical: .lastTextBaseline)) {
+                if underlined {
+                    Rectangle()
+                        .frame(height: Size.hairline)
+                        .alignmentGuide(.lastTextBaseline) { $0[.top] - Spacing.s }
+                }
+            }
+            .padding(.bottom, underlined ? Spacing.s : 0)
             .lineLimit(2)
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 24)
-            .frame(minHeight: kind == .ghost ? 48 : height)
-            .foregroundStyle(labelColor)
+            .padding(.horizontal, Spacing.xl)
+            .frame(minHeight: kind == .ghost ? Size.minTouchTarget : height)
+            .foregroundStyle(tint ?? labelColor)
             .background(fill, in: Capsule())
             .overlay {
-                if kind == .tertiary { Capsule().strokeBorder(Palette.outline, lineWidth: 1) }
+                if kind == .tertiary { Capsule().strokeBorder(Palette.outline, lineWidth: Size.hairline) }
             }
             .contentShape(Capsule())
-            .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.38)
+            .opacity(isEnabled ? (configuration.isPressed ? Opacity.pressed : 1) : Opacity.disabled)
     }
 
     private var fill: Color {
@@ -45,24 +64,36 @@ struct AppButtonStyle: ButtonStyle {
     }
 }
 
-extension ButtonStyle where Self == AppButtonStyle {
-    static var primary: AppButtonStyle { AppButtonStyle(kind: .primary) }
-    static var secondary: AppButtonStyle { AppButtonStyle(kind: .secondary) }
-    static var tertiary: AppButtonStyle { AppButtonStyle(kind: .tertiary) }
-    static var ghost: AppButtonStyle { AppButtonStyle(kind: .ghost, font: AppFont.labelLarge) }
+/// A control that draws its own shape (the Check-In action, a calendar day, a row of the habit sheets):
+/// nothing but the app's pressed feedback.
+struct PressedStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? Opacity.pressed : 1)
+    }
 }
 
-/// A transient notice drawn over a screen: Android's snackbar, ink under paper.
-struct Toast: View {
-    let text: String
+extension ButtonStyle where Self == PressedStyle {
+    static var pressed: PressedStyle { PressedStyle() }
+}
 
-    var body: some View {
-        Text(text)
-            .font(AppFont.bodyMedium)
-            .foregroundStyle(Palette.paper)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(Palette.ink, in: RoundedRectangle(cornerRadius: Corner.surface))
-            .padding()
+extension ButtonStyle where Self == AppButtonStyle {
+    static var primary: AppButtonStyle { AppButtonStyle(kind: .primary) }
+    static var fullScreen: AppButtonStyle {
+        AppButtonStyle(kind: .primary, height: AppButtonStyle.fullScreenHeight)
+    }
+    static var secondary: AppButtonStyle { AppButtonStyle(kind: .secondary) }
+    static var tertiary: AppButtonStyle { AppButtonStyle(kind: .tertiary) }
+    static var ghost: AppButtonStyle { AppButtonStyle(kind: .ghost) }
+    static var link: AppButtonStyle { AppButtonStyle(kind: .ghost, underlined: true) }
+}
+
+extension View {
+    /// The action pinned below a full-screen surface (the tour, the naming step), Android's
+    /// `FullScreenAction`: 32 from the sides, as the message above it, 24 below the message and 16
+    /// above the bottom inset.
+    func fullScreenActionPadding() -> some View {
+        padding(.horizontal, Spacing.xxl)
+            .padding(.top, Spacing.xl)
+            .padding(.bottom, Spacing.l)
     }
 }

@@ -13,15 +13,27 @@ import javax.xml.parsers.DocumentBuilderFactory
  */
 object ShippedPatterns {
 
-    /** [preferred] stands for the device's language list, which supplies the region. */
-    fun read(dir: String, preferred: List<Locale>): TimePatterns {
+    /** Every resource directory holding a `strings.xml`: one per language the app ships. */
+    val dirs: List<String> = checkNotNull(File("src/main/res").listFiles { dir -> File(dir, "strings.xml").exists() })
+        .map { it.name }.sorted()
+
+    /** The directory's language as its name gives it: `values` is English. */
+    fun languageOf(dir: String): String = dir.removePrefix("values").removePrefix("-").ifEmpty { "en" }
+
+    /**
+     * [preferred] stands for the device's language list, which supplies the region, and
+     * [use24HourClock] for the device's 24-hour setting.
+     */
+    fun read(dir: String, preferred: List<Locale>, use24HourClock: Boolean = false): TimePatterns {
         val strings = strings(dir)
         fun get(name: String) = checkNotNull(strings[name]) { "$name missing from $dir/strings.xml" }
         return TimePatterns(
             locale = displayLocale(preferred, get("language_code")),
             hoursMinutes = get("time_hours_minutes"),
             minutesSeconds = get("time_minutes_seconds"),
-            clock = get("time_clock_pattern"),
+            clock12 = get("time_clock_pattern"),
+            clock24 = get("time_clock_pattern_24h"),
+            use24HourClock = use24HourClock,
             dateWithYear = get("date_with_year_pattern"),
             dateWithWeekday = get("date_with_weekday_pattern"),
             axisDay = get("date_axis_day_pattern"),

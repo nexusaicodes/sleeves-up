@@ -5,18 +5,16 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
 
 /**
  * Every outbound link in the app.
  *
- * CheckIn's own code makes no network calls — it only ever hands an intent to the system: the
- * browser fetches the policy, the mail app sends the feedback, the Play app handles the review.
- * The merged manifest carries no INTERNET permission at all, which is a claim the listing and the
- * privacy policy both make — a dependency that reintroduces one takes it down with them. Adding a
- * network call here would mean session data leaving the device and a new Data Safety declaration.
+ * Nothing here makes a network call; it only ever hands an intent to the system: the browser fetches
+ * the policy, the mail app sends the feedback, the Play app handles the review. Paid sync is the app's
+ * one network use (docs/sync-api.md), a claim the listing and the privacy policy both make: a call from
+ * here would break it.
  *
  * Each launcher returns `false` rather than throwing when the intent can't be handed off, so the
  * caller can fall back to [copyToClipboard]. A device with no browser or no mail app is unusual but
@@ -44,17 +42,14 @@ object ExternalLinks {
         "https://play.google.com/store/apps/details?id=${context.packageName}"
 
     /**
-     * Opens a pre-filled draft. The subject and body travel as extras rather than encoded into the
-     * mailto URI: extras survive every mail client, whereas percent-encoded newlines in a `body=`
-     * parameter do not.
+     * Opens a pre-filled draft. The `mailto:` link ([FeedbackDraft.mailto]) carries all of it, and
+     * the extras repeat it for a mail app that reads those instead.
      */
     fun sendFeedback(context: Context, draft: FeedbackDraft): Boolean {
         val intent = Intent(Intent.ACTION_SENDTO).apply {
             // ACTION_SENDTO with a mailto: URI resolves to mail apps only — unlike ACTION_SEND,
             // which would offer every share target on the device.
-            // The recipient goes in the URI *and* in EXTRA_EMAIL: clients disagree about which one
-            // is authoritative, and one that reads only the URI would otherwise open an empty To:.
-            data = "mailto:${Uri.encode(Feedback.ADDRESS)}".toUri()
+            data = draft.mailto.toUri()
             putExtra(Intent.EXTRA_EMAIL, arrayOf(Feedback.ADDRESS))
             putExtra(Intent.EXTRA_SUBJECT, draft.subject)
             putExtra(Intent.EXTRA_TEXT, draft.body)

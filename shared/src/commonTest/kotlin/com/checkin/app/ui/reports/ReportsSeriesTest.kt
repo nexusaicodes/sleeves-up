@@ -21,6 +21,7 @@ class ReportsSeriesTest {
         timerNotificationCheckOuts = 0,
         reminderNotificationCheckOuts = 0,
         widgetCheckOuts = 0,
+        handoverCheckOuts = 0,
     )
 
     private fun summaries(vararg days: DailyAggregate) = days.associateBy { it.dateKey }

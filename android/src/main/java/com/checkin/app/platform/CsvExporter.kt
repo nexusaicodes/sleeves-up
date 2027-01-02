@@ -7,7 +7,7 @@ import com.checkin.app.R
 import com.checkin.app.data.local.DailyAggregate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import java.io.File
 import java.io.FileWriter
 
@@ -28,6 +28,9 @@ sealed interface ExportResult {
  * alone and carries no habit column — the column order is append-only, and a column that only ever
  * held one value would say nothing — so [habitName] goes in the filename instead (see
  * [exportFileName]).
+ *
+ * Every day of the window is a row: a day with no session is gap-filled with zeros rather than left
+ * out, so the file and the screen describe the same days.
  */
 interface CsvExporter {
     suspend fun export(
@@ -43,19 +46,16 @@ class AndroidCsvExporter(private val context: Context) : CsvExporter {
     // Every failure mode here — file I/O, a FileProvider misconfiguration, no app able to receive
     // the share — is reported to the user the same way, as a Failure carrying the message. Catching
     // each separately would produce identical branches.
-    @Suppress("TooGenericExceptionCaught")
     override suspend fun export(
         habitName: String?,
         startKey: String,
         endKey: String,
         summaries: Map<String, DailyAggregate>,
-    ): ExportResult = try {
+    ): ExportResult = guarded("CsvExporter.export", onFailure = { ExportResult.Failure(it.message) }) {
         // Blocking file I/O runs off the main thread; the share Intent stays on Main.
         val csvFile = withContext(Dispatchers.IO) { writeCsv(habitName, startKey, endKey, summaries) }
         share(csvFile)
         ExportResult.Success
-    } catch (e: Exception) {
-        ExportResult.Failure(e.message)
     }
 
     /** Writes [csvLines] to a file in the cache's exports folder. */
@@ -69,7 +69,7 @@ class AndroidCsvExporter(private val context: Context) : CsvExporter {
         val file = File(exportDir, exportFileName(habitName, startKey, endKey))
 
         // The clock columns read the device's zone, as the person exporting would read them.
-        val zone = TimeZone.currentSystemDefault()
+        val zone = TimeZoneContext.System.currentTimeZone()
         FileWriter(file).use { writer -> csvLines(startKey, endKey, summaries, zone).forEach(writer::write) }
         return file
     }

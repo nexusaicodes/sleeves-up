@@ -1,4 +1,4 @@
-# XcodeGen spec for the iOS app. The .xcodeproj is generated from this file (`xcodegen` in ios/) and
+# XcodeGen spec for the iOS app. The .xcodeproj is generated from this file (`ios/generate.sh`) and
 # is not checked in, so this file is the project's only source.
 name: SleevesUp
 options:
@@ -8,13 +8,15 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
+    # As for Kotlin (docs/build-and-ci.md): fix a warning rather than leave it standing.
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    # The Xcode CI selects, as XCODE_VERSION_ACTUAL spells it; the app's first build phase warns on another.
+    CHECKED_XCODE_VERSION: "2630"
     # The app and its extension carry the same version, which an extension needs to install. The
-    # build is the day it was cut, YYYYMMDD (YYYYMMDDNN for a same-day rebuild), strictly increasing
-    # across uploads, as Android's VERSION_CODE; a release is tagged ios/vX.Y on main (CLAUDE.md).
-    MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "20261130"
-    # The Kotlin framework is built into shared/build/xcode-frameworks by the app's build phase below.
-    FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+    # build is the day it was cut, YYYYMMDD, strictly increasing across uploads, as Android's
+    # VERSION_CODE (gradle.properties says why); a live release is tagged ios/vX.Y on main (CLAUDE.md).
+    MARKETING_VERSION: "5.0"
+    CURRENT_PROJECT_VERSION: "20270102"
     # Strings are looked up by key (`String(app:)`), and the catalog keeps Android's `%1$s`
     # placeholders, which generated symbols cannot type.
     STRING_CATALOG_GENERATE_SYMBOLS: NO
@@ -25,11 +27,15 @@ packages:
   # SQLite for the record (MIT). Pinned exactly: a release is adopted on purpose, never by resolution.
   GRDB:
     url: https://github.com/groue/GRDB.swift
-    exactVersion: 7.12.0
+    exactVersion: 7.12.1
 targets:
   SleevesUp:
     type: application
     platform: iOS
+    # The sync server's URL, from the git-ignored Config/Sync.xcconfig.
+    configFiles:
+      Debug: Config/SleevesUp.xcconfig
+      Release: Config/SleevesUp.xcconfig
     sources:
       - SleevesUp
       - Common
@@ -39,13 +45,16 @@ targets:
         buildPhase: resources
       - path: ../android/src/main/res/raw/apache_2_0.txt
         buildPhase: resources
-      # The SIL Open Font License the three typefaces below are under, as Android bundles it.
+      # The SIL Open Font License the typefaces below are under, as Android bundles it.
       - path: ../android/src/main/res/raw/ofl_1_1.txt
         buildPhase: resources
-      # Outfit, Manrope and IBM Plex Sans Arabic: Android's own files, referenced rather than copied
-      # so the two apps cannot drift. Registered by `UIAppFonts` in SleevesUpInfo.plist.
+      # Outfit, Manrope, and IBM Plex Sans Arabic and Devanagari: Android's own files, referenced
+      # rather than copied so the two apps cannot drift. Registered by `UIAppFonts` in SleevesUpInfo.plist.
       - path: ../android/src/main/res/font
         type: folder
+        buildPhase: resources
+      # The welcome tour's clip: Android's own file, referenced rather than copied.
+      - path: ../android/src/main/res/raw/welcome_intro.mp4
         buildPhase: resources
     settings:
       base:
@@ -68,11 +77,14 @@ targets:
           UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         # Says what happens and nothing more, as Android's camera disclosure does. Both reasons are
         # translated in SleevesUp/InfoPlist.xcstrings, which must keep the same English.
-        INFOPLIST_KEY_NSCameraUsageDescription: The front camera checks you're here when you check in or out.
+        INFOPLIST_KEY_NSCameraUsageDescription: The front camera checks you're here when you check in or check out.
         INFOPLIST_KEY_NSFaceIDUsageDescription: Face ID confirms it's you when the camera can't.
-        # No encryption of the app's own (the record is under the system's file protection, which is
-        # exempt), so an upload skips App Store Connect's export compliance question.
+        # Encryption only through Apple's operating system: the record's file protection, and sync's
+        # https, both exempt, so an upload skips App Store Connect's export compliance question.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        # The Kotlin framework, which the build phase below puts here. Only the app and its tests use it:
+        # the widget extension links before that phase has run.
+        FRAMEWORK_SEARCH_PATHS: &sharedFramework $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
         OTHER_LDFLAGS: [$(inherited), -framework, Shared]
         # The Gradle build writes outside the target's declared outputs, which Xcode's script sandbox refuses.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
@@ -81,24 +93,30 @@ targets:
       SystemCapabilities:
         com.apple.ApplicationGroups.iOS:
           enabled: 1
+        # Sync's ping (`PushPings`): a background push with no content.
+        com.apple.Push.iOS:
+          enabled: 1
     dependencies:
       - package: GRDB
       - target: SleevesUpWidgets
     scheme:
-      testTargets: [SleevesUpTests, SleevesUpUITests]
+      testTargets: [SleevesUpTests]
+    # Both phases run on every build, which Xcode notes in its log. Gradle knows whether the framework is
+    # up to date; an input list here that missed one would link a stale framework without a word.
     preBuildScripts:
-      - name: Build the shared Kotlin framework
+      - name: Check the Xcode version and the sync server URL
         basedOnDependencyAnalysis: false
         script: |
-          set -e
-          # Xcode runs build phases with a minimal environment. Gradle starts on any JDK; its daemon
-          # needs JetBrains Runtime 21 (gradle/gradle-daemon-jvm.properties): Android Studio's bundled
-          # one, or JAVA_HOME where there is no Android Studio (CI).
-          if [ -z "$JAVA_HOME" ]; then export JAVA_HOME="$(/usr/libexec/java_home)"; fi
-          JBR="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-          [ -d "$JBR" ] || JBR="$JAVA_HOME"
-          cd "$SRCROOT/.."
-          ./gradlew :shared:embedAndSignAppleFrameworkForXcode -Dorg.gradle.java.installations.paths="$JBR"
+          if [ "$XCODE_VERSION_ACTUAL" != "$CHECKED_XCODE_VERSION" ]; then
+            echo "warning: Xcode $XCODE_VERSION_ACTUAL is not the $CHECKED_XCODE_VERSION CI builds with"
+          fi
+          case "$SYNC_BASE_URL" in
+            https://*) ;;
+            *) echo "error: SYNC_BASE_URL must name the sync server over https: run ios/Config/write-sync-config.sh https://…; see docs/build-and-ci.md"; exit 1 ;;
+          esac
+      - name: Build the shared Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: '"$SRCROOT/../scripts/gradle.sh" :shared:embedAndSignAppleFrameworkForXcode'
   SleevesUpWidgets:
     type: app-extension
     platform: iOS
@@ -130,14 +148,4 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.nexusai.sleevesup.tests
-  SleevesUpUITests:
-    type: bundle.ui-testing
-    platform: iOS
-    sources: [SleevesUpUITests]
-    dependencies:
-      - target: SleevesUp
-    settings:
-      base:
-        GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.nexusai.sleevesup.uitests
-        TEST_TARGET_NAME: SleevesUp
+        FRAMEWORK_SEARCH_PATHS: *sharedFramework

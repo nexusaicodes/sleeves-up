@@ -37,7 +37,7 @@ final class FaceWatcher: NSObject, AVCaptureMetadataOutputObjectsDelegate, @unch
     /// no faces, and the gate then offers device unlock at once.
     func configure() -> Bool {
         guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front),
-              let input = try? AVCaptureDeviceInput(device: camera),
+              let input = recorded("FaceWatcher.input", { try AVCaptureDeviceInput(device: camera) }),
               session.canAddInput(input) else { return false }
         let output = AVCaptureMetadataOutput()
         session.beginConfiguration()
@@ -55,8 +55,10 @@ final class FaceWatcher: NSObject, AVCaptureMetadataOutputObjectsDelegate, @unch
         return true
     }
 
+    /// Starts the session on its own queue. `self` crosses rather than the session, which is not
+    /// `Sendable`: the watcher vouches for it, since only that queue starts and stops it.
     func start() {
-        queue.async { [session] in session.startRunning() }
+        queue.async { self.session.startRunning() }
     }
 
     private func followRotation(of camera: AVCaptureDevice) {
@@ -75,7 +77,7 @@ final class FaceWatcher: NSObject, AVCaptureMetadataOutputObjectsDelegate, @unch
     }
 
     func stop() {
-        queue.async { [session] in session.stopRunning() }
+        queue.async { self.session.stopRunning() }
     }
 
     nonisolated func metadataOutput(
@@ -100,7 +102,11 @@ final class FaceWatcher: NSObject, AVCaptureMetadataOutputObjectsDelegate, @unch
 
     /// The shared whole-face rule, asked of a face already in the preview layer's coordinates.
     private static func isWhole(_ face: CGRect, in frame: CGRect) -> Bool {
-        let box = FaceBox(left: Float(face.minX), top: Float(face.minY), right: Float(face.maxX), bottom: Float(face.maxY))
-        return PresenceCheckRules.shared.wholeFaceVisible(face: box, width: Float(frame.width), height: Float(frame.height))
+        let box = FaceBox(
+            left: Float(face.minX), top: Float(face.minY), right: Float(face.maxX), bottom: Float(face.maxY)
+        )
+        return PresenceCheckRules.shared.wholeFaceVisible(
+            face: box, width: Float(frame.width), height: Float(frame.height)
+        )
     }
 }

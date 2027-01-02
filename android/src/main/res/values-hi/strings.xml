@@ -1,0 +1,479 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Hindi, addressing the user as आप, in everyday words: सेशन, रिमाइंडर and सिंक as people say them.
+
+    Every rule in values/strings.xml's header applies here too, except its casing, which Devanagari
+    does not have. Nothing grades a day: no target, no half day, no absence, and no word for a
+    streak. "Habit" is आदत, never लक्ष्य. The actions are चेक इन / चेक आउट everywhere. Showing up is
+    आना, never उपस्थिति or हाज़िरी, which are a school's or a workplace's. The product name Sleeves
+    Up is not translated.
+
+    Hindi's "one" covers 0 as well as 1, so it always prints the number. Numbers are Latin digits in
+    every language (see util/LatinDigits).
+-->
+<resources>
+    <!-- Navigation -->
+    <string name="nav_check_in">चेक इन</string>
+    <string name="nav_history">इतिहास</string>
+    <string name="nav_reports">रिपोर्ट</string>
+    <string name="nav_settings">सेटिंग</string>
+    <string name="nav_licenses">लाइसेंस</string>
+
+    <!-- Shared by every dialog's dismiss button. -->
+    <string name="action_cancel">रद्द करें</string>
+
+    <!-- Check-In Screen -->
+    <string name="check_in">चेक इन</string>
+    <string name="check_out">चेक आउट</string>
+    <string name="check_in_to">चेक इन: %1$s</string>
+    <string name="check_out_of">चेक आउट: %1$s</string>
+    <string name="todays_sessions_summary">आज %1$s · %2$s</string>
+    <string name="session_in_progress">जारी है</string>
+    <string name="cd_session_row">%1$s, %2$s</string>
+    <string name="session_range">%1$s – %2$s</string>
+    <plurals name="sessions_count">
+        <item quantity="one">%d सेशन</item>
+        <item quantity="other">%d सेशन</item>
+    </plurals>
+    <string name="checkout_celebration_title">आप आए</string>
+    <string name="checkout_celebration_dismiss">बंद करने के लिए टैप करें</string>
+
+    <!-- Presence check. No image is captured: nothing here may say photo, capture or selfie. -->
+    <string name="presence_dismiss">बंद करें</string>
+    <string name="presence_face_detected">आप यहाँ हैं!</string>
+    <string name="presence_looking">आपको ढूँढ रहे हैं…</string>
+    <string name="presence_looking_slow">अभी भी ढूँढ रहे हैं। आप चाहें तो डिवाइस अनलॉक इस्तेमाल कर सकते हैं।</string>
+    <string name="presence_looking_slow_no_unlock">अभी भी ढूँढ रहे हैं। डिवाइस अनलॉक इस्तेमाल करने के लिए स्क्रीन लॉक सेट करें।</string>
+    <string name="presence_unsupported">यह कैमरा काम नहीं करेगा। इसकी जगह डिवाइस अनलॉक इस्तेमाल करें।</string>
+    <string name="presence_unsupported_no_unlock">यह कैमरा काम नहीं करेगा। डिवाइस अनलॉक इस्तेमाल करने के लिए स्क्रीन लॉक सेट करें।</string>
+    <string name="presence_set_up_screen_lock">स्क्रीन लॉक सेट करें</string>
+
+    <!-- Biometric fallback -->
+    <string name="biometric_subtitle">आप यहाँ हैं, यह बताने के लिए डिवाइस अनलॉक इस्तेमाल करें</string>
+    <string name="biometric_use_device_unlock">डिवाइस अनलॉक इस्तेमाल करें</string>
+    <string name="biometric_unavailable">डिवाइस अनलॉक उपलब्ध नहीं है</string>
+
+    <!-- Open-session reminder. It only asks; ignoring it costs nothing. -->
+    <string name="reminder_channel_name">सेशन के रिमाइंडर</string>
+    <string name="reminder_channel_description">याद दिलाता है कि सेशन अभी जारी है</string>
+    <string name="reminder_title">क्या सेशन अभी जारी है?</string>
+    <string name="reminder_text">अगर आप रुक चुके हैं, तो अभी चेक आउट कर सकते हैं।</string>
+
+    <!-- Check-in reminders, one channel per habit. Channel names are the words a user hunting for
+         the switch would look for. -->
+    <string name="habit_channel_group_name">आदतों के रिमाइंडर</string>
+    <string name="habit_channel_name">%1$s के रिमाइंडर</string>
+    <string name="habit_channel_description">जिन दिनों आपने अभी चेक इन नहीं किया, उन दिनों %1$s में चेक इन करने के स्मार्ट रिमाइंडर।</string>
+    <string name="nudge_channel_name">चेक इन के रिमाइंडर</string>
+    <string name="nudge_channel_description">जिन दिनों आपने अभी चेक इन नहीं किया, उन दिनों चेक इन करने के स्मार्ट रिमाइंडर।</string>
+
+    <!-- A habit reminder's background actions, beside Check In (check_in). -->
+    <string name="nudge_action_snooze">थोड़ी देर बाद</string>
+    <string name="nudge_action_skip_today">आज रहने दें</string>
+
+    <!-- Three voices, rotated; the voice is never revealed, never warms or grows urgent, and never names the hour. A re-ring repeats the day's first line unchanged. -->
+    <string name="nudge_not_started_title_1">%1$s: जब आप तैयार हों</string>
+    <string name="nudge_not_started_title_unnamed_1">जब आप तैयार हों</string>
+    <string name="nudge_not_started_title_2">%1$s: यह सफ़र शुरू करने का समय है</string>
+    <string name="nudge_not_started_title_unnamed_2">यह सफ़र शुरू करने का समय है</string>
+    <string name="nudge_not_started_title_3">%1$s: चलिए शुरू करें, कोई परख नहीं रहा</string>
+    <string name="nudge_not_started_title_unnamed_3">चलिए शुरू करें, कोई परख नहीं रहा</string>
+    <string name="nudge_not_started_title_4">%1$s: आज का दिन अब भी आपका हो सकता है</string>
+    <string name="nudge_not_started_title_unnamed_4">आज का दिन अब भी आपका हो सकता है</string>
+    <string name="nudge_not_started_body_1">अभी चेक इन करें, चाहे कुछ ही मिनटों के लिए। यह गिना जाएगा।</string>
+    <string name="nudge_not_started_body_2">सब तैयार है। शुरू करने के लिए चेक इन करें।</string>
+    <string name="nudge_not_started_body_3">छोटा सेशन भी उतना ही गिना जाता है जितना लंबा। मायने रखता है आपका आना।</string>
+    <string name="nudge_not_started_body_4">सबसे मुश्किल सेशन पहला होता है। जैसे भी हो, आइए। यह गिना जाएगा।</string>
+    <string name="nudge_not_started_body_5">कोई तैयारी नहीं चाहिए। चेक इन करें, और शुरुआत हो गई।</string>
+    <string name="nudge_not_started_body_6">दस मिनट भी असली शुरुआत है।</string>
+    <string name="nudge_not_started_body_7">आज के लिए योजना नहीं, बस शुरुआत चाहिए।</string>
+    <string name="nudge_not_started_body_8">इसका जो सबसे छोटा रूप आप कर सकें, उसे चुनें और आज़माएँ।</string>
+    <string name="nudge_not_started_body_9">हर रिकॉर्ड एक दिन से शुरू होता है। वह दिन आज हो सकता है।</string>
+    <string name="nudge_not_started_body_10">तैयार न लगे, तब भी शुरू करें। आपका आना ही मायने रखता है।</string>
+    <string name="nudge_not_started_body_11">आज का एक सेशन इस सफ़र का पहला निशान होगा।</string>
+    <string name="nudge_not_started_body_12">जितनी भी देर का हो, आपका आना गिना जाएगा।</string>
+
+    <string name="nudge_not_checked_in_title">%1$s: आज थोड़ा आगे बढ़ें</string>
+    <string name="nudge_not_checked_in_unnamed_title">आज थोड़ा आगे बढ़ें</string>
+    <string name="nudge_steady_title_2">%1$s: आते रहिए</string>
+    <string name="nudge_steady_title_unnamed_2">आते रहिए</string>
+    <string name="nudge_steady_title_3">%1$s: आस्तीनें चढ़ाने का समय है</string>
+    <string name="nudge_steady_title_unnamed_3">आस्तीनें चढ़ाने का समय है</string>
+    <string name="nudge_steady_title_4">%1$s: शुरू करने का अच्छा समय है</string>
+    <string name="nudge_steady_title_unnamed_4">शुरू करने का अच्छा समय है</string>
+    <string name="nudge_not_checked_in_body">जब भी शुरू करें, गिना जाएगा। छोटा दिन भी वह दिन है जब आप आए।</string>
+    <string name="nudge_steady_body_2">कितनी भी देर हो, गिनी जाती है। जैसे हो सके, शुरू करें।</string>
+    <string name="nudge_steady_body_3">आज का दिन बड़ा होना ज़रूरी नहीं। बस शुरुआत चाहिए।</string>
+    <string name="nudge_steady_body_4">कुछ मिनटों के लिए आइए और देखिए बात कहाँ तक जाती है।</string>
+    <string name="nudge_steady_body_5">अभी का एक छोटा सेशन पूरे दिन का आना है।</string>
+    <string name="nudge_steady_body_6">आप तो जानते ही हैं: चेक इन करें, फिर शुरू करें।</string>
+    <string name="nudge_steady_body_7">आज के दिन में एक सेशन की जगह अब भी है।</string>
+    <string name="nudge_steady_body_8">सेशन छोटा हो या लंबा, हो गया तो हो गया।</string>
+    <string name="nudge_steady_body_9">थोड़े से शुरू करें। आगे बढ़ना ऐसे ही होता है।</string>
+    <string name="nudge_steady_body_10">बस आना ही पूरा काम है, आज भी और हर दिन।</string>
+    <string name="nudge_steady_body_11">तैयार न लगे तो कोई बात नहीं। शुरू करना ही काफ़ी है।</string>
+    <string name="nudge_steady_body_12">चेक इन करें, थोड़ी देर का हो या देर से, और आज गिना जाएगा।</string>
+
+    <string name="nudge_returning_title_1">%1$s: आज नई शुरुआत है</string>
+    <string name="nudge_returning_title_unnamed_1">आज नई शुरुआत है</string>
+    <string name="nudge_returning_title_2">%1$s: एक सेशन से दिन पर निशान लग जाता है</string>
+    <string name="nudge_returning_title_unnamed_2">एक सेशन से दिन पर निशान लग जाता है</string>
+    <string name="nudge_returning_title_3">%1$s: छोटी शुरुआत भी गिनी जाती है</string>
+    <string name="nudge_returning_title_unnamed_3">छोटी शुरुआत भी गिनी जाती है</string>
+    <string name="nudge_returning_title_4">%1$s: आज का दिन गिना जा सकता है</string>
+    <string name="nudge_returning_title_unnamed_4">आज का दिन गिना जा सकता है</string>
+    <string name="nudge_returning_body_1">हर दिन नए सिरे से शुरू होता है। आज का कोई भी सेशन उतना ही गिना जाएगा।</string>
+    <string name="nudge_returning_body_2">दस मिनट भी उतने ही गिने जाते हैं जितना कोई और दिन।</string>
+    <string name="nudge_returning_body_3">बीती बातों का बोझ छोड़िए। बस आज आइए, जितनी देर हो सके।</string>
+    <string name="nudge_returning_body_4">सच्चे मन का सबसे छोटा सेशन भी गिना जाता है। उसी से शुरू करें।</string>
+    <string name="nudge_returning_body_5">आज अपने आप में एक दिन है। चेक इन करें और नई नज़र से देखें।</string>
+    <string name="nudge_returning_body_6">कुछ भी बकाया नहीं है। रिकॉर्ड सिर्फ़ आज के बारे में पूछता है।</string>
+    <string name="nudge_returning_body_7">पाँच मिनट भी पूरे दिन का आना है।</string>
+    <string name="nudge_returning_body_8">इसे जितना छोटा चाहें, रखें। आपका आना ही मायने रखता है।</string>
+    <string name="nudge_returning_body_9">आज गिना जा सकता है, चाहे वह जैसा भी हो।</string>
+    <string name="nudge_returning_body_10">आराम से। सच्चे मन का एक छोटा सेशन काफ़ी है।</string>
+    <string name="nudge_returning_body_11">कोई समय एकदम सही नहीं होता। अभी भी ठीक है, आज कभी भी ठीक है। यह गिना जाएगा।</string>
+    <string name="nudge_returning_body_12">आज का छोटा सा चेक इन रिकॉर्ड में पूरा दिन है।</string>
+
+    <!-- The first-run welcome tour -->
+    <string name="welcome_line_consistency">आते रहने से ही निरंतरता बनती है</string>
+    <string name="welcome_line_nudge">आदतें आप चुनें, हर दिन याद हम दिलाएँगे</string>
+    <string name="welcome_line_presence">मौजूदगी की जाँच आपको ईमानदार रखती है</string>
+    <string name="welcome_widget_title">चेक इन और चेक आउट और आसान हो सकते हैं</string>
+    <string name="welcome_widget_body">विजेट जोड़ें और सीधे होम स्क्रीन से करें।</string>
+    <string name="welcome_widget_add">विजेट जोड़ें</string>
+    <string name="welcome_widget_manual">होम स्क्रीन की ख़ाली जगह को दबाकर रखें, फिर विजेट चुनें।</string>
+    <string name="widget_page_done">हो गया</string>
+    <string name="welcome_page_position">पेज %1$d, कुल %2$d</string>
+    <string name="welcome_skip">छोड़ें</string>
+    <string name="welcome_next">आगे</string>
+    <string name="welcome_start">शुरू करें</string>
+
+    <!-- Empty / first-run states -->
+    <string name="empty_checkin_title">जब आप तैयार हों</string>
+    <string name="empty_no_habit_title">कोई सक्रिय आदत नहीं</string>
+    <string name="empty_no_habit_message">चेक इन करने के लिए आदत जोड़ें या कोई पुरानी आदत वापस लाएँ।</string>
+    <string name="empty_no_habit_restore">आदत वापस लाएँ</string>
+    <string name="empty_day_detail_title">कोई दिन नहीं चुना गया</string>
+    <string name="empty_day_detail_message">किसी दिन के सेशन देखने के लिए कैलेंडर में उस पर टैप करें।</string>
+
+    <!-- Accessibility -->
+    <string name="cd_calendar_day">%1$s, %2$s</string>
+    <string name="cd_calendar_today">%1$s, आज</string>
+    <string name="cd_expand_sessions">आज के सेशन दिखाएँ</string>
+    <string name="cd_collapse_sessions">आज के सेशन छिपाएँ</string>
+    <string name="cd_days_split">दिनों का बँटवारा: %1$s आप आए, %2$s नहीं आए</string>
+    <string name="cd_start_time_split">शुरू होने का समय: %1$s सुबह, %2$s दोपहर में, %3$s शाम को</string>
+    <string name="cd_sessions_per_day_split">हर दिन के सेशन: %1$s एक सेशन वाले, %2$s दो वाले, %3$s तीन या ज़्यादा वाले। औसत %4$s।</string>
+    <string name="cd_timer_gauge">इस सेशन में %1$s</string>
+
+    <!-- History Screen -->
+    <string name="previous_month">पिछला महीना</string>
+    <string name="next_month">अगला महीना</string>
+    <string name="day_sessions_summary">%1$s · %2$s</string>
+    <string name="empty_day_sessions_message">इस दिन कोई सेशन दर्ज नहीं है।</string>
+
+    <!-- Reports Screen -->
+    <string name="scope_month">महीना</string>
+    <string name="scope_all_time">अब तक</string>
+    <string name="scope_all_time_inline">पूरा रिकॉर्ड</string>
+    <string name="scope_since">%1$s से</string>
+    <string name="empty_scope_title">यहाँ कुछ दर्ज नहीं है</string>
+    <string name="empty_scope_message">%1$s में कोई पूरा दिन नहीं है। दूसरा महीना देखने के लिए तीर इस्तेमाल करें।</string>
+    <string name="empty_scope_message_all_time">अभी किसी दिन का चेक आउट नहीं हुआ है। सेशन से चेक आउट करें और वह यहाँ दिखेगा।</string>
+    <string name="scope_stats_title">आँकड़े</string>
+    <string name="stat_showed_up">आप आए</string>
+    <string name="stat_missed">नहीं आए</string>
+    <string name="stat_tracked_days">दर्ज दिन</string>
+    <string name="stat_total_hours">कुल घंटे</string>
+    <string name="stat_total_sessions">कुल सेशन</string>
+    <string name="stat_avg_per_day">हर दर्ज दिन के घंटे</string>
+    <string name="stat_sessions_per_day">जिस दिन आए, उस दिन के सेशन</string>
+    <string name="chart_daily_hours_title">हर दिन के घंटे</string>
+    <plurals name="chart_daily_hours_subtitle">
+        <item quantity="one">%1$d दिन · कटी हुई रेखा = औसत</item>
+        <item quantity="other">%1$d दिन · कटी हुई रेखा = औसत</item>
+    </plurals>
+    <string name="chart_split_title">दिनों का बँटवारा</string>
+    <string name="chart_monthly_title">हर महीने के घंटे</string>
+    <plurals name="cd_daily_hours_chart">
+        <item quantity="one">%1$d दिन के रोज़ के घंटे।</item>
+        <item quantity="other">%1$d दिन के रोज़ के घंटे।</item>
+    </plurals>
+    <string name="cd_monthly_chart">हर महीने के घंटे: %1$s</string>
+    <string name="cd_monthly_chart_entry">%1$s %2$s</string>
+    <string name="list_separator">", "</string>
+    <string name="chart_start_times_title">शुरू होने का समय</string>
+    <string name="chart_sessions_per_day_title">हर दिन के सेशन</string>
+    <string name="bucket_morning">सुबह</string>
+    <string name="bucket_afternoon">दोपहर</string>
+    <string name="bucket_evening">शाम</string>
+    <string name="band_three_plus">3 या ज़्यादा</string>
+    <plurals name="days_count">
+        <item quantity="one">%d दिन</item>
+        <item quantity="other">%d दिन</item>
+    </plurals>
+    <string name="export_title">डेटा एक्सपोर्ट करें</string>
+    <string name="export_scope">%1$s एक्सपोर्ट करें</string>
+    <string name="export_chooser_title">सेशन एक्सपोर्ट करें</string>
+    <string name="export_nothing">एक्सपोर्ट करने के लिए अभी कोई पूरा दिन नहीं है</string>
+    <string name="export_failed">एक्सपोर्ट नहीं हो सका: %1$s</string>
+
+    <!-- A habit's reminder minute; no two active habits share one. "लगभग" is load-bearing: the alarm is inexact. -->
+    <string name="reminder_time_value">लगभग %1$s</string>
+    <string name="reminder_time_change">रिमाइंडर का समय बदलें</string>
+    <string name="reminder_time_dialog_title">रिमाइंडर का समय</string>
+    <string name="reminder_time_confirm">सेट करें</string>
+    <string name="reminder_time_taken">यह समय %1$s का है</string>
+    <string name="reminder_time_taken_unnamed">यह समय किसी और आदत का है</string>
+    <string name="reminder_starts_tomorrow">कल से बजेगा</string>
+
+    <!-- A habit's snooze length; a ring left alone waits twice as long each time, up to an hour. -->
+    <string name="snooze_length_change">कितनी देर बाद, यह बदलें</string>
+    <string name="snooze_length_dialog_title">कितनी देर बाद</string>
+    <string name="snooze_length_help">टाला गया रिमाइंडर कितनी देर बाद बजेगा</string>
+    <plurals name="snooze_minutes">
+        <item quantity="one">%d मिनट</item>
+        <item quantity="other">%d मिनट</item>
+    </plurals>
+
+    <!-- Habits. Nothing here compares, ranks or totals two habits. -->
+    <string name="habits_section">आदतें</string>
+    <string name="habits_manage">आदतें मैनेज करें</string>
+    <string name="habits_archived">आर्काइव की गई आदतें</string>
+    <string name="habits_archived_link">आर्काइव की गई आदतें (%1$d)</string>
+    <string name="habits_archived_note">आर्काइव की गई आदतों का रिकॉर्ड बना रहता है और उनके रिमाइंडर नहीं आते।</string>
+    <string name="habit_new">नई आदत</string>
+    <string name="habit_editor_new_title">नई आदत</string>
+    <string name="habit_editor_edit_title">आदत में बदलाव करें</string>
+    <string name="habit_select">यह आदत दिखाएँ</string>
+    <string name="habit_selected">दिख रही है</string>
+    <string name="habit_edit_cd">%1$s में बदलाव करें</string>
+    <string name="habit_restore_cd">%1$s वापस लाएँ</string>
+    <string name="habit_archive">आर्काइव करें</string>
+    <string name="habit_unnamed">बिना नाम की आदत</string>
+    <string name="habit_archived">%1$s आर्काइव हो गई</string>
+    <string name="habit_archived_unnamed">आदत आर्काइव हो गई</string>
+    <string name="habit_archive_running">आर्काइव करने से पहले %1$s से चेक आउट करें</string>
+    <string name="habit_restored">%1$s वापस आ गई</string>
+    <string name="habit_restored_unnamed">आदत वापस आ गई</string>
+    <string name="habit_restore_duplicate">%1$s नाम की आदत पहले से है</string>
+    <string name="habit_restored_time_moved">%1$s वापस आ गई, रिमाइंडर अब लगभग %2$s</string>
+    <string name="habit_restored_time_moved_unnamed">आदत वापस आ गई, रिमाइंडर अब लगभग %1$s</string>
+    <string name="habit_save_failed">सेव नहीं हो सका। कृपया फिर कोशिश करें।</string>
+    <string name="habit_switcher_cd">आदत: %1$s। आदत बदलें</string>
+    <string name="habit_switch_locked">आदत बदलने या मैनेज करने के लिए %1$s से चेक आउट करें</string>
+    <string name="update_downloaded">नया वर्शन इंस्टॉल के लिए तैयार है</string>
+    <string name="update_restart">रीस्टार्ट करें</string>
+    <string name="habit_running_check_out_first">%1$s में आपका सेशन जारी है। पहले उससे चेक आउट करें।</string>
+    <string name="habit_running_check_out_first_unnamed">दूसरी आदत में आपका सेशन जारी है। पहले उससे चेक आउट करें।</string>
+    <string name="tap_not_resolved">यह नहीं खुल सका। फिर कोशिश करें।</string>
+    <string name="habit_name_label">नाम</string>
+    <string name="habit_reminder_label">रिमाइंडर</string>
+    <string name="habit_snooze_label">कितनी देर बाद</string>
+    <string name="habit_name_blank">इसे एक नाम दें</string>
+    <plurals name="habit_name_too_long">
+        <item quantity="one">ज़्यादा से ज़्यादा %d अक्षर रखें</item>
+        <item quantity="other">ज़्यादा से ज़्यादा %d अक्षर रखें</item>
+    </plurals>
+    <string name="habit_name_duplicate">इस नाम की आदत पहले से है</string>
+    <string name="habit_save">सेव करें</string>
+    <string name="name_habit_title">चलिए शुरू करें</string>
+    <string name="name_habit_body">जो आदत आप बनाना चाहते हैं, उसे सेट करें।</string>
+    <string name="name_habit_placeholder">आदत का नाम</string>
+    <string name="name_habit_continue">जारी रखें</string>
+    <string name="first_run_sign_in">सिंक करने के लिए साइन इन करें</string>
+    <string name="join_download_title">आपकी आदतें लाई जा रही हैं</string>
+    <string name="join_download_body">आपका रिकॉर्ड इस डिवाइस पर लाया जा रहा है।</string>
+    <string name="action_retry">फिर कोशिश करें</string>
+    <string name="habit_picker_title">किसमें चेक इन करें…</string>
+    <string name="widget_description">होम स्क्रीन से चेक इन या चेक आउट करें</string>
+    <string name="habit_example_running">दौड़</string>
+    <string name="habit_example_reading">पढ़ाई</string>
+    <string name="habit_example_meditation">ध्यान</string>
+    <string name="habit_example_guitar">गिटार</string>
+    <string name="habit_example_gym">जिम</string>
+    <string name="habit_example_drawing">ड्रॉइंग</string>
+
+    <!-- Language -->
+    <string name="language_app">ऐप की भाषा</string>
+    <string name="language_dialog_title">ऐप की भाषा</string>
+    <string name="language_system_default">सिस्टम की भाषा</string>
+    <!-- The row's action, spoken by TalkBack: a tap opens the picker in place. -->
+    <string name="language_change">भाषा बदलें</string>
+
+    <!-- About -->
+    <string name="about_section">ऐप के बारे में</string>
+    <string name="about_version">वर्शन %1$s (बिल्ड %2$d)</string>
+    <string name="about_developer">Nexus AI Technology Labs</string>
+    <string name="about_privacy_policy">निजता नीति</string>
+    <string name="about_feedback">सुझाव भेजें</string>
+    <string name="about_rate">Google Play पर रेटिंग दें</string>
+    <string name="about_licenses">लाइसेंस</string>
+    <string name="about_open_link">ऐप के बाहर खुलता है</string>
+    <string name="about_no_email_app">कोई ईमेल ऐप नहीं मिला। पता कॉपी हो गया: %1$s</string>
+    <string name="about_no_browser">कोई ब्राउज़र नहीं मिला। लिंक क्लिपबोर्ड पर कॉपी हो गया।</string>
+    <string name="about_no_handler">इस डिवाइस पर इसे खोलने वाला कुछ नहीं है।</string>
+
+    <!-- Licences. Library names, copyrights and licence names stay as written. -->
+    <string name="licenses_note_androidx">Core, Compose, Material 3, Lifecycle, Navigation, Room, WorkManager, Biometric और उनकी निर्भरताएँ।</string>
+    <string name="licenses_note_camerax">camera-core में libyuv शामिल है, जिसका अपना BSD लाइसेंस है।</string>
+    <string name="licenses_note_play">Google Play से पूछता है कि ऐप का नया वर्शन है या नहीं।</string>
+    <string name="licenses_note_play_services">Play services के सिर्फ़ वे हिस्से जो Play In-App Updates और Play Billing को चाहिए।</string>
+    <string name="licenses_note_play_billing">सिंक की एक बार की ख़रीद बेचता है, और सिर्फ़ सिंक स्क्रीन से।</string>
+    <string name="licenses_note_datatransport">Play Billing के साथ आता है। इसका अपलोड वाला हिस्सा हटा दिया गया है, इसलिए यह कुछ नहीं भेजता।</string>
+    <string name="licenses_note_outfit">डिस्प्ले, हेडलाइन और शीर्षक के आकार।</string>
+    <string name="licenses_note_manrope">मुख्य टेक्स्ट और लेबल के आकार।</string>
+    <string name="licenses_note_plex_arabic">ऐप अरबी में हो, तब सारा टेक्स्ट।</string>
+    <string name="licenses_note_plex_devanagari">ऐप हिन्दी में हो, तब सारा टेक्स्ट।</string>
+    <string name="licenses_note_spark">Jetpack Compose के लिए डिज़ाइन सिस्टम।</string>
+    <string name="licenses_note_compose_multiplatform">JetBrains के Compose बिल्ड, जिन पर Spark निर्भर है।</string>
+    <string name="licenses_note_jetbrains_androidx">JetBrains के Lifecycle, SavedState और Window बिल्ड, जिन पर Spark निर्भर है।</string>
+    <string name="licenses_note_coil">इमेज लोड करना, जिस पर Spark निर्भर है।</string>
+    <string name="licenses_note_okio">फ़ाइल और स्ट्रीम का इनपुट और आउटपुट, जिस पर Coil निर्भर है।</string>
+    <string name="licenses_note_accompanist">Compose में Android drawables बनाता है, जिस पर Spark निर्भर है।</string>
+    <string name="licenses_note_filekit">फ़ाइल चुनने वाले पिकर, जिन पर Spark निर्भर है। ऐप इनमें से कोई नहीं खोलता।</string>
+    <string name="licenses_intro">Sleeves Up इन प्रोजेक्ट पर बना है। इन्हें आर्टिफ़ैक्ट के बजाय मूल प्रोजेक्ट के हिसाब से रखा गया है।</string>
+    <string name="licenses_show_full_text">%1$s का टेक्स्ट दिखाएँ</string>
+    <string name="licenses_hide_full_text">%1$s का टेक्स्ट छिपाएँ</string>
+    <string name="nav_back">वापस</string>
+
+    <!-- Notification (Foreground Service). The body must not print the elapsed time. -->
+    <string name="notification_channel_name">चेक इन का टाइमर</string>
+    <string name="notification_channel_description">जारी सेशन का टाइमर दिखाता है</string>
+    <string name="notification_title">सेशन जारी है</string>
+    <string name="notification_title_habit">%1$s: सेशन जारी है</string>
+    <string name="notification_running">आपके सेशन का समय चल रहा है</string>
+    <string name="notification_action_stop">चेक आउट</string>
+    <string name="notification_action_dismiss">बंद करें</string>
+
+    <!-- Camera prominent disclosure. Face detection, never recognition. -->
+    <string name="camera_disclosure_title">मौजूदगी की जाँच</string>
+    <string name="camera_disclosure_message">चेक इन या चेक आउट करते समय सामने का कैमरा देखता है कि आप यहाँ हैं।</string>
+    <string name="camera_disclosure_button">जारी रखें</string>
+
+    <!-- Recovery screen, shown only after the camera permission is refused -->
+    <string name="camera_permission_title">कैमरे की अनुमति चाहिए</string>
+    <string name="camera_permission_message">चेक इन और चेक आउट सामने के कैमरे से देखते हैं कि आप यहाँ हैं, इसलिए इसके बिना दोनों नहीं चल सकते।</string>
+    <string name="camera_permission_button">अनुमति दें</string>
+    <string name="presence_gate_cancel">अभी नहीं</string>
+
+    <!-- Time and date formats: java.time patterns and two-number duration templates. Latin digits. -->
+    <string name="time_hours_minutes">%1$d घं %2$d मि</string>
+    <string name="time_minutes_seconds">%1$d मि %2$d से</string>
+    <string name="time_clock_pattern">h:mm a</string>
+    <string name="time_clock_pattern_24h">HH:mm</string>
+    <string name="date_with_year_pattern">d MMM yyyy</string>
+    <string name="date_with_weekday_pattern">EEEE, d MMMM</string>
+    <string name="date_axis_day_pattern">d MMM</string>
+    <string name="date_axis_month_year_pattern">MMM yy</string>
+    <string name="date_axis_month_pattern">MMM</string>
+    <string name="date_month_year_pattern">MMMM yyyy</string>
+    <string name="language_code">hi</string>
+    <string name="nav_sync">सिंक</string>
+    <string name="sync_row">सभी डिवाइस पर सिंक करें</string>
+    <string name="cd_paid_feature">सशुल्क सुविधा</string>
+    <string name="sync_email_title">अपना ईमेल डालें</string>
+    <string name="sync_email_body">हम आपको 6 अंकों का कोड भेजेंगे। अगर आपका खाता पहले से है, तो वही ईमेल इस्तेमाल करें।</string>
+    <string name="sync_email_title_paid">आइए, आपका खाता सेट अप करें</string>
+    <string name="sync_paid_moment">बधाई हो!\nसिंक अनलॉक हो गया।</string>
+    <string name="sync_email_label_paid">आपका ईमेल</string>
+    <string name="sync_email_hint_paid">इससे हम सिंक चालू करेंगे।</string>
+    <string name="sync_email_label">ईमेल</string>
+    <string name="sync_send_code">कोड भेजें</string>
+    <string name="sync_code_body">%1$s पर भेजा गया 6 अंकों का कोड डालें।</string>
+    <string name="sync_code_label">कोड</string>
+    <string name="sync_change_email">दूसरा ईमेल इस्तेमाल करें</string>
+    <string name="sync_purchase_title">सिंक अनलॉक करें</string>
+    <string name="sync_purchase_body">एक बार ख़रीदें, हमेशा के लिए आपका। इस ईमेल से आप जिस भी डिवाइस पर साइन इन करेंगे, सब इसमें शामिल हैं।</string>
+    <string name="sync_buy">%1$s में ख़रीदें</string>
+    <string name="sync_buy_unpriced">ख़रीदें</string>
+    <string name="sync_restore">ख़रीद वापस लाएँ</string>
+    <string name="sync_pending">आपका भुगतान बाकी है। पूरा होते ही सिंक अनलॉक हो जाएगा।</string>
+    <string name="sync_paid_twice">इस खाते से सिंक का भुगतान पहले ही हो चुका था। Google आपका नया भुगतान तीन दिनों के अंदर लौटा देगा।</string>
+    <string name="sync_preview_title">रिकॉर्ड मिलाएँ</string>
+    <string name="sync_preview_body">आपके खाते से इस डिवाइस पर %1$s और %2$s जुड़ेंगे। यहाँ से कुछ नहीं हटेगा।</string>
+    <plurals name="sync_preview_sessions">
+        <item quantity="one">%d सेशन</item>
+        <item quantity="other">%d सेशन</item>
+    </plurals>
+    <plurals name="sync_preview_habits">
+        <item quantity="one">%d आदत</item>
+        <item quantity="other">%d आदतें</item>
+    </plurals>
+    <string name="sync_merge">मिलाएँ</string>
+    <string name="sync_on_title">सिंक चालू है</string>
+    <string name="sync_on_body">%1$s से साइन इन है।</string>
+    <string name="sync_now">अभी सिंक करें</string>
+    <string name="sync_problem_unreachable">सिंक से संपर्क नहीं हो पा रहा। अपना कनेक्शन देखें और फिर कोशिश करें।</string>
+    <string name="sync_problem_bad_code">यह कोड सही नहीं है।</string>
+    <string name="sync_problem_code_expired">इस कोड का समय ख़त्म हो गया है। नया कोड भेजें।</string>
+    <string name="sync_problem_not_paid">इस खाते के लिए कोई ख़रीद नहीं मिली।</string>
+    <string name="sync_problem_purchase_failed">ख़रीद पूरी नहीं हुई।</string>
+    <string name="sync_problem_update_needed">किसी दूसरे डिवाइस पर नया वर्शन है। सिंक जारी रखने के लिए ऐप अपडेट करें।</string>
+    <string name="sync_code_title">अपना ईमेल देखें</string>
+    <string name="sync_sending_code">कोड भेजा जा रहा है…</string>
+    <string name="sync_signing_in">साइन इन हो रहा है…</string>
+    <string name="sync_checking">जाँच हो रही है…</string>
+    <string name="sync_merging">मिलाया जा रहा है…</string>
+    <string name="sync_buying">ख़रीदा जा रहा है…</string>
+    <string name="sync_cancelling">रद्द किया जा रहा है…</string>
+    <string name="sync_removing">हटाया जा रहा है…</string>
+    <string name="sync_keeping">खाता रखा जा रहा है…</string>
+    <string name="sync_deleting">मिटाया जा रहा है…</string>
+    <string name="sync_syncing">सिंक हो रहा है…</string>
+    <string name="sync_resend">नया कोड भेजें</string>
+    <plurals name="sync_resend_wait">
+        <item quantity="one">%d सेकंड में नया कोड भेजें</item>
+        <item quantity="other">%d सेकंड में नया कोड भेजें</item>
+    </plurals>
+    <plurals name="sync_resend_wait_minutes">
+        <item quantity="one">%d मिनट में नया कोड भेजें</item>
+        <item quantity="other">%d मिनट में नया कोड भेजें</item>
+    </plurals>
+    <string name="sync_intro_title">अपनी आदतें किसी भी डिवाइस पर सिंक करें</string>
+    <string name="sync_intro_devices">रियल टाइम में सिंक</string>
+    <string name="sync_intro_devices_detail">एक पर चेक इन करें, दूसरे पर चेक आउट।</string>
+    <string name="sync_intro_private">निजी और एन्क्रिप्टेड</string>
+    <string name="sync_intro_private_detail">कभी शेयर नहीं, बेचा नहीं, न विज्ञापनों में इस्तेमाल।</string>
+    <string name="sync_intro_cost">एक बार भुगतान करें</string>
+    <string name="sync_intro_cost_detail">आपके सभी डिवाइस के लिए। कोई सब्सक्रिप्शन नहीं।</string>
+    <string name="sync_intro_pay">%1$s का भुगतान करें</string>
+    <string name="sync_intro_pay_unpriced">सिंक ख़रीदें</string>
+    <string name="sync_intro_sign_in">पहले ही भुगतान कर चुके हैं? साइन इन करें</string>
+    <string name="sync_status_never">अभी सिंक नहीं हुआ है।</string>
+    <string name="sync_last_synced_today">पिछला सिंक: %1$s।</string>
+    <string name="sync_last_synced">पिछला सिंक: %1$s, %2$s।</string>
+    <string name="sync_owed">यहाँ किए गए बदलाव सिंक होने का इंतज़ार कर रहे हैं।</string>
+    <string name="sync_devices_title">डिवाइस</string>
+    <string name="sync_this_device">यह डिवाइस</string>
+    <string name="sync_device_android">Android डिवाइस</string>
+    <string name="sync_device_ios">iPhone</string>
+    <string name="sync_device_unknown">डिवाइस</string>
+    <string name="sync_device_active_today">पिछली बार सक्रिय: %1$s</string>
+    <string name="sync_device_active">पिछली बार सक्रिय: %1$s, %2$s</string>
+    <string name="sync_update">ऐप अपडेट करें</string>
+    <string name="sync_problem_timeout">सिंक ने जवाब देने में बहुत देर लगाई। फिर कोशिश करें।</string>
+    <string name="sync_problem_server">सिंक अभी काम नहीं कर रहा। कुछ मिनट बाद फिर कोशिश करें।</string>
+    <string name="sync_problem_rate_limited">बहुत ज़्यादा अनुरोध हुए। थोड़ा रुकें, फिर कोशिश करें।</string>
+    <string name="sync_problem_signed_out">आप साइन आउट हो गए हैं। सिंक जारी रखने के लिए फिर साइन इन करें।</string>
+    <string name="sync_problem_device">इस डिवाइस पर कुछ गड़बड़ हुई। फिर कोशिश करें।</string>
+    <string name="sync_setup_title">सिंक सेट हो रहा है</string>
+    <string name="sync_problem_purchase_claimed">यह ख़रीद किसी दूसरे सिंक खाते की है। रद्द करें, फिर उस ईमेल से साइन इन करें जिससे इसे ख़रीदा था।</string>
+    <string name="sync_problem_account_deleted">आपका सिंक खाता मिटा दिया गया। आपका रिकॉर्ड अब भी इस डिवाइस पर है।</string>
+    <string name="sync_problem_unreadable">सिंक ऐसे बदलाव पर रुक गया जिसे यह डिवाइस पढ़ नहीं सका।</string>
+    <string name="sync_problem_too_large">आपका रिकॉर्ड इतना बड़ा है कि सर्वर पर उसकी पूरी कॉपी नहीं रखी जा सकती। सिंक जारी रहेगा।</string>
+    <string name="sync_deletion_pending">आपका सिंक खाता %1$s को मिटा दिया जाएगा।</string>
+    <string name="sync_deletion_keep">मेरा खाता रखें</string>
+    <string name="sync_delete_account">सिंक खाता मिटाएँ</string>
+    <string name="sync_delete_body">सात दिन में सर्वर पर रखी आपके रिकॉर्ड की कॉपी और आपका सिंक खाता मिटा दिए जाएँगे। आपका रिकॉर्ड इस डिवाइस पर रहेगा, और आपकी ख़रीद नए खाते पर वापस लाई जा सकती है।</string>
+    <string name="sync_delete_prompt_title">सिंक खाता मिटाएँ</string>
+    <string name="sync_delete_prompt_subtitle">यह आप ही हैं, इसकी पुष्टि के लिए अनलॉक करें</string>
+    <string name="sync_remove_device">हटाएँ</string>
+    <string name="sync_channel_name">सिंक</string>
+    <string name="sync_channel_description">बताता है कि आपका सेशन किसी दूसरे डिवाइस पर है</string>
+    <string name="sync_notice_open_elsewhere_title">चेक इन नहीं हुआ</string>
+    <string name="sync_notice_check_out_elsewhere_title">सेशन अब भी जारी है</string>
+    <string name="sync_notice_open_elsewhere">किसी दूसरे डिवाइस पर आपका सेशन जारी है। पहले वहाँ चेक आउट करें।</string>
+    <string name="sync_notice_check_out_elsewhere">सिंक से संपर्क नहीं हो पा रहा। जिस डिवाइस पर चेक इन किया था वहीं चेक आउट करें, या फिर कोशिश करें।</string>
+</resources>

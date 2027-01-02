@@ -7,13 +7,15 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.adevinta.spark.tokens.SparkTypography
 import com.adevinta.spark.tokens.sparkTypography
 import com.checkin.app.R
 import java.util.Locale
 
-/**
- * Two Latin families, split by the size they are read at (Arabic replaces both — see `Arabic`).
+/*
+ * Two Latin families, split by the size they are read at (Arabic and Hindi each replace both —
+ * see `Arabic` and `Devanagari`).
  *
  * Outfit's x-height is 0.460 em against Manrope's 0.540 — a difference that decides the split rather
  * than following from it. Outfit reads as elegant on the 45sp gauge and would be thin in a 12sp
@@ -60,49 +62,77 @@ private val Arabic = FontFamily(
     Font(R.font.plex_arabic_bold, FontWeight.Bold),
 )
 
-// Only the family is swapped: every size, line height and letter spacing stays as Material 3 tuned
-// it. Styles the app doesn't use yet are mapped too, so a future call site inherits the right family
-// rather than silently falling back to the system font.
+/**
+ * Hindi, at every size, for the reason `Arabic` gives: Plex Devanagari is its sibling, with the same
+ * Latin and the same tabular digits.
+ */
+private val Devanagari = FontFamily(
+    Font(R.font.plex_devanagari_regular, FontWeight.Normal),
+    Font(R.font.plex_devanagari_medium, FontWeight.Medium),
+    Font(R.font.plex_devanagari_semibold, FontWeight.SemiBold),
+    Font(R.font.plex_devanagari_bold, FontWeight.Bold),
+)
+
+/**
+ * The families one language is set in: [display] for Outfit's sizes, [text] for Manrope's.
+ *
+ * [spaced] is whether letters may stand apart. Devanagari's hang from one headline, which Material 3's
+ * letter spacing would cut between every two of them.
+ */
+private class Faces(val display: FontFamily, val text: FontFamily, val spaced: Boolean)
+
+private fun facesFor(locale: Locale): Faces = when (locale.language) {
+    "ar" -> Faces(display = Arabic, text = Arabic, spaced = true)
+    "hi" -> Faces(display = Devanagari, text = Devanagari, spaced = false)
+    else -> Faces(display = Display, text = Text, spaced = true)
+}
+
+// Only the family is swapped: every size and line height stays as Material 3 tuned it, and so does the
+// letter spacing where the script allows any. Styles the app doesn't use yet are mapped too, so a
+// future call site inherits the right family rather than silently falling back to the system font.
 private val Default = Typography()
 
 /**
- * The app's full Material 3 type for [locale]: the Outfit/Manrope split, or Plex Arabic throughout.
+ * The app's full Material 3 type for [locale]: the Outfit/Manrope split, or one Plex throughout under
+ * Arabic and Hindi.
  *
  * Not the theme's typography: Spark's bridge builds that from [sparkTypographyFor]. This is the
  * fallback for what Spark cannot reach — the M3 time picker's local theme, and the language picker
  * naming each language in its own face — and the source [AppTypography] is cut from.
  */
 fun typographyFor(locale: Locale): Typography {
-    val arabic = locale.language == "ar"
-    val display = if (arabic) Arabic else Display
-    val text = if (arabic) Arabic else Text
+    val faces = facesFor(locale)
+    val display = faces.display
+    val text = faces.text
+    fun TextStyle.inFamily(family: FontFamily) =
+        copy(fontFamily = family, letterSpacing = if (faces.spaced) letterSpacing else 0.sp)
     return Typography(
-        displayLarge = Default.displayLarge.copy(fontFamily = display),
-        displayMedium = Default.displayMedium.copy(fontFamily = display),
-        displaySmall = Default.displaySmall.copy(fontFamily = display),
-        headlineLarge = Default.headlineLarge.copy(fontFamily = display),
-        headlineMedium = Default.headlineMedium.copy(fontFamily = display),
-        headlineSmall = Default.headlineSmall.copy(fontFamily = display),
-        titleLarge = Default.titleLarge.copy(fontFamily = display),
-        titleMedium = Default.titleMedium.copy(fontFamily = display),
-        titleSmall = Default.titleSmall.copy(fontFamily = display),
-        bodyLarge = Default.bodyLarge.copy(fontFamily = text),
-        bodyMedium = Default.bodyMedium.copy(fontFamily = text),
-        bodySmall = Default.bodySmall.copy(fontFamily = text),
-        labelLarge = Default.labelLarge.copy(fontFamily = text),
-        labelMedium = Default.labelMedium.copy(fontFamily = text),
-        labelSmall = Default.labelSmall.copy(fontFamily = text),
+        displayLarge = Default.displayLarge.inFamily(display),
+        displayMedium = Default.displayMedium.inFamily(display),
+        displaySmall = Default.displaySmall.inFamily(display),
+        headlineLarge = Default.headlineLarge.inFamily(display),
+        headlineMedium = Default.headlineMedium.inFamily(display),
+        headlineSmall = Default.headlineSmall.inFamily(display),
+        titleLarge = Default.titleLarge.inFamily(display),
+        titleMedium = Default.titleMedium.inFamily(display),
+        titleSmall = Default.titleSmall.inFamily(display),
+        bodyLarge = Default.bodyLarge.inFamily(text),
+        bodyMedium = Default.bodyMedium.inFamily(text),
+        bodySmall = Default.bodySmall.inFamily(text),
+        labelLarge = Default.labelLarge.inFamily(text),
+        labelMedium = Default.labelMedium.inFamily(text),
+        labelSmall = Default.labelSmall.inFamily(text),
     )
 }
 
 /**
- * The one family Spark stamps onto every style it holds: Manrope, or Plex Arabic under Arabic.
+ * The one family Spark stamps onto every style it holds: Manrope, or Plex under Arabic and Hindi.
  *
  * Spark's theme applies a single family to all of its typography, so the Outfit/Manrope split
  * cannot live inside it. Spark's own controls draw body and label text (button labels, fields), which
  * is Manrope's size range; Outfit's sizes are the app's, and live in [AppTypography].
  */
-fun sparkFamilyFor(locale: Locale): FontFamily = if (locale.language == "ar") Arabic else Text
+fun sparkFamilyFor(locale: Locale): FontFamily = facesFor(locale).text
 
 /**
  * Spark's typography at Material 3's metrics, so every fit budget sized against M3 text holds.
@@ -129,33 +159,51 @@ fun sparkTypographyFor(locale: Locale): SparkTypography {
 }
 
 /**
- * The display, headline and title styles, in Outfit (Plex Arabic under Arabic), read through
- * [LocalAppTypography].
+ * The display, headline and title styles, in Outfit (Plex under Arabic and Hindi), and [todayNumber],
+ * the one body style at a weight Spark's typography does not hold; read through [LocalAppTypography].
  *
  * They sit outside Spark's typography because Spark stamps one family on everything it holds, and
  * outside `MaterialTheme.typography` because Spark's bridge maps `titleMedium` to its 32sp bold
- * `display2`. Only the six styles the app draws are here; a new size is a new field.
+ * `display2`. Only the styles the app draws are here, each with its one weight baked in (the roles
+ * in `docs/design-system.md`); a call site never passes `fontWeight`, and a new size or weight is a
+ * new field.
  */
 @Immutable
 data class AppTypography(
-    val displayMedium: TextStyle,
     val displaySmall: TextStyle,
-    val headlineMedium: TextStyle,
     val headlineSmall: TextStyle,
+    /** The top bar's title and the habit switcher: 22, Regular. */
     val titleLarge: TextStyle,
+    /** Every 16-point title (a card's, a section's, an empty state's, the gate card's): SemiBold. */
     val titleMedium: TextStyle,
+    /** The month steppers' heading: [titleLarge]'s size at Bold. */
+    val monthTitle: TextStyle,
+    /** The Check-In button's label: [titleMedium]'s size at Bold. */
+    val actionLabel: TextStyle,
+    /** The gauge's clock: `displayMedium`'s size at Bold. */
+    val readout: TextStyle,
+    /** The gauge's clock on a short viewport or a large font scale: `headlineMedium`'s size at Bold. */
+    val readoutCompact: TextStyle,
+    /** The check-out celebration's figure: [displaySmall]'s size at Bold. */
+    val celebrationFigure: TextStyle,
+    /** The calendar's today number, in the body face: `bodyMedium`'s size at Bold. */
+    val todayNumber: TextStyle,
 )
 
 /** The [AppTypography] for [locale], at Material 3's metrics. */
 fun appTypographyFor(locale: Locale): AppTypography {
     val m3 = typographyFor(locale)
     return AppTypography(
-        displayMedium = m3.displayMedium,
         displaySmall = m3.displaySmall,
-        headlineMedium = m3.headlineMedium,
         headlineSmall = m3.headlineSmall,
         titleLarge = m3.titleLarge,
-        titleMedium = m3.titleMedium,
+        titleMedium = m3.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        monthTitle = m3.titleLarge.copy(fontWeight = FontWeight.Bold),
+        actionLabel = m3.titleMedium.copy(fontWeight = FontWeight.Bold),
+        readout = m3.displayMedium.copy(fontWeight = FontWeight.Bold),
+        readoutCompact = m3.headlineMedium.copy(fontWeight = FontWeight.Bold),
+        celebrationFigure = m3.displaySmall.copy(fontWeight = FontWeight.Bold),
+        todayNumber = m3.bodyMedium.copy(fontWeight = FontWeight.Bold),
     )
 }
 
@@ -174,7 +222,7 @@ val LocalAppTypography = staticCompositionLocalOf<AppTypography> {
  * For a clock that ticks, and load-bearing rather than a nicety: Outfit's default `1` is 321 units
  * against `0` at 659, a 2.05x spread that would make the gauge lurch sideways every time a `1`
  * entered or left the readout. `tnum` is an OpenType feature, independent of which family the style
- * carries, and both families here resolve it to genuinely uniform widths (Outfit 590, Manrope 1240).
+ * carries, and Outfit and Manrope resolve it to genuinely uniform widths (590 and 1240).
  * A face without the feature ignores it and renders unchanged.
  */
 fun TextStyle.tabularFigures(): TextStyle = copy(fontFeatureSettings = "tnum")

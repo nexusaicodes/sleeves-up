@@ -1,71 +1,82 @@
 package com.checkin.app.ui.navigation
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.adevinta.spark.ExperimentalSparkApi
-import com.adevinta.spark.components.appbar.TopAppBar
+import com.adevinta.spark.components.appbar.CenterAlignedTopAppBar
 import com.adevinta.spark.components.scaffold.Scaffold
-import com.adevinta.spark.components.snackbars.SnackbarHost
 import com.adevinta.spark.components.snackbars.SnackbarHostState
-import com.adevinta.spark.components.text.Text
 import com.checkin.app.R
+import com.checkin.app.ui.checkin.CheckInUiState
 import com.checkin.app.ui.checkin.CheckInViewModel
-import com.checkin.app.ui.components.AppIconButton
-import com.checkin.app.ui.components.AppIcons
+import com.checkin.app.ui.components.AppMessages
+import com.checkin.app.ui.components.BottomSnackbarHost
+import com.checkin.app.ui.components.DetailTopBar
+import com.checkin.app.ui.components.LocalAppMessages
+import com.checkin.app.ui.components.LocalSnackbarFloor
 import com.checkin.app.ui.components.LocalSnackbarHostState
+import com.checkin.app.ui.components.SCREEN_GUTTER
+import com.checkin.app.ui.components.SnackbarFloor
+import com.checkin.app.ui.components.TOP_BAR_SLOT_INSET
+import com.checkin.app.ui.components.TopBarTitle
+import com.checkin.app.ui.habits.HabitEventSnackbars
+import com.checkin.app.ui.habits.HabitsUiState
 import com.checkin.app.ui.habits.HabitsViewModel
 import com.checkin.app.ui.presence.PresenceGate
 import com.checkin.app.ui.presence.gateTitle
-import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.update.AppUpdateOffer
 import com.checkin.app.ui.update.ForfeitUpdateCheck
 import com.checkin.app.ui.update.UpdateCheckTurn
-import kotlinx.coroutines.launch
 
 /**
- * Top-level chrome: a start-aligned title bar and the bottom nav around the nav host. The title names the
- * active section, so a screen never has to draw its own heading; screens receive the combined inset
- * through the Scaffold's padding. The bar's actions hold the [HabitSwitcher] on every tab.
- * With [offerUpdates] it composes [AppUpdateOffer] inside the snackbar host it posts to; otherwise, and
+ * Top-level chrome: the top bar and the bottom nav around the nav host. A tab's title is centred and a
+ * detail screen's start-aligned after its back arrow, so a screen never draws its own heading; screens receive the combined inset
+ * through the Scaffold's padding. A habit's tab is titled by the [HabitSwitcher], which opens
+ * the [HabitSwitcherSheet]; the habit sheets' messages ([HabitEventSnackbars]) post to its snackbar
+ * host, [BottomSnackbarHost], laid over the content above the bottom bar, so one outlives the screen whose
+ * write sent it. With [offerUpdates] it composes [AppUpdateOffer], which posts there too; otherwise, and
  * while its presence gate is up, it forfeits the [updateTurn].
  */
 @Composable
-internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Boolean, updateTurn: UpdateCheckTurn) {
+internal fun AppNavScaffold(
+    navController: NavHostController,
+    syncIsOn: Boolean?,
+    offerUpdates: Boolean,
+    updateTurn: UpdateCheckTurn,
+) {
     // Hoisted here (shared with the Check-In tab) so its presence gate can render full-screen above
     // the chrome — the camera preview and the gate's own controls must not sit under the bottom nav.
     val checkInViewModel: CheckInViewModel = viewModel(factory = CheckInViewModel.Factory)
     val checkInState by checkInViewModel.uiState.collectAsStateWithLifecycle()
-    // Activity-scoped, so the switcher reads the same instance AppRoot's first-run steps do.
+    // Activity-scoped: the switcher, every habit sheet and AppRoot's first-run steps share
+    // this one instance.
     val habitsViewModel: HabitsViewModel = viewModel(factory = HabitsViewModel.Factory)
     val habitsState by habitsViewModel.uiState.collectAsStateWithLifecycle()
 
     if (checkInState.showPresenceGate) {
-        // Full-screen modal gate: the Scaffold is not composed underneath (gate XOR chrome), so the
-        // nav bar can't overlap the gate's dismiss and device-unlock controls. Back dismisses it.
-        BackHandler { checkInViewModel.dismissPresenceGate() }
-        PresenceGate(
-            title = gateTitle(checkingOut = checkInState.isRunning, habitName = checkInState.habitName),
-            onAuthSuccess = { checkInViewModel.onAuthSuccess() },
-            onDismiss = { checkInViewModel.dismissPresenceGate() },
-        )
+        InAppGate(checkInState, checkInViewModel)
         ForfeitUpdateCheck(updateTurn)
         return
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarFloor = remember { SnackbarFloor() }
     val scope = rememberCoroutineScope()
+    val messages = remember(snackbarHostState, scope) { AppMessages(snackbarHostState, scope) }
     val runningName = habitsState.running?.let { it.name ?: stringResource(R.string.habit_unnamed) }
     val lockedMessage = runningName?.let { stringResource(R.string.habit_switch_locked, it) }.orEmpty()
 
@@ -79,6 +90,7 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
         is Screen.Detail -> currentScreen.parent
         is Screen.Tab -> currentScreen
     }
+    val sheets = rememberHabitSheetsState(habitsState.running)
 
     // Only a detail screen gets a back arrow.
     val onBack: (() -> Unit)? = if (currentScreen is Screen.Detail) {
@@ -89,56 +101,105 @@ internal fun AppNavScaffold(navController: NavHostController, offerUpdates: Bool
 
     Scaffold(
         topBar = {
-            AppTopBar(currentScreen = currentScreen, onBack = onBack) {
-                // On every tab, because every tab shows the selected habit's record. Not on a detail
-                // screen: those are about the app, not about a habit, and Habits manages them all.
-                if (currentScreen is Screen.Tab) {
-                    HabitSwitcher(
-                        state = habitsState,
-                        onOpen = { navController.navigate(Screen.Habits.route) { launchSingleTop = true } },
-                        onLocked = { scope.launch { snackbarHostState.showSnackbar(lockedMessage) } },
-                    )
-                }
-            }
+            AppTopBar(
+                currentScreen = currentScreen,
+                onBack = onBack,
+                habitTitle = if (currentScreen.isTitledByHabit(habitsState)) {
+                    {
+                        HabitSwitcher(
+                            state = habitsState,
+                            onOpen = { sheets.switching = true },
+                            onLocked = { messages.show(lockedMessage) },
+                        )
+                    }
+                } else {
+                    null
+                },
+            )
         },
         bottomBar = { BottomNavigationBar(navController, currentScreen, selectedTab) },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
-            NavigationGraph(navController, innerPadding, checkInViewModel, runningName)
+        CompositionLocalProvider(
+            LocalSnackbarHostState provides snackbarHostState,
+            LocalAppMessages provides messages,
+            LocalSnackbarFloor provides snackbarFloor,
+        ) {
+            NavigationGraph(
+                navController = navController,
+                innerPadding = innerPadding,
+                checkInViewModel = checkInViewModel,
+                runningHabitName = runningName,
+                syncIsOn = syncIsOn,
+                onNewHabit = { sheets.adding = true },
+                onRestoreHabit = { sheets.archived = true },
+                onManageHabits = { sheets.switching = true },
+            )
+            HabitEventSnackbars(habitsViewModel, snackbarHostState)
+            HabitSheets(
+                state = sheets,
+                habits = habitsState,
+                viewModel = habitsViewModel,
+                onTab = currentScreen is Screen.Tab,
+            )
             if (offerUpdates) {
                 AppUpdateOffer(turn = updateTurn, sessionOpen = habitsState.running != null)
             } else {
                 ForfeitUpdateCheck(updateTurn)
             }
+            // Last, so it draws over the screen.
+            BottomSnackbarHost(
+                hostState = snackbarHostState,
+                floor = snackbarFloor,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            )
         }
     }
+}
+
+/**
+ * The Check-In tab's own gate. Full-screen and modal: the Scaffold is not composed underneath (gate
+ * XOR chrome), so the nav bar can't overlap the gate's dismiss and device-unlock controls. Back
+ * dismisses it.
+ */
+@Composable
+private fun InAppGate(state: CheckInUiState, viewModel: CheckInViewModel) {
+    BackHandler { viewModel.dismissPresenceGate() }
+    PresenceGate(
+        title = gateTitle(checkingOut = state.isRunning, habitName = state.habitName),
+        onAuthSuccess = { viewModel.onAuthSuccess() },
+        onDismiss = { viewModel.dismissPresenceGate() },
+    )
+}
+
+/**
+ * Whether the habit is this screen's title, as the switcher: on the tabs that show the selected
+ * habit's record. Settings and a detail screen are about the app, not a habit, and keep their own
+ * titles, as Check-In does while every habit is archived: its page then asks for one.
+ */
+private fun Screen.isTitledByHabit(habits: HabitsUiState): Boolean = when (this) {
+    Screen.CheckIn -> !habits.noneActive || habits.running != null
+    Screen.History, Screen.Reports -> true
+    else -> false
 }
 
 // Spark's top bar is experimental, and its colour and scroll parameters are M3's experimental types.
 @OptIn(ExperimentalSparkApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun AppTopBar(currentScreen: Screen, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit) {
-    // Start-aligned, so the title and the habit switcher at the end each keep their own side rather
-    // than the title being centred in whatever width the switcher leaves.
-    TopAppBar(
-        title = {
-            Text(
-                stringResource(currentScreen.titleRes),
-                style = LocalAppTypography.current.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        actions = actions,
-        navigationIcon = {
-            if (onBack != null) {
-                AppIconButton(
-                    icon = AppIcons.Back,
-                    contentDescription = stringResource(R.string.nav_back),
-                    onClick = onBack,
-                )
-            }
-        },
-    )
+private fun AppTopBar(currentScreen: Screen, onBack: (() -> Unit)?, habitTitle: (@Composable () -> Unit)?) {
+    if (onBack == null) {
+        // A tab: its subject centred, the habit on a habit's tab and Settings on its own, with nothing
+        // beside it, since the bottom bar already names the tab. Held the screen gutter in from each
+        // edge, so a long habit name ellipsizes where the content's edge is.
+        CenterAlignedTopAppBar(
+            title = {
+                Box(modifier = Modifier.padding(horizontal = SCREEN_GUTTER - TOP_BAR_SLOT_INSET)) {
+                    if (habitTitle != null) habitTitle() else TopBarTitle(stringResource(currentScreen.titleRes))
+                }
+            },
+        )
+        return
+    }
+    DetailTopBar(title = stringResource(currentScreen.titleRes), onBack = onBack)
 }

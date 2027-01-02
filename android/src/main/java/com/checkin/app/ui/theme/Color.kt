@@ -10,7 +10,7 @@ import com.adevinta.spark.tokens.lightSparkColors
 
 /**
  * Mudda's roles for one theme, plus the values derived from them for slots mudda has no colour for
- * (`docs/palette.md` holds both tables, with the contrast of every pair that carries text).
+ * (`docs/design-system.md` holds both tables, with the contrast of every pair that carries text).
  *
  * Mudda is the source and nothing gates the copy: a change in mudda is a change here by hand.
  */
@@ -201,7 +201,8 @@ internal val LocalDarkPalette = staticCompositionLocalOf { false }
 private fun palette(): Palette = if (LocalDarkPalette.current) Dark else Light
 
 /**
- * Theme-aware colour for a day the user showed up: brass, mudda's colour for marks.
+ * Theme-aware colour for a day the user showed up: brass, mudda's colour for marks. The other marks that
+ * take it are under Colour in `docs/design-system.md`.
  *
  * There is deliberately **one** strength and no overload taking a fraction. An alpha proportional
  * to a day's hours against the user's longest day makes the shade a ranking: one nine-hour day
@@ -215,6 +216,22 @@ private fun palette(): Palette = if (LocalDarkPalette.current) Dark else Light
 @Composable
 @ReadOnlyComposable
 fun dayColor(): Color = palette().brass
+
+/**
+ * The one weight a recorded day's calendar cell takes [dayColor] at. A full-strength fill would win
+ * against the day number sitting on it, so the hue stays a tint rather than a block.
+ *
+ * A constant, not a figure derived from the day's hours: every day the user showed up is drawn
+ * identically, whatever it held. Equal to Spark's `dim3` but its own token, so neither moves the
+ * other.
+ */
+const val RECORDED_DAY_ALPHA = 0.40f
+
+/**
+ * The Check-In gauge's mark at rest, over `main`: faint enough that a still grid reads as at rest,
+ * dark enough that the mark is still the mark.
+ */
+const val TRACK_ALPHA = 0.15f
 
 /** A filled button's container and the label on top of it. */
 data class ActionColors(val container: Color, val content: Color)

@@ -6,18 +6,19 @@ import SwiftUI
 /// habit's reminder would be; Not now leaves with nothing written.
 struct HabitPickerView: View {
 
-    let habits: [HabitRow]
-    let onPick: (HabitRow) -> Void
+    let habits: [StoredHabit]
+    let onPick: (StoredHabit) -> Void
     let onDismiss: () -> Void
 
     var body: some View {
         NavigationStack {
             List(habits, id: \.id) { habit in
                 Button(HabitText.name(habit)) { onPick(habit) }
-                    .font(AppFont.bodyLarge)
+                    .font(AppFont.bodyMedium)
                     .foregroundStyle(Palette.ink)
                     .rowOnPaper()
             }
+            .listGutter()
             .screenBackground()
             .navigationTitle("Check in to…")
             .navigationBarTitleDisplayMode(.inline)

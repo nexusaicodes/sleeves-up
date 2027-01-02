@@ -1,6 +1,7 @@
 package com.checkin.app.ui.components
 
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -50,16 +51,20 @@ import com.checkin.app.util.TimeFormat
  * Shared by the Check-In screen's today list and the History tab's selected day, which are the same
  * ledger over different days — a second copy is how the two would come to render a session
  * differently depending on which tab you were looking at it from.
+ *
+ * **No third column**: a time-of-day word restates the start time, an ordinal restates the row
+ * order and count, and a length label grades the session.
  */
 @Composable
 internal fun SessionIntervalRow(session: CheckInSession) {
     val patterns = LocalTimePatterns.current
-    val running = session.stoppedAt == null
+    val stoppedAt = session.stoppedAt
+    val running = stoppedAt == null
     val color = if (running) SparkTheme.colors.main else SparkTheme.colors.onSurface
-    val end = if (running) {
+    val end = if (stoppedAt == null) {
         stringResource(R.string.session_in_progress)
     } else {
-        TimeFormat.clock(session.stoppedAt, patterns)
+        TimeFormat.clock(stoppedAt, patterns)
     }
     val range = stringResource(R.string.session_range, TimeFormat.clock(session.startedAt, patterns), end)
     // Spoken form of the row. An open one needs no join: the pulse carries no text, and `range`
@@ -70,15 +75,16 @@ internal fun SessionIntervalRow(session: CheckInSession) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp)
+            .padding(vertical = Spacing.Xs)
             // One announcement per row: read as separate nodes it arrives as disconnected fragments.
             .clearAndSetSemantics { contentDescription = rowDescription },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.S),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = range,
-            // Tabular so the clock times stack into a column instead of shifting per digit width.
+            // Tabular so no digit's width shifts the range; rows stack into a column when their
+            // hours have the same number of digits (an unpadded hour moves a 10:xx row along).
             style = SparkTheme.typography.caption.tabularFigures(),
             color = color,
             maxLines = 1,
@@ -118,20 +124,23 @@ private fun OngoingPulse(color: Color) {
     val animated = animationsEnabled()
     val transition = rememberInfiniteTransition(label = "ongoing")
 
-    Row(horizontalArrangement = Arrangement.spacedBy(PULSE_DOT_GAP)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Xs)) {
         repeat(PULSE_DOTS) { dot ->
             val alpha by transition.animateFloat(
                 initialValue = PULSE_MIN_ALPHA,
                 targetValue = 1f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(PULSE_CYCLE_MS, delayMillis = dot * PULSE_STAGGER_MS),
+                    animation = tween(PULSE_CYCLE_MS),
                     repeatMode = RepeatMode.Reverse,
+                    // Once, at the start: a delay in the animation itself would repeat every cycle and
+                    // drift the dots apart.
+                    initialStartOffset = StartOffset(dot * PULSE_STAGGER_MS),
                 ),
                 label = "ongoing-dot-$dot",
             )
             Box(
                 modifier = Modifier
-                    .size(PULSE_DOT_SIZE)
+                    .size(DOT_SIZE_SMALL)
                     .alpha(if (animated) alpha else 1f)
                     .background(color, SparkTheme.shapes.full),
             )
@@ -144,15 +153,16 @@ private fun OngoingPulse(color: Color) {
  * the pulse share one slot and the figures stack instead of ragging with the range beside them.
  *
  * **Sized from the shipped fonts, not by eye.** With tabular figures every two-digit-hours duration is
- * as wide as "12h 59m": 50.1dp in Manrope SemiBold at caption's 12sp, and 57.0dp for Arabic's
- * "12 س 59 د" in Plex Arabic (Medium, the highlight weight, is narrower in both). [DURATION_COLUMN]
- * is the Arabic figure plus 3dp.
+ * as wide as "12h 59m": 50.1dp in Manrope SemiBold at caption's 12sp, 54.9dp for Spanish's
+ * "12 h 59 m", 57.0dp for Arabic's "12 س 59 د" in Plex Arabic and 57.6dp for Hindi's "12 घं 59 मि" in
+ * Plex Devanagari (Medium, the highlight weight, is narrower in each). [DURATION_COLUMN] is the widest
+ * plus 2.4dp, so a new language's units are measured before they ship.
  *
  * **It scales with the font, and that is not polish.** The width is `dp` while the text is `sp`, and
  * the duration is `maxLines = 1` with no ellipsis, so a column that holds "12h 59m" at one scale
  * renders it as a bare "12h" at a larger one: a wrong number rather than a clipped one. Caption's 12sp
  * still scales linearly at 2.0, the largest system font scale, so [DURATION_COLUMN_MAX] is twice the
- * base: 114dp of Arabic duration in a 120dp column.
+ * base: 115dp of Hindi duration in a 120dp column.
  *
  * The range gives way instead, which is the correct order of sacrifice: a shortened clock range still
  * reads as one, a shortened duration reads as a different duration. At 2.0 on a 360dp phone the range
@@ -169,5 +179,3 @@ private const val PULSE_DOTS = 3
 private const val PULSE_CYCLE_MS = 600
 private const val PULSE_STAGGER_MS = 200
 private const val PULSE_MIN_ALPHA = 0.25f
-private val PULSE_DOT_SIZE = 5.dp
-private val PULSE_DOT_GAP = 3.dp

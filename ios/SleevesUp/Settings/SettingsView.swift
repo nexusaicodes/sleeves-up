@@ -2,74 +2,95 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-/// The Settings tab: Habits, notifications and the app's language, Support, and About; it stores
-/// nothing of its own. The rows above About are led by their icons, as iOS settings rows are;
-/// About's are plain text. The Notifications row opens the app's notification settings in iOS
-/// Settings, or asks for notifications when they have never been asked for (iOS shows no switch
-/// until then), and reads Off while they are refused. The language row opens the app's page in iOS
-/// Settings, where iOS keeps the per-app language; iOS lists a language there only while the device
-/// has more than one preferred language, so the row shows only then. No rating row (no App Store
-/// listing).
+/// The Settings tab, in Android's three groups: what applies to the whole app (Sync and the app
+/// language, untitled, since their labels say what they are), what applies to each habit (Habits),
+/// and the links about the app (About); it stores nothing of its own. A header names a group's
+/// kind, not its size. Every row is led by its icon, as iOS settings rows are; the version is
+/// reference text in About's footer, not a row. The Notifications row opens the app's notification
+/// settings in iOS Settings, or asks for notifications when they have never been asked for (iOS
+/// shows no switch until then), and reads Off while they are refused. The language row opens the
+/// app's page in iOS Settings, where iOS keeps the per-app language; iOS lists a language there only
+/// while the device has more than one preferred language, so the row shows only then. The rating
+/// row opens the App Store's write-a-review page, Android's Rate on Google Play. The Sync row shows
+/// whenever sync could be opened (`AppSync.sharedOnDisk`).
 struct SettingsView: View {
 
     let habits: HabitStore
+    /// Paid sync; nil, when it could not be opened, hides its row.
+    var sync: AppSync?
 
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var notice: String?
+    /// The habit sheet to open over Settings.
+    @State private var door: HabitDoor?
     @State private var languageChoosable = Self.deviceOffersLanguageChoice
     @State private var notificationsOff = false
 
     static let privacyPolicy = URL(string: "https://nexusai.world/sleeves-up/privacy")!
+    /// The app's Apple ID in App Store Connect. A placeholder until #153 sets the real one.
+    static let appStoreId = "0000000000"
+    static let writeReview = URL(string: "https://apps.apple.com/app/id\(appStoreId)?action=write-review")!
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    NavigationLink { HabitsView(habits: habits) } label: { SettingsLabel("Habits", icon: "checklist") }
-                        .disabled(habits.isLocked)
-                    ExternalRow("Notifications", icon: "bell", value: notificationsOff ? "Off" : nil) {
-                        Task { await openNotificationSettings() }
-                    }
+                    if let sync { syncRow(sync.model) }
                     if languageChoosable {
                         ExternalRow("App language", icon: "globe") {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
                     }
-                } footer: {
-                    if habits.isLocked { footnote(HabitText.switchLocked(habits.active.first { $0.id == habits.runningHabitId })) }
                 }
                 .rowOnPaper()
                 Section {
-                    ExternalRow("Send feedback", icon: "envelope", action: sendFeedback)
+                    if habits.isLocked {
+                        lockedHabitsRow
+                    } else {
+                        // Opens a sheet in place, so no chevron promises a screen.
+                        Button { door = .switcher } label: {
+                            SettingsLabel("Manage habits", icon: "checklist")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("manageHabits")
+                    }
+                    ExternalRow("Manage notifications", icon: "bell", value: notificationsOff ? "Off" : nil) {
+                        Task { await openNotificationSettings() }
+                    }
                 } header: {
-                    SectionHeader("Support")
-                } footer: {
-                    if let notice { footnote(notice) }
+                    SectionHeader("Habits")
                 }
                 .rowOnPaper()
                 Section {
-                    Text(String(app: "Version \(AppBuild.version) (build \(AppBuild.build))"))
-                    Button("Privacy policy") { openURL(Self.privacyPolicy) }
-                        .accessibilityHint("Opens outside the app")
-                    NavigationLink("Licences") { LicensesView() }
+                    ExternalRow("Privacy policy", icon: "doc", marked: true) { openURL(Self.privacyPolicy) }
+                    ExternalRow("Send feedback", icon: "envelope", marked: true, action: sendFeedback)
+                    ExternalRow("Rate on the App Store", icon: "star", marked: true, action: rate)
+                    NavigationLink { LicensesView() } label: { SettingsLabel("Licences", icon: "book") }
                 } header: {
                     SectionHeader("About")
                 } footer: {
-                    VStack(spacing: 2) {
+                    VStack(spacing: Spacing.xxs) {
                         Text(verbatim: "Sleeves Up").font(AppFont.bodyMediumEmphasis)
                         Text(verbatim: "Nexus AI Technology Labs").font(AppFont.bodySmall)
+                        Text(String(app: "Version \(AppBuild.version) (build \(AppBuild.build))"))
+                            .font(AppFont.bodySmall)
                     }
                     .foregroundStyle(Palette.inkMuted)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 24)
+                    // With the footer's own inset above it, about Android's 16 under the tiles.
+                    .padding(.top, Spacing.s)
                 }
                 .rowOnPaper()
             }
-            .font(AppFont.bodyLarge)
+            .font(AppFont.bodyMedium)
+            .listGutter()
             .screenBackground()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .habitSheets(habits, open: $door)
+            .toast($notice)
         }
         .task { await refreshNotificationStatus() }
         .onChange(of: scenePhase) { _, phase in
@@ -77,6 +98,16 @@ struct SettingsView: View {
             languageChoosable = Self.deviceOffersLanguageChoice
             Task { await refreshNotificationStatus() }
         }
+    }
+
+    /// The Sync row: marked as paid until sync is set up here, the crown in the disclosure indicator's place.
+    private func syncRow(_ model: SyncModel) -> some View {
+        let isPaid = !model.isOn
+        return NavigationLink { SyncView(model: model) } label: {
+            SettingsLabel("Sync across devices", icon: "laptopcomputer.and.iphone", paidFeature: isPaid)
+        }
+        .navigationLinkIndicatorVisibility(isPaid ? .hidden : .automatic)
+        .listRowBackground(Palette.paper200.overlay { if isPaid { PaidEdge() } })
     }
 
     /// Whether the app's page in iOS Settings carries a language choice: only while the device
@@ -100,18 +131,38 @@ struct SettingsView: View {
         }
     }
 
-    /// A section's footer: small and muted under the card, whatever the list's row font.
-    private func footnote(_ text: String) -> some View {
-        Text(verbatim: text).font(AppFont.bodySmall).foregroundStyle(Palette.inkMuted)
+    /// The Habits row while a session runs, as Android's: dimmed, a lock where the disclosure
+    /// indicator sits, at its size, in ink-muted at `disabled`, and no reason on screen; VoiceOver
+    /// reads the reason as the row's value, in the switcher's words.
+    private var lockedHabitsRow: some View {
+        Button {} label: {
+            HStack {
+                SettingsLabel("Manage habits", icon: "checklist")
+                Spacer()
+                Image(systemName: "lock")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.inkMuted.opacity(Opacity.disabled))
+                    .accessibilityHidden(true)
+            }
+        }
+        .disabled(true)
+        .accessibilityValue(HabitText.switchLocked(habits.running))
+    }
+
+    /// Opens the App Store's write-a-review page, or when nothing opens it, copies the link, as
+    /// Android does with its Play listing.
+    private func rate() {
+        openURL(Self.writeReview) { opened in
+            if !opened {
+                UIPasteboard.general.string = Self.writeReview.absoluteString
+                notice = String(app: "No browser found. Link copied to the clipboard.")
+            }
+        }
     }
 
     /// Opens the draft in a mail app, or with none, copies the address, as Android does.
     private func sendFeedback() {
-        let draft = Feedback.draft(
-            version: AppBuild.version, build: AppBuild.build,
-            model: AppBuild.model, system: UIDevice.current.systemVersion
-        )
-        guard let url = Feedback.link(draft) else { return }
+        guard let url = Feedback.thisDeviceLink() else { return }
         openURL(url) { opened in
             if !opened {
                 UIPasteboard.general.string = Feedback.address

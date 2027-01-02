@@ -16,14 +16,20 @@ import kotlinx.coroutines.launch
  * process is allowed to exist.
  *
  * It lives in `notify/nudge/` rather than beside the session alarms because `notify/nudge/` is
- * structurally isolated: it may read tracking state to build a snapshot, but it writes nothing to
- * `sessions` and nothing in `service/` depends on it.
+ * structurally isolated: it may read the record and the ledger to derive each habit's day
+ * (`NudgeFacts`), but it writes nothing to `sessions` and nothing in `service/` depends on it.
+ *
+ * **Its fully qualified path is frozen.** An armed alarm's `PendingIntent` names it, and per AOSP's
+ * `AlarmManagerService.UninstallReceiver` an update keeps the app's alarms, so after a move the
+ * previous install's alarm fires at a class that no longer exists. Every arming site is idempotent
+ * and runs unprompted, so a move costs one checkpoint at most, but the same holds for every
+ * receiver an alarm or a posted notification names: a rename is a retirement.
  */
 class NudgeAlarmReceiver : BroadcastReceiver() {
 
     /**
      * Goes through `GuardedNudges.runPass` rather than the dispatcher directly, and that is
-     * load-bearing, exactly as the `catch` in [com.checkin.app.session.SessionAlarmReceiver] is — a
+     * load-bearing, exactly as the guard in [com.checkin.app.session.SessionAlarmReceiver] is — a
      * throw here would take down any running session's notification, which has nothing to do with
      * nudges. [NudgeDispatcher.runOnce] arms on every path it reaches, a throwing pass included, so
      * what can still throw is building the dispatcher itself, and `runPass` arms the plain

@@ -33,25 +33,38 @@ struct CheckOutCelebrationView: View {
     var body: some View {
         ZStack {
             Palette.paper.ignoresSafeArea()
-            VStack(spacing: 12) {
-                BrandMark(mode: .settle, color: Palette.ink).frame(width: 96, height: 96).padding(.bottom, 12)
-                if let name = completed.habitName {
-                    Text(name).font(AppFont.bodyMediumEmphasis).foregroundStyle(Palette.inkMuted)
+            // The full-screen message's rhythm: the mark, 24 to the heading (the habit's name 8 above
+            // the title), 16 to the figure, and its day line 4 below it as its label.
+            VStack(spacing: 0) {
+                BrandMark(mode: .settle, color: Palette.ink)
+                    .frame(width: Size.celebrationMark, height: Size.celebrationMark)
+                VStack(spacing: Spacing.s) {
+                    if let name = completed.habitName {
+                        Text(name).font(AppFont.bodyMediumEmphasis).foregroundStyle(Palette.inkMuted)
+                    }
+                    Text("You showed up").font(AppFont.headlineSmall).foregroundStyle(Palette.ink)
                 }
-                Text("You showed up").font(AppFont.heading).foregroundStyle(Palette.ink)
-                Text(SessionText.short(completed.sessionMs))
-                    .font(AppFont.readout)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .foregroundStyle(Palette.ink)
-                Text(dayText).font(AppFont.bodyMedium).foregroundStyle(Palette.inkMuted)
+                .padding(.top, Spacing.xl)
+                VStack(spacing: Spacing.xs) {
+                    Text(SessionText.short(completed.sessionMs))
+                        .font(AppFont.celebrationFigure)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .foregroundStyle(Palette.ink)
+                    Text(dayText).font(AppFont.bodyMedium).foregroundStyle(Palette.inkMuted)
+                }
+                .padding(.top, Spacing.l)
             }
             .multilineTextAlignment(.center)
-            .padding(32)
+            .padding(Spacing.xxl)
             VStack {
                 Spacer()
-                Text("Tap to close").font(AppFont.labelSmall).foregroundStyle(Palette.inkMuted).padding(.bottom, 48)
+                Text("Tap to close")
+                    .font(AppFont.bodySmallEmphasis)
+                    .foregroundStyle(Palette.inkMuted)
+                    .multilineTextAlignment(.center)
+                    .padding(.bottom, Spacing.dismissHintBottom)
             }
         }
         .contentShape(Rectangle())

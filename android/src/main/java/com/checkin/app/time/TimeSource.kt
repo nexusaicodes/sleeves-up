@@ -37,7 +37,7 @@ interface TimeSource {
  * waking, so every tick reads [today] and [currentDay] serves only to wake it at midnight. Reading
  * [today] alone also lets the date move back, as it does after a westward zone change or a clock set
  * back, so the screens' today is always the day a check-in would be recorded under. See the resume
- * entry under Conventions in CLAUDE.md for the failure in full.
+ * entry in docs/conventions.md for the failure in full.
  */
 fun TimeSource.dayTrigger(refresh: Flow<Int>): Flow<LocalDate> =
     combine(refresh, currentDay()) { _, _ -> today() }.distinctUntilChanged()

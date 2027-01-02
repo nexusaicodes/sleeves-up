@@ -4,9 +4,10 @@ import com.checkin.app.data.local.CheckInSession
 import com.checkin.app.data.local.ClosedBy
 import com.checkin.app.data.repository.CheckInRepository
 import com.checkin.app.data.repository.CheckInResult
+import com.checkin.app.notify.nudge.NudgeRearm
 import com.checkin.app.notify.nudge.PostedNudges
+import com.checkin.app.platform.guarded
 import com.checkin.app.service.ServiceController
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -18,66 +19,91 @@ import kotlinx.coroutines.launch
  * and its alarms, and **never throws** (that scope has no handler); what a failure leaves half-done,
  * `SessionWatchdog` repairs at the next start. The un-gated day-boundary close lives in
  * [SessionLifecycle.onDayBoundaryFired].
+ *
+ * Both writes end by re-arming habit reminders: a check-in ends that habit's ladder and holds every
+ * other habit's re-rings, and a check-out releases them, so the alarm is moved off a wake it no
+ * longer needs and onto the one it now does.
+ *
+ * A check-in's re-arm also clears the reminder of every habit checked into today, since a pass that
+ * read the day before the row was written can post its ring after the retire. The check-out's
+ * re-arm runs before the celebration, so a celebration that throws cannot keep the hold; an
+ * unneeded wake would spend a standby-quota slot a real ring may need. Neither re-arm runs inside
+ * `SessionLifecycle`'s lock.
  */
+// Each parameter is its own seam, stood up separately by the tests.
+@Suppress("LongParameterList")
 class SessionActions(
     private val repository: CheckInRepository,
     private val serviceController: ServiceController,
     private val lifecycle: SessionLifecycle,
     private val postedNudges: PostedNudges,
+    private val habitReminders: NudgeRearm,
     private val scope: CoroutineScope,
-    /** Called with the row a person closed, for the celebration. */
-    private val onCheckedOut: suspend (CheckInSession) -> Unit,
+    private val checkOuts: CheckOutListener,
+    /** Asked before each write; until sync's setup finishes it answers yes at once. */
+    private val sync: SessionSync,
 ) {
 
     /** Starts a session for [habitId] in the background; see [open]. */
-    fun checkIn(habitId: Long) = checkIn { habitId }
+    fun checkIn(habitId: String) = checkIn { habitId }
 
     /** As [checkIn], resolving the habit on the application scope too. */
-    fun checkIn(resolveHabit: suspend () -> Long) {
-        launchGuarded { open(resolveHabit()) }
+    fun checkIn(resolveHabit: suspend () -> String) {
+        launchGuarded("SessionActions.checkIn") { open(resolveHabit()) }
     }
 
     /** Closes the open session in the background, recording [closedBy]; see [close]. */
     fun checkOut(closedBy: ClosedBy) {
-        launchGuarded { close(closedBy) }
+        launchGuarded("SessionActions.checkOut") { close(closedBy) }
     }
 
     /**
      * Opens a session for [habitId] and arms it. A session already open (this habit's or another's)
      * is left alone: re-arming would reset its reminder count.
      */
-    suspend fun open(habitId: Long): CheckInResult {
-        val result = repository.checkIn(habitId)
+    suspend fun open(habitId: String): CheckInResult {
+        val result = write(habitId)
         if (result !is CheckInResult.Opened) return result
         val session = result.session
         serviceController.startTimer(session.id, session.startedAt)
         // Armed here, not in the service: `startTimer` can be refused, and an unarmed session has no
         // day-boundary close.
         lifecycle.arm(session.startedAt)
-        // A nudge asking for a check-in is stale however the check-in was made.
+        // A habit reminder asking for a check-in is stale however the check-in was made; the re-arm
+        // ends its ladder and holds every other habit's re-rings.
         postedNudges.retire(habitId)
+        habitReminders.launchRearm()
         return result
+    }
+
+    /** The check-in's write, asking sync first unless a session is already open here (then refused below). */
+    private suspend fun write(habitId: String): CheckInResult {
+        if (repository.getActiveSession() != null) return repository.checkIn(habitId)
+        val id = sync.beforeCheckIn() ?: return CheckInResult.OpenElsewhere
+        return repository.checkIn(habitId, id = id).also { sync.afterCheckIn(id, opened = it is CheckInResult.Opened) }
     }
 
     /** Closes the open session and returns it; null when nothing was open or another closer won. */
     suspend fun close(closedBy: ClosedBy): CheckInSession? {
-        // The runner cancels the alarms with the write; `stop()` is a no-op on a dead service.
-        val closed = lifecycle.close(closedBy) ?: return null
+        val open = repository.getActiveSession() ?: return null
+        // The runner cancels the alarms with the write; `stop()` is a no-op on a dead service. Both
+        // writes close `open` itself: a round while sync is asked may have closed it and adopted
+        // another device's session, which this check-out must not touch.
+        val closed = when (val permit = sync.beforeCheckOut(open, closedBy)) {
+            SessionSync.CheckOutPermit.Now -> lifecycle.close(open, closedBy)
+            is SessionSync.CheckOutPermit.At -> lifecycle.closeAt(open.id, permit.atMillis, closedBy)
+            SessionSync.CheckOutPermit.Refused -> null
+        } ?: return null
+        sync.afterCheckOut(closed)
         serviceController.stop()
-        onCheckedOut(closed)
+        // Releases the hold this session put on other habits' re-rings. Before the celebration, which
+        // can throw, so a failed celebration cannot leave the hold in place.
+        habitReminders.launchRearm()
+        checkOuts.onCheckedOut(closed)
         return closed
     }
 
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private fun launchGuarded(block: suspend () -> Unit) {
-        scope.launch {
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // See the class KDoc.
-            }
-        }
+    private fun launchGuarded(place: String, block: suspend () -> Unit) {
+        scope.launch { guarded(place) { block() } }
     }
 }

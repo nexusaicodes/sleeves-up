@@ -1,5 +1,7 @@
 package com.checkin.app.ui.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -11,14 +13,15 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.checkin.app.ui.about.LicensesScreen
-import com.checkin.app.ui.about.PrivacyScreen
 import com.checkin.app.ui.checkin.CheckInScreen
 import com.checkin.app.ui.checkin.CheckInViewModel
 import com.checkin.app.ui.components.ConstrainedContent
-import com.checkin.app.ui.habits.HabitsScreen
+import com.checkin.app.ui.components.QUICK_MS
+import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.history.HistoryScreen
 import com.checkin.app.ui.reports.ReportsScreen
 import com.checkin.app.ui.settings.SettingsScreen
+import com.checkin.app.ui.sync.SyncScreen
 
 @Composable
 internal fun NavigationGraph(
@@ -27,19 +30,36 @@ internal fun NavigationGraph(
     checkInViewModel: CheckInViewModel,
     /** The habit with the open session, named; null when none is open. Managing habits waits for it. */
     runningHabitName: String?,
+    /** Whether sync is set up here; null until read. */
+    syncIsOn: Boolean?,
+    /** Opens the editor on a new habit, which every tab then shows. */
+    onNewHabit: () -> Unit,
+    /** Opens the archived habits' sheet. */
+    onRestoreHabit: () -> Unit,
+    /** Opens the switcher's sheet over Settings. */
+    onManageHabits: () -> Unit,
 ) {
+    // With animations off a destination swaps in at once rather than fading.
+    val animated = animationsEnabled()
     NavHost(
         navController,
         startDestination = Screen.CheckIn.route,
         enterTransition = {
-            fadeIn(animationSpec = tween(durationMillis = 200, easing = LinearEasing))
+            if (animated) fadeIn(animationSpec = tween(QUICK_MS, easing = LinearEasing)) else EnterTransition.None
         },
         exitTransition = {
-            fadeOut(animationSpec = tween(durationMillis = 200, easing = LinearEasing))
+            if (animated) fadeOut(animationSpec = tween(QUICK_MS, easing = LinearEasing)) else ExitTransition.None
         },
     ) {
         composable(Screen.CheckIn.route) {
-            ConstrainedContent { CheckInScreen(innerPadding = innerPadding, viewModel = checkInViewModel) }
+            ConstrainedContent {
+                CheckInScreen(
+                    innerPadding = innerPadding,
+                    onNewHabit = onNewHabit,
+                    onRestoreHabit = onRestoreHabit,
+                    viewModel = checkInViewModel,
+                )
+            }
         }
         composable(Screen.History.route) {
             // History manages its own width (two-pane on expanded), so it is not width-capped here.
@@ -53,33 +73,24 @@ internal fun NavigationGraph(
                 SettingsScreen(
                     innerPadding = innerPadding,
                     runningHabitName = runningHabitName,
-                    onOpenHabits = {
-                        navController.navigate(Screen.Habits.route) { launchSingleTop = true }
-                    },
+                    syncIsOn = syncIsOn,
+                    onManageHabits = onManageHabits,
                     // launchSingleTop: a double tap on a row would otherwise push two identical
                     // entries, so the first back press appears to do nothing.
-                    onOpenPrivacy = {
-                        navController.navigate(Screen.Privacy.route) { launchSingleTop = true }
-                    },
                     onOpenLicenses = {
                         navController.navigate(Screen.Licenses.route) { launchSingleTop = true }
+                    },
+                    onOpenSync = {
+                        navController.navigate(Screen.Sync.route) { launchSingleTop = true }
                     },
                 )
             }
         }
-        composable(Screen.Habits.route) {
-            // Both ways in are locked while a session runs, but a session can still start under an
-            // open Habits screen — a nudge tap checks in through the root gate — so it closes then.
-            if (runningHabitName != null) {
-                LaunchedEffect(Unit) { navController.popBackStack(Screen.Habits.route, inclusive = true) }
-            }
-            // Choosing a habit here is the switch, so it returns to wherever the user came from.
-            ConstrainedContent {
-                HabitsScreen(innerPadding = innerPadding, onSelected = { navController.popBackStack() })
-            }
+        composable(Screen.Sync.route) {
+            ConstrainedContent { SyncScreen(innerPadding = innerPadding) }
         }
-        composable(Screen.Privacy.route) {
-            ConstrainedContent { PrivacyScreen(innerPadding = innerPadding) }
+        composable(RETIRED_HABITS_ROUTE) {
+            LaunchedEffect(Unit) { navController.popBackStack(RETIRED_HABITS_ROUTE, inclusive = true) }
         }
         composable(Screen.Licenses.route) {
             ConstrainedContent { LicensesScreen(innerPadding = innerPadding) }

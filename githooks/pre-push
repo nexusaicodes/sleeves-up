@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Refuses a release tag that is misnamed, not on main, or not the version its commit builds. GitHub never lets a pushed release tag move or
+# go, so the check runs before the push. docs/build-and-ci.md, Versioning and branches.
+set -euo pipefail
+
+remote="$1"
+zero='^0+$'
+fetched=false
+
+while read -r _ local_sha remote_ref _; do
+    [[ "$remote_ref" == refs/tags/* && ! "$local_sha" =~ $zero ]] || continue
+    tag="${remote_ref#refs/tags/}"
+    if [[ ! "$tag" =~ ^(android|ios)/v[0-9]+(\.[0-9]+)+$ ]]; then
+        echo "pre-push: '$tag' is not a release tag: android/vX.Y or ios/vX.Y." >&2
+        exit 1
+    fi
+    if ! $fetched; then
+        git fetch --quiet "$remote" refs/heads/main
+        main=$(git rev-parse FETCH_HEAD)
+        fetched=true
+    fi
+    declared="$("$(dirname "$0")/../scripts/version.sh" "${tag%%/*}" label "$local_sha^{commit}")"
+    if [[ "$tag" != */v"$declared" ]]; then
+        echo "pre-push: '$tag' tags a commit whose ${tag%%/*} app is version $declared." >&2
+        exit 1
+    fi
+    if ! git merge-base --is-ancestor "$local_sha^{commit}" "$main"; then
+        echo "pre-push: '$tag' is not on main. A release is tagged on main only." >&2
+        exit 1
+    fi
+done

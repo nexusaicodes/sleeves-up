@@ -2,6 +2,7 @@ package com.checkin.app.session
 
 import com.checkin.app.session.SessionRules.OpenConflict
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -13,8 +14,8 @@ import kotlin.test.assertEquals
 class SessionRulesTest {
 
     private val utc = TimeZone.UTC
-    private val kolkata = TimeZone.of("Asia/Kolkata")
-    private val santiago = TimeZone.of("America/Santiago")
+    private val kolkata = TimeZoneContext.System.get("Asia/Kolkata")
+    private val santiago = TimeZoneContext.System.get("America/Santiago")
 
     // Epoch millis computed with java.time, an independent reading of the zone rules.
     private val utcJun15At0900 = 1_781_514_000_000L
@@ -28,14 +29,14 @@ class SessionRulesTest {
 
     @Test
     fun `a check-in with nothing open may write`() {
-        assertEquals(OpenConflict.NONE, SessionRules.conflictFor(openHabitId = null, habitId = 1))
+        assertEquals(OpenConflict.NONE, SessionRules.conflictFor(openHabitId = null, habitId = "1"))
     }
 
     /** One open session across all habits: another habit's blocks the check-in, its own is no error. */
     @Test
     fun `an open session is this habit's or another's`() {
-        assertEquals(OpenConflict.SAME_HABIT, SessionRules.conflictFor(openHabitId = 1, habitId = 1))
-        assertEquals(OpenConflict.OTHER_HABIT, SessionRules.conflictFor(openHabitId = 2, habitId = 1))
+        assertEquals(OpenConflict.SAME_HABIT, SessionRules.conflictFor(openHabitId = "1", habitId = "1"))
+        assertEquals(OpenConflict.OTHER_HABIT, SessionRules.conflictFor(openHabitId = "2", habitId = "1"))
     }
 
     // --- Duration ---

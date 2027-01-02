@@ -8,10 +8,10 @@ sealed interface TapOutcome {
     data object NoAction : TapOutcome
 
     /** Another habit's session is open. Said, and no gate opened: the repository would refuse it. */
-    data class RunningElsewhere(val runningHabitId: Long) : TapOutcome
+    data class RunningElsewhere(val runningHabitId: String) : TapOutcome
 
     /** Select [habitId], then open the gate for its check-in. */
-    data class CheckIn(val habitId: Long) : TapOutcome
+    data class CheckIn(val habitId: String) : TapOutcome
 
     /** Open the gate for the open session's check-out. */
     data object CheckOut : TapOutcome
@@ -32,10 +32,11 @@ sealed interface TapOutcome {
 object TapRouting {
 
     /**
-     * A tap about one habit: a nudge for it, or a row picked in the picker. [habit] is null when no
-     * habit carries the tapped uuid — a restored database can orphan one — which asks for nothing.
+     * A tap about one habit: a habit reminder's tap, or a row picked in the picker. [habit] is null
+     * when no habit carries the tapped uuid — a restored database can orphan one — which asks for
+     * nothing.
      */
-    fun forHabit(habit: HabitFacts?, runningHabitId: Long?): TapOutcome = when {
+    fun forHabit(habit: HabitFacts?, runningHabitId: String?): TapOutcome = when {
         habit == null || habit.archived -> TapOutcome.NoAction
         // Already checked in since the surface was drawn: the tap has nothing left to ask for.
         runningHabitId == habit.id -> TapOutcome.NoAction
@@ -48,7 +49,7 @@ object TapRouting {
      * otherwise a check-in — straight to the gate when there is only one habit it could be for, and
      * through the picker when there is a choice to make. [active] is the active habits, any order.
      */
-    fun forWidget(active: List<HabitFacts>, runningHabitId: Long?): TapOutcome = when {
+    fun forWidget(active: List<HabitFacts>, runningHabitId: String?): TapOutcome = when {
         runningHabitId != null -> TapOutcome.CheckOut
         active.size == 1 -> forHabit(active.single(), runningHabitId = null)
         active.isEmpty() -> TapOutcome.NoAction

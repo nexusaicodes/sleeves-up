@@ -14,9 +14,10 @@ import com.checkin.app.notify.NotificationFactory
 import com.checkin.app.notify.NotificationIds
 import com.checkin.app.notify.NotificationSpec
 import com.checkin.app.notify.Notifier
+import com.checkin.app.platform.Diagnostics
+import com.checkin.app.platform.guarded
 import com.checkin.app.session.SessionClock
 import com.checkin.app.time.TimeSource
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,13 +54,13 @@ class CheckInService : Service() {
      * the scope for good and every later command becomes a silent no-op — including the reconcile
      * that would tear down an orphaned notification.
      *
-     * The handler's body is deliberately empty: it exists to **absorb**, not to report. Nothing in
-     * the app reads a failure record, and without any handler at all an uncaught throw reaches the
-     * thread's default handler and crashes the process this scope exists to keep alive. Do not add a
-     * write here to give it something to do.
+     * The handler exists to **absorb**, and only leaves a trace: without any handler at all an
+     * uncaught throw reaches the thread's default handler and crashes the process this scope exists
+     * to keep alive.
      */
     private val serviceScope = CoroutineScope(
-        Dispatchers.Main + SupervisorJob() + CoroutineExceptionHandler { _, _ -> },
+        Dispatchers.Main + SupervisorJob() +
+            CoroutineExceptionHandler { _, e -> Diagnostics.record("CheckInService", e) },
     )
 
     private val container by lazy { (application as CheckInApplication).container }
@@ -74,7 +75,7 @@ class CheckInService : Service() {
     private var reconcileJob: Job? = null
 
     private var startTime: Long = 0
-    private var sessionId: Long = -1
+    private var sessionId: String? = null
 
     /** The running habit's name for the title, or null before the first read or for an unnamed one. */
     private var habitName: String? = null
@@ -108,7 +109,12 @@ class CheckInService : Service() {
         const val EXTRA_SESSION_ID = "SESSION_ID"
         const val EXTRA_START_TIME = "START_TIME"
         const val PREFS_NAME = "checkin_timer_prefs"
-        const val KEY_SESSION_ID = "session_id"
+
+        /** The open session's id (a UUIDv7). A new key: the old one held the integer row id. */
+        const val KEY_SESSION_ID = "timer_session_id"
+
+        /** The integer session row id earlier builds stored; removed on the next write. */
+        const val RETIRED_KEY_SESSION_ID = "session_id"
         const val KEY_START_TIME = "start_time"
         const val KEY_HABIT_NAME = "habit_name"
     }
@@ -129,7 +135,7 @@ class CheckInService : Service() {
     }
 
     private fun handleStart(intent: Intent): Int {
-        sessionId = intent.getLongExtra(EXTRA_SESSION_ID, -1)
+        sessionId = intent.getStringExtra(EXTRA_SESSION_ID)
         // Share the DB row's check-in instant so this notification and the on-screen ticker agree;
         // fall back to now only if the extra is missing.
         startTime = intent.getLongExtra(EXTRA_START_TIME, timeSource.nowMillis())
@@ -143,7 +149,7 @@ class CheckInService : Service() {
         // The session's alarms are deliberately not armed here. This start can be refused — a
         // restricted App Standby bucket, an OEM that declines a specialUse foreground service — and
         // a refusal must not cost the session its day-boundary close. Arming belongs to whoever
-        // wrote the row, which cannot be refused; see CheckInViewModel.executeCheckIn.
+        // wrote the row, which cannot be refused; see SessionActions.open.
         return START_STICKY
     }
 
@@ -164,7 +170,7 @@ class CheckInService : Service() {
         // corrects either way.
         if (startTime == 0L) restoreState()
         if (startTime == 0L) {
-            sessionId = intent.getLongExtra(EXTRA_SESSION_ID, -1)
+            sessionId = intent.getStringExtra(EXTRA_SESSION_ID)
             startTime = intent.getLongExtra(EXTRA_START_TIME, 0L)
         }
         return reconcileAndPost()
@@ -205,19 +211,17 @@ class CheckInService : Service() {
     }
 
     /** Reads the active row and either tears down or adopts and posts it, replacing any read in flight. */
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     private fun reconcile(tearDownIfUnreadable: Boolean = false) {
         reconcileJob?.cancel()
         reconcileJob = serviceScope.launch {
-            val active = try {
-                repository.getActiveSession()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Otherwise rethrown to serviceScope's handler: the next command reconciles.
-                if (tearDownIfUnreadable) tearDown() else throw e
-                return@launch
-            }
+            val active = guarded(
+                "CheckInService.reconcile",
+                // Otherwise the notification stands as it is, and the next command reconciles.
+                onFailure = {
+                    if (tearDownIfUnreadable) tearDown()
+                    return@launch
+                },
+            ) { repository.getActiveSession() }
             when (val result = ServiceReconciler.reconcile(active)) {
                 ServiceReconciler.Result.Stop -> tearDown()
                 is ServiceReconciler.Result.Adopt -> {
@@ -277,15 +281,12 @@ class CheckInService : Service() {
      * restriction. An escaping throw would kill the process, take the notification off the shade
      * with it, and leave the row open with nothing timing it.
      */
-    @Suppress("TooGenericExceptionCaught")
     private fun enterForeground() {
-        try {
+        // Cleared on a failure, not left standing: this instance is alive but has no notification,
+        // and saying otherwise keeps the watchdog from putting one back.
+        isRunning = guarded("CheckInService.enterForeground", fallback = false) {
             startForeground(NotificationIds.TIMER, buildTimerNotification())
-            isRunning = true
-        } catch (_: Exception) {
-            // Cleared, not left standing: this instance is alive but has no notification, and
-            // saying otherwise keeps the watchdog from putting one back.
-            isRunning = false
+            true
         }
     }
 
@@ -304,7 +305,7 @@ class CheckInService : Service() {
         body = getString(R.string.notification_running),
         actions = listOf(
             // "Check Out" opens the app so the presence gate runs — check-out stays gated, never silent.
-            NotificationAction(
+            NotificationAction.Launch(
                 iconRes = R.drawable.ic_stat_check_out,
                 label = getString(R.string.notification_action_stop),
                 launchExtra = LaunchExtras.CHECK_OUT_FROM_TIMER,
@@ -321,7 +322,8 @@ class CheckInService : Service() {
 
     private fun saveState() {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit {
-            putLong(KEY_SESSION_ID, sessionId)
+            putString(KEY_SESSION_ID, sessionId)
+            remove(RETIRED_KEY_SESSION_ID)
             putLong(KEY_START_TIME, startTime)
             putString(KEY_HABIT_NAME, habitName)
         }
@@ -331,11 +333,12 @@ class CheckInService : Service() {
     private fun clearState() {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit {
             remove(KEY_SESSION_ID)
+            remove(RETIRED_KEY_SESSION_ID)
             remove(KEY_START_TIME)
             remove(KEY_HABIT_NAME)
         }
         startTime = 0
-        sessionId = -1
+        sessionId = null
         habitName = null
     }
 
@@ -345,7 +348,7 @@ class CheckInService : Service() {
         val savedStartTime = prefs.getLong(KEY_START_TIME, -1)
         if (savedStartTime == -1L) return
 
-        sessionId = prefs.getLong(KEY_SESSION_ID, -1)
+        sessionId = prefs.getString(KEY_SESSION_ID, null)
         startTime = savedStartTime
         habitName = prefs.getString(KEY_HABIT_NAME, null)
     }

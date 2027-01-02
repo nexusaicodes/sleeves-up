@@ -1,9 +1,11 @@
 package com.checkin.app.session
 
-import com.checkin.app.data.local.CheckInSession
+import com.checkin.app.R
 import com.checkin.app.data.local.CheckInSessionDao
 import com.checkin.app.data.local.ClosedBy
-import com.checkin.app.data.repository.CheckInRepository
+import com.checkin.app.data.local.SessionJoin
+import com.checkin.app.notify.LaunchExtras
+import com.checkin.app.notify.NotificationAction
 import com.checkin.app.notify.NotificationIds
 import com.checkin.app.notify.StringResolver
 import com.checkin.app.session.SessionLifecycle
@@ -11,9 +13,9 @@ import com.checkin.app.session.SessionSchedule
 import com.checkin.app.testing.FakeCheckInSessionDao
 import com.checkin.app.testing.FakeNotifier
 import com.checkin.app.testing.FakeSessionAlarms
-import com.checkin.app.testing.FakeSessionZones
 import com.checkin.app.testing.FakeTimeSource
 import com.checkin.app.testing.open
+import com.checkin.app.testing.testCheckInRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -43,19 +45,16 @@ class SessionLifecycleTest {
 
     private val time = FakeTimeSource(now, today)
     private val dao = FakeCheckInSessionDao()
-    private val repository = CheckInRepository(dao, time)
+    private val repository = testCheckInRepository(dao, time)
     private val notifier = FakeNotifier()
     private val alarms = FakeSessionAlarms()
-    private val zones = FakeSessionZones()
 
     private fun runner() = SessionLifecycle(
         repository = repository,
         notifier = notifier,
         strings = StringResolver { "copy-$it" },
         alarms = alarms,
-        zones = zones,
         timeSource = time,
-        zone = { zone },
     )
 
     // --- Arming ---
@@ -188,6 +187,19 @@ class SessionLifecycleTest {
         assertEquals(SessionSchedule.nextReminderAt(now), alarms.lastReminder)
     }
 
+    /** Dismiss first, then Check Out, which opens the gate; neither is answered by the lifecycle. */
+    @Test
+    fun `the reminder offers dismiss then a gated check-out`() = runTest {
+        repository.open()
+
+        runner().onReminderFired()
+
+        val actions = notifier.shown.single().actions
+        assertEquals(NotificationAction.Dismiss("copy-${R.string.notification_action_dismiss}"), actions[0])
+        assertEquals(LaunchExtras.CHECK_OUT_FROM_REMINDER, (actions[1] as NotificationAction.Launch).launchExtra)
+        assertEquals(2, actions.size)
+    }
+
     /** The first alerts; the rest accumulate on the shade rather than buzzing every two hours. */
     @Test
     fun `only the first reminder of a session alerts`() = runTest {
@@ -243,19 +255,17 @@ class SessionLifecycleTest {
         // The alarm lands late — well into the following day.
         val late = FakeTimeSource(boundary + 3 * 60 * 60 * 1000L, today.plusDays(1))
         val runner = SessionLifecycle(
-            repository = CheckInRepository(dao, late),
+            repository = testCheckInRepository(dao, late),
             notifier = notifier,
             strings = StringResolver { "copy-$it" },
             alarms = alarms,
-            zones = zones,
             timeSource = late,
-            zone = { zone },
         )
 
         val outcome = runner.onDayBoundaryFired()
 
         assertEquals(SessionLifecycle.Outcome.Closed(boundary), outcome)
-        val closed = dao.getSessionById(session.id)!!
+        val closed = dao.session(session.id)!!
         assertEquals(boundary, closed.stoppedAt)
         assertEquals(boundary - closed.startedAt, closed.duration)
         // The one writer that flags a close as the boundary's rather than the user's. The CSV is the
@@ -266,6 +276,7 @@ class SessionLifecycleTest {
     @Test
     fun `the boundary drops both alarms and the reminder notification`() = runTest {
         repository.open()
+        time.now = boundary
 
         runner().onDayBoundaryFired()
 
@@ -273,51 +284,43 @@ class SessionLifecycleTest {
         assertTrue(NotificationIds.SESSION_REMINDER in notifier.cancelled)
     }
 
-    /**
-     * The close instant comes from what was armed, not from a fresh calculation, because a fresh one
-     * reads the device's *current* zone while the alarm was set from the zone at check-in — the zone
-     * the session's own `date_key` names.
-     */
+    /** The row records the zone at check-in, and its midnight is the one that counts, wherever the device is. */
     @Test
-    fun `the boundary closes at the instant it was armed for, not the current zone's midnight`() = runTest {
+    fun `the boundary closes at the midnight of the zone at check-in, not the current zone's`() = runTest {
         val session = repository.open()
-        alarms.seedArmed(reminderAt = 0L, boundaryAt = boundary)
-        // The device has moved five hours east: recomputing here would land well before the armed
-        // instant and silently delete hours the user worked.
         val moved = SessionLifecycle(
             repository = repository,
             notifier = notifier,
             strings = StringResolver { "copy-$it" },
             alarms = alarms,
-            zones = zones,
-            timeSource = FakeTimeSource(boundary + 60_000L, today.plusDays(1)),
-            zone = { ZoneId.of("Asia/Karachi") },
+            timeSource = FakeTimeSource(boundary + 60_000L, today.plusDays(1), ZoneId.of("Asia/Karachi")),
         )
 
         moved.onDayBoundaryFired()
 
-        assertEquals(boundary, dao.getSessionById(session.id)!!.stoppedAt)
+        assertEquals(boundary, dao.session(session.id)!!.stoppedAt)
     }
 
-    /** Travelling the other way puts the recomputed midnight in the future; a stop instant never is. */
+    /**
+     * A sync round closes the session the alarms were armed for and brings in one opened on another
+     * device after that midnight. Neither the repair nor the late alarm may close the new one.
+     */
     @Test
-    fun `the boundary never stamps a stop in the future`() = runTest {
+    fun `an alarm left by an earlier session never closes the one open now`() = runTest {
+        time.now = boundary + 2 * 60 * 60 * 1000L
         val session = repository.open()
-        val fireAt = boundary - 4 * 60 * 60 * 1000L
         alarms.seedArmed(reminderAt = 0L, boundaryAt = boundary)
-        val early = SessionLifecycle(
-            repository = repository,
-            notifier = notifier,
-            strings = StringResolver { "copy-$it" },
-            alarms = alarms,
-            zones = zones,
-            timeSource = FakeTimeSource(fireAt, today),
-            zone = { zone },
-        )
+        val ownMidnight = boundary + 24 * 60 * 60 * 1000L
 
-        early.onDayBoundaryFired()
+        runner().ensureArmed(time.now)
+        assertEquals(ownMidnight, alarms.lastDayBoundary)
 
-        assertEquals(fireAt, dao.getSessionById(session.id)!!.stoppedAt)
+        val outcome = runner().onDayBoundaryFired()
+
+        assertEquals(SessionLifecycle.Outcome.NotDue, outcome)
+        assertNull(dao.session(session.id)!!.stoppedAt)
+        assertEquals(ownMidnight, alarms.dayBoundaryAt)
+        assertEquals(0, alarms.cancelCount)
     }
 
     /**
@@ -326,18 +329,16 @@ class SessionLifecycleTest {
      * it at its own midnight, as the day boundary, not leave it running or stamp the open's time.
      */
     @Test
-    fun `a session restored open with no stored instants closes at its own midnight`() = runTest {
+    fun `a session restored open with nothing armed closes at its own midnight`() = runTest {
         val session = repository.open()
         val restoredAt = boundary + 3 * 24 * 60 * 60 * 1000L
         val later = FakeTimeSource(restoredAt, today.plusDays(3))
         val restored = SessionLifecycle(
-            repository = CheckInRepository(dao, later),
+            repository = testCheckInRepository(dao, later),
             notifier = notifier,
             strings = StringResolver { "copy-$it" },
             alarms = alarms,
-            zones = zones,
             timeSource = later,
-            zone = { zone },
         )
 
         assertTrue(restored.ensureArmed(restoredAt))
@@ -345,45 +346,9 @@ class SessionLifecycleTest {
 
         restored.onDayBoundaryFired()
 
-        val closed = dao.getSessionById(session.id)!!
+        val closed = dao.session(session.id)!!
         assertEquals(boundary, closed.stoppedAt)
         assertEquals(ClosedBy.DAY_BOUNDARY, closed.closedBy)
-    }
-
-    /**
-     * A session with no recorded zone (opened by a build that kept none) restored far to the east
-     * reads its fallback midnight in the new zone, which can fall before a late-evening check-in.
-     * The stop is held at the start.
-     */
-    @Test
-    fun `the boundary never stamps a stop before the check-in`() = runTest {
-        val evening = LocalDateTime.of(2026, 6, 15, 22, 0).atZone(zone).toInstant().toEpochMilli()
-        val session = CheckInRepository(dao, FakeTimeSource(evening, today)).open()
-        val east = SessionLifecycle(
-            repository = repository,
-            notifier = notifier,
-            strings = StringResolver { "copy-$it" },
-            alarms = alarms,
-            zones = zones,
-            timeSource = FakeTimeSource(boundary + 24 * 60 * 60 * 1000L, today.plusDays(1)),
-            // The midnight ending 15 June here is 15:00 UTC, seven hours before the check-in.
-            zone = { ZoneId.of("Asia/Tokyo") },
-        )
-
-        east.onDayBoundaryFired()
-
-        val closed = dao.getSessionById(session.id)!!
-        assertEquals(evening, closed.stoppedAt)
-        assertEquals(0L, closed.duration)
-    }
-
-    @Test
-    fun `arming records the zone the session began in`() = runTest {
-        val session = repository.open()
-
-        runner().arm(now)
-
-        assertEquals(zone, zones.zoneOf(session.id))
     }
 
     /**
@@ -395,59 +360,33 @@ class SessionLifecycleTest {
     fun `a session restored further west closes at the midnight of the zone it began in`() = runTest {
         val tokyo = ZoneId.of("Asia/Tokyo")
         val checkIn = LocalDateTime.of(2026, 6, 15, 23, 0).atZone(tokyo).toInstant().toEpochMilli()
-        val tokyoTime = FakeTimeSource(checkIn, today)
-        val session = CheckInRepository(dao, tokyoTime).open()
+        val tokyoTime = FakeTimeSource(checkIn, today, tokyo)
+        val session = testCheckInRepository(dao, tokyoTime).open()
         SessionLifecycle(
-            repository = CheckInRepository(dao, tokyoTime),
+            repository = testCheckInRepository(dao, tokyoTime),
             notifier = notifier,
             strings = StringResolver { "copy-$it" },
             alarms = FakeSessionAlarms(),
-            zones = zones,
             timeSource = tokyoTime,
-            zone = { tokyo },
         ).arm(checkIn)
 
         val restoredAt = checkIn + 3 * 24 * 60 * 60 * 1000L
-        val laTime = FakeTimeSource(restoredAt, today.plusDays(3))
+        val laTime = FakeTimeSource(restoredAt, today.plusDays(3), ZoneId.of("America/Los_Angeles"))
         val restored = SessionLifecycle(
-            repository = CheckInRepository(dao, laTime),
+            repository = testCheckInRepository(dao, laTime),
             notifier = notifier,
             strings = StringResolver { "copy-$it" },
             alarms = alarms,
-            zones = zones,
             timeSource = laTime,
-            zone = { ZoneId.of("America/Los_Angeles") },
         )
 
         assertTrue(restored.ensureArmed(restoredAt))
         restored.onDayBoundaryFired()
 
         val tokyoMidnight = LocalDateTime.of(2026, 6, 16, 0, 0).atZone(tokyo).toInstant().toEpochMilli()
-        val closed = dao.getSessionById(session.id)!!
+        val closed = dao.session(session.id)!!
         assertEquals(tokyoMidnight, closed.stoppedAt)
         assertEquals(60 * 60 * 1000L, closed.duration)
-        assertEquals(null, zones.zoneOf(session.id))
-    }
-
-    /** A zone recorded for an earlier session says nothing about this one. */
-    @Test
-    fun `a zone recorded for another session is ignored`() = runTest {
-        val session = repository.open()
-        zones.record(session.id + 1, ZoneId.of("Asia/Tokyo"))
-
-        runner().ensureArmed(now)
-
-        assertEquals(boundary, alarms.lastDayBoundary)
-    }
-
-    @Test
-    fun `closing clears the recorded zone`() = runTest {
-        val session = repository.open()
-        runner().arm(now)
-
-        runner().close(ClosedBy.IN_APP)
-
-        assertEquals(null, zones.zoneOf(session.id))
     }
 
     /** A boundary alarm that outlived its session must not close whatever opened after it. */
@@ -469,20 +408,19 @@ class SessionLifecycleTest {
     @Test
     fun `a boundary that finds its row already closed writes and cancels nothing`() = runTest {
         val session = repository.open()
+        time.now = boundary
         val racing = object : CheckInSessionDao by dao {
-            override suspend fun getActiveSession(): CheckInSession? = dao.getActiveSession().also {
+            override suspend fun open(): SessionJoin? = dao.open().also {
                 // Another closer lands between this read and the boundary's write.
-                dao.closeIfOpen(session.id, now, now - session.startedAt, ClosedBy.IN_APP)
+                repository.checkOutAt(session.id, time.nowMillis(), ClosedBy.IN_APP)
             }
         }
         val runner = SessionLifecycle(
-            repository = CheckInRepository(racing, time),
+            repository = testCheckInRepository(racing, time),
             notifier = notifier,
             strings = StringResolver { "copy-$it" },
             alarms = alarms,
-            zones = zones,
             timeSource = time,
-            zone = { zone },
         )
         val cancelsBefore = alarms.cancelCount
 
@@ -490,26 +428,28 @@ class SessionLifecycleTest {
 
         assertEquals(SessionLifecycle.Outcome.AlreadyClosed, outcome)
         assertEquals(cancelsBefore, alarms.cancelCount)
-        assertEquals(ClosedBy.IN_APP, dao.getSessionById(session.id)!!.closedBy)
+        assertEquals(ClosedBy.IN_APP, dao.session(session.id)!!.closedBy)
     }
 
     @Test
     fun `close writes the row and cancels both alarms`() = runTest {
-        repository.open()
+        val session = repository.open()
         runner().arm(now)
         val cancelsBefore = alarms.cancelCount
 
-        val closed = runner().close(ClosedBy.IN_APP)
+        val closed = runner().close(session, ClosedBy.IN_APP)
 
         assertEquals(ClosedBy.IN_APP, closed!!.closedBy)
         assertEquals(cancelsBefore + 1, alarms.cancelCount)
     }
 
     @Test
-    fun `a close with nothing open cancels nothing`() = runTest {
+    fun `a close of a session already closed cancels nothing`() = runTest {
+        val session = repository.open()
+        runner().close(session, ClosedBy.IN_APP)
         val cancelsBefore = alarms.cancelCount
 
-        assertNull(runner().close(ClosedBy.IN_APP))
+        assertNull(runner().close(session, ClosedBy.IN_APP))
         assertEquals(cancelsBefore, alarms.cancelCount)
     }
 }
