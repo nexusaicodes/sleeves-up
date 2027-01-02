@@ -285,7 +285,7 @@
     <string name="first_run_sign_in">सिंक करने के लिए साइन इन करें</string>
     <string name="join_download_title">आपकी आदतें लाई जा रही हैं</string>
     <string name="join_download_body">आपका रिकॉर्ड इस डिवाइस पर लाया जा रहा है।</string>
-    <string name="join_retry">फिर कोशिश करें</string>
+    <string name="action_retry">फिर कोशिश करें</string>
     <string name="habit_picker_title">किसमें चेक इन करें…</string>
     <string name="widget_description">होम स्क्रीन से चेक इन या चेक आउट करें</string>
     <string name="habit_example_running">दौड़</string>
@@ -383,7 +383,6 @@
     <string name="sync_send_code">कोड भेजें</string>
     <string name="sync_code_body">%1$s पर भेजा गया 6 अंकों का कोड डालें।</string>
     <string name="sync_code_label">कोड</string>
-    <string name="sync_sign_in">साइन इन करें</string>
     <string name="sync_change_email">दूसरा ईमेल इस्तेमाल करें</string>
     <string name="sync_purchase_title">सिंक अनलॉक करें</string>
     <string name="sync_purchase_body">एक बार ख़रीदें, हमेशा के लिए आपका। इस ईमेल से आप जिस भी डिवाइस पर साइन इन करेंगे, सब इसमें शामिल हैं।</string>

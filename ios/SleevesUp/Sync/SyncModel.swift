@@ -377,7 +377,19 @@ final class SyncModel {
         }
     }
 
+    /// A problem is about the code as it was, so it goes as the code is edited.
+    func codeEdited() {
+        if !busy { problem = nil }
+    }
+
+    /// Waits for the arrival's read, which a code pasted as the app comes back from the mail meets. Behind
+    /// another action it is dropped, as a tap is.
     func submitCode(_ code: String) async {
+        guard !busy else { return }
+        while let running = current {
+            _ = await running.result
+            await Task.yield()
+        }
         await run(.signIn) {
             let digits = code.trimmingCharacters(in: .whitespacesAndNewlines)
             let signedIn = try await self.account.ask { try await $0.signIn(code: digits) }

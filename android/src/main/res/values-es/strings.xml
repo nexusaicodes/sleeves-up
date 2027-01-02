@@ -291,7 +291,7 @@
     <string name="first_run_sign_in">Iniciar sesión para sincronizar</string>
     <string name="join_download_title">Trayendo tus hábitos</string>
     <string name="join_download_body">Llevando tu registro a este dispositivo.</string>
-    <string name="join_retry">Reintentar</string>
+    <string name="action_retry">Reintentar</string>
     <string name="habit_picker_title">Check-in en…</string>
     <string name="widget_description">Haz check-in o check-out desde la pantalla de inicio</string>
     <string name="habit_example_running">Correr</string>
@@ -389,7 +389,6 @@
     <string name="sync_send_code">Enviar código</string>
     <string name="sync_code_body">Escribe el código de 6 dígitos enviado a %1$s.</string>
     <string name="sync_code_label">Código</string>
-    <string name="sync_sign_in">Iniciar sesión</string>
     <string name="sync_change_email">Usar otro correo</string>
     <string name="sync_purchase_title">Desbloquear la sincronización</string>
     <string name="sync_purchase_body">Una sola compra, tuya para siempre. Cubre todos los dispositivos en los que inicies sesión con este correo.</string>

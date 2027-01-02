@@ -52,6 +52,49 @@ final class SyncScreenTests: XCTestCase {
         XCTAssertEqual(model.step, .code)
     }
 
+    func testEditingTheCodeClearsItsProblemButNeverWhileItSignsIn() async {
+        await toCode()
+        await model.submitCode("000000")
+        XCTAssertEqual(model.problem, .badCode)
+        model.codeEdited()
+        XCTAssertNil(model.problem)
+
+        server.intercept = { [model] _ in
+            model.codeEdited()
+            return nil
+        }
+        await model.submitCode("000001")
+        XCTAssertEqual(model.problem, .badCode)
+    }
+
+    func testACodePastedWhileTheScreensArrivalIsBeingReadIsStillSentOnce() async {
+        await toCode()
+        let before = server.requests.count
+        let arrival = Task { await model.onAppear() }
+        await Task.yield()
+        await model.submitCode("000000")
+        await arrival.value
+        XCTAssertEqual(server.requests.count - before, 1)
+        XCTAssertEqual(model.problem, .badCode)
+    }
+
+    func testACodeTypedWhileANewOneIsAskedForIsNotSentBehindIt() async throws {
+        device = try SyncDevice(server, clock: clock, tick: { await Task.yield() })
+        await model.onAppear()
+        await toCode()
+        await settle { self.model.codeWait == 0 }
+        let before = server.requests.count
+        var typed: Task<Void, Never>?
+        server.intercept = { [model] _ in
+            if typed == nil { typed = Task { await model.submitCode("000000") } }
+            try? await Task.sleep(for: .milliseconds(20))
+            return nil
+        }
+        await model.resendCode()
+        await typed?.value
+        XCTAssertEqual(server.requests.count - before, 1)
+    }
+
     func testTheServerWordsOnlyACodeThisBuildDoesNotKnow() async {
         await toCode()
         let message = ServerMessage(text: "Ese código no es correcto.", language: "es")

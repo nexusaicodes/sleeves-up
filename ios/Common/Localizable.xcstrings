@@ -6338,28 +6338,6 @@
         }
       }
     },
-    "Sign in" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سجّل الدخول"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Iniciar sesión"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "साइन इन करें"
-          }
-        }
-      }
-    },
     "Signed in as %@." : {
       "comment" : "Sync screen (Android sync_*).",
       "localizations" : {

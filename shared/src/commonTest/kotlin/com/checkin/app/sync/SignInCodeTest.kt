@@ -2,6 +2,8 @@ package com.checkin.app.sync
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** What the sign-in code field keeps of what is typed or pasted into it. */
 class SignInCodeTest {
@@ -35,5 +37,21 @@ class SignInCodeTest {
     fun `the seventh digit on is dropped`() {
         assertEquals("123456", SignInCode.digitsOf("1234567"))
         assertEquals("123456", SignInCode.digitsOf("१२३४५६७"))
+    }
+
+    @Test
+    fun `only a whole code left unsent for no fault of its own can be sent again`() {
+        fun canRetry(
+            code: String = "481000",
+            isRefused: Boolean = false,
+            isBusy: Boolean = false,
+            needsUpdate: Boolean = false,
+        ) = SignInCode.canRetry(code, isRefused, isBusy, needsUpdate)
+
+        assertTrue(canRetry())
+        assertFalse(canRetry(code = "48100"))
+        assertFalse(canRetry(isRefused = true))
+        assertFalse(canRetry(isBusy = true))
+        assertFalse(canRetry(needsUpdate = true))
     }
 }
