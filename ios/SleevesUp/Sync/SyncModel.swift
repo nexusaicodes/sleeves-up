@@ -91,6 +91,10 @@ final class SyncModel {
     private(set) var pending = false
     /// The store holds a purchase no account has taken yet, so none is offered.
     private(set) var held = false
+    /// The purchase `held` was made, or came through, while this screen was open: greeted once (`PaidMomentView`).
+    private(set) var justPaid = false
+    /// The Sync screen is showing; this model outlives it.
+    @ObservationIgnored private var isOnScreen = false
     /// Paid here, then signed in to an account that had already paid (`GuestPurchaseStatus.duplicate`).
     private(set) var paidTwice = false
     private var joiningChoice: Bool?
@@ -110,6 +114,10 @@ final class SyncModel {
     /// The email step opens past the introduction: a purchase already made leaves nothing to sell, and a
     /// sign-in the server dropped is asked for again on the email page.
     var skipsIntro: Bool { held || signedOut || note != nil }
+
+    /// Paid for, with no account known to take the purchase: the email page sets one up. A dropped sign-in
+    /// had an account already, so its page asks for the email alone.
+    var paidAwaitingAccount: Bool { held && !signedOut && note != .signedOut }
 
     /// The seconds a code for `email` must still wait, 0 when it may be asked for.
     func codeWait(for email: String) -> Int {
@@ -177,7 +185,16 @@ final class SyncModel {
 
     // MARK: Where setup stands
 
-    func onAppear() async { await run(nil) { try await self.advance() } }
+    func onAppear() async {
+        isOnScreen = true
+        await run(nil) { try await self.advance() }
+    }
+
+    /// A payment not yet greeted is not greeted on the next visit.
+    func onDisappear() {
+        isOnScreen = false
+        justPaid = false
+    }
 
     /// Whether first run is still joining an account, read from facts once and then kept.
     private func readJoining() throws {
@@ -241,13 +258,15 @@ final class SyncModel {
         if heldBefore, !owned, price != nil {
             store.guestPurchaseStatus = nil
             held = false
+            justPaid = false
         } else if owned {
-            hold()
+            hold(justPaid: justPaid || pending)
         }
     }
 
-    private func hold() {
+    private func hold(justPaid: Bool = false) {
         held = true
+        self.justPaid = justPaid && isOnScreen
         pending = false
     }
 
@@ -389,7 +408,7 @@ final class SyncModel {
                 try await self.register(proof)
             case .purchased:
                 self.store.guestPurchaseStatus = .paid
-                self.hold()
+                self.hold(justPaid: true)
             case .alreadyOwned: self.hold()
             case .pending:
                 if !signedIn { self.store.guestPurchaseStatus = .pending }
@@ -399,6 +418,9 @@ final class SyncModel {
             }
         }
     }
+
+    /// The moment after paying has played, or was tapped away.
+    func endPaidMoment() { justPaid = false }
 
     /// Leaves the introduction for the email step, whose field shows no problem of the store's.
     func beginSignIn() { problem = nil }
@@ -524,6 +546,7 @@ final class SyncModel {
         refusedEmail = nil
         pending = false
         held = false
+        justPaid = false
         signedOut = false
         downloadFailures = 0
         joiningChoice = false

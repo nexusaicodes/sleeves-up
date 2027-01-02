@@ -50,6 +50,8 @@ class SyncSignedOutTest {
         runCurrent()
         assertEquals(SetupStep.EMAIL, vm.uiState.value.progress.step)
         assertEquals(SyncViewModel.Problem.SIGNED_OUT, vm.uiState.value.problem)
+        assertTrue(vm.uiState.value.held)
+        assertFalse(vm.uiState.value.paidAwaitingAccount)
         purchases.held = null
         vm.onResumed()
         runCurrent()
@@ -76,7 +78,7 @@ class SyncSignedOutTest {
         server.intercept = { FakeSyncServer.problem(401, "signed_out") }
         phone.runner.sync()
         server.intercept = { null }
-        val vm = viewModel(phone, FakeSyncPurchases())
+        val vm = viewModel(phone, FakeSyncPurchases(held = "token"))
 
         vm.onResumed()
         runCurrent()
@@ -84,5 +86,27 @@ class SyncSignedOutTest {
         assertEquals(SetupStep.EMAIL, vm.uiState.value.progress.step)
         assertEquals(SyncViewModel.Problem.SIGNED_OUT, vm.uiState.value.note)
         assertEquals(SyncTrouble.SIGNED_OUT, phone.store.lastSyncProblem)
+        assertTrue(vm.uiState.value.held)
+        assertFalse(vm.uiState.value.paidAwaitingAccount)
+    }
+
+    @Test
+    fun `a deleted account's purchase still held asks for an account to be set up`() = runTest {
+        server.entitled = true
+        val phone = SyncDevice(server, time, "Reading")
+        phone.signIn()
+        phone.account.upload()
+        phone.store.deletionDueAt = time.now - 1
+        server.intercept = { FakeSyncServer.problem(401, "signed_out") }
+        phone.runner.sync()
+        server.intercept = { null }
+        val vm = viewModel(phone, FakeSyncPurchases(held = "token"))
+
+        vm.onResumed()
+        runCurrent()
+
+        assertEquals(SyncViewModel.Problem.ACCOUNT_DELETED, vm.uiState.value.note)
+        assertTrue(vm.uiState.value.paidAwaitingAccount)
+        assertFalse(vm.uiState.value.justPaid)
     }
 }

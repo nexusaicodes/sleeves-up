@@ -437,7 +437,7 @@ What the lease is for, when it expires and why no answer is not a refusal: [`syn
 
   | What the device holds | Step |
   |---|---|
-  | No token, no `pending_sign_in_email` | Email, behind the introduction, which sells the purchase; with a purchase the store already holds, the email page itself, saying it is paid for |
+  | No token, no `pending_sign_in_email` | Email, behind the introduction, which sells the purchase; with a purchase the store already holds, the email page itself, as the paid page, unless the server dropped this device's sign-in: that account exists, so the page asks for its email alone |
   | No token, `pending_sign_in_email` | Code, showing that address |
   | A token; the server says not entitled (the account's `entitlement` is `none`; it answers `has_record` too) | Purchase. One the store already holds is registered at once and never sold again: only Restore is offered until the server takes it |
   | A token, entitled; the account holds a record | The download, then the merge preview until confirmed, then setup's transaction. The preview is skipped when this device's record holds no sessions, as on first run's join: there is nothing of its own to merge. It is skipped too when the account's snapshot is this device's own and the log after it is empty: an upload accepted just before a crash, which the record already holds |

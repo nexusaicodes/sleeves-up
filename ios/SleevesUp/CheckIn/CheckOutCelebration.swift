@@ -26,9 +26,6 @@ struct CheckOutCelebrationView: View {
 
     @Environment(\.scenePhase) private var scenePhase
 
-    /// The design system's celebration mark.
-    private static let markSide: CGFloat = 72
-
     private var dayText: String {
         String(app: "\(ReportText.sessions(completed.daySessionCount)) · \(SessionText.short(completed.dayTotalMs)) today")
     }
@@ -39,7 +36,8 @@ struct CheckOutCelebrationView: View {
             // The full-screen message's rhythm: the mark, 24 to the heading (the habit's name 8 above
             // the title), 16 to the figure, and its day line 4 below it as its label.
             VStack(spacing: 0) {
-                BrandMark(mode: .settle, color: Palette.ink).frame(width: Self.markSide, height: Self.markSide)
+                BrandMark(mode: .settle, color: Palette.ink)
+                    .frame(width: Size.celebrationMark, height: Size.celebrationMark)
                 VStack(spacing: Spacing.s) {
                     if let name = completed.habitName {
                         Text(name).font(AppFont.bodyMediumEmphasis).foregroundStyle(Palette.inkMuted)

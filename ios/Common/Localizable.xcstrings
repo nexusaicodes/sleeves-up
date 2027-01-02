@@ -334,6 +334,52 @@
         }
       }
     },
+    "Congratulations!\nYou've unlocked Sync." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تهانينا!\nلقد فتحت المزامنة."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Felicidades!\nDesbloqueaste la sincronización."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बधाई हो!\nसिंक अनलॉक हो गया।"
+          }
+        }
+      }
+    },
+    "Let's set up your account" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لنُعِدّ حسابك"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuremos tu cuenta"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आइए, आपका खाता सेट अप करें"
+          }
+        }
+      }
+    },
     "Rings tomorrow onwards" : {
       "comment" : "Under a reminder time already past today, when saving leaves the habit silent until tomorrow (Android reminder_starts_tomorrow).",
       "localizations" : {
@@ -487,6 +533,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "मौजूदगी की जाँच आपको ईमानदार रखती है"
+          }
+        }
+      }
+    },
+    "We'll use it to turn on Sync." : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سنستخدمه لتشغيل المزامنة."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo usaremos para activar la sincronización."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इससे हम सिंक चालू करेंगे।"
           }
         }
       }
@@ -6813,6 +6882,29 @@
         }
       }
     },
+    "Your email" : {
+      "comment" : "Sync screen (Android sync_*).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بريدك الإلكتروني"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu correo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका ईमेल"
+          }
+        }
+      }
+    },
     "Your payment is pending. Sync unlocks once it goes through." : {
       "localizations" : {
         "ar" : {
@@ -7083,29 +7175,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "पहले ही भुगतान कर चुके हैं? साइन इन करें"
-          }
-        }
-      }
-    },
-    "You've paid for Sync. Enter your email to turn it on. If you already have an account, use the same email." : {
-      "comment" : "Sync screen (Android sync_*).",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لقد دفعت مقابل المزامنة. أدخل بريدك الإلكتروني لتشغيلها. إذا كان لديك حساب بالفعل، فاستخدم البريد نفسه."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya pagaste la sincronización. Escribe tu correo para activarla. Si ya tienes una cuenta, usa el mismo correo."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "आप सिंक के लिए भुगतान कर चुके हैं। इसे चालू करने के लिए अपना ईमेल डालें। अगर आपका खाता पहले से है, तो वही ईमेल इस्तेमाल करें।"
           }
         }
       }

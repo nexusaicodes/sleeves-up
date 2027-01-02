@@ -28,6 +28,7 @@ import com.adevinta.spark.tokens.highlight
 import com.checkin.app.R
 import com.checkin.app.session.CheckOutSignal
 import com.checkin.app.ui.components.BrandGrid
+import com.checkin.app.ui.components.CELEBRATION_MARK_SIZE
 import com.checkin.app.ui.components.Spacing
 import com.checkin.app.ui.theme.CheckInAppTheme
 import com.checkin.app.ui.theme.LocalAppTypography
@@ -95,7 +96,7 @@ fun CheckOutCelebration(completed: CheckOutSignal.Completed, onDismiss: () -> Un
         ) {
             // The record gaining an entry rather than a congratulation appearing (see `BrandGrid`'s
             // settle). It plays once and rests, and nothing about it changes with the duration.
-            BrandGrid(size = MARK_SIZE, settle = true)
+            BrandGrid(size = CELEBRATION_MARK_SIZE, settle = true)
             Spacer(modifier = Modifier.height(Spacing.Xl))
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -146,8 +147,6 @@ fun CheckOutCelebration(completed: CheckOutSignal.Completed, onDismiss: () -> Un
         )
     }
 }
-
-private val MARK_SIZE = 72.dp
 
 /** The dismiss hint's distance above the navigation bar's inset: a target's height, clear of the gesture bar. */
 private val DISMISS_HINT_BOTTOM_GAP = 48.dp

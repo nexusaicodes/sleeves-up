@@ -56,6 +56,9 @@ val ROW_VERTICAL_PADDING = 14.dp
 /** The bare icon heading a full-screen message, an empty state or a welcome page. */
 val HERO_ICON_SIZE = 56.dp
 
+/** The mark of a celebration: the brand mark after a check-out, the crown after paying for sync. */
+val CELEBRATION_MARK_SIZE = 72.dp
+
 /** The welcome tour's glimpse dot: the week's cells met in the middle, half a cell across, solid brass. */
 val GLIMPSE_DOT = 20.dp
 

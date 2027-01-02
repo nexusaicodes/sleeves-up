@@ -40,18 +40,22 @@ private val habitExamples = listOf(
  * animations are off, since a cycle is motion whatever form it takes.
  */
 @Composable
-fun cyclingHabitExample(): HabitExample {
+fun cyclingHabitExample(): HabitExample = habitExamples[cyclingIndex(habitExamples.size)]
+
+/** An index below [count] that moves on every [EXAMPLE_DWELL_MS], round and round; 0 with animations off. */
+@Composable
+internal fun cyclingIndex(count: Int): Int {
     val animated = animationsEnabled()
     var index by rememberSaveable { mutableIntStateOf(0) }
     if (animated) {
-        LaunchedEffect(Unit) {
+        LaunchedEffect(count) {
             while (true) {
                 delay(EXAMPLE_DWELL_MS)
-                index = (index + 1) % habitExamples.size
+                index = (index + 1) % count
             }
         }
     }
-    return habitExamples[if (animated) index else 0]
+    return if (animated) index else 0
 }
 
 /** [example]'s icon as a [MessageIcon], crossfading when the example changes. */

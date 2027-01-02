@@ -63,6 +63,7 @@ private struct DownloadPage: View {
         .readableWidth()
         .background(Palette.paper.ignoresSafeArea())
         .task { await model.onAppear() }
+        .onDisappear(perform: model.onDisappear)
     }
 
     private var message: some View {

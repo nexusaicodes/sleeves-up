@@ -29,12 +29,26 @@ struct CyclingHabitExample<Content: View>: View {
 
     @ViewBuilder let content: (HabitExample) -> Content
 
+    var body: some View { Cycling(HabitExample.all, content: content) }
+}
+
+/// One of `items` at a time, handed to `content` and moving on every `HabitExample.dwell`, round and
+/// round; the first alone under Reduce Motion.
+struct Cycling<Item, Content: View>: View {
+
+    private let items: [Item]
+    private let content: (Item) -> Content
+
     @State private var index = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    init(_ items: [Item], @ViewBuilder content: @escaping (Item) -> Content) {
+        self.items = items
+        self.content = content
+    }
+
     var body: some View {
-        let examples = HabitExample.all
-        content(examples[reduceMotion ? 0 : index % examples.count])
+        content(items[reduceMotion ? 0 : index % items.count])
             .task(id: reduceMotion) {
                 guard !reduceMotion else { return }
                 while !Task.isCancelled {

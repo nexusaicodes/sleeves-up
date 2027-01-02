@@ -398,7 +398,10 @@
     <string name="cd_paid_feature">ميزة مدفوعة</string>
     <string name="sync_email_title">أدخل بريدك الإلكتروني</string>
     <string name="sync_email_body">سنرسل إليك رمزًا من 6 أرقام. إذا كان لديك حساب بالفعل، فاستخدم البريد نفسه.</string>
-    <string name="sync_email_body_paid">لقد دفعت مقابل المزامنة. أدخل بريدك الإلكتروني لتشغيلها. إذا كان لديك حساب بالفعل، فاستخدم البريد نفسه.</string>
+    <string name="sync_email_title_paid">لنُعِدّ حسابك</string>
+    <string name="sync_paid_moment">تهانينا!\nلقد فتحت المزامنة.</string>
+    <string name="sync_email_label_paid">بريدك الإلكتروني</string>
+    <string name="sync_email_hint_paid">سنستخدمه لتشغيل المزامنة.</string>
     <string name="sync_email_label">البريد الإلكتروني</string>
     <string name="sync_send_code">أرسل الرمز</string>
     <string name="sync_code_body">أدخل الرمز المكوّن من 6 أرقام المرسل إلى %1$s.</string>

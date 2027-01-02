@@ -19,8 +19,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import com.checkin.app.ui.theme.dayColor
 
 /**
- * The brass outline of a paid row, just inside [shape]: a faint [HAIRLINE] with a glint running round it
- * ([PaidEdgeMotion]). With animations off the hairline stands alone.
+ * The brass outline of a paid row or card, just inside [shape]: a faint [HAIRLINE] with a glint running
+ * round it ([PaidEdgeMotion]). With animations off the hairline stands alone.
  */
 @Composable
 internal fun Modifier.paidEdge(shape: Shape): Modifier {

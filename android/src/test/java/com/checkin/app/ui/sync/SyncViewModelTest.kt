@@ -373,6 +373,10 @@ class SyncViewModelTest {
         assertTrue(vm.uiState.value.held)
         assertEquals(SetupStep.EMAIL, vm.uiState.value.progress.step)
         assertEquals(0, purchasesSent())
+        assertTrue(vm.uiState.value.paidAwaitingAccount)
+        assertTrue(vm.uiState.value.justPaid)
+        vm.endPaidMoment()
+        assertFalse(vm.uiState.value.justPaid)
 
         signIn(vm)
         assertEquals(SetupStep.DONE, vm.uiState.value.progress.step)
@@ -389,9 +393,11 @@ class SyncViewModelTest {
         vm.onResumed()
         runCurrent()
         assertTrue(vm.uiState.value.held)
+        assertTrue(vm.uiState.value.paidAwaitingAccount)
 
         vm.buyThrough { throw AssertionError("the sheet opened") }
         runCurrent()
+        assertFalse("found, not just paid", vm.uiState.value.justPaid)
         assertNull(vm.uiState.value.problem)
     }
 
@@ -449,6 +455,7 @@ class SyncViewModelTest {
         runCurrent()
         assertTrue(vm.uiState.value.held)
         assertFalse(vm.uiState.value.pending)
+        assertTrue(vm.uiState.value.justPaid)
         assertEquals("signed out, nothing is sent", 0, purchasesSent())
     }
 
