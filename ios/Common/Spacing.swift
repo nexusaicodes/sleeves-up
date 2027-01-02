@@ -53,8 +53,7 @@ enum Size {
     static let gateMark: CGFloat = 88
     /// The hairline stroke: a rule, a baseline, a field at rest, an outlined button or card.
     static let hairline: CGFloat = 1
-    /// The emphasis stroke: a focused field, the calendar's selected day, the line chart's line and the
-    /// welcome tour's progress bar.
+    /// The emphasis stroke, whose uses are under Strokes in `docs/design-system.md`.
     static let emphasis: CGFloat = 2
     /// The full-screen anchor: where a full-screen page's icon top sits, as a fraction of the page's
     /// height (Android's `FullScreenMessage(anchorTop = true)`), so the tour's pages and the naming

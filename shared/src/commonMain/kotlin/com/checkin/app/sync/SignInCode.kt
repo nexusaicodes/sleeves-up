@@ -16,6 +16,13 @@ object SignInCode {
      */
     fun digitsOf(typed: String): String = typed.mapNotNull(::asciiDigit).take(LENGTH).joinToString("")
 
+    /**
+     * Whether sending [code] again can help: it is whole, nothing is under way, the server has not refused
+     * it, and it is not this build that the server refuses.
+     */
+    fun canRetry(code: String, isRefused: Boolean, isBusy: Boolean, needsUpdate: Boolean): Boolean =
+        code.length == LENGTH && !isRefused && !isBusy && !needsUpdate
+
     private fun asciiDigit(char: Char): Char? =
         ZEROS.firstOrNull { char in it..it + LAST_DIGIT }?.let { zero -> '0' + (char - zero) }
 

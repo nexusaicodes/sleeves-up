@@ -156,9 +156,9 @@ struct SyncView: View {
                                 code = ""
                                 Task { await model.resendCode() }
                             }
-                                .buttonStyle(.ghost)
-                                .disabled(model.busy || codeWait > 0)
-                                .padding(.top, Spacing.s)
+                            .buttonStyle(.ghost)
+                            .disabled(model.busy || codeWait > 0)
+                            .padding(.top, Spacing.s)
                         }
                         // Keeps the last link clear of the action when the keyboard leaves little room.
                         Spacer().frame(height: Spacing.m)
@@ -179,7 +179,7 @@ struct SyncView: View {
                         Text(signingIn ? String(app: "Signing in…") : String(app: "Try again"))
                             .frame(maxWidth: .infinity)
                     }
-                    .disabled(!unsent)
+                    .disabled(!canRetry)
                     .opacity(showsRetry ? 1 : 0)
                     .accessibilityHidden(!showsRetry)
                     .animation(reduceMotion ? nil : .quick, value: showsRetry)
@@ -218,6 +218,7 @@ struct SyncView: View {
         guard digits != handled else { return }
         handled = digits
         retrying = false
+        refusedCode = ""
         if !digits.isEmpty { model.codeEdited() }
         if digits.count == codeLength { submitCode() }
     }
@@ -242,12 +243,14 @@ struct SyncView: View {
 
     private var codeRefused: Bool { model.problem == .badCode || model.problem == .codeExpired }
 
-    /// A whole code stands unsent, for a reason that is not the code's.
-    private var unsent: Bool {
-        code.count == codeLength && code != refusedCode && !model.busy && !codeRefused
+    private var canRetry: Bool {
+        SignInCode.shared.canRetry(
+            code: code, isRefused: codeRefused || code == refusedCode, isBusy: model.busy,
+            needsUpdate: model.problem == .updateNeeded
+        )
     }
 
-    private var showsRetry: Bool { unsent || (signingIn && retrying) }
+    private var showsRetry: Bool { canRetry || (signingIn && retrying) }
 
     /// The email page of someone who has paid and has no account yet to take the purchase.
     private var showsPaid: Bool { !onCode && model.paidAwaitingAccount }

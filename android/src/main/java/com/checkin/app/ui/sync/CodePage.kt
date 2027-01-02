@@ -52,10 +52,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -97,41 +99,45 @@ internal fun CodePage(
     modifier: Modifier = Modifier,
 ) {
     val code = rememberTextFieldState()
-    // The code the server last called wrong, which no button offers to send again.
-    var refused by rememberSaveable { mutableStateOf("") }
+    // What the server said against these digits. It outlasts the state's own problem, which goes each time
+    // the app is come back to, and the way to a right code is through the mail.
+    var refusal by rememberSaveable { mutableStateOf<Problem?>(null) }
     var retrying by remember { mutableStateOf(false) }
     val signingIn = state.working == Action.SIGN_IN
-    val codeRefused = state.problem == Problem.BAD_CODE || state.problem == Problem.CODE_EXPIRED
-    val unsent = code.text.length == SignInCode.LENGTH && !code.text.contentEquals(refused) &&
-        !state.busy && !codeRefused
+    val problem = state.problem ?: refusal
+    val refused = problem == Problem.BAD_CODE || problem == Problem.CODE_EXPIRED
+    val canRetry = SignInCode.canRetry(
+        code = code.text.toString(),
+        isRefused = refused,
+        isBusy = state.busy,
+        needsUpdate = problem == Problem.UPDATE_NEEDED,
+    )
 
     WatchCode(
         code = code,
         onEdited = {
             retrying = false
+            refusal = null
             onEdited()
         },
         onComplete = onSubmit,
     )
     LaunchedEffect(state.problem) {
-        when (state.problem) {
-            Problem.BAD_CODE -> refused = code.text.toString()
-            Problem.CODE_EXPIRED -> code.clearText()
-            else -> Unit
-        }
+        if (refused) refusal = problem
+        if (state.problem == Problem.CODE_EXPIRED) code.clearText()
     }
     FullScreenStep(
         icon = null,
         title = stringResource(R.string.sync_code_title),
         body = stringResource(R.string.sync_code_body, state.progress.email.orEmpty()),
         action = stringResource(if (signingIn) R.string.sync_signing_in else R.string.action_retry),
-        actionEnabled = unsent,
+        actionEnabled = canRetry,
         onAction = {
             retrying = true
             onSubmit(code.text.toString())
         },
         modifier = modifier,
-        actionShown = unsent || (signingIn && retrying),
+        actionShown = canRetry || (signingIn && retrying),
         fieldsGap = 0.dp,
     ) {
         Button.Ghost(
@@ -144,19 +150,24 @@ internal fun CodePage(
         )
         Spacer(modifier = Modifier.height(Spacing.S))
         Column(
-            modifier = Modifier.keptInView(code, state.problem),
+            modifier = Modifier.keptInView(code, problem),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             CodeBoxes(
                 code = code,
                 signingIn = signingIn,
-                refused = codeRefused,
-                problem = state.problem?.textWith(state.message),
+                refused = refused,
+                problem = problem?.textWith(state.message),
                 modifier = Modifier.shakes(state.problem == Problem.BAD_CODE),
             )
             FieldNote(
-                problem = state.problem,
+                problem = problem,
                 message = state.message,
+                modifier = if (signingIn) {
+                    Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+                } else {
+                    Modifier
+                },
                 hint = if (signingIn && !retrying) stringResource(R.string.sync_signing_in) else null,
             )
         }
@@ -166,6 +177,7 @@ internal fun CodePage(
             onResend = {
                 // The new code replaces the one these digits are from.
                 code.clearText()
+                refusal = null
                 onResend()
             },
         )
@@ -225,8 +237,8 @@ private fun CodeBoxes(
     val focused by interactionSource.collectIsFocusedAsState()
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val held by rememberUpdatedState(signingIn)
-    val digitsOnly = remember { CodeDigits(held = { held }) }
+    val locked by rememberUpdatedState(signingIn)
+    val digitsOnly = remember { CodeDigits(locked = { locked }) }
     val label = stringResource(R.string.sync_code_label)
     CompositionLocalProvider(
         LocalLayoutDirection provides LayoutDirection.Ltr,
@@ -330,12 +342,12 @@ private fun Modifier.shakes(wrong: Boolean): Modifier {
 }
 
 /**
- * Keeps what [SignInCode] takes as the code's digits, so a pasted "123 456" is the code. While [held], the
+ * Keeps what [SignInCode] takes as the code's digits, so a pasted "123 456" is the code. While [locked], the
  * code under way is not edited; a read-only field would put the keyboard away.
  */
-private class CodeDigits(private val held: () -> Boolean) : InputTransformation {
+private class CodeDigits(private val locked: () -> Boolean) : InputTransformation {
     override fun TextFieldBuffer.transformInput() {
-        if (held()) return revertAllChanges()
+        if (locked()) return revertAllChanges()
         val digits = SignInCode.digitsOf(asCharSequence().toString())
         if (!asCharSequence().contentEquals(digits)) replace(0, length, digits)
     }

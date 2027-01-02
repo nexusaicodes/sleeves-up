@@ -382,8 +382,10 @@ final class SyncModel {
         if !busy { problem = nil }
     }
 
-    /// In turn: a code pasted as the app comes back from the mail meets the arrival's read under way.
+    /// Waits for the arrival's read, which a code pasted as the app comes back from the mail meets. Behind
+    /// another action it is dropped, as a tap is.
     func submitCode(_ code: String) async {
+        guard !busy else { return }
         while let running = current {
             _ = await running.result
             await Task.yield()

@@ -378,9 +378,17 @@ class SyncViewModel(
     /** A problem is about the code as it was, so it goes as the code is edited. */
     fun codeEdited() = _uiState.update { if (it.busy) it else it.copy(problem = null, message = null) }
 
-    /** In turn: a code pasted as the app comes back from the mail meets the arrival's read under way. */
-    fun submitCode(code: String) = launchInTurn(Action.SIGN_IN) {
-        when (val result = account.signIn(code.trim())) {
+    /**
+     * Waits for the arrival's read, which a code pasted as the app comes back from the mail meets. Behind
+     * another action it is dropped: waiting there, it would outlive a Back that stops that action.
+     */
+    fun submitCode(code: String) {
+        if (_uiState.value.busy) return
+        launchInTurn(Action.SIGN_IN) { signIn(code.trim()) }
+    }
+
+    private suspend fun signIn(code: String) {
+        when (val result = account.signIn(code)) {
             is ApiResult.Ok -> {
                 // Said here alone: on any later read, a paid account may owe that to this very purchase.
                 if (store.guestPurchaseStatus != null && result.value.account?.entitled == true) {

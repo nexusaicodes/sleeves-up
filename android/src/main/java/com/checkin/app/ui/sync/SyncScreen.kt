@@ -389,7 +389,6 @@ internal fun FieldNote(
                 style = SparkTheme.typography.body2,
                 color = SparkTheme.colors.onBackgroundVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             else -> Text(" ", style = SparkTheme.typography.body2, modifier = Modifier.clearAndSetSemantics { })
         }

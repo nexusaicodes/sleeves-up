@@ -1,5 +1,6 @@
 package com.checkin.app.ui.sync
 
+import com.checkin.app.sync.CodeWait
 import com.checkin.app.sync.NoAnswer
 import com.checkin.app.sync.PurchaseSettler
 import com.checkin.app.sync.SyncReply
@@ -10,9 +11,11 @@ import com.checkin.app.testing.MainDispatcherRule
 import com.checkin.app.testing.SyncDevice
 import com.checkin.app.testing.SyncDevice.Companion.DAY
 import com.checkin.app.testing.SyncDevice.Companion.NOON
+import com.checkin.app.util.MILLIS_PER_SECOND
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -81,5 +84,24 @@ class SyncCodeStepTest {
 
         assertEquals(1, server.requests.size - before)
         assertEquals(SyncViewModel.Problem.BAD_CODE, vm.uiState.value.problem)
+    }
+
+    @Test
+    fun `a code typed while a new one is asked for is not sent behind it`() = runTest {
+        val vm = onCodeStep()
+        advanceTimeBy((CodeWait.DEFAULT_SECONDS + 1) * MILLIS_PER_SECOND)
+        val answer = CompletableDeferred<SyncReply?>()
+        server.intercept = { answer.await() }
+        val before = server.requests.size
+
+        vm.resendCode()
+        runCurrent()
+        assertEquals(SyncViewModel.Action.RESEND_CODE, vm.uiState.value.working)
+        vm.submitCode("000000")
+        answer.complete(null)
+        runCurrent()
+
+        assertEquals(1, server.requests.size - before)
+        assertNull(vm.uiState.value.working)
     }
 }
