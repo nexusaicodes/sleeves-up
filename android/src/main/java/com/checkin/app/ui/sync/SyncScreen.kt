@@ -1,6 +1,9 @@
 package com.checkin.app.ui.sync
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -20,16 +23,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.PhoneIphone
 import androidx.compose.material.icons.outlined.Smartphone
@@ -38,10 +38,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -50,6 +48,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -64,6 +63,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,7 +80,6 @@ import com.adevinta.spark.icons.SparkIcon
 import com.checkin.app.R
 import com.checkin.app.sync.CodeWait
 import com.checkin.app.sync.ServerMessage
-import com.checkin.app.sync.SignInCode
 import com.checkin.app.ui.about.ExternalLinks
 import com.checkin.app.ui.components.EMPHASIS
 import com.checkin.app.ui.components.FullScreenAction
@@ -90,9 +89,11 @@ import com.checkin.app.ui.components.LocalRowInset
 import com.checkin.app.ui.components.MESSAGE_BODY_TO_ACTION_GAP
 import com.checkin.app.ui.components.MIN_TOUCH_TARGET
 import com.checkin.app.ui.components.MessageIcon
+import com.checkin.app.ui.components.QUICK_MS
 import com.checkin.app.ui.components.ROW_VERTICAL_PADDING
 import com.checkin.app.ui.components.RowGroup
 import com.checkin.app.ui.components.Spacing
+import com.checkin.app.ui.components.animationsEnabled
 import com.checkin.app.ui.components.dismissKeyboardOnTap
 import com.checkin.app.ui.components.screenContentPadding
 import com.checkin.app.ui.presence.hasScreenLock
@@ -102,7 +103,6 @@ import com.checkin.app.ui.sync.SyncViewModel.Problem
 import com.checkin.app.ui.theme.LocalAppTypography
 import com.checkin.app.ui.theme.LocalTimePatterns
 import com.checkin.app.util.TimeFormat
-import kotlinx.coroutines.flow.drop
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -111,7 +111,7 @@ import java.time.ZoneId
  * The Sync screen: the introduction ([SyncIntro]), the moment after paying ([PaidMoment]), then one step
  * of the setup flow at a time, then where sync stands. The steps that need no answer (reading the account,
  * the first upload, a join with nothing to preview) show [SetupStep.WORKING]'s line while they run. The
- * email and code steps are full-screen pages in the naming page's layout, their action pinned at the foot;
+ * email and code steps are full-screen pages in the naming page's layout ([EmailPage], [CodePage]);
  * the steps after them, and sync once on, scroll as a list.
  *
  * Before setup finishes, **Cancel** on the purchase and merge steps leaves it, signed out. Once it has
@@ -152,7 +152,14 @@ fun SyncScreen(innerPadding: PaddingValues, viewModel: SyncViewModel = viewModel
                 modifier = page,
             )
         }
-        SetupStep.CODE -> CodePage(state, viewModel::submitCode, viewModel::resendCode, viewModel::changeEmail, page)
+        SetupStep.CODE -> CodePage(
+            state = state,
+            onSubmit = viewModel::submitCode,
+            onEdited = viewModel::codeEdited,
+            onResend = viewModel::resendCode,
+            onChangeEmail = viewModel::changeEmail,
+            modifier = page,
+        )
         else -> Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -239,75 +246,12 @@ internal fun EmailPage(
 }
 
 /**
- * The code step, a full-screen page as the email's: the code signs in by itself once its sixth digit
- * is in, pasted or typed, and **Sign in** at the foot does the same. **Send a new code** counts down
- * its [CodeWait]; **Use another email** goes back a step.
+ * A full-screen step: [FullScreenMessage] anchored as the naming page's, [fields] [fieldsGap] below its
+ * text, and the one action pinned at the foot, carried above the keyboard by the caller's `imePadding`.
+ * An action not [actionShown] keeps its place, since the anchor is a share of the height above it.
  */
 @Composable
-internal fun CodePage(
-    state: SyncViewModel.UiState,
-    onSubmit: (String) -> Unit,
-    onResend: () -> Unit,
-    onChangeEmail: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val code = rememberTextFieldState()
-    val complete = code.text.length == SignInCode.LENGTH
-    val wait = state.codeWaitFor(state.progress.email.orEmpty())
-    val submit by rememberUpdatedState(onSubmit)
-    // Sent as the sixth digit arrives, typed or pasted: a wrong code goes again only once it is edited,
-    // and a page recreated with a code in it sends nothing.
-    LaunchedEffect(code) {
-        snapshotFlow { code.text.toString() }.drop(1).collect { if (it.length == SignInCode.LENGTH) submit(it) }
-    }
-    FullScreenStep(
-        icon = SparkIcon.Vector(Icons.Outlined.MarkEmailRead),
-        title = stringResource(R.string.sync_code_title),
-        body = stringResource(R.string.sync_code_body, state.progress.email.orEmpty()),
-        action = stringResource(
-            if (state.working == Action.SIGN_IN) R.string.sync_signing_in else R.string.sync_sign_in,
-        ),
-        actionEnabled = !state.busy && complete,
-        onAction = { onSubmit(code.text.toString()) },
-        modifier = modifier,
-    ) {
-        LineField(
-            text = code,
-            label = stringResource(R.string.sync_code_label),
-            problem = state.problem?.textWith(state.message),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-            onKeyboardAction = { if (complete && !state.busy) onSubmit(code.text.toString()) },
-            inputTransformation = CodeDigits,
-            autofill = ContentType.SmsOtpCode,
-        )
-        FieldNote(state.problem, state.message)
-        Spacer(modifier = Modifier.height(Spacing.S))
-        Button.Ghost(
-            onClick = onResend,
-            text = when {
-                state.working == Action.RESEND_CODE -> stringResource(R.string.sync_sending_code)
-                wait > 0 -> codeWaitText(wait)
-                else -> stringResource(R.string.sync_resend)
-            },
-            enabled = !state.busy && wait == 0,
-        )
-        Button.Ghost(
-            onClick = {
-                code.clearText()
-                onChangeEmail()
-            },
-            text = stringResource(R.string.sync_change_email),
-            enabled = !state.busy,
-        )
-    }
-}
-
-/**
- * A full-screen step: [FullScreenMessage] anchored as the naming page's, [fields] 24 below its text,
- * and the one action pinned at the foot, carried above the keyboard by the caller's `imePadding`.
- */
-@Composable
-private fun FullScreenStep(
+internal fun FullScreenStep(
     icon: SparkIcon?,
     title: String,
     body: String?,
@@ -317,8 +261,15 @@ private fun FullScreenStep(
     modifier: Modifier = Modifier,
     titleModifier: Modifier = Modifier,
     actionModifier: Modifier = Modifier,
+    actionShown: Boolean = true,
+    fieldsGap: Dp = MESSAGE_BODY_TO_ACTION_GAP,
     fields: @Composable () -> Unit,
 ) {
+    val actionAlpha by animateFloatAsState(
+        targetValue = if (actionShown) 1f else 0f,
+        animationSpec = tween(if (animationsEnabled()) QUICK_MS else 0, easing = LinearEasing),
+        label = "stepAction",
+    )
     Column(modifier = modifier.dismissKeyboardOnTap()) {
         Box(modifier = Modifier.weight(1f)) {
             FullScreenMessage(
@@ -328,14 +279,21 @@ private fun FullScreenStep(
                 anchorTop = true,
                 titleModifier = titleModifier,
                 actions = {
-                    Spacer(modifier = Modifier.height(MESSAGE_BODY_TO_ACTION_GAP))
+                    Spacer(modifier = Modifier.height(fieldsGap))
                     fields()
                     // Keeps the last link clear of the pinned action when the keyboard leaves little room.
                     Spacer(modifier = Modifier.height(Spacing.M))
                 },
             )
         }
-        FullScreenAction(text = action, onClick = onAction, modifier = actionModifier, enabled = actionEnabled)
+        FullScreenAction(
+            text = action,
+            onClick = onAction,
+            modifier = actionModifier
+                .graphicsLayer { alpha = actionAlpha }
+                .then(if (actionShown) Modifier else Modifier.clearAndSetSemantics { }),
+            enabled = actionEnabled && actionShown,
+        )
     }
 }
 
@@ -353,7 +311,6 @@ private fun LineField(
     onKeyboardAction: KeyboardActionHandler,
     autofill: ContentType,
     modifier: Modifier = Modifier,
-    inputTransformation: InputTransformation? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
@@ -368,7 +325,6 @@ private fun LineField(
     val textStyle = SparkTheme.typography.body1.copy(textAlign = TextAlign.Center, color = SparkTheme.colors.onSurface)
     BasicTextField(
         state = text,
-        inputTransformation = inputTransformation,
         textStyle = textStyle,
         lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = keyboardOptions,
@@ -411,21 +367,15 @@ private fun LineField(
 /** The paid email page's parts as they arrive: the title, the symbols, the field, the action. */
 private const val PAID_PARTS = 4
 
-/** Keeps what [SignInCode] takes as the code's digits, so a pasted "123 456" is the code. */
-private val CodeDigits = InputTransformation {
-    val digits = SignInCode.digitsOf(asCharSequence().toString())
-    if (!asCharSequence().contentEquals(digits)) replace(0, length, digits)
-}
-
 /** The wait before a code may be asked for, in minutes while it is over one. */
 @Composable
-private fun codeWaitText(seconds: Int): String = CodeWait.minutes(seconds)
+internal fun codeWaitText(seconds: Int): String = CodeWait.minutes(seconds)
     ?.let { pluralStringResource(R.plurals.sync_resend_wait_minutes, it, it) }
     ?: pluralStringResource(R.plurals.sync_resend_wait, seconds, seconds)
 
 /** Under a field: its problem, else [hint], else a line's space so what is below does not move. */
 @Composable
-private fun FieldNote(
+internal fun FieldNote(
     problem: Problem?,
     message: ServerMessage?,
     modifier: Modifier = Modifier,
@@ -439,6 +389,7 @@ private fun FieldNote(
                 style = SparkTheme.typography.body2,
                 color = SparkTheme.colors.onBackgroundVariant,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             else -> Text(" ", style = SparkTheme.typography.body2, modifier = Modifier.clearAndSetSemantics { })
         }
@@ -749,7 +700,7 @@ internal val Problem.offersFeedback: Boolean
 
 /** The server's words stand in only for a code this build does not know. */
 @Composable
-private fun Problem.textWith(message: ServerMessage?): String =
+internal fun Problem.textWith(message: ServerMessage?): String =
     message?.textIn(stringResource(R.string.language_code)) ?: stringResource(text)
 
 /** The app's own words for each [Problem]. */

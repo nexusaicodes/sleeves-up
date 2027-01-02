@@ -56,6 +56,12 @@ val ROW_VERTICAL_PADDING = 14.dp
 /** The bare icon heading a full-screen message, an empty state or a welcome page. */
 val HERO_ICON_SIZE = 56.dp
 
+/** A box of the sign-in code, at least this tall: it grows with the text. */
+val CODE_BOX_HEIGHT = 56.dp
+
+/** The widest a box of the sign-in code gets; on a phone the six share the width. */
+val CODE_BOX_MAX_WIDTH = 48.dp
+
 /** The mark of a celebration: the brand mark after a check-out, the crown after paying for sync. */
 val CELEBRATION_MARK_SIZE = 72.dp
 

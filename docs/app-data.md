@@ -456,8 +456,8 @@ What the lease is for, when it expires and why no answer is not a refusal: [`syn
   | Step | Refusal | What the device does |
   |---|---|---|
   | Email (asking for a code) | `rate_limited` | Says how long to wait before asking again, from `Retry-After` (a minute when it gives none), and holds that email until then; another email can be asked for (`CodeWait`) |
-  | Code | `bad_code` | Asks for the code again |
-  | Code | `code_expired` | Offers to send a new code to the same address; `pending_sign_in_email` is kept |
+  | Code | `bad_code` | Asks for the code again: the digits stay to be edited, and are not sent again until they are |
+  | Code | `code_expired` | Clears the digits and offers to send a new code to the same address; `pending_sign_in_email` is kept |
   | Purchase | `purchase_invalid` | Says the purchase was not confirmed, and stays on the purchase step |
   | Purchase | `purchase_claimed` | Says the purchase belongs to another sync account and offers to sign in with that email instead: Cancel, then setup from the email step |
   | Purchase | Unreachable, or a server failure (the store did not answer) | Keeps the purchase unacknowledged and sends it again on the next try or resume; Play refunds only after three days, and the server acknowledges as soon as it holds it |

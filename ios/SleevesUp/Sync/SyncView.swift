@@ -16,6 +16,7 @@ import SwiftUI
 struct SyncView: View {
     let model: SyncModel
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var email = ""
     @State private var code = ""
     /// The introduction has been passed, for as long as this screen is open. The code step counts as past
@@ -26,8 +27,15 @@ struct SyncView: View {
     /// The unlock that Delete sync account asks for was not given, other than by the user's own Cancel.
     @State private var unlockFailed = false
     /// The page's one field, by which it is: each page's field takes focus on arrival.
-    private enum Field { case email, code }
+    enum Field { case email, code }
     @FocusState private var focused: Field?
+    /// The code's digits as last handled, so that only a real change of them counts as an edit.
+    @State private var handled = ""
+    /// The code the server last called wrong, which no button offers to send again.
+    @State private var refusedCode = ""
+    @State private var wrongCodes = 0
+    /// Try again was tapped for the code under way.
+    @State private var retrying = false
 
     var body: some View {
         Group {
@@ -54,7 +62,7 @@ struct SyncView: View {
         .onDisappear(perform: model.onDisappear)
         .onChange(of: model.step, initial: true) {
             // A code belongs to the email it was sent to, so none outlives its page.
-            if onCode { introDone = true } else { code = "" }
+            if onCode { introDone = true } else { (code, handled) = ("", "") }
         }
         // Each round that ends, whoever started it, refreshes the finished page.
         .onChange(of: model.roundsEnded) { Task { await model.roundEnded() } }
@@ -72,7 +80,9 @@ struct SyncView: View {
     /// it, 32 from the sides; the primary pinned 16 above the bottom inset. Once paid for
     /// (`paidAwaitingAccount`), the page is shorter: the title, `PaidSymbols` 24 under it, the field 16 below,
     /// and 8 under that what the email is for, until a problem takes that line; it arrives a part at a time.
-    /// The field takes focus on arrival, and the code signs in by itself once its sixth digit is in.
+    /// The code page has no icon: its title is at the anchor, Use another email under the address, then the
+    /// boxes 8 below (`CodeField`), and Try again at the foot only while a whole code stands unsent for a
+    /// reason that is not the code's. The field takes focus on arrival.
     private var signIn: some View {
         // The page scrolls in its own area above the action, clipped there as Android's column is,
         // so with the keyboard up the links never draw over the pinned button.
@@ -81,8 +91,8 @@ struct SyncView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         Spacer().frame(height: proxy.size.height * Size.fullScreenAnchor)
-                        if !showsPaid {
-                            Image(systemName: onCode ? "envelope.open" : "envelope")
+                        if !showsPaid && !onCode {
+                            Image(systemName: "envelope")
                                 .resizable().scaledToFit()
                                 .foregroundStyle(Palette.ink)
                                 .frame(width: Size.heroIcon, height: Size.heroIcon)
@@ -110,11 +120,17 @@ struct SyncView: View {
                             .multilineTextAlignment(.center)
                             .padding(.top, Spacing.l)
                         }
+                        if onCode {
+                            Button(String(app: "Use another email")) { Task { await model.changeEmail() } }
+                                .buttonStyle(.ghost)
+                                .disabled(model.busy)
+                        }
                         Group {
                             if onCode {
-                                lineField(String(app: "Code"), text: $code, field: .code)
-                                    .textContentType(.oneTimeCode)
-                                    .keyboardType(.numberPad)
+                                CodeField(
+                                    code: $code, focused: $focused, signingIn: signingIn, refused: codeRefused,
+                                    problem: fieldProblem, wrongCodes: wrongCodes
+                                )
                             } else {
                                 lineField(emailLabel, text: $email, field: .email)
                                     .textContentType(.emailAddress)
@@ -129,19 +145,20 @@ struct SyncView: View {
                                     }
                             }
                         }
-                        .padding(.top, showsPaid ? Spacing.l : Spacing.xl)
+                        .padding(.top, onCode ? Spacing.s : showsPaid ? Spacing.l : Spacing.xl)
                         .paidPart(2, arrived: arrived || !showsPaid)
                         fieldNote
                             .padding(.top, Spacing.s)
                             .paidPart(2, arrived: arrived || !showsPaid)
                         if onCode {
-                            Button(resendLabel) { Task { await model.resendCode() } }
+                            Button(resendLabel) {
+                                // The new code replaces the one these digits are from.
+                                code = ""
+                                Task { await model.resendCode() }
+                            }
                                 .buttonStyle(.ghost)
                                 .disabled(model.busy || codeWait > 0)
                                 .padding(.top, Spacing.s)
-                            Button(String(app: "Use another email")) { Task { await model.changeEmail() } }
-                            .buttonStyle(.ghost)
-                            .disabled(model.busy)
                         }
                         // Keeps the last link clear of the action when the keyboard leaves little room.
                         Spacer().frame(height: Spacing.m)
@@ -154,11 +171,18 @@ struct SyncView: View {
             }
             Group {
                 if onCode {
-                    Button { Task { await model.submitCode(code) } } label: {
-                        Text(model.working == .signIn ? String(app: "Signing in…") : String(app: "Sign in"))
+                    // Not shown, it keeps its place, since the anchor is a share of the height above it.
+                    Button {
+                        retrying = true
+                        submitCode()
+                    } label: {
+                        Text(signingIn ? String(app: "Signing in…") : String(app: "Try again"))
                             .frame(maxWidth: .infinity)
                     }
-                    .disabled(code.count != codeLength || model.busy)
+                    .disabled(!unsent)
+                    .opacity(showsRetry ? 1 : 0)
+                    .accessibilityHidden(!showsRetry)
+                    .animation(reduceMotion ? nil : .quick, value: showsRetry)
                 } else {
                     Button { Task { await model.submitEmail(email) } } label: {
                         Text(sendLabel).frame(maxWidth: .infinity)
@@ -179,13 +203,51 @@ struct SyncView: View {
         .onChange(of: fieldProblem) { _, problem in
             if let problem { AccessibilityNotification.Announcement(problem).post() }
         }
-        .onChange(of: code) { _, typed in
-            let digits = SignInCode.shared.digitsOf(typed: typed)
-            if digits != typed { code = digits }
-            // Once per change of the code, so a wrong one is not sent again until it is edited.
-            if digits.count == codeLength, digits == typed, !model.busy { Task { await model.submitCode(digits) } }
+        .onChange(of: signingIn) { _, started in
+            if started { AccessibilityNotification.Announcement(String(app: "Signing in…")).post() }
+        }
+        .onChange(of: code) { codeChanged() }
+    }
+
+    /// The code signs in by itself once its sixth digit is in. Only a change of its digits counts, so a
+    /// wrong one is not sent again until it is edited. The one under way is not edited.
+    private func codeChanged() {
+        guard onCode else { return }
+        let digits = signingIn ? handled : SignInCode.shared.digitsOf(typed: code)
+        if digits != code { code = digits }
+        guard digits != handled else { return }
+        handled = digits
+        retrying = false
+        if !digits.isEmpty { model.codeEdited() }
+        if digits.count == codeLength { submitCode() }
+    }
+
+    /// Sends the code: a wrong one stays to be edited, and an expired one is cleared.
+    private func submitCode() {
+        let sent = code
+        Task {
+            await model.submitCode(sent)
+            guard onCode else { return }
+            switch model.problem {
+            case .badCode:
+                refusedCode = sent
+                wrongCodes += 1
+            case .codeExpired: code = ""
+            default: break
+            }
         }
     }
+
+    private var signingIn: Bool { model.working == .signIn }
+
+    private var codeRefused: Bool { model.problem == .badCode || model.problem == .codeExpired }
+
+    /// A whole code stands unsent, for a reason that is not the code's.
+    private var unsent: Bool {
+        code.count == codeLength && code != refusedCode && !model.busy && !codeRefused
+    }
+
+    private var showsRetry: Bool { unsent || (signingIn && retrying) }
 
     /// The email page of someone who has paid and has no account yet to take the purchase.
     private var showsPaid: Bool { !onCode && model.paidAwaitingAccount }
@@ -486,13 +548,19 @@ struct SyncView: View {
         DateText.dateWithYear(Clock.localDate(date, in: .current))
     }
 
-    /// The current problem under a field; while there is none, what the paid page's email is for, or a
-    /// line's space so what is under the field does not move.
+    /// What stands under the field while no problem does.
+    private var fieldHint: String? {
+        if onCode { return signingIn && !retrying ? String(app: "Signing in…") : nil }
+        return showsPaid ? String(app: "We'll use it to turn on Sync.") : nil
+    }
+
+    /// The current problem under a field, else `fieldHint`, else a line's space so what is under it does not
+    /// move.
     @ViewBuilder private var fieldNote: some View {
         if let problem = model.problem ?? (model.step == .email ? model.note : nil) {
             SyncProblemView(problem: problem, message: model.message, centred: true)
-        } else if showsPaid {
-            Text(String(app: "We'll use it to turn on Sync."))
+        } else if let hint = fieldHint {
+            Text(verbatim: hint)
                 .font(AppFont.bodyMedium)
                 .foregroundStyle(Palette.inkMuted)
                 .multilineTextAlignment(.center)

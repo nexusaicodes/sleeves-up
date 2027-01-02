@@ -308,7 +308,7 @@
     <string name="first_run_sign_in">سجّل الدخول للمزامنة</string>
     <string name="join_download_title">نجلب عاداتك</string>
     <string name="join_download_body">ننقل سجلك إلى هذا الجهاز.</string>
-    <string name="join_retry">حاول مجددًا</string>
+    <string name="action_retry">حاول مجددًا</string>
     <string name="habit_picker_title">تسجيل الحضور في…</string>
     <string name="widget_description">سجّل حضورك أو انصرافك من الشاشة الرئيسية</string>
     <string name="habit_example_running">الجري</string>
@@ -406,7 +406,6 @@
     <string name="sync_send_code">أرسل الرمز</string>
     <string name="sync_code_body">أدخل الرمز المكوّن من 6 أرقام المرسل إلى %1$s.</string>
     <string name="sync_code_label">الرمز</string>
-    <string name="sync_sign_in">سجّل الدخول</string>
     <string name="sync_change_email">استخدم بريدًا آخر</string>
     <string name="sync_purchase_title">افتح المزامنة</string>
     <string name="sync_purchase_body">شراء واحد يبقى لك دائمًا، ويشمل كل جهاز تسجّل الدخول فيه بهذا البريد.</string>

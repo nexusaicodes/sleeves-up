@@ -375,7 +375,11 @@ class SyncViewModel(
         advance()
     }
 
-    fun submitCode(code: String) = launchStep(Action.SIGN_IN) {
+    /** A problem is about the code as it was, so it goes as the code is edited. */
+    fun codeEdited() = _uiState.update { if (it.busy) it else it.copy(problem = null, message = null) }
+
+    /** In turn: a code pasted as the app comes back from the mail meets the arrival's read under way. */
+    fun submitCode(code: String) = launchInTurn(Action.SIGN_IN) {
         when (val result = account.signIn(code.trim())) {
             is ApiResult.Ok -> {
                 // Said here alone: on any later read, a paid account may owe that to this very purchase.

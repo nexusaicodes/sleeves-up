@@ -72,6 +72,7 @@ private fun SignInSteps(state: SyncViewModel.UiState, viewModel: SyncViewModel) 
             SetupStep.CODE -> CodePage(
                 state,
                 viewModel::submitCode,
+                viewModel::codeEdited,
                 viewModel::resendCode,
                 viewModel::changeEmail,
                 page,
@@ -117,7 +118,7 @@ private fun DownloadPage(state: SyncViewModel.UiState, onRetry: () -> Unit) {
             },
         )
         // Pressed while a try is under way, it does nothing: the screen takes one step at a time.
-        FullScreenAction(text = stringResource(R.string.join_retry), onClick = onRetry)
+        FullScreenAction(text = stringResource(R.string.action_retry), onClick = onRetry)
     }
 }
 

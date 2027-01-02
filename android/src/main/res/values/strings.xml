@@ -444,7 +444,7 @@
     <!-- First run's sign-in: the account's record downloading before the app opens. -->
     <string name="join_download_title">Getting your habits</string>
     <string name="join_download_body">Bringing your record to this device.</string>
-    <string name="join_retry">Try again</string>
+    <string name="action_retry">Try again</string>
     <!-- The picker the home-screen widget opens when there is more than one habit: names only, and a
          pick goes straight on to the presence gate. A line, so sentence case. -->
     <string name="habit_picker_title">Check in to…</string>
@@ -579,7 +579,6 @@
     <string name="sync_send_code">Send code</string>
     <string name="sync_code_body">Enter the 6-digit code sent to %1$s.</string>
     <string name="sync_code_label">Code</string>
-    <string name="sync_sign_in">Sign in</string>
     <string name="sync_change_email">Use another email</string>
     <string name="sync_purchase_title">Unlock Sync</string>
     <string name="sync_purchase_body">One purchase, yours for good. It covers every device you sign in on with this email.</string>

@@ -37,6 +37,10 @@ enum Size {
     static let iconCircle: CGFloat = 32
     /// A hero icon: the welcome tour's, an empty state's.
     static let heroIcon: CGFloat = 56
+    /// A box of the sign-in code, at least this tall: it grows with the text.
+    static let codeBoxHeight: CGFloat = 56
+    /// The widest a box of the sign-in code gets; on a phone the six share the width.
+    static let codeBoxMaxWidth: CGFloat = 48
     /// The mark of a celebration: the brand mark after a check-out, the crown after paying for sync.
     static let celebrationMark: CGFloat = 72
     /// The welcome tour's glimpse dot: the week's cells met in the middle, half a cell across.
